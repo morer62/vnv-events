@@ -1,6 +1,6 @@
 ﻿# VNV commercial film editing sources
 
-This package preserves the eight-film commercial edition dated November 27, 2026. The previous masters are recoverable from Git revision `48045370`. The website uses stable asset IDs. In particular, `cuebook` is the asset ID for the film publicly branded **VNV-Q**.
+This package preserves the eight-film commercial edition revised November 29, 2026. All eight voice tracks, on-screen graphics and caption tracks use the company-reported figure of over 200 small and midsize events per year, in addition to corporate productions. The November 27 masters are recoverable from Git revision `e9a807ad`. The website uses stable asset IDs. In particular, `cuebook` is the asset ID for the film publicly branded **VNV-Q**.
 
 - [Editorial source](edition.json) contains eight complete English reads, beat-by-beat scene boundaries, public graphics for the six shared layouts and the selected motion rushes.
 - [Editable compositions and original voice takes](editing-sources.zip) contains the six-film renderer, dedicated Retro Glam and VNV-Q scenes, both brand marks, music generation for Retro, the eight uncut English MP3 takes and their recorded word boundaries.

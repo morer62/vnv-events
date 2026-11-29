@@ -31,7 +31,7 @@ The walkthrough follows the welcome desk through opening. Show a producer assign
 
 Use the same five phases across divisions. Discover, Design the Scope, Build the System, Produce the Event, and Close & Recap. Select the tasks and people that fit the event.
 
-Jonathan confirmed the operating figure on November 27, 2026. Each year VNV produces **more than 250 small and midsize events in addition to its corporate productions**, covering catering, décor, multimedia, staffing and logistics. Preserve the annual frequency and the distinction between small/midsize volume and corporate work. Treat it as a company-reported figure. Reconfirm the reporting period and definition with operations before making a claim for a named calendar year.
+Jonathan confirmed the operating figure on November 29, 2026. Each year VNV produces **more than 200 small and midsize events in addition to its corporate productions**, covering catering, décor, multimedia, staffing and logistics. Preserve the annual frequency and the distinction between small/midsize volume and corporate work. Treat it as a company-reported figure. Reconfirm the reporting period and definition with operations before making a claim for a named calendar year.
 
 Record the full English read in one take. Preserve natural sentence rhythm around the annual figure and derive scene boundaries and WebVTT cues from the actual recording. The public media directory retains its technical v8 paths. The [November commercial film source package](../tools/production_films/README.md) contains the current scripts, motion timing, recorded voice, alignment data and editable compositions.
 
