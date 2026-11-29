@@ -33,15 +33,25 @@ final class VnvCommercialIntake
         }
         $guests = filter_var($fields['guest_count'] ?? null, FILTER_VALIDATE_INT);
         if ($guests > 0) {
-            foreach (VnvProductionCatalog::GUEST_CAPS as $index => $cap) {
-                if ($cap !== null && $guests > $cap) continue;
-                foreach (['Event Planner' => 'event-planner', 'Wedding Planner' => 'wedding-planner', 'Event Coordinator' => 'day-coordinator'] as $label => $key) {
-                    if (in_array($label, $services, true)) {
+            $requestedPackages = array_intersect_key([
+                'Event Planner' => 'event-planner', 'Wedding Planner' => 'wedding-planner', 'Event Coordinator' => 'day-coordinator',
+            ], array_flip($services));
+            if ($guests > VnvProductionCatalog::MAX_PUBLISHED_GUESTS) {
+                foreach ($requestedPackages as $label => $key) {
+                    $notes[] = ($key === 'day-coordinator' ? 'Day Coordinator' : $label)
+                        . ' (' . VnvProductionCatalog::CUSTOM_GUEST_TIER . ') — Custom quote'
+                        . ($key === 'day-coordinator' ? '. ' . VnvProductionCatalog::CUSTOM_COORDINATION : '');
+                }
+                if (in_array($program, ['ACTIVATION','CORPORATE'], true)) $notes[] = VnvProductionCatalog::LARGE_EVENT_PRICING;
+            } else {
+                foreach (VnvProductionCatalog::GUEST_CAPS as $index => $cap) {
+                    if ($guests > $cap) continue;
+                    foreach ($requestedPackages as $label => $key) {
                         $name = $key === 'day-coordinator' ? 'Day Coordinator' : $label;
                         $notes[] = $name . ' (' . VnvProductionCatalog::GUEST_TIERS[$index] . ') — $' . number_format(VnvProductionCatalog::PACKAGE_RATES[$key][$index]);
                     }
+                    break;
                 }
-                break;
             }
         }
         return ['program' => $program, 'organization_name' => $organization, 'budget_range' => $budget,

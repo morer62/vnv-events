@@ -343,7 +343,35 @@
     </div>
 </div>
 
+{% if request_native_fallback|default(false) %}
+<section class="vnv-request-fallback" aria-labelledby="vnv-native-title">
+    <h2 id="vnv-native-title">Tell us about your event</h2>
+    <form method="post" action="{{ path('api/public/quick-request') }}">
+        <input type="hidden" name="_token" value="{{ quick_request_csrf }}">
+        <input type="hidden" name="request_type" value="EVENT">
+        <input type="hidden" name="form_source" value="header_event_request">
+        <input type="hidden" name="return_path" value="/">
+        <label hidden>Leave blank <input type="text" name="website_confirm" tabindex="-1" autocomplete="off"></label>
+        <label>Your name <input name="contact_name" autocomplete="name" maxlength="191" required></label>
+        <label>Email <input type="email" name="email" autocomplete="email" maxlength="191" required></label>
+        <label>Phone <input type="tel" name="phone" autocomplete="tel" maxlength="80" required></label>
+        <label>What are you planning? <textarea name="project_brief" minlength="10" maxlength="1800" required></textarea></label>
+        <label><input type="checkbox" name="consent" value="1" required> I agree that VNV Events may contact me about this request. <a href="{{ path('privacy-policy') }}">Privacy Policy</a></label>
+        <button class="vnv-request-btn vnv-request-btn--primary" type="submit">Send request</button>
+    </form>
+</section>
+{% if quick_submitted|default(false) %}<p id="quick-request-result" role="status">Request received. Check your email for your reference number.</p>{% endif %}
+{% endif %}
+
 <style>
+.vnv-request-fallback { display: none; }
+#vnvRequestModal:target:not(.vnv-request-ready) { display: block; height: 0; width: 0; position: static; overflow: hidden; }
+#vnvRequestModal:target:not(.vnv-request-ready) > * { display: none; }
+#vnvRequestModal:target:not(.vnv-request-ready) + .vnv-request-fallback { display: block; max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem; background: white; color: #152326; }
+.vnv-request-fallback form, .vnv-request-fallback label:not([hidden]) { display: grid; gap: .4rem; }
+.vnv-request-fallback form { gap: 1rem; }
+.vnv-request-fallback label:has([type=checkbox]) { display: block; }
+.vnv-request-fallback input:not([type=checkbox]), .vnv-request-fallback textarea { padding: .6rem; border: 1px solid #617578; border-radius: .4rem; }
 
 .vnv-request-cta{
     display: flex;
@@ -1478,6 +1506,8 @@ body.vnv-request-lock{
     normalizeActionUrl();
     waitForGoogleAndInit();
     goToStep(1);
-    if (suggestService(new URLSearchParams(window.location.search).get('request_service'))) openModal();
+    const requestedService = new URLSearchParams(window.location.search).get('request_service');
+    if (requestedService === 'general' || suggestService(requestedService)) openModal();
+    modal.classList.add('vnv-request-ready');
 })();
 </script>

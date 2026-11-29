@@ -649,7 +649,7 @@
                     <i class="fa-solid fa-phone"></i>
                     <span>Click to call</span>
                 </a>
-                <a class="vnvx-mobile-appbar__request" href="#" data-vnv-open-request>
+                <a class="vnvx-mobile-appbar__request" href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request>
                     New Request
                 </a>
             </div>
@@ -688,7 +688,7 @@
                     <i class="fa-solid fa-user-lock" aria-hidden="true"></i>
                     <span>Login / Access</span>
                 </a>
-                <a href="#" data-vnv-open-request class="vnvx-header__cta">New Request</a>
+                <a href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request class="vnvx-header__cta">New Request</a>
 
                 <button class="vnvx-header__toggle" type="button" aria-label="Open menu" data-vnvx-toggle>
                     <span></span>

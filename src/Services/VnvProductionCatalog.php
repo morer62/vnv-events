@@ -6,8 +6,12 @@ final class VnvProductionCatalog
 {
     public const FEE_INCLUDES = 'Your production tier has a fixed fee. It covers your producer, the run of show and the agreed production deliverables tracked in VNV-Q.';
     public const DIRECT_COSTS = 'We quote materials, fabrication, rentals, extra staff, installation, technical services and third-party costs separately. You approve those costs before we commit to them.';
-    public const GUEST_TIERS = ['Up to 75 guests', '76–150 guests', '151–250 guests', '251+ guests'];
-    public const GUEST_CAPS = [75, 150, 250, null];
+    public const GUEST_TIERS = ['Up to 75 guests', '76–150 guests', '151–250 guests', '251–500 guests'];
+    public const MAX_PUBLISHED_GUESTS = 500;
+    public const GUEST_CAPS = [75, 150, 250, self::MAX_PUBLISHED_GUESTS];
+    public const CUSTOM_GUEST_TIER = '501+ guests';
+    public const CUSTOM_COORDINATION = 'Includes at least two coordinators plus assistants.';
+    public const LARGE_EVENT_PRICING = 'For more than 500 guests, we prepare a custom quote.';
     public const PACKAGE_RATES = [
         'event-planner' => [1500, 2250, 2950, 3750],
         'wedding-planner' => [1950, 2750, 3450, 4250],
@@ -16,7 +20,7 @@ final class VnvProductionCatalog
     public const PACKAGE_SLUGS = [
         'event-planner' => 'event-planner-packages',
         'wedding-planner' => 'wedding-planner-packages',
-        'day-coordinator' => 'day-coordinator-service-packages-premium',
+        'day-coordinator' => 'day-coordinator-packages',
     ];
     public const PLANNING_DETAILS = 'We manage your budget and timeline, select and coordinate vendors, and track checklists, RSVPs and follow-up in VNV-Q.';
     public const PLANNING_EXTRAS = 'Additional planning meetings are $150 each. Add a welcome party, rehearsal, brunch or another event day to the program for $500 per additional day.';
@@ -56,12 +60,12 @@ final class VnvProductionCatalog
             ],
             'full-event-production-plus' => [
                 'name' => 'Full Event Production Plus', 'price' => '$4,500',
-                'summary' => 'Choose Plus for a single-day, single-venue event with 301 to 1,000 guests, more than 10 sponsors, paid ticketing or an outside provider for catering, sound or staffing.',
+                'summary' => 'Choose Plus for a single-day, single-venue event with 301 to 500 guests, more than 10 sponsors, paid ticketing or an outside provider for catering, sound or staffing.',
                 'route' => 'event-production', 'image' => 'assets/images/corp4.jpg',
             ],
             'advanced-production' => [
-                'name' => 'Advanced & Large-Scale Production', 'price' => 'From $6,500',
-                'summary' => 'For events spanning multiple days, using multiple venues or welcoming more than 1,000 guests. We quote one fixed fee for your project.',
+                'name' => 'Advanced & Large-Scale Production', 'price' => 'Custom quote · from $6,500',
+                'summary' => 'Multiple days, multiple venues or more than 500 guests. We quote one fixed fee for your project.',
                 'route' => 'event-production', 'image' => 'assets/images/corp3.jpg',
             ],
             'brand-activation' => [
@@ -87,6 +91,10 @@ final class VnvProductionCatalog
                 $service['tier_inclusions'] = $slug === 'day-coordinator'
                     ? ['Dedicated coordinator', 'Dedicated coordinator', 'Includes one assistant coordinator', 'Includes one assistant coordinator']
                     : ['Up to 3 scheduled planning meetings', 'Up to 4 scheduled planning meetings', 'Up to 5 scheduled planning meetings', 'Up to 6 scheduled planning meetings'];
+                $service['quote_tier'] = [
+                    'label' => self::CUSTOM_GUEST_TIER, 'price' => 'Custom quote',
+                    'details' => $slug === 'day-coordinator' ? self::CUSTOM_COORDINATION : 'We scope the planning team and scheduled meetings for your event.',
+                ];
                 $service['price'] = 'Starting at $' . number_format(reset($service['tiers']));
             }
             $service['request_service'] = $slug;

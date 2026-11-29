@@ -443,6 +443,7 @@
                                         {% if package %}
                                             <ul aria-label="Fees by guest count">
                                                 {% for tier, price in package.tiers %}<li>{{ tier }} · <strong>${{ price|number_format(0, '.', ',') }}</strong> · {{ package.tier_inclusions[loop.index0] }}</li>{% endfor %}
+                                                <li>{{ package.quote_tier.label }} · <strong>{{ package.quote_tier.price }}</strong> · {{ package.quote_tier.details }}</li>
                                             </ul>
                                             <p>{{ package.extras }}</p>
                                             {% if package.request_service == 'day-coordinator' %}<p>{{ package.details }}</p>{% else %}<p>On-site coordination is booked separately as <a href="{{ path('product/' ~ coordinator_slug) }}">Day Coordinator</a>.</p>{% endif %}
@@ -498,7 +499,7 @@
         {% if proposal_services %}
         <section class="pc-section">
             <h2>Production &amp; activation proposals</h2>
-            <p>Choose the fixed fee that fits your event. You approve direct event costs separately before we commit to them.</p>
+            <p>Compare the production fees for your event. For more than 500 guests, we prepare a custom quote. You approve direct event costs separately before we commit to them.</p>
             <div class="pc-grid cols-3">
                 {% for slug, service in proposal_services %}
                 <article class="pc-card">

@@ -131,7 +131,12 @@
                             <span class="vnv-story-card__label">{{ story.label }}</span>
                             <h3>{{ story.name }}</h3>
                             <p>{{ story.card_copy }}</p>
-                            <button class="vnv-story-card__button" type="button" data-vnv-story-open="{{ story.id }}" aria-haspopup="dialog" aria-controls="vnv-story-modal-{{ story.id }}">View Our Story <span aria-hidden="true">→</span></button>
+                            {% if story.id == 'victoria-venezuela' %}
+                                <a class="vnv-story-card__button" href="{{ story.external_url }}" target="_blank" rel="noopener noreferrer">View Our Story <span aria-hidden="true">→</span></a>
+                                <button class="vnv-story-card__button" type="button" data-vnv-story-open="{{ story.id }}" aria-haspopup="dialog" aria-controls="vnv-story-modal-{{ story.id }}">How VNV produced the event</button>
+                            {% else %}
+                                <button class="vnv-story-card__button" type="button" data-vnv-story-open="{{ story.id }}" aria-haspopup="dialog" aria-controls="vnv-story-modal-{{ story.id }}">View Our Story <span aria-hidden="true">→</span></button>
+                            {% endif %}
                         </div>
                     </article>
                 {% endfor %}

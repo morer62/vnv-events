@@ -120,7 +120,11 @@ function url(route) {
         assert.equal(await shakeModal.isHidden(), true, `${label}: Escape did not close Shake-A-Leg modal`);
         assert.equal(await shakeTrigger.evaluate((node) => document.activeElement === node), true, `${label}: story focus was not restored`);
 
-        await storyCards.nth(1).getByRole('button', { name: /View Our Story/ }).click();
+        const victoriaStory = storyCards.nth(1).getByRole('link', { name: /View Our Story/ });
+        assert.equal(await victoriaStory.getAttribute('href'), 'https://www.victoriavenezuelafoundation.org/events/2026-golf-tournament');
+        assert.equal(await victoriaStory.getAttribute('target'), '_blank');
+        assert.match(await victoriaStory.getAttribute('rel'), /\bnoopener\b/);
+        await storyCards.nth(1).getByRole('button', { name: /How VNV produced the event/ }).click();
         const victoriaModal = page.locator('#vnv-story-modal-victoria-venezuela');
         assert.equal(await victoriaModal.isVisible(), true, `${label}: Victoria modal did not open`);
         assert.equal(await victoriaModal.locator('[data-vnv-gallery-thumb]').count(), 15, `${label}: Victoria verified gallery size`);

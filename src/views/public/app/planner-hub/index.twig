@@ -2555,7 +2555,8 @@ h1, h2, h3, h4, .luxury-font {
 </section>
 
 {% include "templates/components/publicEventRequestModal.html.twig" with {
-    request_form_action: "/api/public/event-request"
+    request_form_action: "/api/public/event-request",
+    request_native_fallback: true
 } %}
 
 {% include "templates/layout/publicFooterVnv.html.twig" %}

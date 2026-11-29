@@ -831,8 +831,8 @@ h1, h2, h3, h4, h5, .luxury-font {
 
         <div class="trust-bar">
             <div class="trust-stat">
-                <div class="num">250+</div>
-                <div class="label">Small and midsize events each year</div>
+                <div class="num">200+</div>
+                <div class="label">Events produced per year</div>
             </div>
             <div class="trust-stat">
                 <div class="num">3</div>
@@ -860,6 +860,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 {% for tier, price in offer.tiers %}
                     <div><dt>{{ tier }}</dt><dd><strong>${{ price|number_format(0,'.',',') }}</strong></dd><dd class="tier-includes">{{ offer.tier_inclusions[loop.index0] }}</dd></div>
                 {% endfor %}
+                    <div><dt>{{ offer.quote_tier.label }}</dt><dd><strong>{{ offer.quote_tier.price }}</strong></dd><dd class="tier-includes">{{ offer.quote_tier.details }}</dd></div>
                 </dl>
                 <p>{{ offer.details }}</p>
                 <p>{{ offer.extras }}</p>

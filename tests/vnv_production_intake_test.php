@@ -78,9 +78,16 @@ namespace {
             expect(!str_contains(Records::$request['details'], 'Sample Organization'), 'Corporate fields leaked into planning');
         } else expect(Records::$request['details'] === 'Please contact me', 'Corporate fields leaked into traditional request');
     }
-    foreach ([0=>null,75=>1500,76=>2250,150=>2250,151=>2950,250=>2950,251=>3750,1001=>3750] as $guests => $price) {
+    foreach ([0=>null,75=>1500,76=>2250,150=>2250,151=>2950,250=>2950,251=>3750,500=>3750] as $guests => $price) {
         $plan = \App\Services\VnvCommercialIntake::project(['Event Planner'], ['guest_count'=>$guests]);
         expect($price === null ? $plan['notes'] === '' : str_contains($plan['notes'], '$'.number_format($price)), 'Incorrect request tier at '.$guests.' guests');
+    }
+    foreach ([501, 1001] as $guests) {
+        foreach (['Event Planner', 'Wedding Planner', 'Event Coordinator', 'Full Event Production Plus', 'Brand Activation'] as $service) {
+            $plan = \App\Services\VnvCommercialIntake::project([$service], ['guest_count'=>$guests]);
+            expect(str_contains(strtolower($plan['notes']), 'custom quote') && !str_contains($plan['notes'], '$'), 'Expected an unpriced custom quote for '.$service);
+            if ($service === 'Event Coordinator') expect(str_contains($plan['notes'], 'two coordinators plus assistants'), 'Missing large-event staffing scope');
+        }
     }
     $_POST['contact_consent'] = '';
     Records::$request = Records::$mail = [];

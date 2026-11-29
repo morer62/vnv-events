@@ -13,10 +13,11 @@ $url = trim($_GET['url'] ?? '', '/');
 $parts = $url !== '' ? explode('/', $url) : [];
 $slug = $parts[1] ?? null;
 
-if ($slug === \App\Services\VnvStoreProduction::LEGACY_PLANNER_SLUG && SiteContext::siteKey() === 'vnvevents') {
+$legacyPackage = array_search($slug, \App\Services\VnvStoreProduction::LEGACY_PACKAGES, true);
+if ($legacyPackage !== false && SiteContext::siteKey() === 'vnvevents') {
     $query = $_GET;
     unset($query['url']);
-    $destination = \App\Utils\LocationUtils::pathFor('product/' . \App\Services\VnvProductionCatalog::PACKAGE_SLUGS['event-planner']);
+    $destination = \App\Utils\LocationUtils::pathFor('product/' . \App\Services\VnvProductionCatalog::PACKAGE_SLUGS[$legacyPackage]);
     header('Location: ' . $destination . ($query ? '?' . http_build_query($query) : ''), true, 301);
     exit;
 }
@@ -354,6 +355,10 @@ $gourmetSeoDescription = (string)$product->slug === 'brazo-gitano'
     ? 'Light sponge rolled with pastry cream, topped with fresh strawberries. Serves 10–12. Pickup in Sunrise.'
     : html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
+$planningSeo = isset($packagePrices[$slug])
+    ? ['canonical' => $canonicalUrl, 'og_image' => $imageUrl, 'og_image_alt' => $product->name]
+    : [];
+
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'product' => $product,
     'package_prices' => $packagePrices,
@@ -378,6 +383,6 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
         ? ['title' => $product->name . ' | VNV Gourmet To Go', 'description' => $gourmetSeoDescription, 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name . ' from VNV Gourmet To Go', 'site_name' => 'VNV Gourmet To Go']
         : ($isVnvGourmetService
             ? ['title' => $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
-            : []),
+            : $planningSeo),
     'schemaJson' => PublicSeoService::productSchema($product, $productFaqs),
 ]);

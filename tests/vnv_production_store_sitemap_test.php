@@ -52,7 +52,7 @@ namespace {
         'production-essential' => '$1,950',
         'full-event-production' => '$3,500',
         'full-event-production-plus' => '$4,500',
-        'advanced-production' => 'From $6,500',
+        'advanced-production' => 'Custom quote · from $6,500',
         'brand-activation' => '$1,500 for the first event day + $500 for each additional day',
     ];
     $services = VnvProductionCatalog::services();
@@ -70,11 +70,15 @@ namespace {
         'day-coordinator' => [850, 1100, 1400, 1750],
     ];
     foreach ($planningFees as $key => $fees) {
+        if (($services[$key]['quote_tier']['price'] ?? null) !== 'Custom quote' || end($services[$key]['tiers']) !== $fees[3]
+            || array_key_last($services[$key]['tiers']) !== '251–500 guests') {
+            throw new RuntimeException('Missing or mispriced custom guest tier: ' . $key);
+        }
         if (array_values($services[$key]['tiers']) !== $fees || count($services[$key]['tier_inclusions']) !== 4) {
             throw new RuntimeException('Incorrect guest tiers or inclusions for ' . $key);
         }
     }
-    if (VnvStoreProduction::packagePrices('vnvevents') !== ['event-planner-packages' => 1500, 'wedding-planner-packages' => 1950, 'day-coordinator-service-packages-premium' => 850]
+    if (VnvStoreProduction::packagePrices('vnvevents') !== ['event-planner-packages' => 1500, 'wedding-planner-packages' => 1950, 'day-coordinator-packages' => 850]
         || VnvStoreProduction::packagePrices('miamitechlab') !== []) {
         throw new RuntimeException('Unexpected planning product slugs, prices or site scope');
     }

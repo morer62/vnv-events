@@ -14,6 +14,7 @@
         <section>
             <h1>{{ service.name }}</h1><p>{{ service.summary }}</p>
             <p class="fee">{{ service.price }}</p>
+            {% if slug != 'advanced-production' %}<p>{{ constant('App\\Services\\VnvProductionCatalog::LARGE_EVENT_PRICING') }}</p>{% endif %}
             {% if slug != 'brand-activation' %}<p>{{ fee_includes }}</p>{% endif %}
             <p>{{ direct_costs }}</p>
             <p>On-site coordination is booked separately as <a style="color:inherit" href="{{ path('product/' ~ coordinator_slug) }}">Day Coordinator</a>.</p>

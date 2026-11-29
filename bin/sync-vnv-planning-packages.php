@@ -29,7 +29,7 @@ $change = static function (string $sql, array $params) use ($apply, &$deltas, $p
     if ($apply) $pdo->prepare($sql)->execute($params);
 };
 $products = Catalog::services();
-$tierSlugs = ['guests-up-to-75', 'guests-76-150', 'guests-151-250', 'guests-251-plus'];
+$tierSlugs = ['guests-up-to-75', 'guests-76-150', 'guests-151-250', 'guests-251-500'];
 $oldVariants = [
     'event-planner' => ['EPP1-1','EPP1-2','EPP1-3','EPP1-4'],
     'day-coordinator' => ['DC1-1','DC1-2','DC1-3','DC1-4'],
@@ -43,7 +43,7 @@ try {
     foreach (Catalog::PACKAGE_SLUGS as $key => $slug) {
         $service = $products[$key];
         $rows = $select("SELECT * FROM store_products WHERE id_owner=? AND site_key='vnvevents' AND slug IN (?,?)".$lock,
-            [$owner, $slug, $key === 'event-planner' ? VnvStoreProduction::LEGACY_PLANNER_SLUG : $slug]);
+            [$owner, $slug, VnvStoreProduction::LEGACY_PACKAGES[$key] ?? $slug]);
         if (count($rows) > 1 || (!$rows && $key !== 'wedding-planner')) throw new RuntimeException("Missing or ambiguous product: $key.");
         $row = $rows[0] ?? null;
         $name = $service['name'];
@@ -53,7 +53,8 @@ try {
             $index = array_search($tier, Catalog::GUEST_TIERS, true);
             $html .= '<li><strong>'.$tier.' — $'.number_format($price).'</strong> · '.$service['tier_inclusions'][$index].'</li>';
         }
-        $html .= '</ul><p>'.$service['extras'].'</p>';
+        $custom = $service['quote_tier'];
+        $html .= '<li><strong>'.$custom['label'].' — '.$custom['price'].'</strong> · '.$custom['details'].'</li></ul><p>'.$service['extras'].'</p>';
         if ($key !== 'day-coordinator') {
             $html .= '<p>On-site coordination is booked separately as <a href="/product/'.Catalog::PACKAGE_SLUGS['day-coordinator'].'">Day Coordinator</a>.</p>';
         }
@@ -92,7 +93,8 @@ try {
                 if (isset($bySlug[$v['slug']])) throw new RuntimeException("Duplicate guest tier for $key.");
                 $bySlug[$v['slug']] = $v;
             } elseif ($v['status'] === 'ACTIVE') {
-                if (!in_array($v['sku'], $oldVariants[$key], true)) throw new RuntimeException("Unrecognized active variation on $key. Review before applying.");
+                $previousOpenTier = $v['slug'] === 'guests-251-plus' && $v['sku'] === strtoupper('VNV-'.$key.'-guests-251-plus');
+                if (!$previousOpenTier && !in_array($v['sku'], $oldVariants[$key], true)) throw new RuntimeException("Unrecognized active variation on $key. Review before applying.");
                 $change("UPDATE store_product_variations SET status='INACTIVE',updated_at=NOW() WHERE id=? AND id_product=?", [$v['id'],$id]);
             }
         }

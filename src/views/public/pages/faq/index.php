@@ -58,12 +58,13 @@ $router->get(function () {
         foreach ($service['tiers'] as $guestCount => $price) {
             $tiers[] = $guestCount . ' — $' . number_format($price);
         }
+        $tiers[] = $service['quote_tier']['label'] . ' — ' . $service['quote_tier']['price'];
         return implode(', ', $tiers) . '.';
     };
-    $meetingTerms = 'The four guest tiers include up to 3, 4, 5 or 6 scheduled planning meetings, respectively. ' . VnvProductionCatalog::PLANNING_EXTRAS;
-    $coordinatorTerms = VnvProductionCatalog::COORDINATION_DETAILS . ' The 151–250 and 251+ guest tiers include an assistant coordinator. ' . VnvProductionCatalog::COORDINATION_EXTRAS;
+    $meetingTerms = 'The four published fees include up to 3, 4, 5 or 6 scheduled planning meetings, respectively. ' . VnvProductionCatalog::PLANNING_EXTRAS;
+    $coordinatorTerms = VnvProductionCatalog::COORDINATION_DETAILS . ' The 151–250 and 251–500 guest tiers include one assistant coordinator. The custom quote for 501+ guests includes at least two coordinators plus assistants. ' . VnvProductionCatalog::COORDINATION_EXTRAS;
     $roles = 'On-site coordination is booked separately as Day Coordinator. A different person takes the plan from your planner or producer and runs the event day.';
-    $planningAnswer = 'Event planning starts at $' . number_format(min($production['event-planner']['tiers'])) . ', and wedding planning starts at $' . number_format(min($production['wedding-planner']['tiers'])) . '. The fixed fee depends on guest count and program days. ' . $roles;
+    $planningAnswer = 'Event planning starts at $' . number_format(min($production['event-planner']['tiers'])) . ', and wedding planning starts at $' . number_format(min($production['wedding-planner']['tiers'])) . '. Through 500 guests, the fixed fee depends on guest count and program days. ' . VnvProductionCatalog::LARGE_EVENT_PRICING . ' ' . $roles;
     $rentalsAnswer = 'VNV Events can combine rentals, decor, staffing and production with a catering or planning request. Rentals and visual production can include tents, tables, chairs, linens, chargers, dance floors, lighting, backdrops, draping, florals, balloons, welcome boards, photo, video, DJ and event staff.';
 
     $markets = [
@@ -106,8 +107,8 @@ $router->get(function () {
         ['What is the VNV Events retainer policy?', 'VNV requires a 50% retainer to reserve the event date. The retainer is non-refundable and is treated as liquidated damages because the company blocks staff, inventory, vendors and production capacity for that date.'],
         ['When is the final balance due for a VNV event?', 'The remaining balance is due no later than 48 hours before the event. Late payment or non-payment can cancel the event services and forfeit the retainer under the VNV service agreement.'],
         ['Does VNV Events accept cash payments?', 'VNV accepts Stripe, Square or bank transfer only. Cash is not accepted for event services under the current service agreement.'],
-        ['Can I reduce or swap services after paying the retainer?', 'Once the retainer is paid, the agreement cannot be modified unilaterally. Reductions, swaps or major scope changes are subject to VNV approval and may include additional fees.'],
-        ['What happens if I request extra services during the event?', 'Additional services requested during or after the event require written approval and must be paid in full within 48 hours after the event. Your Day Coordinator or other separately booked on-site staff may incur additional charges under their service terms.'],
+        ['Can I reduce or swap services after paying the retainer?', 'Once the retainer is paid, the agreement cannot be modified unilaterally. Submit changes through VNV-Q. Both parties must approve the revised scope and any fees in writing.'],
+        ['What happens if I request extra services during the event?', 'Additional services requested on the event day require written approval from both you and VNV before work begins. The rate in your approved proposal applies, or both parties must approve a quote where no rate is published. Payment is due within 48 hours after the event. Your Day Coordinator or other separately booked on-site staff may incur additional charges under their service terms.'],
         ['Does VNV Events refund services after setup has started?', 'No. Fees are fully earned once the event becomes executable, including when staff arrives, food or equipment is prepared, rentals are delivered, decor is installed, or VNV is fully staffed and available to perform.'],
         ['What venue access does VNV Events need?', 'Clients must provide the exact address and venue contact at least 48 hours before the event. VNV requires venue access at least 3 hours before setup and 2 hours after breakdown unless the written proposal states otherwise.'],
         ['What power does VNV Events need at the venue?', 'VNV requires two functional power outlets within 10 feet of the setup area unless another power plan is approved. Power needs can change when lighting, DJ, cooking stations, production or photo/video equipment are included.'],
