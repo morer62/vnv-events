@@ -169,8 +169,8 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://vnvevents.com/product/day-coordinator-service-packages-premium</loc>
-    <lastmod>2026-04-16</lastmod>
+    <loc>https://vnvevents.com/product/day-coordinator-packages</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -253,8 +253,14 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://vnvevents.com/product/event-planners-premium-packag</loc>
-    <lastmod>2026-04-16</lastmod>
+    <loc>https://vnvevents.com/product/event-planner-packages</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vnvevents.com/product/wedding-planner-packages</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
