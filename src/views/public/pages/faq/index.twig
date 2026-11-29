@@ -752,7 +752,7 @@ body {
                     </p>
                     <div class="faq-hero__actions">
                         <a class="faq-btn faq-btn--gold" href="#faq-search">Search questions</a>
-                        <a class="faq-btn faq-btn--ghost" href="#" data-vnv-open-request>Start a request</a>
+                        <a class="faq-btn faq-btn--ghost" href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request>Start a request</a>
                     </div>
                 </div>
 
@@ -841,7 +841,7 @@ body {
                         Send the date, city, venue, guest count and services you need. VNV will turn the FAQ into an actual event scope for catering, planning, decor, staffing, DJ, rentals or production.
                     </p>
                 </div>
-                <a class="faq-btn faq-btn--gold" href="#" data-vnv-open-request>New request</a>
+                <a class="faq-btn faq-btn--gold" href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request>New request</a>
             </div>
         </div>
     </section>

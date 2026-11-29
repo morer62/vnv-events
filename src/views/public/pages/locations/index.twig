@@ -198,7 +198,7 @@
                 <h1>VNV Event <em>Locations</em></h1>
                 <p>Discover where we craft unforgettable celebrations — curated city guides, local insight, and the same luxury standards in every market we serve.</p>
                 <div class="loc-head-actions">
-                    <a href="#" data-vnv-open-request class="loc-btn loc-btn-gold">Start New Request</a>
+                    <a href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request class="loc-btn loc-btn-gold">Start New Request</a>
                     <a href="tel:+13052045427" class="loc-btn loc-btn-ghost">Call (305) 204-5427</a>
                 </div>
             </div>
@@ -268,7 +268,7 @@
         </div>
         <div class="loc-no-results" data-loc-empty hidden>
             <h3>No locations match</h3>
-            <p>Try another city, county, or keyword — or <a href="#" data-vnv-open-request>tell us where you’re planning</a> and we’ll help.</p>
+            <p>Try another city, county, or keyword — or <a href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request>tell us where you’re planning</a> and we’ll help.</p>
         </div>
         {% if pagination.total_pages|default(1) > 1 %}
             <nav class="loc-pagination" aria-label="Locations pagination">

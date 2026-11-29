@@ -346,6 +346,7 @@
 {% if request_native_fallback|default(false) %}
 <section class="vnv-request-fallback" aria-labelledby="vnv-native-title">
     <h2 id="vnv-native-title">Tell us about your event</h2>
+    {% if alertMessage.type|default('') in ['warning', 'error'] %}<p role="alert">{{ alertMessage.message }}</p>{% endif %}
     <form method="post" action="{{ path('api/public/quick-request') }}">
         <input type="hidden" name="_token" value="{{ quick_request_csrf }}">
         <input type="hidden" name="request_type" value="EVENT">

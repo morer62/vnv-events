@@ -28,6 +28,9 @@ function quickRequestOwnerId(): int
 
 function quickRequestRedirect(bool $success = false): void
 {
+    if (!$success && quickRequestField('form_source', 80) === 'header_event_request') {
+        LocationUtils::redirectTo(LocationUtils::pathFor('') . '?request_service=general#vnvRequestModal');
+    }
     if (quickRequestField('form_source', 80) === 'retro_glam_private_event') {
         LocationUtils::redirectInternal(RetroGlamEditions::requestPath(quickRequestField('retro_edition', 80), 'host', $success));
     }
