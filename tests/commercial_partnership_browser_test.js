@@ -38,6 +38,14 @@ function url(route) {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       const response = await page.goto(url(route), { waitUntil: 'domcontentloaded' });
+      const requestForm = page.locator('#vnvRequestForm');
+      if (await requestForm.count()) {
+        const expected = new URL(base);
+        expected.search = '';
+        const mount = expected.pathname.replace(/\/index\.php$/, '').replace(/\/$/, '');
+        const action = await requestForm.evaluate(form => new URL(form.action).pathname);
+        assert.equal(action, mount + '/api/public/event-request', route + ': wrong request submission URL');
+      }
       const label = `${route}/${viewport.name}`;
       assert.equal(response.status(), 200, `${label}: status`);
       assert.equal(await page.locator('h1').count(), 1, `${label}: must contain one H1`);
