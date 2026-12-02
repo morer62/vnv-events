@@ -1186,7 +1186,7 @@ $router->post(function () {
         $subscriptionCheckout = $isRecurringOrder || strtoupper((string)($cart->pricing_mode ?? '')) === StoreOrdersRepository::PRICING_SUBSCRIPTION;
         foreach ($cartItems as $item) {
             $product = $productsRepo->getOne(['id' => (int)$item->id_product, 'id_owner' => $ownerId]);
-            if (!$product || strtoupper((string)($product->purchase_mode ?? 'REQUEST')) !== 'DIRECT' || !(int)($product->allow_immediate_payment ?? 0)) {
+            if (!StoreProductsRepository::allowsImmediatePurchase($product)) {
                 echo json_encode(['success' => false, 'message' => 'One or more products require confirmation and cannot be paid through direct checkout.']);
                 return;
             }

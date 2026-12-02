@@ -241,11 +241,19 @@ $relatedProducts = method_exists($productsRepository, 'getPublicRelatedProducts'
     : [];
 
 $storeActiveRaw = $_ENV['STORE_ACTIVE'] ?? getenv('STORE_ACTIVE') ?? 'YES';
-$storeActive = strtoupper(trim((string)$storeActiveRaw)) === 'YES'
-    || (
-        strtoupper((string)($product->purchase_mode ?? 'REQUEST')) === 'DIRECT'
-        && (int)($product->allow_immediate_payment ?? 0) === 1
-    );
+$allowsImmediatePurchase = StoreProductsRepository::allowsImmediatePurchase($product);
+$storeActive = strtoupper(trim((string)$storeActiveRaw)) === 'YES' || $allowsImmediatePurchase;
+
+$requestServiceKey = null;
+if ($siteKey === SiteContext::DEFAULT_SITE_KEY) {
+    $offers = require dirname(__DIR__, 5) . '/config/vnv-commercial-offers.php';
+    foreach ($offers as $offer) {
+        if ($offer['product'] === $slug) {
+            $requestServiceKey = $offer['key'];
+            break;
+        }
+    }
+}
 $productFaqs = product_extract_faqs_from_html($product->description ?? '');
 $foodProfile = null;
 $productRecommendations = [];
@@ -373,6 +381,8 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'product_media' => $productMedia,
     'product_option_groups' => $productOptionGroups,
     'store_active' => $storeActive,
+    'allows_immediate_purchase' => $allowsImmediatePurchase,
+    'offer_request_service_key' => $requestServiceKey,
     'gourmet_settings' => (new GourmetExpressService())->settings($ownerId, $siteKey),
     'is_gourmet_express' => $isGourmet,
     'is_vnv_gourmet_service' => $isVnvGourmetService,

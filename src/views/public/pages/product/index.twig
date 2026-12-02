@@ -1,5 +1,6 @@
 {% extends "templates/base.store.twig" %}
 {% set product_brand_label = is_gourmet_express|default(false) ? 'VNV Gourmet To Go' : (is_vnv_gourmet_service|default(false) ? 'VNV Gourmet' : 'VNV Events') %}
+{% set request_service_key = offer_request_service_key ?: package_service %}
 {% set is_box_builder = product and product.slug in ['appetizer-box','appetizer-box-breakfast-brunch','dessert-box'] %}
 {% set brazo_meta_description = 'Light sponge rolled with pastry cream, topped with fresh strawberries. Serves 10–12. Pickup in Sunrise.' %}
 
@@ -569,7 +570,7 @@
                             </div>
                         {% endif %}
 
-                        {% if store_active and (not is_gourmet_express or product_option_groups|length) and not (package_service and product.purchase_mode == 'REQUEST') %}
+                        {% if store_active and allows_immediate_purchase and (not is_gourmet_express or product_option_groups|length) %}
                             <div class="pp-price-note" id="product-price-note">
                                 {% if product.product_type == 'VARIABLE' %}
                                     {% if is_gourmet_express %}Select a size and varieties to see the exact price.{% else %}Select an option to see the exact price.{% endif %}
@@ -600,9 +601,9 @@
                         <div class="pp-purchase-box">
                             <h3>Request this experience</h3>
                             <p>This product requires confirmation from our team before payment.</p>
-                            <a href="{{ package_service ? path('') ~ '?request_service=' ~ package_service ~ '#vnvRequestModal' : path('/#request') }}" class="pp-btn pp-btn-main" data-vnv-open-request {% if package_service %}data-vnv-request-service="{{ package_service }}"{% endif %}>Start a request</a>
+                            <a href="{{ request_service_key ? path('') ~ '?request_service=' ~ request_service_key ~ '#vnvRequestModal' : path('/#request') }}" class="pp-btn pp-btn-main" data-vnv-open-request {% if request_service_key %}data-vnv-request-service="{{ request_service_key }}"{% endif %}>{{ offer_request_service_key ? 'Check Availability' : 'Start a request' }}</a>
                         </div>
-                    {% elseif store_active and product.allow_immediate_payment|default(0) %}
+                    {% elseif store_active and allows_immediate_purchase %}
                         <div class="pp-purchase-box">
                             <form id="public-product-form">
                                 <input type="hidden" name="id_product" value="{{ product.id }}">
