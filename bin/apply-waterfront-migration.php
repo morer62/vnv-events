@@ -21,7 +21,7 @@ foreach (
 ) {
     if (
         !preg_match(
-            "/^CREATE TABLE IF NOT EXISTS vnv_waterfront_(applications|events)\s*\(/",
+            "/^CREATE TABLE IF NOT EXISTS vnv_waterfront_(applications|events|club_events)\s*\(/",
             $statement,
         )
     ) {
@@ -30,7 +30,7 @@ foreach (
     $db->query($statement);
     $db->execute();
 }
-foreach (["vnv_waterfront_applications", "vnv_waterfront_events"] as $table) {
+foreach (["vnv_waterfront_applications", "vnv_waterfront_events", "vnv_waterfront_club_events"] as $table) {
     $db->query("SELECT COUNT(*) AS n FROM $table");
     $db->fetchOne();
 }

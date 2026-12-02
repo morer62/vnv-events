@@ -24,12 +24,6 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
             case "event":
                 $service->saveEvent($_POST);
                 break;
-            case "invite":
-                $service->invite(
-                    (int) ($_POST["event_id"] ?? 0),
-                    (int) ($_POST["application_id"] ?? 0),
-                );
-                break;
             default:
                 throw new DomainException("Choose an action.");
         }

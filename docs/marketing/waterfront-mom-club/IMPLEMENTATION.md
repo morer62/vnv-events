@@ -4,7 +4,9 @@
 
 Jonathan requested a separate branded subdomain for a private social club for mothers in Broward and Palm Beach County. The attached master prompt is the creative reference. His direct instruction overrides its optional-field recommendation: name, email, phone, city, county and social profile URL are required. Initial approved membership is free. No recurring payment or annual membership price has been activated.
 
-The initial release includes email-confirmed applications, manual Level 1 review, a free approved membership, a private Level 5 profile with photo/bio/interests, and official club events using VNV's existing invitation and event-payment infrastructure. Only staff create official events. Chat, member-organized meetups, a shared member directory, and paid membership renewal are future work, visibly identified as such. The directory checkbox requests notification, not permission to expose a profile now.
+The initial release includes email-confirmed applications, manual Level 1 review, a free approved membership, a private Level 5 profile with photo/bio/interests, and an official event feed. Only staff create official events. Chat, member-organized meetups, a shared member directory, and paid membership renewal are future work, visibly identified as such. The directory checkbox requests notification, not permission to expose a profile now.
+
+The free release is independent of the legacy Break Club. Approval never changes a historical membership, unsubscribe preference, companion or party size. Club events have their own table; staff can create, edit, publish or cancel them. Published future events appear only for approved members. A displayed admission amount is planned information; reservations, event payments and annual billing are not enabled. Implement club-branded reservations and edition-specific guest rules separately before selling admission. There is no WATERFRONT_EVENT_SALES flag in this release.
 
 ## Source and destinations
 
@@ -20,7 +22,7 @@ The initial release includes email-confirmed applications, manual Level 1 review
 
 CSRF, a honeypot, session throttling and the shared rate limiter protect public submissions. Public resubmission never overwrites approved member details merely because the visitor knows an email. Tokens are random, stored hashed, expire after 24 hours, and require a POST confirmation; email-scanner GETs cannot confirm. Application records remain available when mail delivery fails. Review requires a confirmed email. Welcome email is a separate explicit staff action with duplicate-send protection.
 
-The additive SQL migration creates `vnv_waterfront_applications` and `vnv_waterfront_events`. Existing Break Club membership, event, payment and unsubscribe history stays intact. An old contact becomes a Waterfront member only through a new verified application and explicit approval. Events are mapped to the club to prevent unrelated legacy events appearing in its member feed. Event payments reuse existing settlement verification and admission logic. Free membership does not imply that every experience has free admission.
+The additive SQL migration creates `vnv_waterfront_applications`, `vnv_waterfront_club_events` and the initially deployed, unused compatibility table `vnv_waterfront_events`. The nullable legacy member link remains for compatibility but new approvals do not populate it. Existing Break Club membership, event, payment and unsubscribe history stays intact. Old contacts need a new verified application and explicit approval. The new calendar never queries legacy events. Free membership does not imply free admission to every future experience.
 
 Photo uploads are limited to 5 MB, validated as JPEG/PNG/WebP, capped at 16 megapixels, re-encoded as a 600px JPEG, and stored outside the web root in `var/waterfront/{owner}`. Only the authenticated approved member can request her photo. These files must never enter Git or public Drive. Photo replacement removes only the previously generated derivative.
 
@@ -36,19 +38,23 @@ Brand assets are live SVG wordmarks (horizontal, stacked, avatar, light/dark/mon
 
 `campaign.json` and `campaign.md` contain 12 English posts with ten hashtags each and experience-specific links. Suggested cadence is two per week after approval. They are review materials, not scheduled or published posts. Local review folder: `C:\Users\jonat\Videos\Waterfront Mom Club\Review 2026-12-02`.
 
-Seedance is used through CapCut Video Studio. The first 60-second film was generated at native 1280x720. A 1080p export must not be described as native 1080p if it is an upscale. The first automated-caption export contains dialogue from scene audio and is rejected; rebuild using the isolated narration and correct captions. In particular the yoga scene contains incidental conversation that should be muted. Correct script words include `flour`, `supper`, and `gala night`, regardless of ASR spelling. Never ship a raw auto-caption export without review.
+Seedance is used through CapCut Video Studio. The 60-second film uses six native 1280x720 moving scenes, a code-rendered closing card, consistent Marin narration and an original instrumental score. Six separate 15-second reels use original vertical Seedance scenes, native 496x864, delivered as 720x1280 reviews with preserved aspect ratio. Never label these native Full HD. Automated CapCut captions, incidental scene conversation and unrelated voice ad-libs were rejected. Final mixes mute scene audio and use corrected, punctuation-aware captions. Main-film captions are a same-origin WebVTT track plus transcript. Correct script words include flour, supper and gala night. Soft original music stays below narration; a limiter prevents clipping.
 
 Removing CapCut AI requires acceptance of new platform terms; action-time user confirmation was requested and must be received before accepting. No credit purchase or subscription upgrade is authorized. The actual credit confirmation governs spending, not the agent's prose estimate. Export and validate aspect ratio, duration, legibility, natural anatomy, voice/music balance, safe zones and all CTA text. Six vertical invitations should be original vertical compositions, not crops of the horizontal film.
 
-The Ground Floor recruitment video is a separate deliverable, not a Mom Club clip. It should show varied event professionals in minimal photoreal moving scenes, invite DMs or email `contact@vnvevents.com`, and explain Sunday recordings in Sunrise for the three counties. No social publication before review.
+The Ground Floor recruitment video is a separate 30-second deliverable using three Seedance scenes, Cedar narration, corrected short captions, original music and a legible code-rendered end card. It invites DMs or email `contact@vnvevents.com` and explains Sunday recordings in Sunrise for Miami-Dade, Broward and Palm Beach. The public guest form saves into Lead Intake. No social publication before review.
+
+Review assets: [Mom Club campaign](https://drive.google.com/drive/folders/1DQjW1iQ2GfKhXJ27fd3-lArW64hto7z-) and [The Ground Floor invitation](https://drive.google.com/drive/folders/16ugX_x4Q-2Xt2Ypra3gAI4NSXatrYiXW). One file per final review reel; replace revisions in place. The campaign ZIP contains only 23 numbered graphics, seven SVG brand assets, captions, metadata and README, excluding QA screenshots. Local Production Sources preserves the render scripts. No private applicant data belongs in these folders.
 
 ## Verification evidence
 
 - PHP 8.2 syntax checks on all new/changed PHP passed after fixing a formatter default that used PHP 8.4 syntax.
-- Seven relevant Twig templates compile.
-- 22 disposable-database application, verification, review, profile, duplicate-send, owner and event-isolation checks passed.
+- Eight relevant Twig templates compile, including the dedicated application privacy notice at `/community-privacy`.
+- 24 disposable-database application, verification, review, profile, duplicate-send, owner and event-isolation checks passed, including exact preservation of a historical unsubscribed member and her companion.
 - 29 existing Break Club lifecycle checks passed, covering payments, refunds, independent companion arrival and tenant isolation.
 - Mobile 390px and desktop 1440px: all six dialog-to-interest journeys, required fields, consent default, Escape close and no horizontal overflow passed.
 - Real local HTTP application -> captured mail -> confirmation POST passed; invalid CSRF refused. No test mail sent to a real recipient.
 
 Do not claim production readiness solely from these local checks. Verify the deployed subdomain, SSL, migration, staff/member routes and actual SMTP delivery separately, then record the observed outcome.
+
+- Multipart photo validation, private re-encoding and safe derivative replacement passed. All eight review MP4s decode without errors: main 60s, six club reels 15s each, guest invitation 30s.

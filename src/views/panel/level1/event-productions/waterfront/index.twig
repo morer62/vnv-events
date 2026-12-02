@@ -36,18 +36,7 @@
 <button class="btn btn-success mb-3">Send welcome email</button>
 </form>
 {% endif %}
-{% if events %}<form method="post">
-<input type="hidden" name="csrf_token" value="{{ token }}">
-<input type="hidden" name="action" value="invite">
-<input type="hidden" name="application_id" value="{{ application.id }}">
-<select name="event_id" class="form-control">{% for event in events %}{% if event.status == 'PUBLISHED' %}<option value="{{ event.id }}">{{ event.title }}</option>
-{% endif %}
 
-{% endfor %}
-</select>
-<button class="btn btn-primary mt-2">Send event invitation</button>
-</form>
-{% endif %}
 
 {% endif %}
 </td>
@@ -73,7 +62,7 @@
 </label>
 <label class="col-md-6">Date and time · Miami<input class="form-control" type="datetime-local" name="starts_at" required>
 </label>
-<label class="col-md-6">Admission per person · USD<input class="form-control" type="number" name="price" min="0.50" step="0.01" required>
+<label class="col-md-6">Planned admission per person · USD<input class="form-control" type="number" name="price" min="0" max="99999.99" step="0.01" required>
 </label>
 <label class="col-md-6">Experience<select class="form-control" name="experience">{% for slug, experience in experiences %}<option value="{{ slug }}">{{ experience.name }}</option>
 {% endfor %}
@@ -87,8 +76,20 @@
 </div>
 <button class="btn btn-primary mt-3">Save event</button>
 </form>
-<p class="mt-3">
-<a href="{{ path('panel/event-productions/break-club') }}">Open admission and payment reports</a>
-</p>
+<p class="mt-3">The new club keeps its own event feed. Paid reservations and guest rules will be configured separately before an edition opens.</p>
+{% for event in events %}
+<details class="border-top py-3">
+<summary>{{ event.title }} · {{ event.status }} · {{ event.starts_at }}</summary>
+<form method="post" class="mt-3">
+<input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="action" value="event"><input type="hidden" name="event_id" value="{{ event.id }}">
+<label class="d-block">Title<input class="form-control" name="title" maxlength="160" value="{{ event.title }}" required></label>
+<label class="d-block">Location<input class="form-control" name="location" maxlength="220" value="{{ event.location }}" required></label>
+<label class="d-block">Date and time · Miami<input class="form-control" type="datetime-local" name="starts_at" value="{{ event.starts_at|date('Y-m-d\\TH:i') }}" required></label>
+<label class="d-block">Planned admission · USD<input class="form-control" type="number" name="price" min="0" max="99999.99" step="0.01" value="{{ (event.price_cents / 100)|number_format(2, '.', '') }}" required></label>
+<label class="d-block">Experience<select class="form-control" name="experience">{% for slug, experience in experiences %}<option value="{{ slug }}" {{ event.experience == slug ? 'selected' : '' }}>{{ experience.name }}</option>{% endfor %}</select></label>
+<label class="d-block">Status<select class="form-control" name="status">{% for status in ['DRAFT','PUBLISHED','CANCELLED'] %}<option value="{{ status }}" {{ event.status == status ? 'selected' : '' }}>{{ status }}</option>{% endfor %}</select></label>
+<button class="btn btn-primary mt-2">Update event</button>
+</form></details>
+{% endfor %}
 </section>
 </main>{% endblock %}

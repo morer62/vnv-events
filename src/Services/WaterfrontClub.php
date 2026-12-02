@@ -305,34 +305,9 @@ final class WaterfrontClub
                     "Choose an email-confirmed application awaiting review.",
                 );
             }
-            $memberId = null;
-            if ($decision === "APPROVED") {
-                $this->write(
-                    "INSERT INTO vnv_break_members (owner_id,name,email,phone,party_size,category,status,consent_at,confirmed_at) VALUES (:owner,:name,:email,:phone,1,'SOCIAL','ACTIVE',:consent,:verified) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
-                    [
-                        "owner" => $this->owner,
-                        "name" => $row["name"],
-                        "email" => $row["email"],
-                        "phone" => $row["phone"],
-                        "consent" => $row["consent_at"],
-                        "verified" => $row["verified_at"],
-                    ],
-                );
-                $member = $this->one(
-                    "SELECT id FROM vnv_break_members WHERE owner_id=:owner AND email=:email FOR UPDATE",
-                    ["owner" => $this->owner, "email" => $row["email"]],
-                );
-                $memberId = (int) $member["id"];
-                $this->write(
-                    "UPDATE vnv_break_members SET status='ACTIVE',confirmed_at=COALESCE(confirmed_at,:verified),consent_at=:consent,unsubscribed_at=NULL WHERE id=:id AND owner_id=:owner",
-                    [
-                        "verified" => $row["verified_at"],
-                        "consent" => $row["consent_at"],
-                        "id" => $memberId,
-                        "owner" => $this->owner,
-                    ],
-                );
-            }
+            // Approval belongs only to the new club. Preserve every legacy
+            // membership status, unsubscribe preference and companion unchanged.
+            $memberId = $row["member_id"];
             $this->write(
                 "UPDATE vnv_waterfront_applications SET status=:status,member_id=:member,reviewed_by=:staff,reviewed_at=UTC_TIMESTAMP() WHERE id=:id AND owner_id=:owner",
                 [
@@ -447,7 +422,7 @@ final class WaterfrontClub
                 "Choose a JPG, PNG or WebP photo up to 5 MB.",
             );
         }
-        $size = getimagesize($file["tmp_name"]);
+        $size = @getimagesize($file["tmp_name"]);
         if (
             !$size ||
             !in_array(
@@ -461,7 +436,7 @@ final class WaterfrontClub
                 "Choose a photo with supported dimensions.",
             );
         }
-        $image = imagecreatefromstring(file_get_contents($file["tmp_name"]));
+        $image = @imagecreatefromstring(file_get_contents($file["tmp_name"]));
         if (!$image) {
             throw new DomainException("This photo could not be read.");
         }
@@ -538,97 +513,41 @@ final class WaterfrontClub
 
     public function events(): array
     {
-        $this->query(
-            "SELECT e.*,w.experience FROM vnv_break_events e JOIN vnv_waterfront_events w ON w.event_id=e.id AND w.owner_id=e.owner_id WHERE e.owner_id=:owner ORDER BY e.starts_at",
-            ["owner" => $this->owner],
-        );
-        return array_map(static fn($r) => (array) $r, $this->db->fetchAll());
+        $this->query("SELECT * FROM vnv_waterfront_club_events WHERE owner_id=:owner ORDER BY starts_at", ["owner" => $this->owner]);
+        return array_map(static fn($row) => (array) $row, $this->db->fetchAll());
     }
 
     public function saveEvent(array $input): int
     {
         $experience = self::text($input, "experience", 60);
-        if (!isset(WaterfrontExperiences::all()[$experience])) {
-            throw new DomainException("Choose an experience.");
+        $title = self::text($input, "title", 160);
+        $location = self::text($input, "location", 255);
+        $when = self::text($input, "starts_at", 30);
+        $price = self::text($input, "price", 16);
+        $status = self::text($input, "status", 16);
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $when, new \DateTimeZone('America/New_York'));
+        if (!isset(WaterfrontExperiences::all()[$experience]) || !$title || !$location || !$date || $date->format('Y-m-d\TH:i') !== $when || !preg_match('/^\d{1,5}(?:\.\d{1,2})?$/D', $price) || !in_array($status, ['DRAFT','PUBLISHED','CANCELLED'], true)) {
+            throw new DomainException('Check the event title, location, date, planned admission and experience.');
         }
-        $id = (int) ($input["event_id"] ?? 0);
-        if (
-            $id &&
-            !$this->one(
-                "SELECT event_id FROM vnv_waterfront_events WHERE owner_id=:owner AND event_id=:id",
-                ["owner" => $this->owner, "id" => $id],
-            )
-        ) {
-            throw new DomainException("Choose a Waterfront event.");
+        $id = (int)($input['event_id'] ?? 0);
+        $params = ['owner' => $this->owner, 'title' => $title, 'location' => $location, 'starts' => $date->format('Y-m-d H:i:s'), 'price' => (int) round((float)$price*100), 'status' => $status, 'experience' => $experience];
+        if ($id) {
+            if (!$this->one('SELECT id FROM vnv_waterfront_club_events WHERE id=:id AND owner_id=:owner', ['id'=>$id,'owner'=>$this->owner])) {
+                throw new DomainException('Choose a Waterfront club event.');
+            }
+            $this->write('UPDATE vnv_waterfront_club_events SET title=:title,location=:location,starts_at=:starts,price_cents=:price,status=:status,experience=:experience WHERE id=:id AND owner_id=:owner', $params + ['id'=>$id]);
+            return $id;
         }
-        $events = new BreakClubService($this->db);
-        return $events->saveEvent($input, function (int $event) use (
-            $experience,
-        ) {
-            $this->write(
-                "INSERT INTO vnv_waterfront_events (event_id,owner_id,experience) VALUES (:event,:owner,:experience) ON DUPLICATE KEY UPDATE experience=VALUES(experience)",
-                [
-                    "event" => $event,
-                    "owner" => $this->owner,
-                    "experience" => $experience,
-                ],
-            );
-        });
-    }
-
-    public function invite(int $event, int $application): void
-    {
-        $row = $this->one(
-            "SELECT a.member_id FROM vnv_waterfront_applications a JOIN vnv_waterfront_events e ON e.owner_id=a.owner_id WHERE a.id=:application AND a.owner_id=:owner AND a.status='APPROVED' AND e.event_id=:event",
-            [
-                "application" => $application,
-                "owner" => $this->owner,
-                "event" => $event,
-            ],
-        );
-        if (!$row) {
-            throw new DomainException(
-                "Choose an approved member and a club event.",
-            );
-        }
-        (new BreakClubService($this->db))->invite(
-            $event,
-            (int) $row["member_id"],
-        );
+        $this->write('INSERT INTO vnv_waterfront_club_events (owner_id,title,location,starts_at,price_cents,status,experience) VALUES (:owner,:title,:location,:starts,:price,:status,:experience)', $params);
+        return (int)$this->db->lastId();
     }
 
     public function memberEvents(User $user): array
     {
-        $member = $this->member($user);
-        if (!$member) {
+        if (!$this->member($user)) {
             return [];
         }
-        $allowed = array_column($this->events(), "id");
-        return array_values(
-            array_filter(
-                (new BreakClubService($this->db))->memberEvents(
-                    (int) $member["member_id"],
-                ),
-                static fn($event) => in_array($event["id"], $allowed),
-            ),
-        );
-    }
-
-    public function checkout(User $user, int $event): string
-    {
-        $member = $this->member($user);
-        if (
-            !$member ||
-            !$this->one(
-                "SELECT event_id FROM vnv_waterfront_events WHERE owner_id=:owner AND event_id=:event",
-                ["owner" => $this->owner, "event" => $event],
-            )
-        ) {
-            throw new DomainException("Choose an available club invitation.");
-        }
-        return (new BreakClubService($this->db))->checkout(
-            $event,
-            (int) $member["member_id"],
-        );
+        $this->query("SELECT *,NULL AS registration_status FROM vnv_waterfront_club_events WHERE owner_id=:owner AND status='PUBLISHED' AND starts_at>:now ORDER BY starts_at", ['owner'=>$this->owner,'now'=>(new \DateTimeImmutable('now',new \DateTimeZone('America/New_York')))->format('Y-m-d H:i:s')]);
+        return array_map(static fn($row)=>(array)$row, $this->db->fetchAll());
     }
 }

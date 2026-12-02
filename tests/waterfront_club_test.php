@@ -29,6 +29,8 @@ $pdo->exec(
 $pdo->exec(
     file_get_contents(dirname(__DIR__) . "/db/20261202_waterfront_club.sql"),
 );
+$pdo->exec("INSERT INTO vnv_break_members (owner_id,name,email,phone,party_size,companion_name,category,status,consent_at,unsubscribed_at) VALUES (2,'Legacy Mom','qa@example.test','3055550100',2,'Legacy Guest','PARENT','UNSUBSCRIBED',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+$legacyBefore = $pdo->query("SELECT * FROM vnv_break_members")->fetchAll(PDO::FETCH_ASSOC);
 $pdo->exec(
     file_get_contents(dirname(__DIR__) . "/db/20261202_waterfront_club.sql"),
 );
@@ -117,11 +119,10 @@ $service->updateApplication($token, [
 ]);
 $service->review((int) $row["id"], "APPROVED", 2);
 ok(
-    (int) $pdo
-        ->query("SELECT COUNT(*) FROM vnv_break_members")
-        ->fetchColumn() === 1,
-    "approved application links exactly one membership",
+    $pdo->query("SELECT * FROM vnv_break_members")->fetchAll(PDO::FETCH_ASSOC) === $legacyBefore,
+    "new approval preserves legacy unsubscribe, companion and history exactly",
 );
+ok($pdo->query("SELECT status FROM vnv_waterfront_applications")->fetchColumn() === 'APPROVED', 'new membership approval is independent');
 ok(
     $pdo
         ->query("SELECT experience FROM vnv_waterfront_applications")
@@ -163,14 +164,15 @@ $service->updateProfile($user, [
 ]);
 ok($service->member($user)["biography"] === "A short bio", "profile is saved");
 $when = (new DateTimeImmutable("tomorrow"))->format("Y-m-d") . "T10:00";
-$event = $service->saveEvent([
+$eventInput = [
     "title" => "QA members morning",
     "location" => "QA venue",
     "price" => "35.00",
     "starts_at" => $when,
     "status" => "PUBLISHED",
     "experience" => "morning-terrace",
-]);
+];
+$event = $service->saveEvent($eventInput);
 ok(
     count($service->memberEvents($user)) === 1,
     "approved member sees club event",
@@ -188,23 +190,24 @@ ok(
 );
 ok(
     refuses(
-        fn() => $service->saveEvent([
-            "event_id" => $legacy,
-            "experience" => "morning-terrace",
-        ]),
+        fn() => $service->saveEvent(array_replace($eventInput, ['event_id' => 99999])),
     ),
     "club cannot edit unrelated event",
 );
 ok(
-    refuses(fn() => $service->checkout($user, $legacy)),
-    "club checkout rejects unrelated event",
+    $pdo->query("SELECT title FROM vnv_break_events")->fetchColumn() === 'Legacy event',
+    "club saves never alter legacy event records",
 );
+$service->saveEvent(array_replace($eventInput, ['event_id' => $event, 'status' => 'DRAFT']));
+ok(!$service->memberEvents($user), 'draft event is hidden from members');
+$service->saveEvent(array_replace($eventInput, ['event_id' => $event, 'status' => 'PUBLISHED']));
 $_ENV["SITE_BUSINESS_USER_ID"] = "3";
 $other = new App\Services\WaterfrontClub();
 ok(
     !$other->applications() &&
         !$other->member($user) &&
-        refuses(fn() => $other->review((int) $row["id"], "APPROVED", 3)),
+        refuses(fn() => $other->review((int) $row["id"], "APPROVED", 3)) &&
+        refuses(fn() => $other->saveEvent(array_replace($eventInput, ['event_id' => $event]))),
     "owner isolation",
 );
 $_ENV["SITE_BUSINESS_USER_ID"] = "2";

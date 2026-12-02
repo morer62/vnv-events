@@ -30,10 +30,6 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
                 $service->savePhoto($user, $_FILES["photo"]);
             }
             $service->updateProfile($user, $_POST);
-        } elseif (($_POST["action"] ?? "") === "checkout") {
-            LocationUtils::redirectTo(
-                $service->checkout($user, (int) ($_POST["event_id"] ?? 0)),
-            );
         } else {
             throw new DomainException("Choose an action.");
         }

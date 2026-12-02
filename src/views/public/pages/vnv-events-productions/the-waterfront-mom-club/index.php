@@ -35,17 +35,20 @@ $media = [];
 foreach (array_keys(WaterfrontExperiences::all()) as $slug) {
     $media[$slug] = [
         "poster" => is_file(
-            $root . "/public/assets/waterfront/" . $slug . ".webp",
+            $root . "/public/waterfront/media/" . $slug . ".webp",
         ),
         "video" => is_file(
-            $root . "/public/assets/waterfront/" . $slug . ".mp4",
+            $root . "/public/waterfront/media/" . $slug . ".mp4",
         ),
     ];
 }
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "experiences" => WaterfrontExperiences::all(),
     "media" => $media,
-    "film_ready" => is_file($root . "/public/assets/waterfront/club-film.mp4"),
+    "film_ready" => is_file($root . "/public/waterfront/media/club-film.mp4"),
+    "media_url" => ($waterfront_front_door ?? false)
+        ? WaterfrontClub::url() . "/media"
+        : SiteContext::publicBaseUrl() . "/waterfront/media",
     "token" => BreakClubService::csrfToken(),
     "notice" => $notice,
     "verification" => $verify,
