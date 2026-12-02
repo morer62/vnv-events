@@ -210,8 +210,11 @@ h2 {
 .film video {
   display: block;
   width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--ink);
   border: 0;
-  max-height: 690px;
 }
 .film > p,
 .film summary {
