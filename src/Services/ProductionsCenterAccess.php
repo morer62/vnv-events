@@ -50,14 +50,13 @@ final class ProductionsCenterAccess
                 $caps[] = $cap;
             }
         }
-        $crm = $direction || (bool)array_intersect(['crm_sponsors','crm'], $grants);
         $q = $this->db->prepare("SELECT u.id, TRIM(CONCAT_WS(' ',TRIM(u.name),u.lastname)) FROM users u
             WHERE u.is_active=1 AND ((u.id=? AND u.level=1) OR (u.id_owner=? AND u.level=4 AND EXISTS
             (SELECT 1 FROM user_feature_permissions p WHERE p.id_user=u.id AND p.feature_slug='pmc_center')))
             AND (?=1 OR u.id=?) ORDER BY u.name,u.lastname,u.id");
         $q->execute([$this->owner,$this->owner,(int)$direction,$id]);
         return ['owner_id'=>$this->owner,'site_key'=>$this->site,'user_id'=>$id,'level'=>$sessionLevel,
-            'capabilities'=>$caps,'crm'=>$crm,'managers'=>$q->fetchAll(PDO::FETCH_KEY_PAIR)];
+            'capabilities'=>$caps,'managers'=>$q->fetchAll(PDO::FETCH_KEY_PAIR)];
     }
 
     public function staff(): array

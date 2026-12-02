@@ -24,7 +24,6 @@
  ['Overdue tasks',b.metric.overdue,'tasks','overdue'],['Urgent tasks',b.metric.urgent,'tasks','urgent'],['Due within seven days',b.metric.next,'tasks','next'],
  ['Confirmed club tickets',b.tickets,'originals','']
 ] %}
-{% if b.opportunities is defined %}{% set cards=cards|merge([['Commercial opportunities',b.opportunities,'crm',''],['Pending proposals',b.proposal_count,'crm','proposals']]) %}{% endif %}
 {% for item in cards %}<div class="col-6 col-md-4 mb-3"><a class="card h-100 text-reset" href="{{ route }}?tab={{ item[2] }}&amp;scope={{ item[3] }}"><span class="card-body"><strong class="d-block h3">{{ item[1] }}</strong>{{ item[0] }}</span></a></div>{% endfor %}
 </div>
 {% endif %}
@@ -43,38 +42,6 @@
 {% else %}<p>No pending tasks match this view.</p>{% endif %}
 {% if tab=='tasks' %}{{ ui.page(b.task_total,b.filters,tab,route) }}{% endif %}
 </div></section>
-{% endif %}
-
-{% if tab=='crm' %}
-<section class="card mb-3"><div class="card-body"><div class="d-flex justify-content-between flex-wrap"><h2>Corporate relationships</h2>{% if pmc_crm_url %}<a href="{{ pmc_crm_url }}">Open partnership CRM to add or edit a contact</a>{% endif %}</div>
-<form method="get" action="{{ route }}" class="d-flex align-items-end gap-2 flex-wrap mb-3"><input type="hidden" name="tab" value="crm">
-<label>Search<input class="form-control" name="q" value="{{ b.filters.q }}" placeholder="Organization, contact or email"></label>
-<label>Relationship<select name="category" class="form-control"><option value="">All categories</option>{% for key,name in b.categories %}<option value="{{ key }}" {% if b.filters.category==key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
-<button class="btn btn-primary">Filter</button></form>
-{% if b.crm_rows %}<div class="table-responsive"><table class="table"><thead><tr><th>Opportunity</th><th>Organization / contact</th><th>Relationship</th><th>Stage</th><th>Next follow-up</th></tr></thead><tbody>
-{% for row in b.crm_rows %}<tr><td><a href="{{ route }}?tab=crm&amp;opportunity={{ row.id }}#opportunity">{{ row.title }}</a></td><td>{{ row.organization }} {{ row.contact_name }}</td><td>{{ b.categories[row.category]|default(row.category) }}</td><td>{{ row.stage|replace({'_':' '})|lower|title }}</td><td>{{ row.next_follow_up_at ?: 'Unscheduled' }}</td></tr>{% endfor %}
-</tbody></table></div>{{ ui.page(b.crm_total,b.filters,tab,route) }}{% else %}<p>No matching commercial opportunities.</p>{% endif %}
-</div></section>
-{% if b.record %}{% set r=b.record %}<section id="opportunity" class="card mb-3"><div class="card-body"><h2>{{ r.title }}</h2>
-{% if pmc_crm_url and r.pipeline!='ORIGINAL_PRODUCTION' %}<a href="{{ pmc_crm_url }}?edit={{ r.id }}">Edit contact and pipeline stage</a>{% endif %}
-<form action="{{ route }}" method="post" class="mb-3">{{ ui.form('work_crm_note',token,'crm',0) }}<input type="hidden" name="opportunity_id" value="{{ r.id }}">
-<label>Relationship<select name="category" class="form-control">{% for key,name in b.categories %}<option value="{{ key }}" {% if key==r.category %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
-<label>Next contact date<input type="date" class="form-control" name="follow_up" value="{{ r.next_follow_up_at|slice(0,10) }}"></label>
-<label class="d-block">Conversation or next action<textarea class="form-control" name="note" maxlength="500"></textarea></label>
-<button class="btn btn-primary mt-2">Save follow-up</button></form>
-{% if b.activities %}<h3>Activity history</h3><ul>{% for a in b.activities %}<li>{{ a.created_at }} · {{ a.summary }}</li>{% endfor %}</ul>{% endif %}
-{% if b.proposals %}<h3>Proposals</h3><ul>{% for a in b.proposals %}<li>Version {{ a.version_number }} · {{ a.status }}{% if a.sent_at %} · Sent {{ a.sent_at }}{% endif %}</li>{% endfor %}</ul>{% endif %}
-{% set last=b.proposals|first %}<details class="mb-3"><summary>Record a proposal or a client decision</summary><form method="post" action="{{ route }}">{{ ui.form('work_crm_proposal',token,'crm',0) }}<input type="hidden" name="opportunity_id" value="{{ r.id }}"><input type="hidden" name="proposal_id" value="{{ last.id|default(0) }}">
-<label>Status<select name="proposal_status" class="form-control">{% if not last or last.status!='DRAFT' %}<option value="DRAFT">Create draft revision</option>{% endif %}{% if last.status=='DRAFT' %}<option value="SENT">Record as sent</option>{% endif %}{% if last.status=='SENT' %}<option value="ACCEPTED">Record client acceptance</option><option value="DECLINED">Record client decline</option>{% endif %}</select></label>
-<label>Proposal or decision reference<input class="form-control" name="proposal_reference" maxlength="190" required></label><button class="btn btn-primary">Save proposal record</button></form></details>
-{% if b.documents %}<h3>Document references</h3><ul>{% for d in b.documents %}<li>{% if d.url %}<a href="{{ d.url }}" target="_blank" rel="noopener noreferrer">{{ d.label ?: d.asset_type }}</a>{% else %}{{ d.label ?: d.asset_type }}{% endif %}</li>{% endfor %}</ul>{% endif %}
-<details class="mb-3"><summary>Add a document reference</summary><form method="post" action="{{ route }}">{{ ui.form('work_crm_document',token,'crm',0) }}<input type="hidden" name="opportunity_id" value="{{ r.id }}"><label>Title<input class="form-control" name="document_label" maxlength="191" required></label><label>Restricted Drive, Microsoft, Asana or VNV link<input class="form-control" type="url" name="document_url" maxlength="500" required></label><button class="btn btn-primary">Add reference</button></form></details>
-{% if r.can_handoff %}<details><summary>Start a production from the approved agreement</summary><form method="post" action="{{ route }}" class="mt-2">{{ ui.form('work_crm_handoff',token,'active',0) }}<input type="hidden" name="opportunity_id" value="{{ r.id }}">
-<label>Event date<input name="date" type="date" class="form-control" required value="{{ r.event_date }}"></label>
-<label>Signed scope or approval reference<input name="approval_ref" class="form-control" maxlength="190" required></label>
-{% if b.direction %}<label>Existing order ID (optional)<input name="order_id" type="number" min="1" class="form-control"></label>{% endif %}
-<button class="btn btn-primary">Confirm production handoff</button></form></details>{% endif %}
-</div></section>{% endif %}
 {% endif %}
 
 {% if tab=='originals' %}

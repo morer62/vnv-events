@@ -1,16 +1,5 @@
 <?php
 
-use App\Utils\Router;
-use App\Utils\TemplateResponse;
+use App\Utils\LocationUtils;
 
-$router = new Router();
-
-$router->get(function () {
-    return TemplateResponse::render(__DIR__ . "/index.twig");
-});
-
-try {
-    $router->run();
-} catch (Exception $e) {
-    echo $e->getMessage();
-}
+LocationUtils::redirectInternal('panel/planner-hub/management/crm/lead');

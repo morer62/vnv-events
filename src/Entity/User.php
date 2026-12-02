@@ -306,6 +306,9 @@ public const EXTERNAL_USER_LEVEL = [4,5,6];
 
     public function hasPermissionForModule(string $module): bool {
         $module = strtolower($module);
+        if ($module === UserPermissions::CRM_SPONSORS) {
+            return false;
+        }
         $configured = false;
         $featureModules = [];
 
@@ -328,12 +331,11 @@ public const EXTERNAL_USER_LEVEL = [4,5,6];
         if ($configured && in_array($module, $managedModules, true)) {
             if ($module === UserPermissions::CRM) {
                 return isset($featureModules[UserPermissions::CRM])
-                    || isset($featureModules[UserPermissions::CRM_CLIENTS])
-                    || isset($featureModules[UserPermissions::CRM_SPONSORS]);
+                    || isset($featureModules[UserPermissions::CRM_CLIENTS]);
             }
 
             return isset($featureModules[$module])
-                || (($module === UserPermissions::CRM_CLIENTS || $module === UserPermissions::CRM_SPONSORS)
+                || (($module === UserPermissions::CRM_CLIENTS)
                     && isset($featureModules[UserPermissions::CRM]));
         }
 
@@ -343,7 +345,7 @@ public const EXTERNAL_USER_LEVEL = [4,5,6];
                 return true;
             }
             if (!$configured
-                && in_array($module, [UserPermissions::CRM_CLIENTS, UserPermissions::CRM_SPONSORS], true)
+                && $module === UserPermissions::CRM_CLIENTS
                 && $permissionModule === UserPermissions::CRM
             ) {
                 return true;

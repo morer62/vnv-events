@@ -31,7 +31,6 @@ function mobileDashboardManagementModules($user): array
     $routes = [
         UserPermissions::MOCHI => ['route'=>'panel/planner-hub/settings/automation','icon'=>'comments'],
         UserPermissions::CRM_CLIENTS => ['route'=>'panel/planner-hub/management/crm/lead','icon'=>'users'],
-        UserPermissions::CRM_SPONSORS => ['route'=>'panel/planner-hub/management/crm/partnerships','icon'=>'bullseye'],
         UserPermissions::STORAGE => ['route'=>'panel/planner-hub/management/storage','icon'=>'boxes'],
         UserPermissions::ORDERS => ['route'=>'panel/planner-hub/management/orders','icon'=>'briefcase'],
         UserPermissions::PAYROLL => ['route'=>'panel/planner-hub/management/payroll','icon'=>'money-check-alt'],

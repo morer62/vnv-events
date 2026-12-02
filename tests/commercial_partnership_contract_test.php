@@ -138,9 +138,9 @@ $sponsorRequest = file_get_contents($root . '/src/views/api/public/sponsor-reque
 $assert(str_contains($sponsorRequest, "'SPONSORSHIP'"), 'Sponsor requests are not connected to the sponsorship pipeline.');
 $assert(str_contains($sponsorRequest, 'contact_consent'), 'Sponsor requests are missing explicit contact consent.');
 $crmController = file_get_contents($root . '/src/views/panel/level1/planner-hub/management/crm/partnerships/index.php');
-$assert(str_contains($crmController, "in_array((int)\$user->getLevel(), [1, 6], true)"), 'Sensitive finance controls are not restricted to Direction.');
-$assert(str_contains($crmController, "\$filters['assigned_user_id']"), 'Team pipeline access is not limited to assigned opportunities.');
-$assert(str_contains($crmController, "'approve_commission'"), 'Commission approval workflow is missing.');
+$assert(str_contains($crmController, "getLevel() !== 1"), 'The archived CRM must be restricted to Level 1.');
+$assert(str_contains($crmController, 'http_response_code(405)'), 'The archive must reject write operations.');
+$assert(!\App\Services\CauseOnCueIntake::APPLICATIONS_OPEN, 'The Cause on Cue intake is closed.');
 
 $db = new Connection();
 foreach (['commercial_organizations', 'commercial_contacts', 'commercial_opportunities', 'commercial_support_grants', 'commercial_activation_orders', 'commercial_consents', 'commercial_commissions', 'commercial_audit_logs'] as $table) {

@@ -419,9 +419,7 @@ class Kernel
                         $module = $urlViews[3];
                         $requiredModule = $module;
                         if ($module === UserPermissions::CRM) {
-                            $requiredModule = (($urlViews[4] ?? '') === 'partnerships')
-                                ? UserPermissions::CRM_SPONSORS
-                                : UserPermissions::CRM_CLIENTS;
+                            $requiredModule = UserPermissions::CRM_CLIENTS;
                         }
 
                         if (!$user->hasPermissionForModule($requiredModule)) {

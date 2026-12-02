@@ -222,7 +222,20 @@ $router->post(function () {
     $user    = LoginService::getSession();
 
     if (($_POST["action"] ?? null) === "assign_user") {
-        $repo->update(["id_user" => (int)$_POST["user_id"]], ["id" => (int)$_POST["lead_id"]]);
+        $owner = (int)$user->getOwner();
+        $leadId = (int)($_POST['lead_id'] ?? 0);
+        $assignee = (int)($_POST['user_id'] ?? 0);
+        $person = $assignee > 0 && $assignee !== $owner
+            ? (new UserRepository())->getOne(['id' => $assignee, 'level' => 4, 'is_active' => 1])
+            : null;
+        $institution = (new \App\Repositories\InstitutionProfileRepository())->getByOwner($owner);
+        $belongs = $person && ((int)$person->id_owner === $owner
+            || ($institution && (new \App\Repositories\UserInstitutionsRepository())->userBelongsToInstitution($assignee, (int)$institution->id)));
+        if ($leadId <= 0 || !$repo->getOneByIdAndOwner($leadId, $owner) || ($assignee !== $owner && !$belongs)) {
+            MessageUtil::setMessage('Select a lead and team member from this CRM.');
+            LocationUtils::reload();
+        }
+        $repo->update(['id_user' => $assignee], ['id' => $leadId, 'id_owner' => $owner]);
         MessageUtil::setMessage("Lead reassigned successfully.");
         LocationUtils::reload();
     }

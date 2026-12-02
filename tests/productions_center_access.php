@@ -30,7 +30,7 @@ foreach ([[8,4,8],[9,4,9],[10,5,10],[11,4,11],[12,1,12],[2,4,2],[2,1,8]] as $cas
 denied(fn()=>(new ProductionsCenterAccess($db,2,'other'))->actor(2,1,2));
 $access->setGrants($owner,8,['pmc_center','pmc_provision']);
 $staff=$access->actor(8,4,8,42);
-check($staff['crm'] && array_keys($staff['managers']) === [8], 'Scoped managers / existing CRM');
+check(!isset($staff['crm']) && array_keys($staff['managers']) === [8], 'The center retains scoped managers independently of the retired CRM');
 check(in_array('accounts.create',$staff['capabilities'],true) && !in_array('accounts.lifecycle',$staff['capabilities'],true),'Delegated limits');
 denied(fn()=>$access->actor(8,4,8,99));
 denied(fn()=>$access->setGrants($staff,8,['pmc_lifecycle']));

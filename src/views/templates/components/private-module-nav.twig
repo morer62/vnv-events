@@ -26,9 +26,6 @@ document.addEventListener('DOMContentLoaded', function () {
       ['New customer', '{{ path('panel/planner-hub/management/crm/lead/create') }}']
     );
     {% endif %}
-    {% if user.level in [1, 3] or user.hasPermissionForModule('crm_sponsors') %}
-    crmLinks.push(['Partnership pipelines', '{{ path('panel/planner-hub/management/crm/partnerships') }}']);
-    {% endif %}
     if (crmLinks.length) groups.push({label: 'Customer relationships', links: crmLinks});
   } else if ((level === 1 || level === 4) && current.includes('/panel/planner-hub/management/storage')) {
     groups.push({label: 'Inventory & storage', links: [

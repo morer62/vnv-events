@@ -49,7 +49,7 @@ class CrmLeadRepository extends BaseRepository
 
         $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 
-        $this->db->query("SELECT * FROM `{$this->table}` $whereClause LIMIT :limit OFFSET :offset");
+        $this->db->query("SELECT * FROM `{$this->table}` $whereClause ORDER BY id DESC LIMIT :limit OFFSET :offset");
 
         foreach ($params as $key => $value) {
             $this->db->bind(":$key", $value);
@@ -76,14 +76,30 @@ class CrmLeadRepository extends BaseRepository
         ];
     }
 
-    public function getOneByIdAndOwner(int $id, int $institutionOwnerId): ?object
+    public function getOneByIdAndOwner(int $id, int $institutionOwnerId, ?int $assignedUserId = null, bool $lock = false): ?object
     {
-        $this->db->query("SELECT * FROM `{$this->table}` WHERE `id` = :id AND `id_owner` = :id_owner");
-        $this->db->bind(":id", $id);
-        $this->db->bind(":id_owner", $institutionOwnerId);
-        
-        $result = $this->db->fetchOne();
-        return !$result ? null : $result;
+        $sql = "SELECT * FROM {$this->table} WHERE id = :id AND id_owner = :id_owner";
+        if ($assignedUserId !== null) {
+            $sql .= " AND id_user = :assigned";
+        }
+        $this->db->query($sql . ($lock ? ' FOR UPDATE' : ''));
+        $this->db->bind(':id', $id);
+        $this->db->bind(':id_owner', $institutionOwnerId);
+        if ($assignedUserId !== null) {
+            $this->db->bind(':assigned', $assignedUserId);
+        }
+        return $this->db->fetchOne() ?: null;
+    }
+
+    public function releaseAssignment(int $id, int $ownerId, int $assignedUserId): bool
+    {
+        $this->db->query("UPDATE {$this->table} SET id_user = :owner WHERE id = :id AND id_owner = :scope AND id_user = :assigned");
+        $this->db->bind(':id', $id);
+        $this->db->bind(':owner', $ownerId);
+        $this->db->bind(':scope', $ownerId);
+        $this->db->bind(':assigned', $assignedUserId);
+        $this->db->execute();
+        return $this->db->rowCount() > 0;
     }
 
     public function getOneWithoutOwnership(array $conditions): ?object
@@ -123,7 +139,8 @@ class CrmLeadRepository extends BaseRepository
                 $this->db->bind(":{$key}", $value);
             }
 
-            return (bool) $this->db->execute();
+            $this->db->execute();
+            return true;
         } catch (\PDOException $th) {
             error_log("Error in addWithExplicitOwner: " . $th->getMessage());
             return false;

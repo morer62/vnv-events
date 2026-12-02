@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\CauseOnCueIntake;
+
 use App\Services\VnvProductionCatalog;
 use App\Utils\Router;
 use App\Utils\TemplateResponse;
@@ -26,6 +28,7 @@ $router->get(function () {
     return TemplateResponse::render(__DIR__ . '/index.twig', [
         'production_phases' => VnvProductionCatalog::phases(),
         'seo' => $seo,
+        'applications_open' => CauseOnCueIntake::APPLICATIONS_OPEN,
         'sponsor_question' => $sponsorQuestion,
         'sponsor_answer' => $sponsorAnswer,
         'partnership_csrf' => $_SESSION['partnership_csrf'],

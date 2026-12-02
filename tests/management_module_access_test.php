@@ -39,7 +39,7 @@ function makeLevel4User(array $permissions): User
 }
 
 $catalogSlugs = UserPermissions::managementModuleSlugs();
-foreach (['mochi', 'crm_clients', 'crm_sponsors', 'storage', 'orders', 'payroll', 'growth_hub'] as $required) {
+foreach (['mochi', 'crm_clients', 'storage', 'orders', 'payroll', 'growth_hub'] as $required) {
     assertModuleAccess(in_array($required, $catalogSlugs, true), "Missing management module {$required}");
 }
 
@@ -53,7 +53,8 @@ $explicit = makeLevel4User([
 ]);
 
 assertModuleAccess($explicit->hasPermissionForModule('storage'), 'Explicit Storage access was not granted.');
-assertModuleAccess($explicit->hasPermissionForModule('crm_sponsors'), 'Explicit Sponsors CRM access was not granted.');
+assertModuleAccess(!$explicit->hasPermissionForModule('crm_sponsors'), 'A retired CRM grant opens the old pipeline.');
+assertModuleAccess(!in_array('crm_sponsors', $catalogSlugs, true), 'The retired module is assignable.');
 assertModuleAccess(!$explicit->hasPermissionForModule('crm_clients'), 'Client CRM leaked through a legacy role permission.');
 assertModuleAccess(!$explicit->hasPermissionForModule('orders'), 'Unselected Orders access was granted.');
 assertModuleAccess(User::hasPermission($explicit, 'storage', 'delete'), 'Full module access did not cover write actions.');
@@ -64,7 +65,13 @@ $legacy = makeLevel4User([
 ]);
 
 assertModuleAccess($legacy->hasPermissionForModule('crm_clients'), 'Legacy CRM compatibility was removed.');
-assertModuleAccess($legacy->hasPermissionForModule('crm_sponsors'), 'Legacy Sponsors CRM compatibility was removed.');
+assertModuleAccess(!$legacy->hasPermissionForModule('crm_sponsors'), 'Legacy permissions must not open the retired CRM.');
+$assigned = makeLevel4User([
+    new UserPermissions2(UserPermissions::MANAGEMENT_CONFIGURED, 'feature_full'),
+    new UserPermissions2(UserPermissions::CRM_CLIENTS, 'feature_full'),
+]);
+assertModuleAccess($assigned->hasPermissionForModule('crm_clients'), 'The assigned CRM grant is missing.');
+assertModuleAccess(\App\Services\ApiAuthService::userPayload($assigned)['management_modules'][0]['route'] === 'panel/planner-hub/management/crm/lead', 'The mobile login payload is missing the CRM route.');
 assertModuleAccess($legacy->hasPermissionForModule('orders'), 'Legacy Orders compatibility was removed.');
 
 $requestTemplate = file_get_contents(dirname(__DIR__) . '/src/views/panel/level1/home/_event_requests.twig');
@@ -82,7 +89,7 @@ assertModuleAccess(str_contains($storageTemplate, 'Add New Item'), 'Container de
 
 $privateModuleNav = file_get_contents(dirname(__DIR__) . '/src/views/templates/components/private-module-nav.twig');
 assertModuleAccess(str_contains($privateModuleNav, "hasPermissionForModule('crm_clients')"), 'Context navigation does not isolate Client CRM access.');
-assertModuleAccess(str_contains($privateModuleNav, "hasPermissionForModule('crm_sponsors')"), 'Context navigation does not isolate Sponsors CRM access.');
+assertModuleAccess(!str_contains($privateModuleNav, 'crm/partnerships'), 'Context navigation exposes the retired CRM.');
 
 $twig = new Environment(new FilesystemLoader(dirname(__DIR__) . '/src/views'), [
     'cache' => false,

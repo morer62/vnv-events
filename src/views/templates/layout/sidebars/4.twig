@@ -2,13 +2,12 @@
 
 {% set canOrders = user.hasPermissionForModule('orders') %}
 {% set canCrmClients = user.hasPermissionForModule('crm_clients') %}
-{% set canCrmSponsors = user.hasPermissionForModule('crm_sponsors') %}
 {% set canStorage = user.hasPermissionForModule('storage') %}
 {% set canPayroll = user.hasPermissionForModule('payroll') %}
 {% set canMochi = user.hasPermissionForModule('mochi') %}
 {% set canGrowthHub = user.hasPermissionForModule('growth_hub') %}
 {% set canUsers = user.hasPermissionForModule('users') %}
-{% set canManagement = canOrders or canCrmClients or canCrmSponsors or canStorage or canPayroll or canMochi or canGrowthHub or canUsers %}
+{% set canManagement = canOrders or canCrmClients or canStorage or canPayroll or canMochi or canGrowthHub or canUsers %}
 
 <li class="sidebar-item">
     <a class="sidebar-link" href="{{ path('panel/home') }}">
@@ -98,19 +97,11 @@
 <li class="sidebar-item">
     <a class="sidebar-link" href="{{ path('panel/planner-hub/management/crm/lead') }}">
         <i class="align-middle" data-feather="users"></i>
-        <span class="align-middle">Client CRM</span>
+        <span class="align-middle">CRM</span>
     </a>
 </li>
 {% endif %}
 
-{% if canCrmSponsors %}
-<li class="sidebar-item">
-    <a class="sidebar-link" href="{{ path('panel/planner-hub/management/crm/partnerships') }}">
-        <i class="align-middle" data-feather="target"></i>
-        <span class="align-middle">Sponsors CRM</span>
-    </a>
-</li>
-{% endif %}
 
 {% if canStorage %}
 <li class="sidebar-item">

@@ -85,6 +85,7 @@ Después se ejecutan solamente las tareas posteriores que correspondan al cambio
 - regeneración de sitemap/robots/LLM files desde el mecanismo oficial del proyecto;
 - limpieza de caché de aplicación si el cambio realmente la requiere;
 - pruebas HTTP y funcionales de las rutas modificadas.
+- para páginas públicas modificadas, confirmar la URL canónica publicada, inspeccionarla en Google Search Console y usar Request Indexing. Registrar la solicitud o el bloqueo en el resultado del despliegue.
 
 ## Registro confirmado del 7 de noviembre de 2026
 

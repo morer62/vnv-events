@@ -26,7 +26,7 @@
           <select id="vnv-quick-type" name="request_type" required data-vnv-quick-type>
             <option value="EVENT" {{ quick_request_type == 'EVENT' ? 'selected' : '' }}>Plan an event</option>
             <option value="PRODUCTION" {{ quick_request_type == 'PRODUCTION' ? 'selected' : '' }}>Full event production</option>
-            <option value="NONPROFIT" {{ quick_request_type == 'NONPROFIT' ? 'selected' : '' }}>Nonprofit support</option>
+          {% if constant('App\\Services\\CauseOnCueIntake::APPLICATIONS_OPEN') %}<option value="NONPROFIT" {{ quick_request_type == 'NONPROFIT' ? 'selected' : '' }}>Nonprofit support</option>{% endif %}
             <option value="CORPORATE" {{ quick_request_type == 'CORPORATE' ? 'selected' : '' }}>Corporate event · by invitation</option>
             <option value="ACTIVATION" {{ quick_request_type == 'ACTIVATION' ? 'selected' : '' }}>Sponsor activation · by invitation</option>
           </select>

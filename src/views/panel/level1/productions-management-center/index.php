@@ -30,17 +30,17 @@ try {
     return;
 }
 $direction = $actor['level'] === 1;
-$tabs = ['overview'=>'Overview','crm'=>'Corporate CRM','active'=>'Active productions','past'=>'Past productions',
+$tabs = ['overview'=>'Overview','active'=>'Active productions','past'=>'Past productions',
     'originals'=>'Original experiences','tasks'=>'Tasks & priorities','accounts'=>'Software accounts',
     'demo'=>'Demo center','onboarding'=>'Onboarding & training','reports'=>'Reports'];
-if (!$actor['crm']) {
-    unset($tabs['crm']);
-}
 if ($direction) {
     $tabs['access'] = 'Team access';
 }
 $method = $_SERVER['REQUEST_METHOD'];
 $tab = $method === 'POST' ? ($_POST['tab'] ?? $_GET['tab'] ?? 'overview') : ($_GET['tab'] ?? 'overview');
+if ($method === 'GET' && $tab === 'crm') {
+    LocationUtils::redirectInternal('panel/planner-hub/management/crm/lead');
+}
 if (!is_string($tab) || !isset($tabs[$tab])) {
     http_response_code(403);
     echo 'This section is unavailable for your account.';
@@ -49,7 +49,7 @@ if (!is_string($tab) || !isset($tabs[$tab])) {
 $route = LocationUtils::pathFor('panel/productions-management-center');
 $sessionKey = $actor['owner_id'].'/'.$actor['user_id'];
 $token = $_SESSION['productions_csrf'][$sessionKey] ??= bin2hex(random_bytes(32));
-$work = new ProductionsWorkboard($db, $actor['owner_id'], $actor['site_key'], $actor['user_id'], $direction, $actor['crm']);
+$work = new ProductionsWorkboard($db, $actor['owner_id'], $actor['site_key'], $actor['user_id'], $direction, false);
 $bridge = new ProductionsAccountsBridge();
 if ($method === 'POST') {
     $posted = $_POST['_csrf'] ?? $_POST['csrf_token'] ?? $_POST['csrf'] ?? null;
@@ -60,7 +60,7 @@ if ($method === 'POST') {
     }
     $action = $_POST['action'] ?? '';
     if (!is_string($action) || !preg_match('/^(work_[a-z0-9_]+|account\.[a-z]+|delegation\.save)$/D', $action)
-        || (str_starts_with($action,'work_crm_') && !$actor['crm'])
+        || str_starts_with($action,'work_crm_')
         || ($action === 'delegation.save' && !$direction)) {
         http_response_code(403);
         echo 'This action is unavailable for your account.';
@@ -118,7 +118,6 @@ if ($method !== 'GET') {
 $notice = $_SESSION['productions_notice'][$sessionKey] ?? null;
 unset($_SESSION['productions_notice'][$sessionKey]);
 $context = ['tabs'=>$tabs,'tab'=>$tab,'pmc_tab'=>$tab,'pmc_url'=>$route,'actor'=>$actor,
-    'pmc_crm_url'=>$actor['crm'] ? LocationUtils::pathFor('panel/planner-hub/management/crm/partnerships') : '',
     'csrf_token'=>$token,'pmc_csrf'=>$token,'notice'=>$notice,'direction'=>$direction];
 try {
     if (in_array($tab,['accounts','demo','onboarding'],true)) {

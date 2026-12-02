@@ -3,7 +3,7 @@
 use App\Repositories\CrmLeadRepository;
 use App\Repositories\CrmCategoryRepository;
 use App\Repositories\CrmStatusRepository;
-use App\Services\LoginService;
+use App\Services\AssignedCrmLeads;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
@@ -11,10 +11,10 @@ use App\Utils\TemplateResponse;
 use App\Utils\UserContext;
 
 $router = new Router();
-$leadRepo = new CrmLeadRepository();
-$user = LoginService::getSession();
 
-$router->get(function () use ($leadRepo, $user) {
+$router->get(function () {
+    $scope = AssignedCrmLeads::scope();
+    $leadRepo = new CrmLeadRepository();
     $context = UserContext::get();
 
     $categoryRepo = new CrmCategoryRepository();
@@ -25,31 +25,8 @@ $router->get(function () use ($leadRepo, $user) {
         LocationUtils::redirectInternal("panel/planner-hub/management/crm");
     }
 
-    if ($user->getLevel() === 4) {
-        $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-        if ($currentInstitutionId) {
-            $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-            $institution = $institutionRepo->getById($currentInstitutionId);
-            $institutionOwnerId = $institution ? $institution->id_owner : null;
-            
-            if ($institutionOwnerId) {
-                $lead = $leadRepo->getOneByIdAndOwner($id, $institutionOwnerId);
-                $categories = $categoryRepo->getAllByInstitutionOwner($institutionOwnerId);
-            } else {
-                $lead = null;
-                $categories = [];
-            }
-        } else {
-            $lead = null;
-            $categories = [];
-        }
-    } else {
-        $lead = $leadRepo->getOne([
-            "id" => $id,
-            ...LoginService::getOwnerAsArray()
-        ]);
-        $categories = $categoryRepo->getAllBy(["id_user" => $user->getOwner()]);
-    }
+    $lead = $leadRepo->getOneByIdAndOwner((int)$id, $scope['id_owner'], $scope['id_user']);
+    $categories = $categoryRepo->getAllByInstitutionOwner($scope['id_owner']);
 
     if (!$lead) {
         MessageUtil::setMessage("Lead not found.");
@@ -64,7 +41,9 @@ $router->get(function () use ($leadRepo, $user) {
     ]);
 });
 
-$router->post(function () use ($leadRepo, $user) {
+$router->post(function () {
+    $scope = AssignedCrmLeads::scope();
+    $leadRepo = new CrmLeadRepository();
     $context = UserContext::get();
 
     $id         = $_POST["id"] ?? null;
@@ -90,31 +69,17 @@ $router->post(function () use ($leadRepo, $user) {
         LocationUtils::reload();
     }
 
-    if ($user->getLevel() === 4) {
-        $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-        if ($currentInstitutionId) {
-            $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-            $institution = $institutionRepo->getById($currentInstitutionId);
-            $institutionOwnerId = $institution ? $institution->id_owner : null;
-            
-            if ($institutionOwnerId) {
-                $lead = $leadRepo->getOneByIdAndOwner($id, $institutionOwnerId);
-                
-                if (!$lead) {
-                    MessageUtil::setMessage("Lead not found or you don't have permission.");
-                    LocationUtils::redirectInternal("panel/planner-hub/management/crm/lead");
-                }
-            } else {
-                MessageUtil::setMessage("Institution not found.");
-                LocationUtils::redirectInternal("panel/planner-hub/management/crm/lead");
-            }
-        } else {
-            MessageUtil::setMessage("No institution selected.");
-            LocationUtils::redirectInternal("panel/planner-hub/management/crm/lead");
-        }
+    $lead = $leadRepo->getOneByIdAndOwner((int)$id, $scope['id_owner'], $scope['id_user']);
+    if (!$lead) {
+        MessageUtil::setMessage('Lead not found.');
+        LocationUtils::redirectInternal('panel/planner-hub/management/crm/lead');
+    }
+    if (!(new CrmCategoryRepository())->getOneByIdAndOwner((int)$idCategory, $scope['id_owner'])) {
+        MessageUtil::setMessage('Select a category from your CRM.');
+        LocationUtils::reload();
     }
 
-    $leadRepo->update([
+    $saved = $leadRepo->update([
         "name"        => $name,
         "email"       => $email,
         "phone"       => $phone,
@@ -122,9 +87,11 @@ $router->post(function () use ($leadRepo, $user) {
         "languaje"    => $languaje,
         "comments"    => $comments,
         "id_category" => $idCategory
-    ], [
-        "id" => $id
-    ]);
+    ], ["id" => (int)$id] + $scope);
+    if (!$saved) {
+        MessageUtil::setMessage('The CRM could not save the lead.');
+        LocationUtils::reload();
+    }
 
     MessageUtil::setMessage("Lead updated successfully.");
     LocationUtils::redirectInternal("panel/planner-hub/management/crm/lead");

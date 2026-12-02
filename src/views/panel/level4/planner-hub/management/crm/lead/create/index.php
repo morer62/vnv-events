@@ -2,7 +2,7 @@
 
 use App\Repositories\CrmCategoryRepository;
 use App\Repositories\CrmLeadRepository;
-use App\Services\LoginService;
+use App\Services\AssignedCrmLeads;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\TemplateResponse;
@@ -11,30 +11,8 @@ use App\Utils\Router;
 $router = new Router();
 
 $router->get(function () {
-    $user = LoginService::getSession();
-    $categoryRepo = new CrmCategoryRepository();
-    
-    if ($user->getLevel() === 4) {
-        $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-        if ($currentInstitutionId) {
-            $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-            $institution = $institutionRepo->getById($currentInstitutionId);
-            $institutionOwnerId = $institution ? $institution->id_owner : null;
-            
-            if ($institutionOwnerId) {
-                $categories = $categoryRepo->getAllByInstitutionOwner($institutionOwnerId);
-            } else {
-                $categories = [];
-            }
-        } else {
-            $categories = [];
-        }
-    } else {
-        $categories = $categoryRepo->getAllBy([
-            ...LoginService::getUserIdAsArray(),
-            ...LoginService::getOwnerAsArray()
-        ]);
-    }
+    $scope = AssignedCrmLeads::scope();
+    $categories = (new CrmCategoryRepository())->getAllByInstitutionOwner($scope['id_owner']);
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "categories" => $categories
@@ -42,7 +20,7 @@ $router->get(function () {
 });
 
 $router->post(function () {
-    $user = LoginService::getSession();
+    $scope = AssignedCrmLeads::scope();
     $repo = new CrmLeadRepository();
 
     $name = trim($_POST["name"] ?? "");
@@ -69,11 +47,11 @@ $router->post(function () {
         LocationUtils::reload();
     }
 
-    // Verificar si ya existe un lead con el mismo email para ese usuario
-    $existing = $repo->getOne([
-        "id_user" => $user->getId(),
-        "email" => $email
-    ]);
+    if (!(new CrmCategoryRepository())->getOneByIdAndOwner((int)$categoryId, $scope['id_owner'])) {
+        MessageUtil::setMessage('Select a category from your CRM.');
+        LocationUtils::reload();
+    }
+    $existing = $repo->getOneWithoutOwnership($scope + ['email' => $email]);
 
     if ($existing) {
         MessageUtil::setMessage("A lead with this email already exists.");
@@ -89,31 +67,11 @@ $router->post(function () {
         "comments"    => $comments,
         "id_category" => $categoryId,
         "id_status"   => 1,
-        ...LoginService::getUserIdAsArray(true)
-    ];
+    ] + $scope;
 
-    if ($user->getLevel() === 4) {
-        $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-        if ($currentInstitutionId) {
-            $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-            $institution = $institutionRepo->getById($currentInstitutionId);
-            
-            if ($institution && $institution->id_owner) {
-                $dataToInsert["id_owner"] = $institution->id_owner;
-            } else {
-                $dataToInsert = array_merge($dataToInsert, LoginService::getOwnerAsArray());
-            }
-        } else {
-            $dataToInsert = array_merge($dataToInsert, LoginService::getOwnerAsArray());
-        }
-    } else {
-        $dataToInsert = array_merge($dataToInsert, LoginService::getOwnerAsArray());
-    }
-
-    if ($user->getLevel() === 4 && isset($dataToInsert['id_owner'])) {
-        $repo->addWithExplicitOwner($dataToInsert);
-    } else {
-        $repo->add($dataToInsert);
+    if (!$repo->addWithExplicitOwner($dataToInsert)) {
+        MessageUtil::setMessage('The CRM could not save the lead.');
+        LocationUtils::reload();
     }
 
     MessageUtil::setMessage("Lead created successfully.");

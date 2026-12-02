@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\CauseOnCueIntake;
+
 use App\Repositories\CommercialPartnershipRepository;
 use App\Repositories\LeadIntakeRepository;
 use App\Services\EmailService;
@@ -57,6 +59,10 @@ $router->post(function () {
     if (!in_array($program, ['NONPROFIT', 'ACTIVATION', 'ORIGINAL'], true)) {
         http_response_code(422);
         exit('Unsupported request.');
+    }
+
+    if (!CauseOnCueIntake::APPLICATIONS_OPEN && ($program === 'NONPROFIT')) {
+        CauseOnCueIntake::rejectClosed();
     }
 
     if (partnershipField('website_confirm', 200) !== '') {

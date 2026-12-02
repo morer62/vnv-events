@@ -25,7 +25,7 @@
     emphasis: '2027',
     description: 'Bring your fundraiser to life with an experienced production team and a platform that can support your nonprofit year-round.',
     details: ['Sponsor management, vendor coordination and event-day production', 'One plan for your team, RSVPs and check-in', 'Year-round tools for donations, volunteers and sponsorships'],
-    cta: 'Explore a Nonprofit Partnership',
+    cta: applications_open ? 'Explore a Nonprofit Partnership' : 'View application status',
     href: '#application',
     mark: 'assets/images/productions/cause-on-cue-mark-v1.webp',
     preview_label: 'An illustrative nonprofit fundraiser, from room setup to guest arrival'
@@ -63,7 +63,7 @@
       route: 'nonprofit-partnerships',
       title: 'Watch Cause on Cue 2027',
       description: 'When a guest takes the microphone at a fundraiser, the volunteers, sponsors and service teams each have a part to play. See how we organize their roles and select vendors. Approved nonprofit partners can keep using the digital system at no cost between events.',
-      cta: 'Tell us about your fundraiser',
+      cta: applications_open ? 'Tell us about your fundraiser' : 'View application status',
       href: '#application'
     }
   } only %}
@@ -124,7 +124,7 @@
       <div class="support-process__intro">
         <h2 id="support-process-title">From first conversation to event day</h2>
         <p>Start with the cause, the fundraiser you have in mind and what your team needs. You can apply before you have a confirmed date or venue.</p>
-        <a href="#application">Start your application <span aria-hidden="true">→</span></a>
+        <a href="#application">{{ applications_open ? 'Start your application' : 'Application status' }} <span aria-hidden="true">→</span></a>
       </div>
       <ol class="support-process__steps" role="list">
         <li>
@@ -160,13 +160,13 @@
   <section class="vnvp-section" id="application">
     <div class="vnvp-container vnvp-form-wrap">
       <div class="vnvp-form-intro">
-        <span class="vnvp-eyebrow">Now accepting applications</span>
-        <h2>Tell us what your organization needs</h2>
-        <p>Tell us about your planned fundraiser and the support your team needs. You can also request a meeting to discuss fit before applying.</p>
+        <span class="vnvp-eyebrow">{{ applications_open ? 'Now accepting applications' : 'Applications closed' }}</span>
+        <h2>{{ applications_open ? 'Tell us what your organization needs' : 'Cause on Cue 2027 applications are closed' }}</h2>
+        {% if applications_open %}<p>Tell us about your planned fundraiser and the support your team needs. You can also request a meeting to discuss fit before applying.</p>{% else %}<p>We are currently unable to accept applications or exploratory meeting requests for this program.</p>{% endif %}
         <p class="support-leadership"><strong>Jonathan Moreno</strong>, founder of VNV Events and director of Cause on Cue, leads the production team. He created the event software and the method our crew uses to coordinate volunteers, manage guest arrivals and run your fundraiser.</p>
-        <button class="vnvp-button" type="button" data-vnv-open-quick-request data-quick-request-type="NONPROFIT" data-quick-request-source="nonprofit_exploratory_2027">Request an Exploratory Meeting</button>
+        {% if applications_open %}<button class="vnvp-button" type="button" data-vnv-open-quick-request data-quick-request-type="NONPROFIT" data-quick-request-source="nonprofit_exploratory_2027">Request an Exploratory Meeting</button>{% endif %}
       </div>
-      <details class="vnvp-advanced" open><summary>Cause on Cue 2027 Application</summary><form class="vnvp-form" action="{{ path('api/public/partnership-request') }}" method="post">
+      {% if applications_open %}<details class="vnvp-advanced" open><summary>Cause on Cue 2027 Application</summary><form class="vnvp-form" action="{{ path('api/public/partnership-request') }}" method="post">
         {% if submitted %}<div class="vnvp-success" role="status"><strong>Application received.</strong> We sent an acknowledgment with your reference number.</div>{% endif %}
         <input type="hidden" name="program" value="NONPROFIT">
         <input type="hidden" name="_token" value="{{ partnership_csrf }}">
@@ -198,16 +198,16 @@
         <label class="vnvp-consent"><input type="checkbox" name="consent" value="1" required><span>I agree that VNV Events may contact me about this request. I understand that submission does not guarantee approval, funding, sponsorship results, discounts or availability.</span></label>
         <button class="vnvp-button vnvp-button--gold" type="submit">Submit Nonprofit Application</button>
         <p class="vnvp-form-note">Your information is used to review this request and coordinate follow-up. It is not added to an unrelated prospect list without consent.</p>
-      </form></details>
+      </form></details>{% endif %}
     </div>
   </section>
 </main>
-{% include "templates/components/publicQuickRequestModal.html.twig" with {
+{% if applications_open %}{% include "templates/components/publicQuickRequestModal.html.twig" with {
   quick_request_type: 'NONPROFIT',
   quick_request_source: 'nonprofit_exploratory_2027',
   quick_request_title: 'Request an Exploratory Meeting',
   quick_request_cta: 'Send Meeting Request'
-} %}
+} %}{% endif %}
 {% include "templates/components/publicEventRequestModal.html.twig" with { request_form_action: path('api/public/event-request'), request_form_source: 'nonprofit_partnerships' } %}
 {% include "templates/layout/publicFooterVnv.html.twig" %}
 {% endblock %}

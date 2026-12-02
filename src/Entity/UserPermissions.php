@@ -36,14 +36,10 @@ class UserPermissions
             'icon' => 'message-circle',
         ],
         self::CRM_CLIENTS => [
-            'label' => 'Client CRM',
-            'description' => 'Client leads, categories and the standard sales pipeline.',
+            'label' => 'CRM',
+            'description' => 'Manage your assigned leads and shared categories.',
+            'route' => 'panel/planner-hub/management/crm/lead',
             'icon' => 'users',
-        ],
-        self::CRM_SPONSORS => [
-            'label' => 'Sponsors CRM',
-            'description' => 'Sponsor, nonprofit and commercial partnership pipelines.',
-            'icon' => 'target',
         ],
         self::STORAGE => [
             'label' => 'Storage',

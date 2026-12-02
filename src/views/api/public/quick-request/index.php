@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\CauseOnCueIntake;
+
 use App\Repositories\LeadIntakeRepository;
 use App\Services\EmailService;
 use App\Services\PublicRequestNotification;
@@ -62,6 +64,10 @@ $router->post(function () {
     if (!in_array($requestType, $allowedTypes, true)) {
         http_response_code(422);
         exit('Unsupported request.');
+    }
+
+    if (!CauseOnCueIntake::APPLICATIONS_OPEN && ($requestType === 'NONPROFIT' || quickRequestField('form_source', 80) === 'nonprofit_exploratory_2027')) {
+        CauseOnCueIntake::rejectClosed();
     }
 
     if (quickRequestField('website_confirm', 200) !== '') {

@@ -31,6 +31,9 @@ final class VnvCommercialIntake
         ];
         $matched = array_intersect_key($destinations, array_flip($services));
         $program = $matched ? reset($matched) : null;
+        if ($program === 'NONPROFIT' && !CauseOnCueIntake::APPLICATIONS_OPEN) {
+            throw new \InvalidArgumentException(CauseOnCueIntake::CLOSED_MESSAGE);
+        }
         $read = static function (string $name, int $length) use ($fields, $program): string {
             $value = $fields[$name] ?? '';
             return $program && is_string($value) ? mb_substr(trim(preg_replace('/[[:cntrl:]]+/', ' ', $value)), 0, $length) : '';

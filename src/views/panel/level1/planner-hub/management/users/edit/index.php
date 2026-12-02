@@ -123,7 +123,9 @@ $router->get(function () {
     if (in_array(UserPermissions::MANAGEMENT_CONFIGURED, $featureSlugs, true)) {
         $selectedManagementModules = array_values(array_intersect(
             UserPermissions::managementModuleSlugs(),
-            $featureSlugs
+            in_array(UserPermissions::CRM, $featureSlugs, true)
+                ? array_merge($featureSlugs, [UserPermissions::CRM_CLIENTS])
+                : $featureSlugs
         ));
     } else {
         $selectedManagementModules = [];
@@ -131,7 +133,6 @@ $router->get(function () {
             $module = strtolower($permission->getModule());
             if ($module === UserPermissions::CRM) {
                 $selectedManagementModules[] = UserPermissions::CRM_CLIENTS;
-                $selectedManagementModules[] = UserPermissions::CRM_SPONSORS;
             } elseif (in_array($module, UserPermissions::managementModuleSlugs(), true)) {
                 $selectedManagementModules[] = $module;
             }

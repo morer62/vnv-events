@@ -1,10 +1,9 @@
 <?php
 
-use App\Entity\User;
 use App\Repositories\CrmLeadRepository;
 use App\Repositories\CrmCategoryRepository;
 use App\Repositories\CrmStatusRepository;
-use App\Repositories\UserRepository;
+use App\Services\AssignedCrmLeads;
 use App\Services\LoginService;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
@@ -21,18 +20,7 @@ $router->get(function () {
     $leadRepo     = new CrmLeadRepository();
     $categoryRepo = new CrmCategoryRepository();
     $statusRepo   = new CrmStatusRepository();
-    $userRepo     = new UserRepository();
-
-    $institutionOwnerId = null;
-    $currentInstitutionId = null;
-    if ($user->getLevel() === 4) {
-        $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-        if ($currentInstitutionId) {
-            $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-            $institution = $institutionRepo->getById($currentInstitutionId);
-            $institutionOwnerId = $institution ? $institution->id_owner : null;
-        }
-    }
+    $scope = AssignedCrmLeads::scope();
 
     if (isset($_GET["export_template"]) && $_GET["export_template"] === "1") {
         header("Content-Type: text/csv");
@@ -46,62 +34,37 @@ $router->get(function () {
     }
 
     if (isset($_GET["export"]) && $_GET["export"] === "1") {
-        if ($user->getLevel() === 4 && $institutionOwnerId) {
-            $leads = $leadRepo->getAllByInstitutionOwner($institutionOwnerId);
-            
-            if (!empty($_GET["archived"])) {
-                $leads = array_filter($leads, fn($lead) => $lead->archived === $_GET["archived"]);
+        $filters = ['id_user' => $scope['id_user']];
+        foreach (['name', 'email'] as $field) {
+            if (is_string($_GET[$field] ?? null) && $_GET[$field] !== '') {
+                $filters[$field] = $_GET[$field];
             }
-        } else {
-            $exportFilters = [
-                ...(in_array($user->getLevel(), User::EXTERNAL_USER_LEVEL) ? LoginService::getUserIdAsArray(true) : []),
-                ...LoginService::getOwnerAsArray()
-            ];
+        }
+        if ((int)($_GET['status'] ?? 0) > 0) {
+            $filters['id_status'] = (int)$_GET['status'];
+        }
+        $filters['archived'] = ($_GET['archived'] ?? 'NO') === 'YES' ? 'YES' : 'NO';
 
-            if (!empty($_GET["name"]))  $exportFilters["name"] = $_GET["name"];
-            if (!empty($_GET["email"])) $exportFilters["email"] = $_GET["email"];
-            if (!empty($_GET["status"]) && $_GET["status"] !== "all") {
-                $exportFilters["id_status"] = (int)$_GET["status"];
+        header('Content-Type: text/csv');
+        header('Content-Disposition: attachment; filename=crm_leads_export.csv');
+        $output = fopen('php://output', 'w');
+        $statuses = array_column($statusRepo->getAll(), 'name', 'id');
+        $categories = array_column($categoryRepo->getAllByInstitutionOwner($scope['id_owner']), 'name', 'id');
+        fputcsv($output, ['Name', 'Email', 'Phone', 'Address', 'Status', 'Category', 'Language', 'Comments']);
+
+        for ($page = 1; ; $page++) {
+            $result = $leadRepo->paginateAndFilterByInstitutionOwner($scope['id_owner'], $filters, $page, 250);
+            foreach ($result['data'] as $lead) {
+                fputcsv($output, [
+                    $lead->name, $lead->email, $lead->phone, $lead->address,
+                    $statuses[$lead->id_status] ?? 'N/A', $categories[$lead->id_category] ?? 'N/A',
+                    $lead->languaje ?? 'english', $lead->comments ?? '',
+                ]);
             }
-            
-            $exportArchived = $_GET["archived"] ?? "NO";
-            if ($exportArchived === "YES" || $exportArchived === "NO") {
-                $exportFilters["archived"] = $exportArchived;
+            if ($page >= $result['last_page']) {
+                break;
             }
-
-            $leads = $leadRepo->getAllBy($exportFilters);
         }
-
-        header("Content-Type: text/csv");
-        header("Content-Disposition: attachment; filename=crm_leads_export.csv");
-        $output = fopen("php://output", "w");
-
-        $statuses = $statusRepo->getAll();
-        $statusIndexed = [];
-        foreach ($statuses as $status) {
-            $statusIndexed[$status->id] = $status->name;
-        }
-
-        $categories = $categoryRepo->getAllIndexedById();
-
-        fputcsv($output, ["Name", "Email", "Phone", "Address", "Status", "Category", "Language", "Comments"]);
-
-        foreach ($leads as $lead) {
-            $categoryName = $categories[$lead->id_category]->name ?? 'N/A';
-            $statusName   = $statusIndexed[$lead->id_status] ?? 'N/A';
-
-            fputcsv($output, [
-                $lead->name,
-                $lead->email,
-                $lead->phone,
-                $lead->address,
-                $statusName,
-                $categoryName,
-                $lead->languaje ?? 'english',
-                $lead->comments ?? ''
-            ]);
-        }
-
         fclose($output);
         exit;
     }
@@ -111,87 +74,20 @@ $router->get(function () {
     $filterStatus = $_GET["status"] ?? null;
     $filterArchived = $_GET["archived"] ?? "NO";
 
-    if ($user->getLevel() === 4 && $institutionOwnerId) {
-        $userLeadFilters = [
-            "id_user" => $user->getId(),
-            "id_owner" => $institutionOwnerId,
-            "archived" => "NO"
-        ];
-        $activeLeads = $leadRepo->paginateAndFilter($userLeadFilters, 1, 100);
-        
-        $userArchivedFilters = [
-            "id_user" => $user->getId(),
-            "id_owner" => $institutionOwnerId,
-            "archived" => "YES"
-        ];
-        $archivedLeads = $leadRepo->paginateAndFilter($userArchivedFilters, 1, 100);
-        
-        $displayFilters = [
-            "id_user" => $user->getId(),
-            "id_owner" => $institutionOwnerId,
-            "archived" => $filterArchived
-        ];
-        if ($searchName)  $displayFilters["name"]      = $searchName;
-        if ($searchEmail) $displayFilters["email"]     = $searchEmail;
-        if ($filterStatus && $filterStatus !== "all") $displayFilters["id_status"] = (int)$filterStatus;
-        
-        $leadsToShow = $leadRepo->paginateAndFilter($displayFilters, 1, 100);
-        $categories = $categoryRepo->getAllByInstitutionOwner($institutionOwnerId);
-        $teamUsers = [];
-    } else {
-        $activeFilters = [
-            ...(in_array($user->getLevel(), User::EXTERNAL_USER_LEVEL) ? LoginService::getUserIdAsArray(true) : []),
-            ...LoginService::getOwnerAsArray(),
-            "archived" => "NO"
-        ];
-        $activeLeads = $leadRepo->paginateAndFilter($activeFilters, 1, 100);
-        
-        $archivedFilters = [
-            ...(in_array($user->getLevel(), User::EXTERNAL_USER_LEVEL) ? LoginService::getUserIdAsArray(true) : []),
-            ...LoginService::getOwnerAsArray(),
-            "archived" => "YES"
-        ];
-        $archivedLeads = $leadRepo->paginateAndFilter($archivedFilters, 1, 100);
-        
-        $displayFilters = [
-            ...(in_array($user->getLevel(), User::EXTERNAL_USER_LEVEL) ? LoginService::getUserIdAsArray(true) : []),
-            ...LoginService::getOwnerAsArray(),
-            "archived" => $filterArchived
-        ];
-        
-        if ($searchName)  $displayFilters["name"]      = $searchName;
-        if ($searchEmail) $displayFilters["email"]     = $searchEmail;
-        if ($filterStatus && $filterStatus !== "all") $displayFilters["id_status"] = (int)$filterStatus;
-        
-        $leadsToShow = $leadRepo->paginateAndFilter($displayFilters, 1, 100);
-        $categories = $categoryRepo->getAllBy(["id_user" => $user->getId()]);
-        
-        $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-        $userInstitution = $institutionRepo->getByOwner($user->getId());
-        $teamUsers = [];
-        
-        if ($userInstitution) {
-            $userInstitutionsRepo = new \App\Repositories\UserInstitutionsRepository();
-            $institutionUsers = $userInstitutionsRepo->getUsersForInstitution($userInstitution->id);
-            
-            $teamUserIds = array_unique(array_map(fn($u) => $u->id, $institutionUsers));
-            foreach ($teamUserIds as $userId) {
-                $teamUser = $userRepo->getOne(["id" => $userId]);
-                if ($teamUser) {
-                    $teamUsers[] = $teamUser;
-                }
-            }
-        } else {
-            $teamUsers = $userRepo->getAllBy(["level" => 4, "id_owner" => $user->getId()]);
-        }
-    }
+    $filterArchived = $filterArchived === 'YES' ? 'YES' : 'NO';
+    $activeLeads = $leadRepo->paginateAndFilter($scope + ['archived' => 'NO'], 1, 1);
+    $archivedLeads = $leadRepo->paginateAndFilter($scope + ['archived' => 'YES'], 1, 1);
+    $displayFilters = $scope + ['archived' => $filterArchived];
+    if (is_string($searchName) && $searchName !== '') $displayFilters['name'] = $searchName;
+    if (is_string($searchEmail) && $searchEmail !== '') $displayFilters['email'] = $searchEmail;
+    if ((int)$filterStatus > 0) $displayFilters['id_status'] = (int)$filterStatus;
+    $page = max(1, (int)($_GET['page'] ?? 1));
+    $leadsToShow = $leadRepo->paginateAndFilterByInstitutionOwner(
+        $scope['id_owner'], array_diff_key($displayFilters, ['id_owner' => true]), $page, 100
+    );
+    $categories = $categoryRepo->getAllByInstitutionOwner($scope['id_owner']);
 
     $statuses   = $statusRepo->getAll();
-
-    $allUsersIndexed = [];
-    foreach ($teamUsers as $u) {
-        $allUsersIndexed[$u->id] = $u;
-    }
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         ...$context,
@@ -200,8 +96,8 @@ $router->get(function () {
         "archived_leads_count" => $archivedLeads["total"],
         "categories"    => $categories,
         "statuses"      => $statuses,
-        "team_users"    => $teamUsers,
-        "users"         => $allUsersIndexed,
+        "team_users"    => [],
+        "users"         => [],
         "filter_name"   => $searchName,
         "filter_email"  => $searchEmail,
         "filter_status" => $filterStatus,
@@ -217,124 +113,12 @@ $router->get(function () {
 });
 
 $router->post(function () {
-    $context = UserContext::get();
-    $repo    = new CrmLeadRepository();
-    $user    = LoginService::getSession();
+    $scope = AssignedCrmLeads::scope();
+    $repo = new CrmLeadRepository();
 
-    if (($_POST["action"] ?? null) === "assign_user") {
-        $repo->update(["id_user" => (int)$_POST["user_id"]], ["id" => (int)$_POST["lead_id"]]);
-        MessageUtil::setMessage("Lead reassigned successfully.");
-        LocationUtils::reload();
-    }
-
-    if (($_POST["action"] ?? null) === "archive_lead") {
-        $id = (int)($_POST["id"] ?? 0);
-        if (!$id) {
-            MessageUtil::setMessage("Lead not found.");
-            LocationUtils::reload();
-        }
-
-        if ($user->getLevel() > 3) {
-            MessageUtil::setMessage("You don't have permission to archive leads.");
-            LocationUtils::reload();
-        }
-
-        $repo->update(["archived" => "YES"], ["id" => $id]);
-        MessageUtil::setMessage("Lead archived successfully.");
-        LocationUtils::reload();
-    }
-
-    if (($_POST["action"] ?? null) === "unarchive_lead") {
-        $id = (int)($_POST["id"] ?? 0);
-        if (!$id) {
-            MessageUtil::setMessage("Lead not found.");
-            LocationUtils::reload();
-        }
-
-        if ($user->getLevel() > 3) {
-            MessageUtil::setMessage("You don't have permission to unarchive leads.");
-            LocationUtils::reload();
-        }
-
-        $repo->update(["archived" => "NO"], ["id" => $id]);
-        MessageUtil::setMessage("Lead unarchived successfully.");
-        LocationUtils::reload();
-    }
-
-    if (($_POST["action"] ?? null) === "delete_archived_lead") {
-        $id = (int)($_POST["id"] ?? 0);
-        if (!$id) {
-            MessageUtil::setMessage("Lead not found.");
-            LocationUtils::reload();
-        }
-
-        if ($user->getLevel() > 3) {
-            MessageUtil::setMessage("You don't have permission to delete archived leads.");
-            LocationUtils::reload();
-        }
-
-        $lead = $repo->getOne(["id" => $id]);
-        if (!$lead || $lead->archived !== "YES") {
-            MessageUtil::setMessage("Only archived leads can be permanently deleted.");
-            LocationUtils::reload();
-        }
-
-        $repo->delete(["id" => $id]);
-        MessageUtil::setMessage("Archived lead deleted permanently.");
-        LocationUtils::reload();
-    }
-    
-    if (($_POST["action"] ?? null) === "bulk_archive") {
-        if ($user->getLevel() > 3) {
-            MessageUtil::setMessage("You don't have permission to archive leads.");
-            LocationUtils::reload();
-        }
-        
-        $leadIds = $_POST["lead_ids"] ?? [];
-        if (empty($leadIds)) {
-            MessageUtil::setMessage("No leads selected.");
-            LocationUtils::reload();
-        }
-        
-        $count = 0;
-        foreach ($leadIds as $leadId) {
-            $id = (int)$leadId;
-            if ($id > 0) {
-                $repo->update(["archived" => "YES"], ["id" => $id]);
-                $count++;
-            }
-        }
-        
-        MessageUtil::setMessage($count . " lead(s) archived successfully.");
-        LocationUtils::reload();
-    }
-    
-    if (($_POST["action"] ?? null) === "bulk_delete_archived") {
-        if ($user->getLevel() > 3) {
-            MessageUtil::setMessage("You don't have permission to delete archived leads.");
-            LocationUtils::reload();
-        }
-        
-        $leadIds = $_POST["lead_ids"] ?? [];
-        if (empty($leadIds)) {
-            MessageUtil::setMessage("No leads selected.");
-            LocationUtils::reload();
-        }
-        
-        $count = 0;
-        foreach ($leadIds as $leadId) {
-            $id = (int)$leadId;
-            if ($id > 0) {
-                $lead = $repo->getOne(["id" => $id]);
-                if ($lead && $lead->archived === "YES") {
-                    $repo->delete(["id" => $id]);
-                    $count++;
-                }
-            }
-        }
-        
-        MessageUtil::setMessage($count . " archived lead(s) deleted permanently.");
-        LocationUtils::reload();
+    if (isset($_POST['action'])) {
+        http_response_code(403);
+        exit('This action is available to administrators only.');
     }
 
             if (isset($_FILES["csv_file"]) && $_FILES["csv_file"]["tmp_name"]) {
@@ -345,7 +129,7 @@ $router->post(function () {
             $errors = [];
             $rows   = [];
 
-        $categories = (new CrmCategoryRepository())->getAll();
+        $categories = (new CrmCategoryRepository())->getAllByInstitutionOwner($scope["id_owner"]);
         $statuses   = (new CrmStatusRepository())->getAll();
 
         $catIndex = [];
@@ -444,44 +228,28 @@ $router->post(function () {
             exit;
         }
 
-        foreach ($rows as $row) {
-            $repo->add([
-                ...$row,
-                ...LoginService::getUserIdAsArray(true),
-                ...LoginService::getOwnerAsArray()
-            ]);
+        $repo->db->beginTransaction();
+        try {
+            foreach ($rows as $row) {
+                if (!$repo->addWithExplicitOwner($row + $scope)) {
+                    throw new RuntimeException('Could not import the CSV.');
+                }
+            }
+            $repo->db->commit();
+        } catch (Throwable $e) {
+            $repo->db->rollback();
+            MessageUtil::setMessage('The CRM could not import the CSV. No leads were added.');
+            LocationUtils::reload();
         }
 
         MessageUtil::setMessage("Leads imported successfully.");
         LocationUtils::reload();
     }
 
-    if (isset($_POST["id"])) {
-        $lead = $repo->getOne(["id" => $_POST["id"]]);
-
-        if (!$lead) {
-            MessageUtil::setMessage("Lead not found.");
-            LocationUtils::reload();
-        }
-
-        if ($user->getLevel() === 4) {
-            if ($lead->id_user !== $user->getId()) {
-                MessageUtil::setMessage("Only administrators can delete leads. Please contact support.");
-                LocationUtils::reload();
-            }
-
-            $repo->update(["id_user" => $lead->id_owner], ["id" => $lead->id]);
-            MessageUtil::setMessage("Lead unassigned successfully.");
-            LocationUtils::reload();
-        }
-
-        if ($user->getLevel() <= 3) {
-            $repo->delete(["id" => $_POST["id"]]);
-            MessageUtil::setMessage("Lead deleted successfully.");
-            LocationUtils::reload();
-        }
-
-        MessageUtil::setMessage("You don't have permission to perform this action.");
+    if (isset($_POST['id'])) {
+        $id = (int)$_POST['id'];
+        $changed = $repo->releaseAssignment($id, $scope['id_owner'], $scope['id_user']);
+        MessageUtil::setMessage($changed ? 'Lead returned to the CRM owner.' : 'Lead not found.');
         LocationUtils::reload();
     }
 });

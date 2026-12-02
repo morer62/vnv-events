@@ -97,7 +97,7 @@
                             <button type="button" class="vnv-request-pill" data-service-key="advanced-production" data-service="Advanced Production" aria-pressed="false">Advanced & Large-Scale Production</button>
                             <button type="button" class="vnv-request-pill" data-service-key="brand-activation" data-service="Brand Activation" aria-pressed="false">Brand Activation</button>
                             <button type="button" class="vnv-request-pill" data-service-key="sponsorship-opportunities" data-service="Sponsorship Opportunities" aria-pressed="false">Sponsorship Opportunities</button>
-                            <button type="button" class="vnv-request-pill" data-service-key="nonprofit-partnerships" data-service="Nonprofit Partnerships" aria-pressed="false">Nonprofit Partnerships</button>
+          {% if constant('App\\Services\\CauseOnCueIntake::APPLICATIONS_OPEN') %}<button type="button" class="vnv-request-pill" data-service-key="nonprofit-partnerships" data-service="Nonprofit Partnerships" aria-pressed="false">Nonprofit Partnerships</button>{% endif %}
                             <button type="button" class="vnv-request-pill" data-service-key="vnv-q-demo" data-service="Event Software Demo" aria-pressed="false">Event Software Demo</button>
                             <button type="button" class="vnv-request-pill" data-service-key="event-planner" data-service="Event Planner" aria-pressed="false">Event Planner</button>
                             <button type="button" class="vnv-request-pill" data-service-key="wedding-planner" data-service="Wedding Planner" aria-pressed="false">Wedding Planner</button>

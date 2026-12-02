@@ -104,7 +104,7 @@
 
   <section id="members" class="card" aria-labelledby="members-title"><div class="card-body">
     <h2 id="members-title" class="h4">Priority list <small class="text-muted">({{ member_total }})</small></h2>
-    <p><a href="{{ path('panel/planner-hub/management/crm/partnerships', {'pipeline':'ORIGINAL_WAITLIST','q':'Mommy and Daddy Break'}) }}">View earlier expressions of interest in the CRM</a>. Those contacts predate club membership and require their own opt-in.</p>
+    <p><a href="{{ path('panel/planner-hub/management/crm/partnerships', {'pipeline':'ORIGINAL_WAITLIST','q':'Mommy and Daddy Break'}) }}">View earlier expressions of interest in the archive</a>. Those contacts predate club membership and require their own opt-in.</p>
     {% if members %}
     <div class="table-responsive"><table class="table"><thead><tr>
       <th scope="col">Member</th><th scope="col">Guest request</th><th scope="col">Interest</th><th scope="col">Email status</th>{% if selected %}<th scope="col">Invitation</th>{% endif %}

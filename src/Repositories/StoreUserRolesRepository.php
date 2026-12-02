@@ -5,6 +5,7 @@ namespace App\Repositories;
 class StoreUserRolesRepository extends BaseRepository
 {
     protected string $table = 'store_user_roles';
+    protected bool $showError = false;
 
     protected array $fields = [
         'id',
