@@ -10,7 +10,7 @@ The pre-release crawl followed the sitemap index and checked 636 unique public U
 | --- | --- |
 | Home | The positioning is **One Team. Endless Experiences.** The existing hero video and header remain. Four photographic service cards lead to the catalog. The food links distinguish staffed catering, corporate boxed meals and Gourmet To Go. Cause on Cue points to the program while its application window is closed. |
 | Services | Desktop and mobile navigation use the same directory as the catalog. The separate Productions navigation retains its current sections. Public links cover live food, staffing, décor, photo sets, branding, lighting, AV, DJ, photography and video, podcast production, planning and the existing production offers. |
-| Store | The service directory gives each division links to relevant offers and existing category prices. Event product pages have VNV Events branding. Food pages and their checkout retain Gourmet To Go. Three new services use the existing request workflow. |
+| Store | The service directory gives each division links to relevant offers and existing category prices. The legacy /store and /store/home addresses redirect to this directory and retain campaign parameters. The cart and checkout keep their established URLs. Event product pages have VNV Events branding. Food pages and their checkout retain Gourmet To Go. Three new services use the existing request workflow. |
 | Locations | Built-in, growth and legacy CMS location views share the four service cards. Canonical URLs consistently point to the existing slash-terminated location path where applicable. Existing location copy and addresses were preserved. |
 | Productions and partnerships | Full production, corporate, sponsorship, Cause on Cue and original production pages retain their existing visual treatments and roles. The new routes link to these offers where appropriate. Cause on Cue submission policy is unchanged. |
 | Podcast and blog | The podcast and blog entry routes and every sitemap-listed blog entry responded. The editorial content, publishing tools and existing packages were preserved. Podcast studio and production are reachable via Entertainment & Media. |
@@ -63,7 +63,23 @@ Corporate Boxed Meals uses the existing quote workflow. Its form captures the re
 - Passed the Gourmet landing, commercial Twig, store sitemap, SEO, archived orders and proposal UI/public link checks. Updated the SEO fixture to match the already-published Mommy & Daddy Break Club title. The club page itself is unchanged.
 - Verified the existing delivery window, time zone, delivery fee and free-delivery threshold against a scratch copy of the configuration. Tested both date filters with synthetic orders under separate owners and sites. The new public quote form used the existing time input and origin tracking. In the authorized Level 1 production session, the scheduled filter returned three historical orders. An isolated HTTP test passed for direct To Go, quote-only and mixed selections.
 - Executed the actual catalog migration CLI twice against an isolated copy of the VNV catalog. Each of three additions appeared once with its correct price and category. Existing prices, stock and status were unchanged.
-- Deployed release `8055d12` to production via cPanel. The catalog CLI verified three quote-only products. Regenerated sitemap pages (50 URLs), store (66) and locations (376). Together with the blog (148), 640 sitemap URLs responded with HTTP 200, matched their canonicals and exposed titles and descriptions. Release `88d866a` corrected the two remaining crawl findings. A repeat crawl found zero HTTP errors, redirects, canonical mismatches, missing title or description fields, missing or duplicate H1s, and malformed JSON-LD across the 640 URLs. Search Console confirmed the resubmission of the sitemap index and accepted individual recrawl requests for the homepage, Artisan Burger Station, Corporate Boxed Meals, Immersive Event Experiences, the service catalog and Gourmet To Go. Google uses the sitemap to find many URLs and offers separate recrawl requests for individual pages. [Google Search Central](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
+- Deployed release `8055d12` to production via cPanel. The catalog CLI verified three quote-only products. Regenerated sitemap pages (50 URLs), store (66) and locations (376). Together with the blog (148), 640 sitemap URLs responded with HTTP 200, matched their canonicals and exposed titles and descriptions. Release `88d866a` corrected the two remaining crawl findings. A repeat crawl found zero HTTP errors, redirects, canonical mismatches, missing title or description fields, missing or duplicate H1s, and malformed JSON-LD across the 640 URLs. Release `1d7bc31` delivered the operations filter and request source tracking. Release `50d703a` delivered the cart eligibility guard. The store alias update was tested for 301 status, preservation of campaign parameters, and independent access to the cart.
+
+### Confirmed in Google Search Console
+
+Google accepted the updated sitemap index and nine individual recrawl requests on December 2, 2026. The sitemap covers all 640 public URLs. A recrawl request can be accepted before a page appears in Search. [Google Search Central](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
+
+| URL | Search Console result |
+| --- | --- |
+| `/` | Request accepted |
+| `/store-categories/` | Request accepted |
+| `/gourmet-to-go` | Request accepted |
+| `/catering-stations-south-florida/` | Request accepted |
+| `/artisan-burger-station-south-florida/` | Request accepted |
+| `/corporate-boxed-meals-south-florida/` | Request accepted |
+| `/immersive-event-experiences/` | Request accepted |
+| `/salad-station-catering-south-florida/` | Request accepted |
+| `/dessert-station-catering-south-florida/` | Request accepted |
 
 ### Generated concept assets
 

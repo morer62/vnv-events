@@ -17,6 +17,7 @@ use App\Services\OphyraGrowthHubClient;
 use App\Services\ValidationSessionService;
 use App\Utils\ErrorLogging;
 use App\Utils\LocationUtils;
+use App\Utils\SiteContext;
 use Closure;
 use Exception;
 
@@ -148,7 +149,7 @@ class Kernel
      *
      * Ejemplos:
      * /login       -> /src/views/public/auth/login/index.php
-     * /store       -> /src/views/public/commerce/store/index.php
+     * /store       -> /src/views/public/commerce/store/home/index.php
      * /planner-hub -> /src/views/public/app/planner-hub/index.php
      */
     private function resolvePublicView(array $urlViews): ?string
@@ -164,6 +165,10 @@ class Kernel
         $root = LocationUtils::getRootLocation();
         $publicRoot = $root . "/src/views/public";
         $slug = implode('/', $urlViews);
+
+        if ($slug === 'store' && SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY) {
+            return $publicRoot . '/commerce/store/home/index.php';
+        }
 
         // 1) Buscar directamente en /public
         $directIndex = $publicRoot . "/{$slug}/index.php";
