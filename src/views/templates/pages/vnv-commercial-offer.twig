@@ -36,6 +36,20 @@
                 </article>
             {% endfor %}
         </section>
+        {% if offer.concepts is defined %}
+        <section class="vnv-offer__concepts" aria-labelledby="vnv-offer-concepts-title">
+            <h2 id="vnv-offer-concepts-title">Explore the possibilities</h2>
+            <p>AI-generated concept illustrations. We adapt the design to your venue, event and budget.</p>
+            <div class="vnv-offer__concept-grid">
+                {% for concept in offer.concepts|slice(1) %}
+                <figure>
+                    <img src="{{ asset_for('assets/images/commercial-2027/' ~ concept[0] ~ '.webp') }}" alt="{{ concept[2] }}" width="1140" height="760" loading="lazy" decoding="async">
+                    <figcaption>{{ concept[1] }}</figcaption>
+                </figure>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
         <nav class="vnv-offer__related" aria-label="Related event services">
             {% for item in offer.related %}
                 <a href="{{ path(item[1]) }}">{{ item[0] }} <span aria-hidden="true">↗</span></a>

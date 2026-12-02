@@ -127,3 +127,9 @@
 @media (prefers-reduced-motion: reduce) {
     .vnv-commercial-card > img { transition: none; }
 }
+
+.vnv-offer__concepts { padding-block-start: clamp(2.6rem, 6vw, 4.8rem); }
+.vnv-offer__concepts h2 { margin: 0 0 .65rem; font-size: clamp(1.85rem, 4vw, 3.25rem); }
+.vnv-offer__concepts p { margin: 0 0 1.25rem; max-width: 52ch; }
+.vnv-offer__concept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.vnv-offer__concept-grid figcaption { padding: .75rem 1rem; color: #fff; font-weight: 750; }
