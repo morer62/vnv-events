@@ -4,7 +4,8 @@ namespace App\Services;
 
 final class VnvProductionCatalog
 {
-    public const FEE_INCLUDES = 'Your production tier has a fixed fee. It covers your producer, the run of show and the agreed production deliverables tracked in VNV-Q.';
+    public const FEE_INCLUDES = 'The fixed fee covers your producer and the plans in your approved proposal, including the run of show for the work you book. In VNV-Q, your team can see the schedule, who owns each task and which decisions need approval.';
+    public const SUPPLIER_COSTS = 'Catering, sound, staffing and rentals are priced separately, even when VNV supplies them.';
     public const DIRECT_COSTS = 'We quote materials, fabrication, rentals, extra staff, installation, technical services and third-party costs separately. You approve those costs before we commit to them.';
     public const GUEST_TIERS = ['Up to 75 guests', '76–150 guests', '151–250 guests', '251–500 guests'];
     public const MAX_PUBLISHED_GUESTS = 500;
@@ -50,22 +51,50 @@ final class VnvProductionCatalog
             ],
             'production-essential' => [
                 'name' => 'Production Essential', 'price' => '$1,950',
-                'summary' => 'Bring us a defined assignment, such as the guest arrival plan or a speaker program. The proposal identifies the deliverable, schedule and handoff in VNV-Q.',
+                'summary' => 'Your team runs the event. A VNV producer plans one part of it and gives your team the instructions to carry it out.',
+                'eligibility' => 'One agreed assignment for one event day, such as guest check-in, a sponsor desk or a speaker program.',
+                'deliverables_heading' => 'What you receive for your chosen assignment',
+                'deliverables' => [
+                    'For a check-in assignment, you get an arrival plan showing where guests line up, how staff verify entry and who handles exceptions.',
+                    'For a speaker program, you get the speaking order, time slots and cues for stage and microphone handoffs.',
+                    'For a sponsor desk, you get a sponsor arrival list, arrival windows and instructions for directing each sponsor to its space.',
+                    'For the assignment you choose, we deliver the schedule, responsibilities and handoff instructions in VNV-Q.',
+                ],
                 'route' => 'event-production', 'image' => 'assets/images/corp2.jpg',
             ],
             'full-event-production' => [
                 'name' => 'Full Event Production', 'price' => '$3,500',
-                'summary' => 'One day at one venue, with up to 300 guests, up to 10 sponsors and no paid ticketing. Your run of show, vendor decisions and rehearsal plan are managed in VNV-Q. VNV provides catering, sound and staffing.',
+                'summary' => 'One dedicated producer plans the whole event with you, from budget and vendor selection through rehearsal and handoff to the event-day team.',
+                'eligibility' => 'One day at one venue, up to 300 guests, up to 10 sponsors and no paid ticketing. VNV supplies any catering, sound and staffing you need.',
+                'deliverables' => [
+                    'An itemized working budget and vendor options with prices for your approval.',
+                    'A vendor schedule showing what each provider supplies, when they arrive and who handles setup.',
+                    'A timed run of show and rehearsal plan covering speaker cues, microphone handoffs and service breaks. Your team receives the approved schedule, contacts and assignments in VNV-Q.',
+                ],
                 'route' => 'event-production', 'image' => 'assets/images/productions/hero-productions.jpg',
             ],
             'full-event-production-plus' => [
                 'name' => 'Full Event Production Plus', 'price' => '$4,500',
-                'summary' => 'Choose Plus for a single-day, single-venue event with 301 to 500 guests, more than 10 sponsors, paid ticketing or an outside provider for catering, sound or staffing.',
+                'summary' => 'You get the full production plan plus the extra guest, sponsor, ticketing or outside-vendor work your event requires.',
+                'eligibility' => 'For one day at one venue, choose Plus if you have 301 to 500 guests, more than 10 sponsors, paid ticketing, or an outside provider for catering, sound or staffing. Any one condition is enough. Above 500 guests we quote Advanced.',
+                'deliverables_heading' => 'What your producer adds, as applicable',
+                'deliverables' => [
+                    'For 301 to 500 guests, we map arrival flow, check-in lanes and guest desk assignments.',
+                    'For more than 10 sponsors, we track each sponsor’s agreed placements, artwork deadlines and delivery.',
+                    'For paid ticketing, we plan which tickets grant entry, how staff verify them and who handles exceptions.',
+                    'For outside catering, sound or staffing, we confirm arrival windows, setup requirements and handoffs with those providers.',
+                ],
                 'route' => 'event-production', 'image' => 'assets/images/corp4.jpg',
             ],
             'advanced-production' => [
                 'name' => 'Advanced & Large-Scale Production', 'price' => 'Custom quote · from $6,500',
-                'summary' => 'Multiple days, multiple venues or more than 500 guests. We quote one fixed fee for your project.',
+                'summary' => 'A lead producer connects the schedules for each day, venue or operating team so crews know when and where to hand over.',
+                'eligibility' => 'Multiple days, multiple venues or more than 500 guests. Your proposal sets one fixed fee for the agreed project.',
+                'deliverables' => [
+                    'A master run of show with a schedule for each day, venue or operating area in scope.',
+                    'A load-in, changeover and load-out plan showing when crews, vendors and equipment move between spaces.',
+                    'A list of team leads, handoff times and escalation contacts so changes reach the right people across the event.',
+                ],
                 'route' => 'event-production', 'image' => 'assets/images/corp3.jpg',
             ],
             'brand-activation' => [

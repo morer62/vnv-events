@@ -13,6 +13,17 @@
 .vp-rate p,.vp-phase-list p { margin:0; max-width:60ch; }
 .vp-rate__action { display:grid; gap:.4rem; justify-items:start; }
 .vp-rate__action strong { color:#163e3a; font-size:clamp(1.12rem,1.7vw,1.55rem); line-height:1.22; }
+.vp-pricing__intro { max-width:83ch; margin:0 0 1.35rem; }
+.vp-rate--scope { grid-template-columns:minmax(0,.95fr) minmax(0,1.35fr) minmax(9rem,.46fr); column-gap:clamp(1.1rem,3vw,2.5rem); padding-block:1.6rem; }
+.vp-rate--scope .vp-rate__fit { margin-top:.65rem; }
+.vp-rate__deliverables h4 { color:#173a36; font-size:1rem; margin:0 0 .45rem; }
+.vp-rate__deliverables ul { margin:0; padding-inline-start:1.2em; list-style:disc; color:#304a49; line-height:1.5; }
+.vp-rate__deliverables li + li { margin-top:.35rem; }
+@media(max-width:900px) and (min-width:641px){
+  .vp-rate--scope { grid-template-columns:minmax(0,1fr) minmax(145px,.32fr); }
+  .vp-rate--scope .vp-rate__deliverables { grid-column:1; }
+  .vp-rate--scope .vp-rate__action { grid-column:2; grid-row:1; }
+}
 .vp-commercial__note { max-width:76ch; margin:1.2rem 0; }
 .vp-terms { color:#173a36; margin-top:1.2rem; }
 .vp-terms summary { width:fit-content; cursor:pointer; padding:.4rem 0; font-weight:700; }

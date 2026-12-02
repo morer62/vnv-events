@@ -1,18 +1,30 @@
 <section class="vp-commercial vp-pricing" id="production-fees" aria-labelledby="production-fees-title">
   <div class="vp-commercial__inner">
     <h2 id="production-fees-title">{{ heading|default(activation|default(false) ? 'How brand engagements are priced' : 'Choose your level of production') }}</h2>
-    <p>{{ constant('App\\Services\\VnvProductionCatalog::LARGE_EVENT_PRICING') }}</p>
+    {% if activation|default(false) %}
+      <p>{{ constant('App\\Services\\VnvProductionCatalog::LARGE_EVENT_PRICING') }}</p>
+    {% else %}
+      <p class="vp-pricing__intro">Each fee covers a producer’s work and the plans your team receives. {{ constant('App\\Services\\VnvProductionCatalog::SUPPLIER_COSTS') }} You approve those costs in advance. To have someone direct setup, vendors and guest flow on site, book a <a href="{{ path('product/' ~ services['day-coordinator'].product_slug) }}">Day Coordinator</a> separately.</p>
+    {% endif %}
     <div class="vp-rate-list">
       {% for key in keys %}
         {% set item = services[key] %}
-        <article class="vp-rate">
-          <div>
+        <article class="vp-rate{% if item.deliverables is defined %} vp-rate--scope{% endif %}">
+          <div class="vp-rate__intro">
             <h3>{{ key == 'brand-activation' ? 'Standalone Brand Activation' : item.name }}</h3>
             <p>{{ item.summary }}</p>
-            {% if key != 'sponsorship-opportunities' %}
+            {% if item.eligibility is defined %}
+              <p class="vp-rate__fit">{{ item.eligibility }}</p>
+            {% elseif key != 'sponsorship-opportunities' %}
               <p>On-site coordination is booked separately as <a href="{{ path('product/' ~ services['day-coordinator'].product_slug) }}">Day Coordinator</a>.</p>
             {% endif %}
           </div>
+          {% if item.deliverables is defined %}
+            <div class="vp-rate__deliverables">
+              <h4>{{ item.deliverables_heading|default('What your team receives') }}</h4>
+              <ul>{% for detail in item.deliverables %}<li>{{ detail }}</li>{% endfor %}</ul>
+            </div>
+          {% endif %}
           <div class="vp-rate__action"><strong>{{ item.price }}</strong>
             <a href="{{ path('') }}?request_service={{ item.request_service }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ item.request_service }}">Request {{ key == 'sponsorship-opportunities' ? 'availability' : 'a proposal' }}<span class="visually-hidden"> for {{ item.name }}</span> <span aria-hidden="true">↗</span></a>
           </div>
@@ -24,9 +36,10 @@
         <strong>Producing your own event?</strong> Your activation is included when VNV produces the event.
         <ul>
           <li>{{ services['production-essential'].name }} · {{ services['production-essential'].price }} for one defined production assignment.</li>
-          <li>{{ services['full-event-production'].name }} · {{ services['full-event-production'].price }}. {{ services['full-event-production'].summary }}</li>
-          <li>{{ services['full-event-production-plus'].name }} · {{ services['full-event-production-plus'].price }}. {{ services['full-event-production-plus'].summary }}</li>
-          <li>{{ services['advanced-production'].name }} · {{ services['advanced-production'].price }}. {{ services['advanced-production'].summary }}</li>
+          {% for service_key in ['full-event-production', 'full-event-production-plus', 'advanced-production'] %}
+            {% set tier = services[service_key] %}
+            <li>{{ tier.name }} · {{ tier.price }}. {{ tier.eligibility }}</li>
+          {% endfor %}
         </ul>
         <a href="{{ path('event-production') }}#production-fees">Compare all production levels</a>
       </div>

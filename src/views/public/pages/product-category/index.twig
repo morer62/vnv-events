@@ -507,6 +507,7 @@
                     <div class="pc-card-body">
                         <h3 class="pc-card-title">{{ service.name }}</h3>
                         <p class="pc-card-desc">{{ service.summary }}</p>
+                        {% if service.eligibility is defined %}<p class="pc-card-desc">{{ service.eligibility }}</p>{% endif %}
                         <p class="pc-card-price">{{ service.price }}</p>
                         <p class="pc-card-desc">On-site coordination is booked separately as <a href="{{ path('product/' ~ coordinator_slug) }}">Day Coordinator</a>.</p>
                         <a class="pc-card-action" href="{{ path('product/' ~ slug) }}">View service &amp; request a proposal</a>
