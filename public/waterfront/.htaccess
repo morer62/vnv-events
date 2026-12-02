@@ -1,2 +1,7 @@
 DirectoryIndex index.php
 RewriteEngine Off
+Options -Indexes
+AddType text/vtt .vtt
+<FilesMatch "^(php\.ini|\.user\.ini|\.htaccess.*)$">
+    Require all denied
+</FilesMatch>
