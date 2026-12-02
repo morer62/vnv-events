@@ -573,6 +573,12 @@ class StoreProductsRepository extends BaseRepository
     return $this->appendComputedPricingToProducts($rows);
 }
 
+    public static function allowsImmediatePurchase(?object $product): bool
+    {
+        return strtoupper((string)($product->purchase_mode ?? 'REQUEST')) === 'DIRECT'
+            && (int)($product->allow_immediate_payment ?? 0) === 1;
+    }
+
     public function getPublicById(int $id, ?int $ownerId = null, ?string $siteKey = null): ?object
     {
         $ownerSql = $ownerId !== null && $ownerId > 0 ? "AND id_owner = :id_owner" : "";

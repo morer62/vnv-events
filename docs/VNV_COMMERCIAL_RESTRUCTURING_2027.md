@@ -10,7 +10,7 @@ The pre-release crawl followed the sitemap index and checked 636 unique public U
 | --- | --- |
 | Home | The positioning is **One Team. Endless Experiences.** The existing hero video and header remain. Four photographic service cards lead to the catalog. The food links distinguish staffed catering, corporate boxed meals and Gourmet To Go. Cause on Cue points to the program while its application window is closed. |
 | Services | Desktop and mobile navigation use the same directory as the catalog. The separate Productions navigation retains its current sections. Public links cover live food, staffing, décor, photo sets, branding, lighting, AV, DJ, photography and video, podcast production, planning and the existing production offers. |
-| Store | The service directory gives each division links to relevant offers and existing category prices. Event product pages have VNV Events branding. Food pages and their checkout retain Gourmet To Go. Three new services use the existing request workflow. |
+| Store | The service directory gives each division links to relevant offers and existing category prices. The legacy /store and /store/home addresses redirect to this directory and retain campaign parameters. The cart and checkout keep their established URLs. Event product pages have VNV Events branding. Food pages and their checkout retain Gourmet To Go. Three new services use the existing request workflow. |
 | Locations | Built-in, growth and legacy CMS location views share the four service cards. Canonical URLs consistently point to the existing slash-terminated location path where applicable. Existing location copy and addresses were preserved. |
 | Productions and partnerships | Full production, corporate, sponsorship, Cause on Cue and original production pages retain their existing visual treatments and roles. The new routes link to these offers where appropriate. Cause on Cue submission policy is unchanged. |
 | Podcast and blog | The podcast and blog entry routes and every sitemap-listed blog entry responded. The editorial content, publishing tools and existing packages were preserved. Podcast studio and production are reachable via Entertainment & Media. |
@@ -25,7 +25,7 @@ The pre-release crawl followed the sitemap index and checked 636 unique public U
 | Entertainment & Media | DJ, karaoke, audio and streaming, photography, video, photo booths and podcast studio. |
 | Event Production | Planning, full production, corporate, fundraising, brand activations and infrastructure. |
 
-The [complete catalog mapping](VNV_COMMERCIAL_CATALOG_AUDIT_2027.md) records 87 existing VNV products from the local snapshot, including inactive and draft entries. It lists legacy category, proposed division, price, minimum, inventory, active variants, purchase mode and photo status. Categories used by other storefronts, historical records, existing prices and stock were excluded from the migration. Products flagged for review in the mapping require an owner decision before bulk reclassification.
+The [complete catalog mapping](VNV_COMMERCIAL_CATALOG_AUDIT_2027.md) records 87 existing VNV products from the local snapshot, including inactive and draft entries. It lists legacy category, proposed division, price, minimum, inventory, active variants, purchase mode and photo status. Categories used by other storefronts, historical records, existing prices and stock were excluded from the migration. The mapping proposes a division for every audited record, including legacy products with no database category. Several public quote listings carry a per-person price in their name and a zero structured base price. The attachment provides no replacement price for those records, so they keep the current quote workflow.
 
 ### New service landings and products
 
@@ -51,19 +51,35 @@ The [complete catalog mapping](VNV_COMMERCIAL_CATALOG_AUDIT_2027.md) records 87 
 
 ## Orders, checkout and operations
 
-Gourmet To Go continues to use Store Orders, the public cart and the existing kitchen and delivery settings. The checkout and delivery service already handle notice periods, delivery windows, zone eligibility and fees. Level 1 Store Orders already displays delivery assignments, editable delivery instructions and time, and authorized fee adjustments with an audit record. Its UI and repository are distinct from the older Event Orders creation form.
+The live Gourmet To Go storefront was configured to pause new orders and still show the menu. The existing pause remains active. Gourmet To Go uses Store Orders, the public cart and the existing kitchen and delivery settings. The checkout and delivery service already handle notice periods, delivery windows, zone eligibility and fees. Level 1 Store Orders already displays delivery assignments, editable delivery instructions and time, and authorized fee adjustments with an audit record. Its UI and repository are distinct from the older Event Orders creation form.
 
 Level 1 Store Orders can now filter by scheduled pickup or delivery as well as creation date. The scheduled view shows the promised time when it exists and uses the requested time otherwise. The board displays each delivery fee alongside the order total. Event Orders links directly to the scheduled food order view.
 
-Corporate Boxed Meals uses the existing quote workflow. Its form captures the required delivery time and records the originating landing page. The old Event Orders form is built around event services, contract and start/end times. The manual order creation workflow with an explicit Gourmet To Go or Corporate Boxed Meals type, required arrival time and delivery fee carried through to a generated invoice was not shipped. Testing that path requires an isolated order fixture and checks of each invoice, taxes, totals, fee overrides and dispatch states. No payment, invoice or dispatch logic was changed by the public release. No live checkout or fees were charged during QA.
+Corporate Boxed Meals uses the existing quote workflow. Its form captures the required delivery time and records the originating landing page. The old Event Orders form is built around event services, contract and start/end times. The manual order creation workflow with an explicit Gourmet To Go or Corporate Boxed Meals type, required arrival time and delivery fee carried through to a generated invoice was not shipped. Testing that path requires an isolated order fixture and checks of each invoice, taxes, totals, fee overrides and dispatch states. The cart now rejects quote-only products before checkout. The existing payment guard uses the same eligibility check, and the catalog CTAs open the specific availability request. Invoice and dispatch logic were not modified. No live checkout or fees were charged during QA.
 
 ## QA and release
 
 - Verified desktop and mobile navigation, all four links, one homepage heading, named quote selection, variant display and horizontal layout in a local browser. Verified new public landings, store, cart, podcast, blog and a legacy CMS location route locally.
 - Passed the Gourmet landing, commercial Twig, store sitemap, SEO, archived orders and proposal UI/public link checks. Updated the SEO fixture to match the already-published Mommy & Daddy Break Club title. The club page itself is unchanged.
-- Verified the existing delivery window, time zone, delivery fee and free-delivery threshold against a scratch copy of the configuration. Tested both date filters with synthetic orders under separate owners and sites. The new public quote form used the existing time input and origin tracking.
+- Verified the existing delivery window, time zone, delivery fee and free-delivery threshold against a scratch copy of the configuration. Tested both date filters with synthetic orders under separate owners and sites. The new public quote form used the existing time input and origin tracking. In the authorized Level 1 production session, the scheduled filter returned three historical orders. An isolated HTTP test passed for direct To Go, quote-only and mixed selections.
 - Executed the actual catalog migration CLI twice against an isolated copy of the VNV catalog. Each of three additions appeared once with its correct price and category. Existing prices, stock and status were unchanged.
-- Deployed release `8055d12` to production via cPanel. The catalog CLI verified three quote-only products. Regenerated sitemap pages (50 URLs), store (66) and locations (376). Together with the blog (148), 640 sitemap URLs responded with HTTP 200, matched their canonicals and exposed titles and descriptions. Release `88d866a` corrected the two remaining crawl findings. A repeat crawl found zero HTTP errors, redirects, canonical mismatches, missing title or description fields, missing or duplicate H1s, and malformed JSON-LD across the 640 URLs. Search Console confirmed the resubmission of the sitemap index and accepted individual recrawl requests for the homepage, Artisan Burger Station, Corporate Boxed Meals and Immersive Event Experiences. Google uses the sitemap to find many URLs and offers separate recrawl requests for individual pages. [Google Search Central](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
+- Deployed release `8055d12` to production via cPanel. The catalog CLI verified three quote-only products. Regenerated sitemap pages (50 URLs), store (66) and locations (376). Together with the blog (148), 640 sitemap URLs responded with HTTP 200, matched their canonicals and exposed titles and descriptions. Release `88d866a` corrected the two remaining crawl findings. A repeat crawl found zero HTTP errors, redirects, canonical mismatches, missing title or description fields, missing or duplicate H1s, and malformed JSON-LD across the 640 URLs. Release `1d7bc31` delivered the operations filter and request source tracking. Release `50d703a` delivered the cart eligibility guard. The store alias update was tested for 301 status, preservation of campaign parameters, and independent access to the cart.
+
+### Confirmed in Google Search Console
+
+Google accepted the updated sitemap index and nine individual recrawl requests on December 2, 2026. The sitemap covers all 640 public URLs. A recrawl request can be accepted before a page appears in Search. [Google Search Central](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
+
+| URL | Search Console result |
+| --- | --- |
+| `/` | Request accepted |
+| `/store-categories/` | Request accepted |
+| `/gourmet-to-go` | Request accepted |
+| `/catering-stations-south-florida/` | Request accepted |
+| `/artisan-burger-station-south-florida/` | Request accepted |
+| `/corporate-boxed-meals-south-florida/` | Request accepted |
+| `/immersive-event-experiences/` | Request accepted |
+| `/salad-station-catering-south-florida/` | Request accepted |
+| `/dessert-station-catering-south-florida/` | Request accepted |
 
 ### Generated concept assets
 

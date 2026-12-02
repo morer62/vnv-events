@@ -85,6 +85,15 @@ $router->post(function () {
             continue;
         }
 
+        if (!StoreProductsRepository::allowsImmediatePurchase($product)) {
+            http_response_code(422);
+            echo json_encode([
+                'success' => false,
+                'message' => 'One or more products require confirmation. Request availability for these services before checkout.',
+            ]);
+            return '';
+        }
+
         $productType = $product->product_type ?? StoreProductsRepository::PRODUCT_TYPE_FIXED;
         $containsGourmetExpress = $containsGourmetExpress || in_array((string)($product->brand_name ?? ''), ['VNV Gourmet Express', 'VNV Gourmet To Go'], true);
 
