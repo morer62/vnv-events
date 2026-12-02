@@ -58,7 +58,8 @@
     </div>
 </main>
 {% include 'templates/components/publicEventRequestModal.html.twig' with {
-    request_form_action: '/api/public/event-request'
+    request_form_action: '/api/public/event-request',
+    request_form_source: 'commercial_offer_' ~ offer.key|replace({'-':'_'})
 } %}
 {% include 'templates/layout/publicFooterVnv.html.twig' %}
 {% endblock %}

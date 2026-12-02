@@ -220,7 +220,7 @@
                         </div>
 
                         <div>
-                            <label class="vnv-request-label" for="vnv_event_time">Time</label>
+                            <label class="vnv-request-label" for="vnv_event_time" id="vnvEventTimeLabel">Time</label>
                             <div class="vnv-request-input-wrap">
                                 <i class="fa-regular fa-clock" aria-hidden="true"></i>
                                 <input
@@ -980,6 +980,7 @@ body.vnv-request-lock{
     const sendLoading = sendRequestBtn ? sendRequestBtn.querySelector('.vnv-send-loading') : null;
     const dateInput = document.getElementById('vnv_event_date');
     const timeInput = document.getElementById('vnv_event_time');
+    const timeLabel = document.getElementById('vnvEventTimeLabel');
     const phoneInput = document.getElementById('vnv_phone');
     const miniMapEl = document.getElementById('vnvRequestMiniMap');
     const recaptchaTokenInput = document.getElementById('vnvRecaptchaToken');
@@ -1101,6 +1102,9 @@ body.vnv-request-lock{
             group.querySelector('input').disabled = !hasProduction;
         });
         const items = Array.from(selectedServices);
+        timeLabel.textContent = items.length === 1 && items[0] === 'Corporate Boxed Meals'
+            ? 'Required delivery time'
+            : 'Time';
         selectedServicesInput.value = JSON.stringify(items);
 
         if (!items.length) {

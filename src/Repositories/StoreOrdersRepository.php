@@ -320,16 +320,19 @@ class StoreOrdersRepository extends BaseRepository
         string $fromDateTime,
         string $toDateTime,
         int $limit = 250,
-        ?string $siteKey = null
+        ?string $siteKey = null,
+        bool $byFulfillment = false
     ): array {
         $siteSql = $this->siteScopeSql($siteKey);
+        $dateColumn = $byFulfillment ? 'COALESCE(promised_delivery_at, requested_delivery_at)' : 'created_at';
+        $direction = $byFulfillment ? 'ASC' : 'DESC';
         $this->db->query("
             SELECT *
             FROM {$this->table}
             WHERE id_owner = :id_owner
-              AND created_at BETWEEN :from_dt AND :to_dt
+              AND {$dateColumn} BETWEEN :from_dt AND :to_dt
               {$siteSql}
-            ORDER BY created_at DESC
+            ORDER BY {$dateColumn} {$direction}, id DESC
             LIMIT :limit
         ");
         $this->db->bind(':id_owner', $ownerId, \PDO::PARAM_INT);
