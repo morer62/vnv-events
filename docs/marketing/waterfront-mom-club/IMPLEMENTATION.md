@@ -55,6 +55,14 @@ Review assets: [Mom Club campaign](https://drive.google.com/drive/folders/1DQjW1
 - Mobile 390px and desktop 1440px: all six dialog-to-interest journeys, required fields, consent default, Escape close and no horizontal overflow passed.
 - Real local HTTP application -> captured mail -> confirmation POST passed; invalid CSRF refused. No test mail sent to a real recipient.
 
-Do not claim production readiness solely from these local checks. Verify the deployed subdomain, SSL, migration, staff/member routes and actual SMTP delivery separately, then record the observed outcome.
+## Deployment evidence — December 2, 2026
+
+Branch `feature/waterfront-mom-club` was integrated into `main` without force-pushing. Concurrent main changes through `81a116f4` were preserved. Production received `598d5f6c` through cPanel Terminal using `git pull --ff-only`; the additive migration completed and the front-door PHP passed server lint. Existing modified sitemap XML and cPanel PHP settings were left untouched.
+
+Trusted HTTPS returns 200 for the club, guest form and dedicated privacy notice. HTTP redirects with 308. The main-film caption returns `text/vtt`, its poster returns `image/webp`, and a 1 KB video range returns 206 with the expected total size of 13,086,316 bytes. Anonymous requests to both panels show Session Required and disclose no application records. The desktop club was also inspected in the user's Chrome session. Local checks verified the main film's 16:9 layout and native caption loading; the vertical poster was replaced with a horizontal one to avoid an oversized portrait player.
+
+GD is available on production. The primary existing SMTP port 587 fails strict TLS hostname verification; 465 also fails. The existing 2525 candidate successfully authenticates with strict TLS. No certificate checks were weakened, no global mail configuration was changed and no test message was sent. SMTP authentication is verified; delivery to a recipient inbox remains unverified.
+
+Marketing and Coding shared-knowledge TXT files were updated in place, preserving prior history. No social posts were published or scheduled. Removing the platform watermark still requires the pending action-time authorization; keep these deliverables labeled REVIEW. The public preview is noindex, not access-controlled. Private application/profile data remains behind authenticated panels.
 
 - Multipart photo validation, private re-encoding and safe derivative replacement passed. All eight review MP4s decode without errors: main 60s, six club reels 15s each, guest invitation 30s.
