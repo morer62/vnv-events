@@ -266,7 +266,13 @@ $router->post(function () {
         return $service !== '';
     }));
 
-    $commercial = \App\Services\VnvCommercialIntake::project($services, $_POST);
+    try {
+        $commercial = \App\Services\VnvCommercialIntake::project($services, $_POST);
+    } catch (\InvalidArgumentException $e) {
+        MessageUtil::setMessage($e->getMessage(), 'Validation', 'warning');
+        eventRequestRedirectBack();
+    }
+    $guestCount = $commercial['peak_daily_guests'] ?? $guestCount;
     if ($commercial['notes'] !== '') {
         $details = trim($details . "\n" . $commercial['notes']);
     }
@@ -314,6 +320,8 @@ $router->post(function () {
             'guest_count' => $guestCount > 0 ? $guestCount : null,
             'recaptcha_score' => $recaptchaCheck['score'] ?? null,
         ];
+        if ($commercial['peak_daily_guests'] !== null) $leadPayload['peak_daily_guests'] = $commercial['peak_daily_guests'];
+        if ($commercial['event_days'] !== null) $leadPayload['event_days'] = $commercial['event_days'];
 
         (new LeadIntakeRepository())->upsert($ownerId, [
             'source' => 'public_multistep',

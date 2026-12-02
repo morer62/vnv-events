@@ -158,7 +158,8 @@ function url(route) {
         assert.equal(await platform.getByRole('heading', { name: 'VNV-Q for your fundraiser and the year ahead' }).count(), 1, `${label}: nonprofit platform overview`);
         assert.match(await platform.innerText(), /donations[\s\S]*volunteers[\s\S]*sponsorship packages[\s\S]*no development cost/, `${label}: year-round nonprofit capabilities`);
         assert.doesNotMatch(await platform.innerHTML(), /victoria[- ]venezuela/i, `${label}: identifiable case-study portal in platform offer`);
-        assert.equal(await page.locator('input[value="Donor & Sponsor Connections"]').count(), 1, `${label}: optional donor and sponsor support is missing`);
+        assert.equal(await page.locator('input[value="Confirmed Sponsor Management"]').count(), 1, `${label}: confirmed sponsor management option is missing`);
+        assert.equal(await page.locator('input[value="Donor & Sponsor Connections"]').count(), 0, `${label}: nonprofit form still offers sponsor sourcing`);
         assert.equal(await page.locator('#np-event').getAttribute('required'), null, `${label}: event name should be optional`);
         assert.equal(await page.getByText(/up to (60|80)%/).count(), 0, `${label}: unapproved discount remains`);
       }

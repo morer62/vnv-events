@@ -1,10 +1,11 @@
 <section class="vp-commercial vp-pricing" id="production-fees" aria-labelledby="production-fees-title">
   <div class="vp-commercial__inner">
     <h2 id="production-fees-title">{{ heading|default(activation|default(false) ? 'How brand engagements are priced' : 'Choose your level of production') }}</h2>
-    {% if activation|default(false) %}
-      <p>{{ constant('App\\Services\\VnvProductionCatalog::LARGE_EVENT_PRICING') }}</p>
+    {% if not activation|default(false) %}
+      <p class="vp-pricing__intro">{{ fee_includes }}</p>
+      <p class="vp-pricing__intro">{{ constant('App\\Services\\VnvProductionCatalog::PRODUCTION_DAY_RULE') }} For example, 80 guests on Friday and 90 on Saturday is an Essential booking for two days.</p>
     {% else %}
-      <p class="vp-pricing__intro">Each fee covers a producer’s work and the plans your team receives. {{ constant('App\\Services\\VnvProductionCatalog::SUPPLIER_COSTS') }} You approve those costs in advance. To have someone direct setup, vendors and guest flow on site, book a <a href="{{ path('product/' ~ services['day-coordinator'].product_slug) }}">Day Coordinator</a> separately.</p>
+      <p>{{ constant('App\\Services\\VnvProductionCatalog::LARGE_EVENT_PRICING') }}</p>
     {% endif %}
     <div class="vp-rate-list">
       {% for key in keys %}
@@ -25,7 +26,10 @@
               <ul>{% for detail in item.deliverables %}<li>{{ detail }}</li>{% endfor %}</ul>
             </div>
           {% endif %}
-          <div class="vp-rate__action"><strong>{{ item.price }}</strong>
+          <div class="vp-rate__action">
+            {% if item.additional_days is defined %}<span>First event day</span>{% endif %}
+            <strong>{{ item.price }}</strong>
+            {% if item.additional_days is defined %}<p>{{ item.additional_days }}</p>{% endif %}
             <a href="{{ path('') }}?request_service={{ item.request_service }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ item.request_service }}">Request {{ key == 'sponsorship-opportunities' ? 'availability' : 'a proposal' }}<span class="visually-hidden"> for {{ item.name }}</span> <span aria-hidden="true">↗</span></a>
           </div>
         </article>
@@ -35,20 +39,24 @@
       <div class="vp-commercial__note">
         <strong>Producing your own event?</strong> Your activation is included when VNV produces the event.
         <ul>
-          <li>{{ services['production-essential'].name }} · {{ services['production-essential'].price }} for one defined production assignment.</li>
-          {% for service_key in ['full-event-production', 'full-event-production-plus', 'advanced-production'] %}
+          {% for service_key in ['production-essential', 'full-event-production', 'full-event-production-plus', 'advanced-production'] %}
             {% set tier = services[service_key] %}
             <li>{{ tier.name }} · {{ tier.price }}. {{ tier.eligibility }}</li>
           {% endfor %}
         </ul>
+        <p>For the three fixed-price production packages, add ${{ constant('App\\Services\\VnvProductionCatalog::ADDITIONAL_PRODUCTION_DAY')|number_format(0, '.', ',') }} for each additional event day. Advanced dates are priced in the custom proposal.</p>
         <a href="{{ path('event-production') }}#production-fees">Compare all production levels</a>
       </div>
     {% elseif show_activation_note is not defined or show_activation_note %}
       <p class="vp-commercial__note">Brand activation is included when VNV produces your event. For a booth or activation at another organizer’s event, see <a href="{{ path('sponsor-activation-production') }}#production-fees">standalone brand activation pricing</a>.</p>
     {% endif %}
+    {% if not activation|default(false) %}
+      <p class="vp-commercial__note">{{ constant('App\\Services\\VnvProductionCatalog::SPONSOR_SCOPE') }}</p>
+      <p class="vp-commercial__note">{{ constant('App\\Services\\VnvProductionCatalog::SUPPLIER_COSTS') }} You approve those costs before booking.</p>
+    {% endif %}
     <details class="vp-terms">
-      <summary>What's included in the production fee?</summary>
-      <p>{{ fee_includes }}</p>
+      <summary>{{ activation|default(false) ? 'What does the standalone activation fee cover?' : "What's included in the production fee?" }}</summary>
+      <p>{{ activation|default(false) ? services['brand-activation'].summary : fee_includes }}</p>
       <p>{{ direct_costs }} {% if activation|default(false) %}Sponsorship rights are a separate agreement with the event organizer.{% endif %}</p>
     </details>
   </div>

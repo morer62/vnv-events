@@ -499,7 +499,7 @@
         {% if proposal_services %}
         <section class="pc-section">
             <h2>Production &amp; activation proposals</h2>
-            <p>Compare the production fees for your event. For more than 500 guests, we prepare a custom quote. You approve direct event costs separately before we commit to them.</p>
+            <p>Every event production package includes a VNV planner, a dedicated on-site coordinator and VNV-Q. {{ constant('App\\Services\\VnvProductionCatalog::PRODUCTION_DAY_RULE') }} You approve direct event costs separately.</p>
             <div class="pc-grid cols-3">
                 {% for slug, service in proposal_services %}
                 <article class="pc-card">
@@ -508,8 +508,12 @@
                         <h3 class="pc-card-title">{{ service.name }}</h3>
                         <p class="pc-card-desc">{{ service.summary }}</p>
                         {% if service.eligibility is defined %}<p class="pc-card-desc">{{ service.eligibility }}</p>{% endif %}
-                        <p class="pc-card-price">{{ service.price }}</p>
-                        <p class="pc-card-desc">On-site coordination is booked separately as <a href="{{ path('product/' ~ coordinator_slug) }}">Day Coordinator</a>.</p>
+                        <p class="pc-card-price">{% if service.additional_days is defined %}First event day · {% endif %}{{ service.price }}</p>
+                        {% if service.additional_days is defined %}
+                            <p class="pc-card-desc">{{ service.additional_days }}</p>
+                        {% else %}
+                            <p class="pc-card-desc">For a standalone activation, you can book a separate <a href="{{ path('product/' ~ coordinator_slug) }}">Day Coordinator</a>.</p>
+                        {% endif %}
                         <a class="pc-card-action" href="{{ path('product/' ~ slug) }}">View service &amp; request a proposal</a>
                     </div>
                 </article>

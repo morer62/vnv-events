@@ -4,8 +4,17 @@ namespace App\Services;
 
 final class VnvProductionCatalog
 {
-    public const FEE_INCLUDES = 'The fixed fee covers your producer and the plans in your approved proposal, including the run of show for the work you book. In VNV-Q, your team can see the schedule, who owns each task and which decisions need approval.';
-    public const SUPPLIER_COSTS = 'Catering, sound, staffing and rentals are priced separately, even when VNV supplies them.';
+    public const FEE_INCLUDES = 'Every production package includes a VNV planner, a dedicated VNV on-site coordinator and VNV-Q. Your planner builds the budget, vendor schedule and run of show. On each booked event day, your coordinator directs arrivals, setup and program cues. Your team shares the schedule, assignments and approvals in VNV-Q at no extra charge.';
+    public const SPONSOR_SCOPE = 'You secure your sponsors. We coordinate the sponsors you confirm, including arrival times, placements and agreed benefits. There is no cap on sponsors or vendors, and their numbers do not change your production fee.';
+    public const PRODUCTION_DAY_RULE = 'Use the highest guest count on any one event day to choose your package. Count each additional event day once, even when the daily guest counts differ.';
+    public const ADDITIONAL_PRODUCTION_DAY = 1500;
+    private const PRODUCTION_RATES = [
+        'production-essential' => ['through' => 100, 'fee' => 1950],
+        'full-event-production' => ['through' => 300, 'fee' => 3500],
+        'full-event-production-plus' => ['through' => 500, 'fee' => 4500],
+        'advanced-production' => ['through' => null, 'fee' => 6500],
+    ];
+    public const SUPPLIER_COSTS = 'Catering, sound, rentals and event staff beyond the included planner and coordinator are priced separately, even when VNV supplies them.';
     public const DIRECT_COSTS = 'We quote materials, fabrication, rentals, extra staff, installation, technical services and third-party costs separately. You approve those costs before we commit to them.';
     public const GUEST_TIERS = ['Up to 75 guests', '76–150 guests', '151–250 guests', '251–500 guests'];
     public const MAX_PUBLISHED_GUESTS = 500;
@@ -50,22 +59,18 @@ final class VnvProductionCatalog
                 'route' => 'event-planners', 'image' => 'assets/images/planner3.jpg',
             ],
             'production-essential' => [
-                'name' => 'Production Essential', 'price' => '$1,950',
-                'summary' => 'Your team runs the event. A VNV producer plans one part of it and gives your team the instructions to carry it out.',
-                'eligibility' => 'One agreed assignment for one event day, such as guest check-in, a sponsor desk or a speaker program.',
-                'deliverables_heading' => 'What you receive for your chosen assignment',
+                'name' => 'Production Essential',
+                'summary' => 'Your VNV planner works with your vendor’s planner to agree on timing and responsibilities. Your dedicated VNV coordinator runs the event day.',
                 'deliverables' => [
-                    'For a check-in assignment, you get an arrival plan showing where guests line up, how staff verify entry and who handles exceptions.',
-                    'For a speaker program, you get the speaking order, time slots and cues for stage and microphone handoffs.',
-                    'For a sponsor desk, you get a sponsor arrival list, arrival windows and instructions for directing each sponsor to its space.',
-                    'For the assignment you choose, we deliver the schedule, responsibilities and handoff instructions in VNV-Q.',
+                    'A working budget and a shared schedule in VNV-Q showing who supplies each item, when it arrives and who approves changes.',
+                    'A timed run of show covering guest arrival, service and program cues, with a named contact for each handoff.',
+                    'On-site direction of setup, check-in and the program, including handoffs to your vendors and confirmed sponsors.',
                 ],
                 'route' => 'event-production', 'image' => 'assets/images/corp2.jpg',
             ],
             'full-event-production' => [
-                'name' => 'Full Event Production', 'price' => '$3,500',
-                'summary' => 'One dedicated producer plans the whole event with you, from budget and vendor selection through rehearsal and handoff to the event-day team.',
-                'eligibility' => 'One day at one venue, up to 300 guests, up to 10 sponsors and no paid ticketing. VNV supplies any catering, sound and staffing you need.',
+                'name' => 'Full Event Production',
+                'summary' => 'Your VNV planner aligns your venue, vendors and program. Your on-site coordinator directs setup, guest flow and the show from one schedule.',
                 'deliverables' => [
                     'An itemized working budget and vendor options with prices for your approval.',
                     'A vendor schedule showing what each provider supplies, when they arrive and who handles setup.',
@@ -74,22 +79,18 @@ final class VnvProductionCatalog
                 'route' => 'event-production', 'image' => 'assets/images/productions/hero-productions.jpg',
             ],
             'full-event-production-plus' => [
-                'name' => 'Full Event Production Plus', 'price' => '$4,500',
-                'summary' => 'You get the full production plan plus the extra guest, sponsor, ticketing or outside-vendor work your event requires.',
-                'eligibility' => 'For one day at one venue, choose Plus if you have 301 to 500 guests, more than 10 sponsors, paid ticketing, or an outside provider for catering, sound or staffing. Any one condition is enough. Above 500 guests we quote Advanced.',
-                'deliverables_heading' => 'What your producer adds, as applicable',
+                'name' => 'Full Event Production Plus',
+                'summary' => 'Your VNV planner and on-site coordinator organize check-in, service and program timing for a larger audience.',
                 'deliverables' => [
-                    'For 301 to 500 guests, we map arrival flow, check-in lanes and guest desk assignments.',
-                    'For more than 10 sponsors, we track each sponsor’s agreed placements, artwork deadlines and delivery.',
-                    'For paid ticketing, we plan which tickets grant entry, how staff verify them and who handles exceptions.',
-                    'For outside catering, sound or staffing, we confirm arrival windows, setup requirements and handoffs with those providers.',
+                    'An arrival plan showing where check-in lanes open, who verifies entry and who resolves guest-list exceptions.',
+                    'A vendor and sponsor schedule with load-in windows, artwork deadlines and agreed placements.',
+                    'A timed run of show in VNV-Q that your coordinator uses to direct guest services, speakers and vendor handoffs on site.',
                 ],
                 'route' => 'event-production', 'image' => 'assets/images/corp4.jpg',
             ],
             'advanced-production' => [
-                'name' => 'Advanced & Large-Scale Production', 'price' => 'Custom quote · from $6,500',
-                'summary' => 'A lead producer connects the schedules for each day, venue or operating team so crews know when and where to hand over.',
-                'eligibility' => 'Multiple days, multiple venues or more than 500 guests. Your proposal sets one fixed fee for the agreed project.',
+                'name' => 'Advanced & Large-Scale Production',
+                'summary' => 'Your VNV planner and on-site coordinator connect the guest, vendor and show teams through one master schedule. Your proposal identifies the crew and resources for the crowd you expect.',
                 'deliverables' => [
                     'A master run of show with a schedule for each day, venue or operating area in scope.',
                     'A load-in, changeover and load-out plan showing when crews, vendors and equipment move between spaces.',
@@ -114,6 +115,19 @@ final class VnvProductionCatalog
             ],
         ];
 
+        $previousCap = 0;
+        foreach (self::PRODUCTION_RATES as $slug => $rate) {
+            $cap = $rate['through'];
+            $price = '$' . number_format($rate['fee']);
+            $services[$slug]['price'] = $cap === null ? 'Custom quote · from ' . $price : $price;
+            $range = $cap === null ? ($previousCap + 1) . '+' : ($previousCap ? ($previousCap + 1) . '–' . $cap : 'Up to ' . $cap);
+            $services[$slug]['eligibility'] = $range . ' guests on the busiest event day.';
+            $services[$slug]['additional_days'] = $cap === null
+                ? 'Your custom proposal prices the first day and each additional event day.'
+                : '+$' . number_format(self::ADDITIONAL_PRODUCTION_DAY) . ' for each additional event day.';
+            $previousCap = $cap;
+        }
+
         foreach ($services as $slug => &$service) {
             if (isset($service['tiers'])) {
                 $service['product_slug'] = self::PACKAGE_SLUGS[$slug];
@@ -132,13 +146,34 @@ final class VnvProductionCatalog
         return $services;
     }
 
+    public static function productionQuote(int $peakGuests, int $eventDays): array
+    {
+        if ($peakGuests < 1 || $eventDays < 1) {
+            throw new \InvalidArgumentException('Enter a positive daily guest count and event day count.');
+        }
+        foreach (self::PRODUCTION_RATES as $service => $rate) {
+            if ($rate['through'] !== null && $peakGuests > $rate['through']) {
+                continue;
+            }
+            $additionalDay = $rate['through'] === null ? null : self::ADDITIONAL_PRODUCTION_DAY;
+            if ($additionalDay !== null && $eventDays - 1 > intdiv(PHP_INT_MAX - $rate['fee'], $additionalDay)) {
+                throw new \InvalidArgumentException('Event day count exceeds the supported range.');
+            }
+            return [
+                'service' => $service, 'first_day' => $rate['fee'], 'additional_day' => $additionalDay,
+                'days' => $eventDays, 'total' => $additionalDay === null ? null : $rate['fee'] + ($eventDays - 1) * $additionalDay,
+            ];
+        }
+        throw new \LogicException('The production catalog requires an open-ended guest tier.');
+    }
+
     public static function phases(): array
     {
         return [
             ['name' => 'Discover', 'summary' => 'Identify your audience, purpose, budget and the decision that will make the event worth doing.'],
             ['name' => 'Design the Scope', 'summary' => 'Agree on deliverables, priorities, approvals and the people responsible for each part.'],
             ['name' => 'Build the System', 'summary' => 'Select vendors, prepare the run of show and give your team its schedule, tasks and guest workflow.'],
-            ['name' => 'Produce the Event', 'summary' => 'Hand the approved schedule and assignments to the event team. A separately booked Day Coordinator runs the on-site schedule.'],
+            ['name' => 'Produce the Event', 'summary' => 'For production bookings, your VNV on-site coordinator uses the approved schedule to direct setup, guest arrivals, vendor handoffs and show cues.'],
             ['name' => 'Close & Recap', 'summary' => 'Reconcile the work, deliver the agreed reporting and record what should change next time.'],
         ];
     }

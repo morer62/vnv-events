@@ -63,7 +63,7 @@ $router->get(function () {
     };
     $meetingTerms = 'The four published fees include up to 3, 4, 5 or 6 scheduled planning meetings, respectively. ' . VnvProductionCatalog::PLANNING_EXTRAS;
     $coordinatorTerms = VnvProductionCatalog::COORDINATION_DETAILS . ' The 151–250 and 251–500 guest tiers include one assistant coordinator. The custom quote for 501+ guests includes at least two coordinators plus assistants. ' . VnvProductionCatalog::COORDINATION_EXTRAS;
-    $roles = 'On-site coordination is booked separately as Day Coordinator. A different person takes the plan from your planner or producer and runs the event day.';
+    $roles = 'For standalone Event Planner or Wedding Planner services, book a Day Coordinator separately for on-site coverage. Every event production package includes a VNV planner and a dedicated VNV on-site coordinator.';
     $planningAnswer = 'Event planning starts at $' . number_format(min($production['event-planner']['tiers'])) . ', and wedding planning starts at $' . number_format(min($production['wedding-planner']['tiers'])) . '. Through 500 guests, the fixed fee depends on guest count and program days. ' . VnvProductionCatalog::LARGE_EVENT_PRICING . ' ' . $roles;
     $rentalsAnswer = 'VNV Events can combine rentals, decor, staffing and production with a catering or planning request. Rentals and visual production can include tents, tables, chairs, linens, chargers, dance floors, lighting, backdrops, draping, florals, balloons, welcome boards, photo, video, DJ and event staff.';
 
@@ -91,24 +91,21 @@ $router->get(function () {
         $add("Does VNV Events provide rentals, decor and staffing in {$city}?", "{$rentalsAnswer} For {$city} events, the team confirms access, power, setup time, weather plan and breakdown needs before the final scope is approved.", 'Decoration');
     }
 
-    $productionAnswer = sprintf(
-        'Full Event Production is %s. %s Full Event Production Plus is %s. %s Advanced & Large-Scale Production: %s. %s %s',
-        $production['full-event-production']['price'],
-        $production['full-event-production']['summary'],
-        $production['full-event-production-plus']['price'],
-        $production['full-event-production-plus']['summary'],
-        $production['advanced-production']['price'],
-        $production['advanced-production']['summary'],
-        $roles . ' ' . VnvProductionCatalog::DIRECT_COSTS
-    );
+    $productionRates = [];
+    foreach (['production-essential', 'full-event-production', 'full-event-production-plus', 'advanced-production'] as $key) {
+        $package = $production[$key];
+        $productionRates[] = $package['name'] . ' (' . $package['price'] . '). ' . $package['eligibility'];
+    }
+    $productionAnswer = implode(' ', $productionRates) . ' Essential, Full and Plus add $' . number_format(VnvProductionCatalog::ADDITIONAL_PRODUCTION_DAY) . ' for each additional event day. For Advanced, ' . lcfirst($production['advanced-production']['additional_days']);
     $serviceFaqs = [
         ['How much does full event production cost?', $productionAnswer, 'Planning'],
-        ['What does VNV Events include in a full-service event proposal?', 'Your written proposal itemizes the services you choose, including production, catering, bar service, décor, staffing, rentals, audiovisual services or event media. If you need someone to manage the day on site, book Day Coordinator as a separate line item.'],
+        ['What does VNV Events include in a full-service event proposal?', VnvProductionCatalog::FEE_INCLUDES . ' ' . VnvProductionCatalog::DIRECT_COSTS, 'Planning'],
+        ['Can VNV help with sponsor management for a conference or gala?', VnvProductionCatalog::SPONSOR_SCOPE, 'Planning'],
         ['What is the VNV Events retainer policy?', 'VNV requires a 50% retainer to reserve the event date. The retainer is non-refundable and is treated as liquidated damages because the company blocks staff, inventory, vendors and production capacity for that date.'],
         ['When is the final balance due for a VNV event?', 'The remaining balance is due no later than 48 hours before the event. Late payment or non-payment can cancel the event services and forfeit the retainer under the VNV service agreement.'],
         ['Does VNV Events accept cash payments?', 'VNV accepts Stripe, Square or bank transfer only. Cash is not accepted for event services under the current service agreement.'],
         ['Can I reduce or swap services after paying the retainer?', 'Once the retainer is paid, the agreement cannot be modified unilaterally. Submit changes through VNV-Q. Both parties must approve the revised scope and any fees in writing.'],
-        ['What happens if I request extra services during the event?', 'Additional services requested on the event day require written approval from both you and VNV before work begins. The rate in your approved proposal applies, or both parties must approve a quote where no rate is published. Payment is due within 48 hours after the event. Your Day Coordinator or other separately booked on-site staff may incur additional charges under their service terms.'],
+        ['What happens if I request extra services during the event?', 'Additional services requested on the event day require written approval from both you and VNV before work begins. The rate in your approved proposal applies, or both parties must approve a quote where no rate is published. Payment is due within 48 hours after the event.'],
         ['Does VNV Events refund services after setup has started?', 'No. Fees are fully earned once the event becomes executable, including when staff arrives, food or equipment is prepared, rentals are delivered, decor is installed, or VNV is fully staffed and available to perform.'],
         ['What venue access does VNV Events need?', 'Clients must provide the exact address and venue contact at least 48 hours before the event. VNV requires venue access at least 3 hours before setup and 2 hours after breakdown unless the written proposal states otherwise.'],
         ['What power does VNV Events need at the venue?', 'VNV requires two functional power outlets within 10 feet of the setup area unless another power plan is approved. Power needs can change when lighting, DJ, cooking stations, production or photo/video equipment are included.'],

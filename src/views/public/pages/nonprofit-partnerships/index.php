@@ -14,8 +14,8 @@ $router->get(function () {
         $_SESSION['quick_request_csrf'] = bin2hex(random_bytes(24));
     }
 
-    $sponsorQuestion = 'Can VNV manage sponsors we already have or introduce new ones?';
-    $sponsorAnswer = 'Yes. Under your Approved Support Plan, we can be the event contact for confirmed sponsors, collect their logos, coordinate recognition and recap what each sponsor received. We can also introduce prospective sponsors or donors when both parties agree. Your nonprofit approves the partners and terms and leads fundraising. Introductions do not guarantee funding.';
+    $sponsorQuestion = 'Who secures sponsors and who manages their benefits?';
+    $sponsorAnswer = 'Your nonprofit finds and signs its sponsors and leads fundraising. Under your Approved Support Plan, VNV can be the event contact for your confirmed sponsors, collect their artwork, coordinate signage and stage recognition, and document the benefits each received.';
 
     $seo = [
         'title' => 'Nonprofit Partnerships | Cause on Cue 2027 by VNV Events',

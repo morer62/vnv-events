@@ -227,9 +227,19 @@
                             </div>
                         </div>
 
-                        <div>
+                        <div id="vnvGeneralGuestField">
                             <label class="vnv-request-label" for="vnv_guest_count">Guest count</label>
                             <input id="vnv_guest_count" name="guest_count" type="number" min="1" class="vnv-request-input" placeholder="e.g., 120">
+                        </div>
+
+                        <div hidden data-vnv-production-count>
+                            <label class="vnv-request-label" for="vnv_peak_daily_guests">Expected guests on your busiest event day</label>
+                            <input disabled id="vnv_peak_daily_guests" name="peak_daily_guests" type="number" min="1" max="2147483647" step="1" class="vnv-request-input" placeholder="e.g., 120">
+                        </div>
+
+                        <div hidden data-vnv-production-count>
+                            <label class="vnv-request-label" for="vnv_event_days">How many event days do you need?</label>
+                            <input disabled id="vnv_event_days" name="event_days" type="number" min="1" max="2147483647" step="1" class="vnv-request-input" placeholder="e.g., 2">
                         </div>
 
                         <div>
@@ -978,6 +988,9 @@ body.vnv-request-lock{
     const selectedServices = new Set();
     const professionalButtons = Array.from(serviceButtons).filter(btn => btn.dataset.serviceKey);
     const organizationFields = document.getElementById('vnvOrganizationFields');
+    const productionServices = {{ constant('App\\Services\\VnvCommercialIntake::PRODUCTION_SERVICES')|json_encode|raw }};
+    const productionCounts = modal.querySelectorAll('[data-vnv-production-count]');
+    const generalGuestField = document.getElementById('vnvGeneralGuestField');
     let suggestedService = null;
 
     function suggestService(key) {
@@ -1073,6 +1086,13 @@ body.vnv-request-lock{
             !['event-planner', 'wedding-planner', 'day-coordinator'].includes(button.dataset.serviceKey) && selectedServices.has(button.dataset.service));
         organizationFields.hidden = !hasOrganization;
         organizationFields.disabled = !hasOrganization;
+        const hasProduction = productionServices.some(service => selectedServices.has(service));
+        generalGuestField.hidden = hasProduction;
+        generalGuestField.querySelector('input').disabled = hasProduction;
+        productionCounts.forEach(group => {
+            group.hidden = !hasProduction;
+            group.querySelector('input').disabled = !hasProduction;
+        });
         const items = Array.from(selectedServices);
         selectedServicesInput.value = JSON.stringify(items);
 
@@ -1300,6 +1320,10 @@ body.vnv-request-lock{
             if (!validateDateField()) return false;
             if (!validateTimeField()) return false;
             if (!validatePhoneField()) return false;
+            for (const group of productionCounts) {
+                const input = group.querySelector('input');
+                if (!input.disabled && !input.reportValidity()) return false;
+            }
         }
 
         return true;

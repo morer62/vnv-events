@@ -83,15 +83,46 @@ namespace {
         expect($price === null ? $plan['notes'] === '' : str_contains($plan['notes'], '$'.number_format($price)), 'Incorrect request tier at '.$guests.' guests');
     }
     foreach ([501, 1001] as $guests) {
-        foreach (['Event Planner', 'Wedding Planner', 'Event Coordinator', 'Full Event Production Plus', 'Brand Activation'] as $service) {
+        foreach (['Event Planner', 'Wedding Planner', 'Event Coordinator', 'Brand Activation'] as $service) {
             $plan = \App\Services\VnvCommercialIntake::project([$service], ['guest_count'=>$guests]);
             expect(str_contains(strtolower($plan['notes']), 'custom quote') && !str_contains($plan['notes'], '$'), 'Expected an unpriced custom quote for '.$service);
             if ($service === 'Event Coordinator') expect(str_contains($plan['notes'], 'two coordinators plus assistants'), 'Missing large-event staffing scope');
         }
     }
+    // The requested brochure package is a preference. Sales receives an attendance-based
+    // estimate only when the visitor has supplied an actual daily count and duration.
+    foreach ([100 => 4950, 101 => 6500, 300 => 6500, 301 => 7500, 500 => 7500, 501 => null] as $guests => $expected) {
+        Records::$request = Records::$lead = Records::$mail = Records::$deals = [];
+        $_POST = $common + ['selected_services' => json_encode(['Production Essential', 'Event Coordinator', 'Event Planner']),
+            'peak_daily_guests' => $guests, 'event_days' => 3, 'sponsor_count' => 45, 'vendor_count' => 65];
+        try { (\App\Utils\Router::$submit)(); } catch (Redirect $r) {
+            expect(str_contains($r->getMessage(), '/sucess-request?lead=success'), 'Daily production request not accepted');
+        }
+        $notes = Records::$request['details'];
+        $payload = json_decode(Records::$lead['payload_json'], true);
+        expect(Records::$request['guest_count'] === $guests && $payload['peak_daily_guests'] === $guests && $payload['event_days'] === 3, 'Daily details lost by Intake');
+        expect(Records::$deals[0][1]['desired_outcomes'] === $notes && str_contains(Records::$mail[0][2], 'Number of event days: 3'), 'Missing quantities in CRM or notification');
+        expect(!str_contains($notes, 'Day Coordinator (') && !str_contains($notes, 'Event Planner ('), 'Bundled team double charged');
+        expect($expected === null
+            ? str_contains($notes, 'custom quote from $6,500') && !str_contains($notes, '$1,500')
+            : str_contains($notes, '$'.number_format($expected)) && str_contains($notes, '2 additional days at $1,500 each'),
+            'Incorrect three-day estimate at '.$guests.' daily guests');
+    }
+    foreach ([['guest_count' => 700], ['peak_daily_guests' => 250], ['event_days' => 2]] as $partial) {
+        $plan = \App\Services\VnvCommercialIntake::project(['Event Production'], $partial);
+        expect(!str_contains($plan['notes'], '$') && !str_contains($plan['notes'], 'custom quote'), 'Estimated an unconfirmed production quantity');
+    }
+    $standalone = \App\Services\VnvCommercialIntake::project(['Brand Activation'], ['event_days'=>3, 'peak_daily_guests'=>260]);
+    expect($standalone['event_days'] === null && $standalone['peak_daily_guests'] === null, 'Production counts leaked into standalone activation');
+    foreach ([['event_days'=>0], ['event_days'=>'-1'], ['peak_daily_guests'=>'3.5'], ['peak_daily_guests'=>['500']]] as $invalid) {
+        Records::$request = Records::$deals = Records::$mail = [];
+        $_POST = $common + ['selected_services'=>'["Full Event Production"]'] + $invalid;
+        try { (\App\Utils\Router::$submit)(); } catch (Redirect $r) { expect($r->getMessage() === '/', 'Invalid count accepted'); }
+        expect(!Records::$request && !Records::$deals && !Records::$mail, 'Invalid counts persisted');
+    }
     $_POST['contact_consent'] = '';
     Records::$request = Records::$mail = [];
     try { (\App\Utils\Router::$submit)(); } catch (Redirect $r) { expect($r->getMessage() === '/', 'Consent error route'); }
     expect(!Records::$request && !Records::$mail, 'Unconsented request saved');
-    echo count($cases) . " request scenarios and missing consent passed. No external mail or live records.\n";
+    echo count($cases) . " service routes, six production tier boundaries, partial and invalid counts, and consent checks passed. No external mail or live records.\n";
 }

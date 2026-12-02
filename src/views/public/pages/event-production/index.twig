@@ -1,6 +1,6 @@
 {% extends "templates/base.twig" %}
 {% block title %}Event Production in South Florida | VNV Events{% endblock %}
-{% block meta_description %}Compare fixed event production fees for conferences, private celebrations, brand launches and community events across South Florida. See what each level includes.{% endblock %}
+{% block meta_description %}Compare South Florida production packages by guests per day. Every level includes a VNV planner, an on-site coordinator and VNV-Q. See pricing for additional days.{% endblock %}
 {% block canonical %}https://vnvevents.com/event-production/{% endblock %}
 
 {% set show_whatsapp = true %}
@@ -971,7 +971,7 @@ h1, h2, h3, h4, h5, .luxury-font {
     label: 'VNV Events · South Florida',
     title: 'Event production.',
     emphasis: 'From brief to showtime.',
-    description: 'Hire one team for a defined part of your event or for the full production. We align your vendors, hospitality, guest operations and show crew around the same schedule.',
+    description: 'Your VNV planner prepares the schedule with you and your vendors. Your dedicated on-site coordinator runs it on event day. Both work from the same budget, guest plan and run of show in VNV-Q.',
     details: ['Concept, budget and run of show', 'Venue, vendors, hospitality and technical production', 'Guest registration and a check-in plan'],
     cta: 'Request a Production Proposal',
     href: '#production-process',
@@ -991,7 +991,7 @@ h1, h2, h3, h4, h5, .luxury-font {
     credit: 'Event footage and illustrative motion graphics. AI-generated narration.',
     route: 'event-production',
     title: 'See how we produce an event',
-    description: 'We produce 200+ events per year, from small gatherings to corporate productions. See how we select catering, décor, multimedia, staffing and logistics partners and plan their handoffs. Full production includes our digital event system at no extra cost, and your team can keep using it afterward.',
+    description: 'We produce 200+ events per year, from small gatherings to corporate productions. See how we select catering, décor, multimedia, staffing and logistics partners and plan their handoffs. VNV-Q comes with every production package at no extra cost, and your team can keep using its workspace afterward.',
     cta: 'Request a Production Proposal',
     request_service: 'event-production'
   }
@@ -1014,13 +1014,13 @@ h1, h2, h3, h4, h5, .luxury-font {
       {% for format in [
         {title:'Corporate programs', image:'assets/images/corp2.jpg', work:'Conferences, conventions, trade shows and exhibitions. We plan speaker handoffs, exhibitor access and show-floor schedules.'},
         {title:'Company milestones', image:'assets/images/corp1.jpg', work:'Product launches, award ceremonies, employee appreciation and brand experiences. We build the reveal, hospitality and program around your business goal.'},
-        {title:'Fundraisers and public events', image:'assets/images/case-studies/victoria-venezuela-2026-P4794.webp', work:'Galas, fundraising and community events. We align sponsors, volunteer assignments, guest arrivals and the program.'},
+        {title:'Fundraisers and public events', image:'assets/images/case-studies/victoria-venezuela-2026-P4794.webp', work:'Galas, fundraising and community events. We coordinate your confirmed sponsors’ signage and stage cues, volunteer assignments and guest arrivals.'},
         {title:'Private celebrations', image:'assets/images/corp3.jpg', work:'Private events and special celebrations. Plan the room layout, service and entertainment from first arrival through the final toast.'}
       ] %}
         <article><img src="{{ asset_for(format.image) }}" alt="" width="520" height="300" loading="lazy"><div><h3>{{ format.title }}</h3><p>{{ format.work }}</p></div></article>
       {% endfor %}
     </div>
-    <p class="vp-commercial__note">For a series, we can agree on shared standards and a separate scope for each date. Need a planner for personalized design or a coordinator for your existing plan? <a href="{{ path('event-planners') }}">Compare planning and coordination packages</a>.</p>
+    <p class="vp-commercial__note">For a series of separate events, we can agree on shared standards and a scope for each event. If you need just planning or just on-site coordination, <a href="{{ path('event-planners') }}">compare the standalone services</a>.</p>
     <div class="vp-service-links"><a href="{{ path('nonprofit-partnerships') }}">Nonprofit Partnerships</a><a href="{{ path('sponsor-activation-production') }}">Brand Experiences &amp; Activation</a><a href="{{ path('vnv-events-productions') }}">Original Experiences</a></div>
   </div>
 </section>
@@ -1038,7 +1038,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 <h2 id="production-brief-title">What goes into your production brief?</h2>
                 <p>Bring your event idea or an existing plan. Together we decide what your team will handle and what VNV will produce, then put the budget, owners and dates in writing.</p>
                 <ul>
-                    <li>Your audience, venue, date and budget range</li>
+                    <li>Your expected guests on the busiest day, number of event days, venue and budget range</li>
                     <li>Vendors, technical cues, hospitality and crew assignments</li>
                     <li>Any registration, check-in, sponsor or post-event reporting needs</li>
                 </ul>
@@ -1088,9 +1088,9 @@ h1, h2, h3, h4, h5, .luxury-font {
 
             <div class="service-card">
                 <div class="service-icon-box"><i class="fa-solid fa-handshake-angle"></i></div>
-                <h3>Sponsors & Partnerships</h3>
+                <h3>Confirmed sponsor benefits</h3>
                 <p>
-                    Sponsor decks, deliverables, category planning, activation placement and the operational side of partnership visibility.
+                    Your team secures the sponsors. We work with every sponsor you confirm to collect artwork, place signage, cue acknowledgments and track the benefits you promised.
                 </p>
             </div>
 
@@ -1104,9 +1104,9 @@ h1, h2, h3, h4, h5, .luxury-font {
 
             <div class="service-card">
                 <div class="service-icon-box"><i class="fa-solid fa-gears"></i></div>
-                <h3>Event-day handoff</h3>
+                <h3>On-site coordination</h3>
                 <p>
-                    Give your Day Coordinator the crew assignments, cue sheet, vendor contacts and escalation plan before guests arrive.
+                    Your included coordinator briefs the crew, checks vendor arrivals and calls the cues for the program. Changes go into VNV-Q so the teams in the room have the same instructions.
                 </p>
             </div>
         </div>
@@ -1127,12 +1127,12 @@ h1, h2, h3, h4, h5, .luxury-font {
 
         <div class="faq-wrap" style="color:var(--vnv-text-dark);">
             <div class="faq-item" style="border-bottom-color: rgba(17,24,26,.08);">
-                <h4 style="color:var(--vnv-text-dark);">Do you only work with clients who need full production?</h4>
-                <p style="color:#566164;">No. Some clients need the entire system built from scratch, others just need us to step into an existing project and bring structure to sponsors, logistics or content. We scope around what's actually missing.</p>
+                <h4 style="color:var(--vnv-text-dark);">Can you work with the planner my vendor already provides?</h4>
+                <p style="color:#566164;">Yes. With Production Essential, our planner works with your vendor’s planner to agree on arrival times, responsibilities and handoffs. VNV also provides a dedicated coordinator on site, and both teams can follow the approved schedule in VNV-Q.</p>
             </div>
             <div class="faq-item" style="border-bottom-color: rgba(17,24,26,.08);">
-                <h4 style="color:var(--vnv-text-dark);">What size or type of events do you take on?</h4>
-                <p style="color:#566164;">Galas, conferences, trade shows, launches, fundraisers and branded experiences — generally projects with enough moving parts that a single vendor can't realistically cover them.</p>
+                <h4 style="color:var(--vnv-text-dark);">What if I have a small audience and a long list of vendors or sponsors?</h4>
+                <p style="color:#566164;">Choose your tier by the most guests you expect on a single day. You can bring any number of vendors and confirmed sponsors. We coordinate their access, setup and agreed placements. Your organization handles sponsor outreach and agreements.</p>
             </div>
             <div class="faq-item" style="border-bottom: none;">
                 <h4 style="color:var(--vnv-text-dark);">How early should we bring VNV in?</h4>
