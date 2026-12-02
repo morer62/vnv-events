@@ -385,6 +385,10 @@ class SeoFilesGeneratorService
             ['/podcasts/', 'VNV Podcasts', 'weekly', 0.7],
         ];
 
+        if (SiteContext::siteKey() === 'vnvevents') {
+            $static[] = ['/gourmet-to-go', 'VNV Gourmet To Go', 'weekly', 0.8];
+        }
+
         foreach ($static as [$path, $title, $freq, $priority]) {
             $entries[] = $this->entry($path, $title, $today, $freq, $priority, 'static');
         }
@@ -473,6 +477,9 @@ class SeoFilesGeneratorService
         ];
 
         $cateringSlugs = SiteContext::siteKey() === 'vnvevents' ? CateringLandingProductService::canonicalLandingSlugs() : [];
+        if (SiteContext::siteKey() !== 'vnvevents') {
+            $excluded = [...$excluded, ...array_keys(require dirname(__DIR__, 2) . '/config/vnv-commercial-offers.php')];
+        }
         $cateringTemplate = dirname(__DIR__) . '/views/templates/pages/cateringServiceLanding.twig';
         $entries = [];
         $iterator = new \RecursiveIteratorIterator(
@@ -567,6 +574,9 @@ class SeoFilesGeneratorService
         try {
             $categoriesRepo = new StoreCategoriesRepository();
             foreach ($categoriesRepo->getPublicSitemapEntries(1000, $ownerId, $siteKey) as $category) {
+                if ($siteKey === 'vnvevents' && in_array($category->slug, ['party-trays', 'family-meals', 'party-boxes', 'desserts-add-ons', 'seasonal-holiday-packages'], true)) {
+                    continue;
+                }
                 $entries[] = $this->entry(
                     '/product-category/' . trim((string)$category->slug, '/') . '/',
                     $category->name ?? 'Product category',

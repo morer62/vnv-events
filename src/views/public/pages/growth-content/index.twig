@@ -28,6 +28,12 @@
 {% block og_url %}{{ canonicalUrl }}{% endblock %}
 {% block og_image %}{{ ogImage }}{% endblock %}
 
+{% block styles %}
+{% if not isList and c.content_type|default('') == 'location' %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
+{% endif %}
+{% endblock %}
+
 {% block body %}
 {% include "templates/layout/publicHeaderVnv.html.twig" %}
 <style>
@@ -213,6 +219,13 @@
 
         {% if c.schema_json|default({}) %}
           <script type="application/ld+json">{{ c.schema_json|json_encode(constant('JSON_UNESCAPED_SLASHES'))|raw }}</script>
+        {% endif %}
+
+        {% if c.content_type|default('') == 'location' and vnv_commercial_divisions is not empty %}
+          <section class="gh-block" aria-labelledby="growth-location-service-heading">
+            <h2 id="growth-location-service-heading">Explore VNV Events services</h2>
+            {% include 'templates/components/vnv-commercial-cards.twig' %}
+          </section>
         {% endif %}
 
         {% if internal_links is defined and internal_links is not empty %}

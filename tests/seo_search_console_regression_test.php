@@ -32,8 +32,10 @@ $assert(str_contains($footer, 'VNV Gourmet Catering'), 'Footer does not expose t
 $assert(str_contains($footer, 'https://maps.app.goo.gl/XE7zewaukQPHUwbFA'), 'Footer directions link is not the verified showroom map URL.');
 
 $home = file_get_contents($root . '/src/views/public/app/planner-hub/index.twig');
-$assert(str_contains($home, 'Welcome to VNV Events'), 'Homepage brand name is singular or incomplete.');
-$assert(str_contains($home, "canonical: 'https://vnvevents.com/'"), 'Homepage does not declare its root canonical explicitly.');
+$homeController = file_get_contents($root . '/src/views/public/app/planner-hub/index.php');
+$assert(str_contains($homeController, 'South Florida Event Production & Catering | VNV Events'), 'Homepage title is missing the VNV Events brand and service area.');
+$assert(str_contains($homeController, "'canonical' => 'https://vnvevents.com/'"), 'Homepage does not declare its root canonical explicitly.');
+$assert(str_contains($home, 'Endless Experiences.') && str_contains($home, 'vnv-commercial-cards.twig'), 'Homepage is missing the approved commercial positioning or division cards.');
 
 $comparison = file_get_contents($root . '/src/views/public/pages/catering-stations-south-florida/index.twig');
 $assert(!str_contains($comparison, 'built for this campaign'), 'Internal campaign language is visible on the catering comparison page.');
@@ -80,7 +82,7 @@ $extractSeo->setAccessible(true);
 
 $productionPages = [
     'flavor-fusion-fest' => 'Flavor Fusion Fest | VNV Events Productions',
-    'mommy-and-daddy-break' => 'Mommy and Daddy Break | VNV Events Productions',
+    'mommy-and-daddy-break' => 'Mommy & Daddy Break Club | South Florida Morning Socials',
     'retro-glam' => 'Retro Glam Sessions | VNV Events Productions',
     'vanguard-business-gala' => 'Vanguard Business Gala | VNV Events Productions',
 ];

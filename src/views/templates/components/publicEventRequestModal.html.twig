@@ -123,12 +123,16 @@
                             <button type="button" class="vnv-request-pill" data-service="Appetizers">Appetizers</button>
                             <button type="button" class="vnv-request-pill" data-service="Brunch Stations">Brunch Stations</button>
                             <button type="button" class="vnv-request-pill" data-service="Crepes Station">Crepes Station</button>
-                            <button type="button" class="vnv-request-pill" data-service="Desserts">Desserts</button>
+                            <button type="button" class="vnv-request-pill" data-service-key="dessert-station" data-service="Desserts">Desserts</button>
                             <button type="button" class="vnv-request-pill" data-service="Entrées & Sides">Entrées & Sides</button>
                             <button type="button" class="vnv-request-pill" data-service="Paella Station">Paella Station</button>
                             <button type="button" class="vnv-request-pill" data-service="Pasta Station">Pasta Station</button>
                             <button type="button" class="vnv-request-pill" data-service="Pizza Station">Pizza Station</button>
-                            <button type="button" class="vnv-request-pill" data-service="Salad Station">Salad Station</button>
+                            <button type="button" class="vnv-request-pill" data-service-key="salad-station" data-service="Salad Station">Salad Station</button>
+                            {% if vnv_commercial_divisions is not empty %}
+                                <button type="button" class="vnv-request-pill" data-service-key="artisan-burger-station" data-service="Artisan Burger Station">Artisan Burger Station</button>
+                                <button type="button" class="vnv-request-pill" data-service-key="corporate-boxed-meals" data-service="Corporate Boxed Meals">Corporate Boxed Meals</button>
+                            {% endif %}
                             <button type="button" class="vnv-request-pill" data-service="Taco Station">Taco Station</button>
                             <button type="button" class="vnv-request-pill" data-service="Sushi Boat Packages">Sushi Boat Packages</button>
                             <button type="button" class="vnv-request-pill" data-service="Professional Servers">Professional Servers</button>
@@ -144,6 +148,9 @@
                             <button type="button" class="vnv-request-pill" data-service="Tables">Tables</button>
                             <button type="button" class="vnv-request-pill" data-service="Linens & Chargers">Linens & Chargers</button>
                             <button type="button" class="vnv-request-pill" data-service="Dance Floor">Dance Floor</button>
+                            {% if vnv_commercial_divisions is not empty %}
+                                <button type="button" class="vnv-request-pill" data-service-key="immersive-experiences" data-service="Immersive Experiences">Immersive Experiences</button>
+                            {% endif %}
                             <button type="button" class="vnv-request-pill" data-service="Chandeliers">Chandeliers</button>
                             <button type="button" class="vnv-request-pill" data-service="Coolers">Coolers</button>
                         </div>

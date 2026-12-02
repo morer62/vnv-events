@@ -121,6 +121,14 @@
 .vnvx-nav-group__menu a::before,.vnvx-nav-group__menu a::after{display:none;}
 .vnvx-nav-group:hover .vnvx-nav-group__menu,.vnvx-nav-group:focus-within .vnvx-nav-group__menu{opacity:1;visibility:visible;transform:translate(-50%,0);}
 .vnvx-nav-group:hover .vnvx-nav-group__trigger i,.vnvx-nav-group:focus-within .vnvx-nav-group__trigger i{transform:rotate(180deg);}
+.vnvx-nav-group__menu--services { top: 100%; left: -3.5rem; width: min(51rem, 88vw); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; transform: translateY(-6px); }
+.vnvx-services-nav:hover .vnvx-nav-group__menu--services,.vnvx-services-nav:focus-within .vnvx-nav-group__menu--services { transform: translateY(0); }
+.vnvx-service-column { min-width: 0; padding: .25rem; }
+.vnvx-service-column:not(:last-child) { border-right: 1px solid #e1e9e7; }
+.vnvx-nav-group__menu--services a { white-space: normal; line-height: 1.25; }
+.vnvx-nav-group__menu--services .vnvx-service-column__name { color: #087566; font-weight: 900; min-height: 54px; }
+.vnvx-mobile-service-group > summary { font-size: .9rem; padding: .55rem .75rem; min-height: 42px; }
+.vnvx-mobile-service-group a { display: block; margin-left: .7rem; }
 .vnvx-mobile-production{border-bottom:1px solid rgba(255,255,255,.08);}
 .vnvx-mobile-production summary{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:12px 0;color:rgba(255,255,255,.86);font-weight:800;cursor:pointer;list-style:none;}
 .vnvx-mobile-production summary::-webkit-details-marker{display:none;}
@@ -658,7 +666,23 @@
                 <a href="{{ path('/') }}" class="vnvx-header__home" aria-label="Home">
                     <i class="fa-solid fa-house" aria-hidden="true"></i>
                 </a>
+                {% if vnv_commercial_divisions is not empty %}
+                <div class="vnvx-nav-group vnvx-services-nav">
+                    <a class="vnvx-nav-group__trigger" href="{{ path('store-categories/') }}">Services <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></a>
+                    <div class="vnvx-nav-group__menu vnvx-nav-group__menu--services">
+                    {% for key, division in vnv_commercial_divisions %}
+                        <div class="vnvx-service-column">
+                            <a class="vnvx-service-column__name" href="{{ path('store-categories/#' ~ key) }}">{{ division.name }}</a>
+                            {% for label, url in division.links|slice(0, 6, true) %}
+                                <a href="{{ path(url) }}">{{ label }}</a>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+                    </div>
+                </div>
+                {% else %}
                 <a href="{{ path('/#services') }}">Services</a>
+                {% endif %}
                 <div class="vnvx-nav-group">
                     <a class="vnvx-nav-group__trigger" href="{{ path('/event-production') }}" aria-haspopup="true">Productions <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></a>
                     <div class="vnvx-nav-group__menu">
@@ -713,7 +737,23 @@
                 </div>
 
                 <a href="{{ path('/') }}">Home</a>
+                {% if vnv_commercial_divisions is not empty %}
+                <details class="vnvx-mobile-production">
+                    <summary>Services</summary>
+                    <div class="vnvx-mobile-production__links">
+                        <a href="{{ path('store-categories/') }}">View all services</a>
+                        {% for key, division in vnv_commercial_divisions %}
+                        <details class="vnvx-mobile-service-group">
+                            <summary>{{ division.name }}</summary>
+                            <a href="{{ path('store-categories/#' ~ key) }}">View {{ division.name }}</a>
+                            {% for label, url in division.links %}<a href="{{ path(url) }}">{{ label }}</a>{% endfor %}
+                        </details>
+                        {% endfor %}
+                    </div>
+                </details>
+                {% else %}
                 <a href="{{ path('/#services') }}">Services</a>
+                {% endif %}
                 <details class="vnvx-mobile-production">
                     <summary>Productions</summary>
                     <div class="vnvx-mobile-production__links">

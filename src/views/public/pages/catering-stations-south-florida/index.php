@@ -16,7 +16,7 @@ $router->get(function () {
         'comparison_schema' => CateringLandingProductService::comparisonSchema($catalog),
         'seo' => [
             'title' => 'Live Catering Stations in South Florida | VNV Events',
-            'description' => 'Compare VNV Events Pasta, Appetizer, Crepes and Taco catering stations using current Store prices and minimums.',
+            'description' => 'Compare live pasta, taco, pizza, paella, crepes, shawarma and artisan burger stations in South Florida. Review menus, starting prices and availability.',
             'canonical' => 'https://vnvevents.com/catering-stations-south-florida/',
             'og_type' => 'website',
             'og_image' => 'https://vnvevents.com/assets/images/service_photos/pasta_station_1.webp',

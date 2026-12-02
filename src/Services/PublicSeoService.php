@@ -34,7 +34,7 @@ class PublicSeoService
 
     public static function locationSeo(object $page): array
     {
-        $canonical = self::canonical($page->canonical_url ?? null, '/locations/' . trim((string)($page->slug ?? ''), '/') . '/');
+        $canonical = self::locationCanonical($page);
         $title = self::firstFilled([
             $page->meta_title ?? null,
             $page->hero_title ?? null,
@@ -59,7 +59,7 @@ class PublicSeoService
 
     public static function locationSchema(object $page, array $faqs = []): array
     {
-        $canonical = self::canonical($page->canonical_url ?? null, '/locations/' . trim((string)($page->slug ?? ''), '/') . '/');
+        $canonical = self::locationCanonical($page);
         $title = self::firstFilled([$page->meta_title ?? null, $page->hero_title ?? null, $page->title ?? null]);
         $description = self::firstFilled([$page->meta_description ?? null, $page->excerpt ?? null]);
         $city = self::clean($page->city ?? '');
@@ -780,6 +780,14 @@ class PublicSeoService
         }
 
         return false;
+    }
+
+    private static function locationCanonical(object $page): string
+    {
+        $path = '/locations/' . trim((string)($page->slug ?? ''), '/') . '/';
+        $canonical = self::canonical($page->canonical_url ?? null, $path);
+        $published = self::SITE_URL . $path;
+        return rtrim($canonical, '/') === rtrim($published, '/') ? $published : $canonical;
     }
 
     private static function canonical(?string $stored, string $fallbackPath): string

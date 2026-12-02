@@ -2,12 +2,13 @@
 
 {% set show_whatsapp = true %}
 
-{% block title %}Event Services and Catering Catalog | VNV Events{% endblock %}
-{% block meta_description %}Explore VNV Events catering, rentals, entertainment, décor, media and planning services available for South Florida events.{% endblock %}
+{% block title %}Event Services, Packages & Prices | VNV Events{% endblock %}
+{% block meta_description %}Browse catering, live food stations, décor, DJ and media packages, and full event production for South Florida. See prices or request availability.{% endblock %}
 {% block canonical %}https://vnvevents.com/store-categories/{% endblock %}
 {% block meta_keywords %}VNV Events store categories, event planning, catering, rentals, entertainment, decor, photo and video, South Florida events{% endblock %}
 
 {% block styles %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&display=swap" rel="stylesheet">
@@ -685,7 +686,7 @@ h1, h2, h3, h4, h5, .luxury-font {
     <div class="container hero-store-categories__inner">
         <span class="vnv-badge">Store Categories</span>
 
-        <h1>Build your event by selecting the right <span class="text-gold">service categories</span></h1>
+        <h1>Event services, <span class="text-gold">packages and prices</span></h1>
 
        
 
@@ -716,149 +717,24 @@ h1, h2, h3, h4, h5, .luxury-font {
  
 
  
-<section class="section-vnv section-white store-categories-section" id="category-grid">
+<section class="section-vnv section-white store-categories-section" id="category-grid" aria-labelledby="vnv-catalog-heading">
     <div class="container">
-        <div class="section-heading text-center mx-auto">
-            <span class="vnv-badge">Explore Categories</span>
-            <h2>Choose the categories that shape your <span class="text-vnv">event experience</span></h2>
-            <p>
-                These are the main service groups clients usually combine when planning a more complete event.
-            </p>
-        </div>
-
-        <div class="categories-grid">
-            <article class="category-card">
-                <div class="category-card__image">
-                    <img src="{{ asset_for('assets/images/store-category-planning.jpg') }}" alt="Event planning and coordination services">
-                </div>
-                <div class="category-card__content">
-                    <div class="category-card__icon"><i class="fa-solid fa-calendar-check"></i></div>
-                    <h3>Planning, Coordination &amp; Production</h3>
-                    <p>
-                        Compare day-of coordination and personal planning packages, or request production and brand activation for a defined scope.
-                    </p>
+        <div class="section-heading"><h2 id="vnv-catalog-heading">Browse by division</h2></div>
+        <div class="vnv-commercial-directory">
+        {% for key, division in vnv_commercial_divisions %}
+            <article id="{{ key }}">
+                <img src="{{ asset_for(division.image) }}" alt="{{ division.alt }}" width="800" height="600" loading="lazy" decoding="async">
+                <div class="vnv-commercial-directory__body">
+                    <h3><i class="fa-solid fa-{{ division.icon }}" aria-hidden="true"></i> {{ division.name }}</h3>
+                    <p>{{ division.summary }}</p>
                     <ul>
-                        <li>Event planning</li>
-                        <li>Day-of coordination</li>
-                        <li>Production Essential, Full Event Production and Full Event Production Plus</li>
-                        <li>Advanced &amp; Large-Scale Production</li>
-                        <li>Brand Activation Management</li>
+                    {% for label, url in division.links %}
+                        <li><a href="{{ path(url) }}">{{ label }} <span aria-hidden="true">↗</span></a></li>
+                    {% endfor %}
                     </ul>
-                    <div class="category-card__actions"> 
-                        <a href="{{ path('product-category/event-planners-and-coordinator/') }}" class="category-link">View category <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
                 </div>
             </article>
-
-            <article class="category-card">
-                <div class="category-card__image">
-                    <img src="{{ asset_for('assets/images/store-category-catering.jpg') }}" alt="Catering and food service by VNV Events">
-                </div>
-                <div class="category-card__content">
-                    <div class="category-card__icon"><i class="fa-solid fa-utensils"></i></div>
-                    <h3>Catering & Food Service</h3>
-                    <p>
-                        For events where food presentation, guest flow and service style are central to the experience.
-                    </p>
-                    <ul>
-                        <li>Stations and specialty food concepts</li>
-                        <li>Corporate and private catering</li>
-                        <li>Buffet or guest-facing service support</li>
-                        <li>Options for different event styles</li>
-                    </ul>
-                    <div class="category-card__actions">
-                        <a href="{{ path('product-category/catering-services/') }}" class="category-link">View category <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-            </article>
-
-            <article class="category-card">
-                <div class="category-card__image">
-                    <img src="{{ asset_for('assets/images/store-category-rentals.jpg') }}" alt="Event rentals and setup pieces">
-                </div>
-                <div class="category-card__content">
-                    <div class="category-card__icon"><i class="fa-solid fa-chair"></i></div>
-                    <h3>Rentals & Event Setup</h3>
-                    <p>
-                        Useful when you need the physical foundation of the event handled in a cleaner, more organized way.
-                    </p>
-                    <ul>
-                        <li>Tables and chairs</li>
-                        <li>Linens and chargers</li>
-                        <li>Tents and support equipment</li>
-                        <li>Layout-driven event setup pieces</li>
-                    </ul>
-                    <div class="category-card__actions">
-                        <a href="{{ path('product-category/rental-services/') }}" class="category-link">View category <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-            </article>
-
-            <article class="category-card">
-                <div class="category-card__image">
-                    <img src="{{ asset_for('assets/images/store-category-entertainment.jpg') }}" alt="Entertainment and DJ services">
-                </div>
-                <div class="category-card__content">
-                    <div class="category-card__icon"><i class="fa-solid fa-music"></i></div>
-                    <h3>Entertainment & Atmosphere</h3>
-                    <p>
-                        For clients who want the event to feel more alive, more polished and better controlled from the guest perspective.
-                    </p>
-                    <ul>
-                        <li>DJ services</li>
-                        <li>Audio support</li>
-                        <li>MC and music direction</li>
-                        <li>Enhancements for guest energy</li>
-                    </ul>
-                    <div class="category-card__actions">
-                        <a href="{{ path('product-category/dj-services-live-music/') }}" class="category-link">View category <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-            </article>
-
-            <article class="category-card">
-                <div class="category-card__image">
-                    <img src="{{ asset_for('assets/images/store-category-photo-video.jpg') }}" alt="Photography videography and booth experiences">
-                </div>
-                <div class="category-card__content">
-                    <div class="category-card__icon"><i class="fa-solid fa-camera-retro"></i></div>
-                    <h3>Photo, Video & Booths</h3>
-                    <p>
-                        Great for events that need content capture, memories, social moments and stronger visual documentation.
-                    </p>
-                    <ul>
-                        <li>Photography</li>
-                        <li>Videography and drone support</li>
-                        <li>Photo booth experiences</li>
-                        <li>Content-ready event coverage</li>
-                    </ul>
-                    <div class="category-card__actions">
-                        <a href="{{ path('/product-category/photo-video-booths/') }}" class="category-link">View category <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-            </article>
-
-            <article class="category-card">
-                <div class="category-card__image">
-                    <img src="{{ asset_for('assets/images/store-category-decor.jpg') }}" alt="Decor floral and visual styling">
-                </div>
-                <div class="category-card__content">
-                    <div class="category-card__icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
-                    <h3>Décor, Floral & Visual Styling</h3>
-                    <p>
-                        Best for clients who want the event to feel more immersive, more elegant and visually intentional.
-                    </p>
-                    <ul>
-                        <li>Backdrops and styling</li>
-                        <li>Flower arrangements</li>
-                        <li>Balloon décor and welcome displays</li>
-                        <li>Visual touches that elevate perception</li>
-                    </ul>
-                    <div class="category-card__actions">
-                        <a href="{{ path('product-category/balloons-and-flower/') }}" class="category-link">View category <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-            </article>
+        {% endfor %}
         </div>
     </div>
 </section>

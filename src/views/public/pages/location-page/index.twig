@@ -32,6 +32,10 @@
     {{ page.og_image ?: page.hero_image ?: asset_for('assets/images/planner-hub-logo-negative.png') }}
 {% endblock %}
 
+{% block styles %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
+{% endblock %}
+
 {% block body %}
 {% include "templates/layout/publicHeaderVnv.html.twig" %}
 <style>
@@ -661,29 +665,11 @@
 
     <section class="lp-section lp-white">
         <div class="lp-container">
-            {% set fixedServices = [
-                {'n':'01','icon':'✦','name':'Planner & Coordinator','copy':'Refined event planning and event-day coordination for weddings, social events and corporate functions.'},
-                {'n':'02','icon':'✶','name':'Catering & Bartender','copy':'Gourmet food experiences, staffed service, drink planning and polished presentation for intimate or large events.'},
-                {'n':'03','icon':'✿','name':'Décor & Floral Design','copy':'Floral arrangements, statement pieces and space styling designed to create a memorable visual impact.'},
-                {'n':'04','icon':'♫','name':'DJ Services','copy':'Music direction and energy led by professionals with years of experience shaping celebrations and dance floors.'},
-                {'n':'05','icon':'◉','name':'Photography & Videography','copy':'Photography and videography services that preserve the atmosphere, details and story behind every event.'},
-                {'n':'06','icon':'◇','name':'Rentals','copy':'Tables, chairs, linens, tents and essential event pieces selected to support both aesthetics and functionality.'}
-            ] %}
-            <section class="lp-services-wrap">
+            <section class="lp-services-wrap" aria-labelledby="location-division-heading">
                 <div class="lp-services-head">
-                    <p class="lp-services-kicker">What We Offer</p>
-                    <h2 class="lp-services-title">Services We Offer</h2>
+                    <h2 id="location-division-heading" class="lp-services-title">Event services{% if page.city %} in {{ page.city }}{% endif %}</h2>
                 </div>
-                <div class="lp-services-grid">
-                    {% for service in fixedServices %}
-                        <article class="lp-service-item" data-service-icon="{{ service.icon }}">
-                            <div class="lp-service-number">{{ service.n }}</div>
-                            <h3 class="lp-service-name">{{ service.name }}</h3>
-                            <p class="lp-service-copy">{{ service.copy }}</p>
-                            <a href="#" data-vnv-open-request class="lp-service-cta">Request Service →</a>
-                        </article>
-                    {% endfor %}
-                </div>
+                {% include "templates/components/vnv-commercial-cards.twig" %}
             </section>
 
             {% set whoBlock = null %}

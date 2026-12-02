@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Services;
+
+use App\Repositories\StoreProductsRepository;
+use App\Utils\SiteContext;
+use App\Utils\TemplateResponse;
+
+final class PublicCommercialOfferPage
+{
+    public static function render(string $slug): string
+    {
+        if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
+            http_response_code(404);
+            return '';
+        }
+
+        $offers = require dirname(__DIR__, 2) . '/config/vnv-commercial-offers.php';
+        $offer = $offers[$slug] ?? null;
+        if ($offer === null) {
+            http_response_code(404);
+            return '';
+        }
+
+        $product = null;
+        $price = null;
+        try {
+            $products = new StoreProductsRepository();
+            $product = $products->getPublicBySlug($offer['product'], SiteContext::businessOwnerId(), SiteContext::siteKey());
+            if ($product) {
+                $minimum = $products->getEffectivePrice($product);
+                if ($minimum > 0) {
+                    $price = 'From $' . rtrim(rtrim(number_format($minimum, 2, '.', ','), '0'), '.') . ' per person';
+                }
+            }
+        } catch (\Throwable $exception) {
+            error_log('VNV commercial catalog lookup failed for ' . $slug);
+        }
+
+        $seo = [
+            'title' => $offer['meta_title'],
+            'description' => $offer['description'],
+            'canonical' => SiteContext::publicBaseUrl() . '/' . $slug . '/',
+        ];
+        if (isset($offer['image'])) {
+            $seo['og_image'] = SiteContext::publicBaseUrl() . '/' . $offer['image'];
+            $seo['og_image_alt'] = $offer['image_alt'];
+        }
+
+        $template = dirname(__DIR__) . DIRECTORY_SEPARATOR
+            . implode(DIRECTORY_SEPARATOR, ['views', 'public', 'pages', $slug, 'index.twig']);
+        return TemplateResponse::render($template, [
+            'offer' => $offer,
+            'catalog_product' => $product,
+            'offer_price' => $offer['price'] ?? $price,
+            'seo' => $seo,
+        ]);
+    }
+}
