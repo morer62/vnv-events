@@ -300,7 +300,7 @@ final class BreakClubService
             ['id'=>$member,'owner'=>$this->owner]);
     }
 
-    public function saveEvent(array $data): int
+    public function saveEvent(array $data, ?\Closure $onSaved = null): int
     {
         $eventId = (int)($data['event_id'] ?? 0);
         $title = self::field($data,'title',160);
@@ -323,11 +323,13 @@ final class BreakClubService
             throw new DomainException('Admission must be at least $0.50 per person.');
         }
         $params = ['owner'=>$this->owner,'title'=>$title,'location'=>$location,'starts'=>$date->format('Y-m-d H:i:s'),'price'=>$cents,'status'=>$status];
-        return $this->transaction(function () use ($eventId,$params) {
+        return $this->transaction(function () use ($eventId,$params,$onSaved) {
             if (!$eventId) {
                 $this->write('INSERT INTO vnv_break_events (owner_id,title,location,starts_at,price_cents,status)
                     VALUES (:owner,:title,:location,:starts,:price,:status)', $params);
-                return (int)$this->db->lastId();
+                $created = (int)$this->db->lastId();
+                if ($onSaved) $onSaved($created);
+                return $created;
             }
             $event = $this->one('SELECT id FROM vnv_break_events WHERE id=:id AND owner_id=:owner FOR UPDATE',
                 ['id'=>$eventId,'owner'=>$this->owner]);
@@ -339,6 +341,7 @@ final class BreakClubService
             }
             $this->write('UPDATE vnv_break_events SET title=:title,location=:location,starts_at=:starts,price_cents=:price,status=:status
                 WHERE owner_id=:owner AND id=:id',$params + ['id'=>$eventId]);
+            if ($onSaved) $onSaved($eventId);
             return $eventId;
         });
     }

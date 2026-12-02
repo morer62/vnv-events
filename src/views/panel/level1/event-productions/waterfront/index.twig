@@ -1,0 +1,94 @@
+{% extends 'templates/base.admin.twig' %}{% block body %}<main class="container py-4">
+<h1>The Waterfront Mom Club</h1>
+<p>Review email-confirmed applications. Approved founding membership is free. Only this team can publish official club events.</p>{% if notice %}<div role="status" class="alert alert-{{ notice.type }}">{{ notice.text }}</div>
+{% endif %}
+<section class="card p-3 mb-4">
+<h2>Applications</h2>
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>Applicant</th>
+<th>Location &amp; profile</th>
+<th>Interests</th>
+<th>Status</th>
+<th>Review</th>
+</tr>
+</thead>
+<tbody>{% for application in applications %}<tr>
+<td>{{ application.name }}<br>{{ application.email }}<br>{{ application.phone }}</td>
+<td>{{ application.city }}, {{ application.county }}<br>
+<a target="_blank" rel="noopener noreferrer" href="{{ application.social_url }}">Social profile ↗</a>
+</td>
+<td>{{ experiences[application.experience].name }}<p>{{ application.message }}</p>
+</td>
+<td>{{ application.status }}<br>{{ application.verified_at ? 'Email confirmed' : 'Awaiting email confirmation' }}</td>
+<td>{% if application.status == 'APPLIED' and application.verified_at %}<form method="post">
+<input type="hidden" name="csrf_token" value="{{ token }}">
+<input type="hidden" name="action" value="review">
+<input type="hidden" name="application_id" value="{{ application.id }}">
+<button class="btn btn-success mb-1" name="decision" value="APPROVED">Approve free membership</button>
+<button class="btn btn-outline-secondary" name="decision" value="DECLINED">Decline</button>
+</form>{% elseif application.status == 'APPROVED' %}{% if not application.welcome_sent_at %}<form method="post">
+<input type="hidden" name="csrf_token" value="{{ token }}">
+<input type="hidden" name="action" value="welcome">
+<input type="hidden" name="application_id" value="{{ application.id }}">
+<button class="btn btn-success mb-3">Send welcome email</button>
+</form>
+{% endif %}
+{% if events %}<form method="post">
+<input type="hidden" name="csrf_token" value="{{ token }}">
+<input type="hidden" name="action" value="invite">
+<input type="hidden" name="application_id" value="{{ application.id }}">
+<select name="event_id" class="form-control">{% for event in events %}{% if event.status == 'PUBLISHED' %}<option value="{{ event.id }}">{{ event.title }}</option>
+{% endif %}
+
+{% endfor %}
+</select>
+<button class="btn btn-primary mt-2">Send event invitation</button>
+</form>
+{% endif %}
+
+{% endif %}
+</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="5">No applications yet.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+<section class="card p-3">
+<h2>Create an official club event</h2>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ token }}">
+<input type="hidden" name="action" value="event">
+<div class="row">
+<label class="col-md-6">Title<input class="form-control" name="title" maxlength="160" required>
+</label>
+<label class="col-md-6">Location<input class="form-control" name="location" maxlength="220" required>
+</label>
+<label class="col-md-6">Date and time · Miami<input class="form-control" type="datetime-local" name="starts_at" required>
+</label>
+<label class="col-md-6">Admission per person · USD<input class="form-control" type="number" name="price" min="0.50" step="0.01" required>
+</label>
+<label class="col-md-6">Experience<select class="form-control" name="experience">{% for slug, experience in experiences %}<option value="{{ slug }}">{{ experience.name }}</option>
+{% endfor %}
+</select>
+</label>
+<label class="col-md-6">Status<select class="form-control" name="status">
+<option value="DRAFT">Draft</option>
+<option value="PUBLISHED">Published to members</option>
+</select>
+</label>
+</div>
+<button class="btn btn-primary mt-3">Save event</button>
+</form>
+<p class="mt-3">
+<a href="{{ path('panel/event-productions/break-club') }}">Open admission and payment reports</a>
+</p>
+</section>
+</main>{% endblock %}

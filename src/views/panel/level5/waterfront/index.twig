@@ -1,0 +1,45 @@
+{% extends 'templates/base.admin.twig' %}{% block body %}<main class="container py-4" style="max-width:1000px">
+<h1>The Waterfront Mom Club</h1>{% if notice %}<p role="status" class="alert alert-{{ notice.type }}">{{ notice.text }}</p>
+{% endif %}
+{% if member %}<p>Welcome, {{ member.name }}. Your approved founding membership is free.</p>
+<section class="card p-4 mb-4">
+<h2>Your profile</h2>{% if member.photo_key %}<img src="?photo=1" width="120" height="120" style="border-radius:50%;object-fit:cover" alt="Your profile photo">
+{% endif %}
+<form method="post" enctype="multipart/form-data">
+<label class="d-block">Profile photo<input class="form-control" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+<small>JPG, PNG or WebP, up to 5 MB. Your photo stays private.</small>
+</label>
+<input type="hidden" name="csrf_token" value="{{ token }}">
+<input type="hidden" name="action" value="profile">
+<label class="d-block">Bio<textarea class="form-control" name="biography" maxlength="1000">{{ member.biography }}</textarea>
+</label>
+<label class="d-block mt-3">Interests<input class="form-control" name="interests" maxlength="500" value="{{ member.interests }}">
+</label>
+<label class="d-block mt-3">
+<input type="checkbox" name="directory_opt_in" value="1" {{ member.directory_opt_in ? 'checked' : '' }}> Let me know when the optional member directory opens.</label>
+<button class="btn btn-primary mt-3">Save profile</button>
+</form>
+<p class="mt-3">Private conversations, member-led meetups and membership renewal are in development. Official club events are created by our team.</p>
+</section>
+<section class="card p-4">
+<h2>Club invitations</h2>{% for event in events %}<article class="mb-4">
+<h3>{{ event.title }}</h3>
+<p>{{ event.starts_at }} · Miami time<br>{{ event.location }}<br>${{ (event.price_cents / 100)|number_format(2) }} per person</p>{% if event.registration_status == 'INVITED' %}<form method="post">
+<input type="hidden" name="csrf_token" value="{{ token }}">
+<input type="hidden" name="action" value="checkout">
+<input type="hidden" name="event_id" value="{{ event.id }}">
+<button class="btn btn-primary">Review invitation and pay</button>
+</form>{% elseif event.registration_status %}<p>{{ event.registration_status }}</p>
+{% else %}
+<p>Your host will send reservation details when your invitation is ready.</p>
+{% endif %}
+</article>
+{% else %}
+<p>Your host will share confirmed dates and invitations here. The six proposed experiences are being planned.</p>
+{% endfor %}
+</section>
+{% else %}
+<p>Our team reviews each application before activating a membership. Sign in using the email you applied with.</p>
+<a href="{{ club_url }}#interest">Express interest in joining</a>
+{% endif %}
+</main>{% endblock %}

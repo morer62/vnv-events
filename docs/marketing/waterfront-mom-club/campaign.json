@@ -1,0 +1,337 @@
+[
+  {
+    "number": 1,
+    "format": "reveal video",
+    "title": "Meet The Waterfront Mom Club.",
+    "slides": [
+      "We saved you a seat."
+    ],
+    "caption": "A private social club for moms in Broward and the Palm Beaches. If you'd like to be part of it from the start, tell us a little about yourself through the link in bio.",
+    "destination": "#interest",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#interest",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 2,
+    "format": "carousel",
+    "title": "A club for moms.",
+    "slides": [
+      "A club for moms.",
+      "Come on your own.",
+      "Bring someone you love to select experiences.",
+      "Tell us what you'd love to try."
+    ],
+    "caption": "Come for the brunch, meet someone new and see her again at the next gathering. Explore The Waterfront Mom Club through the link in bio.",
+    "destination": "#membership",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#membership",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 3,
+    "format": "carousel",
+    "title": "Six ways to spend time together.",
+    "slides": [
+      "Six ways to spend time together.",
+      "The Mimosa Cruise",
+      "The Mother & Daughter Spa Afternoon",
+      "The Mother & Son Chef's Table",
+      "The Morning Terrace",
+      "The Valentine Supper",
+      "The Waterfront Gala"
+    ],
+    "caption": "A yacht brunch, a spa afternoon, a chef's table, yoga by the water, dinner for two and a gala. Which would you choose first? Write to us through the link in bio.",
+    "destination": "#experiences",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#experiences",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 4,
+    "format": "reel",
+    "title": "· The Mimosa Cruise",
+    "slides": [
+      "Brunch on the water"
+    ],
+    "caption": "“A wide-open deck, brunch already on the table, and someone waving you over. The Mimosa Cruise is our proposed Miami Beach edition for Waterfront Mom Club members. Express interest in joining through the link in bio.”",
+    "destination": "#mimosa-cruise",
+    "voiceover": "“There’s a chair with your name on it. Brunch, mimosas and a slow cruise through Miami Beach with women you’ll want to see again.”",
+    "seedance_prompt": "Vertical 9:16. Open on a diagonal wide view from the forward side of a large motor yacht traveling slowly through a Miami Beach residential canal. The breadth of the aft deck must be obvious: full table for eight, walking space on both sides and a separate lounging area. At 5 seconds move to deck height. Three friends in elegant resortwear are midway through a story while the fourth slides into the chair saved for her. At 10 seconds follow one mimosa being poured, then tilt to her friend’s grin and the villas drifting past. Gentle motion, quiet conversation, shaded brunch service.",
+    "duration_seconds": 15,
+    "status": "pending_seedance_render",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#mimosa-cruise",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 5,
+    "format": "reel",
+    "title": "· The Mother & Daughter Spa Afternoon",
+    "slides": [
+      "She picks your color"
+    ],
+    "caption": "“Two chairs, two mini manicures and tea afterwards. The Mother & Daughter Spa Afternoon is the club invitation she can share with you. Tell us if this is the experience you’d love to try first.”",
+    "destination": "#mother-daughter-spa",
+    "voiceover": "“Let her pick the color. Pull your chair a little closer. A spa afternoon for mother and daughter, with time for tea and her whole story.”",
+    "seedance_prompt": "Vertical 9:16. Open on a school-age daughter holding two nail polish colors up to her mother, both wearing daytime linen in adjoining spa chairs. At 5 seconds frame their profiles as the girl chooses the rose shade for her mother and a spa professional begins a gentle manicure. At 10 seconds the mother holds her hand beside her daughter’s finished nails above their tea saucers. Finish on the two of them laughing, not looking at the viewer. Elegant private club spa, softly filtered light, a tender everyday moment.",
+    "duration_seconds": 15,
+    "status": "pending_seedance_render",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#mother-daughter-spa",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 6,
+    "format": "reel",
+    "title": "· The Mother & Son Chef’s Table",
+    "slides": [
+      "The first bite is yours"
+    ],
+    "caption": "“Flour on both aprons. A recipe to take home. A lunch you made together. Tell us the Mother & Son Chef’s Table is the invitation you’d like first.”",
+    "destination": "#mother-son-chefs-table",
+    "voiceover": "“His first raviolo comes out a little crooked. He’s still giving you the first bite. Make lunch together at the Mother & Son Chef’s Table.”",
+    "seedance_prompt": "Vertical 9:16. Start close on a young boy lifting a pasta stamp to reveal his first slightly crooked raviolo. Tilt to his delighted face and his mother’s laugh. At 5 seconds show them side by side filling the next piece while a chef guides them with a gesture. At 10 seconds cut to a finished plate at lunch. He pushes it toward his mother and watches her take the first bite. End on their shared look, recipe card resting by the plate. Daylit chef’s counter with ample elbow room.",
+    "duration_seconds": 15,
+    "status": "pending_seedance_render",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#mother-son-chefs-table",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 7,
+    "format": "reel",
+    "title": "· The Morning Terrace",
+    "slides": [
+      "A morning for you"
+    ],
+    "caption": "“A gentle practice by the water, then breakfast with the women who practiced beside you. The Morning Terrace is a little time of your own. Tell us you’d like to join through the link in bio.”",
+    "destination": "#morning-terrace",
+    "voiceover": "“She saved you a spot on the terrace. Stay for the stretch, the coffee and the part where you finally finish your conversation.”",
+    "seedance_prompt": "Vertical 9:16. A mother unrolls her yoga mat on a shaded waterfront terrace. In the opening shot her friend recognizes her and moves her water bottle to make space. At 5 seconds the women follow one simple synchronized stretch, with a real instructor in view and the horizon stable. At 10 seconds match their lowered hands to coffee cups settling on a low breakfast table. End on the two women leaning in to continue a conversation. Soft morning light, restrained camera, audible exhale and coffee pour.",
+    "duration_seconds": 15,
+    "status": "pending_seedance_render",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#morning-terrace",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 8,
+    "format": "reel",
+    "title": "· The Valentine Supper",
+    "slides": [
+      "Dinner, just the two of you"
+    ],
+    "caption": "“Dinner by candlelight, a live set and time to linger over dessert. Our Valentine Supper is a seasonal edition for members and their partners. Tell us you're interested through the link in bio.”",
+    "destination": "#valentine-supper",
+    "voiceover": "“Remember how long you used to linger over dinner? Order dessert. There’s music in the courtyard, and tonight the table is just for two.”",
+    "seedance_prompt": "Vertical 9:16. At blue hour a host draws back a courtyard curtain to reveal a candlelit table for two. At 5 seconds cut to a stylish adult couple already seated, shoulders relaxing as they listen to each other. At 10 seconds dessert arrives for them to share; they exchange a private smile as a guitarist plays several tables away. Frame a lived-in date, always focused on the two people. Keep this visually intimate, with no ballroom or dancing.",
+    "duration_seconds": 15,
+    "status": "pending_seedance_render",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#valentine-supper",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 9,
+    "format": "reel",
+    "title": "· The Waterfront Gala",
+    "slides": [
+      "The last dance"
+    ],
+    "caption": "“Dress for the gala. Remember the dance. Our signature evening brings members and their partners together for dinner, live music and portraits by VNV Studio. Express interest in joining through the link in bio.”",
+    "destination": "#waterfront-gala",
+    "voiceover": "“There’s the band, the ballroom, the dress. And then there’s the way your partner looks at you. Stay for the last dance at Waterfront Mom Club.”",
+    "seedance_prompt": "Vertical 9:16. Open on an adult couple’s linked hands turning onto a ballroom dance floor; tilt up immediately to their faces. At 5 seconds pull back to reveal a genuinely grand coastal ballroom, a live band and several elegantly dressed couples. At 10 seconds return to the same two adults as one quietly says something that makes the other smile. They finish one slow turn, framed full length. Golden practical lighting, smooth dolly, candid black-tie editorial, room for the final CTA.",
+    "duration_seconds": 15,
+    "status": "pending_seedance_render",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#waterfront-gala",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 10,
+    "format": "carousel",
+    "title": "Your place in the club.",
+    "slides": [
+      "Explore the experiences.",
+      "Write to us.",
+      "Hear from our team as the club takes shape."
+    ],
+    "caption": "You can tell us what drew you in, ask a question or share which experience you'd like to try first. We'd love to hear from you.",
+    "destination": "#interest",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#interest",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 11,
+    "format": "editorial post",
+    "title": "Come on your own.",
+    "slides": [
+      "Come on your own."
+    ],
+    "caption": "Your host will make the first introduction. If a small gathering with familiar faces sounds like your kind of plan, write to us through the link in bio.",
+    "destination": "#membership",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#membership",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  },
+  {
+    "number": 12,
+    "format": "founding circle",
+    "title": "Would you like to join from the start?",
+    "slides": [
+      "Would you like to join from the start?"
+    ],
+    "caption": "We're hearing from moms across Broward and the Palm Beaches as we prepare to open founding membership. Tell us what you'd like to see in the club through the link in bio.",
+    "destination": "#interest",
+    "hashtags": [
+      "#TheWaterfrontMomClub",
+      "#BrowardMoms",
+      "#PalmBeachMoms",
+      "#BocaRatonMoms",
+      "#ParklandMoms",
+      "#SouthFloridaMoms",
+      "#MomsMeetMoms",
+      "#WaterfrontLiving",
+      "#MomCommunity",
+      "#VNVEvents"
+    ],
+    "facebook_destination": "https://waterfront.vnvevents.com/#interest",
+    "instagram_destination": "Link in bio",
+    "state": "for_review"
+  }
+]

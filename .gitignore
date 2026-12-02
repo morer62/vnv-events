@@ -39,6 +39,9 @@ public/uploads/video-studio/
 storage/video-proxies/
 storage/video-cache/
 
+# Private, re-encoded member photos. Never publish or commit these files.
+var/waterfront/
+
 # Local QA output and every temporary video-processing artifact.
 test-results/
 .logs/*

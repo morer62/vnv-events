@@ -6,6 +6,10 @@ use App\Utils\TemplateResponse;
 
 $router = new Router();
 $router->get(function () {
+    if (\App\Services\WaterfrontClub::launched()) {
+        header('Location: '.\App\Services\WaterfrontClub::url(), true, 301);
+        exit;
+    }
     header('Cache-Control: private, no-store');
     $error = $_SESSION['break_club_error'] ?? '';
     $received = !empty($_SESSION['break_club_received']);

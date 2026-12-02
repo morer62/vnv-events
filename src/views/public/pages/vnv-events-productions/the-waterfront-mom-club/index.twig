@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Waterfront Mom Club | A Private Social Club for Moms in South Florida</title>
+<meta name="description" content="Explore a private social club for mothers in Broward and the Palm Beaches. Discover yacht brunches, family afternoons and black-tie evenings by VNV Events.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="canonical" href="{{ club_url }}">
+<meta property="og:title" content="The Waterfront Mom Club — We saved you a seat.">
+<meta property="og:description" content="A private social club for mothers in Broward and the Palm Beaches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css') }}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+<a class="wordmark" href="{{ club_url }}" aria-label="The Waterfront Mom Club home">
+<span>The Waterfront</span>
+<small>MOM CLUB</small>
+</a>
+<nav aria-label="Main">
+<a href="#experiences">The experiences</a>
+<a href="#membership">The club</a>
+<a href="{{ vnv_url }}/panel/waterfront">Member sign-in</a>
+<a class="button small" href="#interest">Express interest</a>
+</nav>
+</header>
+<main id="main">
+<section class="hero">
+<div class="hero-copy">
+<p class="eyebrow">Broward &amp; The Palm Beaches</p>
+<h1>We saved<br>you a <em>seat.</em>
+</h1>
+<p>A private social club for mothers in Broward and the Palm Beaches. Meet friends over brunch on the water, spend an afternoon with your child, or dress up for a night with your partner.</p>
+<a class="button" href="#interest">Express interest in joining <span aria-hidden="true">↗</span>
+</a>
+<a class="quiet" href="#film">{{ film_ready ? 'Watch the club film' : 'Discover the club we’re creating' }}</a>
+</div>
+<div class="hero-scene">
+{% if media['mimosa-cruise'].poster %}<img src="{{ asset_for('assets/waterfront/mimosa-cruise.webp') }}" alt="Friends making room at a yacht brunch table, an imagined club experience" width="1400" height="1100">
+{% else %}
+<div class="editorial-preview">
+<span>The Waterfront Mom Club</span>
+<p>Good company.<br>A place by the water.<br>
+<em>A little time for you.</em>
+</p>
+<small>THE FOUNDING CIRCLE</small>
+</div>
+{% endif %}
+<span class="scene-label">A new circle, taking shape.</span>
+</div>
+</section>
+<section class="welcome wrap">
+<p class="eyebrow">A familiar face at every table</p>
+<h2>Come on your own.<br>Come back to familiar faces.</h2>
+<p>Your host makes the first introduction. A few weeks later, it’s a woman you met at brunch who waves you over at yoga. That’s the idea behind Waterfront Mom Club. We bring the same women together in small groups and make room for the people they love.</p>
+</section>
+<section id="film" class="film wrap" aria-label="Club concept film">{% if film_ready %}<video controls playsinline preload="metadata" poster="{{ asset_for('assets/waterfront/mimosa-cruise.webp') }}">
+<source src="{{ asset_for('assets/waterfront/club-film.mp4') }}" type="video/mp4">
+<track kind="captions" srclang="en" label="English" src="{{ asset_for('assets/waterfront/club-film.vtt') }}" default>
+</video>
+<p>A look inside the club we’re creating. Concept film by VNV Events.</p>
+<details>
+<summary>Read the film transcript</summary>
+<p>Some mornings begin with a friend waving you aboard. There’s a seat beside her, fresh coffee on the table, and Miami drifting past. Some afternoons belong to the two of you. She picks your polish. You let her tell the whole story. He might prefer a little flour on his sleeves. Especially when you get the first taste of what you made together. And sometimes, it’s just you. A stretch by the water and coffee with someone you’re getting to know. Bring the person you love to supper. Take your time over dessert. Then, on gala night, hear the band play one more song. Stay for it. The Waterfront Mom Club. A private social club for mothers. Tell us you’d like to join.</p>
+</details>
+{% endif %}
+</section>
+<section id="experiences" class="experiences wrap">
+<div class="section-intro">
+<p class="eyebrow">A collection of time well spent</p>
+<h2>Explore the<br>club experiences.</h2>
+<p>Some invitations are just for you. Others have a place for your child or your partner. Explore the collection and tell us which one you’d love to receive first.</p>
+</div>
+<div class="experience-grid">{% for slug, experience in experiences %}<article class="experience">
+<a class="experience-image" href="#{{ slug }}" data-experience="{{ slug }}" aria-label="Explore {{ experience.name }}">{% if media[slug].poster %}<img loading="lazy" src="{{ asset_for('assets/waterfront/' ~ slug ~ '.webp') }}" alt="{{ experience.line }} Concept imagery." width="700" height="840">
+{% else %}
+<span class="experience-type">{{ experience.audience }}</span>
+<span class="experience-preview">{{ experience.name }}</span>
+{% endif %}
+<span class="image-arrow" aria-hidden="true">↗</span>
+</a>
+<h3>{{ experience.name }}</h3>
+<p>{{ experience.line }}</p>
+<a href="#{{ slug }}" data-experience="{{ slug }}">Explore this experience</a>
+</article>
+{% endfor %}
+</div>
+</section>
+<section class="membership" id="membership">
+<div class="wrap membership-inner">
+<div>
+<p class="eyebrow">The founding circle</p>
+<h2>Your place<br>
+<em>in the club.</em>
+</h2>
+</div>
+<div>
+<p>We’re building a community for moms who want to meet and keep in touch throughout the year. Members will have personal introductions, priority booking and a private space to connect between gatherings.</p>
+<p>Founding membership starts free, after your application is approved. Each experience will show its admission price, who can join you and what is included before you reserve.</p>
+<p class="future">In development for members — an optional private directory, conversations, member-led meetups and membership renewal. Official club events are organized by our team.</p>
+<a class="button light" href="#interest">Tell us you’re interested <span aria-hidden="true">↗</span>
+</a>
+</div>
+</div>
+</section>
+<section class="interest wrap" id="interest">
+<div class="interest-copy">
+<p class="eyebrow">You’re welcome to write</p>
+<h2>Interested in joining<br>
+<em>from the start?</em>
+</h2>
+<p>Tell us a little about yourself, what drew you to the club, or which experience you’d love to try first. We’d love to hear from you before founding membership opens.</p>
+<p class="fine">Your application and contact details are visible to the club team. A future member directory will be optional.</p>
+</div>
+<div>
+{% if notice %}<div class="notice{{ notice.error|default(false) ? ' error' : '' }}" role="{{ notice.error|default(false) ? 'alert' : 'status' }}">{{ notice.text }}</div>
+{% endif %}
+
+{% if application %}<form method="post" action="{{ submit_url }}">
+<h3>{{ application.verified_at ? 'Update your interests' : 'Confirm your application' }}</h3>
+<p>{{ application.name }}, your experience of interest is {{ experiences[application.experience].name }}.</p>
+<input type="hidden" name="_token" value="{{ token }}">
+<input type="hidden" name="verification" value="{{ verification }}">
+<input type="hidden" name="action" value="{{ application.verified_at ? 'update_interest' : 'confirm' }}">{% if application.verified_at %}<label>Experience<select name="experience">{% for slug, experience in experiences %}<option value="{{ slug }}" {{ slug == application.experience ? 'selected' : '' }}>{{ experience.name }}</option>
+{% endfor %}
+</select>
+</label>
+<label>Tell us what drew you to the club<textarea name="message" maxlength="3000" rows="4">{{ application.message }}</textarea>
+</label>
+{% endif %}
+<button class="button" type="submit">{{ application.verified_at ? 'Update my interests' : 'Confirm my email and application' }}</button>
+</form>
+{% else %}
+
+<form method="post" action="{{ submit_url }}" id="waterfront-form">
+<input type="hidden" name="_token" value="{{ token }}">
+<input type="hidden" name="utm_source" value="">
+<input type="hidden" name="utm_campaign" value="">
+<div class="honey" aria-hidden="true">
+<label>Leave this field empty<input name="website_confirm" tabindex="-1" autocomplete="off">
+</label>
+</div>
+<div class="form-pair">
+<label>Full name<input name="name" autocomplete="name" maxlength="150" required>
+</label>
+<label>Email<input name="email" type="email" autocomplete="email" maxlength="190" required>
+</label>
+</div>
+<label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="32" required>
+</label>
+<div class="form-pair">
+<label>County<select name="county" required>
+<option value="">Choose your county</option>
+<option>Broward</option>
+<option value="Palm Beach">Palm Beach County</option>
+</select>
+</label>
+<label>City<input name="city" autocomplete="address-level2" maxlength="120" required>
+</label>
+</div>
+<label>Social media profile link<input name="social_url" type="url" placeholder="https://www.instagram.com/yourprofile" maxlength="500" required>
+<small>Instagram, Facebook, LinkedIn, TikTok or Threads.</small>
+</label>
+<label>Which experience interests you?<select name="experience" id="experience-interest" required>
+<option value="">Choose an experience</option>{% for slug, experience in experiences %}<option value="{{ slug }}">{{ experience.name }}</option>
+{% endfor %}
+</select>
+</label>
+<label>Tell us what drew you to the club<textarea name="message" rows="4" maxlength="3000">
+</textarea>
+</label>
+<label class="consent">
+<input name="consent" type="checkbox" value="1" required>
+<span>I agree to be contacted about my application and club invitations. I have read the <a href="{{ vnv_url }}/privacy-policy" target="_blank" rel="noopener">privacy policy</a>.</span>
+</label>
+<button type="submit" class="button">Send my message <span aria-hidden="true">↗</span>
+</button>
+</form>
+{% endif %}
+</div>
+</section>
+<section class="partners wrap">
+<p class="eyebrow">For our hospitality partners</p>
+<h2>Host a Waterfront<br>Mom Club gathering.</h2>
+<p>We’re meeting with private clubs, yacht operators, spas and hospitality partners in South Florida. Tell us which experience you could help bring to life.</p>
+<a href="{{ vnv_url }}/?request_service=general#vnvRequestModal">Discuss a partnership ↗</a>
+</section>
+</main>
+<footer class="wrap">
+<a class="wordmark" href="{{ club_url }}">
+<span>The Waterfront</span>
+<small>MOM CLUB</small>
+</a>
+<p>Produced by VNV Events.</p>
+<a href="{{ vnv_url }}/privacy-policy">Privacy</a>
+<span>Concept preview · Experiences subject to confirmation</span>
+</footer>
+{% for slug, experience in experiences %}<dialog id="detail-{{ slug }}" aria-labelledby="title-{{ slug }}" data-slug="{{ slug }}">
+<button type="button" class="dialog-close" aria-label="Close experience">Close ×</button>
+<div class="dialog-grid">{% if media[slug].video %}<video controls playsinline preload="none" poster="{{ asset_for('assets/waterfront/' ~ slug ~ '.webp') }}">
+<source type="video/mp4" src="{{ asset_for('assets/waterfront/' ~ slug ~ '.mp4') }}">
+</video>{% elseif media[slug].poster %}<img src="{{ asset_for('assets/waterfront/' ~ slug ~ '.webp') }}" alt="{{ experience.line }} Concept imagery.">
+{% endif %}
+<div>
+<p class="eyebrow">{{ experience.audience }}</p>
+<h2 id="title-{{ slug }}">{{ experience.name }}</h2>
+<p>{{ experience.text }}</p>
+<p>{{ experience.includes }}</p>
+<a class="button" href="#interest" data-interest="{{ slug }}">I’m interested in this experience</a>
+<p class="fine">Proposed club experience. Dates, locations and details will be shared as the club takes shape.</p>
+</div>
+</div>
+</dialog>
+{% endfor %}
+
+<script defer src="{{ asset_for('assets/waterfront/club.js') }}">
+</script>
+</body>
+</html>

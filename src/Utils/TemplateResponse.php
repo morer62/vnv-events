@@ -110,10 +110,15 @@ class TemplateResponse
 
         $currentCanonicalUrl = self::getCurrentCanonicalUrl();
         $clubNavigation = false;
+        $waterfrontNavigation = false;
         $productionsNav = false;
         if (str_starts_with(str_replace('\\', '/', $templateChild), 'panel/')) {
             $panelUser = LoginService::getSession();
             $clubNavigation = \App\Services\BreakClubPanel::showNavigation($panelUser);
+            if ($panelUser && $panelUser->getLevel() === 5 && \App\Services\BreakClubPanel::inClubTenant($panelUser)) {
+                try { $waterfrontNavigation = (new \App\Services\WaterfrontClub())->member($panelUser) !== null; }
+                catch (\PDOException $e) { error_log('[Waterfront navigation] Club records temporarily unavailable.'); }
+            }
             if ($panelUser && \App\Services\BreakClubPanel::inClubTenant($panelUser)) {
                 $productionsNav = ($panelUser->getLevel() === 1 && (int)$panelUser->getId() === SiteContext::businessOwnerId())
                     || ($panelUser->getLevel() === 4 && $panelUser->hasPermissionForModule('pmc_center'));
@@ -139,6 +144,7 @@ class TemplateResponse
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,
             "breakClubNav" => $clubNavigation,
+            "waterfrontClubNav" => $waterfrontNavigation,
             "productionsCenterNav" => $productionsNav,
             "current_location" => TwigUtils::getCurrentLocation($templateChild),
             "notifications" => $notifications,

@@ -1,0 +1,59 @@
+<?php
+use App\Services\BreakClubService;
+use App\Services\WaterfrontClub;
+use App\Services\WaterfrontExperiences;
+use App\Utils\SiteContext;
+use App\Utils\TemplateResponse;
+
+if (SiteContext::siteKey() !== "vnvevents") {
+    http_response_code(404);
+    return;
+}
+header("Cache-Control: private, no-store");
+header("X-Robots-Tag: noindex, nofollow");
+$notice = $_SESSION["waterfront_notice"] ?? null;
+unset($_SESSION["waterfront_notice"]);
+$verify = is_string($_GET["verify"] ?? null) ? $_GET["verify"] : "";
+$application = null;
+if ($verify !== "") {
+    header("Referrer-Policy: no-referrer");
+    try {
+        $application = (new WaterfrontClub())->verify($verify);
+    } catch (DomainException $e) {
+        $notice = ["error" => true, "text" => $e->getMessage()];
+    } catch (Throwable $e) {
+        error_log("Waterfront verification: " . get_class($e));
+        $notice = [
+            "error" => true,
+            "text" =>
+                "Your application link is temporarily unavailable. Please try again shortly.",
+        ];
+    }
+}
+$root = dirname(__DIR__, 6);
+$media = [];
+foreach (array_keys(WaterfrontExperiences::all()) as $slug) {
+    $media[$slug] = [
+        "poster" => is_file(
+            $root . "/public/assets/waterfront/" . $slug . ".webp",
+        ),
+        "video" => is_file(
+            $root . "/public/assets/waterfront/" . $slug . ".mp4",
+        ),
+    ];
+}
+echo TemplateResponse::render(__DIR__ . "/index.twig", [
+    "experiences" => WaterfrontExperiences::all(),
+    "media" => $media,
+    "film_ready" => is_file($root . "/public/assets/waterfront/club-film.mp4"),
+    "token" => BreakClubService::csrfToken(),
+    "notice" => $notice,
+    "verification" => $verify,
+    "application" => $application,
+    "club_url" => WaterfrontClub::url(),
+    "submit_url" =>
+        $waterfront_front_door ?? false
+            ? "/?action=apply"
+            : SiteContext::publicBaseUrl() . "/api/public/waterfront",
+    "vnv_url" => SiteContext::publicBaseUrl(),
+]);
