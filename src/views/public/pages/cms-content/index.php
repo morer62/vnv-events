@@ -4,6 +4,7 @@ use App\Repositories\CmsContentsRepository;
 use App\Repositories\CmsRoutesRepository;
 use App\Repositories\Connection;
 use App\Services\PublicSeoService;
+use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 
 $db = new Connection();
@@ -62,6 +63,13 @@ if (!empty($content->content_json)) {
     }
 }
 
+$showCommercialServices = $publicType === 'location' && SiteContext::siteKey() === 'vnvevents';
+if ($showCommercialServices && str_starts_with((string)$route->route, '/locations/')) {
+    $publishedUrl = 'https://vnvevents.com/' . trim((string)$route->route, '/') . '/';
+    if (empty($content->canonical_url) || rtrim((string)$content->canonical_url, '/') === rtrim($publishedUrl, '/')) {
+        $content->canonical_url = $publishedUrl;
+    }
+}
 $seo = PublicSeoService::contentSeo($content, $route, $publicType === 'location' ? 'location' : 'page');
 $schemaJson = PublicSeoService::pageSchema($content, $route, $contentJson);
 
@@ -74,6 +82,7 @@ if (cms_body_is_full_twig_template((string)($content->body_html ?? ''))) {
         "seo" => $seo,
         "schemaJson" => $schemaJson,
         "show_whatsapp" => true,
+        "vnv_location_catalog" => $showCommercialServices,
     ]);
     exit;
 }
@@ -87,6 +96,7 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "seo" => $seo,
     "schemaJson" => $schemaJson,
     "show_whatsapp" => true,
+    "vnv_location_catalog" => $showCommercialServices,
 ]);
 exit;
 

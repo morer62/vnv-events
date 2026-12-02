@@ -140,6 +140,10 @@ class TemplateResponse
 
         return $twig->render($templateChild, [
             "user" => LoginService::getSession(),
+            "vnv_commercial_divisions" => SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
+                && str_starts_with(str_replace('\\', '/', $templateChild), 'public/')
+                ? require dirname(__DIR__, 2) . '/config/vnv-commercial.php'
+                : [],
             "alertMessage" => MessageUtil::getMessage(),
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,
@@ -314,6 +318,9 @@ class TemplateResponse
 
         return $twig->render("__cms_inline_template.twig", [
             "user" => LoginService::getSession(),
+            "vnv_commercial_divisions" => SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
+                ? require dirname(__DIR__, 2) . '/config/vnv-commercial.php'
+                : [],
             "alertMessage" => MessageUtil::getMessage(),
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,

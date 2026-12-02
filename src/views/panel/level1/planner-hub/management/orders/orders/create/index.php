@@ -122,6 +122,7 @@ $router->get(function () {
         'base_url' => $_ENV["APP_URL"],
         "parentOrder" => $parentOrder,
         "isSubOrder" => $isSubOrder,
+        "can_manage_vnv_store_orders" => $user->getLevel() === 1 && \App\Utils\SiteContext::siteKey() === 'vnvevents',
         "prefillEmail" => $prefillEmail,
         "prefillClient" => $prefillClient,
         "tips" => $tips

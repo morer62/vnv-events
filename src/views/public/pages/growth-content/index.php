@@ -45,10 +45,21 @@ if (!$content || ($expectedType && normalize_growth_hub_content_type((string)($c
 }
 
 $content = normalize_growth_hub_content($content);
+$pageSeo = [];
+if ($content['content_type'] === 'location') {
+    $publishedUrl = 'https://vnvevents.com/' . trim($route, '/') . '/';
+    $locationSeo = is_array($content['seo'] ?? null) ? $content['seo'] : [];
+    $declared = (string)($locationSeo['canonical'] ?? $content['canonical_url'] ?? '');
+    if ($declared === '' || rtrim($declared, '/') === rtrim($publishedUrl, '/')) {
+        $content['seo'] = ['canonical' => $publishedUrl] + $locationSeo;
+        $pageSeo['canonical'] = $publishedUrl;
+    }
+}
 
 echo TemplateResponse::render(__DIR__ . '/index.twig', [
     'mode' => 'detail',
     'content' => $content,
+    'seo' => $pageSeo,
     'site_key' => $client->siteKey(),
     'internal_links' => PublicSeoService::defaultInternalLinks(),
     'show_whatsapp' => true,

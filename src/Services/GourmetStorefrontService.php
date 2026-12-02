@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Repositories\Connection;
+use App\Repositories\StoreProductVariationsRepository;
 
 final class GourmetStorefrontService
 {
@@ -21,7 +22,12 @@ final class GourmetStorefrontService
             'desserts' => ['title' => 'Desserts', 'products' => []],
         ];
 
+        $variations = new StoreProductVariationsRepository();
         foreach ($products as $product) {
+            $product->menu_sizes = array_values(array_filter(
+                $variations->getActiveByProduct((int)$product->id),
+                static fn (object $variation): bool => (int)($variation->piece_count ?? 0) > 0
+            ));
             $slug = $this->categorySlug((string)$product->category_slugs, (string)$product->name);
             $categories[$slug]['products'][] = $product;
         }

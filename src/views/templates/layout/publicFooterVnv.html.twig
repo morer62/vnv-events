@@ -2,6 +2,16 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 {% endif %}
 
+{% if vnv_location_catalog|default(false) and vnv_commercial_divisions is not empty %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
+<section class="vnv-commercial-section" aria-labelledby="cms-location-division-heading">
+    <div class="container">
+        <header class="vnv-commercial-heading"><h2 id="cms-location-division-heading">Explore VNV Events services</h2></header>
+        {% include "templates/components/vnv-commercial-cards.twig" %}
+    </div>
+</section>
+{% endif %}
+
 <footer class="vnv-public-footer">
     <div class="vnv-public-footer__wrap">
         <div class="vnv-public-footer__shell">

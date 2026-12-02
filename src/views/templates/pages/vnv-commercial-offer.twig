@@ -1,0 +1,65 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-offer vnv-offer--{{ offer.theme }}">
+    <section class="vnv-offer__hero">
+        <div class="vnv-offer__container vnv-offer__hero-grid">
+            <div>
+                <a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }} <span aria-hidden="true">↗</span></a>
+                <h1>{{ offer.title }}</h1>
+                {% if offer_price %}<p class="vnv-offer__price">{{ offer_price }}</p>{% endif %}
+                <p class="vnv-offer__lead">{{ offer.description }}</p>
+                <div class="vnv-offer__actions">
+                    <a class="vnv-offer__button" href="{{ path('') }}?request_service={{ offer.key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.key }}">Check Availability</a>
+                    {% if catalog_product %}<a class="vnv-offer__text-link" href="{{ path('product/' ~ catalog_product.slug) }}">View store details <span aria-hidden="true">↗</span></a>{% endif %}
+                </div>
+            </div>
+            {% if offer.image is defined %}
+                <figure>
+                    <img src="{{ asset_for(offer.image) }}" alt="{{ offer.image_alt }}" width="960" height="640" fetchpriority="high">
+                    {% if offer.image_caption is defined %}<figcaption>{{ offer.image_caption }}</figcaption>{% endif %}
+                </figure>
+            {% endif %}
+        </div>
+    </section>
+    <div class="vnv-offer__container">
+        <section class="vnv-offer__details" aria-label="Service details">
+            {% for item in offer.details %}
+                <article{% if item|length == 3 %} id="{{ item[0] }}"{% endif %}>
+                    <h2>{{ item[item|length - 2] }}</h2>
+                    <p>{{ item|last }}</p>
+                </article>
+            {% endfor %}
+        </section>
+        {% if offer.concepts is defined %}
+        <section class="vnv-offer__concepts" aria-labelledby="vnv-offer-concepts-title">
+            <h2 id="vnv-offer-concepts-title">Explore the possibilities</h2>
+            <p>AI-generated concept illustrations. We adapt the design to your venue, event and budget.</p>
+            <div class="vnv-offer__concept-grid">
+                {% for concept in offer.concepts|slice(1) %}
+                <figure>
+                    <img src="{{ asset_for('assets/images/commercial-2027/' ~ concept[0] ~ '.webp') }}" alt="{{ concept[2] }}" width="1140" height="760" loading="lazy" decoding="async">
+                    <figcaption>{{ concept[1] }}</figcaption>
+                </figure>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+        <nav class="vnv-offer__related" aria-label="Related event services">
+            {% for item in offer.related %}
+                <a href="{{ path(item[1]) }}">{{ item[0] }} <span aria-hidden="true">↗</span></a>
+            {% endfor %}
+        </nav>
+    </div>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {
+    request_form_action: '/api/public/event-request',
+    request_form_source: 'commercial_offer_' ~ offer.key|replace({'-':'_'})
+} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

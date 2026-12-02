@@ -28,6 +28,7 @@ $router->get(function () {
     $paymentStatus = trim($_GET['payment_status'] ?? '');
     $status = trim($_GET['status'] ?? '');
     $email = trim($_GET['email'] ?? '');
+    $byFulfillment = ($_GET['date_basis'] ?? '') === 'fulfillment';
 
     $today = new DateTimeImmutable('now');
     $weekStart = $weekStartInput !== ''
@@ -48,7 +49,9 @@ $router->get(function () {
         $ownerId,
         $weekStart->setTime(0, 0, 0)->format('Y-m-d H:i:s'),
         $weekEnd->setTime(23, 59, 59)->format('Y-m-d H:i:s'),
-        300
+        300,
+        null,
+        $byFulfillment
     );
 
     if ($paymentStatus !== '') {
@@ -167,7 +170,8 @@ $router->get(function () {
             "week_end" => $weekEnd->format('Y-m-d'),
             "payment_status" => $paymentStatus,
             "status" => $status,
-            "email" => $email
+            "email" => $email,
+            "date_basis" => $byFulfillment ? 'fulfillment' : 'created'
         ]
     ]);
 });

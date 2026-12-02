@@ -15,16 +15,8 @@
 #}
 
 {% set show_whatsapp = true %}
-{% set seo = {
-    title: 'VNV Events | Full-Service Luxury Event Planning & Catering Studio in South Florida',
-    description: 'VNV Events is a full-service luxury event planning, catering, production, entertainment and event rental studio serving Miami, Broward, Palm Beach and South Florida.',
-    canonical: 'https://vnvevents.com/'
-} %}
-
-{% block meta_description %}VNV Events is a full-service luxury event planning, catering, production, entertainment and event rental studio serving Miami, Broward, Palm Beach and South Florida.{% endblock %}
-{% block meta_keywords %}VNV Events, South Florida event planning, Miami event planner, Broward event planner, catering South Florida, wedding planning, corporate events, event rentals, DJ services, photo booth, event production{% endblock %}
-
 {% block styles %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1923,10 +1915,10 @@ h1, h2, h3, h4, .luxury-font {
 <section class="vnv-hero-master">
     <div class="hero-split-container">
         <div class="hero-info-pane">
-            <span class="vnv-badge">Welcome to VNV Events</span>
-            <h1>Event Planning, Production &amp; <span class="text-gold">Catering in South Florida</span></h1>
+            <span class="vnv-badge">South Florida Event Production</span>
+            <h1>One Team. <span class="text-gold">Endless Experiences.</span></h1>
             <p class="fs-5 mb-5 hero-description">
-               One South Florida team for private events, nonprofit galas, corporate experiences and complete production.
+               Everything your event needs. All in one place.
             </p>
             <div class="d-flex flex-wrap gap-4 justify-content-center justify-content-lg-start">
                 <button type="button" data-vnv-open-request class="vnv-btn btn-gold-vnv">Plan My Event</button>
@@ -1943,15 +1935,29 @@ h1, h2, h3, h4, .luxury-font {
     </div>
 </section>
 
+<section class="vnv-commercial-section" id="services" aria-labelledby="commercial-services-heading">
+    <div class="container">
+        <header class="vnv-commercial-heading">
+            <h2 id="commercial-services-heading">Choose your event services</h2>
+            <p>Build your event with one South Florida team across four service divisions.</p>
+        </header>
+        {% include "templates/components/vnv-commercial-cards.twig" %}
+        <div class="vnv-commercial-quick-links">
+            <a href="{{ path('catering-stations-south-florida/') }}">Explore Live Food Stations <span aria-hidden="true">↗</span></a>
+            <a href="{{ path('store-categories/') }}">View all services and packages <span aria-hidden="true">↗</span></a>
+        </div>
+    </div>
+</section>
+
 <section class="gourmet-express-banner" aria-labelledby="gourmet-express-title">
     <div class="container gourmet-express-banner-inner">
         <div class="gourmet-express-copy">
-            <span class="gourmet-express-kicker">New · VNV Gourmet Express</span>
+            <span class="gourmet-express-kicker">VNV Gourmet To Go</span>
             <h2 id="gourmet-express-title">Chef-prepared favorites, ready for your table.</h2>
-            <p>Choose family meals, party boxes, paellas, desserts and seasonal menus. Customize your order and schedule delivery online.</p>
+            <p>Explore appetizer and dessert boxes for small gatherings, with pickup and delivery options at checkout.</p>
         </div>
         <div class="gourmet-express-actions">
-            <a href="{{ path('vnv-gourmet-express') }}" class="vnv-btn btn-gold-vnv">Order Gourmet Express</a>
+            <a href="{{ path('gourmet-to-go') }}" class="vnv-btn btn-gold-vnv">Shop Gourmet To Go</a>
             <a href="{{ path('vnv-gourmet') }}" class="vnv-btn btn-gold-vnv">Explore VNV Gourmet</a>
         </div>
     </div>
@@ -1990,122 +1996,6 @@ h1, h2, h3, h4, .luxury-font {
     </div>
 </section>
 
-<section class="section-services-vnv" id="services">
-    <div class="services-bg-video-wrap">
-        <video class="services-bg-video" muted loop playsinline preload="none" data-vnv-lazy-video="observe">
-            <source data-src="{{ asset_for('assets/video/intro.mp4') }}" type="video/mp4">
-        </video>
-        <div class="services-bg-overlay"></div>
-    </div>
-
-    <div class="container position-relative" style="z-index:2;">
-        <div class="text-center mb-5 pb-5">
-            <h2 class="display-2 fw-black text-white">Our <span class="text-vnv">Services</span></h2>
-            <p class="text-vnv-muted fs-4">A modern event house combining planning, production, design, entertainment and hospitality.</p>
-        </div>
-
-        <div class="row g-4">
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">01</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-calendar-check"></i></div>
-                    <h3>Planner & Coordinator</h3>
-                    <p>Refined event planning and event-day coordination for weddings, social events and corporate functions.</p>
-                    <a href="{{ path('event-planners') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">02</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-utensils"></i></div>
-                    <h3>Catering & Bartender</h3>
-                    <p>Gourmet food experiences, staffed service, drink planning and polished presentation for intimate or large events.</p>
-                    <a href="{{ path('vnv-gourmet') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">03</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-seedling"></i></div>
-                    <h3>Decor & Floral Design</h3>
-                    <p>Floral arrangements, statement pieces and space styling designed to create a memorable visual impact.</p>
-                    <a href="{{ path('vnv-deco-flowers') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">04</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-music"></i></div>
-                    <h3>Dj and Karaoke Services</h3>
-                    <p>Music direction and energy led by professionals with years of experience shaping celebrations and dance floors.</p>
-                    <a href="{{ path('vnv-live') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">05</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-camera-retro"></i></div>
-                    <h3>Photography & Videography</h3>
-                    <p>Photography and videography services that preserve the atmosphere, details and story behind every event.</p>
-                    <a href="{{ path('photo-booth-rental-video-photography-services-in-south-florida') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">06</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-box-open"></i></div>
-                    <h3>Rentals</h3>
-                    <p>Tables, chairs, linens, tents and essential event pieces selected to support both aesthetics and functionality.</p>
-                    <a href="{{ path('party-tents-and-event-rental-services-in-south-florida') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">07</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-gears"></i></div>
-                    <h3>Event Production</h3>
-                    <p>Setup, logistics, flow and behind-the-scenes execution designed to keep every moving part organized and on time.</p>
-                    <a href="{{ path('event-production') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">08</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-user-group"></i></div>
-                    <h3>Event Staffing</h3>
-                    <p>Professional support for setup, service and guest-facing operations when order, reliability and presentation matter most.</p>
-                    <a href="{{ path('event-staffing/') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="vnv-service-grid-card">
-                    <span class="service-num-floating">09</span>
-                    <div class="service-icon-box"><i class="fa-solid fa-briefcase"></i></div>
-                    <h3>Corporate Events</h3>
-                    <p>Whether it be a holiday party, fundraiser, marketing event, celebration, seminar, off-site meeting or shopping event.</p>
-                    <a href="{{ path('event-production') }}" class="vnv-link-gold">REQUEST SERVICE -></a>
-                </div>
-            </div>
-        </div>
-
-        <section aria-labelledby="catalog-heading" class="vnv-home-catalog">
-            <div>
-                <h2 id="catalog-heading">Explore Our Complete Service Catalog</h2>
-                <p>Compare catering, entertainment, planning and full-scale production for your South Florida event.</p>
-            </div>
-            <a href="{{ path('/store-categories/') }}" class="vnv-btn btn-gold-vnv">View All Services</a>
-        </section>
-    </div>
-</section>
-
 <section class="vnv-production-partnerships" aria-labelledby="production-partnerships-title">
     <div class="container">
         <div class="vnv-production-partnerships__layout">
@@ -2117,11 +2007,11 @@ h1, h2, h3, h4, .luxury-font {
 
             <div class="vnv-production-partnerships__cards">
                 <article class="vnv-service-grid-card vnv-program-card vnv-program-card--primary">
-                    <span class="vnv-program-status">Now Accepting</span>
+                    <span class="vnv-program-status">{{ cause_on_cue_open ? 'Applications Open' : 'Applications Closed' }}</span>
                     <div class="service-icon-box"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i></div>
                     <h3>Cause on Cue 2027</h3>
                     <p>Fundraiser production, event technology and optional donor and sponsor connections for South Florida nonprofits.</p>
-                    <a href="{{ path('nonprofit-partnerships') }}" class="vnv-link-gold">APPLY FOR SUPPORT -&gt;</a>
+                    <a href="{{ path('nonprofit-partnerships') }}" class="vnv-link-gold">EXPLORE CAUSE ON CUE &rarr;</a>
                 </article>
 
                 <article class="vnv-service-grid-card vnv-program-card">

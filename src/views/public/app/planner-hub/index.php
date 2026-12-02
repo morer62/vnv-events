@@ -1,6 +1,7 @@
 <?php
 
 use App\Repositories\StoreProductsAudiencesRepository;
+use App\Services\CauseOnCueIntake;
 use App\Services\PublicSeoService;
 use App\Utils\Router;
 use App\Utils\TemplateResponse;
@@ -49,9 +50,11 @@ $router->get(function () {
     ];
 
     $seo = [
-        'title' => 'Event Planning, Production & Catering in South Florida | VNV Events',
-        'description' => 'One South Florida event partner for private celebrations, nonprofit galas, corporate experiences, catering and full event production across Miami-Dade, Broward and Palm Beach.',
+        'title' => 'South Florida Event Production & Catering | VNV Events',
+        'description' => 'One team for catering, live food stations, décor, entertainment, media and full event production in Miami-Dade, Broward and Palm Beach.',
         'canonical' => 'https://vnvevents.com/',
+        'og_image' => 'https://vnvevents.com/assets/images/commercial-2027/production.webp',
+        'og_image_alt' => 'South Florida event stage with a live performance and lighting',
     ];
     $podcastPrograms = require dirname(__DIR__, 5) . '/config/podcasts.php';
 
@@ -59,6 +62,7 @@ $router->get(function () {
         "audienceBlocks" => $audienceBlocks,
         "seo" => $seo,
         "schemaJson" => PublicSeoService::homepageSchema($seo),
+        'cause_on_cue_open' => CauseOnCueIntake::APPLICATIONS_OPEN,
         'podcastPrograms' => $podcastPrograms,
         'quick_request_csrf' => $_SESSION['quick_request_csrf'],
         'quick_submitted' => isset($_GET['quick_submitted']),

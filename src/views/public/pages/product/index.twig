@@ -1,5 +1,5 @@
 {% extends "templates/base.store.twig" %}
-{% set product_brand_label = package_start ? 'VNV Events' : (is_vnv_gourmet_service|default(false) ? 'VNV Gourmet' : 'VNV Gourmet To Go') %}
+{% set product_brand_label = is_gourmet_express|default(false) ? 'VNV Gourmet To Go' : (is_vnv_gourmet_service|default(false) ? 'VNV Gourmet' : 'VNV Events') %}
 {% set is_box_builder = product and product.slug in ['appetizer-box','appetizer-box-breakfast-brunch','dessert-box'] %}
 {% set brazo_meta_description = 'Light sponge rolled with pastry cream, topped with fresh strawberries. Serves 10–12. Pickup in Sunrise.' %}
 

@@ -16,6 +16,14 @@
     <div class="card vnv-panel-card mb-4">
         <div class="card-body">
             <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="store-order-date-basis">Filter by</label>
+                    <select name="date_basis" id="store-order-date-basis" class="form-select">
+                        <option value="created" {% if filters.date_basis == 'created' %}selected{% endif %}>Order creation date</option>
+                        <option value="fulfillment" {% if filters.date_basis == 'fulfillment' %}selected{% endif %}>Scheduled pickup or delivery</option>
+                    </select>
+                </div>
+
                 <div class="col-md-2">
                     <label class="form-label">Week Start</label>
                     <input type="date" name="week_start" class="form-control" value="{{ filters.week_start }}">
@@ -67,18 +75,18 @@
                         <thead>
                             <tr>
                                 <th class="text-nowrap">ID</th>
-                                <th class="text-nowrap">Date</th>
+                                <th class="text-nowrap">Created</th>
                                 <th>Customer</th>
                                 <th>Shipping Address</th>
                                 <th class="text-nowrap">Pricing</th>
                                 <th class="text-nowrap">Coupon</th>
+                                <th class="text-nowrap">Pickup / delivery time</th>
                                 <th class="text-nowrap">Details</th>
                                 <th class="text-end text-nowrap">Meals</th>
                                 <th class="text-end text-nowrap">Total</th>
                                 <th class="text-nowrap">Payment</th>
                                 <th class="text-nowrap">Status</th>
                                 <th class="text-nowrap">Delivery</th>
-                                <th class="text-nowrap">Requested for</th>
                                 <th class="text-end text-nowrap">Actions</th>
                             </tr>
                         </thead>
@@ -109,7 +117,8 @@
                                         {% endif %}
                                     </td>
                                     <td class="small text-nowrap">
-                                        <strong>{{ o.delivery_timing == 'ASAP' ? 'ASAP' : 'Scheduled' }}</strong><br>
+                                        {% set fulfillment = o.fulfillment_method == 'PICKUP' ? 'Pickup' : (o.fulfillment_method == 'DELIVERY' ? 'Delivery' : 'Scheduled') %}
+                                        <strong>{{ fulfillment }}{% if o.delivery_timing == 'ASAP' %} &middot; ASAP{% endif %}</strong><br>
                                         <span class="text-muted">{{ (o.promised_delivery_at ?: o.requested_delivery_at) ? (o.promised_delivery_at ?: o.requested_delivery_at)|date('D, M j · g:i A') : 'Not set' }}</span>
                                         {% if o.pickup_warm %}<div class="badge bg-warning text-dark mt-1">PICKUP WARM · finish 15–30 min before pickup</div>{% endif %}
                                     </td>
@@ -142,7 +151,12 @@
                                         </button>
                                     </td>
                                     <td class="text-end">{{ o.meals_count }}</td>
-                                    <td class="text-end">${{ o.total|number_format(2, '.', ',') }}</td>
+                                    <td class="text-end text-nowrap">
+                                        <strong>${{ o.total|number_format(2, '.', ',') }}</strong>
+                                        {% if o.fulfillment_method == 'DELIVERY' %}
+                                            <div class="small text-muted">Delivery ${{ (o.delivery_fee ?: 0)|number_format(2, '.', ',') }}</div>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
                                             {% if o.payment_status == 'PAID' %}

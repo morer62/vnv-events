@@ -198,6 +198,7 @@ if ($siteKey === 'vnvevents' && in_array($slug, \App\Services\VnvStoreProduction
         'service' => $service, 'slug' => $slug, 'direct_costs' => \App\Services\VnvProductionCatalog::DIRECT_COSTS,
         'fee_includes' => \App\Services\VnvProductionCatalog::FEE_INCLUDES,
         'coordinator_slug' => \App\Services\VnvProductionCatalog::PACKAGE_SLUGS['day-coordinator'],
+        'seo' => ['canonical' => 'https://vnvevents.com/product/' . rawurlencode($slug)],
     ]);
     return;
 }
@@ -355,9 +356,10 @@ $gourmetSeoDescription = (string)$product->slug === 'brazo-gitano'
     ? 'Light sponge rolled with pastry cream, topped with fresh strawberries. Serves 10–12. Pickup in Sunrise.'
     : html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-$planningSeo = isset($packagePrices[$slug])
-    ? ['canonical' => $canonicalUrl, 'og_image' => $imageUrl, 'og_image_alt' => $product->name]
-    : [];
+$defaultProductSeo = ['canonical' => $canonicalUrl];
+if ($imageUrl !== '') {
+    $defaultProductSeo += ['og_image' => $imageUrl, 'og_image_alt' => $product->name, 'og_type' => 'product'];
+}
 
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'product' => $product,
@@ -383,6 +385,6 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
         ? ['title' => $product->name . ' | VNV Gourmet To Go', 'description' => $gourmetSeoDescription, 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name . ' from VNV Gourmet To Go', 'site_name' => 'VNV Gourmet To Go']
         : ($isVnvGourmetService
             ? ['title' => $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
-            : $planningSeo),
+            : $defaultProductSeo),
     'schemaJson' => PublicSeoService::productSchema($product, $productFaqs),
 ]);

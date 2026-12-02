@@ -25,6 +25,12 @@
     <i data-feather="plus"></i> Back to Orders and Estimates
 </a>
 
+{% if can_manage_vnv_store_orders and not isSubOrder %}
+    <a class="btn btn-outline-dark mb-3 ms-2" href="{{ path('panel/planner-hub/store/orders/home') }}?date_basis=fulfillment">
+        View scheduled Gourmet To Go orders
+    </a>
+{% endif %}
+
 {% if isSubOrder %}
 <div class="alert alert-info mb-4">
     <h5><i data-feather="clipboard"></i> Sub-Order Information</h5>
