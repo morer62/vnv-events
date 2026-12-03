@@ -56,10 +56,16 @@ final class VnvProductionsFormGuard
 
     public static function verifiedScore(array $assessment, string $action, float $minimumScore): ?float
     {
+        $hostname = $assessment['hostname'] ?? null;
+        $isFormHost = match ($hostname) {
+            'vnvevents.com', 'www.vnvevents.com' => true,
+            'waterfront.vnvevents.com' => $action === self::WATERFRONT,
+            default => false,
+        };
         if (($assessment['success'] ?? null) !== true
             || !empty($assessment['error-codes'])
             || ($assessment['action'] ?? null) !== $action
-            || !in_array($assessment['hostname'] ?? null, ['vnvevents.com', 'www.vnvevents.com'], true)
+            || !$isFormHost
         ) {
             return null;
         }
