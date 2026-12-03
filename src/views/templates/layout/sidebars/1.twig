@@ -22,7 +22,9 @@
         {% if breakClubNav %}<li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/event-productions') }}"><i data-feather="calendar"></i><span>Event Productions</span></a></li>{% endif %}
         {% if productionsCenterNav %}<li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/productions-management-center') }}"><i data-feather="layers"></i><span>Productions Management Center</span></a></li>{% endif %}
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/orders/orders/execution') }}"><i data-feather="briefcase"></i><span>Event Orders</span></a></li>
+        {% if env.SITE_KEY|default('vnvevents')|lower != 'vnvevents' %}
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/store/gourmet-express') }}"><i data-feather="coffee"></i><span>Gourmet To Go</span></a></li>
+        {% endif %}
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/invoices') }}"><i data-feather="file-text"></i><span>Invoices</span></a></li>
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/orders/calendar') }}"><i data-feather="calendar"></i><span>Order Calendar</span></a></li>
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/storage') }}"><i data-feather="archive"></i><span>Storage / Container Labels</span></a></li>
