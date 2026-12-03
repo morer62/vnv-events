@@ -165,8 +165,8 @@ final class BreakClubService
                 companion_name=:companion_name, companion_email=:companion_email, consent_at=UTC_TIMESTAMP() WHERE id=:id',
                 $data + ['id'=>$member['id']]);
             $link = $this->issue((int)$member['id'], 'VERIFY');
-            $this->mail($member['email'], 'Confirm your Mommy & Daddy Break Club invitations',
-                "Confirm your email to join the free invitation list for Mommy & Daddy Break Club.\n\n$link\n\nEach event has a separate admission price. If you did not request this, you can disregard this email.");
+            $this->mail($member['email'], 'Confirm your previous VNV event-list request',
+                "Confirm the email for your previous VNV event-list request. The new Waterfront Mom Club requires a separate application and approval.\n\n$link\n\nEach event has a separate admission price. If you did not request this, you can disregard this email.");
         });
     }
 

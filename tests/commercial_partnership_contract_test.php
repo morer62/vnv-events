@@ -105,7 +105,7 @@ $originals = file_get_contents($root . '/src/views/public/pages/vnv-events-produ
 foreach ([$production, $nonprofit, $corporate, $activation, $originals] as $page) {
     $assert(str_contains($page, 'vnvProductionHero.html.twig') && str_contains($page, 'vnvProductionFilm.html.twig'), 'A production page is missing the shared preview or narrated film.');
 }
-foreach (['Retro Glam', 'Mommy &amp; Daddy Break', 'does not provide or promise childcare', 'Join Priority List'] as $needle) {
+foreach (['Retro Glam', 'The Waterfront Mom Club', 'application and approval', 'Dates, venues and admission'] as $needle) {
     $assert(str_contains($originals, $needle), 'Original Experiences page is missing: ' . $needle);
 }
 foreach (['Vanguard Business Gala', 'Flavor Fusion Fest', 'Get Tickets'] as $needle) {

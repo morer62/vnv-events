@@ -103,6 +103,11 @@ $router->post(function () {
     $consent = isset($_POST['consent']) && (string)$_POST['consent'] === '1';
 
     $errors = [];
+    // Accept a cached sponsorship form under the newly approved public name.
+    // This is an inquiry, not a transfer of guest membership or consent.
+    if ($program === 'ORIGINAL' && partnershipField('event_name', 220) === 'Mommy and Daddy Break') {
+        $_POST['event_name'] = 'The Waterfront Mom Club';
+    }
     if ($isRetroWaitlist && ($program !== 'ORIGINAL' || partnershipField('event_name', 220) !== 'Retro Glam' || $retroTitle === null || partnershipField('request_kind', 30) !== 'waitlist')) {
         $errors[] = 'a valid Retro Glam waitlist edition';
     }
@@ -115,7 +120,7 @@ $router->post(function () {
         $errors[] = 'a project need or event name';
     }
     if ($program === 'ACTIVATION' && partnershipField('event_organizer', 220) === '') $errors[] = 'event or organizer';
-    if ($program === 'ORIGINAL' && !in_array(partnershipField('event_name', 220), ['Retro Glam', 'Mommy and Daddy Break'], true)) $errors[] = 'experience';
+    if ($program === 'ORIGINAL' && !in_array(partnershipField('event_name', 220), ['Retro Glam', 'The Waterfront Mom Club'], true)) $errors[] = 'experience';
 
     if ($errors) {
         MessageUtil::setMessage('Please complete: ' . implode(', ', $errors) . '.', 'Request', 'warning');

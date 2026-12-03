@@ -10,7 +10,11 @@ if (SiteContext::siteKey() !== "vnvevents") {
     return;
 }
 header("Cache-Control: private, no-store");
-header("X-Robots-Tag: noindex, nofollow");
+if (!($waterfront_front_door ?? false)) {
+    header('Location: ' . WaterfrontClub::url(), true, 301);
+    return;
+}
+header("X-Robots-Tag: " . (!empty($_GET['verify']) ? 'noindex, nofollow' : 'index, follow'));
 $notice = $_SESSION["waterfront_notice"] ?? null;
 unset($_SESSION["waterfront_notice"]);
 $verify = is_string($_GET["verify"] ?? null) ? $_GET["verify"] : "";
@@ -53,6 +57,7 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "notice" => $notice,
     "verification" => $verify,
     "application" => $application,
+    "private_link" => $verify !== '',
     "club_url" => WaterfrontClub::url(),
     "submit_url" =>
         $waterfront_front_door ?? false

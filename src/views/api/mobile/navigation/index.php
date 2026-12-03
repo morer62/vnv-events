@@ -2,6 +2,7 @@
 
 use App\Services\ApiAuthService;
 use App\Services\BreakClubPanel;
+use App\Services\WaterfrontClub;
 use App\Services\AutomationCenterService;
 use App\Repositories\StoreUserRolesRepository;
 use App\Utils\Cors;
@@ -20,7 +21,16 @@ function mobileNavigationForUser($user): array
     if (BreakClubPanel::showNavigation($user)) {
         $common[] = $level === 1
             ? ['key' => 'event_productions', 'label' => 'Event Productions', 'icon' => 'calendar-alt', 'route' => 'panel/event-productions', 'group' => 'VNV Events']
-            : ['key' => 'break_club', 'label' => 'Mommy & Daddy Break Club', 'icon' => 'sun', 'route' => 'panel/break-club', 'group' => 'My Events'];
+            : ['key' => 'break_club', 'label' => 'Previous event registrations', 'icon' => 'sun', 'route' => 'panel/break-club', 'group' => 'My Events'];
+    }
+    if (BreakClubPanel::inClubTenant($user)) {
+        try {
+            if ($level === 1 || ($level === 5 && (new WaterfrontClub())->member($user))) {
+                $common[] = ['key' => 'waterfront_club', 'label' => WaterfrontClub::NAME, 'icon' => 'users', 'route' => $level === 1 ? WaterfrontClub::ADMIN : WaterfrontClub::MEMBER, 'group' => 'My Events'];
+            }
+        } catch (\Throwable $error) {
+            error_log('Waterfront navigation unavailable: ' . get_class($error));
+        }
     }
 
     if ($level === 1) {
@@ -145,7 +155,7 @@ $router->get(function () {
         'success' => true,
         'data' => [
             'level' => $level,
-            'navigation_version' => 4,
+            'navigation_version' => 5,
             'items' => mobileNavigationForUser($user),
         ],
     ]);

@@ -693,7 +693,7 @@
                 <div class="vnvx-nav-group">
                     <a class="vnvx-nav-group__trigger" href="{{ path('/event-production') }}" aria-haspopup="true">Productions <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></a>
                     <div class="vnvx-nav-group__menu">
-                        {% for page, label in production_menu %}<a href="{{ path(page) }}">{{ label }}</a>{% endfor %}
+                        {% for page, label in production_menu %}<a href="{{ path(page) }}">{{ label }}</a>{% endfor %}<a href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">The Waterfront Mom Club</a>
                     </div>
                 </div>
                 <a href="https://www.instagram.com/vnv_events/" target="_blank" rel="noopener">Portfolio</a>
@@ -758,7 +758,7 @@
                 <details class="vnvx-mobile-production">
                     <summary>Productions</summary>
                     <div class="vnvx-mobile-production__links">
-                        {% for page, label in production_menu %}<a href="{{ path(page) }}">{{ label }}</a>{% endfor %}
+                        {% for page, label in production_menu %}<a href="{{ path(page) }}">{{ label }}</a>{% endfor %}<a href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">The Waterfront Mom Club</a>
                     </div>
                 </details>
                 <a href="https://www.instagram.com/vnv_events/" target="_blank" rel="noopener">Portfolio</a>

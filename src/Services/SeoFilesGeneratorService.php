@@ -301,6 +301,7 @@ class SeoFilesGeneratorService
             '- Brand Experiences & Activation: ' . $this->absoluteUrl('/sponsor-activation-production/'),
             '- VNV-Q Event Software: ' . $this->absoluteUrl('/vnv-support/'),
             '- Original Experiences: ' . $this->absoluteUrl('/vnv-events-productions/'),
+            '- The Waterfront Mom Club: https://waterfront.vnvevents.com/',
             '- Locations: ' . $this->absoluteUrl('/locations/'),
             '- Blog: ' . $this->absoluteUrl('/blog/'),
             '- FAQ: ' . $this->absoluteUrl('/faq/'),
@@ -515,6 +516,8 @@ class SeoFilesGeneratorService
             if (in_array($path, [
                 '/vnv-events-productions/vanguard-business-gala/',
                 '/vnv-events-productions/flavor-fusion-fest/',
+                '/vnv-events-productions/mommy-and-daddy-break/',
+                '/vnv-events-productions/the-waterfront-mom-club/',
             ], true)) {
                 continue;
             }

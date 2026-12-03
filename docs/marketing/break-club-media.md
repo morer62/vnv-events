@@ -1,3 +1,5 @@
+> Superseded December 2, 2026. Public branding and new applications now use The Waterfront Mom Club: https://waterfront.vnvevents.com. Preserve this document as historical production evidence; do not reuse it for new campaigns.
+
 # Mommy & Daddy Break Club media
 
 The Miami Morning landing film follows a sunny poolside brunch for parents before the school rush. The six moving shots show the terrace, brunch drinks, a morning DJ, a cabana massage, conversations and a photo moment. These are illustrative campaign scenes for a fictional club.

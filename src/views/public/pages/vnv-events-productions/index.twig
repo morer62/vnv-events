@@ -1,6 +1,6 @@
 {% extends "templates/base.twig" %}
-{% block title %}VNV Original Experiences | Retro Glam & {{ env.WATERFRONT_LAUNCH|default('0') == '1' ? 'The Waterfront Mom Club' : 'Mommy and Daddy Break' }}{% endblock %}
-{% block meta_description %}Explore Retro Glam and {{ env.WATERFRONT_LAUNCH|default('0') == '1' ? 'The Waterfront Mom Club' : 'Mommy and Daddy Break' }}, original South Florida social experiences currently in development by VNV Events.{% endblock %}
+{% block title %}VNV Original Experiences | Retro Glam & The Waterfront Mom Club{% endblock %}
+{% block meta_description %}Explore Retro Glam and The Waterfront Mom Club, original South Florida social experiences currently in development by VNV Events.{% endblock %}
 {% block canonical %}https://vnvevents.com/vnv-events-productions/{% endblock %}
 {% set show_whatsapp = true %}
 
@@ -26,15 +26,16 @@
     title: 'Original experiences',
     emphasis: 'by VNV Events.',
     description: 'Good company by the water or a night worth dressing up for. Explore the experiences we produce in South Florida.',
-    details: [env.WATERFRONT_LAUNCH|default('0') == '1' ? 'The Waterfront Mom Club · A private social club for mothers' : 'Mommy & Daddy Break Club · Morning socials for parents', 'Retro Glam · Throwback music, dancing and photo moments', 'Priority lists and venue or sponsor partnerships'],
+    details: ['The Waterfront Mom Club - A private social club for mothers', 'Retro Glam - Throwback music, dancing and photo moments', 'Membership applications and venue or brand partnerships'],
     cta: 'Explore the experiences',
     href: '#original-experiences',
-    preview_label: 'Illustrative scenes from the Break Club morning and Retro Glam night concepts'
+    preview_label: 'Concept scenes for The Waterfront Mom Club and Retro Glam Sessions',
+    preview_media: 'assets/video/waterfront-launch/original-experiences-preview'
   }
 } only %}
   <section class="vnvp-section" id="original-experiences"><div class="vnvp-container originals-grid">
     <article class="original-card"><div class="original-card__image"><img src="{{ asset_for('assets/video/production-films/v8/retro-glam.webp', {v:'production-commercial-1'}) }}" alt="Retro Glam original experience concept by VNV Events" width="900" height="562"></div><div class="original-card__body"><span class="original-label">Decade-themed DJ nights</span><h2>Retro Glam Sessions</h2><p>Choose a decade-themed edition, from 1970s disco to Y2K hip-hop. VNV produces each night around its music, lighting and guests.</p><ul><li>Interest options: attendee, private host, sponsor or venue partner</li><li>Concept and date are still in development</li><li>No ticket sale is open on this page</li></ul><a class="vnvp-button" href="{{ path('vnv-events-productions/retro-glam') }}">Explore Retro Glam</a></div></article>
-    {% if env.WATERFRONT_LAUNCH|default('0') == '1' %}<article class="original-card"><div class="original-card__image"><img src="{{ asset_for('waterfront/media/mimosa-cruise.webp') }}" alt="Friends at an imagined Waterfront Mom Club yacht brunch" width="900" height="562"></div><div class="original-card__body"><span class="original-label">A private social club for mothers</span><h2>The Waterfront Mom Club</h2><p>A private social club for mothers in Broward and the Palm Beaches. Explore yacht brunches, mother-child afternoons and evenings for two.</p><a class="vnvp-button" href="{{ env.WATERFRONT_PUBLIC_URL|default(path('vnv-events-productions/the-waterfront-mom-club')) }}">Explore the club</a></div></article>{% else %}    <article class="original-card"><div class="original-card__image"><img src="{{ asset_for('assets/break-club/hero-miami-morning.webp') }}" alt="Mommy and Daddy Break original morning social concept by VNV Events" width="900" height="562"></div><div class="original-card__body"><span class="original-label">Parent morning social</span><h2>Mommy &amp; Daddy Break Club</h2><p>Brunch-style hospitality, a morning DJ, relaxed introductions and time to recharge at rotating South Florida venues.</p><ul><li>Free priority list for one or two adults</li><li>This concept does not provide or promise childcare</li><li>No ticket sale is open on this page</li></ul><a class="vnvp-button" href="{{ path('vnv-events-productions/mommy-and-daddy-break') }}">Explore the club &amp; join the list</a></div></article>{% endif %}
+<article class="original-card"><div class="original-card__image"><img src="{{ asset_for('waterfront/media/club-film.webp') }}" alt="Friends at an imagined Waterfront Mom Club yacht brunch" width="900" height="562"></div><div class="original-card__body"><span class="original-label">A private social club for mothers</span><h2>The Waterfront Mom Club</h2><p>A private social club for mothers in Broward and the Palm Beaches. Explore yacht brunches, mother-child afternoons and evenings for two.</p><ul><li>Founding membership starts free after application and approval</li><li>Official events are hosted by the club team</li><li>Dates, venues and admission will be confirmed before reservations open</li></ul><a class="vnvp-button" href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">Explore the club</a></div></article>
   </div>
   <div class="vnvp-container vp-original-partners">
     <h2>Bring your brand into an experience</h2>
@@ -50,9 +51,10 @@
   film: {
     slug: 'original-experiences',
     route: 'vnv-events-productions',
+    media: 'assets/video/waterfront-launch/original-experiences',
     title: 'Meet the VNV originals',
     credit: 'Illustrative footage of the two event concepts. AI-generated narration.',
-    description: 'Compare a Break Club morning built around coffee, brunch and conversation with a Retro Glam night shaped by the DJ set, lighting and photo moments of a single decade.',
+    description: 'Discover The Waterfront Mom Club, a private circle for mothers in Broward and the Palm Beaches, and Retro Glam Sessions, our decade-themed DJ nights. Explore the concept that fits you and how to express interest.',
     cta: 'Explore the experiences',
     href: '#original-experiences'
   }
@@ -66,7 +68,7 @@
         <p>{{ private_request ? 'Tell us about your guests, venue or preferred date. A VNV producer will follow up about availability and a proposal for your event.' : 'Leave your email for an invitation when VNV announces this edition. Dates, venue and ticket details will follow.' }}</p>
         <a href="{{ path('vnv-events-productions/retro-glam') }}#retro-editions">Explore the other editions</a>
       {% else %}
-        <span class="vnvp-eyebrow">Priority list</span><h2>Join the Retro Glam priority list.</h2><p>Receive updates about the upcoming Retro Glam experience. {% if env.WATERFRONT_LAUNCH|default('0') == '1' %}For a private circle of mothers, <a href="{{ env.WATERFRONT_PUBLIC_URL|default(path('vnv-events-productions/the-waterfront-mom-club')) }}#interest">explore The Waterfront Mom Club</a>.{% else %}For morning socials, <a href="{{ path('vnv-events-productions/mommy-and-daddy-break') }}#waitlist">join the Break Club list</a>.{% endif %}</p>
+        <span class="vnvp-eyebrow">Priority list</span><h2>Join the Retro Glam priority list.</h2><p>Receive updates about the upcoming Retro Glam experience. For a private circle of mothers, <a href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}#interest">explore The Waterfront Mom Club</a>.</p>
       {% endif %}
     </div>
     <form class="vnvp-form" action="{{ path(private_request ? 'api/public/quick-request' : 'api/public/partnership-request') }}" method="post">

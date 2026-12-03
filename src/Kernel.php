@@ -480,8 +480,8 @@ class Kernel
 
                     $this->includeAdminViewAndExit($this->getPrivateView($urlViews, $user));
                 } else {
-                    if ($urlViews === ['panel', 'break-club']) {
-                        $_SESSION['post_auth_redirect'] = 'panel/break-club';
+                    if (in_array($urlViews, [['panel', 'break-club'], ['panel', 'waterfront']], true)) {
+                        $_SESSION['post_auth_redirect'] = implode('/', $urlViews);
                         LocationUtils::redirectInternal('login');
                     }
                     $this->renderPanelLoginFallbackAndExit();

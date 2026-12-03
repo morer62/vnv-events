@@ -1,2 +1,4 @@
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /*?verify=
+Sitemap: https://waterfront.vnvevents.com/sitemap.xml

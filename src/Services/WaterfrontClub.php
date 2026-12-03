@@ -15,7 +15,7 @@ final class WaterfrontClub
     public const MEMBER = "panel/waterfront";
     public static function launched(): bool
     {
-        return ($_ENV["WATERFRONT_LAUNCH"] ?? "") === "1";
+        return true; // Public replacement approved by Jonathan on December 2, 2026.
     }
     private Connection $db;
     private int $owner;
@@ -40,7 +40,7 @@ final class WaterfrontClub
         $base = trim((string) ($_ENV["WATERFRONT_PUBLIC_URL"] ?? ""));
         return $base !== ""
             ? rtrim($base, "/")
-            : SiteContext::publicBaseUrl() . "/" . self::PATH;
+            : "https://waterfront.vnvevents.com";
     }
 
     private function query(string $sql, array $params): void

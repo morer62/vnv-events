@@ -418,6 +418,7 @@ class PublicSeoService
             ['label' => 'Brand Experiences & Activation', 'url' => self::SITE_URL . '/sponsor-activation-production/'],
             ['label' => 'VNV-Q Event Software', 'url' => self::SITE_URL . '/vnv-support/'],
             ['label' => 'Original Experiences', 'url' => self::SITE_URL . '/vnv-events-productions/'],
+            ['label' => 'The Waterfront Mom Club', 'url' => 'https://waterfront.vnvevents.com/'],
             ['label' => 'Locations', 'url' => self::SITE_URL . '/locations/'],
         ];
     }

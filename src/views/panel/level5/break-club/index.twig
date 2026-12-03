@@ -3,11 +3,11 @@
 {% block body %}
 <section class="container py-4 club-member" aria-labelledby="club-name">
   <style>
-    .club-member{max-width:1020px;color:#24352c}.club-member .club-header{padding:clamp(1.5rem,4vw,3rem);border-radius:1rem;color:#fff;background-color:#203d34;background-image:linear-gradient(90deg,rgba(20,48,39,.96),rgba(23,54,45,.63)),url("{{ asset_for('assets/break-club/hero-poster.webp') }}");background-position:center;background-size:cover}.club-header h1{color:#fff;max-width:19ch}.club-member h2,.club-member h3{color:#203d34}.club-member .event-meta{color:#42534c}.club-member .event-row+.event-row{border-top:1px solid #d7ded9;margin-top:1.2rem;padding-top:1.2rem}.club-member .btn{min-height:44px}.club-member form{margin-bottom:0}.club-member .ticket-status{color:#234635;font-weight:650}
+    .club-member{max-width:1020px;color:#24352c}.club-member .club-header{padding:clamp(1.5rem,4vw,3rem);border-radius:1rem;color:#fff;background-color:#203d34;background-image:linear-gradient(90deg,#142f3a,#284753);background-position:center;background-size:cover}.club-header h1{color:#fff;max-width:19ch}.club-member h2,.club-member h3{color:#203d34}.club-member .event-meta{color:#42534c}.club-member .event-row+.event-row{border-top:1px solid #d7ded9;margin-top:1.2rem;padding-top:1.2rem}.club-member .btn{min-height:44px}.club-member form{margin-bottom:0}.club-member .ticket-status{color:#234635;font-weight:650}
   </style>
   <a href="{{ path('panel/home') }}">← Client Home</a>
   <header class="club-header mt-2 mb-4">
-    <h1 id="club-name"><img width="310" height="67" style="max-width:100%;height:auto" src="{{ asset_for('assets/break-club/club-logo.svg') }}" alt="Mommy &amp; Daddy Break Club"></h1>
+    <h1 id="club-name">Previous event registrations</h1>
     <p class="mb-0">Your priority invitations and tickets for mornings together in South Florida.</p>
   </header>
   {% if notice %}<div class="alert alert-{{ notice.type }}" role="status">{{ notice.text }}</div>{% endif %}
@@ -18,7 +18,7 @@
       <form method="post"><input type="hidden" name="action" value="claim"><input type="hidden" name="csrf_token" value="{{ token }}">
         <button class="btn btn-primary" type="submit">Email me a verification link</button>
       </form>
-      <p class="mt-3 mb-0">New to the club? <a href="{{ path('vnv-events-productions/mommy-and-daddy-break') }}">Join the free priority list</a>.</p>
+      <p class="mt-3 mb-0">Looking for The Waterfront Mom Club? <a href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">Explore the club and apply</a>.</p>
     </div></div>
   {% else %}
     <div class="row g-3">

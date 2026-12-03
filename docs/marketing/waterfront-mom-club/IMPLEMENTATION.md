@@ -28,7 +28,7 @@ Photo uploads are limited to 5 MB, validated as JPEG/PNG/WebP, capped at 16 mega
 
 ## Preview and launch
 
-Keep `WATERFRONT_LAUNCH` unset/0 until Jonathan approves the creative preview. Club and guest-application pages are noindex during review. Existing Mommy & Daddy Break branding and historical access stay in place until launch. After approval set `WATERFRONT_LAUNCH=1` to enable the legacy 301 and conditional experience/sponsor labels. Finish the joint Original Experiences film update before that switch. Update sitemap, indexing and social metadata deliberately at launch.
+Jonathan approved the new concept and explicitly requested full public replacement on December 2, 2026. The old public URL permanently redirects to the independent club; the old join endpoint redirects to the new application without creating a legacy membership. Public templates no longer depend on WATERFRONT_LAUNCH. Main-site home, desktop/mobile navigation, Original Experiences, sponsor inquiry and club panels use the new presentation. Historical admissions remain accessible as Previous event registrations. The independent landing is indexable, while verification links remain noindex and the duplicate main-site club URL redirects. It has its own robots.txt and single-URL sitemap. The separate podcast guest application stays noindex.
 
 Deployment uses Git only, through cPanel Terminal, never FTP. Start with `git pull --ff-only` and preserve any local changes. This work was isolated on `feature/waterfront-mom-club` because the original checkout contains unrelated work. Apply `php bin/apply-waterfront-migration.php --apply` after the existing Break Club schema is available. Set `WATERFRONT_PUBLIC_URL=https://waterfront.vnvevents.com` only after a trusted SSL certificate is ready. cPanel-generated `public/waterfront/.htaccess`, `php.ini` and `.user.ini` must be preserved when deploying the new front door. Do not print environment credentials or private applicant data.
 
@@ -66,3 +66,9 @@ GD is available on production. The primary existing SMTP port 587 fails strict T
 Marketing and Coding shared-knowledge TXT files were updated in place, preserving prior history. No social posts were published or scheduled. Removing the platform watermark still requires the pending action-time authorization; keep these deliverables labeled REVIEW. The public preview is noindex, not access-controlled. Private application/profile data remains behind authenticated panels.
 
 - Multipart photo validation, private re-encoding and safe derivative replacement passed. All eight review MP4s decode without errors: main 60s, six club reels 15s each, guest invitation 30s.
+
+## Approved public replacement ? December 2, 2026
+
+The joint Original Experiences film was rebuilt as a 42.7-second narrated video with a new script naming The Waterfront Mom Club and Retro Glam Sessions. It uses moving footage, music, corrected English VTT, a moving final shot and fade-out after the complete final sentence. The 12-second silent hero includes both concepts. New assets live under public/assets/video/waterfront-launch; no old branded film is linked by the new presentation. Platform marks are retained because removal terms remain unapproved. Website replacement is authorized; social publication is not.
+
+A read-only CLI inventory (bin/audit-waterfront-public-presence.php) checks VNV-owned store and CMS marketing content, including shared site visibility, without searching customer/application/payment records. Technical legacy slugs, provider identifiers and the archive CRM filter are retained for compatibility and historical accuracy. Do not bulk-rename stored transactions or grant new membership from historical registrations.

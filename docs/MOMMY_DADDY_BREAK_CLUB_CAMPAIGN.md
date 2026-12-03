@@ -1,3 +1,5 @@
+> Superseded December 2, 2026. Public branding and new applications now use The Waterfront Mom Club: https://waterfront.vnvevents.com. Preserve this document as historical production evidence; do not reuse it for new campaigns.
+
 # Mommy & Daddy Break Club · invitation campaign
 
 VNV Events Originals | South Florida | November 26, 2026 – January 24, 2027, Eastern time

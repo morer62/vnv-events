@@ -20,7 +20,7 @@ Keep each shot while it explains a new step. The sound mix should keep music aud
 | Brand Experiences & Activation | Three ways to reach guests in person. Activate at an existing event, partner with an eligible experience, or produce a brand-owned event. Explain the audience objective, the guest interaction and the follow-up. Confirm availability with the organizer. | Create Your Brand Experience |
 | VNV-Q | How registration, schedule changes, tasks and check-in move between authorized roles in the event workspace. | Explore Our Production Services |
 | Original Experiences | What each VNV-owned concept offers guests and where a brand can ask about sponsoring or activating. | Explore the editions or inquire about a partnership |
-| Mommy & Daddy Break Club | What a date-specific morning can include and how parents receive priority invitations. | Join the priority list |
+| The Waterfront Mom Club | A private circle for mothers in Broward and the Palm Beaches, proposed experiences, and free founding membership after application and approval. | Explore the club and apply |
 | Retro Glam Sessions | How a single decade shapes the DJ set, stage and photo opportunities at each edition. | Join the priority list or inquire about a private or brand edition |
 
 ## VNV-Q and the annual production figure

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Waterfront Mom Club | A Private Social Club for Moms in South Florida</title>
 <meta name="description" content="Explore a private social club for mothers in Broward and the Palm Beaches. Discover yacht brunches, family afternoons and black-tie evenings by VNV Events.">
-<meta name="robots" content="noindex,nofollow">
+<meta name="robots" content="{{ private_link ? 'noindex,nofollow' : 'index,follow' }}">
 <link rel="canonical" href="{{ club_url }}">
 <meta property="og:title" content="The Waterfront Mom Club — We saved you a seat.">
 <meta property="og:url" content="{{ club_url }}">
@@ -66,7 +66,7 @@
 <source src="{{ media_url ~ '/club-film.mp4' }}" type="video/mp4">
 <track kind="captions" srclang="en" label="English" src="{{ media_url ~ '/club-film.vtt' }}" default>
 </video>
-<p>A look inside the club we’re creating. AI-generated concept footage and narration. Review edition; experiences and venues are not confirmed.</p>
+<p>A look inside the club we’re creating. AI-generated concept footage and narration; experiences and venues are not confirmed.</p>
 <details>
 <summary>Read the film transcript</summary>
 <p>Some mornings begin with a friend waving you aboard. There’s a seat beside her, fresh coffee on the table, and Miami drifting past. Some afternoons belong to the two of you. She picks your polish. You let her tell the whole story. He might prefer a little flour on his sleeves. Especially when you get the first taste of what you made together. And sometimes, it’s just you. A stretch by the water and coffee with someone you’re getting to know. Bring the person you love to supper. Take your time over dessert. Then, on gala night, hear the band play one more song. Stay for it. The Waterfront Mom Club. A private social club for mothers. Tell us you’d like to join.</p>
@@ -202,7 +202,7 @@
 </a>
 <p>Produced by VNV Events.</p>
 <a href="{{ vnv_url }}/community-privacy">Privacy</a>
-<span>Concept preview · Experiences subject to confirmation</span>
+<span>Experiences in development · Experiences subject to confirmation</span>
 </footer>
 {% for slug, experience in experiences %}<dialog id="detail-{{ slug }}" aria-labelledby="title-{{ slug }}" data-slug="{{ slug }}">
 <button type="button" class="dialog-close" aria-label="Close experience">Close ×</button>

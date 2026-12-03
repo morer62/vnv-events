@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-    <title>Mommy &amp; Daddy Break Club | VNV Events</title>
+    <title>VNV Events ? Previous event registrations | VNV Events</title>
     <style>
         *{box-sizing:border-box}body{margin:0;background:#faf5eb;color:#243d32;font:1.05rem/1.6 system-ui,sans-serif}
         main{margin:12vh auto;max-width:38rem;padding:1.8rem}.brand{font:italic 1.2rem Georgia,serif}
@@ -13,7 +13,7 @@
     </style>
 </head>
 <body><main>
-<a class="brand" href="{{ path('vnv-events-productions/mommy-and-daddy-break/') }}">Mommy &amp; Daddy Break Club</a>
+<a class="brand" href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">VNV Events ? Previous event registrations</a>
 {% if purpose == 'VERIFY' %}
 <h1>Confirm your invitation list request.</h1><p>Joining is free. We’ll send priority invitations to upcoming mornings. Admission is purchased separately for each event.</p>
 {% elseif purpose == 'CLAIM' %}
@@ -28,7 +28,7 @@
 <h1>You’re off the invitation list.</h1><p>You can still use any tickets you already purchased.</p>
 {% elseif purpose == 'LINKED' or purpose == 'CONFIRMED' %}
 <h1>{{ purpose == 'LINKED' ? 'Your membership is connected.' : 'You’re on the invitation list.' }}</h1>
-<p>Watch your inbox for priority access. To view your club in VNV, sign in with the same email, then open Break Club.</p>
+<p>Watch your inbox for priority access. To view your club in VNV, sign in with the same email, then open Previous event registrations.</p>
 <a class="action" href="{{ path('panel/break-club') }}">Open my club</a> <a href="{{ path('signup') }}">Create a client account</a>
 {% elseif purpose == 'SIGN_IN' %}
 <h1>Sign in to your VNV account.</h1><p>Use your password or your connected sign-in provider to access private club information.</p>

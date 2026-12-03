@@ -29,8 +29,8 @@
   </style>
   <a href="{{ path('panel/event-productions') }}">← Event Productions</a>
   <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mt-2 mb-3">
-    <h1 class="mb-0">Mommy &amp; Daddy Break Club</h1>
-    <a class="btn btn-outline-primary" href="{{ path('vnv-events-productions/mommy-and-daddy-break') }}">View public page</a>
+    <h1 class="mb-0">Previous event registrations</h1>
+    <a class="btn btn-outline-primary" href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">Explore The Waterfront Mom Club</a>
   </div>
   {% if notice %}<div class="alert alert-{{ notice.type }}" role="status">{{ notice.text }}</div>{% endif %}
   <section class="card mb-3" aria-labelledby="events-title"><div class="card-body">

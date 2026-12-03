@@ -82,7 +82,7 @@ $extractSeo->setAccessible(true);
 
 $productionPages = [
     'flavor-fusion-fest' => 'Flavor Fusion Fest | VNV Events Productions',
-    'mommy-and-daddy-break' => 'Mommy & Daddy Break Club | South Florida Morning Socials',
+    'mommy-and-daddy-break' => 'The Waterfront Mom Club | A Private Social Club for Mothers',
     'retro-glam' => 'Retro Glam Sessions | VNV Events Productions',
     'vanguard-business-gala' => 'Vanguard Business Gala | VNV Events Productions',
 ];
@@ -90,7 +90,7 @@ foreach ($productionPages as $slug => $expectedTitle) {
     $template = $root . '/src/views/public/pages/vnv-events-productions/' . $slug . '/index.twig';
     $productionSeo = $extractSeo->invoke(null, $template);
     $assert(($productionSeo['title'] ?? '') === $expectedTitle, 'Production page inherited the homepage title: ' . $slug);
-    $assert(($productionSeo['canonical'] ?? '') === 'https://vnvevents.com/vnv-events-productions/' . $slug . '/', 'Production page canonical is missing or incorrect: ' . $slug);
+    $assert(($productionSeo['canonical'] ?? '') === ($slug === 'mommy-and-daddy-break' ? 'https://waterfront.vnvevents.com/' : 'https://vnvevents.com/vnv-events-productions/' . $slug . '/'), 'Production page canonical is missing or incorrect: ' . $slug);
 }
 
 $budgetTemplate = file_get_contents($root . '/src/views/public/pages/event-budget-calculator/index.twig');
