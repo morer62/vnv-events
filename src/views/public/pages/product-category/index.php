@@ -3,6 +3,7 @@
 use App\Repositories\StoreCategoriesRepository;
 use App\Repositories\StoreProductsRepository;
 use App\Services\VnvStoreProduction;
+use App\Services\VnvCommercialCatalog;
 use App\Services\VnvProductionCatalog;
 use App\Utils\AvomealContext;
 use App\Utils\SiteContext;
@@ -38,6 +39,33 @@ function category_not_found_debug(string $reason, ?string $slug = null, ?int $ow
 
 if (!$slug) {
     category_not_found_debug('missing_slug', $slug);
+}
+
+if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY) {
+    $commercial = VnvCommercialCatalog::subdivision($slug);
+    if ($commercial !== null && !str_starts_with($commercial['url'], 'product-category/')) {
+        header('Location: /' . $commercial['url'], true, 301);
+        exit;
+    }
+    if ($commercial !== null) {
+        $products = VnvCommercialCatalog::productCards();
+        $items = [];
+        foreach ($commercial['products'] as $productSlug) {
+            if (isset($products[$productSlug])) {
+                $items[] = $products[$productSlug];
+            }
+        }
+        echo TemplateResponse::render(__DIR__ . '/commercial.twig', [
+            'category' => $commercial,
+            'items' => $items,
+            'seo' => [
+                'title' => $commercial['name'] . ' | VNV Events',
+                'description' => 'Explore ' . $commercial['name'] . ' for South Florida events. Review service options and check availability with VNV Events.',
+                'canonical' => 'https://vnvevents.com/' . $commercial['url'],
+            ],
+        ]);
+        return;
+    }
 }
 
 $gourmetCategoryAnchors = ['party-trays' => 'appetizer-boxes', 'family-meals' => 'appetizer-boxes', 'party-boxes' => 'appetizer-boxes', 'desserts-add-ons' => 'desserts', 'seasonal-holiday-packages' => 'appetizer-boxes'];

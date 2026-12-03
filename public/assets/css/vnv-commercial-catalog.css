@@ -133,3 +133,24 @@
 .vnv-offer__concepts p { margin: 0 0 1.25rem; max-width: 52ch; }
 .vnv-offer__concept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
 .vnv-offer__concept-grid figcaption { padding: .75rem 1rem; color: #fff; font-weight: 750; }
+
+.vnv-catalog-shell { width:min(1240px,calc(100% - 2rem));margin:auto;padding:clamp(2rem,5vw,5rem) 0; }
+.vnv-catalog-header { max-width:56rem;margin-bottom:2.3rem; }
+.vnv-catalog-header h1 { margin:0 0 .5rem;font-size:clamp(2.5rem,6vw,5.3rem);line-height:1;letter-spacing:-.05em; }
+.vnv-catalog-section { border-top:1px solid #cbdbd9;padding-block:clamp(1.6rem,4vw,3rem);scroll-margin-top:8rem; }
+.vnv-catalog-section h2 { font-size:clamp(1.65rem,3vw,2.8rem); }
+.vnv-catalog-links { display:flex;flex-wrap:wrap;gap:.6rem;margin:.85rem 0 1.2rem; }
+.vnv-catalog-links a { display:inline-flex;align-items:center;gap:.3rem;padding:.65rem .85rem;border:1px solid #b9d3ce;border-radius:.5rem;color:#125e55;background:#fff;text-decoration:none;font-weight:750; }
+.vnv-catalog-links a:hover { background:#e4f1ee; }
+.vnv-catalog-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));gap:1rem; }
+.vnv-catalog-card { min-width:0;border:1px solid #c9dcda;border-radius:.9rem;overflow:hidden;background:white;display:flex;flex-direction:column; }
+.vnv-catalog-card img { display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover; }
+.vnv-catalog-card > div { padding:1rem 1.15rem;display:grid;gap:.4rem; }
+.vnv-catalog-card h3 { margin:0;font-size:1.32rem;line-height:1.16; }
+.vnv-catalog-card a { color:#135d54;font-weight:780; }
+.vnv-catalog-card p { margin:0;color:#3c5150;line-height:1.45; }
+.vnv-catalog-card strong { color:#172e2c; }
+
+.vnv-request-subdivision { margin:.3rem 0;padding:.35rem .5rem;border-bottom:1px solid rgba(255,255,255,.18); }
+.vnv-request-subdivision summary { cursor:pointer;padding:.25rem 0; }
+.vnv-request-subdivision .vnv-request-pill-list { padding:.6rem 0; }

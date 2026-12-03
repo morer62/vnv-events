@@ -87,6 +87,29 @@
                 <div class="vnv-request-panel">
                     <h3>2) What services do you need?</h3>
 
+
+{% if vnv_commercial_divisions is not empty %}
+    {% set applications_open = constant('App\\Services\\CauseOnCueIntake::APPLICATIONS_OPEN') %}
+    {% for division in vnv_commercial_divisions %}
+        <div class="vnv-request-service-group">
+            <h4>{{ division.name }}</h4>
+            {% for key, subdivision in division.subdivisions %}
+                                    <details class="vnv-request-subdivision" data-vnv-subdivision>
+                        <summary>{{ subdivision.name }}</summary>
+                        <div class="vnv-request-pill-list">
+                        {% if key == 'nonprofit-fundraising-events' and not applications_open %}
+                            <a href="{{ path('nonprofit-partnerships/') }}">Explore nonprofit partnerships</a>
+                        {% else %}
+                            {% for option in subdivision.request %}
+                                <button type="button" class="vnv-request-pill" data-service-key="{{ option[0] }}" data-service="{{ option[1] }}" data-organization="{{ key in ['corporate-experiences', 'corporate-boxed-meals', 'full-event-production', 'brand-activations', 'nonprofit-fundraising-events'] ? 'true' : 'false' }}" aria-pressed="false">{{ option[2]|default(option[1]) }}</button>
+                            {% endfor %}
+                        {% endif %}
+                        </div>
+                    </details>
+            {% endfor %}
+        </div>
+    {% endfor %}
+{% else %}
                     <div class="vnv-request-service-group">
                         <h4>Corporate &amp; Professional Event Services</h4>
                         <div class="vnv-request-pill-list">
@@ -176,6 +199,7 @@
                         </div>
                     </div>
 
+{% endif %}
                     <div class="vnv-request-selected" id="vnvSelectedServicesPreview">
                         No services selected yet.
                     </div>
@@ -237,6 +261,7 @@
                         <div id="vnvGeneralGuestField">
                             <label class="vnv-request-label" for="vnv_guest_count">Guest count</label>
                             <input id="vnv_guest_count" name="guest_count" type="number" min="1" class="vnv-request-input" placeholder="e.g., 120">
+                            <p id="vnvSmallGroup" hidden>Serving fewer than 25 guests? <a href="{{ path('gourmet-to-go') }}">Explore prepared menus</a> or ask about a customized menu.</p>
                         </div>
 
                         <div hidden data-vnv-production-count>
@@ -1000,6 +1025,15 @@ body.vnv-request-lock{
     const productionCounts = modal.querySelectorAll('[data-vnv-production-count]');
     const generalGuestField = document.getElementById('vnvGeneralGuestField');
     let suggestedService = null;
+    const smallGroup = modal.querySelector('#vnvSmallGroup');
+    const guestCountInput = modal.querySelector('#vnv_guest_count');
+    function updateSmallGroup() {
+        if (!smallGroup || !guestCountInput) return;
+        const minimumApplies = ['Pasta Station', 'Taco Station', 'Pizza Station', 'Paella Station', 'Crepes Station', 'Shawarma Station', 'Salad Station', 'Desserts', 'Brunch Stations'].some(service => selectedServices.has(service));
+        const count = Number(guestCountInput.value);
+        smallGroup.hidden = !minimumApplies || count < 1 || count >= 25;
+    }
+    guestCountInput?.addEventListener('input', updateSmallGroup);
 
     function suggestService(key) {
         const button = professionalButtons.find(item => item.dataset.serviceKey === key);
@@ -1007,6 +1041,8 @@ body.vnv-request-lock{
         if (suggestedService) selectedServices.delete(suggestedService);
         suggestedService = selectedServices.has(button.dataset.service) ? null : button.dataset.service;
         selectedServices.add(button.dataset.service);
+        const group = button.closest('[data-vnv-subdivision]');
+        if (group) group.open = true;
         updateSelectedServices();
         return true;
     }
@@ -1091,7 +1127,7 @@ body.vnv-request-lock{
             button.setAttribute('aria-pressed', String(active));
         });
         const hasOrganization = professionalButtons.some(button =>
-            !['event-planner', 'wedding-planner', 'day-coordinator'].includes(button.dataset.serviceKey) && selectedServices.has(button.dataset.service));
+            (button.dataset.organization === 'true' || (!button.dataset.organization && !['event-planner', 'wedding-planner', 'day-coordinator'].includes(button.dataset.serviceKey))) && selectedServices.has(button.dataset.service));
         organizationFields.hidden = !hasOrganization;
         organizationFields.disabled = !hasOrganization;
         const hasProduction = productionServices.some(service => selectedServices.has(service));
@@ -1101,9 +1137,10 @@ body.vnv-request-lock{
             group.hidden = !hasProduction;
             group.querySelector('input').disabled = !hasProduction;
         });
+        updateSmallGroup();
         const items = Array.from(selectedServices);
-        timeLabel.textContent = items.length === 1 && items[0] === 'Corporate Boxed Meals'
-            ? 'Required delivery time'
+        timeLabel.textContent = items.length === 1 && ['Corporate Boxed Meals', 'Gourmet To Go'].includes(items[0])
+            ? 'Requested pickup or delivery time'
             : 'Time';
         selectedServicesInput.value = JSON.stringify(items);
 
@@ -1406,6 +1443,14 @@ body.vnv-request-lock{
         btn.addEventListener('click', function (e) {
             e.preventDefault();
             suggestService(btn.dataset.vnvRequestService);
+            const details = modal.querySelector('#vnv_details');
+            const product = btn.dataset.vnvRequestProduct;
+            if (details && product) {
+                const options = btn.closest('[data-vnv-product-options]');
+                const values = options ? Array.from(options.querySelectorAll('select option:checked, input[type=checkbox]:checked')).filter(item => item.value).map(item => item.textContent.trim() || item.value) : [];
+                const line = 'Requested product: ' + product + (values.length ? ' (' + values.join(', ') + ')' : '');
+                details.value = [line, ...details.value.split('\n').filter(item => !item.startsWith('Requested product: '))].filter(Boolean).join('\n');
+            }
             openModal();
         });
     });

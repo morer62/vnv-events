@@ -54,6 +54,7 @@ class StoreOrdersRepository extends BaseRepository
         'audience_type',
         'meal_style',
         'pricing_mode',
+        'operational_order_type',
         'fulfillment_method',
         'pickup_warm',
         'delivery_timing',
@@ -168,10 +169,10 @@ class StoreOrdersRepository extends BaseRepository
         };
     }
 
-    public function __construct()
+    public function __construct(?Connection $db = null)
     {
         $this->table = "store_orders";
-        $this->db = new Connection();
+        $this->db = $db ?? new Connection();
         $this->ensureExtraColumns();
     }
 

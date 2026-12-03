@@ -818,7 +818,7 @@ h1, h2, h3, h4, h5, .luxury-font {
 .top-catering-intro { display:grid; grid-template-columns:1fr auto; gap:30px; align-items:end; margin-bottom:48px; }
 .top-catering-intro .section-heading { margin-bottom:0; }
 .top-catering-count { font-family:Georgia,"Times New Roman",serif; font-size:clamp(5rem,11vw,10rem); color:rgba(94,198,196,.13); line-height:.72; font-weight:900; }
-.gourmet-paths{background:#f4f7f8;color:#11181a;padding:72px 0}.gourmet-path-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.gourmet-path{min-height:330px;border-radius:30px;padding:38px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;position:relative;overflow:hidden;isolation:isolate;box-shadow:0 22px 60px rgba(0,0,0,.16)}.gourmet-path::before{content:"";position:absolute;inset:0;z-index:-2;background:center/cover no-repeat}.gourmet-path::after{content:"";position:absolute;inset:0;z-index:-1;background:rgba(0,0,0,.7)}.gourmet-path.full::before{background-image:url('{{ asset_for('assets/images/vnv-gourmet-hero-small-fast.webp') }}')}.gourmet-path.togo::before{background-image:url('https://res.cloudinary.com/djlzi8bdv/image/upload/v1787926830/ophyra-growth-hub/vnvevents/service-photos/pasta-station-1.webp')}.gourmet-path h2{font-size:clamp(2rem,4vw,3.4rem);margin:12px 0}.gourmet-path p{color:rgba(255,255,255,.9);max-width:580px}.gourmet-path-label{text-transform:uppercase;letter-spacing:.14em;color:#8ffff1;font-size:.75rem;font-weight:900}.gourmet-path-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.gourmet-paths{background:#f4f7f8;color:#11181a;padding:72px 0}.gourmet-path-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.gourmet-path{min-height:330px;border-radius:30px;padding:38px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;position:relative;overflow:hidden;isolation:isolate;box-shadow:0 22px 60px rgba(0,0,0,.16)}.gourmet-path::before{content:"";position:absolute;inset:0;z-index:-2;background:center/cover no-repeat}.gourmet-path::after{content:"";position:absolute;inset:0;z-index:-1;background:rgba(0,0,0,.7)}.gourmet-path.full::before{background-image:url('{{ asset_for('assets/images/vnv-gourmet-hero-small-fast.webp') }}')}.gourmet-path.togo::before{background-image:url('https://res.cloudinary.com/djlzi8bdv/image/upload/v1787926830/ophyra-growth-hub/vnvevents/service-photos/pasta-station-1.webp')}.gourmet-path h3 a{color:#fff}.gourmet-path h3{font-size:clamp(2rem,4vw,3.4rem);margin:12px 0}.gourmet-path p{color:rgba(255,255,255,.9);max-width:580px}.gourmet-path-label{text-transform:uppercase;letter-spacing:.14em;color:#8ffff1;font-size:.75rem;font-weight:900}.gourmet-path-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
 #menu-services{scroll-margin-top:110px}
 @media (max-width: 991px) { .top-catering-card,.top-catering-card:first-child { grid-column:span 6; }.top-catering-intro{grid-template-columns:1fr}.top-catering-count{display:none} }
 @media (max-width: 640px) { .top-catering-card,.top-catering-card:first-child { grid-column:1/-1; min-height:430px; }.top-catering-content{padding:24px}.top-catering-bottom{align-items:flex-start;flex-direction:column}.gourmet-path-grid{grid-template-columns:1fr}.gourmet-path{min-height:360px;padding:26px} }
@@ -841,7 +841,7 @@ h1, h2, h3, h4, h5, .luxury-font {
         <h1>Luxury Event Catering
         <span class="text-gold">Fast, Elegant &amp; Unbeatable Value</span></h1>
 
-        
+
 
         <p class="hero-copy">
             VNV Gourmet brings polished food stations, staffed service and event-ready catering solutions for South Florida celebrations that need to look expensive without feeling impossible to book.
@@ -866,10 +866,11 @@ h1, h2, h3, h4, h5, .luxury-font {
 
 <section class="gourmet-paths" aria-labelledby="gourmet-paths-title">
     <div class="container">
-        <div class="section-heading"><span class="vnv-badge">Choose your experience</span><h2 id="gourmet-paths-title">Two ways to enjoy <span class="text-vnv">VNV Gourmet</span></h2></div>
+        <div class="section-heading"><h2 id="gourmet-paths-title">Explore <span class="text-vnv">VNV Gourmet</span></h2></div>
         <div class="gourmet-path-grid">
-            <article class="gourmet-path full"><span class="gourmet-path-label">Food Stations &amp; Full Service</span><h2>We bring the experience.</h2><p>Staffed stations, service teams and event-ready catering built and presented by VNV.</p><div class="gourmet-path-actions"><a href="#menu-services" class="vnv-btn btn-gold-vnv">Explore Food Stations</a></div></article>
-            <article class="gourmet-path togo"><span class="gourmet-path-label">VNV Gourmet To Go</span><h2>Your favorite dishes, delivered.</h2><p>Choose portions and add-ons, then schedule delivery or pickup.</p><div class="gourmet-path-actions"><a href="{{ path('gourmet-to-go') }}" class="vnv-btn btn-gold-vnv">Order Gourmet To Go</a></div></article>
+            {% for name,url in vnv_commercial_divisions['gourmet-hospitality'].links|default([]) %}
+                <article class="gourmet-path {{ loop.index is odd ? 'full' : 'togo' }}"><h3><a href="{{ name == 'Catering' ? '#menu-services' : path(url) }}">{{ name }}</a></h3></article>
+            {% endfor %}
         </div>
     </div>
 </section>
@@ -891,12 +892,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 </div>
             </div>
 
-            <div class="col-12 col-lg-3">
-                <div class="metric-item">
-                    <div class="metric-val" aria-label="Five star Google reviews">5.0</div>
-                    <p class="metric-label">GOOGLE STARS REVIEWS</p>
-                </div>
-            </div>
+
 
             <div class="col-12 col-lg-3">
                 <div class="metric-logo-block">
@@ -910,7 +906,7 @@ h1, h2, h3, h4, h5, .luxury-font {
 </section>
 
 
- 
+
 
 <section class="section-vnv section-white" id="menu-services">
     <div class="container">
@@ -942,7 +938,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -967,7 +962,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -992,7 +986,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1017,7 +1010,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1042,7 +1034,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1067,7 +1058,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1092,7 +1082,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1117,7 +1106,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1142,7 +1130,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1167,7 +1154,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1192,7 +1178,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                             </ul>
                         </div>
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1207,7 +1192,7 @@ h1, h2, h3, h4, h5, .luxury-font {
             <div class="section-heading">
                 <span class="vnv-badge">VNV Gourmet Best Sellers</span>
                 <h2 id="top-catering-heading">The stations South Florida keeps <span class="text-gold">asking for</span></h2>
-                <p>Start with the four catering experiences VNV is prioritizing for South Florida events. Each service has its own page, current base price and menu.</p>
+                <p>Compare menus, starting prices and guest minimums.</p>
             </div>
             <div class="top-catering-count" aria-hidden="true">04</div>
         </div>
@@ -1216,7 +1201,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 <article class="top-catering-card">
                     <div class="top-catering-media"><img src="{{ asset_for(service.image) }}" alt="{{ service.name }} by VNV Gourmet" loading="lazy" decoding="async"></div>
                     <div class="top-catering-content">
-                        <span class="top-rank">Priority {{ loop.index }}</span>
+
                         <h3>{{ service.name }}</h3>
                         <p>{{ service.summary }}</p>
                         <div class="top-catering-bottom"><strong>{{ service.price }} · {{ service.minimum }}</strong><a href="{{ path(service.landing_url) }}">Explore service →</a></div>
@@ -1225,7 +1210,7 @@ h1, h2, h3, h4, h5, .luxury-font {
             {% endfor %}
         </div>
         <div class="hero-cta-row" style="justify-content:center;margin-top:38px;">
-            <a href="{{ path('/catering-stations-south-florida/') }}" class="vnv-btn btn-gold-vnv">Compare all top services</a>
+            <a href="{{ path('/catering-stations-south-florida/') }}" class="vnv-btn btn-gold-vnv">Compare live food stations</a>
             <a href="{{ path('/store-categories/') }}" class="vnv-btn btn-outline-vnv">Browse the complete catalog</a>
         </div>
     </div>
@@ -1259,7 +1244,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                     </ul>
 
                     <div class="call-strip">
-                        <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                     </div>
                 </div>
             </div>
@@ -1279,7 +1263,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                     </div>
 
                     <div class="call-strip">
-                        <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                     </div>
                 </div>
             </div>
@@ -1313,7 +1296,6 @@ h1, h2, h3, h4, h5, .luxury-font {
                         </ul>
 
                         <div class="call-strip">
-                            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
                         </div>
                     </div>
                 </div>
@@ -1385,7 +1367,6 @@ h1, h2, h3, h4, h5, .luxury-font {
         </div>
 
         <div class="call-strip mt-4">
-            <a href="tel:+13052045427">Call Now (305) 204 5427</a>
         </div>
     </div>
 </section>

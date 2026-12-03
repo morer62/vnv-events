@@ -138,12 +138,11 @@ class TemplateResponse
             );
         }
 
-        return $twig->render($templateChild, [
+        $vnvPublic = SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
+            && str_starts_with(str_replace('\\', '/', $templateChild), 'public/');
+        $html = $twig->render($templateChild, [
             "user" => LoginService::getSession(),
-            "vnv_commercial_divisions" => SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
-                && str_starts_with(str_replace('\\', '/', $templateChild), 'public/')
-                ? require dirname(__DIR__, 2) . '/config/vnv-commercial.php'
-                : [],
+            "vnv_commercial_divisions" => $vnvPublic ? \App\Services\VnvCommercialCatalog::divisions() : [],
             "alertMessage" => MessageUtil::getMessage(),
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,
@@ -160,6 +159,7 @@ class TemplateResponse
             "isWeb" => PlatformDetector::isWeb(),
             ...$data
         ]);
+        return $vnvPublic ? VnvPublicTypography::cleanHtml($html) : $html;
     }
 
     /**
@@ -316,11 +316,10 @@ class TemplateResponse
             );
         }
 
-        return $twig->render("__cms_inline_template.twig", [
+        $vnvPublic = SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY;
+        $html = $twig->render("__cms_inline_template.twig", [
             "user" => LoginService::getSession(),
-            "vnv_commercial_divisions" => SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
-                ? require dirname(__DIR__, 2) . '/config/vnv-commercial.php'
-                : [],
+            "vnv_commercial_divisions" => $vnvPublic ? \App\Services\VnvCommercialCatalog::divisions() : [],
             "alertMessage" => MessageUtil::getMessage(),
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,
@@ -335,6 +334,7 @@ class TemplateResponse
             "GOOGLE_MAPS_API_KEY" => $_ENV['GOOGLE_MAPS_API_KEY'] ?? getenv('GOOGLE_MAPS_API_KEY') ?: '',
             ...$data
         ]);
+        return $vnvPublic ? VnvPublicTypography::cleanHtml($html) : $html;
     }
 
     private static function getCurrentCanonicalUrl(): string

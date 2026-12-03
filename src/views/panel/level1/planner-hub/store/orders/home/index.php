@@ -162,6 +162,7 @@ $router->get(function () {
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "orders" => $orders,
+        "vnv_food_order_types" => \App\Utils\SiteContext::siteKey() === \App\Services\VnvManualFoodOrder::SITE ? \App\Services\VnvManualFoodOrder::NAMES : [],
         "deliveryUsers" => $deliveryUsers,
         "kitchenUsers" => $kitchenUsers,
         "orderStatusOptions" => StoreOrdersRepository::statusOptions(),

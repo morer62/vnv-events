@@ -31,11 +31,11 @@
                 <a href="{{ path('store-categories/#' ~ key) }}">{{ division.name }}</a>
             {% endfor %}
         </nav>
-        <div class="store-tools"><a class="store-pill store-cart" href="{{ path('store/cart') }}">Cart{% if cart_count|default(0) %} ({{ cart_count }}){% endif %}</a></div>
+        <div class="store-tools">{% if vnv_commercial_divisions is empty %}<a class="store-pill store-cart" href="{{ path('store/cart') }}">Cart{% if cart_count|default(0) %} ({{ cart_count }}){% endif %}</a>{% endif %}</div>
     </div>
 </header>
 {% elseif not package_start|default(null) %}
-<header class="store-header"><div class="store-header__inner"><a class="store-brand" href="{{ path('gourmet-to-go') }}" aria-label="VNV Gourmet To Go home"><img src="{{ path('assets/images/vnv-gourmet-to-go-logo.png') }}" alt="VNV Gourmet To Go" width="210" height="58"></a><nav class="store-nav" aria-label="Store menu"><a href="{{ path('gourmet-to-go') }}#appetizer-boxes">Appetizer Boxes</a><a href="{{ path('gourmet-to-go') }}#desserts">Desserts</a><a href="{{ path('gourmet-to-go') }}#pickup-delivery">Pickup &amp; Delivery</a><a href="{{ path('gourmet-to-go') }}#faq">FAQ</a></nav><div class="store-tools"><a class="store-pill store-wa" href="https://wa.me/13053761210?text=Hi%21%20I%27d%20like%20to%20order%20from%20VNV%20Gourmet%20To%20Go" target="_blank" rel="noopener">WhatsApp</a><a class="store-pill store-cart" href="{{ path('store/cart') }}" aria-label="Open cart">Cart{% if cart_count|default(0) %} ({{ cart_count }}){% endif %}</a></div></div></header>
+<header class="store-header"><div class="store-header__inner"><a class="store-brand" href="{{ path('gourmet-to-go') }}" aria-label="VNV Gourmet To Go home"><img src="{{ path('assets/images/vnv-gourmet-to-go-logo.png') }}" alt="VNV Gourmet To Go" width="210" height="58"></a><nav class="store-nav" aria-label="Store menu"><a href="{{ path('gourmet-to-go') }}#appetizer-boxes">Appetizer Boxes</a><a href="{{ path('gourmet-to-go') }}#desserts">Desserts</a><a href="{{ path('gourmet-to-go') }}#pickup-delivery">Pickup &amp; Delivery</a><a href="{{ path('gourmet-to-go') }}#faq">FAQ</a></nav><div class="store-tools"><a class="store-pill store-wa" href="https://wa.me/13053761210?text=Hi%21%20I%27d%20like%20to%20order%20from%20VNV%20Gourmet%20To%20Go" target="_blank" rel="noopener">WhatsApp</a>{% if vnv_commercial_divisions is empty %}<a class="store-pill store-cart" href="{{ path('store/cart') }}" aria-label="Open cart">Cart{% if cart_count|default(0) %} ({{ cart_count }}){% endif %}</a>{% endif %}</div></div></header>
 {% endif %}
 {% block store_body %}{% endblock %}
 {% if is_event_catalog or package_start|default(null) or is_vnv_gourmet_service|default(false) %}

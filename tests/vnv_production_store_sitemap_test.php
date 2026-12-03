@@ -45,6 +45,7 @@ namespace {
     use App\Utils\SiteContext;
 
     require_once __DIR__ . '/../src/Services/VnvStoreProduction.php';
+    require_once __DIR__ . '/../src/Services/VnvCommercialCatalog.php';
     require_once __DIR__ . '/../src/Services/VnvProductionCatalog.php';
     require_once __DIR__ . '/../src/Services/SeoFilesGeneratorService.php';
 

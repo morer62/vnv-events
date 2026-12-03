@@ -1,0 +1,37 @@
+{% extends 'templates/base.twig' %}
+{% block styles %}<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'commercial-2027-2'}) }}">{% endblock %}
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-catalog-shell">
+    <header class="vnv-catalog-header">
+        <a href="{{ path('store-categories/#' ~ category.division_key) }}">{{ category.division }}</a>
+        <h1>{{ category.name }}</h1>
+        <div class="vnv-catalog-links">
+            {% if category.reference is defined %}<a href="{{ path(category.reference) }}">Explore services &amp; packages</a>{% endif %}
+            {% if category.slug == 'logistics-infrastructure' %}<a href="{{ path('event-staffing/') }}">Event Staffing</a>{% endif %}
+            <a href="{{ path('') }}?request_service={{ category.request[0][0]|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ category.request[0][0] }}">Check Availability</a>
+        </div>
+    </header>
+    <div class="vnv-catalog-grid">
+        {% for item in items %}{% include 'templates/components/vnv-catalog-product.twig' %}{% endfor %}
+        {% for concept in category.concepts|default([]) %}
+            <article class="vnv-catalog-card">
+                <img src="{{ asset_for('assets/images/commercial-2027/' ~ concept[0] ~ '.webp') }}" alt="{{ concept[1] }}" loading="lazy" width="480" height="320">
+                <div><h3>{{ concept[1] }}</h3><p>AI-generated concept illustration</p><strong>Request a Quote</strong>
+                <a href="{{ path('') }}?request_service={{ category.request[0][0]|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ category.request[0][0] }}" data-vnv-request-product="{{ concept[1] }}">Check Availability</a></div>
+            </article>
+        {% endfor %}
+    </div>
+    {% if category.availability %}
+        <section class="vnv-catalog-section">
+            <h2>Check Availability</h2>
+            <p>Tell us your date, venue and setup requirements so we can verify fulfillment.</p>
+            <nav class="vnv-catalog-links" aria-label="Available on request">
+                {% for option in category.availability %}<a href="{{ path('') }}?request_service={{ category.request[0][0]|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ category.request[0][0] }}" data-vnv-request-product="{{ option }}">{{ option }} {% include 'templates/components/vnv-arrow.twig' with {size: 14} %}</a>{% endfor %}
+            </nav>
+        </section>
+    {% endif %}
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

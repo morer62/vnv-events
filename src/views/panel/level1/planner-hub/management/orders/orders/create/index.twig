@@ -26,6 +26,11 @@
 </a>
 
 {% if can_manage_vnv_store_orders and not isSubOrder %}
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Order type">
+        <span class="btn btn-dark" aria-current="page">Event / Full-Service Order</span>
+        <a class="btn btn-outline-dark" href="{{ path('panel/planner-hub/store/orders/create') }}?type=GOURMET_TO_GO">Gourmet To Go</a>
+        <a class="btn btn-outline-dark" href="{{ path('panel/planner-hub/store/orders/create') }}?type=CORPORATE_BOXED_MEALS">Corporate Boxed Meals</a>
+    </nav>
     <a class="btn btn-outline-dark mb-3 ms-2" href="{{ path('panel/planner-hub/store/orders/home') }}?date_basis=fulfillment">
         View scheduled Gourmet To Go orders
     </a>

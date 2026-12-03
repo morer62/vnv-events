@@ -80,11 +80,35 @@ final class CateringLandingProductService
             'image' => 'assets/images/service_photos/paella_station_lite.webp',
             'summary' => 'Live paella preparation with seafood, chicken or vegetarian directions.',
         ],
+        'burger' => [
+            'code' => 'BURGER', 'name' => 'Artisan Burger Station',
+            'landing_slug' => 'artisan-burger-station-south-florida', 'product_slug' => 'artisan-burger-station',
+            'fallback_price' => 19.00, 'minimum_guests' => 0, 'base_variations' => [],
+            'image' => '', 'summary' => 'Live-prepared artisan burgers. We confirm the menu and staffing.',
+        ],
+        'salad' => [
+            'code' => 'SALAD', 'name' => 'Salad Station',
+            'landing_slug' => 'salad-station-catering-south-florida', 'product_slug' => 'salad-station-19-77-per-guest-minimum-25-guests',
+            'fallback_price' => 19.77, 'minimum_guests' => 25, 'base_variations' => [],
+            'image' => '', 'summary' => 'Ask about ingredients, accompaniments and dietary requirements.',
+        ],
+        'dessert' => [
+            'code' => 'DESSERT', 'name' => 'Dessert Station',
+            'landing_slug' => 'dessert-station-catering-south-florida', 'product_slug' => 'd-e-s-s-e-r-t-s-19-00-per-guest-min-25',
+            'fallback_price' => 21.77, 'minimum_guests' => 25, 'base_variations' => [],
+            'image' => 'assets/images/service_photos/dessert_station_2_lite.webp', 'summary' => 'Explore the current dessert menu and service options.',
+        ],
+        'brunch' => [
+            'code' => 'BRUNCH', 'name' => 'Brunch Stations',
+            'landing_slug' => 'brunch-stations-south-florida', 'product_slug' => 'brunch-specials',
+            'fallback_price' => 35.00, 'minimum_guests' => 25, 'base_variations' => [],
+            'image' => 'assets/images/service_photos/brunch_tation_lite.webp', 'summary' => 'Buffet-style brunch with optional live pancake or omelet service.',
+        ],
         'shawarma' => [
             'code' => 'SHAWARMA', 'name' => 'Shawarma Station',
             'landing_slug' => 'shawarma-station-catering-south-florida',
             'product_slug' => 'shawarma-station', 'fallback_price' => 19.00,
-            'minimum_guests' => 25, 'base_variations' => [],
+            'minimum_guests' => 25, 'base_variations' => ['Shawarma Station'],
             'image' => 'assets/images/services/shawarma-station.webp',
             'summary' => 'Freshly carved shawarma with Mediterranean toppings, sides and sauces.',
         ],
@@ -113,7 +137,7 @@ final class CateringLandingProductService
         $page['minimum_guests'] = (int)$config['minimum_guests'];
         $page['minimum'] = $serviceKey === 'corporate'
             ? '50-guest minimum for food stations'
-            : $config['minimum_guests'] . '-guest minimum';
+            : ($config['minimum_guests'] > 0 ? $config['minimum_guests'] . '-guest minimum' : 'Minimum confirmed in your quote');
         $page['store_price_value'] = (float)$config['fallback_price'];
         $page['store_price_label'] = self::priceLabel((float)$config['fallback_price']);
         $page['store_price_updated'] = false;
@@ -154,7 +178,7 @@ final class CateringLandingProductService
 
         if ($serviceKey === 'corporate') {
             $page['store_price_label'] = 'Stations from ' . self::money($page['store_price_value']);
-            $mealBoxPrice = (float)($tenantSettings['corporate_meal_box_price'] ?? 0);
+            $mealBoxPrice = SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY ? 13.50 : (float)($tenantSettings['corporate_meal_box_price'] ?? 0);
             $page['meal_box_price_value'] = $mealBoxPrice > 0 ? $mealBoxPrice : null;
             $page['meal_box_price_label'] = $mealBoxPrice > 0
                 ? 'Meal boxes from ' . self::money($mealBoxPrice)
@@ -189,7 +213,7 @@ final class CateringLandingProductService
     public static function catalog(): array
     {
         $catalog = [];
-        foreach (['pasta', 'appetizer', 'crepes', 'taco'] as $key) {
+        foreach (array_diff(array_keys(self::SERVICES), ['corporate']) as $key) {
             $config = self::SERVICES[$key];
             $page = self::hydrate(['slug' => $config['landing_slug'], 'faqs' => []]);
             $catalog[] = [

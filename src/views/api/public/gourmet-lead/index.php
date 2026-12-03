@@ -58,7 +58,7 @@ $router->post(function (): void {
     }
 
     $service = preg_replace('/[^a-z-]/', '', strtolower((string)($_POST['service'] ?? '')));
-    $allowedServices = ['pasta', 'appetizer', 'crepes', 'taco', 'corporate', 'not-sure-yet'];
+    $allowedServices = ['pasta', 'appetizer', 'crepes', 'taco', 'pizza', 'paella', 'shawarma', 'burger', 'salad', 'dessert', 'brunch', 'corporate', 'not-sure-yet'];
     if (!in_array($service, $allowedServices, true)) {
         $redirect('lead_error=service');
     }

@@ -566,6 +566,11 @@ function parseCardExpiration(string $exp): array
 $router->get(function () {
     $recoveryToken = trim($_GET['recovery'] ?? '');
     $ownerId = getStoreOwnerId();
+    if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY && ($recoveryToken === ''
+        || !(new StoreCartsRepository())->getByRecoveryToken($recoveryToken, $ownerId))) {
+        header('Location: /gourmet-to-go', true, 302);
+        exit;
+    }
     $deliveryAvailability = (new StoreDeliveryAvailabilityService())->availability($ownerId);
     $gourmetSettings = (new GourmetExpressService())->settings($ownerId, SiteContext::siteKey());
 

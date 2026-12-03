@@ -30,10 +30,10 @@ class StoreOrderItemsRepository extends BaseRepository
         'created_at'
     ];
 
-    public function __construct()
+    public function __construct(?Connection $db = null)
     {
         $this->table = "store_order_items";
-        $this->db = new Connection();
+        $this->db = $db ?? new Connection();
         $this->ensureVariationColumns();
     }
 

@@ -11,12 +11,17 @@ use App\Services\GourmetDeliveryAreaService;
 use App\Services\StoreProductOptionsService;
 use App\Services\LoginService;
 use App\Utils\AvomealContext;
+use App\Utils\SiteContext;
 use App\Utils\Router;
 use App\Utils\TemplateResponse;
 
 $router = new Router();
 
 $router->get(function () {
+    if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY) {
+        header('Location: /gourmet-to-go', true, 302);
+        exit;
+    }
     $ownerId = AvomealContext::ownerId();
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         'gourmet_settings' => (new GourmetExpressService())->settings($ownerId, 'vnvevents'),

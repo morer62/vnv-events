@@ -577,6 +577,10 @@ class SeoFilesGeneratorService
                 if ($siteKey === 'vnvevents' && in_array($category->slug, ['party-trays', 'family-meals', 'party-boxes', 'desserts-add-ons', 'seasonal-holiday-packages'], true)) {
                     continue;
                 }
+                $subdivision = $siteKey === 'vnvevents' ? VnvCommercialCatalog::subdivision((string)$category->slug) : null;
+                if ($subdivision !== null && !str_starts_with($subdivision['url'], 'product-category/')) {
+                    continue;
+                }
                 $entries[] = $this->entry(
                     '/product-category/' . trim((string)$category->slug, '/') . '/',
                     $category->name ?? 'Product category',

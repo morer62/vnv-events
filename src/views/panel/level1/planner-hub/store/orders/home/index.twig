@@ -8,9 +8,12 @@
             <h1 class="text-white">Store Orders</h1>
             <p>Weekly operations board: approve, prepare and assign kitchen or delivery work.</p>
         </div>
+        <div class="d-flex gap-2 flex-wrap">
+        {% if vnv_food_order_types|default([]) %}<a href="{{ path('panel/planner-hub/store/orders/create') }}" class="btn vnv-btn-ghost">Create Food Order</a>{% endif %}
         <a href="{{ path('panel/planner-hub/store/carts/home') }}" class="btn vnv-btn-ghost">
             View Abandoned Carts
         </a>
+        </div>
     </div>
 
     <div class="card vnv-panel-card mb-4">
@@ -104,7 +107,7 @@
                                     </td>
                                     <td class="small">{{ o.shipping_address_display ?: '—' }}</td>
                                     <td class="text-uppercase small text-muted">
-                                        {{ o.pricing_mode ?: 'PAYG' }}
+                                        {{ vnv_food_order_types[o.operational_order_type]|default(o.pricing_mode ?: 'PAYG') }}
                                     </td>
                                     <td class="small">
                                         {% if o.coupon_code %}
@@ -205,6 +208,7 @@
                                         </button>
                                     </td>
                                     <td class="text-end">
+                                        {% if vnv_food_order_types[o.operational_order_type]|default(false) %}<a class="btn btn-sm btn-outline-dark" href="{{ path('panel/planner-hub/store/orders/print') }}?order_id={{ o.id }}">Print estimate / invoice</a>{% endif %}
                                         <a href="{{ path('store/order-access?token=' ~ o.public_token) }}" target="_blank" class="btn btn-sm btn-outline-dark">
                                             View Public
                                         </a>

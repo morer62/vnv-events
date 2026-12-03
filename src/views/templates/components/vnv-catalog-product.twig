@@ -1,0 +1,11 @@
+<article class="vnv-catalog-card">
+    {% if item.image %}<a href="{{ path('product/' ~ item.slug) }}" tabindex="-1" aria-hidden="true"><img src="{{ item.image starts with 'http' ? item.image : asset_for(item.image) }}" alt="" loading="lazy" width="480" height="320"></a>{% endif %}
+    <div>
+        {% if item.concept %}<p>AI-generated concept illustration</p>{% endif %}
+        <h3><a href="{{ path('product/' ~ item.slug) }}">{{ item.name }}</a></h3>
+        <strong>{{ item.price }}</strong>{% if item.minimum %}<span>{{ item.minimum }}</span>{% endif %}
+        {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+        {% if item.options|default([]) %}<details><summary>Packages and options</summary><ul>{% for option in item.options %}<li>{{ option.name }}{% if option.price %} ({{ option.price }}){% endif %}</li>{% endfor %}</ul></details>{% endif %}
+        <a href="{{ path('product/' ~ item.slug) }}">View details &amp; options {% include 'templates/components/vnv-arrow.twig' with {size: 14} %}</a>
+    </div>
+</article>

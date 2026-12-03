@@ -1,6 +1,29 @@
 <?php
 
 return [
+
+    'brunch-stations-south-florida' => [
+        'title' => 'Brunch Stations',
+        'meta_title' => 'Brunch Stations and Live Chefs in South Florida | VNV Events',
+        'description' => 'Build a brunch buffet with pancake, omelet, salad and fruit stations. Choose two stations from $35 per guest. A 25-guest minimum applies.',
+        'price' => 'From $35 per person',
+        'key' => 'brunch-stations',
+        'product' => 'brunch-specials',
+        'minimum_guests' => 25,
+        'division' => 'Live Food Stations',
+        'back' => 'catering-stations-south-florida/',
+        'theme' => 'gourmet',
+        'image' => 'assets/images/service_photos/brunch_tation_lite.webp',
+        'image_alt' => 'VNV Gourmet brunch service',
+        'details' => [
+            ['Choose two or three stations', 'Two stations cost $35 per guest and three cost $40. Choose live pancakes, live omelets, a salad bar or a fruit bar.'],
+            ['Included accompaniments', 'The published menu includes scrambled eggs, fresh bread, vegetables and syrups. Live chef service applies to the pancake and omelet choices.'],
+            ['Additional options', 'Ask about bacon, sausages, roasted potatoes, pastries or a carving station.'],
+        ],
+        'related' => [
+            ['Breakfast boxes for smaller groups', 'gourmet-to-go#appetizer-boxes'],
+        ],
+    ],
     'artisan-burger-station-south-florida' => [
         'title' => 'Artisan Burger Station',
         'meta_title' => 'Artisan Burger Station in South Florida | VNV Events',
@@ -76,6 +99,7 @@ return [
     ],
     'salad-station-catering-south-florida' => [
         'title' => 'Salad Station',
+        'minimum_guests' => 25,
         'meta_title' => 'Salad Station Catering in South Florida | VNV Events',
         'description' => 'Plan a salad station for a South Florida event. See VNV Gourmet\'s current per-guest price, minimum and catering options.',
         'key' => 'salad-station',
@@ -93,6 +117,8 @@ return [
     ],
     'dessert-station-catering-south-florida' => [
         'title' => 'Dessert Station',
+        'minimum_guests' => 25,
+        'price' => 'From $21.77 per person',
         'meta_title' => 'Dessert Station Catering in South Florida | VNV Events',
         'description' => 'Explore VNV Gourmet dessert station options for South Florida events. Review the current menu, minimum and per-guest pricing in the catalog.',
         'key' => 'dessert-station',

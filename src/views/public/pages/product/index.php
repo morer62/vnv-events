@@ -5,6 +5,7 @@ use App\Repositories\Connection;
 use App\Services\PublicSeoService;
 use App\Services\GourmetExpressService;
 use App\Services\StoreProductOptionsService;
+use App\Services\VnvCommercialCatalog;
 use App\Utils\AvomealContext;
 use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
@@ -311,6 +312,17 @@ foreach (($product->categories ?? []) as $productCategory) {
 $imageUrl = trim((string)($productMedia[0]->image_url ?? $product->main_image ?? ''));
 if ($imageUrl !== '' && !preg_match('#^https?://#i', $imageUrl)) $imageUrl = 'https://vnvevents.com/' . ltrim($imageUrl, '/');
 $canonicalUrl = 'https://vnvevents.com/product/' . rawurlencode((string)$product->slug);
+$catalogDisplay = $siteKey === SiteContext::DEFAULT_SITE_KEY
+    ? VnvCommercialCatalog::displayProduct($product) : null;
+$catalogSubdivision = $catalogDisplay ? VnvCommercialCatalog::productSubdivision($slug) : null;
+$requestServiceKey ??= match ($slug) {
+    'pasta-station', 'taco-station', 'pizza-station', 'shawarma-station' => $slug,
+    'paella-tapas-station-from-27-77-per-guest-min-25' => 'paella-station',
+    'crepes-station-1999-per-guest-25-guest-minimum-buffet-style' => 'crepes-station',
+    'professional-videography-drone-services' => 'videography',
+    'vnv-events-entree-sides-from-18-00-per-guest-min-25' => 'entr-es-sides',
+    default => $catalogSubdivision['request'][0][0] ?? null,
+};
 $categoryAnchorMap = [
     'appetizer-boxes' => ['appetizer-boxes', 'Appetizer Boxes'],
     'party-trays' => ['appetizer-boxes', 'Appetizer Boxes'],
@@ -383,6 +395,8 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'store_active' => $storeActive,
     'allows_immediate_purchase' => $allowsImmediatePurchase,
     'offer_request_service_key' => $requestServiceKey,
+    'catalog_display' => $catalogDisplay,
+    'catalog_subdivision' => $catalogSubdivision,
     'gourmet_settings' => (new GourmetExpressService())->settings($ownerId, $siteKey),
     'is_gourmet_express' => $isGourmet,
     'is_vnv_gourmet_service' => $isVnvGourmetService,

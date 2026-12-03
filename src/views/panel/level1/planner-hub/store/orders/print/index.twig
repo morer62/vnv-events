@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{{ document_title }} - #{{ order.id }}</title>
+<style>body{font:16px system-ui,sans-serif;color:#152925;max-width:55rem;margin:2rem auto;padding:0 1rem}header{border-bottom:1px solid #abc4be;padding:1rem 0}h1{margin:.3rem 0}table{border-collapse:collapse;width:100%;margin:1.5rem 0}td,th{padding:.6rem;text-align:left;border-bottom:1px solid #bbc9c6}td:last-child,th:last-child{text-align:right}tfoot th{font-weight:650}@media print{nav{display:none}}</style></head>
+<body>
+<nav><a href="{{ path('panel/planner-hub/store/orders/home') }}">Store Orders</a> <button type="button" onclick="window.print()">Print</button></nav>
+<header><strong>VNV Events</strong><h1>{{ document_title }}</h1><p>{{ type_label }} / #{{ order.id }} / {{ order.payment_status|title }}</p></header>
+<p><strong>{{ order.guest_name }}</strong><br>{{ order.guest_email }}<br>{{ order.guest_phone }}</p>
+<p><strong>{{ order.fulfillment_method|title }} time</strong> {{ (order.promised_delivery_at ?: order.requested_delivery_at)|date('M j, Y g:i A') }}{% if order.requested_delivery_timezone %} ({{ order.requested_delivery_timezone }}){% endif %}</p>
+{% if order.fulfillment_method == 'DELIVERY' %}<p>{{ order.shipping_address_1 }} {{ order.shipping_address_2 }}<br>{{ order.shipping_city }}, {{ order.shipping_state }} {{ order.shipping_zip }}</p>{% endif %}
+<table><thead><tr><th>Items</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+<tbody>{% for item in items %}<tr><td>{{ item.product_name_snapshot }}{% if item.variation_name_snapshot %} / {{ item.variation_name_snapshot }}{% endif %}</td><td>{{ item.quantity }}</td><td>&#36;{{ item.unit_price|number_format(2) }}</td><td>&#36;{{ item.line_total|number_format(2) }}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><th colspan="3">Subtotal</th><td>&#36;{{ order.subtotal|number_format(2) }}</td></tr>
+{% if order.discount > 0 %}<tr><th colspan="3">Discount</th><td>-&#36;{{ order.discount|number_format(2) }}</td></tr>{% endif %}
+{% if order.fulfillment_method == 'DELIVERY' %}<tr><th colspan="3">Delivery fee</th><td>&#36;{{ order.delivery_fee|number_format(2) }}</td></tr>{% endif %}
+<tr><th colspan="3">Tax</th><td>&#36;{{ order.tax_total|number_format(2) }}</td></tr><tr><th colspan="3">Total</th><td>&#36;{{ order.total|number_format(2) }}</td></tr></tfoot></table>
+{% if order.status == 'NEW' %}<p>Pending review by the VNV Events operations team.</p>{% endif %}
+</body></html>
