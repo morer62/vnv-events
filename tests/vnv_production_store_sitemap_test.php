@@ -41,6 +41,7 @@ namespace App\Services {
 namespace {
     use App\Services\SeoFilesGeneratorService;
     use App\Services\VnvProductionCatalog;
+    use App\Services\VnvCommercialCatalog;
     use App\Services\VnvStoreProduction;
     use App\Utils\SiteContext;
 
@@ -107,6 +108,13 @@ namespace {
             $base = SiteContext::publicBaseUrl();
             $expected = [$base . '/product/existing-product', $base . '/product-category/existing-category/'];
             if ($site === 'vnvevents') {
+                foreach (VnvCommercialCatalog::divisions() as $division) {
+                    foreach ($division['subdivisions'] as $category) {
+                        if (str_starts_with($category['url'], 'product-category/')) {
+                            $expected[] = $base . '/' . $category['url'];
+                        }
+                    }
+                }
                 foreach (VnvStoreProduction::PROPOSALS as $slug) {
                     $expected[] = $base . '/product/' . $slug;
                 }

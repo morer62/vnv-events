@@ -571,6 +571,16 @@ class SeoFilesGeneratorService
             error_log('SEO store product collection failed: ' . $e->getMessage());
         }
 
+        if ($siteKey === 'vnvevents') {
+            $modified = date('Y-m-d', filemtime(dirname(__DIR__, 2) . '/config/vnv-commercial.php'));
+            foreach (VnvCommercialCatalog::divisions() as $division) {
+                foreach ($division['subdivisions'] as $category) {
+                    if (!str_starts_with($category['url'], 'product-category/')) continue;
+                    $entries[] = $this->entry('/' . $category['url'], $category['name'], $modified, 'weekly', 0.65, 'product_category');
+                }
+            }
+        }
+
         try {
             $categoriesRepo = new StoreCategoriesRepository();
             foreach ($categoriesRepo->getPublicSitemapEntries(1000, $ownerId, $siteKey) as $category) {
@@ -578,7 +588,7 @@ class SeoFilesGeneratorService
                     continue;
                 }
                 $subdivision = $siteKey === 'vnvevents' ? VnvCommercialCatalog::subdivision((string)$category->slug) : null;
-                if ($subdivision !== null && !str_starts_with($subdivision['url'], 'product-category/')) {
+                if ($subdivision !== null) {
                     continue;
                 }
                 $entries[] = $this->entry(
