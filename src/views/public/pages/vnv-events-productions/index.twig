@@ -70,6 +70,7 @@
       {% endif %}
     </div>
     <form class="vnvp-form" action="{{ path(private_request ? 'api/public/quick-request' : 'api/public/partnership-request') }}" method="post">
+      {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: private_request ? 'vnv_productions_quick_request' : 'vnv_partnership_request'} %}
       {% if submitted %}<div class="vnvp-success" role="status">{% if private_request %}<strong>Private event request received.</strong> VNV will contact you about {{ retro_title }}.{% else %}<strong>You're on the list.</strong>{% if retro_title %} We'll email you when {{ retro_title }} is announced.{% endif %}{% endif %}</div>{% endif %}
       {% if retro_edition %}<input type="hidden" name="retro_edition" value="{{ retro_edition }}">{% endif %}
       {% if private_request %}

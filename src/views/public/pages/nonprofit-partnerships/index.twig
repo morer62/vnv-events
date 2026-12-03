@@ -167,6 +167,7 @@
         {% if applications_open %}<button class="vnvp-button" type="button" data-vnv-open-quick-request data-quick-request-type="NONPROFIT" data-quick-request-source="nonprofit_exploratory_2027">Request an Exploratory Meeting</button>{% endif %}
       </div>
       {% if applications_open %}<details class="vnvp-advanced" open><summary>Cause on Cue 2027 Application</summary><form class="vnvp-form" action="{{ path('api/public/partnership-request') }}" method="post">
+        {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_partnership_request'} %}
         {% if submitted %}<div class="vnvp-success" role="status"><strong>Application received.</strong> We sent an acknowledgment with your reference number.</div>{% endif %}
         <input type="hidden" name="program" value="NONPROFIT">
         <input type="hidden" name="_token" value="{{ partnership_csrf }}">

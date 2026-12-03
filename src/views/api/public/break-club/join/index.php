@@ -1,7 +1,7 @@
 <?php
 
 use App\Services\BreakClubService;
-use App\Services\GourmetLeadRateLimiter;
+use App\Services\VnvProductionsFormGuard;
 use App\Utils\LocationUtils;
 use App\Utils\SiteContext;
 
@@ -15,10 +15,7 @@ try {
         if ((int)($_SESSION['break_club_next_submit'] ?? 0) > time()) {
             throw new DomainException('Please wait a few seconds before trying again.');
         }
-        $rate = (new GourmetLeadRateLimiter())->consume(SiteContext::businessOwnerId(), 'vnv_break_club');
-        if (!$rate['allowed']) {
-            throw new DomainException('Please try again later. Too many requests have been received.');
-        }
+        VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::BREAK_CLUB, $_POST['recaptcha_token'] ?? null);
         $_SESSION['break_club_next_submit'] = time() + 10;
         (new BreakClubService())->join($_POST);
     }

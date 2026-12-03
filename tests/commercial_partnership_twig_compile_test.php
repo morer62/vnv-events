@@ -22,12 +22,14 @@ $templates = [
     'public/pages/vnv-events-productions/index.twig',
     'public/pages/vnv-events-productions/retro-glam/index.twig',
     'public/pages/vnv-events-productions/mommy-and-daddy-break/index.twig',
+    'public/pages/vnv-events-productions/the-waterfront-mom-club/index.twig',
     'public/app/planner-hub/index.twig',
     'panel/level1/planner-hub/management/crm/partnerships/index.twig',
     'templates/components/publicEventRequestModal.html.twig',
     'templates/components/publicQuickRequestModal.html.twig',
     'templates/components/publicNonprofitStories.html.twig',
     'templates/components/publicSponsorRequestModal.html.twig',
+    'templates/components/vnvProductionsFormSecurity.twig',
     'templates/layout/publicHeaderVnv.html.twig',
 ];
 

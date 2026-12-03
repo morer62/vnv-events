@@ -7,6 +7,7 @@ use App\Repositories\LeadIntakeRepository;
 use App\Services\EmailService;
 use App\Services\PublicRequestNotification;
 use App\Services\RetroGlamEditions;
+use App\Services\VnvProductionsFormGuard;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
@@ -55,6 +56,11 @@ function partnershipArray(string $key, int $limit = 20): array
 }
 
 $router->post(function () {
+    if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
+        http_response_code(404);
+        return;
+    }
+
     $program = strtoupper(partnershipField('program', 30));
     if (!in_array($program, ['NONPROFIT', 'ACTIVATION', 'ORIGINAL'], true)) {
         http_response_code(422);
@@ -189,10 +195,23 @@ $router->post(function () {
     $ownerId = partnershipOwnerId();
     $siteKey = SiteContext::siteKey();
     try {
-        $opportunityId = (new CommercialPartnershipRepository())->createPublicOpportunity($ownerId, $siteKey, $program, $data);
+        VnvProductionsFormGuard::requireVerified($ownerId, VnvProductionsFormGuard::PARTNERSHIP, $_POST['recaptcha_token'] ?? null);
+    } catch (DomainException $e) {
+        MessageUtil::setMessage($e->getMessage(), 'Security', 'warning');
+        partnershipRedirect($program);
+    }
+
+    try {
+        $submission = (new CommercialPartnershipRepository())->submitPublicOpportunity($ownerId, $siteKey, $program, $data);
+        $opportunityId = $submission['id'];
     } catch (Throwable $e) {
         error_log('Commercial partnership intake error: ' . $e->getMessage());
         MessageUtil::setMessage('We could not save your request. Please try again or call (305) 204-5427.', 'Request', 'error');
+        partnershipRedirect($program);
+    }
+
+    if (!$submission['created']) {
+        MessageUtil::setMessage('Your request was already received. Reference VNV-' . $opportunityId . '.', 'Thank you', 'success');
         partnershipRedirect($program);
     }
 

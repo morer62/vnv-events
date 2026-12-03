@@ -141,6 +141,7 @@
 {% else %}
 
 <form method="post" action="{{ submit_url }}" id="waterfront-form">
+{% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_waterfront_apply'} %}
 <input type="hidden" name="_token" value="{{ token }}">
 <input type="hidden" name="utm_source" value="">
 <input type="hidden" name="utm_campaign" value="">

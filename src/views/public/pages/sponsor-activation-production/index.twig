@@ -83,6 +83,7 @@
     <div class="vnvp-form-intro"><h2>Tell us what you want guests to do</h2><p>Share your objective, audience and preferred event or date. If you already have a footprint and organizer specifications, use the technical brief.</p>
       <a class="vnvp-button vnvp-button--gold" href="{{ path('') }}?request_service=brand-activation#vnvRequestModal" data-vnv-open-request data-vnv-request-service="brand-activation">Create Your Brand Experience</a></div>
     <details class="vnvp-advanced"><summary>Complete technical activation brief</summary><form class="vnvp-form" action="{{ path('api/public/partnership-request') }}" method="post">
+      {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_partnership_request'} %}
       {% if submitted %}<div class="vnvp-success" role="status"><strong>Brief received.</strong> We sent an acknowledgment with your reference number.</div>{% endif %}
       <input type="hidden" name="program" value="ACTIVATION"><input type="hidden" name="_token" value="{{ partnership_csrf }}">
       <div class="vnvp-hidden" aria-hidden="true"><label>Website confirmation<input type="text" name="website_confirm" tabindex="-1" autocomplete="off"></label></div>

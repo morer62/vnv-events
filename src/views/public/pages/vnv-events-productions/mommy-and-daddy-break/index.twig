@@ -75,6 +75,7 @@
             {% else %}
                 {% if club_error %}<p class="bc-alert" role="alert">{{ club_error }}</p>{% endif %}
                 <form id="club-signup" action="{{ path('api/public/break-club/join') }}" method="post">
+                    {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_break_club_join'} %}
                     <input type="hidden" name="_token" value="{{ club_csrf }}">
                     {% for key, value in club_attribution %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
                     <div class="bc-honey" aria-hidden="true"><label>Leave this field blank<input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>

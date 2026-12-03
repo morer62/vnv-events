@@ -1,0 +1,3 @@
+<input type="hidden" name="recaptcha_token" data-vnv-production-action="{{ security_action }}" data-site-key="{{ env.RECAPTCHA_SITE_KEY|default('') }}">
+<p data-vnv-production-security-status role="status" hidden></p>
+<script type="module" src="{{ asset_for('assets/js/vnvProductionsFormSecurity.js') }}"></script>

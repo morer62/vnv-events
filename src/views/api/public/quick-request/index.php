@@ -6,9 +6,11 @@ use App\Repositories\LeadIntakeRepository;
 use App\Services\EmailService;
 use App\Services\PublicRequestNotification;
 use App\Services\RetroGlamEditions;
+use App\Services\VnvProductionsFormGuard;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
+use App\Utils\SiteContext;
 
 $router = new Router();
 
@@ -114,6 +116,18 @@ $router->post(function () {
         quickRequestRedirect();
     }
 
+    $ownerId = quickRequestOwnerId();
+    // Keep the existing native fallback for the main New Request flow.
+    $isNativeNewRequest = $requestType === 'EVENT' && quickRequestField('form_source', 80) === 'header_event_request';
+    if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY && !$isNativeNewRequest) {
+        try {
+            VnvProductionsFormGuard::requireVerified($ownerId, VnvProductionsFormGuard::QUICK, $_POST['recaptcha_token'] ?? null);
+        } catch (DomainException $e) {
+            MessageUtil::setMessage($e->getMessage(), 'Security', 'warning');
+            quickRequestRedirect();
+        }
+    }
+
     $labels = [
         'EVENT' => 'Event planning request',
         'PRODUCTION' => 'Full event production consultation',
@@ -161,7 +175,7 @@ $router->post(function () {
     }
 
     try {
-        $leadId = (new LeadIntakeRepository())->upsert(quickRequestOwnerId(), [
+        $leadId = (new LeadIntakeRepository())->upsert($ownerId, [
             'source' => 'public_quick_request',
             'external_id' => $externalId,
             'channel' => 'website',
@@ -188,7 +202,7 @@ $router->post(function () {
     }
 
     try {
-        $emailService = new EmailService(quickRequestOwnerId());
+        $emailService = new EmailService($ownerId);
         $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
         $safeLabel = htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
         $safeOrganization = htmlspecialchars($organization, ENT_QUOTES, 'UTF-8');

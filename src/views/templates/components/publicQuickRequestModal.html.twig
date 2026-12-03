@@ -14,6 +14,7 @@
     {% if quick_submitted|default(false) %}<div class="vnv-quick-request__success" id="quick-request-result" role="status"><strong>Request received.</strong> Check your email for the reference number.</div>{% endif %}
 
     <form action="{{ path('api/public/quick-request') }}" method="post" class="vnv-quick-request__form" data-vnv-quick-form>
+      {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_productions_quick_request'} %}
       <input type="hidden" name="_token" value="{{ quick_request_csrf }}">
       <input type="hidden" name="form_source" value="{{ quick_request_source }}" data-vnv-quick-source>
       <input type="hidden" name="return_path" value="" data-vnv-quick-return>
@@ -74,7 +75,6 @@
   const returnPath=modal.querySelector('[data-vnv-quick-return]');
   const organizationWrap=modal.querySelector('[data-vnv-quick-organization]');
   const organizationInput=organizationWrap?organizationWrap.querySelector('input'):null;
-  const submit=modal.querySelector('[data-vnv-quick-submit]');
   let lastFocus=null;
   function syncOrganization(){const required=['NONPROFIT','CORPORATE','ACTIVATION'].includes(type.value);organizationWrap.hidden=!required;organizationInput.required=required;if(!required)organizationInput.value='';}
   function focusable(){return Array.from(modal.querySelectorAll('button:not([disabled]),a[href],input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled])')).filter(el=>!el.closest('[hidden]'));}
@@ -85,7 +85,6 @@
   type.addEventListener('change',syncOrganization);
   document.addEventListener('keydown',event=>{if(!modal.classList.contains('is-open'))return;if(event.key==='Escape'){event.preventDefault();close();return;}if(event.key!=='Tab')return;const items=focusable();if(!items.length)return;const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
   const params=new URLSearchParams(location.search);modal.querySelectorAll('[data-quick-attribution]').forEach(input=>{const key=input.dataset.quickAttribution;input.value=key==='landing_url'?location.href:(params.get(key)||'');});
-  form.addEventListener('submit',()=>{submit.disabled=true;submit.querySelector('span').textContent='Sending…';});
   syncOrganization();
 })();
 </script>

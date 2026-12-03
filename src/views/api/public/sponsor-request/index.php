@@ -2,10 +2,12 @@
 
 use App\Services\EmailService;
 use App\Services\PublicRequestNotification;
+use App\Services\VnvProductionsFormGuard;
 use App\Repositories\CommercialPartnershipRepository;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
+use App\Utils\SiteContext;
 
 $router = new Router();
 
@@ -44,132 +46,6 @@ function sponsorRequestMailTo(): string
     return '';
 }
 
-function sponsorRequestRecaptchaSecret(): string
-{
-    return trim((string)($_ENV['RECAPTCHA_SECRET_KEY'] ?? ''));
-}
-
-function sponsorRequestRecaptchaMinScore(): float
-{
-    $value = $_ENV['RECAPTCHA_MIN_SCORE'] ?? 0.5;
-    $score = is_numeric($value) ? (float)$value : 0.5;
-
-    if ($score < 0) {
-        return 0.0;
-    }
-
-    if ($score > 1) {
-        return 1.0;
-    }
-
-    return $score;
-}
-
-function sponsorRequestVerifyRecaptcha(string $token, string $remoteIp = ''): array
-{
-    $secret = sponsorRequestRecaptchaSecret();
-    $minScore = sponsorRequestRecaptchaMinScore();
-
-    if ($secret === '') {
-        return [
-            'success' => false,
-            'message' => 'Missing RECAPTCHA_SECRET_KEY.',
-            'score' => null,
-            'response' => null,
-        ];
-    }
-
-    if ($token === '') {
-        return [
-            'success' => false,
-            'message' => 'Missing recaptcha token.',
-            'score' => null,
-            'response' => null,
-        ];
-    }
-
-    $payload = [
-        'secret'   => $secret,
-        'response' => $token,
-    ];
-
-    if ($remoteIp !== '') {
-        $payload['remoteip'] = $remoteIp;
-    }
-
-    $postData = http_build_query($payload);
-
-    $options = [
-        'http' => [
-            'method'  => 'POST',
-            'header'  => "Content-type: application/x-www-form-urlencoded\r\n",
-            'content' => $postData,
-            'timeout' => 10,
-        ],
-    ];
-
-    $context = stream_context_create($options);
-    $result = @file_get_contents('https://www.google.com/recaptcha/api/siteverify', false, $context);
-
-    if ($result === false) {
-        return [
-            'success' => false,
-            'message' => 'Could not contact Google reCAPTCHA.',
-            'score' => null,
-            'response' => null,
-        ];
-    }
-
-    $decoded = json_decode($result, true);
-
-    if (!is_array($decoded)) {
-        return [
-            'success' => false,
-            'message' => 'Invalid reCAPTCHA response.',
-            'score' => null,
-            'response' => $result,
-        ];
-    }
-
-    $success = (bool)($decoded['success'] ?? false);
-    $score = isset($decoded['score']) && is_numeric($decoded['score']) ? (float)$decoded['score'] : null;
-    $action = trim((string)($decoded['action'] ?? ''));
-
-    if (!$success) {
-        return [
-            'success' => false,
-            'message' => 'Google rejected the reCAPTCHA token.',
-            'score' => $score,
-            'response' => $decoded,
-        ];
-    }
-
-    if ($action !== '' && $action !== 'public_sponsor_request') {
-        return [
-            'success' => false,
-            'message' => 'Invalid reCAPTCHA action.',
-            'score' => $score,
-            'response' => $decoded,
-        ];
-    }
-
-    if ($score !== null && $score < $minScore) {
-        return [
-            'success' => false,
-            'message' => 'Low reCAPTCHA score.',
-            'score' => $score,
-            'response' => $decoded,
-        ];
-    }
-
-    return [
-        'success' => true,
-        'message' => 'ok',
-        'score' => $score,
-        'response' => $decoded,
-    ];
-}
-
 function sponsorRequestDecodeJsonArray(string $raw): array
 {
     $items = json_decode($raw, true);
@@ -190,6 +66,11 @@ function sponsorRequestDecodeJsonArray(string $raw): array
 }
 
 $router->post(function () {
+    if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
+        http_response_code(404);
+        return;
+    }
+
     $company = trim((string)($_POST['company'] ?? ''));
     $role = trim((string)($_POST['role'] ?? ''));
     $fullName = trim((string)($_POST['full_name'] ?? ''));
@@ -199,7 +80,6 @@ $router->post(function () {
     $formSource = trim((string)($_POST['form_source'] ?? 'public_sponsor_modal'));
     $selectedEventsRaw = (string)($_POST['selected_events'] ?? '[]');
     $selectedPackagesRaw = (string)($_POST['selected_packages'] ?? '[]');
-    $recaptchaToken = trim((string)($_POST['recaptcha_token'] ?? ''));
     $contactConsent = (string)($_POST['contact_consent'] ?? '');
 
     if (
@@ -236,26 +116,16 @@ $router->post(function () {
         sponsorRequestRedirectBack();
     }
 
-    $recaptchaCheck = sponsorRequestVerifyRecaptcha(
-        $recaptchaToken,
-        (string)($_SERVER['REMOTE_ADDR'] ?? '')
-    );
-
-    if (!$recaptchaCheck['success']) {
-        error_log(
-            'Public sponsor request reCAPTCHA failed: '
-            . $recaptchaCheck['message']
-            . ' | score=' . var_export($recaptchaCheck['score'], true)
-            . ' | response=' . json_encode($recaptchaCheck['response'])
-        );
-
-        MessageUtil::setMessage('Security verification failed. Please try again.', 'Security', 'warning');
+    $ownerId = max(1, (int)($_ENV['VNV_EVENTS_OWNER_ID'] ?? 2));
+    try {
+        $recaptchaScore = VnvProductionsFormGuard::requireVerified($ownerId, VnvProductionsFormGuard::SPONSOR, $_POST['recaptcha_token'] ?? null);
+    } catch (DomainException $e) {
+        MessageUtil::setMessage($e->getMessage(), 'Security', 'warning');
         sponsorRequestRedirectBack();
     }
 
-    $ownerId = max(1, (int)($_ENV['VNV_EVENTS_OWNER_ID'] ?? 2));
     try {
-        $opportunityId = (new CommercialPartnershipRepository())->createPublicOpportunity($ownerId, 'vnvevents', 'SPONSORSHIP', [
+        $submission = (new CommercialPartnershipRepository())->submitPublicOpportunity($ownerId, 'vnvevents', 'SPONSORSHIP', [
             'organization_name' => $company,
             'contact_name' => $fullName,
             'contact_role' => $role,
@@ -274,6 +144,12 @@ $router->post(function () {
         error_log('Public sponsor CRM save error: ' . $e->getMessage());
         MessageUtil::setMessage('Could not save your sponsor request. Please try again.', 'Request', 'error');
         sponsorRequestRedirectBack();
+    }
+
+    $opportunityId = $submission['id'];
+    if (!$submission['created']) {
+        MessageUtil::setMessage('Your sponsor request was already received. Reference VNV-' . $opportunityId . '.', 'Success', 'success');
+        sponsorRequestRedirectSuccess();
     }
 
     $mailTo = sponsorRequestMailTo();
@@ -320,7 +196,7 @@ $router->post(function () {
             </tr>
             <tr>
                 <td style="padding:8px;border:1px solid #e5e7eb;"><strong>reCAPTCHA score</strong></td>
-                <td style="padding:8px;border:1px solid #e5e7eb;">' . htmlspecialchars((string)($recaptchaCheck['score'] ?? 'n/a')) . '</td>
+                <td style="padding:8px;border:1px solid #e5e7eb;">' . htmlspecialchars((string)$recaptchaScore) . '</td>
             </tr>
         </table>
 

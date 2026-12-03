@@ -36,6 +36,12 @@ final class CommercialPartnershipRepository
 
     public function createPublicOpportunity(int $ownerId, string $siteKey, string $program, array $data): int
     {
+        return $this->submitPublicOpportunity($ownerId, $siteKey, $program, $data)['id'];
+    }
+
+    /** @return array{id:int,created:bool} */
+    public function submitPublicOpportunity(int $ownerId, string $siteKey, string $program, array $data): array
+    {
         $program = strtoupper($program);
         if (!isset(self::PIPELINES[$program])) {
             throw new \InvalidArgumentException('Unsupported partnership program.');
@@ -53,13 +59,21 @@ final class CommercialPartnershipRepository
             $contactId = $this->findOrCreateContact($ownerId, $siteKey, $organizationId, $contactName, $email, $data);
 
             $eventName = trim((string)($data['event_name'] ?? $data['event_organizer'] ?? ''));
-            // The same attendee can join several edition waitlists on the same visit.
-            $editionFilter = $program === 'ORIGINAL' ? ' AND event_name <=> :original_experience' : '';
+            // Serialize repeat submissions for the same contact across browser sessions.
+            $this->db->query('SELECT id FROM commercial_contacts WHERE id=:id AND id_owner=:owner AND site_key=:site FOR UPDATE');
+            $this->db->bind(':id', $contactId);
+            $this->db->bind(':owner', $ownerId);
+            $this->db->bind(':site', $siteKey);
+            $this->db->fetchOne();
+
+            // Joining a different edition is valid, but joining the same list again should not send another email.
+            $deduplicationFilter = $program === 'ORIGINAL'
+                ? ' AND event_name <=> :original_experience'
+                : ' AND created_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)';
             $this->db->query(
                 'SELECT id FROM commercial_opportunities
-                 WHERE id_owner=:owner AND site_key=:site AND program=:program AND contact_id=:contact' . $editionFilter . '
-                   AND created_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
-                 ORDER BY id DESC LIMIT 1'
+                 WHERE id_owner=:owner AND site_key=:site AND program=:program AND contact_id=:contact' . $deduplicationFilter . '
+                 ORDER BY id DESC LIMIT 1 FOR UPDATE'
             );
             $this->db->bind(':owner', $ownerId);
             $this->db->bind(':site', $siteKey);
@@ -71,7 +85,7 @@ final class CommercialPartnershipRepository
             $duplicate = $this->db->fetchOne();
             if ($duplicate) {
                 $this->db->commit();
-                return (int)$duplicate->id;
+                return ['id' => (int)$duplicate->id, 'created' => false];
             }
 
             $titleBase = $eventName !== '' ? $eventName : ($organizationName !== '' ? $organizationName : $contactName);
@@ -145,7 +159,7 @@ final class CommercialPartnershipRepository
             }
 
             $this->db->commit();
-            return $opportunityId;
+            return ['id' => $opportunityId, 'created' => true];
         } catch (\Throwable $e) {
             $this->db->rollback();
             throw $e;

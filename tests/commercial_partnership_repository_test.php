@@ -61,10 +61,15 @@ try {
             'event_name' => 'Retro Glam · ' . $title, 'retro_edition' => $slug, 'request_kind' => 'waitlist',
             'source' => 'original_priority_list', 'requested_services' => ['Priority list updates'],
         ];
-        $id = $repository->createPublicOpportunity(2, 'vnvevents', 'ORIGINAL', $interest);
+        $first = $repository->submitPublicOpportunity(2, 'vnvevents', 'ORIGINAL', $interest);
+        $id = $first['id'];
         $waitlistIds[] = $id;
-        if ($repository->createPublicOpportunity(2, 'vnvevents', 'ORIGINAL', $interest) !== $id) {
-            throw new RuntimeException('Submitting the same waitlist twice must reuse the original opportunity.');
+        $repository->db->query('UPDATE commercial_opportunities SET created_at=DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id=:id AND id_owner=2 AND site_key=\'vnvevents\'');
+        $repository->db->bind(':id', $id);
+        $repository->db->execute();
+        $repeat = $repository->submitPublicOpportunity(2, 'vnvevents', 'ORIGINAL', $interest);
+        if (!$first['created'] || $repeat !== ['id' => $id, 'created' => false]) {
+            throw new RuntimeException('A repeat signup must reuse the original opportunity and suppress notifications, even on a later day.');
         }
     }
     if (count(array_unique($waitlistIds)) !== count(RetroGlamEditions::TITLES)) {

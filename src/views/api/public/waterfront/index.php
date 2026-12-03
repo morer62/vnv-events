@@ -1,6 +1,7 @@
 <?php
 use App\Services\BreakClubService;
 use App\Services\GourmetLeadRateLimiter;
+use App\Services\VnvProductionsFormGuard;
 use App\Services\WaterfrontClub;
 use App\Utils\SiteContext;
 
@@ -25,16 +26,18 @@ try {
             "Please wait a few seconds before trying again.",
         );
     }
-    $rate = (new GourmetLeadRateLimiter())->consume(
-        SiteContext::businessOwnerId(),
-        "waterfront_application",
-    );
-    if (!$rate["allowed"]) {
-        throw new DomainException("Please try again later.");
+    $action = $_POST["action"] ?? "";
+    if (in_array($action, ["confirm", "update_interest"], true)) {
+        $rate = (new GourmetLeadRateLimiter())->consume(SiteContext::businessOwnerId(), "waterfront_application");
+        if (!$rate["allowed"]) {
+            throw new DomainException("Please try again later.");
+        }
+    } else {
+        VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::WATERFRONT, $_POST['recaptcha_token'] ?? null);
     }
     $_SESSION["waterfront_next_submit"] = time() + 10;
     $service = new WaterfrontClub();
-    if (($_POST["action"] ?? "") === "confirm") {
+    if ($action === "confirm") {
         $verification = WaterfrontClub::text($_POST, "verification", 64);
         $service->confirm($verification);
         $suffix = "?verify=" . rawurlencode($verification) . "#interest";
@@ -42,7 +45,7 @@ try {
             "text" =>
                 "Your email is confirmed. Our team will review your application.",
         ];
-    } elseif (($_POST["action"] ?? "") === "update_interest") {
+    } elseif ($action === "update_interest") {
         $verification = WaterfrontClub::text($_POST, "verification", 64);
         $service->updateApplication($verification, $_POST);
         $suffix = "?verify=" . rawurlencode($verification) . "#interest";
