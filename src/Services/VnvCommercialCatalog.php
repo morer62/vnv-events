@@ -78,6 +78,19 @@ final class VnvCommercialCatalog
                 $cards[$product->slug] = self::displayProduct($product);
             }
         }
+        foreach (VnvProductionCatalog::services() as $key => $service) {
+            if (!isset($service['product_slug']) && !in_array($key, VnvStoreProduction::PROPOSALS, true)) continue;
+            $slug = $service['product_slug'] ?? $key;
+            $cards[$slug] = [
+                'slug' => $slug,
+                'name' => $service['name'],
+                'price' => $service['price'],
+                'minimum' => $service['eligibility'] ?? '',
+                'description' => $service['summary'],
+                'image' => $service['image'],
+                'concept' => $key === 'brand-activation',
+            ];
+        }
         return $cards;
     }
 

@@ -410,5 +410,5 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
         : ($isVnvGourmetService
             ? ['title' => $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
             : $defaultProductSeo),
-    'schemaJson' => PublicSeoService::productSchema($product, $productFaqs),
+    'schemaJson' => PublicSeoService::productSchema($product, $productFaqs, $catalogDisplay),
 ]);

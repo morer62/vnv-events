@@ -40,7 +40,7 @@ $subdivisions = [
         'catering' => [
             'name' => 'Catering',
             'url' => 'vnv-gourmet/',
-            'products' => ['hors-doeuvres-21-77-per-guest-min-25', 'brunch-specials', 'corporate-team-appreciation-catering-22-5-p-p-min-50', 'vnv-events-entree-sides-from-18-00-per-guest-min-25', 'seasonal-holiday-catering-minimum-15-guests-pricing-is-per-person', 'luxury-caviar-bar-experience'],
+            'products' => ['hors-doeuvres-21-77-per-guest-min-25', 'brunch-specials', 'corporate-team-appreciation-catering-22-5-p-p-min-50', 'vnv-events-entree-sides-from-18-00-per-guest-min-25', 'seasonal-holiday-catering-minimum-15-guests-pricing-is-per-person', 'luxury-caviar-bar-experience', 'candy-cart'],
             'request' => [['catering', 'Catering'], ['appetizers', 'Appetizers'], ['brunch-stations', 'Brunch Stations'], ['entr-es-sides', 'Entrées & Sides'], ['sushi-boat-packages', 'Sushi Boat Packages']],
         ],
         'live-food-stations' => [
@@ -190,13 +190,13 @@ $subdivisions = [
         'planning-coordination' => [
             'name' => 'Planning & Coordination',
             'url' => 'event-planners/',
-            'products' => ['day-coordinator-service-packages-premium', 'event-planners-premium-packag'],
+            'products' => ['day-coordinator-packages', 'event-planner-packages', 'wedding-planner-packages'],
             'request' => [['event-planner', 'Event Planner'], ['wedding-planner', 'Wedding Planner'], ['day-coordinator', 'Event Coordinator', 'Day Coordinator']],
         ],
         'full-event-production' => [
             'name' => 'Full Event Production',
             'url' => 'event-production/',
-            'products' => [],
+            'products' => ['production-essential', 'full-event-production', 'full-event-production-plus', 'advanced-production'],
             'request' => [['event-production', 'Event Production'], ['production-essential', 'Production Essential'], ['full-event-production', 'Full Event Production'], ['full-event-production-plus', 'Full Event Production Plus'], ['advanced-production', 'Advanced Production', 'Advanced & Large-Scale Production']],
         ],
         'corporate-experiences' => [
@@ -214,7 +214,7 @@ $subdivisions = [
         'brand-activations' => [
             'name' => 'Brand Activations',
             'url' => 'sponsor-activation-production/',
-            'products' => [],
+            'products' => ['brand-activation'],
             'request' => [['brand-activation', 'Brand Activation'], ['sponsorship-opportunities', 'Sponsorship Opportunities']],
         ],
         'logistics-infrastructure' => [

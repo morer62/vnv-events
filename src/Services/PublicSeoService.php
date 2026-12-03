@@ -131,7 +131,7 @@ class PublicSeoService
         ]);
     }
 
-    public static function productSchema(object $product, array $faqs = []): array
+    public static function productSchema(object $product, array $faqs = [], ?array $publicCatalogDisplay = null): array
     {
         $canonical = self::SITE_URL . '/product/' . trim((string)($product->slug ?? ''), '/');
         $name = self::clean($product->name ?? 'VNV Events Product');
@@ -165,6 +165,19 @@ class PublicSeoService
             'category' => self::productCategoryName($product),
             'offers' => self::productOffersNode($product, $canonical),
         ];
+
+        if ($publicCatalogDisplay !== null) {
+            unset($productNode['offers']);
+            if (preg_match('/\$([0-9,]+(?:\.[0-9]{2})?)/', $publicCatalogDisplay['price'], $match)) {
+                $productNode['offers'] = [
+                    '@type' => 'Offer',
+                    'url' => $canonical,
+                    'priceCurrency' => 'USD',
+                    'price' => self::moneyValue(str_replace(',', '', $match[1])),
+                    'seller' => ['@id' => self::LOCAL_BUSINESS_ID],
+                ];
+            }
+        }
 
         $sku = self::clean($product->sku ?? '');
         if ($sku !== '') {

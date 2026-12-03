@@ -16,7 +16,7 @@ $router->get(function () {
         'gourmet-hospitality' => ['pasta-station', 'artisan-burger-station', 'corporate-boxed-meals', 'appetizer-box'],
         'visual-experiences' => ['immersive-photo-rooms', 'led-screen-rental-high-definition-displays-for-your-event', 'custom-foam-board-or-fabric-backdrops', 'event-add-ons-dancing-on-the-clouds'],
         'entertainment-media' => ['dj-sound-services-for-events', 'photography-services', 'professional-videography-drone-services', 'streaming-services'],
-        'event-production' => ['event-planners-premium-packag', 'day-coordinator-service-packages-premium', 'round-cake-dessert-tables--white'],
+        'event-production' => ['event-planner-packages', 'day-coordinator-packages', 'production-essential', 'brand-activation'],
     ];
     $featured = [];
     foreach ($featuredSlugs as $division => $slugs) {
