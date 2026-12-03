@@ -1,0 +1,29 @@
+{% extends 'templates/base.twig' %}
+{% block styles %}<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-1'}) }}">{% endblock %}
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-catalog-shell vnv-division-page">
+    <header class="vnv-division-header">
+        <a href="{{ path('store-categories/') }}">All services</a>
+        <h1>{{ division.name }}</h1>
+        <p>{{ division.summary }}</p>
+    </header>
+    <div class="vnv-division-grid">
+        {% for card in division.cards %}
+        <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-service-{{ loop.index }}">
+            <div class="vnv-division-card__photo">
+                <img src="{{ asset_for(card.image) }}" alt="{{ card.alt }}" width="420" height="252" decoding="async" {% if loop.index > 2 %}loading="lazy"{% endif %}>
+            </div>
+            <div class="vnv-division-card__body">
+                <h2 id="division-service-{{ loop.index }}">{{ card.name }}</h2>
+                <p>{{ card.description }}</p>
+                {% if card.price %}<p class="vnv-division-card__price">{{ card.price }}</p>{% endif %}
+                <span class="vnv-division-card__action">{{ card.action }} {% include 'templates/components/vnv-arrow.twig' with {size: 14} %}</span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

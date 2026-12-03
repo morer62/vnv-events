@@ -1,11 +1,11 @@
 <div class="vnv-commercial-cards">
     {% for key, division in vnv_commercial_divisions %}
-        <a class="vnv-commercial-card vnv-commercial-card--{{ division.accent }}" href="{{ path('store-categories/#' ~ key) }}">
+        <a class="vnv-commercial-card vnv-commercial-card--{{ division.accent }}" href="{{ path(division.landing.url) }}">
             <img src="{{ asset_for(division.image) }}" alt="{{ division.alt }}" width="800" height="600" loading="lazy" decoding="async">
             <span class="vnv-commercial-card__body">
                 <i class="fa-solid fa-{{ division.icon }}" aria-hidden="true"></i>
-                <span class="vnv-commercial-card__name">{{ division.name }}</span>
-                <span class="vnv-commercial-card__summary">{{ division.summary }}</span>
+                <span class="vnv-commercial-card__name">{{ division.landing.name }}</span>
+                <span class="vnv-commercial-card__summary">{{ division.landing.summary|default(division.summary) }}</span>
                 <span class="vnv-commercial-card__arrow">{% include 'templates/components/vnv-arrow.twig' %}</span>
             </span>
         </a>

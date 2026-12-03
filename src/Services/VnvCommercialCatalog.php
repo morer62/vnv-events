@@ -55,6 +55,44 @@ final class VnvCommercialCatalog
         return null;
     }
 
+    public static function divisionLanding(string $key): ?array
+    {
+        $division = self::divisions()[$key] ?? null;
+        if ($division === null) return null;
+
+        $landing = $division['landing'];
+        $products = self::productCards();
+        $cards = [];
+        foreach ($landing['subdivisions'] ?? array_keys($division['subdivisions']) as $slug) {
+            $category = $division['subdivisions'][$slug];
+            [$photo, $alt, $description, $action] = $category['card'];
+            $pricedProduct = $category['card'][4] ?? null;
+            $price = $pricedProduct ? ($products[$pricedProduct]['price'] ?? '') : '';
+            if (preg_match('/^\$\d/', $price)) {
+                $price = 'From ' . $price;
+            }
+            $priceLabel = $category['card'][5] ?? '';
+            $cards[] = [
+                'name' => $category['name'],
+                'url' => $category['url'],
+                'image' => 'assets/images/' . $photo,
+                'alt' => $alt,
+                'description' => $description,
+                'action' => $action,
+                'price' => preg_match('/\$\d/', $price)
+                    ? ($priceLabel === '' ? $price : $priceLabel . ' ' . lcfirst($price))
+                    : ($category['card_price'] ?? null),
+            ];
+        }
+
+        return [
+            'name' => $landing['name'],
+            'url' => $landing['url'],
+            'summary' => $landing['summary'] ?? $division['summary'],
+            'cards' => $cards,
+        ];
+    }
+
     public static function productSubdivision(string $slug): ?array
     {
         foreach (self::divisions() as $division) {

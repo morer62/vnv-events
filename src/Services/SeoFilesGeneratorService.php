@@ -387,6 +387,9 @@ class SeoFilesGeneratorService
 
         if (SiteContext::siteKey() === 'vnvevents') {
             $static[] = ['/gourmet-to-go', 'VNV Gourmet To Go', 'weekly', 0.8];
+            foreach (VnvCommercialCatalog::divisions() as $division) {
+                $static[] = ['/' . $division['landing']['url'], $division['landing']['name'], 'weekly', 0.8];
+            }
         }
 
         foreach ($static as [$path, $title, $freq, $priority]) {

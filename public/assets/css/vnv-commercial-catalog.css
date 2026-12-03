@@ -151,6 +151,45 @@
 .vnv-catalog-card p { margin:0;color:#3c5150;line-height:1.45; }
 .vnv-catalog-card strong { color:#172e2c; }
 
+.vnv-division-page { padding-block: clamp(1.5rem, 4vw, 3rem); }
+.vnv-division-header { margin-block-end: 1.5rem; }
+.vnv-division-header > a { color: #10675c; font-size: .9rem; font-weight: 750; text-underline-offset: .2rem; }
+.vnv-division-header h1 { color: #142220; margin: .5rem 0 .35rem; font-size: clamp(2rem, 5vw, 3.65rem); line-height: 1.06; }
+.vnv-division-header p { color: #3d5652; margin: 0; }
+.vnv-division-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: .9rem;
+}
+.vnv-division-card {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #d7e4e0;
+    border-radius: .9rem;
+    background: #fff;
+    color: #142220;
+    text-decoration: none;
+}
+.vnv-division-card:hover { border-color: #53857a; color: #142220; text-decoration: none; }
+.vnv-division-card:focus-visible { outline: 3px solid #177769; outline-offset: 3px; }
+.vnv-division-card__photo { position: relative; aspect-ratio: 5/3; background: #e3eee9; }
+.vnv-division-card__photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vnv-division-card__body { display: flex; flex-direction: column; gap: .42rem; padding: .95rem; }
+.vnv-division-card__body h2 { margin: 0; font-size: 1.12rem; line-height: 1.2; font-weight: 800; }
+.vnv-division-card__body p { margin: 0; font-size: .9rem; line-height: 1.42; color: #3d5652; }
+.vnv-division-card__body .vnv-division-card__price { color: #193b34; font-weight: 750; }
+.vnv-division-card__action { display: inline-flex; align-items: center; gap: .35rem; margin-top: auto; color: #096759; font-size: .87rem; font-weight: 800; }
+.vnv-division-card__action svg { flex: none; }
+.vnv-division-card:hover .vnv-division-card__action { text-decoration: underline; text-underline-offset: .2rem; }
+@media (max-width: 520px) {
+    .vnv-division-grid { grid-template-columns: 1fr; gap: .65rem; }
+    .vnv-division-card { grid-template-columns: 34% minmax(0, 1fr); grid-template-rows: 1fr; }
+    .vnv-division-card__photo { aspect-ratio: auto; }
+    .vnv-division-card__body { padding: .72rem; }
+}
+
 .vnv-request-subdivision { margin:.3rem 0;padding:.35rem .5rem;border-bottom:1px solid rgba(255,255,255,.18); }
 .vnv-request-subdivision summary { cursor:pointer;padding:.25rem 0; }
 .vnv-request-subdivision .vnv-request-pill-list { padding:.6rem 0; }

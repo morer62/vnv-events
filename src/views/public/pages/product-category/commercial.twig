@@ -4,7 +4,8 @@
 {% include 'templates/layout/publicHeaderVnv.html.twig' %}
 <main class="vnv-catalog-shell">
     <header class="vnv-catalog-header">
-        <a href="{{ path('store-categories/#' ~ category.division_key) }}">{{ category.division }}</a>
+        {% set parent_division = vnv_commercial_divisions[category.division_key].landing %}
+        <a href="{{ path(parent_division.url) }}">{{ parent_division.name }}</a>
         <h1>{{ category.name }}</h1>
         <div class="vnv-catalog-links">
             {% if category.reference is defined %}<a href="{{ path(category.reference) }}">Explore services &amp; packages</a>{% endif %}
