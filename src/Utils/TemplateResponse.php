@@ -138,11 +138,13 @@ class TemplateResponse
             );
         }
 
-        $vnvPublic = SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
-            && str_starts_with(str_replace('\\', '/', $templateChild), 'public/');
+        $isVnvSite = SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY;
+        $viewPath = str_replace('\\', '/', $templateChild);
+        $vnvPublic = $isVnvSite && str_starts_with($viewPath, 'public/');
+        $showCommercialNavigation = $vnvPublic || ($isVnvSite && str_starts_with($viewPath, 'templates/pages/'));
         $html = $twig->render($templateChild, [
             "user" => LoginService::getSession(),
-            "vnv_commercial_divisions" => $vnvPublic ? \App\Services\VnvCommercialCatalog::divisions() : [],
+            "vnv_commercial_divisions" => $showCommercialNavigation ? \App\Services\VnvCommercialCatalog::divisions() : [],
             "alertMessage" => MessageUtil::getMessage(),
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,
