@@ -1,0 +1,36 @@
+    const gourmetOrder = document.getElementById('isGourmetToGo');
+    const deliveryFeeInput = document.getElementById('orderDeliveryFee');
+    const deliveryServiceIds = {{ delivery_service_ids|default([])|json_encode|raw }};
+
+    function isGourmetDelivery() {
+        return gourmetOrder?.checked === true;
+    }
+
+    function updateDeliveryFields() {
+        if (!gourmetOrder) return;
+        const enabled = isGourmetDelivery();
+        const form = gourmetOrder.form;
+        form.querySelectorAll('[data-delivery-label]').forEach(label => {
+            label.textContent = enabled ? label.dataset.deliveryLabel : label.dataset.eventLabel;
+        });
+        const endField = form.querySelector('[data-event-end]');
+        endField.hidden = enabled;
+        endField.querySelector('input').disabled = enabled;
+        const editStart = form.querySelector('[data-order-start]');
+        if (editStart) editStart.required = enabled;
+        document.getElementById('orderDeliveryFeeRow').hidden = !enabled;
+        deliveryFeeInput.disabled = !enabled || deliveryFeeInput.hasAttribute('data-fee-locked');
+        deliveryFeeInput.required = enabled && !deliveryFeeInput.disabled;
+        updateSubtotal();
+    }
+
+    function isManagedDeliveryLine(row, serviceId) {
+        if (!gourmetOrder) return false;
+        const managed = isGourmetDelivery() && deliveryServiceIds.includes(Number(serviceId));
+        row.hidden = managed;
+        return managed;
+    }
+
+    gourmetOrder?.addEventListener('change', updateDeliveryFields);
+    deliveryFeeInput?.addEventListener('input', updateSubtotal);
+    document.addEventListener('DOMContentLoaded', updateDeliveryFields);

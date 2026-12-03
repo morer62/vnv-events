@@ -53,6 +53,7 @@
 
         <form method="POST" id="quoteEditForm" data-vnv-async data-async-success-url="{{ path('panel/planner-hub/management/orders/orders') }}" data-async-success-message="Order updated successfully." data-async-waiting="Updating order...">
             <input type="hidden" name="id" value="{{ order.id }}">
+            {% if can_set_gourmet %}{% include 'templates/components/gourmetToGoOrderFields.twig' %}{% endif %}
 
             <div class="row mb-3">
                 <div class="col-md-6">
@@ -63,7 +64,7 @@
 
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">Date</label>
+                    <label class="form-label"><span data-event-label="Date" data-delivery-label="Delivery Date">{{ is_gourmet ? 'Delivery Date' : 'Date' }}</span></label>
                     <input type="date" name="event_date" value="{{ order.event_date|date("Y-m-d") }}" class="form-control" required>
                 </div>
 
@@ -73,17 +74,17 @@
                     
 
                 <div class="col-md-3">
-                    <label class="form-label">Address</label>
+                    <label class="form-label"><span data-event-label="Address" data-delivery-label="Delivery Address">{{ is_gourmet ? 'Delivery Address' : 'Address' }}</span></label>
                     <input type="text" name="address" value="{{ order.address }}" class="form-control" id="autocomplete-address"  required data-places >
                 </div>
             </div>
 
             <div class="row mb-3">
                 <div class="col-md-3">
-                    <label class="form-label">Start Time</label>
-                    <input type="time" name="start_time" value="{{ order.start_time }}" class="form-control">
+                    <label class="form-label"><span data-event-label="Start Time" data-delivery-label="Required Delivery Time">{{ is_gourmet ? 'Required Delivery Time' : 'Start Time' }}</span></label>
+                    <input type="time" name="start_time" value="{{ order.start_time }}" class="form-control" data-order-start>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-3" data-event-end>
                     <label class="form-label">End Time</label>
                     <input type="time" name="end_time" value="{{ order.end_time }}" class="form-control">
                 </div>
@@ -170,7 +171,7 @@
                     <label class="form-label">Discount Type</label>
                     <select name="discount_type" class="form-select" {% if limitedEdit %}disabled{% endif %}>
                         <option value="amount" {% if order.discount_type == 'amount' %}selected{% endif %}>$ Amount</option>
-                        <option value="percent" {% if order.discount_type == 'percent' %}selected{% endif %}>% Percentage</option>
+                        <option value="percent" {% if order.discount_type == 'percent' or (is_gourmet and order.discount_type == 'percentage') %}selected{% endif %}>% Percentage</option>
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -656,6 +657,8 @@
         currentService = null;
     }
 
+    {% include 'templates/components/gourmetToGoOrderScript.twig' %}
+
     function updateSubtotal() {
         let subtotalServicios = 0;
         selectedServices = [];
@@ -663,6 +666,7 @@
         document.querySelectorAll("#serviceRows tr").forEach((row, index) => {
             const serviceInput = row.querySelector(".service-input");
             const serviceId = serviceInput?.getAttribute("data-service-id");
+            if (isManagedDeliveryLine(row, serviceId)) return;
             const price = num(serviceInput?.getAttribute("data-price") || 0);
             const qty = parseInt(row.querySelector(".qty-input")?.value) || 0;
             const subtotalInput = row.querySelector(".subtotal-input");
@@ -691,6 +695,7 @@
             });
         });
 
+        if (isGourmetDelivery()) subtotalServicios += num(deliveryFeeInput.value || 0);
         const discountType = document.querySelector('select[name="discount_type"]')?.value || "amount";
         const discountValue = num(document.querySelector('input[name="discount_value"]')?.value || 0);
         const descuento = (discountType === 'amount')

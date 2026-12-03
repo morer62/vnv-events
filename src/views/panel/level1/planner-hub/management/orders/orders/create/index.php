@@ -18,6 +18,8 @@ use App\Services\EmailService;
 use App\Repositories\NotificationsRepository;
 use App\Repositories\TipsRepository;
 use App\Services\ManagerAvailabilityService;
+use App\Services\GourmetToGoOrder;
+use App\Services\OrderCalculatorService;
 use App\Repositories\Connection;
 use App\Repositories\LeadIntakeRepository;
 
@@ -114,6 +116,7 @@ $router->get(function () {
     }
     if(!$prefillClient&&$prefillEmail){$candidateClient=$userRepo->getOneWithoutOwnership(['email'=>$prefillEmail,'level'=>5,'id_owner'=>$user->getOwner()]);if($candidateClient)$prefillClient=$candidateClient;}
 
+    $canSetGourmet = !$isSubOrder && GourmetToGoOrder::allowed($user->getLevel(), (int)$user->getOwner());
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "services" => $services,
         "contracts" => $contracts,
@@ -122,7 +125,8 @@ $router->get(function () {
         'base_url' => $_ENV["APP_URL"],
         "parentOrder" => $parentOrder,
         "isSubOrder" => $isSubOrder,
-        "can_manage_vnv_store_orders" => $user->getLevel() === 1 && \App\Utils\SiteContext::siteKey() === 'vnvevents',
+        "can_set_gourmet" => $canSetGourmet,
+        "delivery_service_ids" => $canSetGourmet ? GourmetToGoOrder::deliveryServices((int)$user->getOwner())['fee_ids'] : [],
         "prefillEmail" => $prefillEmail,
         "prefillClient" => $prefillClient,
         "tips" => $tips
@@ -141,6 +145,8 @@ $router->post(function () {
 
     $parentOrderId = $_POST["parent_order_id"] ?? null;
     $isSubOrder = !empty($parentOrderId);
+    $isGourmet = !$isSubOrder && ($_POST['is_gourmet_to_go'] ?? null) === '1'
+        && GourmetToGoOrder::allowed($user->getLevel(), (int)$user->getOwner());
 
     if ($isSubOrder) {
         if ($user->getLevel() === 4) {
@@ -200,6 +206,16 @@ $router->post(function () {
     $userLocalTimestamp = $_POST["user_local_timestamp"] ?? null;
 
     $services = json_decode($services, true);
+
+    if ($isGourmet) {
+        try {
+            $hourEnd = GourmetToGoOrder::deliveryEnd((string)$hourStart);
+            $services = GourmetToGoOrder::withDeliveryFee($services ?? [], (int)$user->getOwner(), $_POST['delivery_fee'] ?? null);
+        } catch (DomainException $error) {
+            MessageUtil::setMessage($error->getMessage(), 'Order details', 'warning');
+            LocationUtils::reload();
+        }
+    }
 
     if (!$client || !$date || !$address || !$hourStart || !$hourEnd || !$id_contract || empty($services)) {
         MessageUtil::setMessage("Missing required fields.");
@@ -327,20 +343,31 @@ $router->post(function () {
             $orderData["created_at"] = $userLocalTimestamp;
         }
 
+        $orderDb = $isGourmet ? $orderRepo->db : null;
+        if ($isGourmet) {
+            $orderData['is_gourmet_to_go'] = 1;
+            $orderData['discount_type'] = $db_discount_type;
+            $orderData['discount_value'] = $discount_value;
+            $assignedRepo->db = $orderDb;
+        }
         $serviceOwnerId = $ownerData['id_owner'] ?? $user->getOwner();
-        $availabilityEngine = new ManagerAvailabilityService();
+        $availabilityEngine = new ManagerAvailabilityService($orderDb);
         $availability = $availabilityEngine->evaluate((int)$serviceOwnerId, (string)$date, (string)$hourStart, (string)$hourEnd, (int)$orderData['setup_minutes'], $orderData['main_manager_id']);
         $managerConflictMessage = $availability['status'] !== ManagerAvailabilityService::AVAILABLE
             ? 'Order created, but the Main Manager assignment needs review. '.$availability['message']
             : null;
         try {
+            $orderDb?->beginTransaction();
             if ($user->getLevel() === 4 && isset($ownerData['id_owner']) && $ownerData['id_owner'] != $user->getOwner()) {
                 $orderId = $orderRepo->addWithExplicitOwner($orderData);
             } else {
-                $orderRepo->add($orderData);
+                $saved = $orderRepo->add($orderData);
+                if ($isGourmet && !$saved) {
+                    throw new RuntimeException('The delivery order could not be saved.');
+                }
                 $orderId = $orderRepo->getLastId();
             }
-            if(!empty($_POST['lead_intake_id'])){(new LeadIntakeRepository())->update((int)($ownerData['id_owner']??$user->getOwner()),(int)$_POST['lead_intake_id'],['converted_order_id'=>$orderId,'status'=>'CONVERTED']);}
+            if(!empty($_POST['lead_intake_id'])){(new LeadIntakeRepository($orderDb))->update((int)($ownerData['id_owner']??$user->getOwner()),(int)$_POST['lead_intake_id'],['converted_order_id'=>$orderId,'status'=>'CONVERTED']);}
 
             $availabilityEngine->record((int)$serviceOwnerId, 'ORDER', (int)$orderId, $availability, $orderData['main_manager_id'], $user->getId());
             $selectedManager = $orderData['main_manager_id'] ?: ($availability['suggested_manager_id'] ?? null);
@@ -359,7 +386,7 @@ $router->post(function () {
                     : ($service ? $service->price : 0);
                 $description = $service ? ($service->description ?? null) : null;
                 
-                $assignedRepo->add([
+                $lineSaved = $assignedRepo->add([
                     "id_order" => $orderId,
                     "id_service" => $item["service"],
                     "quantity" => $item["qty"],
@@ -370,11 +397,17 @@ $router->post(function () {
                     "is_variable" => $item["is_variable"] ?? "NO",
                     "variable_price" => $item["variable_price"] ?? null
                 ]);
+                if ($isGourmet && !$lineSaved) {
+                    throw new RuntimeException('The order items could not be saved.');
+                }
             }
 
             $statusWorkflow = "INVOICE_DRAFT"; 
 
             $historyRepo = new OrdersStatusHistoryRepository();
+            if ($orderDb) {
+                $historyRepo->db = $orderDb;
+            }
 
             $historyRepo->add([
                 "id_order" => $orderId,
@@ -388,6 +421,9 @@ $router->post(function () {
                 "status_workflow" => $statusWorkflow
             ], ["id" => $orderId]);
 
+            $orderDb?->commit();
+            $orderDb = null;
+
             $message = $managerConflictMessage ?: "Order created successfully!";
             $notificationMessage = "New order VNV 341{$orderId} has been created. Please log in to your account to view the details.";
             $creationSuccess = true;
@@ -400,6 +436,9 @@ $router->post(function () {
             }
             
         } catch (\Throwable $e) {
+            if ($orderDb) {
+                $orderDb->rollback();
+            }
             MessageUtil::setMessage("Error creating order: " . $e->getMessage());
             LocationUtils::reload();
         }
@@ -515,6 +554,8 @@ $router->post(function () {
                 $taxRate = $tax_percentage;
                 $tax = $base * ($taxRate / 100);
                 $totalAmount = $base + $tax;
+            } elseif ($isGourmet) {
+                $totalAmount = OrderCalculatorService::calculateTotal($orderRepo->getOne(['id' => $orderId]))['total'];
             } else {
                 $discountType = $db_discount_type;
                 $discountValue = $actual_discount_value;

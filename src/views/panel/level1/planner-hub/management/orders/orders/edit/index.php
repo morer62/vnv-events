@@ -15,6 +15,7 @@ use App\Repositories\OrdersPaymentSplitRepository;
 use App\Services\NotificationService;
 use App\Repositories\TipsRepository;
 use App\Services\ManagerAvailabilityService;
+use App\Services\GourmetToGoOrder;
 use App\Services\ArchivedOrderService;
 use App\Repositories\Connection;
 
@@ -124,6 +125,20 @@ $router->get(callback: function () {
     $managerDb->bind(':fallback', $_ENV['VNV_DEFAULT_MANAGER_EMAIL'] ?? 'info@vnvevents.com');
     $managers = $managerDb->fetchAll();
     
+    $canSetGourmet = GourmetToGoOrder::allowed($user->getLevel(), (int)$order->id_owner)
+        && (int)$order->id_owner === (int)$user->getOwner();
+    $isGourmet = $canSetGourmet && !empty($order->is_gourmet_to_go);
+    $deliveryServiceIds = $canSetGourmet ? GourmetToGoOrder::deliveryServices((int)$order->id_owner)['fee_ids'] : [];
+    $assigned = $assignedRepo->getAllBy(['id_order' => $order->id]);
+    $deliveryFee = 0.0;
+    if ($isGourmet) {
+        $deliveryFee = array_sum(array_map(
+            static fn ($line) => in_array((int)$line->id_service, $deliveryServiceIds, true) ? (float)$line->subtotal : 0.0,
+            $assigned
+        ));
+        $assigned = GourmetToGoOrder::withoutDeliveryLines($assigned, $deliveryServiceIds, 'id_service');
+    }
+
     return TemplateResponse::render(__DIR__ . "/index.twig", [
             ...$context,
             "order" => $order,
@@ -131,9 +146,11 @@ $router->get(callback: function () {
             "contracts" => $contracts,
             "services" => $services,
             "tips" => $tips,
-            "assigned" => $assignedRepo->getAllBy([
-                "id_order" => $order->id
-            ]),
+            "assigned" => $assigned,
+            "can_set_gourmet" => $canSetGourmet,
+            "is_gourmet" => $isGourmet,
+            "delivery_fee" => $deliveryFee,
+            "delivery_service_ids" => $deliveryServiceIds,
             "payment_statuses" => OrdersRepository::PAYMENT_STATUSES,
             "canModify" => $canModify,
             "limitedEdit" => $limitedEdit,
@@ -212,6 +229,24 @@ $router->post(function () {
     // Si ya se ha recibido pago, permitir edición limitada (fecha, dirección, hora inicio, contrato)
     $isLimited = ($order->status_workflow === 'INVOICE_PARTIAL' || $order->status_workflow === 'INVOICE_PAID');
 
+    $canSetGourmet = GourmetToGoOrder::allowed($user->getLevel(), (int)$order->id_owner)
+        && (int)$order->id_owner === (int)$user->getOwner();
+    $wasGourmet = $canSetGourmet && !empty($order->is_gourmet_to_go);
+    $isGourmet = $canSetGourmet && ($isLimited ? $wasGourmet : ($_POST['is_gourmet_to_go'] ?? null) === '1');
+    $services = !$isLimited ? json_decode($_POST["selectedServices"] ?? "[]", true) : [];
+    $endTime = $_POST['end_time'] ?? '';
+    if ($isGourmet) {
+        try {
+            $endTime = GourmetToGoOrder::deliveryEnd((string)($_POST['start_time'] ?? ''));
+            if (!$isLimited) {
+                $services = GourmetToGoOrder::withDeliveryFee($services ?? [], (int)$order->id_owner, $_POST['delivery_fee'] ?? null);
+            }
+        } catch (DomainException $error) {
+            MessageUtil::setMessage($error->getMessage(), 'Order details', 'warning');
+            LocationUtils::redirectInternal('panel/planner-hub/management/orders/orders/edit?id=' . (int)$order->id);
+        }
+    }
+
     // Si hay split registrado y es "split"
     if ($split && $split->split_type === 'split') {
         $totalNew = $repo->calculateTotal($id); // según los nuevos servicios
@@ -233,7 +268,6 @@ $router->post(function () {
     if (!$isLimited) {
         // Calcular el subtotal de los servicios
         $subtotal = 0;
-        $services = json_decode($_POST["selectedServices"] ?? "[]", true);
         foreach ($services as $service) {
             $subtotal += (float)$service['subtotal'];
         }
@@ -249,7 +283,7 @@ $router->post(function () {
     $setupMinutes = max(0, (int)($_POST['setup_minutes'] ?? ($order->setup_minutes ?? 60)));
     $managerId = !empty($_POST['main_manager_id']) ? (int)$_POST['main_manager_id'] : null;
     $availabilityEngine = new ManagerAvailabilityService();
-    $availability = $availabilityEngine->evaluate((int)$order->id_owner, (string)$_POST['event_date'], (string)$_POST['start_time'], (string)$_POST['end_time'], $setupMinutes, $managerId, (int)$order->id);
+    $availability = $availabilityEngine->evaluate((int)$order->id_owner, (string)$_POST['event_date'], (string)$_POST['start_time'], (string)$endTime, $setupMinutes, $managerId, (int)$order->id);
     $checkId = $availabilityEngine->record((int)$order->id_owner, 'ORDER', (int)$order->id, $availability, $managerId, $user->getId());
     $overrideReason = trim((string)($_POST['availability_override_reason'] ?? ''));
     if (($availability['status'] ?? '') !== ManagerAvailabilityService::AVAILABLE && $overrideReason !== '') {
@@ -273,7 +307,7 @@ $router->post(function () {
         $data = [
             "event_date" => $_POST["event_date"],
             "start_time" => $_POST["start_time"],
-            "end_time" => $_POST["end_time"],
+            "end_time" => $endTime,
             "address" => $_POST["address"],
             "notes" => $_POST["notes"] ?? "",
             "proposal_requires_approval" => isset($_POST["proposal_requires_approval"]) ? 1 : 0,
@@ -292,7 +326,7 @@ $router->post(function () {
             "id_client" => $_POST["id_client"],
             "event_date" => $_POST["event_date"],
             "start_time" => $_POST["start_time"],
-            "end_time" => $_POST["end_time"],
+            "end_time" => $endTime,
             "address" => $_POST["address"],
             "discount_type" => $_POST["discount_type"] ?? "amount",
             "discount_value" => $_POST["discount_value"] ?? 0,
@@ -315,69 +349,102 @@ $router->post(function () {
         if (!$contractSigned) {
             $data["id_contract"] = $_POST["id_contract"];
         }
-    }
-
-    $repo->update($data, ["id" => $id]);
-
-    if (($availability['status'] ?? '') !== ManagerAvailabilityService::AVAILABLE && $overrideReason === '') {
-        $availabilityEngine->notifyLevelOne((int)$order->id_owner, 'Manager scheduling conflict on order #'.$order->id.'. Changes were saved and the assignment needs review.', 'panel/planner-hub/management/orders/orders/edit?id='.$order->id);
-        MessageUtil::setMessage('Order updated. '.$availability['message'].' The conflict remains visible for Level 1 review.', 'Manager conflict: review required', 'warning');
-    }
-
-    // Actualizar servicios sólo si no es edición limitada
-    if (!$isLimited) {
-        // Primero, obtener los servicios existentes para preservar unit_price y description
-        $existingServices = $assignedRepo->getAllBy(["id_order" => $id]);
-        $existingPrices = [];
-        $existingDescriptions = [];
-        foreach ($existingServices as $existing) {
-            // Guardar unit_price por id_service (usar el histórico si existe)
-            $key = $existing->id_service;
-            if (!isset($existingPrices[$key]) || $existing->unit_price > 0) {
-                $existingPrices[$key] = $existing->unit_price > 0 
-                    ? $existing->unit_price 
-                    : ($existing->subtotal / max($existing->quantity, 1));
-            }
-            // Guardar description histórica si existe
-            if (!isset($existingDescriptions[$key]) && isset($existing->description) && $existing->description) {
-                $existingDescriptions[$key] = $existing->description;
+        if ($canSetGourmet && ($isGourmet || $wasGourmet)) {
+            $data['is_gourmet_to_go'] = (int)$isGourmet;
+            if ($isGourmet && $data['discount_type'] === 'percent') {
+                $data['discount_type'] = 'percentage';
             }
         }
-        
-        // Ahora eliminar y volver a insertar
-        $assignedRepo->delete(["id_order" => $id]);
-        $services = json_decode($_POST["selectedServices"] ?? "[]", true);
-        $serviceRepo = new OrdersServiceRepository();
-        
-        foreach ($services as $item) {
-            $serviceId = $item["service"];
-            
-            // Si el servicio ya existía, usar su precio y descripción históricos
-            // Si es nuevo, usar el precio y descripción actuales del servicio
-            if (isset($existingPrices[$serviceId])) {
-                $unitPrice = $existingPrices[$serviceId];
-                $description = $existingDescriptions[$serviceId] ?? null;
-            } else {
-                // Servicio nuevo: obtener precio y descripción actuales
-                $service = $serviceRepo->getByIdWithoutOwnershipCheck($serviceId);
-                $unitPrice = ($item["is_variable"] ?? "NO") === "YES" && isset($item["variable_price"]) 
-                    ? $item["variable_price"] 
-                    : ($service ? $service->price : 0);
-                $description = $service ? ($service->description ?? null) : null;
-            }
-            
-            $assignedRepo->add([
-                "id_order" => $id,
-                "id_service" => $serviceId,
-                "quantity" => $item["qty"],
-                "unit_price" => $unitPrice,
-                "description" => $description,
-                "subtotal" => $item["subtotal"],
-                "id_owner" => $user->getOwner(),
-                "is_variable" => $item["is_variable"] ?? "NO",
-                "variable_price" => $item["variable_price"] ?? null
-            ]);
+    }
+
+    $orderDb = !$isLimited && ($isGourmet || $wasGourmet) ? $repo->db : null;
+    if ($orderDb) {
+        $assignedRepo->db = $orderDb;
+        $orderDb->beginTransaction();
+    }
+    try {
+        $saved = $repo->update($data, ["id" => $id]);
+        if ($orderDb && !$saved) {
+            throw new RuntimeException('The delivery order could not be updated.');
         }
+
+        if (($availability['status'] ?? '') !== ManagerAvailabilityService::AVAILABLE && $overrideReason === '') {
+            $availabilityEngine->notifyLevelOne((int)$order->id_owner, 'Manager scheduling conflict on order #'.$order->id.'. Changes were saved and the assignment needs review.', 'panel/planner-hub/management/orders/orders/edit?id='.$order->id);
+            MessageUtil::setMessage('Order updated. '.$availability['message'].' The conflict remains visible for Level 1 review.', 'Manager conflict: review required', 'warning');
+        }
+
+        // Actualizar servicios sólo si no es edición limitada
+        if (!$isLimited) {
+            // Primero, obtener los servicios existentes para preservar unit_price y description
+            $existingServices = $assignedRepo->getAllBy(["id_order" => $id]);
+            $existingPrices = [];
+            $existingDescriptions = [];
+            foreach ($existingServices as $existing) {
+                // Guardar unit_price por id_service (usar el histórico si existe)
+                $key = $existing->id_service;
+                if (!isset($existingPrices[$key]) || $existing->unit_price > 0) {
+                    $existingPrices[$key] = $existing->unit_price > 0
+                        ? $existing->unit_price
+                        : ($existing->subtotal / max($existing->quantity, 1));
+                }
+                // Guardar description histórica si existe
+                if (!isset($existingDescriptions[$key]) && isset($existing->description) && $existing->description) {
+                    $existingDescriptions[$key] = $existing->description;
+                }
+            }
+
+            // Ahora eliminar y volver a insertar
+            $removed = $assignedRepo->delete(["id_order" => $id]);
+            if ($orderDb && !$removed) {
+                throw new RuntimeException('The order items could not be updated.');
+            }
+            $serviceRepo = new OrdersServiceRepository();
+
+            foreach ($services as $item) {
+                $serviceId = $item["service"];
+
+                // Si el servicio ya existía, usar su precio y descripción históricos
+                // Si es nuevo, usar el precio y descripción actuales del servicio
+                if ($isGourmet && !empty($item['is_delivery_fee'])) {
+                    $unitPrice = $item['variable_price'];
+                    $description = $existingDescriptions[$serviceId] ?? null;
+                } elseif (isset($existingPrices[$serviceId])) {
+                    $unitPrice = $existingPrices[$serviceId];
+                    $description = $existingDescriptions[$serviceId] ?? null;
+                } else {
+                    // Servicio nuevo: obtener precio y descripción actuales
+                    $service = $serviceRepo->getByIdWithoutOwnershipCheck($serviceId);
+                    $unitPrice = ($item["is_variable"] ?? "NO") === "YES" && isset($item["variable_price"])
+                        ? $item["variable_price"]
+                        : ($service ? $service->price : 0);
+                    $description = $service ? ($service->description ?? null) : null;
+                }
+
+                $lineSaved = $assignedRepo->add([
+                    "id_order" => $id,
+                    "id_service" => $serviceId,
+                    "quantity" => $item["qty"],
+                    "unit_price" => $unitPrice,
+                    "description" => $description,
+                    "subtotal" => $item["subtotal"],
+                    "id_owner" => $user->getOwner(),
+                    "is_variable" => $item["is_variable"] ?? "NO",
+                    "variable_price" => $item["variable_price"] ?? null
+                ]);
+                if ($orderDb && !$lineSaved) {
+                    throw new RuntimeException('The order items could not be saved.');
+                }
+            }
+        }
+        $orderDb?->commit();
+    } catch (Throwable $error) {
+        if (!$orderDb) {
+            throw $error;
+        }
+        $orderDb->rollback();
+        error_log('Gourmet To Go order edit failed: ' . $error->getMessage());
+        MessageUtil::setMessage('The delivery order could not be updated. Please try again.', 'Order details', 'error');
+        LocationUtils::redirectInternal('panel/planner-hub/management/orders/orders/edit?id=' . (int)$order->id);
     }
 
     // 🔔 Notificar al cliente y al owner sobre la edición de la orden

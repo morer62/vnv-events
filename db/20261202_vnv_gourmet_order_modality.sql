@@ -1,0 +1,2 @@
+ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS is_gourmet_to_go TINYINT(1) NOT NULL DEFAULT 0;

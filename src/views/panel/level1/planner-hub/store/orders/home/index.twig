@@ -9,7 +9,6 @@
             <p>Weekly operations board: approve, prepare and assign kitchen or delivery work.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-        {% if vnv_food_order_types|default([]) %}<a href="{{ path('panel/planner-hub/store/orders/create') }}" class="btn vnv-btn-ghost">Create Food Order</a>{% endif %}
         <a href="{{ path('panel/planner-hub/store/carts/home') }}" class="btn vnv-btn-ghost">
             View Abandoned Carts
         </a>

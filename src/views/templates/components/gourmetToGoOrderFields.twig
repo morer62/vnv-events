@@ -1,0 +1,12 @@
+<div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" id="isGourmetToGo" name="is_gourmet_to_go" value="1"
+           {% if is_gourmet|default(false) %}checked{% endif %} {% if limitedEdit|default(false) %}disabled{% endif %}>
+    <label class="form-check-label" for="isGourmetToGo">Gourmet To Go Order</label>
+</div>
+<div class="mb-3" id="orderDeliveryFeeRow" {% if not is_gourmet|default(false) %}hidden{% endif %}>
+    <label class="form-label" for="orderDeliveryFee">Delivery Fee</label>
+    <input class="form-control" type="number" id="orderDeliveryFee" name="delivery_fee" min="0" max="99999999.99"
+           step="0.01" value="{{ delivery_fee|default(0)|number_format(2, '.', '') }}"
+           {% if not is_gourmet|default(false) or limitedEdit|default(false) %}disabled{% endif %}
+           {% if limitedEdit|default(false) %}data-fee-locked{% endif %}>
+</div>

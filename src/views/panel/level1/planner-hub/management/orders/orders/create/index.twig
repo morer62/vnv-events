@@ -25,17 +25,6 @@
     <i data-feather="plus"></i> Back to Orders and Estimates
 </a>
 
-{% if can_manage_vnv_store_orders and not isSubOrder %}
-    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Order type">
-        <span class="btn btn-dark" aria-current="page">Event / Full-Service Order</span>
-        <a class="btn btn-outline-dark" href="{{ path('panel/planner-hub/store/orders/create') }}?type=GOURMET_TO_GO">Gourmet To Go</a>
-        <a class="btn btn-outline-dark" href="{{ path('panel/planner-hub/store/orders/create') }}?type=CORPORATE_BOXED_MEALS">Corporate Boxed Meals</a>
-    </nav>
-    <a class="btn btn-outline-dark mb-3 ms-2" href="{{ path('panel/planner-hub/store/orders/home') }}?date_basis=fulfillment">
-        View scheduled Gourmet To Go orders
-    </a>
-{% endif %}
-
 {% if isSubOrder %}
 <div class="alert alert-info mb-4">
     <h5><i data-feather="clipboard"></i> Sub-Order Information</h5>
@@ -62,6 +51,7 @@
                 <input type="hidden" name="id_contract" value="{{ parentOrder.id_contract }}">
                 <input type="hidden" name="total_team_needed" value="{{ parentOrder.total_team_needed }}">
             {% else %}
+                {% if can_set_gourmet %}{% include 'templates/components/gourmetToGoOrderFields.twig' %}{% endif %}
                 {% if leadIntake %}<input type="hidden" name="lead_intake_id" value="{{ leadIntake.id }}"><div class="alert alert-info">Creating an estimate from Lead Intake #{{ leadIntake.id }}. Availability was checked at {{ leadIntake.availability_checked_at }} and will be checked again on save.</div>{% endif %}
                 <div class="row mb-3">
                     <div class="col-md-6">
@@ -75,7 +65,7 @@
                             <input type="hidden" name="id_client" id="id_client" value="{{ prefillClient ? prefillClient.id : '' }}" required>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label">Event Date <span class="text-danger">*</span></label> 
+                        <label class="form-label"><span data-event-label="Event Date" data-delivery-label="Delivery Date">Event Date</span> <span class="text-danger">*</span></label>
                         <input type="date" name="event_date" class="form-control" value="{{ leadIntake ? leadIntake.event_date : '' }}" required min="{{ "now"|date("Y-m-d") }}">
                     </div>
 
@@ -100,16 +90,16 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Address <span class="text-danger">*</span></label>
+                    <label class="form-label"><span data-event-label="Address" data-delivery-label="Delivery Address">Address</span> <span class="text-danger">*</span></label>
                     <input type="text" name="address" class="form-control" value="{{ leadIntake ? leadIntake.venue : '' }}" data-places required>
                 </div>
 
                 <div class="row mb-4">
                     <div class="col-md-3">
-                        <label class="form-label">Start Time <span class="text-danger">*</span></label>
+                        <label class="form-label"><span data-event-label="Start Time" data-delivery-label="Required Delivery Time">Start Time</span> <span class="text-danger">*</span></label>
                         <input type="time" name="hour_start" value="{{ leadIntake ? leadIntake.start_time : '' }}" class="form-control" required>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-3" data-event-end>
                         <label class="form-label">End Time <span class="text-danger">*</span></label>
                         <input type="time" name="hour_end" value="{{ leadIntake ? leadIntake.end_time : '' }}" class="form-control" required>
                     </div>
@@ -614,6 +604,8 @@
         }
     }
 
+    {% include 'templates/components/gourmetToGoOrderScript.twig' %}
+
     function updateSubtotal() {
 let subtotalServicios = 0;
         selectedServices = [];
@@ -621,6 +613,7 @@ let subtotalServicios = 0;
         document.querySelectorAll("#serviceRows tr").forEach((row, index) => {
             const serviceInput = row.querySelector(".service-input");
             const serviceId = serviceInput?.getAttribute("data-service-id");
+            if (isManagedDeliveryLine(row, serviceId)) return;
             const price = num(serviceInput?.getAttribute("data-price") || 0);
             const qty = parseInt(row.querySelector(".qty-input")?.value) || 0;
             const subtotalInput = row.querySelector(".subtotal-input");
@@ -663,6 +656,7 @@ let subtotalServicios = 0;
             });
         });
 
+        if (isGourmetDelivery()) subtotalServicios += num(deliveryFeeInput.value || 0);
         const discountType = document.querySelector('select[name="discount_type"]')?.value || "amount";
         const discountValue = num(document.querySelector('input[name="discount_value"]')?.value || 0);
         const descuento = (discountType === 'amount')
@@ -814,7 +808,7 @@ let subtotalServicios = 0;
 
                 const eventDate = document.querySelector('input[name="event_date"]')?.value;
                 if (!eventDate) {
-                    missingFields.push("Event Date");
+                    missingFields.push(isGourmetDelivery() ? "Delivery Date" : "Event Date");
                 }
 
                 const contract = document.querySelector('select[name="id_contract"]')?.value;
@@ -824,16 +818,16 @@ let subtotalServicios = 0;
 
                 const address = document.querySelector('input[name="address"]')?.value;
                 if (!address || address.trim() === "") {
-                    missingFields.push("Address");
+                    missingFields.push(isGourmetDelivery() ? "Delivery Address" : "Address");
                 }
 
                 const startTime = document.querySelector('input[name="hour_start"]')?.value;
                 if (!startTime) {
-                    missingFields.push("Start Time");
+                    missingFields.push(isGourmetDelivery() ? "Required Delivery Time" : "Start Time");
                 }
 
                 const endTime = document.querySelector('input[name="hour_end"]')?.value;
-                if (!endTime) {
+                if (!isGourmetDelivery() && !endTime) {
                     missingFields.push("End Time");
                 }
             }
