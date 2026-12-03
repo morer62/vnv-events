@@ -19,6 +19,6 @@ foreach ($queries as $table => $sql) {
         $db->query($sql); $db->bind(':owner', $owner);
         echo $table . ': ' . json_encode($db->fetchAll(), JSON_UNESCAPED_SLASHES) . PHP_EOL;
     } catch (Throwable $error) {
-        echo $table . ': unavailable (' . get_class($error) . ')' . PHP_EOL;
+        if ($error instanceof PDOException && (int)($error->errorInfo[1] ?? 0) === 1146) { echo $table . ': legacy table not installed' . PHP_EOL; } else { echo $table . ': unavailable (' . get_class($error) . ')' . PHP_EOL; }
     }
 }
