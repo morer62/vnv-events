@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/src/bootstrap.php';
+require_once dirname(__DIR__) . '/src/bootstrap.php';
 require dirname(__DIR__) . '/src/actions.php';
 
 header('Cache-Control: no-store');
@@ -46,6 +46,7 @@ try {
     $token = (string) ($_SESSION['token'] ?? '');
     $u = $club->user($token);
     $view = inputText($_GET, 'view') ?: 'home';
+    if ($view === 'dashboard') $view = $u ? 'home' : 'login';
     $notice = $_SESSION['notice'] ?? '';
     unset($_SESSION['notice']);
     $error = '';
@@ -67,6 +68,7 @@ try {
                 'new-experience','publish-experience','cancel-experience','member-status','invite' => '?view=operations',
                 'check-in' => '?view=operations&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset' => '?view=login',
+                'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp' => '?view=mine',
                 'read-notices' => '?view=notices',
@@ -110,7 +112,7 @@ try {
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#142f3a"><meta name="description" content="A private South Florida experiences club for mothers, hosted by VNV Events.">
-<title>The Waterfront Mom Club</title><link rel="stylesheet" href="club.css"><script defer src="club.js"></script>
+<title>The Waterfront Mom Club</title><link rel="stylesheet" href="assets.php?file=style"><script defer src="assets.php?file=script"></script>
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="header"><a class="brand" href="index.php"><span>The Waterfront</span><small>Mom Club</small></a>

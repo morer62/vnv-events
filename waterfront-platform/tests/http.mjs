@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 
 const socket = createServer();
@@ -11,29 +11,44 @@ const port = socket.address().port;
 await new Promise(resolve => socket.close(resolve));
 const dir = await mkdtemp(join(tmpdir(), 'waterfront-http-'));
 const origin = 'http://127.0.0.1:' + port;
-const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:origin, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir };
+const mounted = process.argv.includes('--mounted');
+const base = origin + (mounted ? '/club' : '');
+const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir };
 execFileSync('php', ['bin/club.php','migrate'], { env, windowsHide:true });
-const server = spawn('php',['-S','127.0.0.1:' + port,'-t','public'],{ env, windowsHide:true, stdio:'ignore' });
+const server = spawn('php',['-S','127.0.0.1:' + port,'-t',mounted ? resolve('../public/waterfront') : 'public'],{ env, windowsHide:true, stdio:'ignore' });
 const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true };
 
 async function api(action, data, token) {
     const headers = { 'Content-Type':'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
-    return fetch(origin + '/api.php?action=' + action, { headers, method:data === undefined ? 'GET':'POST', body:data === undefined ? undefined : JSON.stringify(data) });
+    return fetch(base + '/api.php?action=' + action, { headers, method:data === undefined ? 'GET':'POST', body:data === undefined ? undefined : JSON.stringify(data) });
 }
 
 try {
     let landing;
     for (let i = 0; i < 30 && !landing; i++) {
-        try { landing = await fetch(origin); } catch { await new Promise(resolve => setTimeout(resolve,100)); }
+        try { landing = await fetch(base + '/'); } catch { await new Promise(resolve => setTimeout(resolve,100)); }
     }
     assert.equal(landing?.status,200);
     assert.match(await landing.text(), /Things to do in South Florida/);
+    assert.match((await fetch(base + '/assets.php?file=style')).headers.get('content-type'), /^text\/css/);
+    assert.match((await fetch(base + '/assets.php?file=script')).headers.get('content-type'), /^text\/javascript/);
+    assert.equal((await fetch(base + '/assets.php?file=.env')).status,404);
+    if (mounted) {
+        for (const path of ['/login/', '/dashboard/']) {
+            const redirect = await fetch(origin + path, {redirect:'manual'});
+            assert.equal(redirect.status,302);
+            assert.equal(redirect.headers.get('location'),'https://vnvevents.com/panel/waterfront');
+        }
+        assert.equal((await fetch(base + '/src/bootstrap.php')).status,404);
+        assert.equal((await fetch(base + '/.env')).status,404);
+    }
     assert.equal((await api('signup',signup)).status,200);
     assert.equal((await api('login',signup)).status,403);
     const entry = JSON.parse((await readFile(join(dir,'mail.jsonl'),'utf8')).trim());
     const url = new URL(entry.url);
     assert.equal(url.origin,origin);
+    assert.equal(url.pathname, (mounted ? '/club' : '') + '/index.php');
     assert.equal((await fetch(url)).status,200);
     assert.equal((await api('login',signup)).status,403,'mail scanner GET must not verify account');
     assert.equal((await fetch(url, {method:'POST',body:new URLSearchParams({action:'verify',token:url.searchParams.get('token')})})).status,403,'website requires session CSRF protection');
@@ -49,7 +64,7 @@ try {
     assert.equal((await api('read-notices',{},'unknown')).status,401);
     const event = execFileSync('php',['tests/gallery-fixture.php'],{ env, windowsHide:true, encoding:'utf8' }).trim();
     assert.match(event,/^[a-f0-9]{32}$/);
-    const galleryUrl = origin + '/api.php?' + new URLSearchParams({ action:'gallery', experience:event });
+    const galleryUrl = base + '/api.php?' + new URLSearchParams({ action:'gallery', experience:event });
     assert.equal((await fetch(galleryUrl)).status,401);
     assert.equal((await fetch(galleryUrl,{headers:{ Authorization:'Bearer ' + token }})).status,200);
     const form = new FormData();
@@ -58,26 +73,31 @@ try {
     // Test only: a tiny single-color PNG, not a photograph of a real person.
     const raw = execFileSync('php',['-r','imagepng(imagecreatetruecolor(10,10));'],{ env, windowsHide:true });
     form.append('photo',new Blob([raw],{type:'image/png'}),'local-pixels.png');
-    const upload = await fetch(origin + '/api.php?action=photo-upload',{method:'POST',body:form,headers:{ Authorization:'Bearer ' + token }});
+    const upload = await fetch(base + '/api.php?action=photo-upload',{method:'POST',body:form,headers:{ Authorization:'Bearer ' + token }});
     assert.equal(upload.status,200);
     const { id: photo } = await upload.json();
-    const mediaUrl = origin + '/api.php?' + new URLSearchParams({action:'photo',photo_id:photo});
+    const mediaUrl = base + '/api.php?' + new URLSearchParams({action:'photo',photo_id:photo});
     assert.equal((await fetch(mediaUrl)).status,401);
     const image = await fetch(mediaUrl,{headers:{Authorization:'Bearer ' + token}});
     assert.equal(image.status,200);
     assert.equal(image.headers.get('content-type'),'image/jpeg');
     assert.match(image.headers.get('cache-control'),/no-store/);
-    assert.equal((await fetch(origin + '/index.php?view=photo&photo_id=' + photo)).status,401);
-    const signIn = await fetch(origin + '/index.php?view=login');
+    assert.equal((await fetch(base + '/index.php?view=photo&photo_id=' + photo)).status,401);
+    const signIn = await fetch(base + '/index.php?view=dashboard');
+    assert.match(signIn.headers.get('set-cookie'), new RegExp('path=' + (mounted ? '/club/' : '/'), 'i'));
     const sessionCookie = signIn.headers.get('set-cookie').split(';')[0];
     const csrf = (await signIn.text()).match(/name="csrf" value="([a-f0-9]{64})"/)[1];
-    const webLogin = await fetch(origin + '/index.php?view=login',{
+    const webLogin = await fetch(base + '/index.php?view=login',{
       method:'POST', redirect:'manual', headers:{ Cookie:sessionCookie },
       body:new URLSearchParams({action:'login',csrf,email:signup.email,password:signup.password})
     });
     assert.equal(webLogin.status,303);
+    assert.equal(webLogin.headers.get('location'),'index.php?view=dashboard');
     const loggedCookie = webLogin.headers.get('set-cookie').split(';')[0];
-    const albumPage = await fetch(origin + '/index.php?' + new URLSearchParams({view:'memories',experience:event}),{headers:{Cookie:loggedCookie}});
+    const memberPage = await fetch(base + '/' + webLogin.headers.get('location'),{headers:{Cookie:loggedCookie}});
+    assert.equal(memberPage.status,200);
+    assert.match(await memberPage.text(),/Welcome, QA Member/);
+    const albumPage = await fetch(base + '/index.php?' + new URLSearchParams({view:'memories',experience:event}),{headers:{Cookie:loggedCookie}});
     assert.equal(albumPage.status,200);
     assert.match(await albumPage.text(), /Awaiting review/);
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);

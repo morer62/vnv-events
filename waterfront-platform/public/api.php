@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/src/bootstrap.php';
+require_once dirname(__DIR__) . '/src/bootstrap.php';
 require dirname(__DIR__) . '/src/actions.php';
 
 header('Content-Type: application/json; charset=UTF-8');
