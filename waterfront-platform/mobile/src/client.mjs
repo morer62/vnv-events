@@ -5,18 +5,18 @@ export const experienceDate = seconds => new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 }).format(new Date(Number(seconds) * 1000)) + ' ET';
 
-export function apiUrl(action) {
-  return baseUrl + '/api.php?action=' + encodeURIComponent(action);
+export function apiUrl(action, params = {}) {
+  return baseUrl + '/api.php?' + new URLSearchParams({ action, ...params });
 }
 
-export async function request(action, { token, data, signal } = {}) {
+export async function request(action, { token, data, form, params, signal } = {}) {
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
   if (data !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await fetch(apiUrl(action), {
-    method: data === undefined ? 'GET' : 'POST',
+  const res = await fetch(apiUrl(action, params), {
+    method: data === undefined && form === undefined ? 'GET' : 'POST',
     headers,
-    body: data === undefined ? undefined : JSON.stringify(data),
+    body: form ?? (data === undefined ? undefined : JSON.stringify(data)),
     signal,
   });
   const result = await res.json().catch(() => ({}));

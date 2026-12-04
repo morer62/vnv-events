@@ -21,6 +21,7 @@ final class Club
     ) {}
 
     public static function issueId(): string { return bin2hex(random_bytes(16)); }
+    public function community(): Community { return new Community($this->db, $this); }
 
     private function query(string $sql, array $args = []): PDOStatement
     {
@@ -347,7 +348,7 @@ final class Club
     public function staffEvents(array $u): array
     {
         $this->staffOnly($u);
-        if ($u['role'] === 'admin') return $this->query('SELECT * FROM club_experiences ORDER BY starts_at DESC LIMIT 100')->fetchAll();
+        if ($u['role'] === 'admin') return $this->query('SELECT e.*,g.enabled AS gallery_enabled FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id ORDER BY e.starts_at DESC LIMIT 100')->fetchAll();
         return $this->query('SELECT e.* FROM club_experiences e JOIN club_staff_assignments a ON a.experience_id=e.id WHERE a.user_id=? ORDER BY e.starts_at DESC LIMIT 100', [$u['id']])->fetchAll();
     }
 

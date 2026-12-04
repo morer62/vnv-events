@@ -11,6 +11,35 @@ function inputText(array $data, string $key): string
     return is_string($data[$key] ?? null) ? $data[$key] : '';
 }
 
+function isChecked(array $data, string $key): bool
+{
+    return in_array($data[$key] ?? null, ['1',true], true);
+}
+
+function postedPhoto(array $files): string
+{
+    $photo = $files['photo'] ?? [];
+    $path = $photo['tmp_name'] ?? null;
+    $size = $photo['size'] ?? null;
+    if (($photo['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($path) || !is_int($size) || !is_uploaded_file($path)) {
+        throw new ClubError('Choose an image to upload.');
+    }
+    if ($size > 6 * 1024 * 1024) throw new ClubError('Choose an image smaller than 6 MB.',413);
+    $bytes = file_get_contents($path,false,null,0,6 * 1024 * 1024 + 1);
+    if ($bytes === false) throw new ClubError('That image could not be opened.');
+    return $bytes;
+}
+
+function outputClubPhoto(Community $community, array $user, string $id): never
+{
+    $bytes = $community->image($user,$id);
+    header('Content-Type: image/jpeg');
+    header('Cross-Origin-Resource-Policy: same-origin');
+    header('Cache-Control: private, no-store');
+    echo $bytes;
+    exit;
+}
+
 function noticeLabel(string $kind): string
 {
     return match ($kind) {
@@ -20,6 +49,7 @@ function noticeLabel(string $kind): string
         'club_invitation' => 'Complimentary invitation',
         'waitlist_promoted' => 'A spot is yours',
         'experience_cancelled' => 'Experience cancelled',
+        'photo_tag' => 'Photo tag request',
         default => 'Club update',
     };
 }
@@ -29,6 +59,7 @@ function clubHome(Club $club, ?array $u): array
     $enabled = Editorial::enabled();
     $active = ($u['status'] ?? null) === 'active';
     $member = $active && $u['role'] === 'member';
+    $community = $member && Community::enabled() ? $club->community() : null;
     return [
         'user' => $u ? Club::profile($u) : null,
         'categories' => Club::CATEGORIES,
@@ -38,10 +69,14 @@ function clubHome(Club $club, ?array $u): array
         'experiences' => $active ? $club->experiences() : [],
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],
+        'community_enabled' => Community::enabled(),
+        'member_profile' => $community ? $community->profile($u) : null,
+        'galleries' => $community ? $community->galleries($u) : [],
+        'blocked_members' => $community ? $community->blockedMembers($u) : [],
     ];
 }
 
-function clubAction(Club $club, string $action, array $data, string $token): array
+function clubAction(Club $club, string $action, array $data, string $token, array $files = []): array
 {
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'local';
     $club->rate('write-ip', $ip, 120, 300);
@@ -65,6 +100,37 @@ function clubAction(Club $club, string $action, array $data, string $token): arr
     switch ($action) {
         case 'profile':
             return ['user' => $club->updateProfile($u, ['name' => inputText($data, 'name')]), 'message' => 'Profile saved.'];
+        case 'member-profile':
+            $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
+            return ['message'=>'Private profile saved.'];
+        case 'gallery-toggle':
+            $club->community()->setGallery($u,inputText($data,'experience'),isChecked($data,'enabled'));
+            return ['message'=>isChecked($data,'enabled')?'Private gallery opened.':'Private gallery closed.'];
+        case 'photo-upload':
+            $id = $club->community()->upload($u,inputText($data,'experience'),postedPhoto($files),isChecked($data,'photo_consent'));
+            return ['id'=>$id,'message'=>'Photo submitted for private review.'];
+        case 'photo-remove':
+            $club->community()->removeOwn($u,inputText($data,'photo_id'));
+            return ['message'=>'Photo removed.'];
+        case 'photo-tag':
+            $club->community()->tag($u,inputText($data,'photo_id'),inputText($data,'recipient'));
+            return ['message'=>'Tag request saved. It is visible only after acceptance.'];
+        case 'tag-response':
+            $club->community()->tagResponse($u,inputText($data,'photo_id'),isChecked($data,'accept'));
+            return ['message'=>isChecked($data,'accept')?'Tag accepted.':'Tag declined or removed.'];
+        case 'photo-report':
+        case 'member-report':
+            $club->community()->report($u,inputText($data,'photo_id'),inputText($data,'reason'),$action==='member-report');
+            return ['message'=>'Report sent privately to club staff.'];
+        case 'photo-block':
+            $club->community()->blockUploader($u,inputText($data,'photo_id'));
+            return ['message'=>'Member blocked. Their photos and tags are hidden.'];
+        case 'unblock-member':
+            $club->community()->unblock($u,inputText($data,'member'));
+            return ['message'=>'Member unblocked.'];
+        case 'photo-moderate':
+            $club->community()->moderate($u,inputText($data,'photo_id'),inputText($data,'decision'));
+            return ['message'=>'Photo review saved.'];
         case 'delete':
             $club->rate('deletion-user', $u['id'], 5, 900);
             if (($data['confirm'] ?? null) !== true && ($data['confirm'] ?? null) !== '1') throw new ClubError('Please confirm permanent deletion.');

@@ -20,6 +20,13 @@ try {
     $club = new Club(connectClub(), sendClubLink(...));
     if ($method === 'GET' && $action === 'home') {
         $data = clubHome($club, $header === '' ? null : clubAccess($club, $token));
+    } elseif ($method === 'GET' && $action === 'gallery') {
+        $data = $club->community()->gallery(clubAccess($club,$token),inputText($_GET,'experience'));
+    } elseif ($method === 'GET' && $action === 'photo') {
+        outputClubPhoto($club->community(),clubAccess($club,$token),inputText($_GET,'photo_id'));
+    } elseif ($method === 'POST' && $action === 'photo-upload') {
+        if (!str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'multipart/form-data')) throw new ClubError('Use multipart/form-data.',415);
+        $data = clubAction($club,$action,$_POST,$token,$_FILES);
     } elseif ($method === 'POST') {
         if (!str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) throw new ClubError('Use application/json.', 415);
         $input = file_get_contents('php://input', false, null, 0, 20001);

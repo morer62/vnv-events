@@ -4,16 +4,17 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { activityFilter, baseUrl, categories, experienceDate, request } from './src/client.mjs';
+import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
 const BRAND = 'https://waterfront.vnvevents.com/media/';
 const palette = { ink: '#142f3a', sage: '#2c584d', cream: '#f7f4ec', paper: '#fffdf8', gold: '#d6c4a2', line: '#c9cfbf', danger: '#721f18' };
-const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [] };
-const tabs = ['Home', 'Experiences', 'My Experiences', 'Profile'];
+const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[] };
 const sessionOptions = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const noticeLabels = {
   access_approved: 'Access approved', rsvp_confirmed: 'RSVP confirmed', joined_waitlist: 'Waiting list',
   club_invitation: 'Complimentary invitation', waitlist_promoted: 'A spot is yours', experience_cancelled: 'Experience cancelled',
+  photo_tag: 'Photo tag request',
 };
 
 function Button({ children, onPress, disabled, secondary, danger }) {
@@ -28,11 +29,12 @@ function Check({ checked, onPress, children, dark = false, disabled = false }) {
     <Text style={[s.copy, s.checkText, dark && s.light]}>{children}</Text>
   </Pressable>;
 }
-function Input({ label, value, change, password, email }) {
+function Input({ label, value, change, password, email, multiline, maxLength, autoComplete }) {
   return <View style={s.inputBlock}><Text style={s.label}>{label}</Text>
     <TextInput accessibilityLabel={label} style={s.input} value={value} onChangeText={change} secureTextEntry={password}
       autoCapitalize={email || password ? 'none' : 'words'} autoCorrect={!email && !password}
-      keyboardType={email ? 'email-address' : 'default'} autoComplete={email ? 'email' : password ? 'password' : 'name'} />
+      keyboardType={email ? 'email-address' : 'default'} multiline={multiline} maxLength={maxLength}
+      autoComplete={autoComplete ?? (email ? 'email' : password ? 'password' : 'name')} />
   </View>;
 }
 function Movie({ onClose }) {
@@ -58,6 +60,7 @@ function ClubApp() {
   const [deleteMode, setDeleteMode] = useState(false);
   const [movie, setMovie] = useState(false);
   const [selected, setSelected] = useState(Object.keys(categories));
+  const [memberProfile, setMemberProfile] = useState({ bio:'',area:'',tag_opt_in:0 });
   const requests = useRef(0);
   const mutations = useRef(false);
   const scroll = useRef(null);
@@ -141,7 +144,13 @@ function ClubApp() {
   const updateName = () => submit('profile', { name: name || data.user.name });
   const active = data.user?.status === 'active';
   const activeMember = active && data.user.role === 'member';
+  const hasMemories = !!data.member_profile;
+  const tabs = ['Home','Experiences','My Experiences', ...(hasMemories ? ['Memories'] : []), 'Profile'];
   const remaining = activityFilter(data.activities, selected);
+  useEffect(() => {
+    if (data.member_profile) setMemberProfile(data.member_profile);
+    if (!data.member_profile && tab === 'Memories') setTab('Home');
+  }, [data.member_profile]);
 
   return <SafeAreaView style={s.safe}>
     <View style={s.header}><View><Text style={s.wordmark} accessibilityRole="header">The Waterfront</Text><Text style={s.brandSub}>MOM CLUB</Text></View>
@@ -247,11 +256,30 @@ function ClubApp() {
           <Text style={s.heading}>{item.title}</Text><Text style={s.copy}>{experienceDate(item.created_at)}</Text>
         </View>)}
       </> : null}
+      {hasMemories && tab === 'Memories' &&
+        <Memories galleries={data.galleries} token={token} Button={Button} Check={Check} />}
       {authenticated && tab === 'Profile' ? <>
         <Text style={s.kicker}>Your account</Text><Text style={s.title}>Profile</Text>
         <Text style={s.copy}>{data.user.email}</Text>
         <Input label="Your name" value={name || data.user.name} change={setName} />
         <Button disabled={busy} onPress={updateName}>Save profile</Button>
+        {hasMemories && <View style={s.panel}>
+          <Text style={s.heading}>My private profile</Text>
+          <Input label="Short bio" multiline maxLength={400} value={memberProfile.bio} autoComplete="off"
+            change={bio => setMemberProfile(current=>({...current,bio}))} />
+          <Input label="General area" value={memberProfile.area} maxLength={80} autoComplete="off"
+            change={area => setMemberProfile(current=>({...current,area}))} />
+          <Check checked={!!Number(memberProfile.tag_opt_in)} onPress={() => setMemberProfile(current=>({...current,tag_opt_in:Number(current.tag_opt_in)?0:1}))}>
+            Allow tag requests from attendees of my events.
+          </Check>
+          <Text style={s.copy}>Only your display name is used for tag requests. Your bio and area stay private.</Text>
+          <Button disabled={busy} onPress={() => submit('member-profile',{ ...memberProfile, tag_opt_in:!!Number(memberProfile.tag_opt_in) })}>Save private profile</Button>
+          {data.blocked_members?.length > 0 && <Text style={s.label}>Blocked members</Text>}
+          {data.blocked_members?.map(person => <View key={person.id}>
+            <Text style={s.copy}>{person.name}</Text>
+            <Button secondary disabled={busy} onPress={() => submit('unblock-member',{member:person.id})}>Unblock</Button>
+          </View>)}
+        </View>}
         <Button secondary disabled={busy} onPress={() => submit('logout', {})}>Sign out</Button>
         <Button secondary onPress={() => web('privacy')}>Privacy &amp; account help</Button>
         {data.user.role === 'member' && !deleteMode && <Button danger onPress={() => setDeleteMode(true)}>Delete account</Button>}

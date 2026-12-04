@@ -86,3 +86,4 @@ function sendClubLink(string $to, string $action, string $token): void
 
 require_once __DIR__ . '/Club.php';
 require_once __DIR__ . '/Editorial.php';
+require_once __DIR__ . '/Community.php';

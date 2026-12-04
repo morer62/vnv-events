@@ -77,3 +77,62 @@ CREATE TABLE IF NOT EXISTS club_audit (
     created_at BIGINT NOT NULL,
     FOREIGN KEY (actor_id) REFERENCES club_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS club_profiles (
+    user_id CHAR(32) PRIMARY KEY,
+    bio VARCHAR(400) NOT NULL,
+    area VARCHAR(80) NOT NULL,
+    tag_opt_in INT NOT NULL DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_galleries (
+    experience_id CHAR(32) PRIMARY KEY,
+    enabled INT NOT NULL,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id)
+);
+CREATE TABLE IF NOT EXISTS club_photos (
+    id CHAR(32) PRIMARY KEY,
+    experience_id CHAR(32) NOT NULL,
+    uploader_id CHAR(32) NOT NULL,
+    state VARCHAR(12) NOT NULL,
+    created_at BIGINT NOT NULL,
+    consent_version VARCHAR(32) NOT NULL,
+    jpeg MEDIUMBLOB NOT NULL,
+    UNIQUE (experience_id, id),
+    FOREIGN KEY (experience_id) REFERENCES club_galleries(experience_id),
+    FOREIGN KEY (uploader_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_blocks (
+    actor_id CHAR(32) NOT NULL,
+    blocked_id CHAR(32) NOT NULL,
+    PRIMARY KEY (actor_id, blocked_id),
+    FOREIGN KEY (actor_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (blocked_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_photo_tags (
+    photo_id CHAR(32) NOT NULL,
+    recipient_id CHAR(32) NOT NULL,
+    state VARCHAR(12) NOT NULL,
+    PRIMARY KEY (photo_id, recipient_id),
+    FOREIGN KEY (photo_id) REFERENCES club_photos(id) ON DELETE CASCADE,
+    FOREIGN KEY (recipient_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_photo_reports (
+    photo_id CHAR(32) NOT NULL,
+    reporter_id CHAR(32) NOT NULL,
+    reason VARCHAR(20) NOT NULL,
+    created_at BIGINT NOT NULL,
+    resolved_at BIGINT,
+    PRIMARY KEY (photo_id, reporter_id),
+    FOREIGN KEY (photo_id) REFERENCES club_photos(id) ON DELETE CASCADE,
+    FOREIGN KEY (reporter_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_member_reports (
+    photo_id CHAR(32) NOT NULL,
+    reporter_id CHAR(32) NOT NULL,
+    reason VARCHAR(20) NOT NULL,
+    created_at BIGINT NOT NULL,
+    resolved_at BIGINT,
+    PRIMARY KEY (photo_id, reporter_id),
+    FOREIGN KEY (photo_id) REFERENCES club_photos(id) ON DELETE CASCADE,
+    FOREIGN KEY (reporter_id) REFERENCES club_users(id) ON DELETE CASCADE
+);

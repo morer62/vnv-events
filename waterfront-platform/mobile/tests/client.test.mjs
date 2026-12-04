@@ -23,3 +23,22 @@ test('API credentials are sent only as authorization headers', async () => {
   try { assert.deepEqual(await request('mark', { token:'local-fixture-token', data:{ checked:true } }), { message:'Saved.' }); }
   finally { globalThis.fetch = old; }
 });
+test('private photo uploads use multipart without exposing credentials or guessing a boundary', async () => {
+  const old = globalThis.fetch;
+  const form = new FormData();
+  form.append('photo', new Blob(['local test data']), 'fixture.jpg');
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, apiUrl('photo-upload'));
+    assert.equal(init.headers.Authorization, 'Bearer fixture-token');
+    assert.ok(!Object.hasOwn(init.headers,'Content-Type'));
+    assert.equal(init.body,form);
+    return new Response(JSON.stringify({ message:'Pending review.' }),{headers:{'Content-Type':'application/json'}});
+  };
+  try { assert.deepEqual(await request('photo-upload',{token:'fixture-token',form}),{message:'Pending review.'}); }
+  finally { globalThis.fetch = old; }
+});
+test('gallery IDs are URL-encoded without query injection', () => {
+  const url = new URL(apiUrl('gallery',{experience:'test&action=other'}));
+  assert.equal(url.searchParams.getAll('action').length,1);
+  assert.equal(url.searchParams.get('experience'),'test&action=other');
+});

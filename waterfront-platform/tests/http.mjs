@@ -47,9 +47,42 @@ try {
     assert.equal(dashboard.user.status,'pending');
     assert.equal(dashboard.experiences.length,0);
     assert.equal((await api('read-notices',{},'unknown')).status,401);
+    const event = execFileSync('php',['tests/gallery-fixture.php'],{ env, windowsHide:true, encoding:'utf8' }).trim();
+    assert.match(event,/^[a-f0-9]{32}$/);
+    const galleryUrl = origin + '/api.php?' + new URLSearchParams({ action:'gallery', experience:event });
+    assert.equal((await fetch(galleryUrl)).status,401);
+    assert.equal((await fetch(galleryUrl,{headers:{ Authorization:'Bearer ' + token }})).status,200);
+    const form = new FormData();
+    form.append('experience',event);
+    form.append('photo_consent','1');
+    // Test only: a tiny single-color PNG, not a photograph of a real person.
+    const raw = execFileSync('php',['-r','imagepng(imagecreatetruecolor(10,10));'],{ env, windowsHide:true });
+    form.append('photo',new Blob([raw],{type:'image/png'}),'local-pixels.png');
+    const upload = await fetch(origin + '/api.php?action=photo-upload',{method:'POST',body:form,headers:{ Authorization:'Bearer ' + token }});
+    assert.equal(upload.status,200);
+    const { id: photo } = await upload.json();
+    const mediaUrl = origin + '/api.php?' + new URLSearchParams({action:'photo',photo_id:photo});
+    assert.equal((await fetch(mediaUrl)).status,401);
+    const image = await fetch(mediaUrl,{headers:{Authorization:'Bearer ' + token}});
+    assert.equal(image.status,200);
+    assert.equal(image.headers.get('content-type'),'image/jpeg');
+    assert.match(image.headers.get('cache-control'),/no-store/);
+    assert.equal((await fetch(origin + '/index.php?view=photo&photo_id=' + photo)).status,401);
+    const signIn = await fetch(origin + '/index.php?view=login');
+    const sessionCookie = signIn.headers.get('set-cookie').split(';')[0];
+    const csrf = (await signIn.text()).match(/name="csrf" value="([a-f0-9]{64})"/)[1];
+    const webLogin = await fetch(origin + '/index.php?view=login',{
+      method:'POST', redirect:'manual', headers:{ Cookie:sessionCookie },
+      body:new URLSearchParams({action:'login',csrf,email:signup.email,password:signup.password})
+    });
+    assert.equal(webLogin.status,303);
+    const loggedCookie = webLogin.headers.get('set-cookie').split(';')[0];
+    const albumPage = await fetch(origin + '/index.php?' + new URLSearchParams({view:'memories',experience:event}),{headers:{Cookie:loggedCookie}});
+    assert.equal(albumPage.status,200);
+    assert.match(await albumPage.text(), /Awaiting review/);
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
-    console.log('HTTP smoke passed: isolated landing, verify, CSRF, sessions, dashboard and deletion.');
+    console.log('HTTP smoke passed: verify, CSRF, web/API sessions, private album, multipart upload, authorized image and deletion.');
 } finally {
     server.kill();
 }

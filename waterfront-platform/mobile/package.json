@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "expo": "~57.0.32",
+    "expo-image": "~57.0.5",
+    "expo-image-manipulator": "~57.0.23",
+    "expo-image-picker": "~57.0.22",
     "expo-secure-store": "~57.0.4",
     "expo-splash-screen": "~57.0.11",
     "expo-video": "~57.0.5",
@@ -18,5 +21,12 @@
     "react-native": "0.86.3",
     "react-native-safe-area-context": "~5.7.0"
   },
-  "engines": { "node": ">=22.13" }
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.8"
+    }
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
 }

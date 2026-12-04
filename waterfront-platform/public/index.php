@@ -17,9 +17,9 @@ function field(string $label, string $name, string $type = 'text', string $auto 
         . ($auto !== '' ? ' autocomplete="' . h($auto) . '"' : '')
         . ' value="' . h($value) . '"></label>';
 }
-function startForm(string $action, array $state = []): void
+function startForm(string $action, array $state = [], bool $upload = false): void
 {
-    echo '<form method="post"><input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '">'
+    echo '<form method="post"' . ($upload?' enctype="multipart/form-data"':'') . '><input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '">'
         . '<input type="hidden" name="action" value="' . h($action) . '">';
     foreach ($state as $k => $v) echo '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
 }
@@ -53,7 +53,7 @@ try {
         try {
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
-            $result = clubAction($club, $action, $_POST, $token);
+            $result = clubAction($club, $action, $_POST, $token, $_FILES);
             if ($action === 'login') {
                 session_regenerate_id(true);
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -70,6 +70,10 @@ try {
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp' => '?view=mine',
                 'read-notices' => '?view=notices',
+                'member-profile','unblock-member' => '?view=profile',
+                'gallery-toggle','photo-moderate' => '?view=operations',
+                'photo-upload','photo-remove','photo-report','member-report','photo-block','photo-tag','tag-response'
+                    => '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
                 default => '',
             };
             header('Location: index.php' . $next, true, 303);
@@ -81,6 +85,16 @@ try {
     }
     $home = clubHome($club, $u);
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
+    $gallery = null;
+    $galleryId = inputText($_GET,'experience');
+    try {
+        if ($view === 'photo') outputClubPhoto($club->community(),clubAccess($club,$token),inputText($_GET,'photo_id'));
+        if ($view === 'memories' && $galleryId !== '') $gallery = $club->community()->gallery(clubAccess($club,$token),$galleryId);
+    } catch (ClubError $e) {
+        http_response_code($e->status);
+        if ($view === 'photo') exit('Photo not available.');
+        $error = $e->getMessage();
+    }
     $roster = [];
     if ($staff && $view === 'operations' && ($event = inputText($_GET, 'event')) !== '') {
         try { $roster = $club->roster($u, $event); }
@@ -103,6 +117,7 @@ try {
 <nav aria-label="Club"><a href="index.php">Home</a>
 <?php if ($u): ?>
 <a href="?view=experiences">Experiences</a><a href="?view=mine">My Experiences</a><a href="?view=profile">Profile</a>
+<?php if ($home['member_profile']): ?><a href="?view=memories">Memories</a><?php endif; ?>
 <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a href="?view=notices">Notifications</a><?php endif; ?>
 <?php if ($staff): ?><a href="?view=operations">Operations</a><?php endif; ?>
 <?php else: ?><a href="?view=login">Sign In</a><a class="nav-cta" href="?view=signup">Create Account</a><?php endif; ?>
@@ -155,12 +170,19 @@ if ($view === 'signup'): ?><label class="choice"><input required type="checkbox"
 button($names[$view]); ?>
 <?php if ($view === 'login'): ?><p><a href="?view=forgot">Forgot password?</a> · <a href="?view=resend">Resend verification</a></p><?php endif; ?>
 </section>
-<?php elseif ($view === 'terms' || $view === 'privacy'): ?>
+<?php elseif (in_array($view,['terms','privacy','guidelines'],true)): ?>
 <section class="narrow"><p class="kicker">The Waterfront Mom Club</p>
 <?php if ($view === 'terms'): ?>
 <h1>Club terms</h1><p>Waterfront is operated by VNV Events for adults aged 18 or older. Creating an account is free and does not guarantee approval or a place at an experience. Please respect other members, their privacy and event staff. Never share another guest’s details without permission.</p>
+<p>For photo uploads and tags, see the <a href="?view=guidelines">community and photo guidelines</a>.</p>
+<?php elseif ($view === 'guidelines'): ?>
+<h1>Community &amp; photo guidelines</h1>
+<p>Upload only images you have permission to share, with permission from every identifiable adult shown. For this release, do not upload images identifying children. Do not post intimate, sexual, hateful, harassing, violent or otherwise unlawful content, or photos exposing someone’s private information.</p>
+<p>Staff review images before sharing them with approved attendees of the same event. Tag only people who have opted in. A tag is not displayed unless the member accepts it. You can remove your upload or tag, report photos or members, and block other members from your gallery experience.</p>
+<p>For help, urgent privacy concerns or removal requests, <a href="mailto:contact@vnvevents.com">contact club support</a>.</p>
 <?php else: ?>
 <h1>Privacy notice</h1><p>The club uses your name, email, sign-in data, preferences and reservation records to operate your account and experiences. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
+<p>Optional profile fields are private. Photos are reviewed by club administrators and shared only with eligible attendees after approval. If you enable tags, those attendees may see your display name for tag requests; tags require your acceptance. We strip embedded file metadata from uploaded photo files.</p>
 <p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
 <?php endif; ?></section>
 <?php elseif (!$u): ?>
@@ -170,6 +192,17 @@ button($names[$view]); ?>
 <?php if ($view === 'profile'): ?>
 <h1>Profile</h1><p><?= h($u['email']) ?></p>
 <?php startForm('profile'); field('Name', 'name', 'text', 'name', $u['name']); button('Save profile');
+if ($home['member_profile']): $memberProfile=$home['member_profile']; ?>
+<h2>My private profile</h2>
+<?php startForm('member-profile'); ?>
+<label>Short bio <textarea name="bio" maxlength="400"><?= h($memberProfile['bio']) ?></textarea></label>
+<label>General area <input name="area" maxlength="80" value="<?= h($memberProfile['area']) ?>" autocomplete="address-level2"></label>
+<label class="choice"><input name="tag_opt_in" value="1" type="checkbox" <?= $memberProfile['tag_opt_in']?'checked':'' ?>> Allow tag requests from attendees of my events.</label>
+<p>Only your display name is used for tag requests. No public profile or follower list is created.</p>
+<?php button('Save private profile');
+if ($home['blocked_members']): ?><h3>Blocked members</h3>
+<?php foreach ($home['blocked_members'] as $blocked): ?><p><?= h($blocked['name']) ?></p>
+<?php startForm('unblock-member',['member'=>$blocked['id']]); button('Unblock'); endforeach; endif; endif;
 startForm('logout'); button('Sign out'); ?>
 <?php if ($u['role'] === 'member'): ?><p><a class="danger" href="?view=delete">Delete account</a></p><?php endif; ?>
 <?php elseif ($u['role'] === 'member'): ?>
@@ -198,6 +231,44 @@ startForm('logout'); button('Sign out'); ?>
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php endif; ?>
 <?php if ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
 </article><?php endforeach; endif; ?></section>
+<?php elseif ($view === 'memories' && $home['member_profile']): ?>
+<section><p class="kicker">Private event albums</p><h1>Memories</h1>
+<?php if (!$gallery): ?>
+<p>You can view an album after attending an experience and when the club opens it.</p>
+<?php if (!$home['galleries']): ?><p>No albums available yet.</p><?php endif; ?>
+<?php foreach ($home['galleries'] as $g): ?><article><h2><?= h($g['title']) ?></h2><p><?= h(eastern($g['ends_at'])) ?></p>
+<a href="?view=memories&amp;experience=<?= h($g['id']) ?>">Open album</a></article><?php endforeach; ?>
+<?php else: ?>
+<p><a href="?view=memories">All albums</a> · <a href="?view=guidelines">Photo guidelines</a></p>
+<details><summary>Share a photo for review</summary>
+<?php startForm('photo-upload',['experience'=>$galleryId],true); ?>
+<label>Choose a photo <input required type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+<label class="choice"><input required name="photo_consent" value="1" type="checkbox"> I accept the photo guidelines and have permission to share this image. No identifiable children appear in it.</label>
+<?php button('Send for review'); ?></details>
+<?php if (!$gallery['photos']): ?><p>There are no photos in this album yet.</p><?php endif; ?>
+<div class="activity-grid album"><?php foreach ($gallery['photos'] as $photo): $state=['experience'=>$galleryId,'photo_id'=>$photo['id']]; ?>
+<article><img loading="lazy" src="?view=photo&amp;photo_id=<?= h($photo['id']) ?>" alt="A photo from this private event">
+<?php if ($photo['own']): ?>
+<p class="kicker">Your photo · <?= h($photo['state']==='pending'?'Awaiting review':$photo['state']) ?></p>
+<?php if ($photo['state']==='approved' && $gallery['taggable']): ?>
+<details><summary>Request a tag</summary><?php startForm('photo-tag',$state); ?>
+<label>Attendee<select required name="recipient"><option value="">Choose an attendee</option>
+<?php foreach ($gallery['taggable'] as $candidate): ?><option value="<?= h($candidate['id']) ?>"><?= h($candidate['name']) ?></option><?php endforeach; ?>
+</select></label><?php button('Request tag'); ?></details><?php endif; ?>
+<details><summary>Remove photo</summary><p>This removes the photo from this album and its tags.</p>
+<?php startForm('photo-remove',$state); button('Permanently remove this photo'); ?></details>
+<?php else: ?>
+<?php if ($photo['my_tag']==='pending'): startForm('tag-response',$state+['accept'=>1]); button('Accept my tag'); endif; ?>
+<?php if (in_array($photo['my_tag'],['pending','accepted'],true)): startForm('tag-response',$state); button($photo['my_tag']==='pending'?'Decline tag':'Remove my tag'); endif; ?>
+<details><summary>Report or block</summary>
+<?php foreach (['photo-report'=>'Report photo','member-report'=>'Report uploader'] as $action=>$label): startForm($action,$state); ?>
+<label><?= h($label) ?><select name="reason" required><option value="">Select a reason</option>
+<?php foreach (Community::REASONS as $reason=>$reasonLabel): ?><option value="<?= h($reason) ?>"><?= h($reasonLabel) ?></option><?php endforeach; ?>
+</select></label><?php button($label); endforeach; ?>
+<?php startForm('photo-block',$state); button('Block uploader'); ?></details>
+<?php endif; ?>
+<?php if ($photo['tags']): ?><p class="copy">Tagged: <?= h(implode(', ',$photo['tags'])) ?></p><?php endif; ?>
+</article><?php endforeach; ?></div><?php endif; ?></section>
 <?php elseif ($view === 'notices' && $u['role'] === 'member' && $u['status'] === 'active'): ?>
 <section><p class="kicker">Your club</p><h1>Notifications</h1>
 <?php if (!$home['notices']): ?><p>No notifications yet.</p><?php else: startForm('read-notices'); button('Mark all as read'); endif; ?>
@@ -205,6 +276,17 @@ startForm('logout'); button('Sign out'); ?>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
 <section><h1>Club operations</h1>
+<?php if ($u['role']==='admin' && Community::enabled()): ?>
+<h2>Photo review</h2>
+<?php $queue=$club->community()->pending($u); if (!$queue): ?><p>No photos awaiting moderation.</p><?php endif; ?>
+<div class="activity-grid album"><?php foreach ($queue as $item): ?><article>
+<img loading="lazy" src="?view=photo&amp;photo_id=<?= h($item['id']) ?>" alt="Photo awaiting moderation">
+<h3><?= h($item['event_title']) ?></h3><p><?= h($item['uploader']) ?> · <?= h($item['state']) ?></p>
+<?php foreach ($item['reasons'] as $reason): ?><p><?= h($reason) ?></p><?php endforeach; ?>
+<?php if ($item['state']==='pending'): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'approve']); button('Approve photo'); endif;
+if ($item['state']!=='hidden'): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'hide']); button('Hide photo'); endif;
+if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'resolve']); button('Resolve reports'); endif; ?>
+</article><?php endforeach; ?></div><?php endif; ?>
 <?php if (isset($event)): ?><h2>Check-in roster</h2>
 <?php foreach ($roster as $r): ?><article><h3><?= h($r['name']) ?></h3>
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php else: startForm('check-in',['experience'=>$event,'reservation'=>$r['id']]); button('Check in'); endif; ?>
@@ -223,6 +305,8 @@ startForm('logout'); button('Sign out'); ?>
 <a href="?view=operations&amp;event=<?= h($e['id']) ?>">Open roster</a>
 <?php if ($u['role']==='admin' && $e['status']==='draft'): startForm('publish-experience',['experience'=>$e['id']]); button('Publish'); endif; ?>
 <?php if ($u['role']==='admin' && $e['status']==='published'): startForm('cancel-experience',['experience'=>$e['id']]); button('Cancel experience'); endif; ?>
+<?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
+startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_enabled'])?1:0]); button(empty($e['gallery_enabled'])?'Open private album':'Close private album'); endif; ?>
 <?php if ($u['role']==='admin' && $e['status']==='published' && time() < (int)$e['deadline']): ?>
 <details><summary>Issue complimentary invitation</summary><?php startForm('invite',['experience'=>$e['id']]); ?>
 <label>Approved member<select name="member" required><option value="">Choose member</option>
@@ -232,5 +316,5 @@ startForm('logout'); button('Sign out'); ?>
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>
 </main>
-<footer><p>The Waterfront Mom Club · A VNV Events experience</p><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="?view=delete">Account deletion</a><a href="mailto:contact@vnvevents.com">Contact</a></nav></footer>
+<footer><p>The Waterfront Mom Club · A VNV Events experience</p><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="?view=guidelines">Community guidelines</a><a href="?view=delete">Account deletion</a><a href="mailto:contact@vnvevents.com">Contact</a></nav></footer>
 </body></html>
