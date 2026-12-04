@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activityFilter, apiUrl, experienceDate, request } from '../src/client.mjs';
+import { activityFilter, apiUrl, eventRsvp, experienceDate, request } from '../src/client.mjs';
+test('experience card matches RSVP status and does not offer duplicate booking', () => {
+  const event = { method:'free', deadline: 100, starts_at: 200 };
+  assert.deepEqual(eventRsvp(event,null,50), {label:'RSVP',canReserve:true});
+  assert.deepEqual(eventRsvp(event,{status:'invited'},120), {label:'Accept invitation',canReserve:true});
+  assert.deepEqual(eventRsvp(event,{status:'confirmed'},50), {label:'RSVP confirmed'});
+  assert.deepEqual(eventRsvp(event,{status:'waitlist'},50), {label:'On the waiting list'});
+  assert.deepEqual(eventRsvp(event,{status:'confirmed',checked_in_at:190},205), {label:'Arrival recorded'});
+  assert.deepEqual(eventRsvp(event,{status:'cancelled'},50), {label:'RSVP',canReserve:true});
+  assert.deepEqual(eventRsvp(event,null,100), {label:'RSVP is closed'});
+});
 
 test('activity category filter supports multiple selected categories and none', () => {
   const list = [{ category: 'solo' }, { category: 'family' }, { category: 'mom-kids' }];

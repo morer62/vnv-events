@@ -3,7 +3,7 @@ import { AccessibilityInfo, Alert, AppState, Image, Linking, Pressable, RefreshC
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { activityFilter, baseUrl, categories, experienceDate, request } from './src/client.mjs';
+import { activityFilter, baseUrl, categories, eventRsvp, experienceDate, request } from './src/client.mjs';
 import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
@@ -224,12 +224,13 @@ function ClubApp() {
         <Text style={s.kicker}>Waterfront calendar</Text><Text style={s.title}>Experiences</Text>
         {!active ? <Text style={s.copy}>You can reserve once your club access is approved.</Text> : null}
         {active && !data.experiences.length ? <Text style={s.copy}>No upcoming experiences have been published yet.</Text> : null}
-        {data.experiences.map(item => <View key={item.id} style={s.panel}>
+        {data.experiences.map(item => { const rsvp = eventRsvp(item, data.reservations.find(r => r.experience_id === item.id)); return <View key={item.id} style={s.panel}>
           <Text style={s.kicker}>{categories[item.category]}</Text><Text style={s.heading}>{item.title}</Text>
           <Text style={s.label}>{experienceDate(item.starts_at)} · {item.location}</Text><Text style={s.copy}>{item.description}</Text>
-          {activeMember && item.method === 'free' && Date.now() / 1000 < item.deadline ? <Button disabled={busy}
-            onPress={() => submit('reserve', { experience: item.id })}>RSVP</Button> : null}
-        </View>)}
+          {activeMember ? rsvp.canReserve ? <Button disabled={busy}
+            onPress={() => submit('reserve', { experience: item.id })}>{rsvp.label}</Button>
+            : <Text accessibilityRole="text" style={s.label}>{rsvp.label}</Text> : null}
+        </View>; })}
       </> : null}
       {authenticated && tab === 'My Experiences' ? <>
         <Text style={s.kicker}>Your reservations</Text><Text style={s.title}>My Experiences</Text>

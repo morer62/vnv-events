@@ -29,6 +29,8 @@ Local transactional email is captured outside the public directory under `var/` 
 
 Run `php tests/club.php` for isolated DB scenarios and `node tests/http.mjs` for an automatically launched loopback HTTP fixture, including a private multipart photo upload. In `mobile/`, run `npm ci`, `npm test`, `npx expo install --check`, and each platform's export command. Metro exports and debug builds are **not** production IPA/AAB files. An Android emulator uses the host alias or an explicit `adb reverse` rather than the computer's loopback address. Native distribution testers should use a trusted HTTPS staging URL in `EXPO_PUBLIC_WATERFRONT_URL`; no credentials go in an `EXPO_PUBLIC_*` variable.
 
+For EAS from `mobile/`, set `EAS_NO_VCS=1` and `EAS_PROJECT_ROOT` to the absolute `mobile/` path. The local `.easignore` allows only app code, package metadata and assets, so no unrelated server files, environment files or native scratch builds are uploaded. Use `preview` for an internal Android APK, `ios-simulator` for an unsigned iOS simulator build, and `production` only once store signing, review metadata and physical-device QA are ready.
+
 ## VNV integration boundary
 
 The existing VNV commerce ticket confirmation expects a VNV login and selected tickets in the checkout browser session. Do not use this endpoint as if it were a guest service API. The legacy Break Club also implements a separate Stripe checkout with its own registration and pricing rules; those are references, not an existing integration contract for the new club.

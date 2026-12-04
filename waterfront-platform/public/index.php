@@ -220,11 +220,20 @@ startForm('logout'); button('Sign out'); ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Experiences' : 'Experiences' ?></h1>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
 <?php elseif ($view === 'experiences'): ?>
-<?php if (!$home['experiences']): ?><p>No upcoming club experiences have been published yet.</p><?php endif; ?>
+<?php if (!$home['experiences']): ?><p>No upcoming club experiences have been published yet.</p><?php endif;
+$reservationsPerEvent = array_column($home['reservations'], null, 'experience_id'); ?>
 <div class="activity-grid"><?php foreach ($home['experiences'] as $e): ?><article>
 <p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2><?= h($e['title']) ?></h2>
 <p><?= h(eastern($e['starts_at'])) ?> · <?= h($e['location']) ?></p><p><?= h($e['description']) ?></p>
-<?php if ($u['role'] === 'member' && $e['method'] === 'free' && time() < (int) $e['deadline']): startForm('reserve',['experience'=>$e['id']]); button('RSVP'); endif; ?>
+<?php if ($u['role'] === 'member'):
+$reservation = $reservationsPerEvent[$e['id']] ?? [];
+$rsvpStatus = $reservation['status'] ?? '';
+if (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>
+<?php elseif ($rsvpStatus === 'confirmed'): ?><p>RSVP confirmed</p>
+<?php elseif ($rsvpStatus === 'waitlist'): ?><p>On the waiting list</p>
+<?php elseif ($rsvpStatus === 'invited' && time() < (int) $e['starts_at']): startForm('reserve',['experience'=>$e['id']]); button('Accept invitation');
+elseif ($e['method'] === 'free' && time() < (int) $e['deadline']): startForm('reserve',['experience'=>$e['id']]); button('RSVP');
+else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details coming soon' ?></p><?php endif; endif; ?>
 </article><?php endforeach; ?></div>
 <?php else: ?>
 <?php if (!$home['reservations']): ?><p>Your reservations and waiting list entries will appear here.</p><?php endif; ?>
