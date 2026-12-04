@@ -5,6 +5,16 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 if (PHP_SAPI !== 'cli' || setting('WATERFRONT_ENV') !== 'local'
     || !preg_match('~[/\\\\]waterfront-http-[^/\\\\]+[/\\\\]sandbox\.sqlite\z~', setting('WATERFRONT_DSN'))) exit(1);
 $db = connectClub();
+if (in_array($argv[1] ?? '', ['event-id', 'open-check-in'], true)) {
+    $event = $db->query("SELECT id FROM club_experiences WHERE title='QA waitlist and check-in'")->fetchColumn();
+    if (!$event) exit(1);
+    if ($argv[1] === 'open-check-in') {
+        $db->prepare("UPDATE club_experiences SET starts_at=?,ends_at=?,deadline=? WHERE id=? AND status='published'")
+            ->execute([time()-600, time()+1800, time()-1200, $event]);
+    }
+    echo $event;
+    exit;
+}
 $db->exec("UPDATE club_users SET status='active' WHERE email='test-local@example.test' AND verified_at IS NOT NULL");
 $user = $db->query("SELECT id FROM club_users WHERE email='test-local@example.test' AND status='active'")->fetchColumn();
 if (!$user) exit(1);

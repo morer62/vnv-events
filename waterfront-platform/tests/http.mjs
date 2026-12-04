@@ -24,6 +24,25 @@ async function api(action, data, token) {
     return fetch(base + '/api.php?action=' + action, { headers, method:data === undefined ? 'GET':'POST', body:data === undefined ? undefined : JSON.stringify(data) });
 }
 
+async function verifiedAccount(email, name, role) {
+    const info = { ...signup, email, name };
+    assert.equal((await api('signup',info)).status,200);
+    const lastMail = JSON.parse((await readFile(join(dir,'mail.jsonl'),'utf8')).trim().split('\n').at(-1));
+    assert.equal(lastMail.to,email);
+    assert.equal((await api('verify',{token:new URL(lastMail.url).searchParams.get('token')})).status,200);
+    if (role) cli(['bin/club.php','grant',role,email]);
+    const response = await api('login',info);
+    assert.equal(response.status,200);
+    return response.json();
+}
+
+const cli = args => execFileSync('php',args,{ env, windowsHide:true, encoding:'utf8' }).trim();
+const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+function inEastern(hours) {
+    const p = Object.fromEntries(easternFields.formatToParts(new Date(Date.now()+hours*3600000)).map(x=>[x.type,x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
 try {
     let landing;
     for (let i = 0; i < 30 && !landing; i++) {
@@ -62,6 +81,38 @@ try {
     assert.equal(dashboard.user.status,'pending');
     assert.equal(dashboard.experiences.length,0);
     assert.equal((await api('read-notices',{},'unknown')).status,401);
+
+    const admin = await verifiedAccount('owner@example.test','QA Event Owner','admin');
+    const staff = await verifiedAccount('staff@example.test','QA Event Staff','staff');
+    const guest = await verifiedAccount('guest@example.test','QA Waitlist Guest');
+    for (const id of [dashboard.user.id, guest.user.id]) {
+        assert.equal((await api('member-status',{member:id,status:'active'},admin.token)).status,200);
+    }
+    const draft = {title:'QA waitlist and check-in',category:'family',location:'Local QA',description:'Isolated QA event',capacity:1,starts:inEastern(72),ends:inEastern(75),deadline:inEastern(48)};
+    assert.equal((await api('new-experience',draft,staff.token)).status,403);
+    assert.equal((await api('new-experience',draft,admin.token)).status,200);
+    const eventId = cli(['tests/gallery-fixture.php','event-id']);
+    assert.match(eventId,/^[a-f0-9]{32}$/);
+    assert.equal((await (await api('home',undefined,token)).json()).experiences.length,0);
+    assert.equal((await api('publish-experience',{experience:eventId},admin.token)).status,200);
+    assert.equal((await (await api('home',undefined,token)).json()).experiences[0].id,eventId);
+    assert.equal((await (await api('home')).json()).experiences.length,0);
+    assert.equal((await (await api('reserve',{experience:eventId},token)).json()).status,'confirmed');
+    assert.equal((await (await api('reserve',{experience:eventId},guest.token)).json()).status,'waitlist');
+    assert.equal((await api('cancel-rsvp',{experience:eventId},token)).status,200);
+    const guestHome = await (await api('home',undefined,guest.token)).json();
+    assert.equal(guestHome.reservations[0].status,'confirmed');
+    assert(guestHome.notices.some(n=>n.kind==='waitlist_promoted'));
+    const arrival = {experience:eventId,reservation:guestHome.reservations[0].id};
+    assert.equal((await api('check-in',arrival,guest.token)).status,403);
+    assert.equal((await api('check-in',arrival,staff.token)).status,403);
+    cli(['bin/club.php','assign',eventId,'staff@example.test']);
+    assert.equal((await api('check-in',arrival,staff.token)).status,409);
+    cli(['tests/gallery-fixture.php','open-check-in']);
+    assert.equal((await api('check-in',arrival,staff.token)).status,200);
+    assert.equal((await api('check-in',arrival,staff.token)).status,409);
+    assert((await (await api('home',undefined,guest.token)).json()).reservations[0].checked_in_at);
+
     const event = execFileSync('php',['tests/gallery-fixture.php'],{ env, windowsHide:true, encoding:'utf8' }).trim();
     assert.match(event,/^[a-f0-9]{32}$/);
     const galleryUrl = base + '/api.php?' + new URLSearchParams({ action:'gallery', experience:event });
@@ -99,12 +150,17 @@ try {
     const memberPage = await fetch(base + '/' + webLogin.headers.get('location'),{headers:{Cookie:loggedCookie}});
     assert.equal(memberPage.status,200);
     assert.match(await memberPage.text(),/Welcome, QA Member/);
+    for (const [view, heading] of [['experiences','Experiences'],['mine','My Experiences'],['profile','Profile'],['notices','Notifications']]) {
+        const page = await fetch(base + '/index.php?view=' + view,{headers:{Cookie:loggedCookie}});
+        assert.equal(page.status,200);
+        assert.match(await page.text(),new RegExp('<h1[^>]*>' + heading + '</h1>','i'));
+    }
     const albumPage = await fetch(base + '/index.php?' + new URLSearchParams({view:'memories',experience:event}),{headers:{Cookie:loggedCookie}});
     assert.equal(albumPage.status,200);
     assert.match(await albumPage.text(), /Awaiting review/);
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
-    console.log('HTTP smoke passed: verify, CSRF, web/API sessions, private album, multipart upload, authorized image and deletion.');
+    console.log('HTTP smoke passed: register and verify, CSRF, navigation, event draft and publication, RSVP, waitlist promotion, staff and duplicate check-in, private album and deletion.');
 } finally {
     server.kill();
 }
