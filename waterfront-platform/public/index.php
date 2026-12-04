@@ -170,7 +170,10 @@ if (!in_array($view, ['verify','reset'], true)) field('Email address', 'email', 
 if (in_array($view, ['login','signup','reset'], true)) field($view === 'login' ? 'Password' : 'Password (at least 12 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>
-<?php if ($view === 'login'): ?><p><a href="?view=forgot">Forgot password?</a> · <a href="?view=resend">Resend verification</a></p><?php endif; ?>
+<?php if ($view === 'login'): ?>
+<p><a href="?view=forgot">Forgot password?</a> · <a href="?view=resend">Resend verification</a></p>
+<p>Already a Waterfront member through VNV Events? <a href="https://vnvevents.com/panel/waterfront">Use your existing VNV account</a>.</p>
+<?php endif; ?>
 </section>
 <?php elseif (in_array($view,['terms','privacy','guidelines'],true)): ?>
 <section class="narrow"><p class="kicker">The Waterfront Mom Club</p>

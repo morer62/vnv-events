@@ -86,7 +86,9 @@ try {
     const signIn = await fetch(base + '/index.php?view=dashboard');
     assert.match(signIn.headers.get('set-cookie'), new RegExp('path=' + (mounted ? '/club/' : '/'), 'i'));
     const sessionCookie = signIn.headers.get('set-cookie').split(';')[0];
-    const csrf = (await signIn.text()).match(/name="csrf" value="([a-f0-9]{64})"/)[1];
+    const signInHtml = await signIn.text();
+    assert.match(signInHtml, /https:\/\/vnvevents\.com\/panel\/waterfront">Use your existing VNV account/);
+    const csrf = signInHtml.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
     const webLogin = await fetch(base + '/index.php?view=login',{
       method:'POST', redirect:'manual', headers:{ Cookie:sessionCookie },
       body:new URLSearchParams({action:'login',csrf,email:signup.email,password:signup.password})
