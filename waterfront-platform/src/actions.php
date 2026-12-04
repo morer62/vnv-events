@@ -81,7 +81,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'local';
     $club->rate('write-ip', $ip, 120, 300);
     $mailMessage = 'If eligible, you will receive an email with the next step.';
-    if (in_array($action, ['signup', 'resend', 'forgot', 'login', 'verify', 'reset'], true)) {
+    if (in_array($action, ['signup', 'resend', 'forgot', 'login', 'verify', 'reset', 'activate-admin'], true)) {
         $club->rate('auth-ip', $ip, 24, 900);
         $data = array_filter($data, 'is_scalar');
     }
@@ -93,6 +93,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'reset':
             $club->confirm($data, $action === 'verify');
             return ['message' => $action === 'verify' ? 'Email verified. You can now sign in.' : 'Password updated. Please sign in again.'];
+        case 'activate-admin': $club->activateAdmin($data); return ['message' => 'Administrator access activated. You can now sign in.'];
         case 'login': return $club->login($data);
         case 'logout': $club->logout($token); return ['message'=>'Signed out.'];
     }

@@ -25,6 +25,11 @@ try {
             if (!$stmt->rowCount()) throw new RuntimeException('No verified Waterfront user was updated.');
             echo "Waterfront role set.\n";
             break;
+        case 'invite-admin':
+            if (count($argv) !== 4) throw new InvalidArgumentException('Usage: club.php invite-admin business-email "Operator name"');
+            (new Club($db, sendClubLink(...)))->inviteAdmin($argv[2], $argv[3]);
+            echo "Waterfront administrator invitation sent.\n";
+            break;
         case 'assign':
             $stmt = $db->prepare("INSERT INTO club_staff_assignments (user_id,experience_id) SELECT id,? FROM club_users WHERE email=? AND role='staff' AND status='active'");
             $stmt->execute([$argv[2] ?? '', strtolower($argv[3] ?? '')]);
@@ -38,7 +43,7 @@ try {
             }
             echo "Expired Waterfront tokens and rate records removed.\n";
             break;
-        default: throw new InvalidArgumentException('Available commands: migrate, grant, assign, purge-expired.');
+        default: throw new InvalidArgumentException('Available commands: migrate, grant, invite-admin, assign, purge-expired.');
     }
 } catch (Throwable $e) {
     fwrite(STDERR, ($e instanceof PDOException ? 'Waterfront database operation failed.' : $e->getMessage()) . PHP_EOL);

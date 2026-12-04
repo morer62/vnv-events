@@ -67,7 +67,7 @@ try {
             $next = match ($action) {
                 'new-experience','publish-experience','cancel-experience','member-status','invite' => '?view=operations',
                 'check-in' => '?view=operations&event=' . rawurlencode(inputText($_POST, 'experience')),
-                'verify','reset' => '?view=login',
+                'verify','reset','activate-admin' => '?view=login',
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp' => '?view=mine',
@@ -160,14 +160,14 @@ try {
 <label class="choice"><input type="checkbox" value="1" name="checked" <?= in_array($item['id'], $home['marks'], true) ? 'checked' : '' ?>> Save for later</label>
 <?php button('Save'); endif; ?></article><?php endforeach; ?>
 </div></section><?php endif; ?>
-<?php elseif (in_array($view, ['login','signup','forgot','resend','verify','reset'], true)): ?>
+<?php elseif (in_array($view, ['login','signup','forgot','resend','verify','reset','activate-admin'], true)): ?>
 <section class="narrow"><p class="kicker">The Waterfront Mom Club</p>
-<?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password']; ?>
+<?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access']; ?>
 <h1><?= h($names[$view]) ?></h1>
-<?php startForm($view, in_array($view, ['verify','reset'], true) ? ['token'=>inputText($_GET,'token')] : []);
+<?php startForm($view, in_array($view, ['verify','reset','activate-admin'], true) ? ['token'=>inputText($_GET,'token')] : []);
 if ($view === 'signup') field('Your name', 'name', 'text', 'name');
-if (!in_array($view, ['verify','reset'], true)) field('Email address', 'email', 'email', 'email');
-if (in_array($view, ['login','signup','reset'], true)) field($view === 'login' ? 'Password' : 'Password (at least 12 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
+if (!in_array($view, ['verify','reset','activate-admin'], true)) field('Email address', 'email', 'email', 'email');
+if (in_array($view, ['login','signup','reset','activate-admin'], true)) field($view === 'login' ? 'Password' : 'Password (at least 12 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>
 <?php if ($view === 'login'): ?>

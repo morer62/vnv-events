@@ -124,9 +124,53 @@ final class Club
         $email = self::email($data['email'] ?? '');
         $purpose = $verify ? 'verify' : 'reset';
         $this->rate($purpose . '-email', $email, 3, 3600);
-        $user = $this->query('SELECT id,status,verified_at FROM club_users WHERE email=?', [$email])->fetch();
-        if (!$user || $user['status'] === 'suspended' || ($verify && $user['verified_at']) || (!$verify && !$user['verified_at'])) return;
+        $user = $this->query('SELECT id,role,status,verified_at FROM club_users WHERE email=?', [$email])->fetch();
+        if (!$user || $user['status'] === 'suspended' || ($verify && ($user['verified_at'] || $user['role'] !== 'member')) || (!$verify && !$user['verified_at'])) return;
         $this->send($email, $purpose, $this->token($user['id'], $purpose, $verify ? 86400 : 1800));
+    }
+
+    /** Hosting-terminal enrollment, never accessible as a public action. */
+    public function inviteAdmin(string $email, string $name): void
+    {
+        $email = self::email($email);
+        $name = self::name($name);
+        $token = $this->transaction(function () use ($email, $name) {
+            $user = $this->query('SELECT id,role,status,verified_at FROM club_users WHERE email=?', [$email])->fetch();
+            if ($user && ($user['role'] !== 'admin' || $user['status'] !== 'pending' || $user['verified_at'] !== null)) {
+                throw new ClubError('This address already has a Waterfront account. No changes were made.', 409);
+            }
+            $id = $user['id'] ?? self::issueId();
+            if (!$user) {
+                $this->query("INSERT INTO club_users (id,email,name,password_hash,role,status,created_at,terms_version,terms_at) VALUES (?,?,?,?,'admin','pending',?,'',0)",
+                    [$id, $email, $name, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), time()]);
+            } elseif (!$this->query("UPDATE club_users SET name=? WHERE id=? AND role='admin' AND status='pending' AND verified_at IS NULL", [$name,$id])->rowCount()
+                && !$this->query("SELECT 1 FROM club_users WHERE id=? AND role='admin' AND status='pending' AND verified_at IS NULL", [$id])->fetchColumn()) {
+                throw new ClubError('This invitation can no longer be renewed.', 409);
+            }
+            $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose='activate-admin'", [$id]);
+            $this->audit(null, 'admin_invited', $id);
+            return $this->token($id, 'activate-admin', 3600);
+        });
+        try { ($this->sendLink)($email, 'activate-admin', $token); }
+        catch (Throwable) { throw new ClubError('No invitation email was delivered. Re-run for the pending account after checking SMTP.', 503); }
+    }
+
+    public function activateAdmin(array $data): void
+    {
+        $raw = is_string($data['token'] ?? null) ? $data['token'] : '';
+        if (!preg_match('/\A[a-f0-9]{64}\z/', $raw)) throw new ClubError('This invitation is invalid or has expired.');
+        $hash = password_hash(self::password($data['password'] ?? ''), PASSWORD_DEFAULT);
+        $this->transaction(function () use ($raw, $hash) {
+            $digest = hash('sha256', $raw);
+            $now = time();
+            $id = $this->query("SELECT user_id FROM club_tokens WHERE digest=? AND purpose='activate-admin' AND expires_at>?", [$digest,$now])->fetchColumn();
+            if (!$id || !$this->query("UPDATE club_users SET password_hash=?,verified_at=?,status='active' WHERE id=? AND role='admin' AND status='pending' AND verified_at IS NULL", [$hash,$now,$id])->rowCount()
+                || !$this->query("DELETE FROM club_tokens WHERE digest=? AND purpose='activate-admin' AND expires_at>?", [$digest,$now])->rowCount()) {
+                throw new ClubError('This invitation is invalid or has expired.');
+            }
+            $this->query('DELETE FROM club_tokens WHERE user_id=?', [$id]);
+            $this->audit($id, 'admin_activated', $id);
+        });
     }
 
     public function confirm(array $data, bool $verify): void

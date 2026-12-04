@@ -158,9 +158,30 @@ try {
     const albumPage = await fetch(base + '/index.php?' + new URLSearchParams({view:'memories',experience:event}),{headers:{Cookie:loggedCookie}});
     assert.equal(albumPage.status,200);
     assert.match(await albumPage.text(), /Awaiting review/);
+    const firstAdmin = 'first-operator@example.test';
+    assert.match(cli(['bin/club.php','invite-admin',firstAdmin,'QA First Operator']),/invitation sent/);
+    const capture = () => readFile(join(dir,'mail.jsonl'),'utf8');
+    const originalMail = await capture();
+    const originalInvite = new URL(JSON.parse(originalMail.trim().split('\n').at(-1)).url);
+    assert.equal(originalInvite.searchParams.get('view'),'activate-admin');
+    assert.equal((await api('resend',{email:firstAdmin})).status,200);
+    assert.equal(await capture(),originalMail,'ordinary verification must not activate an administrator');
+    assert.equal((await api('verify',{token:originalInvite.searchParams.get('token')})).status,422);
+    assert.match(cli(['bin/club.php','invite-admin',firstAdmin,'QA First Operator']),/invitation sent/);
+    const newInvite = new URL(JSON.parse((await capture()).trim().split('\n').at(-1)).url);
+    const firstData = { email:firstAdmin, password:signup.password, token:newInvite.searchParams.get('token') };
+    assert.equal((await fetch(newInvite)).status,200);
+    assert.equal((await api('login',firstData)).status,401,'scanner GET cannot activate admin');
+    assert.equal((await api('activate-admin',{...firstData,token:originalInvite.searchParams.get('token')})).status,422);
+    assert.equal((await api('activate-admin',firstData)).status,200);
+    assert.equal((await api('activate-admin',firstData)).status,422);
+    const firstLogin = await (await api('login',firstData)).json();
+    assert.equal(firstLogin.user.role,'admin');
+    assert.equal(firstLogin.user.status,'active');
+    assert.throws(()=>cli(['bin/club.php','invite-admin',guest.user.email,'Do not change existing member']));
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
-    console.log('HTTP smoke passed: register and verify, CSRF, navigation, event draft and publication, RSVP, waitlist promotion, staff and duplicate check-in, private album and deletion.');
+    console.log('HTTP smoke passed: register and verify, CSRF, navigation, event draft and publication, RSVP, waitlist promotion, staff and duplicate check-in, private album, one-time administrator enrollment and deletion.');
 } finally {
     server.kill();
 }
