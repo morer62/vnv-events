@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "The Waterfront Mom Club",
+    "slug": "waterfront-mom-club",
+    "owner": "vnv_developers",
+    "version": "1.0.0",
+    "scheme": "waterfrontmomclub",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.vnvevents.waterfrontmomclub",
+      "buildNumber": "1",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.vnvevents.waterfrontmomclub",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive.png",
+        "backgroundColor": "#142f3a"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-video",
+      ["expo-splash-screen", {
+        "backgroundColor": "#142f3a",
+        "image": "./assets/splash.png",
+        "imageWidth": 180
+      }]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "df5be60f-39cf-436c-8b86-6aa5c4c5f008"
+      }
+    }
+  }
+}

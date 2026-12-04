@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/bootstrap.php';
+require dirname(__DIR__) . '/src/actions.php';
+
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header('X-Robots-Tag: noindex');
+try {
+    if (str_starts_with(storefrontUrl(), 'https://') && (!isset($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off')) {
+        throw new ClubError('HTTPS is required.', 400);
+    }
+    $method = $_SERVER['REQUEST_METHOD'];
+    $action = inputText($_GET, 'action');
+    $header = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    $authorized = preg_match('/\ABearer ([a-f0-9]{64})\z/i', $header, $m) === 1;
+    $token = $authorized ? $m[1] : '';
+    $club = new Club(connectClub(), sendClubLink(...));
+    if ($method === 'GET' && $action === 'home') {
+        $data = clubHome($club, $header === '' ? null : clubAccess($club, $token));
+    } elseif ($method === 'POST') {
+        if (!str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) throw new ClubError('Use application/json.', 415);
+        $input = file_get_contents('php://input', false, null, 0, 20001);
+        if ($input === false || strlen($input) > 20000) throw new ClubError('Request too large.', 413);
+        $body = json_decode($input, true, 16, JSON_THROW_ON_ERROR);
+        if (!is_array($body)) throw new ClubError('Expected a JSON object.', 400);
+        $data = clubAction($club, $action, $body, $token);
+    } else {
+        throw new ClubError('Route not found.', 404);
+    }
+    echo json_encode($data, JSON_THROW_ON_ERROR);
+} catch (ClubError | JsonException $e) {
+    http_response_code($e instanceof ClubError ? $e->status : 400);
+    echo json_encode(['message' => $e instanceof ClubError ? $e->getMessage() : 'Invalid JSON.']);
+} catch (Throwable $e) {
+    error_log('Waterfront API request failed: ' . get_class($e));
+    http_response_code(503);
+    echo '{"message":"The club is temporarily unavailable."}';
+}

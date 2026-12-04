@@ -1,0 +1,236 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/bootstrap.php';
+require dirname(__DIR__) . '/src/actions.php';
+
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header('X-Robots-Tag: noindex, nofollow');
+header('Referrer-Policy: no-referrer');
+header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://waterfront.vnvevents.com; media-src 'self' https://waterfront.vnvevents.com");
+
+function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function field(string $label, string $name, string $type = 'text', string $auto = '', string $value = ''): void
+{
+    echo '<label>' . h($label) . '<input required name="' . h($name) . '" type="' . h($type) . '"'
+        . ($auto !== '' ? ' autocomplete="' . h($auto) . '"' : '')
+        . ' value="' . h($value) . '"></label>';
+}
+function startForm(string $action, array $state = []): void
+{
+    echo '<form method="post"><input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '">'
+        . '<input type="hidden" name="action" value="' . h($action) . '">';
+    foreach ($state as $k => $v) echo '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
+}
+function button(string $label): void { echo '<button>' . h($label) . '</button></form>'; }
+function eastern(int|string $time): string
+{
+    return (new DateTimeImmutable('@' . $time))->setTimezone(new DateTimeZone('America/New_York'))->format('D, M j · g:i A T');
+}
+
+try {
+    $url = storefrontUrl();
+    $secure = str_starts_with($url, 'https://');
+    if ($secure && (!isset($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off')) {
+        http_response_code(400);
+        exit('HTTPS is required.');
+    }
+    session_name('waterfront_club');
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    session_set_cookie_params(['path' => rtrim(parse_url($url, PHP_URL_PATH) ?? '', '/') . '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
+    session_start();
+    $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+    $club = new Club(connectClub(), sendClubLink(...));
+    $token = (string) ($_SESSION['token'] ?? '');
+    $u = $club->user($token);
+    $view = inputText($_GET, 'view') ?: 'home';
+    $notice = $_SESSION['notice'] ?? '';
+    unset($_SESSION['notice']);
+    $error = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        try {
+            if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
+            $action = inputText($_POST, 'action');
+            $result = clubAction($club, $action, $_POST, $token);
+            if ($action === 'login') {
+                session_regenerate_id(true);
+                $_SESSION['csrf'] = bin2hex(random_bytes(32));
+                $_SESSION['token'] = $result['token'];
+            } elseif (in_array($action, ['logout', 'delete', 'reset'], true)) {
+                $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
+                session_regenerate_id(true);
+            }
+            $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
+            $next = match ($action) {
+                'new-experience','publish-experience','cancel-experience','member-status','invite' => '?view=operations',
+                'check-in' => '?view=operations&event=' . rawurlencode(inputText($_POST, 'experience')),
+                'verify','reset' => '?view=login',
+                'profile' => '?view=profile',
+                'reserve','cancel-rsvp' => '?view=mine',
+                'read-notices' => '?view=notices',
+                default => '',
+            };
+            header('Location: index.php' . $next, true, 303);
+            exit;
+        } catch (ClubError $e) {
+            http_response_code($e->status);
+            $error = $e->getMessage();
+        }
+    }
+    $home = clubHome($club, $u);
+    $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
+    $roster = [];
+    if ($staff && $view === 'operations' && ($event = inputText($_GET, 'event')) !== '') {
+        try { $roster = $club->roster($u, $event); }
+        catch (ClubError $e) { http_response_code($e->status); $error = $e->getMessage(); }
+    }
+} catch (Throwable $e) {
+    error_log('Waterfront web request failed: ' . get_class($e));
+    http_response_code(503);
+    exit('The club is temporarily unavailable.');
+}
+?>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142f3a"><meta name="description" content="A private South Florida experiences club for mothers, hosted by VNV Events.">
+<title>The Waterfront Mom Club</title><link rel="stylesheet" href="club.css"><script defer src="club.js"></script>
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header"><a class="brand" href="index.php"><span>The Waterfront</span><small>Mom Club</small></a>
+<nav aria-label="Club"><a href="index.php">Home</a>
+<?php if ($u): ?>
+<a href="?view=experiences">Experiences</a><a href="?view=mine">My Experiences</a><a href="?view=profile">Profile</a>
+<?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a href="?view=notices">Notifications</a><?php endif; ?>
+<?php if ($staff): ?><a href="?view=operations">Operations</a><?php endif; ?>
+<?php else: ?><a href="?view=login">Sign In</a><a class="nav-cta" href="?view=signup">Create Account</a><?php endif; ?>
+</nav></header>
+<main id="main">
+<?php if ($notice !== ''): ?><p role="status" class="message"><?= h($notice) ?></p><?php endif; ?>
+<?php if ($error !== ''): ?><p role="alert" class="message error"><?= h($error) ?></p><?php endif; ?>
+<?php if ($view === 'home'): ?>
+<section class="hero"><div><p class="kicker">A South Florida social club</p>
+<h1><?= $u ? 'Welcome, ' . h($u['name']) : 'Make some time for yourself.' ?></h1>
+<p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
+<?php if (!$u): ?><a class="button" href="?view=signup">Get Started</a>
+<?php elseif ($u['status'] === 'pending'): ?><p class="message">Your email is verified. Your club access is awaiting review.</p>
+<?php else: ?><a class="button" href="?view=experiences">Explore Experiences</a><?php endif; ?>
+</div><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
+<source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
+<track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
+</video></section>
+<?php if ($home['tip']): $tip = $home['tip']; ?>
+<section class="tip"><p class="kicker">For the modern mom · Daily tip</p>
+<h2><?= h($tip['title']) ?></h2><p><?= h($tip['body']) ?></p>
+<?php if ($u && $u['role'] === 'member' && $u['status'] === 'active'):
+    startForm('mark', ['item'=>$tip['id']]); ?>
+<label class="choice"><input type="checkbox" name="checked" value="1" <?= in_array($tip['id'], $home['marks'], true) ? 'checked' : '' ?>> I tried this today</label>
+<?php button('Save'); endif; ?></section>
+<?php endif; ?>
+<?php if ($home['activities']): ?>
+<section><p class="kicker">Things to do in South Florida</p><h2>A little inspiration for your week</h2>
+<p>Ideas you can do on your own schedule. These are suggestions, not bookable club events.</p>
+<fieldset class="filters"><legend>Show activities for</legend>
+<?php foreach ($home['categories'] as $key => $label): ?><label class="choice"><input type="checkbox" data-category="<?= h($key) ?>" checked><?= h($label) ?></label><?php endforeach; ?>
+</fieldset><p id="filter-empty" role="status" hidden>Choose at least one category to see activities.</p>
+<div class="activity-grid">
+<?php foreach ($home['activities'] as $item): ?><article data-activity="<?= h($item['category']) ?>">
+<p class="kicker"><?= h($home['categories'][$item['category']]) ?> · <?= h($item['area']) ?></p>
+<h3><?= h($item['title']) ?></h3><p><?= h($item['body']) ?></p>
+<?php if ($u && $u['role'] === 'member' && $u['status'] === 'active'): startForm('mark', ['item'=>$item['id']]); ?>
+<label class="choice"><input type="checkbox" value="1" name="checked" <?= in_array($item['id'], $home['marks'], true) ? 'checked' : '' ?>> Save for later</label>
+<?php button('Save'); endif; ?></article><?php endforeach; ?>
+</div></section><?php endif; ?>
+<?php elseif (in_array($view, ['login','signup','forgot','resend','verify','reset'], true)): ?>
+<section class="narrow"><p class="kicker">The Waterfront Mom Club</p>
+<?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password']; ?>
+<h1><?= h($names[$view]) ?></h1>
+<?php startForm($view, in_array($view, ['verify','reset'], true) ? ['token'=>inputText($_GET,'token')] : []);
+if ($view === 'signup') field('Your name', 'name', 'text', 'name');
+if (!in_array($view, ['verify','reset'], true)) field('Email address', 'email', 'email', 'email');
+if (in_array($view, ['login','signup','reset'], true)) field($view === 'login' ? 'Password' : 'Password (at least 12 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
+if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
+button($names[$view]); ?>
+<?php if ($view === 'login'): ?><p><a href="?view=forgot">Forgot password?</a> · <a href="?view=resend">Resend verification</a></p><?php endif; ?>
+</section>
+<?php elseif ($view === 'terms' || $view === 'privacy'): ?>
+<section class="narrow"><p class="kicker">The Waterfront Mom Club</p>
+<?php if ($view === 'terms'): ?>
+<h1>Club terms</h1><p>Waterfront is operated by VNV Events for adults aged 18 or older. Creating an account is free and does not guarantee approval or a place at an experience. Please respect other members, their privacy and event staff. Never share another guest’s details without permission.</p>
+<?php else: ?>
+<h1>Privacy notice</h1><p>The club uses your name, email, sign-in data, preferences and reservation records to operate your account and experiences. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
+<p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
+<?php endif; ?></section>
+<?php elseif (!$u): ?>
+<section class="narrow"><h1>Sign in to continue</h1><a class="button" href="?view=login">Sign In</a></section>
+<?php elseif ($view === 'profile' || $view === 'delete'): ?>
+<section class="narrow"><p class="kicker">Your account</p>
+<?php if ($view === 'profile'): ?>
+<h1>Profile</h1><p><?= h($u['email']) ?></p>
+<?php startForm('profile'); field('Name', 'name', 'text', 'name', $u['name']); button('Save profile');
+startForm('logout'); button('Sign out'); ?>
+<?php if ($u['role'] === 'member'): ?><p><a class="danger" href="?view=delete">Delete account</a></p><?php endif; ?>
+<?php elseif ($u['role'] === 'member'): ?>
+<h1>Delete your account</h1><p>This permanently deletes your Waterfront account and associated club reservations and preferences.</p>
+<?php startForm('delete'); field('Current password','password','password','current-password'); ?>
+<label class="choice"><input required name="confirm" value="1" type="checkbox"> I understand this cannot be undone.</label>
+<?php button('Permanently delete my account'); endif; ?>
+</section>
+<?php elseif ($view === 'experiences' || $view === 'mine'): ?>
+<section><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Experiences' : 'Experiences' ?></h1>
+<?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
+<?php elseif ($view === 'experiences'): ?>
+<?php if (!$home['experiences']): ?><p>No upcoming club experiences have been published yet.</p><?php endif; ?>
+<div class="activity-grid"><?php foreach ($home['experiences'] as $e): ?><article>
+<p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2><?= h($e['title']) ?></h2>
+<p><?= h(eastern($e['starts_at'])) ?> · <?= h($e['location']) ?></p><p><?= h($e['description']) ?></p>
+<?php if ($u['role'] === 'member' && $e['method'] === 'free' && time() < (int) $e['deadline']): startForm('reserve',['experience'=>$e['id']]); button('RSVP'); endif; ?>
+</article><?php endforeach; ?></div>
+<?php else: ?>
+<?php if (!$home['reservations']): ?><p>Your reservations and waiting list entries will appear here.</p><?php endif; ?>
+<?php foreach ($home['reservations'] as $r): ?><article>
+<p class="kicker"><?= h(ucfirst($r['status'])) ?></p><h2><?= h($r['title']) ?></h2>
+<p><?= h(eastern($r['starts_at'])) ?> · <?= h($r['location']) ?></p>
+<?php if ($r['status'] === 'confirmed'): ?><p>Reservation reference: <code><?= h($r['id']) ?></code></p><?php endif; ?>
+<?php if ($r['status'] === 'invited' && time() < (int) $r['starts_at']): startForm('reserve',['experience'=>$r['experience_id']]); button('Accept invitation'); endif; ?>
+<?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php endif; ?>
+<?php if ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
+</article><?php endforeach; endif; ?></section>
+<?php elseif ($view === 'notices' && $u['role'] === 'member' && $u['status'] === 'active'): ?>
+<section><p class="kicker">Your club</p><h1>Notifications</h1>
+<?php if (!$home['notices']): ?><p>No notifications yet.</p><?php else: startForm('read-notices'); button('Mark all as read'); endif; ?>
+<?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
+<h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
+<?php elseif ($view === 'operations' && $staff): ?>
+<section><h1>Club operations</h1>
+<?php if (isset($event)): ?><h2>Check-in roster</h2>
+<?php foreach ($roster as $r): ?><article><h3><?= h($r['name']) ?></h3>
+<?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php else: startForm('check-in',['experience'=>$event,'reservation'=>$r['id']]); button('Check in'); endif; ?>
+</article><?php endforeach; endif; ?>
+<?php if ($u['role'] === 'admin'): ?>
+<details><summary>New free experience</summary><?php startForm('new-experience'); field('Title','title'); ?>
+<label>Description<textarea name="description" required maxlength="3000"></textarea></label>
+<label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"><?= h($name) ?></option><?php endforeach; ?></select></label>
+<?php field('Location','location'); field('Capacity','capacity','number'); field('Start (Eastern)','starts','datetime-local'); field('End (Eastern)','ends','datetime-local'); field('Registration deadline (Eastern)','deadline','datetime-local'); button('Create draft'); ?></details>
+<h2>Verified members</h2>
+<?php $members=$club->applicants($u); foreach ($members as $m): ?><article><h3><?= h($m['name']) ?></h3><p><?= h($m['email']) ?> · <?= h($m['status']) ?></p>
+<?php startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':'Approve access'); ?>
+</article><?php endforeach; endif; ?>
+<h2>Events</h2>
+<?php foreach ($club->staffEvents($u) as $e): ?><article><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
+<a href="?view=operations&amp;event=<?= h($e['id']) ?>">Open roster</a>
+<?php if ($u['role']==='admin' && $e['status']==='draft'): startForm('publish-experience',['experience'=>$e['id']]); button('Publish'); endif; ?>
+<?php if ($u['role']==='admin' && $e['status']==='published'): startForm('cancel-experience',['experience'=>$e['id']]); button('Cancel experience'); endif; ?>
+<?php if ($u['role']==='admin' && $e['status']==='published' && time() < (int)$e['deadline']): ?>
+<details><summary>Issue complimentary invitation</summary><?php startForm('invite',['experience'=>$e['id']]); ?>
+<label>Approved member<select name="member" required><option value="">Choose member</option>
+<?php foreach ($members as $m): if ($m['status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
+</select></label><?php button('Invite'); ?></details><?php endif; ?>
+</article><?php endforeach; ?></section>
+<?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
+<?php endif; ?>
+</main>
+<footer><p>The Waterfront Mom Club · A VNV Events experience</p><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="?view=delete">Account deletion</a><a href="mailto:contact@vnvevents.com">Contact</a></nav></footer>
+</body></html>

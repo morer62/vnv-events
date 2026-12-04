@@ -1,0 +1,456 @@
+<?php
+declare(strict_types=1);
+
+final class ClubError extends RuntimeException
+{
+    public function __construct(string $message, public readonly int $status = 422)
+    {
+        parent::__construct($message);
+    }
+}
+
+final class Club
+{
+    public const TERMS = '2026-12-v1';
+    public const CATEGORIES = ['mom-kids' => 'Mom & Kids', 'family' => 'With Family', 'solo' => 'Just for Me'];
+    private const DUMMY = '$2y$10$yhOb9MS0TMf4RzDUoGYSqOrxZSu9BLIn7MdULRBB6T6UaL3ug/RXi';
+
+    public function __construct(
+        private readonly PDO $db,
+        private readonly Closure $sendLink
+    ) {}
+
+    public static function issueId(): string { return bin2hex(random_bytes(16)); }
+
+    private function query(string $sql, array $args = []): PDOStatement
+    {
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($args);
+        return $stmt;
+    }
+
+    private function transaction(Closure $work): mixed
+    {
+        $this->db->beginTransaction();
+        try {
+            $result = $work();
+            $this->db->commit();
+            return $result;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    public function rate(string $scope, string $identity, int $max, int $window): void
+    {
+        $start = intdiv(time(), $window) * $window;
+        $bucket = hash('sha256', $scope . '|' . $identity . '|' . $start);
+        $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? 'ON DUPLICATE KEY UPDATE hits = hits + 1'
+            : 'ON CONFLICT(bucket) DO UPDATE SET hits = hits + 1';
+        $this->query('INSERT INTO club_limits (bucket,hits,expires_at) VALUES (?,1,?) ' . $upsert, [$bucket, $start + $window]);
+        if ((int) $this->query('SELECT hits FROM club_limits WHERE bucket=?', [$bucket])->fetchColumn() > $max) {
+            throw new ClubError('Too many attempts. Please wait and try again.', 429);
+        }
+    }
+
+    private static function email(mixed $value): string
+    {
+        $email = strtolower(trim((string) $value));
+        if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new ClubError('Enter a valid email address.');
+        return $email;
+    }
+
+    private static function password(mixed $value): string
+    {
+        $pass = (string) $value;
+        if (strlen($pass) < 12 || strlen($pass) > 72 || str_contains($pass, "\0")) {
+            throw new ClubError('Use a password between 12 and 72 bytes long.');
+        }
+        return $pass;
+    }
+
+    private static function name(mixed $value): string
+    {
+        $name = trim((string) $value);
+        if ($name === '' || strlen($name) > 120) throw new ClubError('Enter a name up to 120 characters.');
+        return $name;
+    }
+
+    private function token(string $id, string $purpose, int $seconds): string
+    {
+        $value = bin2hex(random_bytes(32));
+        $this->query('INSERT INTO club_tokens (digest,user_id,purpose,expires_at) VALUES (?,?,?,?)',
+            [hash('sha256', $value), $id, $purpose, time() + $seconds]);
+        return $value;
+    }
+
+    private function send(string $email, string $action, string $token): void
+    {
+        try {
+            ($this->sendLink)($email, $action, $token);
+        } catch (Throwable) {
+            error_log('Waterfront transactional email delivery failed (' . $action . ').');
+        }
+    }
+
+    public function signup(array $data): void
+    {
+        if (($data['adult_terms'] ?? null) !== true && ($data['adult_terms'] ?? null) !== '1') {
+            throw new ClubError('Please confirm that you are 18 or older and accept the terms.');
+        }
+        $email = self::email($data['email'] ?? '');
+        $name = self::name($data['name'] ?? '');
+        $hash = password_hash(self::password($data['password'] ?? ''), PASSWORD_DEFAULT);
+        $this->rate('signup-email', $email, 3, 3600);
+        try {
+            $link = $this->transaction(function () use ($email, $name, $hash) {
+                $id = self::issueId();
+                $this->query('INSERT INTO club_users (id,email,name,password_hash,created_at,terms_version,terms_at) VALUES (?,?,?,?,?,?,?)',
+                    [$id, $email, $name, $hash, time(), self::TERMS, time()]);
+                return $this->token($id, 'verify', 86400);
+            });
+        } catch (PDOException $e) {
+            if ((string) $e->getCode() === '23000') return;
+            throw $e;
+        }
+        $this->send($email, 'verify', $link);
+    }
+
+    public function recovery(array $data, bool $verify): void
+    {
+        $email = self::email($data['email'] ?? '');
+        $purpose = $verify ? 'verify' : 'reset';
+        $this->rate($purpose . '-email', $email, 3, 3600);
+        $user = $this->query('SELECT id,status,verified_at FROM club_users WHERE email=?', [$email])->fetch();
+        if (!$user || $user['status'] === 'suspended' || ($verify && $user['verified_at']) || (!$verify && !$user['verified_at'])) return;
+        $this->send($email, $purpose, $this->token($user['id'], $purpose, $verify ? 86400 : 1800));
+    }
+
+    public function confirm(array $data, bool $verify): void
+    {
+        $raw = (string) ($data['token'] ?? '');
+        $purpose = $verify ? 'verify' : 'reset';
+        if (!preg_match('/\A[a-f0-9]{64}\z/', $raw)) throw new ClubError('This link is invalid or has expired.');
+        $hash = $verify ? null : password_hash(self::password($data['password'] ?? ''), PASSWORD_DEFAULT);
+        $this->transaction(function () use ($raw, $purpose, $verify, $hash) {
+            $digest = hash('sha256', $raw);
+            $id = $this->query('SELECT user_id FROM club_tokens WHERE digest=? AND purpose=? AND expires_at>?', [$digest, $purpose, time()])->fetchColumn();
+            if (!$id) throw new ClubError('This link is invalid or has expired.');
+            $this->query('UPDATE club_users SET status=status WHERE id=?', [$id]);
+            if ($this->query('DELETE FROM club_tokens WHERE digest=? AND purpose=? AND expires_at>?', [$digest, $purpose, time()])->rowCount() !== 1) {
+                throw new ClubError('This link is invalid or has expired.');
+            }
+            if ($verify) {
+                $this->query('UPDATE club_users SET verified_at=? WHERE id=? AND verified_at IS NULL AND status<>?', [time(), $id, 'suspended']);
+                $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose='verify'", [$id]);
+            } else {
+                $this->query('UPDATE club_users SET password_hash=? WHERE id=? AND verified_at IS NOT NULL AND status<>?', [$hash, $id, 'suspended']);
+                $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose IN ('reset','session')", [$id]);
+            }
+        });
+    }
+
+    public function login(array $data): array
+    {
+        $email = self::email($data['email'] ?? '');
+        $this->rate('login-email', $email, 8, 900);
+        $user = $this->query('SELECT * FROM club_users WHERE email=?', [$email])->fetch();
+        $password = (string) ($data['password'] ?? '');
+        if (strlen($password) > 72 || !password_verify($password, $user['password_hash'] ?? self::DUMMY) || !$user || $user['status'] === 'suspended') {
+            throw new ClubError('The email or password was not accepted.', 401);
+        }
+        if (!$user['verified_at']) throw new ClubError('Verify your email before signing in.', 403);
+        return ['token' => $this->token($user['id'], 'session', 86400 * 30), 'user' => self::profile($user)];
+    }
+
+    public function user(string $token): ?array
+    {
+        if (!preg_match('/\A[a-f0-9]{64}\z/', $token)) return null;
+        return $this->query("SELECT u.* FROM club_users u JOIN club_tokens t ON t.user_id=u.id
+            WHERE t.digest=? AND t.expires_at>? AND t.purpose='session' AND u.verified_at IS NOT NULL AND u.status<>'suspended'",
+            [hash('sha256', $token), time()])->fetch() ?: null;
+    }
+
+    public function logout(string $token): void
+    {
+        $this->query("DELETE FROM club_tokens WHERE digest=? AND purpose='session'", [hash('sha256', $token)]);
+    }
+
+    public static function profile(array $user): array
+    {
+        return array_intersect_key($user, array_flip(['id', 'name', 'email', 'role', 'status']));
+    }
+
+    public function updateProfile(array $u, array $data): array
+    {
+        $u['name'] = self::name($data['name'] ?? '');
+        $this->query('UPDATE club_users SET name=? WHERE id=?', [$u['name'], $u['id']]);
+        return self::profile($u);
+    }
+
+    public function deleteAccount(array $u, mixed $password): void
+    {
+        if ($u['role'] !== 'member') throw new ClubError('Club administrators or staff should contact the operator to remove their account.', 403);
+        if (!password_verify((string) $password, $u['password_hash'])) throw new ClubError('Enter your current password.', 403);
+        $this->transaction(function () use ($u) {
+            // Release free reservations and promote a waitlisted member when applicable.
+            $eventIds = $this->query('SELECT experience_id FROM club_reservations WHERE user_id=? ORDER BY experience_id', [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($eventIds as $eventId) {
+                $event = $this->lockEvent($eventId);
+                $this->release($u['id'], $event);
+            }
+            $this->query('DELETE FROM club_audit WHERE subject=?', [$u['id']]);
+            $this->query("DELETE FROM club_users WHERE id=? AND role='member'", [$u['id']]);
+            $this->audit(null, 'member_deleted', null);
+        });
+    }
+
+    public function staffOnly(array $u, bool $admin = false): void
+    {
+        if (!in_array($u['role'], $admin ? ['admin'] : ['admin', 'staff'], true) || $u['status'] !== 'active') {
+            throw new ClubError('This area is restricted.', 403);
+        }
+    }
+
+    public function applicants(array $u): array
+    {
+        $this->staffOnly($u, true);
+        return $this->query("SELECT id,name,email,status,verified_at FROM club_users WHERE role='member' AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 100")->fetchAll();
+    }
+
+    public function setMember(array $u, string $id, string $status): void
+    {
+        $this->staffOnly($u, true);
+        if (!in_array($status, ['active', 'suspended'], true)) throw new ClubError('Choose a valid status.');
+        $this->transaction(function () use ($u, $id, $status) {
+            if (!$this->query("UPDATE club_users SET status=? WHERE id=? AND role='member' AND verified_at IS NOT NULL AND status<>?", [$status, $id, $status])->rowCount()) {
+                throw new ClubError('No eligible member was updated.', 404);
+            }
+            if ($status === 'suspended') {
+                $this->query('DELETE FROM club_tokens WHERE user_id=?', [$id]);
+                $eventIds = $this->query('SELECT experience_id FROM club_reservations WHERE user_id=? ORDER BY experience_id', [$id])->fetchAll(PDO::FETCH_COLUMN);
+                foreach ($eventIds as $eventId) $this->release($id, $this->lockEvent($eventId));
+            }
+            $this->audit($u['id'], 'member_' . $status, $id);
+            if ($status === 'active') $this->notify($id, 'access_approved', 'Your Waterfront club access is approved.');
+        });
+    }
+
+    public function audit(?string $actor, string $action, ?string $subject): void
+    {
+        $this->query('INSERT INTO club_audit (id,actor_id,action,subject,created_at) VALUES (?,?,?,?,?)',
+            [self::issueId(), $actor, $action, $subject, time()]);
+    }
+
+    public function experiences(): array
+    {
+        return $this->query("SELECT id,title,description,category,location,starts_at,ends_at,deadline,method
+            FROM club_experiences WHERE status='published' AND ends_at>? ORDER BY starts_at,id LIMIT 70", [time()])->fetchAll();
+    }
+
+    public function myExperiences(array $u): array
+    {
+        return $this->query('SELECT r.id,r.status,r.checked_in_at,e.title,e.location,e.starts_at,e.ends_at,e.id AS experience_id,e.status AS experience_status
+            FROM club_reservations r JOIN club_experiences e ON e.id=r.experience_id WHERE r.user_id=? ORDER BY e.starts_at DESC,r.id LIMIT 100', [$u['id']])->fetchAll();
+    }
+
+    private function lockEvent(string $id): array
+    {
+        // Acquires a row write lock on MySQL and a write transaction on SQLite.
+        $this->query('UPDATE club_experiences SET capacity=capacity WHERE id=?', [$id]);
+        return $this->query('SELECT * FROM club_experiences WHERE id=?', [$id])->fetch() ?: throw new ClubError('Experience not found.', 404);
+    }
+
+    public function reserve(array $u, string $id): string
+    {
+        if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('Your club access must be approved before reserving.', 403);
+        return $this->transaction(function () use ($u, $id) {
+            $this->query('UPDATE club_users SET status=status WHERE id=?', [$u['id']]);
+            if ($this->query('SELECT status FROM club_users WHERE id=?', [$u['id']])->fetchColumn() !== 'active') throw new ClubError('Club access is required.', 403);
+            $e = $this->lockEvent($id);
+            if ($e['status'] !== 'published' || $e['method'] !== 'free' || time() >= min((int) $e['deadline'], (int) $e['starts_at'])) {
+                throw new ClubError('This experience is not accepting free reservations.', 409);
+            }
+            $old = $this->query('SELECT id,status FROM club_reservations WHERE experience_id=? AND user_id=?', [$id, $u['id']])->fetch();
+            if ($old && $old['status'] === 'invited') {
+                $this->query("UPDATE club_reservations SET status='confirmed' WHERE id=? AND status='invited'", [$old['id']]);
+                $this->notify($u['id'], 'rsvp_confirmed', $e['title']);
+                return 'confirmed';
+            }
+            if ($old && $old['status'] !== 'cancelled') return $old['status'];
+            $taken = $this->reservedCount($id);
+            $status = $taken < (int) $e['capacity'] ? 'confirmed' : 'waitlist';
+            if ($old) {
+                $this->query('UPDATE club_reservations SET status=?,created_at=? WHERE id=?', [$status, time(), $old['id']]);
+            } else {
+                $this->query('INSERT INTO club_reservations (id,user_id,experience_id,status,created_at) VALUES (?,?,?,?,?)',
+                    [self::issueId(), $u['id'], $id, $status, time()]);
+            }
+            $this->notify($u['id'], $status === 'confirmed' ? 'rsvp_confirmed' : 'joined_waitlist', $e['title']);
+            return $status;
+        });
+    }
+
+    private function reservedCount(string $id): int
+    {
+        return (int) $this->query("SELECT COUNT(*) FROM club_reservations WHERE experience_id=? AND status IN ('confirmed','invited')", [$id])->fetchColumn();
+    }
+
+    public function invite(array $actor, string $member, string $id): void
+    {
+        $this->staffOnly($actor, true);
+        $this->transaction(function () use ($actor, $member, $id) {
+            $this->query('UPDATE club_users SET status=status WHERE id=?', [$member]);
+            if (!$this->query("SELECT 1 FROM club_users WHERE id=? AND status='active' AND role='member'", [$member])->fetchColumn()) {
+                throw new ClubError('Choose an approved member.', 404);
+            }
+            $e = $this->lockEvent($id);
+            if ($e['status'] !== 'published' || $e['method'] !== 'free' || time() >= (int) $e['deadline']) throw new ClubError('This event is not accepting invitations.', 409);
+            $old = $this->query('SELECT id,status FROM club_reservations WHERE user_id=? AND experience_id=?', [$member,$id])->fetch();
+            if ($old && in_array($old['status'], ['invited','confirmed'], true)) return;
+            if ($this->reservedCount($id) >= (int) $e['capacity']) throw new ClubError('There are no remaining spots for invitations.', 409);
+            if ($old) {
+                $this->query("UPDATE club_reservations SET status='invited',created_at=? WHERE id=?", [time(),$old['id']]);
+            } else {
+                $this->query("INSERT INTO club_reservations (id,user_id,experience_id,status,created_at) VALUES (?,?,?,'invited',?)", [self::issueId(),$member,$id,time()]);
+            }
+            $this->notify($member, 'club_invitation', $e['title']);
+            $this->audit($actor['id'], 'invitation_issued', $id);
+        });
+    }
+
+    private function release(string $userId, array $event): void
+    {
+        if ($event['status'] !== 'published' || time() >= (int) $event['starts_at']) return;
+        $released = $this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status IN ('confirmed','invited') AND checked_in_at IS NULL", [$userId, $event['id']])->rowCount();
+        $this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status='waitlist'", [$userId, $event['id']]);
+        if (!$released) return;
+        $next = $this->query("SELECT r.id,r.user_id FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+            WHERE r.experience_id=? AND r.status='waitlist' AND u.status='active' ORDER BY r.created_at,r.id LIMIT 1", [$event['id']])->fetch();
+        if ($next) {
+            $this->query("UPDATE club_reservations SET status='confirmed' WHERE id=?", [$next['id']]);
+            $this->notify($next['user_id'], 'waitlist_promoted', $event['title']);
+        }
+    }
+
+    public function cancel(array $u, string $eventId): void
+    {
+        $this->transaction(function () use ($u, $eventId) {
+            $event = $this->lockEvent($eventId);
+            if (time() >= (int) $event['starts_at']) throw new ClubError('Reservations cannot be cancelled here after the experience starts.', 409);
+            $this->release($u['id'], $event);
+        });
+    }
+
+    public function staffEvents(array $u): array
+    {
+        $this->staffOnly($u);
+        if ($u['role'] === 'admin') return $this->query('SELECT * FROM club_experiences ORDER BY starts_at DESC LIMIT 100')->fetchAll();
+        return $this->query('SELECT e.* FROM club_experiences e JOIN club_staff_assignments a ON a.experience_id=e.id WHERE a.user_id=? ORDER BY e.starts_at DESC LIMIT 100', [$u['id']])->fetchAll();
+    }
+
+    public function newExperience(array $u, array $data): void
+    {
+        $this->staffOnly($u, true);
+        $title = self::name($data['title'] ?? '');
+        $cat = (string) ($data['category'] ?? '');
+        $loc = trim((string) ($data['location'] ?? ''));
+        $description = trim((string) ($data['description'] ?? ''));
+        $capacity = filter_var($data['capacity'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+        $start = self::localTime($data['starts'] ?? '');
+        $end = self::localTime($data['ends'] ?? '');
+        $deadline = self::localTime($data['deadline'] ?? '');
+        if (!isset(self::CATEGORIES[$cat]) || !$capacity || $loc === '' || strlen($loc) > 160 || $description === '' || strlen($description) > 3000 || $end <= $start || $deadline > $start || $deadline <= time()) {
+            throw new ClubError('Check the category, capacity, location, description and event dates.');
+        }
+        $id = self::issueId();
+        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity) {
+            $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
+                VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity]);
+            $this->audit($u['id'], 'experience_created', $id);
+        });
+    }
+
+    private static function localTime(mixed $value): int
+    {
+        $string = (string) $value;
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $string, new DateTimeZone('America/New_York'));
+        if (!$date || $date->format('Y-m-d\TH:i') !== $string) throw new ClubError('Provide valid local Eastern times.');
+        return $date->getTimestamp();
+    }
+
+    public function publishExperience(array $u, string $id, bool $publish): void
+    {
+        $this->staffOnly($u, true);
+        $this->transaction(function () use ($u, $id, $publish) {
+            $e = $this->lockEvent($id);
+            if ($publish && ($e['status'] !== 'draft' || time() >= (int) $e['deadline'])) throw new ClubError('Only upcoming drafts can be published.', 409);
+            if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
+            $this->query('UPDATE club_experiences SET status=? WHERE id=?', [$publish ? 'published' : 'cancelled', $id]);
+            if (!$publish) {
+                $this->query("INSERT INTO club_notices (id,user_id,kind,title,created_at)
+                    SELECT r.id,r.user_id,'experience_cancelled',?,? FROM club_reservations r
+                    WHERE r.experience_id=? AND r.status IN ('confirmed','invited','waitlist')", [$e['title'],time(),$id]);
+                $this->query("UPDATE club_reservations SET status='cancelled' WHERE experience_id=? AND status IN ('confirmed','invited','waitlist')", [$id]);
+            }
+            $this->audit($u['id'], $publish ? 'experience_published' : 'experience_cancelled', $id);
+        });
+    }
+
+    public function roster(array $u, string $eventId): array
+    {
+        $this->staffOnly($u);
+        if ($u['role'] !== 'admin' && !$this->query('SELECT 1 FROM club_staff_assignments WHERE experience_id=? AND user_id=?', [$eventId, $u['id']])->fetchColumn()) {
+            throw new ClubError('This event is not assigned to you.', 403);
+        }
+        return $this->query("SELECT r.id,r.checked_in_at,u.name FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+            WHERE r.experience_id=? AND r.status='confirmed' ORDER BY u.name,r.id", [$eventId])->fetchAll();
+    }
+
+    public function checkIn(array $u, string $eventId, string $reservation): void
+    {
+        $this->roster($u, $eventId);
+        $this->transaction(function () use ($u, $eventId, $reservation) {
+            $e = $this->lockEvent($eventId);
+            if ($e['status'] !== 'published' || time() < (int) $e['starts_at'] - 7200 || time() > (int) $e['ends_at']) throw new ClubError('Check-in is not open.', 409);
+            if (!$this->query("UPDATE club_reservations SET checked_in_at=? WHERE id=? AND experience_id=? AND status='confirmed' AND checked_in_at IS NULL",
+                [time(), $reservation, $eventId])->rowCount()) throw new ClubError('Already checked in or reservation unavailable.', 409);
+            $this->audit($u['id'], 'free_rsvp_checkin', $reservation);
+        });
+    }
+
+    public function marks(array $u): array
+    {
+        return $this->query('SELECT item_key FROM club_editorial_marks WHERE user_id=?', [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    private function notify(string $user, string $kind, string $title): void
+    {
+        $this->query('INSERT INTO club_notices (id,user_id,kind,title,created_at) VALUES (?,?,?,?,?)', [self::issueId(),$user,$kind,$title,time()]);
+    }
+
+    public function notices(array $u): array
+    {
+        return $this->query('SELECT id,kind,title,created_at,read_at FROM club_notices WHERE user_id=? ORDER BY created_at DESC,id LIMIT 40', [$u['id']])->fetchAll();
+    }
+
+    public function readNotices(array $u): void
+    {
+        $this->query('UPDATE club_notices SET read_at=? WHERE user_id=? AND read_at IS NULL', [time(),$u['id']]);
+    }
+
+    public function mark(array $u, string $key, bool $on): void
+    {
+        if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('This area is for approved members.', 403);
+        if (!in_array($key, Editorial::keys(), true)) throw new ClubError('That activity is not available.', 404);
+        if (!$on) {
+            $this->query('DELETE FROM club_editorial_marks WHERE user_id=? AND item_key=?', [$u['id'], $key]);
+            return;
+        }
+        $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? 'ON DUPLICATE KEY UPDATE item_key=item_key' : 'ON CONFLICT(user_id,item_key) DO NOTHING';
+        $this->query('INSERT INTO club_editorial_marks (user_id,item_key) VALUES (?,?) ' . $upsert, [$u['id'], $key]);
+    }
+}

@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') exit;
+require dirname(__DIR__) . '/src/bootstrap.php';
+try {
+    $db = connectClub();
+    $command = $argv[1] ?? '';
+    switch ($command) {
+        case 'migrate':
+            $sql = file_get_contents(dirname(__DIR__) . '/database/schema.sql');
+            foreach (explode(';', $sql) as $i => $statement) {
+                if (!trim($statement)) continue;
+                $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+                $db->exec($statement . ($mysql ? ' ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci' : ''));
+            }
+            echo "Waterfront schema available.\n";
+            break;
+        case 'grant':
+            $role = $argv[2] ?? '';
+            $email = $argv[3] ?? '';
+            if (!in_array($role, ['admin','staff'], true) || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Usage: club.php grant admin|staff verified-email');
+            $stmt = $db->prepare('UPDATE club_users SET role=?,status=? WHERE email=? AND verified_at IS NOT NULL');
+            $stmt->execute([$role, 'active', strtolower($email)]);
+            if (!$stmt->rowCount()) throw new RuntimeException('No verified Waterfront user was updated.');
+            echo "Waterfront role set.\n";
+            break;
+        case 'assign':
+            $stmt = $db->prepare("INSERT INTO club_staff_assignments (user_id,experience_id) SELECT id,? FROM club_users WHERE email=? AND role='staff' AND status='active'");
+            $stmt->execute([$argv[2] ?? '', strtolower($argv[3] ?? '')]);
+            if (!$stmt->rowCount()) throw new RuntimeException('No active staff account was assigned.');
+            echo "Waterfront event assignment set.\n";
+            break;
+        case 'purge-expired':
+            foreach (['club_limits', 'club_tokens'] as $table) {
+                $stmt = $db->prepare('DELETE FROM ' . $table . ' WHERE expires_at<=?');
+                $stmt->execute([time()]);
+            }
+            echo "Expired Waterfront tokens and rate records removed.\n";
+            break;
+        default: throw new InvalidArgumentException('Available commands: migrate, grant, assign, purge-expired.');
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR, ($e instanceof PDOException ? 'Waterfront database operation failed.' : $e->getMessage()) . PHP_EOL);
+    exit(1);
+}

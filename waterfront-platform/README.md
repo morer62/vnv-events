@@ -1,0 +1,43 @@
+# The Waterfront Mom Club — independent platform
+
+This branch contains a runnable first slice, **not** a cutover or a store release. The existing public Waterfront landing, existing applicant records, VNV customer login, payments and live ticket sales are unchanged. This service does not import their tables or read their credentials.
+
+## Implemented
+
+- Standalone PHP 8.2 service, PDO schema and API. Separate site cookie, hashed revocable mobile tokens, adult/terms acceptance, verified registration, password recovery, approved member access, name editing and account deletion. Local email capture is enabled only with `WATERFRONT_ENV=local`.
+- Responsive English portal, existing Waterfront film and ivory/navy/sea-green visual identity. The editorial section includes seven tips rotating on the Eastern Time calendar (not an indefinite editorial calendar), six sample regional ideas and three category checkboxes. Approved members can mark a tip or save an activity. Editorial drafts are available in local development; publish only after editorial review, then turn on `WATERFRONT_EDITORIAL_ENABLED`.
+- Independent operations for admins, event-assigned staff and members. Free experience drafts/publishing/cancellation, capacity, complimentary invitations, RSVP and waiting list, reservations, staff-only check-in without double processing and an in-product notification inbox.
+- Separate native Expo app, signed-in Home, Experiences, My Experiences and Profile, club film onboarding, SecureStore, foreground refresh, account deletion, inbox and brand launcher/splash assets. No subscriptions, internal payments or external paid checkout are enabled. Email confirmation and password-reset links land on the corresponding web page; the app handles requesting the links and sign-in.
+- Expo project: [@vnv_developers/waterfront-mom-club](https://expo.dev/accounts/vnv_developers/projects/waterfront-mom-club). The proposed iOS and Android identifiers are `com.vnvevents.waterfrontmomclub`; availability in Apple and Google and native signing still require verification. This is not the existing VNV Events app.
+
+## Reproduce in development (Windows)
+
+From the `waterfront-platform` directory:
+
+```powershell
+composer install --no-interaction
+$env:WATERFRONT_ENV = 'local'
+$env:WATERFRONT_URL = 'http://127.0.0.1:8098'
+$env:WATERFRONT_DSN = 'sqlite:' + (Join-Path $env:TEMP ('waterfront-dev-' + [guid]::NewGuid().ToString('N') + '.sqlite'))
+php bin/club.php migrate
+php -S 127.0.0.1:8098 -t public
+```
+
+Local transactional email is captured outside the public directory under `var/` (or an isolated `WATERFRONT_CAPTURE_DIR`). Use disposable test addresses only. A user must confirm their email before `php bin/club.php grant admin <verified-club-email>` or `grant staff` can elevate them. Use `php bin/club.php assign <experience-id> <verified-staff-email>` to restrict staff to an event. Keep these commands inside the relevant environment.
+
+Run `php tests/club.php` for isolated DB scenarios and `node tests/http.mjs` for an automatically launched loopback HTTP fixture. In `mobile/`, run `npm ci`, `npm test`, `npx expo install --check`, and each platform's export command. Metro exports are **not** signed IPA/AAB files. An Android emulator uses the host alias rather than the computer's loopback address. Native testers should use a trusted HTTPS staging URL in `EXPO_PUBLIC_WATERFRONT_URL`; no credentials go in an `EXPO_PUBLIC_*` variable.
+
+## VNV integration boundary
+
+The existing VNV commerce ticket confirmation expects a VNV login and selected tickets in the checkout browser session. Do not use this endpoint as if it were a guest service API. The legacy Break Club also implements a separate Stripe checkout with its own registration and pricing rules; those are references, not an existing integration contract for the new club.
+
+Before enabling paid admissions, implement a narrowly scoped VNV adapter for configured VNV event IDs. Exchange only short-lived checkout references server-to-server. The adapter must verify the financial provider event, write ticket/attendance events to a durable outbox, and let Waterfront consume canonical payment/ticket states idempotently. Authenticate both server sides; correlate each ticket to a mapped event and reservation, not to an email-only guess or checkout-return query. Test out-of-order delivery, replay, duplicate purchases, partial/full refunds and revoked tickets in a sandbox, and rehearse a recovery/reconciliation run. Avoid schema dependencies on the VNV database and changes to existing live checkout.
+
+## Release gates and rollback
+
+1. Stage under a trusted HTTPS host. Use a freshly provisioned MySQL database named for Waterfront and dedicated least-privilege credentials. Set private environment explicitly; only this service's `public/` belongs in the web document root. Verify bearer headers survive the hosting stack and configure expired-token/rate pruning, monitored email, backup/restore, log redaction and limited administrative access. There is no production database or end-to-end SMTP verification in this branch.
+2. Before any switch, finish the paid VNV ticket bridge, QR ticket display, private galleries with actual moderation/reporting and uploads, private connections with blocking, push and the remaining profile/admin details. Verify accessibility on devices, content accuracy and consent/privacy copy. The approved existing public landing must remain at its current root until these checks and the transition for existing applicants are agreed. Do not copy their accounts automatically.
+3. Deploy code through the established Git workflow, not FTP. A staging alias may point separately to `waterfront-platform/public`; the eventual app URL must match `EXPO_PUBLIC_WATERFRONT_URL`. Rollback: unmount the new service or remove the new landing links and return to the previous web release. Keep the dedicated DB/private backups intact; do not roll back by wiping tables or changing VNV authentication.
+4. Keep the app store listings separate and under the existing VNV Events accounts. Confirm seller identity and package/signing availability in each console. Produce signed IPA/AAB, test on devices against HTTPS staging, prepare real screenshots and review access, and complete disclosures only against the final feature set. In-app and web deletion paths must reach the live standalone account system, and any user-uploaded photos require production moderation safeguards. Do not submit a demo that leads to missing or unfinished services.
+
+Policy references: [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) and [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111).

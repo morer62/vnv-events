@@ -1,0 +1,7 @@
+/.env
+/vendor/
+/var/
+/mobile/node_modules/
+/mobile/.expo/
+/mobile/dist/
+!/README.md
