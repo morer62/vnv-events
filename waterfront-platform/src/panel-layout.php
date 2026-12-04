@@ -1,0 +1,92 @@
+<?php
+declare(strict_types=1);
+
+// Waterfront adapter for VNV's wrapper → sidebar → main → navbar/content/footer.
+// A standalone session supplies the navigation; never bootstrap the VNV user or tenant.
+function panelIcon(string $name): string
+{
+    $paths = match ($name) {
+        'menu' => '<path d="M3 6h18M3 12h18M3 18h18"/>',
+        'home' => '<path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/>',
+        'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+        'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-3-12a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/>',
+        'ticket' => '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10"/>',
+        'image' => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+        'bell' => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
+        'eye' => '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+        default => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    };
+    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$paths.'</svg>';
+}
+
+function panelNavigation(array $u, array $home): array
+{
+    if ($u['role'] === 'admin' && $u['status'] === 'active') {
+        return ['Management'=>[
+            ['Overview', '?view=home', 'home', 'home'],
+            ['Users', '?view=operations&section=users', 'users', 'users'],
+            ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
+            ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
+            ...($home['community_enabled'] ? [['Memories & Moderation', '?view=operations&section=moderation', 'image', 'moderation']] : []),
+        ], 'Account'=>[['Settings', '?view=profile', 'user', 'profile']]];
+    }
+    if ($u['role'] === 'staff' && $u['status'] === 'active') {
+        return ['Event operations'=>[
+            ['Overview', '?view=home', 'home', 'home'],
+            ['Assigned Experiences', '?view=operations&section=events', 'calendar', 'events'],
+            ['Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
+        ], 'Account'=>[['Settings', '?view=profile', 'user', 'profile']]];
+    }
+    return ['My club'=>[
+        ['Home', '?view=home', 'home', 'home'], ['Experiences', '?view=experiences', 'calendar', 'experiences'],
+        ['My Experiences', '?view=mine', 'ticket', 'mine'],
+        ...($home['member_profile'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
+        ...($u['status'] === 'active' && $u['role'] === 'member' ? [['Notifications', '?view=notices', 'bell', 'notices']] : []),
+    ], 'Account'=>[['Profile & Settings', '?view=profile', 'user', 'profile']]];
+}
+
+function openPanel(array $u, array $home, string $view, string $section): void
+{
+    $key = $view === 'operations' ? $section : ($view === 'delete' ? 'profile' : $view);
+    $role = match ($u['role']) { 'admin'=>'Administration', 'staff'=>'Event Staff', default=>'Member Area' };
+    $groups = panelNavigation($u, $home);
+    $label = $role;
+    foreach ($groups as $links) foreach ($links as [$title, , , $linkKey]) if ($key === $linkKey) $label = $title;
+    $unread = count(array_filter($home['notices'], static fn($notice) => empty($notice['read_at'])));
+    ?>
+<div class="wrapper wf-panel" data-panel-shell>
+<aside class="sidebar vnv-events-sidebar" id="wf-sidebar" aria-label="Club navigation">
+  <div class="sidebar-content">
+    <a class="sidebar-brand" href="?view=home"><span>THE WATERFRONT</span><small>Mom Club</small></a>
+    <nav aria-label="Dashboard" class="sidebar-nav">
+      <?php foreach ($groups as $title => $links): ?>
+      <p class="sidebar-header"><?= h($title) ?></p>
+      <ul><?php foreach ($links as [$text,$url,$icon,$linkKey]): ?>
+        <li class="sidebar-item<?= $key === $linkKey ? ' active' : '' ?>"><a class="sidebar-link" href="<?= h($url) ?>"<?= $key === $linkKey ? ' aria-current="page"' : '' ?>><?= panelIcon($icon) ?><span><?= h($text) ?></span></a></li>
+      <?php endforeach; ?></ul>
+      <?php endforeach; ?>
+    </nav>
+</div></aside>
+<div class="main">
+<header class="navbar navbar-light navbar-bg wf-topbar">
+  <div class="wf-header-title"><button type="button" class="sidebar-toggle wf-icon-button" data-panel-toggle aria-controls="wf-sidebar" aria-expanded="true" aria-label="Toggle navigation"><?= panelIcon('menu') ?></button>
+    <div><small><?= h($role) ?></small><span><?= h($label) ?></span></div>
+  </div>
+  <div class="wf-header-actions">
+    <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
+    <details class="wf-account"><summary aria-label="Account menu"><?= panelIcon('user') ?><span><?= h($u['name']) ?></span></summary>
+      <div class="wf-account-menu"><a href="?view=profile">Profile &amp; Settings</a><?php startForm('logout'); button('Sign out'); ?></div>
+    </details>
+  </div>
+</header>
+<button type="button" hidden class="wf-scrim" data-panel-close aria-label="Close navigation"></button>
+<main id="main" class="content"><div class="container-fluid p-0" id="content">
+<?php }
+
+function closePanel(): void
+{
+    ?>
+</div></main>
+<footer class="footer wf-panel-footer"><span>The Waterfront Mom Club · Operated by VNV Events</span><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="mailto:contact@vnvevents.com">Support</a></nav></footer>
+</div></div>
+<?php }

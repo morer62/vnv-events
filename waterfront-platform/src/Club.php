@@ -12,6 +12,7 @@ final class ClubError extends RuntimeException
 final class Club
 {
     public const TERMS = '2026-12-v1';
+    public const PASSWORD_MIN_LENGTH = 8;
     public const CATEGORIES = ['mom-kids' => 'Mom & Kids', 'family' => 'With Family', 'solo' => 'Just for Me'];
     private const DUMMY = '$2y$10$yhOb9MS0TMf4RzDUoGYSqOrxZSu9BLIn7MdULRBB6T6UaL3ug/RXi';
 
@@ -66,8 +67,11 @@ final class Club
     private static function password(mixed $value): string
     {
         $pass = (string) $value;
-        if (strlen($pass) < 12 || strlen($pass) > 72 || str_contains($pass, "\0")) {
-            throw new ClubError('Use a password between 12 and 72 bytes long.');
+        if (strlen($pass) < self::PASSWORD_MIN_LENGTH || strlen($pass) > 72 || str_contains($pass, "\0")) {
+            throw new ClubError('Use at least 8 characters (up to 72 bytes).');
+        }
+        if (ctype_digit($pass) || in_array(strtolower(trim($pass)), ['password','password1','password123','qwerty123','letmein123'], true)) {
+            throw new ClubError('Choose a less predictable password. Do not use only numbers or a common password.');
         }
         return $pass;
     }
@@ -259,10 +263,29 @@ final class Club
         }
     }
 
-    public function applicants(array $u): array
+    public function applicants(array $u, string $search = ''): array
     {
         $this->staffOnly($u, true);
-        return $this->query("SELECT id,name,email,status,verified_at FROM club_users WHERE role='member' AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 100")->fetchAll();
+        $term = strtolower(trim($search));
+        $term = '%' . strtr(substr($term, 0, 120), ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
+        return $this->query("SELECT id,name,email,status,verified_at FROM club_users WHERE role='member' AND verified_at IS NOT NULL
+            AND (LOWER(name) LIKE ? ESCAPE '!' OR LOWER(email) LIKE ? ESCAPE '!') ORDER BY created_at DESC LIMIT 100", [$term,$term])->fetchAll();
+    }
+
+    public function overview(array $u): array
+    {
+        $this->staffOnly($u, true);
+        $now = time();
+        $count = fn (string $sql, array $args = []) => (int) $this->query($sql, $args)->fetchColumn();
+        return [
+            'Registered members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member'"),
+            'Verified members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND verified_at IS NOT NULL"),
+            'Pending approval' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='pending' AND verified_at IS NOT NULL"),
+            'Active members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='active'"),
+            'Upcoming experiences' => $count("SELECT COUNT(*) FROM club_experiences WHERE status='published' AND starts_at>?", [$now]),
+            'Confirmed reservations' => $count("SELECT COUNT(*) FROM club_reservations WHERE status='confirmed'"),
+            'Arrivals recorded' => $count('SELECT COUNT(*) FROM club_reservations WHERE checked_in_at IS NOT NULL'),
+        ];
     }
 
     public function setMember(array $u, string $id, string $status): void
@@ -315,10 +338,11 @@ final class Club
             $this->query('UPDATE club_users SET status=status WHERE id=?', [$u['id']]);
             if ($this->query('SELECT status FROM club_users WHERE id=?', [$u['id']])->fetchColumn() !== 'active') throw new ClubError('Club access is required.', 403);
             $e = $this->lockEvent($id);
-            if ($e['status'] !== 'published' || $e['method'] !== 'free' || time() >= min((int) $e['deadline'], (int) $e['starts_at'])) {
+            $old = $this->query('SELECT id,status FROM club_reservations WHERE experience_id=? AND user_id=?', [$id, $u['id']])->fetch();
+            $deadline = ($old['status'] ?? null) === 'invited' ? (int) $e['starts_at'] : min((int) $e['deadline'], (int) $e['starts_at']);
+            if ($e['status'] !== 'published' || $e['method'] !== 'free' || time() >= $deadline) {
                 throw new ClubError('This experience is not accepting free reservations.', 409);
             }
-            $old = $this->query('SELECT id,status FROM club_reservations WHERE experience_id=? AND user_id=?', [$id, $u['id']])->fetch();
             if ($old && $old['status'] === 'invited') {
                 $this->query("UPDATE club_reservations SET status='confirmed' WHERE id=? AND status='invited'", [$old['id']]);
                 $this->notify($u['id'], 'rsvp_confirmed', $e['title']);

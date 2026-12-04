@@ -30,11 +30,17 @@ function Check({ checked, onPress, children, dark = false, disabled = false }) {
   </Pressable>;
 }
 function Input({ label, value, change, password, email, multiline, maxLength, autoComplete }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => { if (!value) setVisible(false); }, [value]);
   return <View style={s.inputBlock}><Text style={s.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} style={s.input} value={value} onChangeText={change} secureTextEntry={password}
+    <View style={password && s.passwordRow}><TextInput accessibilityLabel={label} style={[s.input, password && s.passwordInput]} value={value} onChangeText={change} secureTextEntry={password && !visible}
       autoCapitalize={email || password ? 'none' : 'words'} autoCorrect={!email && !password}
       keyboardType={email ? 'email-address' : 'default'} multiline={multiline} maxLength={maxLength}
       autoComplete={autoComplete ?? (email ? 'email' : password ? 'password' : 'name')} />
+    {password && <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+      accessibilityState={{ selected: visible }} style={s.passwordToggle} onPress={() => setVisible(show => !show)}>
+      <View style={[s.passwordEye, visible && s.passwordEyeActive]}><View style={s.passwordPupil} /></View>
+    </Pressable>}</View>
   </View>;
 }
 function Movie({ onClose }) {
@@ -184,7 +190,7 @@ function ClubApp() {
         <Text style={s.title}>{{ signup:'Create Account', login:'Sign In', forgot:'Forgot Password', resend:'Resend Verification' }[page]}</Text>
         {page === 'signup' && <Input label="Your name" value={name} change={setName} />}
         <Input label="Email address" value={email} change={setEmail} email />
-        {['signup','login'].includes(page) && <Input label={page === 'signup' ? 'Password (at least 12 characters)' : 'Password'} value={password} change={setPassword} password />}
+        {['signup','login'].includes(page) && <Input key={page} label={page === 'signup' ? 'Password (at least 8 characters)' : 'Password'} value={password} change={setPassword} autoComplete={page === 'signup' ? 'new-password' : 'current-password'} password />}
         {page === 'signup' && <>
           <Check checked={terms} onPress={() => setTerms(!terms)}>I am 18 or older and accept the club terms.</Check>
           <Button secondary onPress={() => web('terms')}>Read the terms</Button>
@@ -304,6 +310,10 @@ function ClubApp() {
 export default function App() { return <SafeAreaProvider><ClubApp /></SafeAreaProvider>; }
 
 const s = StyleSheet.create({
+  passwordRow:{ position:'relative' }, passwordInput:{ paddingRight:56 },
+  passwordToggle:{ position:'absolute', right:3, top:0, bottom:0, minWidth:44, minHeight:44, alignItems:'center', justifyContent:'center' },
+  passwordEye:{ width:20, height:13, borderRadius:12, borderWidth:1.7, borderColor:palette.sage, alignItems:'center', justifyContent:'center' },
+  passwordEyeActive:{ backgroundColor:palette.gold }, passwordPupil:{ width:5, height:5, borderRadius:3, backgroundColor:palette.sage },
   safe:{ flex:1, backgroundColor:palette.cream }, header:{ paddingHorizontal:22, paddingVertical:14, borderBottomWidth:1, borderColor:palette.line, backgroundColor:palette.paper, flexDirection:'row', justifyContent:'space-between', alignItems:'center' },
   headerLink:{ minHeight:44, justifyContent:'center', paddingHorizontal:6 },
   wordmark:{ fontFamily:'serif', fontSize:26, color:palette.ink }, brandSub:{ fontSize:12, fontWeight:'700', letterSpacing:4, color:palette.sage },

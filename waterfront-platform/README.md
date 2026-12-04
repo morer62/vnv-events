@@ -58,3 +58,12 @@ The existing public landing stays at `/`. After the standard VNV `main` deploy, 
 From `waterfront-platform/`, `node tests/http.mjs --mounted` exercises the actual cPanel entry files, access aliases before cutover, namespaced cookies, web sign-in through dashboard, email link paths and bearer-protected API requests. The test uses only a disposable SQLite database on loopback.
 
 To enroll a new authorized Waterfront operator from the hosting terminal, run `php bin/club.php invite-admin operator@example.org "Operator Name"`. A pending Level 1 account has no working password or permissions until its holder sets a password with the one-hour activation link. Renewal invalidates the earlier invitation and is allowed only while the same administrator is pending. Do not send passwords or activation links in chat, grant roles from VNV's database, or use the command to overwrite an existing account.
+
+## Private area architecture
+
+Waterfront reuses VNV Events' AdminKit `template/css/app.css`, `assets/css/vnv-panel.css` and the same wrapper/sidebar/navbar/content/footer ordering. `src/panel-layout.php` is the thin Waterfront adapter: it receives the authenticated Waterfront role and uses only Waterfront links, cookies and data. Do not extend the commercial Twig template directly: its menus, session helpers, tracking and notification endpoints assume the VNV business application. The public landing and media are unchanged. A sparse development checkout needs `public/template/css` and `public/assets/css`, as well as `waterfront-platform`.
+
+- Level 1: Overview metrics, verified-member search and approvals, event drafts/publication, complimentary invitations, reservations/check-in, and moderation when enabled.
+- Level 4: Assigned events and their rosters; no member directory or administration controls.
+- Level 5: Home and upcoming plans, Experiences, My Experiences, Memories when enabled, notifications and profile settings. The app keeps the native member tabs and its independent session.
+- Password setup and recovery accept a minimum of eight characters while rejecting numeric-only and common passwords. The visibility control never submits the form. No existing password was changed by this release.

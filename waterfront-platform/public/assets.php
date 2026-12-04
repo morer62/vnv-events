@@ -4,9 +4,12 @@ header('X-Content-Type-Options: nosniff');
 $asset = match ($_GET['file'] ?? '') {
     'style' => ['club.css', 'text/css'],
     'script' => ['club.js', 'text/javascript'],
+    'panel' => ['panel.css', 'text/css'],
+    'vnv-theme' => ['../../public/template/css/app.css', 'text/css'],
+    'vnv-panel' => ['../../public/assets/css/vnv-panel.css', 'text/css'],
     default => null,
 };
-if ($asset === null) {
+if ($asset === null || !is_file(__DIR__ . '/' . $asset[0])) {
     http_response_code(404);
     exit;
 }

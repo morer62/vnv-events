@@ -37,6 +37,14 @@ async function verifiedAccount(email, name, role) {
 }
 
 const cli = args => execFileSync('php',args,{ env, windowsHide:true, encoding:'utf8' }).trim();
+async function webSession(email, password = signup.password) {
+    const signIn = await fetch(base + '/index.php?view=login');
+    const cookie = signIn.headers.get('set-cookie').split(';')[0];
+    const csrf = (await signIn.text()).match(/name="csrf" value="([a-f0-9]{64})"/)[1];
+    const login = await fetch(base + '/index.php?view=login',{method:'POST',redirect:'manual',headers:{Cookie:cookie},body:new URLSearchParams({action:'login',csrf,email,password})});
+    assert.equal(login.status,303);
+    return login.headers.get('set-cookie').split(';')[0];
+}
 const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
 function inEastern(hours) {
     const p = Object.fromEntries(easternFields.formatToParts(new Date(Date.now()+hours*3600000)).map(x=>[x.type,x.value]));
@@ -52,6 +60,7 @@ try {
     assert.match(await landing.text(), /Things to do in South Florida/);
     assert.match((await fetch(base + '/assets.php?file=style')).headers.get('content-type'), /^text\/css/);
     assert.match((await fetch(base + '/assets.php?file=script')).headers.get('content-type'), /^text\/javascript/);
+    for (const file of ['panel','vnv-theme','vnv-panel']) assert.equal((await fetch(base + '/assets.php?file=' + file)).status,200);
     assert.equal((await fetch(base + '/assets.php?file=.env')).status,404);
     if (mounted) {
         for (const path of ['/login/', '/dashboard/']) {
@@ -96,6 +105,7 @@ try {
     assert.equal((await (await api('home',undefined,token)).json()).experiences.length,0);
     assert.equal((await api('publish-experience',{experience:eventId},admin.token)).status,200);
     assert.equal((await (await api('home',undefined,token)).json()).experiences[0].id,eventId);
+    assert.equal((await (await api('home',undefined,staff.token)).json()).experiences.length,0,'staff must not receive the member event feed');
     assert.equal((await (await api('home')).json()).experiences.length,0);
     assert.equal((await (await api('reserve',{experience:eventId},token)).json()).status,'confirmed');
     assert.equal((await (await api('reserve',{experience:eventId},guest.token)).json()).status,'waitlist');
@@ -138,6 +148,9 @@ try {
     assert.match(signIn.headers.get('set-cookie'), new RegExp('path=' + (mounted ? '/club/' : '/'), 'i'));
     const sessionCookie = signIn.headers.get('set-cookie').split(';')[0];
     const signInHtml = await signIn.text();
+    assert.match(signInHtml,/data-password-toggle[^>]+aria-label="Show password"/);
+    const signUpPage = await fetch(base + '/index.php?view=signup');
+    assert.match(await signUpPage.text(),/name="password"[^>]+minlength="8"/);
     assert.match(signInHtml, /https:\/\/vnvevents\.com\/panel\/waterfront">Use your existing VNV account/);
     const csrf = signInHtml.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
     const webLogin = await fetch(base + '/index.php?view=login',{
@@ -149,7 +162,12 @@ try {
     const loggedCookie = webLogin.headers.get('set-cookie').split(';')[0];
     const memberPage = await fetch(base + '/' + webLogin.headers.get('location'),{headers:{Cookie:loggedCookie}});
     assert.equal(memberPage.status,200);
-    assert.match(await memberPage.text(),/Welcome, QA Member/);
+    const memberPanel = await memberPage.text();
+    assert.match(memberPanel,/Welcome, QA Member/);
+    assert.match(memberPanel,/sidebar vnv-events-sidebar/);
+    assert.match(memberPanel,/navbar navbar-light navbar-bg/);
+    assert.match(memberPanel,/footer wf-panel-footer/);
+    assert.doesNotMatch(memberPanel,/section=users/);
     for (const [view, heading] of [['experiences','Experiences'],['mine','My Experiences'],['profile','Profile'],['notices','Notifications']]) {
         const page = await fetch(base + '/index.php?view=' + view,{headers:{Cookie:loggedCookie}});
         assert.equal(page.status,200);
@@ -175,9 +193,18 @@ try {
     assert.equal((await api('activate-admin',{...firstData,token:originalInvite.searchParams.get('token')})).status,422);
     assert.equal((await api('activate-admin',firstData)).status,200);
     assert.equal((await api('activate-admin',firstData)).status,422);
-    const firstLogin = await (await api('login',firstData)).json();
-    assert.equal(firstLogin.user.role,'admin');
-    assert.equal(firstLogin.user.status,'active');
+    const adminCookie = await webSession(firstAdmin);
+    const adminGet = path => fetch(base + '/index.php?' + path,{headers:{Cookie:adminCookie}});
+    assert.match(await (await adminGet('view=home')).text(),/Registered members/);
+    assert.match(await (await adminGet('view=operations&section=users&q=QA%20Member')).text(),/test-local@example.test/);
+    const searched = await (await adminGet('view=operations&section=users&q=NoSuchMember')).text();
+    assert.match(searched,/No verified members found/);
+    assert.doesNotMatch(searched,/test-local@example.test/);
+    assert.match(await (await adminGet('view=operations&section=events')).text(),/Create draft/);
+    const staffCookie = await webSession('staff@example.test');
+    const staffPanel = await (await fetch(base + '/index.php?view=operations&section=users',{headers:{Cookie:staffCookie}})).text();
+    assert.match(staffPanel,/Assigned Experiences/);
+    assert.doesNotMatch(staffPanel,/Search verified members|Create draft/);
     assert.throws(()=>cli(['bin/club.php','invite-admin',guest.user.email,'Do not change existing member']));
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/bootstrap.php';
 require dirname(__DIR__) . '/src/actions.php';
+require dirname(__DIR__) . '/src/panel-layout.php';
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -13,6 +14,15 @@ header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-actio
 function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function field(string $label, string $name, string $type = 'text', string $auto = '', string $value = ''): void
 {
+    if ($type === 'password') {
+        $id = 'club-password-' . $name;
+        echo '<label for="' . h($id) . '">' . h($label) . '</label><div class="wf-password"><input required id="' . h($id)
+            . '" type="password" name="' . h($name) . '" autocomplete="' . h($auto) . '"'
+            . ($auto === 'new-password' ? ' minlength="' . Club::PASSWORD_MIN_LENGTH . '"' : '') . '>'
+            . '<button hidden type="button" class="wf-icon-button" data-password-toggle aria-controls="' . h($id)
+            . '" aria-pressed="false" aria-label="Show password">' . panelIcon('eye') . '</button></div>';
+        return;
+    }
     echo '<label>' . h($label) . '<input required name="' . h($name) . '" type="' . h($type) . '"'
         . ($auto !== '' ? ' autocomplete="' . h($auto) . '"' : '')
         . ' value="' . h($value) . '"></label>';
@@ -65,15 +75,16 @@ try {
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
-                'new-experience','publish-experience','cancel-experience','member-status','invite' => '?view=operations',
-                'check-in' => '?view=operations&event=' . rawurlencode(inputText($_POST, 'experience')),
+                'new-experience','publish-experience','cancel-experience','invite','gallery-toggle' => '?view=operations&section=events',
+                'member-status' => '?view=operations&section=users',
+                'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset','activate-admin' => '?view=login',
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp' => '?view=mine',
                 'read-notices' => '?view=notices',
                 'member-profile','unblock-member' => '?view=profile',
-                'gallery-toggle','photo-moderate' => '?view=operations',
+                'photo-moderate' => '?view=operations&section=moderation',
                 'photo-upload','photo-remove','photo-report','member-report','photo-block','photo-tag','tag-response'
                     => '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
                 default => '',
@@ -87,6 +98,11 @@ try {
     }
     $home = clubHome($club, $u);
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
+    $admin = $staff && $u['role'] === 'admin';
+    $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
+    if (!in_array($section, $admin ? ['events','roster','users','moderation'] : ['events','roster'], true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
+    $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
+    $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
     $gallery = null;
     $galleryId = inputText($_GET,'experience');
     try {
@@ -98,7 +114,7 @@ try {
         $error = $e->getMessage();
     }
     $roster = [];
-    if ($staff && $view === 'operations' && ($event = inputText($_GET, 'event')) !== '') {
+    if ($staff && $view === 'operations' && $section === 'roster' && ($event = inputText($_GET, 'event')) !== '') {
         try { $roster = $club->roster($u, $event); }
         catch (ClubError $e) { http_response_code($e->status); $error = $e->getMessage(); }
     }
@@ -112,32 +128,47 @@ try {
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#142f3a"><meta name="description" content="A private South Florida experiences club for mothers, hosted by VNV Events.">
-<title>The Waterfront Mom Club</title><link rel="stylesheet" href="assets.php?file=style"><script defer src="assets.php?file=script"></script>
-</head><body>
+<title>The Waterfront Mom Club</title><?php if ($u): ?><link rel="stylesheet" href="assets.php?file=vnv-theme"><link rel="stylesheet" href="assets.php?file=vnv-panel"><?php endif; ?>
+<link rel="stylesheet" href="assets.php?file=style"><link rel="stylesheet" href="assets.php?file=panel&amp;v=<?= filemtime(__DIR__.'/panel.css') ?>"><script defer src="assets.php?file=script&amp;v=<?= filemtime(__DIR__.'/club.js') ?>"></script>
+</head><body<?= $u ? ' class="wf-private"' : '' ?>>
 <a class="skip" href="#main">Skip to content</a>
+<?php if ($u): openPanel($u, $home, $view, $section); else: ?>
 <header class="header"><a class="brand" href="index.php"><span>The Waterfront</span><small>Mom Club</small></a>
 <nav aria-label="Club"><a href="index.php">Home</a>
-<?php if ($u): ?>
-<a href="?view=experiences">Experiences</a><a href="?view=mine">My Experiences</a><a href="?view=profile">Profile</a>
-<?php if ($home['member_profile']): ?><a href="?view=memories">Memories</a><?php endif; ?>
-<?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a href="?view=notices">Notifications</a><?php endif; ?>
-<?php if ($staff): ?><a href="?view=operations">Operations</a><?php endif; ?>
-<?php else: ?><a href="?view=login">Sign In</a><a class="nav-cta" href="?view=signup">Create Account</a><?php endif; ?>
+<a href="?view=login">Sign In</a><a class="nav-cta" href="?view=signup">Create Account</a>
 </nav></header>
 <main id="main">
+<?php endif; ?>
 <?php if ($notice !== ''): ?><p role="status" class="message"><?= h($notice) ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p role="alert" class="message error"><?= h($error) ?></p><?php endif; ?>
-<?php if ($view === 'home'): ?>
+<?php if ($view === 'home' && $staff): ?>
+<section class="wf-panel-page"><p class="kicker">Waterfront workspace</p><h1>Overview</h1><p>Welcome, <?= h($u['name']) ?>.</p>
+<?php if ($admin): ?><dl class="wf-stats"><?php foreach ($metrics as $label=>$value): ?><div class="card"><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl><?php endif; ?>
+<section class="wf-block"><h2><?= $admin ? 'Event workspace' : 'Assigned experiences' ?></h2>
+<?php if (!$staffEvents): ?><p><?= $admin ? 'No experiences yet. Create your first draft when the event details are ready.' : 'No experiences have been assigned to you yet.' ?></p><?php endif; ?>
+<div class="wf-actions"><a class="button" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assigned experiences' ?></a>
+<a class="button wf-secondary" href="?view=operations&amp;section=roster">Reservations &amp; Check-in</a></div></section></section>
+<?php elseif ($view === 'home'): ?>
 <section class="hero"><div><p class="kicker">A South Florida social club</p>
 <h1><?= $u ? 'Welcome, ' . h($u['name']) : 'Make some time for yourself.' ?></h1>
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
 <?php if (!$u): ?><a class="button" href="?view=signup">Get Started</a>
 <?php elseif ($u['status'] === 'pending'): ?><p class="message">Your email is verified. Your club access is awaiting review.</p>
 <?php else: ?><a class="button" href="?view=experiences">Explore Experiences</a><?php endif; ?>
-</div><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
+</div><?php if (!$u): ?><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
 <track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
-</video></section>
+</video><?php endif; ?></section>
+<?php if ($u && $u['status'] === 'active'): ?>
+<section class="wf-block"><h2>Next at Waterfront</h2>
+<?php if ($featured = ($home['experiences'][0] ?? null)): ?>
+<h3><?= h($featured['title']) ?></h3><p><?= h(eastern($featured['starts_at'])) ?> · <?= h($featured['location']) ?></p>
+<?php else: ?><p>New experiences will appear here when the club publishes them.</p><?php endif; ?>
+<?php $upcoming = array_values(array_filter($home['reservations'], static fn($r) => (int)$r['ends_at'] > time() && $r['status'] !== 'cancelled')); ?>
+<?php if ($upcoming): ?><h3>Your upcoming plans</h3><ul><?php foreach (array_slice($upcoming,0,3) as $reservation): ?><li><?= h($reservation['title']) ?> · <?= h(match($reservation['status']) {'invited'=>'Invitation', 'waitlist'=>'Waiting list', default=>'Confirmed'}) ?></li><?php endforeach; ?></ul><?php endif; ?>
+<a href="?view=mine">Open My Experiences</a>
+<?php if ($home['galleries']): ?> · <a href="?view=memories">Recent memories</a><?php endif; ?></section>
+<?php endif; ?>
 <?php if ($home['tip']): $tip = $home['tip']; ?>
 <section class="tip"><p class="kicker">For the modern mom · Daily tip</p>
 <h2><?= h($tip['title']) ?></h2><p><?= h($tip['body']) ?></p>
@@ -167,7 +198,7 @@ try {
 <?php startForm($view, in_array($view, ['verify','reset','activate-admin'], true) ? ['token'=>inputText($_GET,'token')] : []);
 if ($view === 'signup') field('Your name', 'name', 'text', 'name');
 if (!in_array($view, ['verify','reset','activate-admin'], true)) field('Email address', 'email', 'email', 'email');
-if (in_array($view, ['login','signup','reset','activate-admin'], true)) field($view === 'login' ? 'Password' : 'Password (at least 12 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
+if (in_array($view, ['login','signup','reset','activate-admin'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>
 <?php if ($view === 'login'): ?>
@@ -289,8 +320,8 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section><h1>Club operations</h1>
-<?php if ($u['role']==='admin' && Community::enabled()): ?>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<?php if ($section === 'moderation' && $admin && Community::enabled()): ?>
 <h2>Photo review</h2>
 <?php $queue=$club->community()->pending($u); if (!$queue): ?><p>No photos awaiting moderation.</p><?php endif; ?>
 <div class="activity-grid album"><?php foreach ($queue as $item): ?><article>
@@ -301,22 +332,29 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 if ($item['state']!=='hidden'): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'hide']); button('Hide photo'); endif;
 if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'resolve']); button('Resolve reports'); endif; ?>
 </article><?php endforeach; ?></div><?php endif; ?>
-<?php if (isset($event)): ?><h2>Check-in roster</h2>
+<?php if ($section === 'roster'): ?>
+<form method="get" class="wf-toolbar"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="roster">
+<label for="wf-roster">Experience</label><select name="event" id="wf-roster" required><option value="">Choose an experience</option>
+<?php foreach ($staffEvents as $e): ?><option value="<?= h($e['id']) ?>"<?= ($event ?? '') === $e['id'] ? ' selected' : '' ?>><?= h($e['title']) ?></option><?php endforeach; ?>
+</select><button>Open roster</button></form>
+<?php if (!empty($event) && !$error): ?><h2>Check-in roster</h2><p><?= count($roster) ?> confirmed · <?= count(array_filter($roster, static fn($r) => !empty($r['checked_in_at']))) ?> checked in</p>
 <?php foreach ($roster as $r): ?><article><h3><?= h($r['name']) ?></h3>
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php else: startForm('check-in',['experience'=>$event,'reservation'=>$r['id']]); button('Check in'); endif; ?>
+</article><?php endforeach; endif; endif; ?>
+<?php if ($section === 'users' && $admin): ?>
+<form method="get" class="wf-toolbar"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="users"><label for="wf-search">Search verified members</label><input id="wf-search" name="q" type="search" maxlength="120" placeholder="Name or email" value="<?= h(inputText($_GET,'q')) ?>"><button>Search</button></form>
+<?php $members=$club->applicants($u, inputText($_GET,'q')); if (!$members): ?><p>No verified members found.</p><?php endif; foreach ($members as $m): ?><article><h3><?= h($m['name']) ?></h3><p><?= h($m['email']) ?> · <?= h($m['status']) ?></p>
+<?php startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':($m['status']==='suspended'?'Restore access':'Approve access')); ?>
 </article><?php endforeach; endif; ?>
-<?php if ($u['role'] === 'admin'): ?>
+<?php if ($section === 'events'): if ($admin): $members=$club->applicants($u); ?>
 <details><summary>New free experience</summary><?php startForm('new-experience'); field('Title','title'); ?>
 <label>Description<textarea name="description" required maxlength="3000"></textarea></label>
 <label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"><?= h($name) ?></option><?php endforeach; ?></select></label>
 <?php field('Location','location'); field('Capacity','capacity','number'); field('Start (Eastern)','starts','datetime-local'); field('End (Eastern)','ends','datetime-local'); field('Registration deadline (Eastern)','deadline','datetime-local'); button('Create draft'); ?></details>
-<h2>Verified members</h2>
-<?php $members=$club->applicants($u); foreach ($members as $m): ?><article><h3><?= h($m['name']) ?></h3><p><?= h($m['email']) ?> · <?= h($m['status']) ?></p>
-<?php startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':'Approve access'); ?>
-</article><?php endforeach; endif; ?>
-<h2>Events</h2>
-<?php foreach ($club->staffEvents($u) as $e): ?><article><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
-<a href="?view=operations&amp;event=<?= h($e['id']) ?>">Open roster</a>
+<?php endif; ?>
+<h2><?= $admin ? 'Event list' : 'Your assignments' ?></h2>
+<?php if (!$staffEvents): ?><p>No experiences to display.</p><?php endif; foreach ($staffEvents as $e): ?><article><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
+<a href="?view=operations&amp;section=roster&amp;event=<?= h($e['id']) ?>">Open roster</a>
 <?php if ($u['role']==='admin' && $e['status']==='draft'): startForm('publish-experience',['experience'=>$e['id']]); button('Publish'); endif; ?>
 <?php if ($u['role']==='admin' && $e['status']==='published'): startForm('cancel-experience',['experience'=>$e['id']]); button('Cancel experience'); endif; ?>
 <?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
@@ -326,9 +364,10 @@ startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_
 <label>Approved member<select name="member" required><option value="">Choose member</option>
 <?php foreach ($members as $m): if ($m['status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
 </select></label><?php button('Invite'); ?></details><?php endif; ?>
-</article><?php endforeach; ?></section>
+</article><?php endforeach; endif; ?></section>
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>
-</main>
+<?php if ($u): closePanel(); else: ?></main>
 <footer><p>The Waterfront Mom Club · A VNV Events experience</p><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="?view=guidelines">Community guidelines</a><a href="?view=delete">Account deletion</a><a href="mailto:contact@vnvevents.com">Contact</a></nav></footer>
+<?php endif; ?>
 </body></html>

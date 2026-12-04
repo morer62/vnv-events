@@ -66,7 +66,7 @@ function clubHome(Club $club, ?array $u): array
         'tip' => $enabled ? Editorial::today() : null,
         'activities' => $enabled ? Editorial::activities() : [],
         'marks' => $enabled && $member ? $club->marks($u) : [],
-        'experiences' => $active ? $club->experiences() : [],
+        'experiences' => $member || ($active && $u['role'] === 'admin') ? $club->experiences() : [],
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],
         'community_enabled' => Community::enabled(),

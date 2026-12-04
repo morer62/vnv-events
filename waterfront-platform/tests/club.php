@@ -37,6 +37,9 @@ $account = fn(string $tag) => ['email'=>$tag.'@example.test', 'name'=>ucfirst($t
 $adminInfo = $account('admin');
 $deny(fn() => $club->signup(array_replace($adminInfo, ['adult_terms'=>false])), 422, 'explicit adult and terms checkbox required');
 $deny(fn() => $club->signup(array_replace($adminInfo, ['password'=>'short'])), 422, 'minimum password length');
+$deny(fn() => $club->signup(array_replace($adminInfo, ['password'=>'12345678'])), 422, 'numeric-only passwords are rejected');
+$club->signup(array_replace($account('eightchar'), ['password'=>'Mix8-Tap']));
+$assert(isset($mail['eightchar@example.test']['verify']), 'eight-character password can register');
 $create = function (string $tag, string $role = 'member') use ($db,$club,&$mail,$account): array {
     $info = $account($tag);
     $club->signup($info);
@@ -67,6 +70,7 @@ $deny(fn() => $club->applicants($alba),403,'members cannot access the admin dire
 $staffSession = $create('staff','staff');
 $staff = $club->user($staffSession['token']);
 $deny(fn() => $club->applicants($staff),403,'staff cannot access the admin directory');
+$deny(fn() => $club->overview($staff),403,'summary is only available to Level 1');
 $time = new DateTimeImmutable('now', new DateTimeZone('America/New_York'));
 $club->newExperience($admin, [
     'title'=>'QA zero-priced brunch','category'=>'family','description'=>'Local-only fixture.',
