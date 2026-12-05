@@ -421,8 +421,47 @@ final class Club
     public function staffEvents(array $u): array
     {
         $this->staffOnly($u);
-        if ($u['role'] === 'admin') return $this->query('SELECT e.*,g.enabled AS gallery_enabled FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id ORDER BY e.starts_at DESC LIMIT 100')->fetchAll();
-        return $this->query('SELECT e.* FROM club_experiences e JOIN club_staff_assignments a ON a.experience_id=e.id WHERE a.user_id=? ORDER BY e.starts_at DESC LIMIT 100', [$u['id']])->fetchAll();
+        if ($u['role'] === 'admin') return $this->query('SELECT e.*,g.enabled AS gallery_enabled FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id WHERE ar.experience_id IS NULL ORDER BY e.starts_at DESC LIMIT 100')->fetchAll();
+        return $this->query('SELECT e.* FROM club_experiences e JOIN club_staff_assignments a ON a.experience_id=e.id LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id WHERE a.user_id=? AND ar.experience_id IS NULL ORDER BY e.starts_at DESC LIMIT 100', [$u['id']])->fetchAll();
+    }
+
+    public function archivedEvents(array $u): array
+    {
+        $this->staffOnly($u, true);
+        return $this->query('SELECT e.*,ar.archived_at,g.enabled AS gallery_enabled FROM club_archived_experiences ar JOIN club_experiences e ON e.id=ar.experience_id LEFT JOIN club_galleries g ON g.experience_id=e.id ORDER BY ar.archived_at DESC LIMIT 100')->fetchAll();
+    }
+
+    public function archiveExperience(array $u, string $id, bool $archive): void
+    {
+        $this->staffOnly($u, true);
+        $this->transaction(function () use ($u, $id, $archive) {
+            $event = $this->lockEvent($id);
+            if ($archive) {
+                if ($event['status'] === 'published' && (int) $event['ends_at'] > time()) {
+                    throw new ClubError('An upcoming published experience cannot be archived. Cancel it first.', 409);
+                }
+                $sql = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+                    ? 'INSERT IGNORE INTO club_archived_experiences (experience_id,archived_at,actor_id) VALUES (?,?,?)'
+                    : 'INSERT OR IGNORE INTO club_archived_experiences (experience_id,archived_at,actor_id) VALUES (?,?,?)';
+                $this->query($sql, [$id, time(), $u['id']]);
+            } else {
+                $this->query('DELETE FROM club_archived_experiences WHERE experience_id=?', [$id]);
+            }
+            $this->audit($u['id'], $archive ? 'experience_archived' : 'experience_restored', $id);
+        });
+    }
+
+    public function duplicateExperience(array $u, string $sourceId): string
+    {
+        $this->staffOnly($u, true);
+        return $this->transaction(function () use ($u, $sourceId): string {
+            $event = $this->lockEvent($sourceId);
+            $id = self::issueId();
+            $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
+                VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $event['title'], $event['description'], $event['category'], $event['location'], $event['starts_at'], $event['ends_at'], $event['deadline'], $event['capacity']]);
+            $this->audit($u['id'], 'experience_duplicated', $id);
+            return $id;
+        });
     }
 
     public function staffDirectory(array $u): array
@@ -512,6 +551,9 @@ final class Club
         $this->staffOnly($u, true);
         $this->transaction(function () use ($u, $id, $publish) {
             $e = $this->lockEvent($id);
+            if ($this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?', [$id])->fetchColumn()) {
+                throw new ClubError('Restore the experience before changing its publication status.', 409);
+            }
             if ($publish && ($e['status'] !== 'draft' || time() >= (int) $e['deadline'])) throw new ClubError('Only upcoming drafts can be published.', 409);
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
             $this->query('UPDATE club_experiences SET status=? WHERE id=?', [$publish ? 'published' : 'cancelled', $id]);

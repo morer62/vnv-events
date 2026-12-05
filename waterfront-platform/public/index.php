@@ -80,7 +80,8 @@ try {
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
-                'new-experience','update-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
+                'new-experience','update-experience','duplicate-experience','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
+                'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status' => '?view=operations&section=users',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset','activate-admin' => '?view=login',
@@ -107,6 +108,7 @@ try {
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
     if (!in_array($section, $admin ? ['events','roster','users','moderation'] : ['events','roster'], true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
     $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
+    $archivedEvents = $admin && $view === 'operations' && $section === 'events' ? $club->archivedEvents($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
     $gallery = null;
     $galleryId = inputText($_GET,'experience');
@@ -357,9 +359,15 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"><?= h($name) ?></option><?php endforeach; ?></select></label>
 <?php field('Location','location'); field('Capacity','capacity','number'); field('Start (Eastern)','starts','datetime-local'); field('End (Eastern)','ends','datetime-local'); field('Registration deadline (Eastern)','deadline','datetime-local'); button('Create draft'); ?></details>
 <?php endif; ?>
-<h2><?= $admin ? 'Event list' : 'Your assignments' ?></h2>
-<?php if (!$staffEvents): ?><p>No experiences to display.</p><?php endif; foreach ($staffEvents as $e): ?><article><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
+<?php $showArchive=$admin && inputText($_GET,'archived')==='1'; $listedEvents=$showArchive ? $archivedEvents : $staffEvents; ?>
+<?php if ($admin): ?><nav class="wf-actions" aria-label="Experience lists"><a class="button<?= $showArchive?' wf-secondary':'' ?>" href="?view=operations&amp;section=events">Active (<?= count($staffEvents) ?>)</a><a class="button<?= $showArchive?'':' wf-secondary' ?>" href="?view=operations&amp;section=events&amp;archived=1">Archived (<?= count($archivedEvents) ?>)</a></nav><?php endif; ?>
+<h2><?= $showArchive ? 'Archived experiences' : ($admin ? 'Event list' : 'Your assignments') ?></h2>
+<?php if (!$listedEvents): ?><p>No experiences to display.</p><?php endif; foreach ($listedEvents as $e): ?><article><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
 <a href="?view=operations&amp;section=roster&amp;event=<?= h($e['id']) ?>">Open roster</a>
+<?php if ($admin && $showArchive): startForm('restore-experience',['experience'=>$e['id']]); button('Restore to active list'); endif; ?>
+<?php if ($admin && !$showArchive): startForm('duplicate-experience',['experience'=>$e['id']]); button('Duplicate as draft'); endif; ?>
+<?php if ($admin && !$showArchive && ($e['status']!=='published' || (int)$e['ends_at']<=time())): startForm('archive-experience',['experience'=>$e['id']]); button('Archive experience'); endif; ?>
+<?php if (!$showArchive): ?>
 <?php if ($u['role']==='admin' && $e['status']==='draft'): startForm('publish-experience',['experience'=>$e['id']]); button('Publish'); endif; ?>
 <?php if ($admin && $e['status']==='draft'): ?><details><summary>Edit draft</summary>
 <?php startForm('update-experience',['experience'=>$e['id']]); field('Title','title','text','',$e['title']); ?>
@@ -384,7 +392,7 @@ $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experie
 <p><?= h($person['name']) ?> · <?= h($person['email']) ?></p>
 <?php startForm('staff-assignment',['experience'=>$e['id'],'staff'=>$person['id'],'assigned'=>$assigned?0:1]); button($assigned?'Remove assignment':'Assign to experience'); endforeach; ?>
 </details><?php endif; ?>
-</article><?php endforeach; endif; ?></section>
+<?php endif; ?></article><?php endforeach; endif; ?></section>
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>
 <?php if ($u): closePanel(); else: ?></main>

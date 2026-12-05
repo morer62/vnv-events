@@ -10,7 +10,7 @@ const SESSION = 'waterfront.session';
 const BRAND = 'https://waterfront.vnvevents.com/media/';
 const palette = { ink: '#142f3a', sage: '#2c584d', cream: '#f7f4ec', paper: '#fffdf8', gold: '#d6c4a2', line: '#c9cfbf', danger: '#721f18' };
 const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[] };
-const emptyOperations = { overview: null, experiences: [], staff: [], assignments: [] };
+const emptyOperations = { overview: null, experiences: [], archived_experiences: [], staff: [], assignments: [] };
 const emptyDraft = { title:'', description:'', category:'mom-kids', location:'', capacity:'', starts:'', ends:'', deadline:'' };
 const sessionOptions = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const noticeLabels = {
@@ -61,6 +61,7 @@ function ClubApp() {
   const [inviteEvent, setInviteEvent] = useState('');
   const [draft, setDraft] = useState(emptyDraft);
   const [editingEvent, setEditingEvent] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [tab, setTab] = useState('Home');
   const [page, setPage] = useState('intro');
   const [starting, setStarting] = useState(true);
@@ -183,6 +184,7 @@ function ClubApp() {
   const activeMember = active && data.user.role === 'member';
   const admin = active && data.user?.role === 'admin';
   const staff = active && data.user?.role === 'staff';
+  const displayedExperiences = admin && showArchived ? operations.archived_experiences || [] : operations.experiences;
   const hasMemories = !!data.member_profile;
   const tabs = tabsForRole(data.user?.role, hasMemories);
   async function openRoster(eventId) {
@@ -260,6 +262,8 @@ function ClubApp() {
       </> : null}
       {authenticated && (admin || staff) && tab === 'Experiences' ? <>
         <Text style={s.kicker}>Club operations</Text><Text style={s.title}>{admin ? 'Experiences' : 'Assigned Experiences'}</Text>
+        {admin && <View style={s.filters}><Button secondary={showArchived} onPress={() => setShowArchived(false)}>Active ({operations.experiences.length})</Button>
+          <Button secondary={!showArchived} onPress={() => setShowArchived(true)}>Archived ({operations.archived_experiences?.length || 0})</Button></View>}
         {admin && <View style={s.panel}>
           <Text style={s.heading}>{editingEvent ? 'Edit event draft' : 'New free experience'}</Text>
           <Input label="Title" value={draft.title} change={title => setDraft(current => ({ ...current, title }))} />
@@ -275,31 +279,36 @@ function ClubApp() {
           </Button>
           {editingEvent && <Button secondary onPress={() => {setEditingEvent('');setDraft(emptyDraft);}}>Cancel edit</Button>}
         </View>}
-        {!operations.experiences.length && <Text style={s.copy}>No experiences to display.</Text>}
-        {operations.experiences.map(item => <View key={item.id} style={s.panel}>
+        {!displayedExperiences.length && <Text style={s.copy}>No experiences to display.</Text>}
+        {displayedExperiences.map(item => <View key={item.id} style={s.panel}>
           <Text style={s.kicker}>{item.status} · {categories[item.category] || item.category}</Text>
           <Text style={s.heading}>{item.title}</Text>
           <Text style={s.copy}>{experienceDate(item.starts_at)} · {item.location}</Text>
           <Text style={s.copy}>Capacity: {item.capacity}</Text>
           <Button secondary onPress={() => openRoster(item.id)}>Open roster</Button>
-          {admin && item.status === 'draft' && <Button secondary onPress={() => {
+          {admin && showArchived && <Button disabled={busy} secondary onPress={() => submit('restore-experience',{experience:item.id})}>Restore to active list</Button>}
+          {admin && !showArchived && item.status === 'draft' && <Button secondary onPress={() => {
             setDraft({title:item.title,description:item.description,category:item.category,location:item.location,capacity:String(item.capacity),
               starts:easternInput(item.starts_at),ends:easternInput(item.ends_at),deadline:easternInput(item.deadline)});
             setEditingEvent(item.id); scroll.current?.scrollTo({y:0,animated:true});
           }}>Edit draft</Button>}
-          {admin && <Button secondary onPress={() => {
+          {admin && !showArchived && <Button secondary onPress={() => {
             setEditingEvent(''); setDraft({title:item.title,description:item.description,category:item.category,location:item.location,capacity:String(item.capacity),starts:'',ends:'',deadline:''});
             scroll.current?.scrollTo({y:0,animated:true});
           }}>Use as a new draft</Button>}
-          {admin && item.status === 'draft' && <Button disabled={busy} onPress={() => submit('publish-experience',{ experience:item.id })}>Publish</Button>}
-          {admin && item.status === 'published' && <>
+          {admin && !showArchived && (item.status !== 'published' || Number(item.ends_at) <= Date.now()/1000) && <Button disabled={busy} secondary onPress={() => Alert.alert('Archive this experience?', 'It will leave active operations. Previous attendees can still access eligible memories.', [
+            {text:'Keep active',style:'cancel'},
+            {text:'Archive',onPress:()=>submit('archive-experience',{experience:item.id})},
+          ])}>Archive experience</Button>}
+          {admin && !showArchived && item.status === 'draft' && <Button disabled={busy} onPress={() => submit('publish-experience',{ experience:item.id })}>Publish</Button>}
+          {admin && !showArchived && item.status === 'published' && <>
             <Button secondary onPress={() => { setInviteEvent(item.id); setTab('Members'); }}>Issue invitation</Button>
             <Button danger disabled={busy} onPress={() => Alert.alert('Cancel this experience?', 'Members will see a cancellation notice.', [
               {text:'Keep experience',style:'cancel'},
               {text:'Cancel experience',style:'destructive',onPress:()=>submit('cancel-experience',{experience:item.id})},
             ])}>Cancel experience</Button>
           </>}
-          {admin && item.status !== 'cancelled' && <View style={s.panel}>
+          {admin && !showArchived && item.status !== 'cancelled' && <View style={s.panel}>
             <Text style={s.label}>Event staff</Text>
             {!operations.staff.length && <Text style={s.copy}>No active staff accounts are available.</Text>}
             {operations.staff.map(person => {

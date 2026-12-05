@@ -36,6 +36,15 @@ CREATE TABLE IF NOT EXISTS club_experiences (
     status VARCHAR(12) NOT NULL,
     method VARCHAR(12) NOT NULL
 );
+-- Archiving is a separate administrative view, not a lifecycle status: completed
+-- published events must remain readable by their checked-in gallery members.
+CREATE TABLE IF NOT EXISTS club_archived_experiences (
+    experience_id CHAR(32) PRIMARY KEY,
+    archived_at BIGINT NOT NULL,
+    actor_id CHAR(32) NOT NULL,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id),
+    FOREIGN KEY (actor_id) REFERENCES club_users(id)
+);
 CREATE TABLE IF NOT EXISTS club_reservations (
     id CHAR(32) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,

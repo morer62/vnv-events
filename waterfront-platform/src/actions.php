@@ -82,6 +82,7 @@ function clubOperations(Club $club, array $user): array
     return [
         'overview' => $user['role'] === 'admin' ? $club->overview($user) : null,
         'experiences' => $club->staffEvents($user),
+        'archived_experiences' => $user['role'] === 'admin' ? $club->archivedEvents($user) : [],
         'staff' => $user['role'] === 'admin' ? $club->staffDirectory($user) : [],
         'assignments' => $user['role'] === 'admin' ? $club->staffAssignments($user) : [],
     ];
@@ -170,6 +171,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'update-experience':
             $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'));
             return ['message'=>'Draft updated.'];
+        case 'duplicate-experience':
+            $club->duplicateExperience($u, inputText($data, 'experience'));
+            return ['message'=>'A separate draft was created. Review its dates before publishing.'];
+        case 'archive-experience':
+        case 'restore-experience':
+            $archive = $action === 'archive-experience';
+            $club->archiveExperience($u, inputText($data, 'experience'), $archive);
+            return ['message'=>$archive ? 'Experience moved to the archive.' : 'Experience restored to the active list.'];
         case 'staff-assignment':
             $club->assignStaff($u, inputText($data, 'experience'), inputText($data, 'staff'), isChecked($data, 'assigned'));
             return ['message' => isChecked($data, 'assigned') ? 'Staff member assigned.' : 'Staff member unassigned.'];
