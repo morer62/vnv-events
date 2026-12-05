@@ -241,7 +241,23 @@ try {
     const searched = await (await adminGet('view=operations&section=users&q=NoSuchMember')).text();
     assert.match(searched,/No verified members found/);
     assert.doesNotMatch(searched,/test-local@example.test/);
-    assert.match(await (await adminGet('view=operations&section=events')).text(),/Create draft/);
+    const eventPanel = await (await adminGet('view=operations&section=events')).text();
+    assert.match(eventPanel,/Create draft/);
+    assert.match(eventPanel,/Archived \(0\)/);
+    const adminCsrf = eventPanel.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
+    const webPost = (action, experience) => fetch(base + '/index.php?view=operations&section=events', {
+      method:'POST',redirect:'manual',headers:{Cookie:adminCookie},
+      body:new URLSearchParams({action,csrf:adminCsrf,experience})
+    });
+    const webDuplicate = await webPost('duplicate-experience',eventId);
+    assert.equal(webDuplicate.status,303);
+    assert.match(webDuplicate.headers.get('location'),/\?view=operations&section=events&edit=[a-f0-9]{32}#experience-[a-f0-9]{32}/);
+    const webCopyId = new URL(webDuplicate.headers.get('location'),base).searchParams.get('edit');
+    assert.match(await (await adminGet('view=operations&section=events&edit=' + webCopyId)).text(),/<details open><summary>Edit draft<\/summary>/);
+    assert.equal((await webPost('archive-experience',webCopyId)).status,303);
+    assert.match(await (await adminGet('view=operations&section=events&archived=1')).text(),/Restore to active list/);
+    assert.equal((await webPost('restore-experience',webCopyId)).status,303);
+    assert.match(await (await adminGet('view=operations&section=events')).text(),/Archived \(0\)/);
     const staffCookie = await webSession('staff@example.test');
     const staffPanel = await (await fetch(base + '/index.php?view=operations&section=users',{headers:{Cookie:staffCookie}})).text();
     assert.match(staffPanel,/Assigned Experiences/);
