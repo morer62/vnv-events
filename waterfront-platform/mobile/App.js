@@ -14,8 +14,9 @@ import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
 const palette = { ink: '#142f3a', sage: '#2c584d', cream: '#f7f4ec', paper: '#fffdf8', gold: '#d6c4a2', line: '#c9cfbf', danger: '#721f18' };
-const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[] };
-const emptyOperations = { overview: null, experiences: [], archived_experiences: [], staff: [], assignments: [] };
+const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[], connections:null, member_region:null };
+const emptyOperations = { overview: null, experiences: [], archived_experiences: [], staff: [], assignments: [], capacities:null };
+const counties = ['Broward','Miami-Dade','Palm Beach'];
 const emptyDraft = { title:'', description:'', category:'mom-kids', location:'', capacity:'', starts:'', ends:'', deadline:'' };
 const sessionOptions = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const Stack = createNativeStackNavigator();
@@ -30,7 +31,7 @@ const navigationIcons = {
 const noticeLabels = {
   access_approved: 'Access approved', rsvp_confirmed: 'RSVP confirmed', joined_waitlist: 'Waiting list',
   club_invitation: 'Complimentary invitation', waitlist_promoted: 'A spot is yours', experience_cancelled: 'Experience cancelled',
-  photo_tag: 'Photo tag request',
+  photo_tag: 'Photo tag request', connection_request: 'Connection request', connection_accepted: 'Connection accepted',
 };
 
 // Adapted from VNV Events' PanelNavigator + DrawerAction: role-grouped drawer,
@@ -177,6 +178,9 @@ function ClubApp() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [county, setCounty] = useState('');
+  const [referralCode, setReferralCode] = useState('');
+  const [capacityDraft, setCapacityDraft] = useState({});
   const [terms, setTerms] = useState(false);
   const [deleteMode, setDeleteMode] = useState(false);
   const [selected, setSelected] = useState(Object.keys(categories));
@@ -223,6 +227,7 @@ function ClubApp() {
         const nextOperations = await request('operations', { token: authToken, signal: ctl.signal });
         if (id !== requests.current) return;
         setOperations(nextOperations);
+        if (nextOperations.capacities) setCapacityDraft(nextOperations.capacities.limits);
         if (next.user.role === 'admin') {
           const directory = await request('members', { token: authToken, signal: ctl.signal });
           if (id !== requests.current) return;
@@ -347,13 +352,18 @@ function ClubApp() {
         <Text style={s.title}>{{ signup:'Create Account', login:'Sign In', forgot:'Forgot Password', resend:'Resend Verification' }[page]}</Text>
         {page === 'signup' && <Input label="Your name" value={name} change={setName} />}
         <Input label="Email address" value={email} change={setEmail} email />
+        {page === 'signup' && <>
+          <Text style={s.label}>Your county</Text>
+          {counties.map(item => <Check key={item} checked={county===item} onPress={() => setCounty(item)}>{item}</Check>)}
+          <Input label="Referral code (optional)" maxLength={10} value={referralCode} change={setReferralCode} autoComplete="off" />
+        </>}
         {['signup','login'].includes(page) && <Input key={page} label={page === 'signup' ? 'Password (at least 8 characters)' : 'Password'} value={password} change={setPassword} autoComplete={page === 'signup' ? 'new-password' : 'current-password'} password />}
         {page === 'signup' && <>
           <Check checked={terms} onPress={() => setTerms(!terms)}>I am 18 or older and accept the club terms.</Check>
           <Button secondary onPress={() => web('terms')}>Read the terms</Button>
         </>}
-        <Button disabled={busy || page === 'signup' && !terms}
-          onPress={() => submit(page, page === 'signup' ? { email, password, name, adult_terms: terms }
+        <Button disabled={busy || page === 'signup' && (!terms || !county)}
+          onPress={() => submit(page, page === 'signup' ? { email, password, name, county, referral_code:referralCode, adult_terms: terms }
             : page === 'login' ? { email, password } : { email })}>
           {busy ? 'Please wait…' : page === 'login' ? 'Sign In' : page === 'signup' ? 'Create Account' : 'Send email'}
         </Button>
@@ -436,14 +446,26 @@ function ClubApp() {
       {admin && tab === 'Members' ? <>
         <Text style={s.kicker}>Level 1</Text><Text style={s.title}>Members</Text>
         <Text style={s.copy}>Verified Waterfront accounts only. Approval is separate from an RSVP.</Text>
+        {operations.capacities && <View style={s.panel}>
+          <Text style={s.heading}>Club capacity</Text>
+          <Text style={s.copy}>County and club limits apply before approving a member. Existing active members without a county count toward the total.</Text>
+          {Object.entries(operations.capacities.limits).map(([scope,limit]) => <View key={scope}>
+            <Text style={s.label}>{scope === 'total' ? 'Entire club' : scope}: {operations.capacities.active[scope]} / {limit}</Text>
+            <Input label={`${scope} capacity`} value={String(capacityDraft[scope] ?? limit)} change={value => setCapacityDraft(current => ({...current,[scope]:value}))} autoComplete="off" />
+            <Button secondary disabled={busy} onPress={() => submit('capacity-update',{scope,limit:capacityDraft[scope] ?? limit})}>Save capacity</Button>
+          </View>)}
+        </View>}
         {inviteEvent && <View style={s.panel}><Text style={s.label}>Complimentary invitation</Text>
           <Text style={s.copy}>{operations.experiences.find(item => item.id === inviteEvent)?.title || 'Selected experience'}</Text>
           <Button secondary onPress={() => setInviteEvent('')}>Stop inviting</Button></View>}
         {!members.length && <Text style={s.copy}>No verified members yet.</Text>}
         {members.map(person => <View key={person.id} style={s.panel}>
           <Text style={s.heading}>{person.name}</Text><Text style={s.copy}>{person.email}</Text>
-          <Text style={s.kicker}>{person.status}</Text>
-          <Button disabled={busy} secondary={person.status === 'active'} onPress={() => submit('member-status', {member:person.id,status:person.status === 'active' ? 'suspended' : 'active'})}>
+          <Text style={s.kicker}>{person.status} · {person.county || 'County not assigned'}</Text>
+          <Text style={s.label}>Assign county</Text>
+          {counties.map(item => <Button key={item} secondary={person.county !== item} disabled={busy || person.county === item}
+            onPress={() => submit('member-county',{member:person.id,county:item})}>{item}</Button>)}
+          <Button disabled={busy || (!person.county && person.status !== 'active')} secondary={person.status === 'active'} onPress={() => submit('member-status', {member:person.id,status:person.status === 'active' ? 'suspended' : 'active'})}>
             {person.status === 'active' ? 'Suspend' : person.status === 'suspended' ? 'Restore access' : 'Approve access'}
           </Button>
           {inviteEvent && person.status === 'active' && <Button disabled={busy} onPress={() => submit('invite',{experience:inviteEvent,member:person.id})}>Invite to selected experience</Button>}
@@ -527,6 +549,12 @@ function ClubApp() {
         <Text style={s.copy}>{data.user.email}</Text>
         <Input label="Your name" value={name || data.user.name} change={setName} />
         <Button disabled={busy} onPress={updateName}>Save profile</Button>
+        {data.member_region && <View style={s.panel}>
+          <Text style={s.heading}>Your club area</Text>
+          <Text style={s.copy}>County: {data.member_region.county || 'Not assigned yet'}</Text>
+          {!!data.member_region.referral_code && <Text style={s.copy}>Your referral code: {data.member_region.referral_code}</Text>}
+          <Text style={s.copy}>Verified referrals: {data.member_region.referrals}. Referrals do not bypass review or guarantee event access.</Text>
+        </View>}
         {hasMemories && <View style={s.panel}>
           <Text style={s.heading}>My private profile</Text>
           <Input label="Short bio" multiline maxLength={400} value={memberProfile.bio} autoComplete="off"
@@ -543,6 +571,34 @@ function ClubApp() {
             <Text style={s.copy}>{person.name}</Text>
             <Button secondary disabled={busy} onPress={() => submit('unblock-member',{member:person.id})}>Unblock</Button>
           </View>)}
+        </View>}
+        {activeMember && data.connections && <View style={s.panel}>
+          <Text style={s.heading}>Private connections</Text>
+          <Text style={s.copy}>Connect only with checked-in adult attendees of the same completed event. Both people must opt in. No public directory or chat.</Text>
+          {!data.connections.enabled ?
+            <Button disabled={busy} onPress={() => submit('connection-visibility',{enabled:true})}>Allow fellow attendees to connect</Button> : <>
+            <Button secondary disabled={busy} onPress={() => Alert.alert('Turn off connections?', 'This removes all requests and connections.', [
+              {text:'Keep connections',style:'cancel'},
+              {text:'Turn off',style:'destructive',onPress:()=>submit('connection-visibility',{enabled:false})},
+            ])}>Turn off connections</Button>
+            {Object.entries({incoming:'Requests for you',outgoing:'Requests you sent',accepted:'Your connections',suggestions:'Fellow attendees'}).map(([kind,title]) =>
+              data.connections[kind]?.length ? <View key={kind}>
+                <Text style={s.label}>{title}</Text>
+                {data.connections[kind].map(person => <View key={person.id} style={s.panel}>
+                  <Text style={s.copy}>{person.name}</Text>
+                  {kind === 'incoming' && <>
+                    <Button disabled={busy} onPress={() => submit('connection-response',{member:person.id,accept:true})}>Accept</Button>
+                    <Button secondary disabled={busy} onPress={() => submit('connection-response',{member:person.id,accept:false})}>Decline</Button>
+                  </>}
+                  {kind === 'suggestions' && <Button disabled={busy} onPress={() => submit('connection-request',{member:person.id})}>Request connection</Button>}
+                  {(kind === 'outgoing' || kind === 'accepted') && <Button secondary disabled={busy} onPress={() => submit('connection-remove',{member:person.id})}>{kind === 'outgoing'?'Cancel request':'Remove connection'}</Button>}
+                  <Button danger disabled={busy} onPress={() => Alert.alert('Block this member?', 'They will no longer appear in your connections or private photo tags.', [
+                    {text:'Cancel',style:'cancel'},
+                    {text:'Block',style:'destructive',onPress:()=>submit('connection-block',{member:person.id})},
+                  ])}>Block member</Button>
+                </View>)}
+              </View> : null)}
+          </>}
         </View>}
         <Button secondary disabled={busy} onPress={() => submit('logout', {})}>Sign out</Button>
         <Button secondary onPress={() => web('privacy')}>Privacy & account help</Button>

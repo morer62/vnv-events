@@ -50,6 +50,8 @@ function noticeLabel(string $kind): string
         'waitlist_promoted' => 'A spot is yours',
         'experience_cancelled' => 'Experience cancelled',
         'photo_tag' => 'Photo tag request',
+        'connection_request' => 'Connection request',
+        'connection_accepted' => 'Connection accepted',
         default => 'Club update',
     };
 }
@@ -73,6 +75,8 @@ function clubHome(Club $club, ?array $u): array
         'member_profile' => $community ? $community->profile($u) : null,
         'galleries' => $community ? $community->galleries($u) : [],
         'blocked_members' => $community ? $community->blockedMembers($u) : [],
+        'connections' => $community ? $community->connections($u) : null,
+        'member_region' => $member ? $club->memberRegion($u) : null,
     ];
 }
 
@@ -85,6 +89,7 @@ function clubOperations(Club $club, array $user): array
         'archived_experiences' => $user['role'] === 'admin' ? $club->archivedEvents($user) : [],
         'staff' => $user['role'] === 'admin' ? $club->staffDirectory($user) : [],
         'assignments' => $user['role'] === 'admin' ? $club->staffAssignments($user) : [],
+        'capacities' => $user['role'] === 'admin' ? $club->capacities($user) : null,
     ];
 }
 
@@ -116,6 +121,27 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'member-profile':
             $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
             return ['message'=>'Private profile saved.'];
+        case 'member-county':
+            $club->setCounty($u,inputText($data,'member'),inputText($data,'county'));
+            return ['message'=>'Member county saved.'];
+        case 'capacity-update':
+            $club->setCapacity($u,inputText($data,'scope'),(int)inputText($data,'limit'));
+            return ['message'=>'Club capacity saved.'];
+        case 'connection-visibility':
+            $club->community()->setConnectionVisibility($u,isChecked($data,'enabled'));
+            return ['message'=>'Connection preference saved.'];
+        case 'connection-request':
+            $club->community()->requestConnection($u,inputText($data,'member'));
+            return ['message'=>'Private connection request sent.'];
+        case 'connection-response':
+            $club->community()->respondConnection($u,inputText($data,'member'),isChecked($data,'accept'));
+            return ['message'=>isChecked($data,'accept')?'Connection accepted.':'Request declined.'];
+        case 'connection-remove':
+            $club->community()->removeConnection($u,inputText($data,'member'));
+            return ['message'=>'Connection removed.'];
+        case 'connection-block':
+            $club->community()->blockMember($u,inputText($data,'member'));
+            return ['message'=>'Member blocked.'];
         case 'gallery-toggle':
             $club->community()->setGallery($u,inputText($data,'experience'),isChecked($data,'enabled'));
             return ['message'=>isChecked($data,'enabled')?'Private gallery opened.':'Private gallery closed.'];

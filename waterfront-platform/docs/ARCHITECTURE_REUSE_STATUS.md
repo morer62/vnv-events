@@ -18,7 +18,7 @@ This checklist distinguishes implemented reuse from requirements that are still 
 
 ## Still open before a production/store release
 
-- The current independent backend supports free RSVP, invitations, staff check-in and moderated private galleries. It does **not** yet implement the requested Preferred Partners, sponsors, Partnership Manager, county capacity/referrals, paid VNV ticket synchronization, QR tickets, Cloudinary reuse, push or the proposed $89 founding event workflow. Do not present them as shipped.
+- The current independent backend supports free RSVP, invitations, staff check-in, county-based membership capacity/referrals, moderated private galleries and opt-in private connections limited to checked-in attendees of the same completed event. Connections have no public directory or chat and are disabled with the rest of the community module in production by default. It does **not** yet implement the requested Preferred Partners, sponsors, Partnership Manager, paid VNV ticket synchronization, QR tickets, Cloudinary reuse, push or the proposed $89 founding event workflow. Do not present them as shipped.
 - The proposed Saint Patrick Palace event remains unconfirmed and must stay unpublished. The HTTP suite uses a disposable local event and database; no financial charge was made.
 - The Android and iOS navigation changes need physical-device QA, accessibility review, production API checks, store metadata/privacy review and signed builds before submission. No TestFlight or Play release is implied by a successful local export.
 - The standalone portal and approved root landing have different release paths. Do not replace the live landing or migrate live accounts merely to publish navigation changes.

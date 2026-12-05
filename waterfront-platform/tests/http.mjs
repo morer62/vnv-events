@@ -16,7 +16,7 @@ const base = origin + (mounted ? '/club' : '');
 const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir };
 execFileSync('php', ['bin/club.php','migrate'], { env, windowsHide:true });
 const server = spawn('php',['-S','127.0.0.1:' + port,'-t',mounted ? resolve('../public/waterfront') : 'public'],{ env, windowsHide:true, stdio:'ignore' });
-const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true };
+const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true, county:'Broward' };
 
 async function api(action, data, token, params = {}) {
     const headers = { 'Content-Type':'application/json' };
@@ -102,11 +102,17 @@ try {
     assert.equal((await api('members',undefined,staff.token)).status,403);
     assert.equal((await api('roster',undefined,token)).status,403);
     assert.equal((await api('operations',undefined,admin.token)).status,200);
+    const capacity = (await (await api('operations',undefined,admin.token)).json()).capacities;
+    assert.equal(capacity.limits.total,600);
+    assert.equal(capacity.limits.Broward,200);
+    assert.equal((await api('capacity-update',{scope:'total',limit:1},staff.token)).status,403);
+    assert.equal((await api('member-county',{member:dashboard.user.id,county:'Palm Beach'},staff.token)).status,403);
     assert.equal((await api('operations',undefined,staff.token)).status,200);
     assert.equal((await api('members',undefined,admin.token)).status,200);
     for (const id of [dashboard.user.id, guest.user.id]) {
         assert.equal((await api('member-status',{member:id,status:'active'},admin.token)).status,200);
     }
+    assert.equal((await (await api('home',undefined,token)).json()).member_region.county,'Broward');
     // This is a disposable local fixture, not the real San Patric Palace event.
     const draft = {title:'San Patric Palace — local QA',category:'family',location:'Local QA',description:'Isolated QA event',capacity:1,starts:inEastern(72),ends:inEastern(75),deadline:inEastern(48)};
     assert.equal((await api('new-experience',draft,staff.token)).status,403);
@@ -170,6 +176,21 @@ try {
 
     const event = execFileSync('php',['tests/gallery-fixture.php'],{ env, windowsHide:true, encoding:'utf8' }).trim();
     assert.match(event,/^[a-f0-9]{32}$/);
+    assert.equal(cli(['tests/gallery-fixture.php','join-gallery']),event);
+    assert.equal((await api('connection-visibility',{enabled:true},staff.token)).status,403);
+    assert.equal((await api('connection-request',{member:guest.user.id},token)).status,404);
+    assert.equal((await api('connection-visibility',{enabled:true},token)).status,200);
+    assert.equal((await api('connection-visibility',{enabled:true},guest.token)).status,200);
+    const candidates = (await (await api('home',undefined,token)).json()).connections.suggestions;
+    assert.deepEqual(candidates,[{id:guest.user.id,name:guest.user.name}]);
+    assert.equal((await api('connection-request',{member:guest.user.id},token)).status,200);
+    assert.equal((await api('connection-request',{member:guest.user.id},token)).status,409);
+    assert.deepEqual((await (await api('home',undefined,guest.token)).json()).connections.incoming,[{id:dashboard.user.id,name:dashboard.user.name}]);
+    assert.equal((await api('connection-response',{member:dashboard.user.id,accept:true},guest.token)).status,200);
+    assert.deepEqual((await (await api('home',undefined,token)).json()).connections.accepted,[{id:guest.user.id,name:guest.user.name}]);
+    assert.equal((await api('connection-block',{member:guest.user.id},token)).status,200);
+    assert.deepEqual((await (await api('home',undefined,guest.token)).json()).connections.accepted,[]);
+    assert.equal((await api('connection-request',{member:dashboard.user.id},guest.token)).status,404);
     const galleryUrl = base + '/api.php?' + new URLSearchParams({ action:'gallery', experience:event });
     assert.equal((await fetch(galleryUrl)).status,401);
     assert.equal((await fetch(galleryUrl,{headers:{ Authorization:'Bearer ' + token }})).status,200);
@@ -195,7 +216,10 @@ try {
     const signInHtml = await signIn.text();
     assert.match(signInHtml,/data-password-toggle[^>]+aria-label="Show password"/);
     const signUpPage = await fetch(base + '/index.php?view=signup');
-    assert.match(await signUpPage.text(),/name="password"[^>]+minlength="8"/);
+    const signUpHtml = await signUpPage.text();
+    assert.match(signUpHtml,/name="password"[^>]+minlength="8"/);
+    assert.match(signUpHtml,/name="county" required/);
+    assert.match(signUpHtml,/Referral code \(optional\)/);
     assert.match(signInHtml, /https:\/\/vnvevents\.com\/panel\/waterfront">Use your existing VNV account/);
     const csrf = signInHtml.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
     const webLogin = await fetch(base + '/index.php?view=login',{
@@ -212,6 +236,10 @@ try {
     assert.match(memberPanel,/sidebar vnv-events-sidebar/);
     assert.match(memberPanel,/navbar navbar-light navbar-bg/);
     assert.match(memberPanel,/footer wf-panel-footer/);
+    const memberProfile = await (await fetch(base + '/index.php?view=profile',{headers:{Cookie:loggedCookie}})).text();
+    assert.match(memberProfile,/Private connections/);
+    assert.match(memberProfile,/Blocked members/);
+    assert.match(memberProfile,/Your referral code/);
     assert.doesNotMatch(memberPanel,/section=users/);
     for (const [view, heading] of [['experiences','Discover'],['mine','My Events'],['profile','Profile'],['notices','Notifications']]) {
         const page = await fetch(base + '/index.php?view=' + view,{headers:{Cookie:loggedCookie}});
@@ -242,6 +270,7 @@ try {
     const adminGet = path => fetch(base + '/index.php?' + path,{headers:{Cookie:adminCookie}});
     assert.match(await (await adminGet('view=home')).text(),/Registered members/);
     assert.match(await (await adminGet('view=operations&section=users&q=QA%20Member')).text(),/test-local@example.test/);
+    assert.match(await (await adminGet('view=operations&section=users&q=QA%20Member')).text(),/Club capacity/);
     const searched = await (await adminGet('view=operations&section=users&q=NoSuchMember')).text();
     assert.match(searched,/No verified members found/);
     assert.doesNotMatch(searched,/test-local@example.test/);

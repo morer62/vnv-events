@@ -83,14 +83,14 @@ try {
                 'new-experience','update-experience','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
-                'member-status' => '?view=operations&section=users',
+                'member-status','member-county','capacity-update' => '?view=operations&section=users',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset','activate-admin' => '?view=login',
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp' => '?view=mine',
                 'read-notices' => '?view=notices',
-                'member-profile','unblock-member' => '?view=profile',
+                'member-profile','unblock-member','connection-visibility','connection-request','connection-response','connection-remove','connection-block' => '?view=profile',
                 'photo-moderate' => '?view=operations&section=moderation',
                 'photo-upload','photo-remove','photo-report','member-report','photo-block','photo-tag','tag-response'
                     => '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
@@ -206,6 +206,9 @@ try {
 <?php startForm($view, in_array($view, ['verify','reset','activate-admin'], true) ? ['token'=>inputText($_GET,'token')] : []);
 if ($view === 'signup') field('Your name', 'name', 'text', 'name');
 if (!in_array($view, ['verify','reset','activate-admin'], true)) field('Email address', 'email', 'email', 'email');
+if ($view === 'signup'): ?><label>County <select name="county" required><option value="">Choose your county</option>
+<?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"><?= h($county) ?></option><?php endforeach; ?></select></label>
+<label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off"></label><?php endif;
 if (in_array($view, ['login','signup','reset','activate-admin'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>
@@ -225,8 +228,9 @@ button($names[$view]); ?>
 <p>Staff review images before sharing them with approved attendees of the same event. Tag only people who have opted in. A tag is not displayed unless the member accepts it. You can remove your upload or tag, report photos or members, and block other members from your gallery experience.</p>
 <p>For help, urgent privacy concerns or removal requests, <a href="mailto:contact@vnvevents.com">contact club support</a>.</p>
 <?php else: ?>
-<h1>Privacy notice</h1><p>The club uses your name, email, sign-in data, preferences and reservation records to operate your account and experiences. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
+<h1>Privacy notice</h1><p>The club uses your name, email, county, optional referral code, sign-in data, preferences and reservation records to operate your account and experiences. A referral is linked to the referring member for club administration; their account details are not shown to you. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
 <p>Optional profile fields are private. Photos are reviewed by club administrators and shared only with eligible attendees after approval. If you enable tags, those attendees may see your display name for tag requests; tags require your acceptance. We strip embedded file metadata from uploaded photo files.</p>
+<p>Private connections are optional. If you opt in, checked-in adult attendees of the same completed event who also opt in can see your display name and request a connection. There is no public member directory or messaging. You can decline, remove or block a connection, or turn the feature off; turning it off removes your existing requests and connections.</p>
 <p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
 <?php endif; ?></section>
 <?php elseif (!$u): ?>
@@ -236,6 +240,10 @@ button($names[$view]); ?>
 <?php if ($view === 'profile'): ?>
 <h1>Profile</h1><p><?= h($u['email']) ?></p>
 <?php startForm('profile'); field('Name', 'name', 'text', 'name', $u['name']); button('Save profile');
+if ($home['member_region']): ?><h2>Your club area</h2><p>County: <?= h($home['member_region']['county'] ?: 'Not assigned yet') ?></p>
+<?php if ($home['member_region']['referral_code']): ?><p>Your referral code: <strong><?= h($home['member_region']['referral_code']) ?></strong></p>
+<p>Verified referrals: <?= h($home['member_region']['referrals']) ?>. Referrals do not bypass review or guarantee a place at an event.</p><?php endif; ?>
+<?php endif;
 if ($home['member_profile']): $memberProfile=$home['member_profile']; ?>
 <h2>My private profile</h2>
 <?php startForm('member-profile'); ?>
@@ -246,7 +254,20 @@ if ($home['member_profile']): $memberProfile=$home['member_profile']; ?>
 <?php button('Save private profile');
 if ($home['blocked_members']): ?><h3>Blocked members</h3>
 <?php foreach ($home['blocked_members'] as $blocked): ?><p><?= h($blocked['name']) ?></p>
-<?php startForm('unblock-member',['member'=>$blocked['id']]); button('Unblock'); endforeach; endif; endif;
+<?php startForm('unblock-member',['member'=>$blocked['id']]); button('Unblock'); endforeach; endif;
+$connections=$home['connections']; if ($connections): ?>
+<h2>Private connections</h2><p>Only checked-in adult attendees of the same completed event can discover each other after both opt in. There is no public directory or messaging.</p>
+<?php if (!$connections['enabled']): startForm('connection-visibility',['enabled'=>'1']); button('Allow fellow attendees to connect');
+else: ?><details><summary>Turn off connections</summary><p>This removes all existing requests and connections. You can opt in again later.</p>
+<?php startForm('connection-visibility'); button('Turn off and remove connections'); ?></details>
+<?php foreach (['incoming'=>'Requests for you','outgoing'=>'Requests you sent','accepted'=>'Your connections','suggestions'=>'Fellow attendees'] as $kind=>$heading): ?>
+<?php if ($connections[$kind]): ?><h3><?= h($heading) ?></h3><?php foreach ($connections[$kind] as $person): ?><article><strong><?= h($person['name']) ?></strong>
+<?php if ($kind==='incoming'): startForm('connection-response',['member'=>$person['id'],'accept'=>'1']); button('Accept');
+startForm('connection-response',['member'=>$person['id']]); button('Decline');
+elseif ($kind==='suggestions'): startForm('connection-request',['member'=>$person['id']]); button('Request connection');
+else: startForm('connection-remove',['member'=>$person['id']]); button($kind==='outgoing'?'Cancel request':'Remove connection'); endif;
+startForm('connection-block',['member'=>$person['id']]); button('Block member'); ?></article>
+<?php endforeach; endif; endforeach; endif; endif; endif;
 startForm('logout'); button('Sign out'); ?>
 <?php if ($u['role'] === 'member'): ?><p><a class="danger" href="?view=delete">Delete account</a></p><?php endif; ?>
 <?php elseif ($u['role'] === 'member'): ?>
@@ -350,8 +371,14 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php else: startForm('check-in',['experience'=>$event,'reservation'=>$r['id']]); button('Check in'); endif; ?>
 </article><?php endforeach; endif; endif; ?>
 <?php if ($section === 'users' && $admin): ?>
+<?php $capacity=$club->capacities($u); ?><h2>Club capacity</h2><p>Active members by county. Existing active members without an assigned county count toward the total.</p>
+<?php foreach ($capacity['limits'] as $scope=>$limit): ?><article><strong><?= h($scope==='total'?'Entire club':$scope) ?>:</strong> <?= h($capacity['active'][$scope]) ?> / <?= h($limit) ?>
+<?php startForm('capacity-update',['scope'=>$scope]); ?><label>Capacity <input name="limit" type="number" min="1" max="10000" required value="<?= h($limit) ?>"></label><?php button('Save capacity'); ?></article><?php endforeach; ?>
 <form method="get" class="wf-toolbar"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="users"><label for="wf-search">Search verified members</label><input id="wf-search" name="q" type="search" maxlength="120" placeholder="Name or email" value="<?= h(inputText($_GET,'q')) ?>"><button>Search</button></form>
 <?php $members=$club->applicants($u, inputText($_GET,'q')); if (!$members): ?><p>No verified members found.</p><?php endif; foreach ($members as $m): ?><article><h3><?= h($m['name']) ?></h3><p><?= h($m['email']) ?> · <?= h($m['status']) ?></p>
+<p>County: <?= h($m['county'] ?: 'Not assigned') ?></p>
+<?php startForm('member-county',['member'=>$m['id']]); ?><label>County <select name="county" required><option value="">Choose a county</option>
+<?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"<?= $m['county']===$county?' selected':'' ?>><?= h($county) ?></option><?php endforeach; ?></select></label><?php button('Save county'); ?>
 <?php startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':($m['status']==='suspended'?'Restore access':'Approve access')); ?>
 </article><?php endforeach; endif; ?>
 <?php if ($section === 'events'): if ($admin): $members=$club->applicants($u); $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?>

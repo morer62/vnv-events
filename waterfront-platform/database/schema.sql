@@ -11,6 +11,20 @@ CREATE TABLE IF NOT EXISTS club_users (
     terms_version VARCHAR(24) NOT NULL,
     terms_at BIGINT NOT NULL
 );
+-- County capacity is locked during each approval or transfer. Existing members
+-- without a county remain active, but new approvals must have one assigned.
+CREATE TABLE IF NOT EXISTS club_member_regions (
+    user_id CHAR(32) PRIMARY KEY,
+    county VARCHAR(24) NOT NULL DEFAULT '',
+    referral_code CHAR(10) NOT NULL UNIQUE,
+    referred_by CHAR(32),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (referred_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS club_capacities (
+    scope VARCHAR(24) PRIMARY KEY,
+    max_members INT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS club_tokens (
     digest CHAR(64) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,
@@ -116,6 +130,25 @@ CREATE TABLE IF NOT EXISTS club_blocks (
     PRIMARY KEY (actor_id, blocked_id),
     FOREIGN KEY (actor_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (blocked_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+-- Connections are private, mutual and limited to checked-in adult members.
+-- The ordered pair prevents duplicate or crossed requests.
+CREATE TABLE IF NOT EXISTS club_connection_visibility (
+    user_id CHAR(32) PRIMARY KEY,
+    enabled INT NOT NULL DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_connections (
+    member_a CHAR(32) NOT NULL,
+    member_b CHAR(32) NOT NULL,
+    requester_id CHAR(32) NOT NULL,
+    state VARCHAR(12) NOT NULL,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (member_a, member_b),
+    FOREIGN KEY (member_a) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (member_b) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (requester_id) REFERENCES club_users(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS club_photo_tags (
     photo_id CHAR(32) NOT NULL,

@@ -14,6 +14,7 @@ final class Club
     public const TERMS = '2026-12-v1';
     public const PASSWORD_MIN_LENGTH = 8;
     public const CATEGORIES = ['mom-kids' => 'Mom & Kids', 'family' => 'With Family', 'solo' => 'Just for Me'];
+    public const COUNTIES = ['Broward'=>'Broward', 'Miami-Dade'=>'Miami-Dade', 'Palm Beach'=>'Palm Beach'];
     private readonly WaterfrontIdentityRepository $identity;
 
     public function __construct(
@@ -109,17 +110,31 @@ final class Club
         }
         $email = self::email($data['email'] ?? '');
         $name = self::name($data['name'] ?? '');
+        // Older clients may omit county; the administrator must then assign it
+        // before approval. New web/native forms require the selection.
+        $county = trim((string)($data['county'] ?? ''));
+        if ($county !== '' && !isset(self::COUNTIES[$county])) throw new ClubError('Choose a South Florida county.');
+        $referral = strtoupper(trim((string)($data['referral_code'] ?? '')));
+        if ($referral !== '' && !preg_match('/\A[A-F0-9]{10}\z/', $referral)) throw new ClubError('Enter a valid referral code.');
         $hash = WaterfrontIdentityRepository::hash(self::password($data['password'] ?? ''));
         $this->rate('signup-email', $email, 3, 3600);
         try {
-            $link = $this->transaction(function () use ($email, $name, $hash) {
+            $link = $this->transaction(function () use ($email, $name, $hash, $county, $referral) {
                 $id = self::issueId();
+                $referrer = null;
+                if ($referral !== '') {
+                    $referrer = $this->query("SELECT u.id FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
+                        WHERE r.referral_code=? AND u.role='member' AND u.status='active'",[$referral])->fetchColumn();
+                    if (!$referrer) throw new ClubError('This referral code is not available.');
+                }
                 $this->query('INSERT INTO club_users (id,email,name,password_hash,created_at,terms_version,terms_at) VALUES (?,?,?,?,?,?,?)',
                     [$id, $email, $name, $hash, time(), self::TERMS, time()]);
+                $this->query('INSERT INTO club_member_regions (user_id,county,referral_code,referred_by) VALUES (?,?,?,?)',
+                    [$id,$county,strtoupper(substr(self::issueId(),0,10)),$referrer]);
                 return $this->token($id, 'verify', 86400);
             });
         } catch (PDOException $e) {
-            if ((string) $e->getCode() === '23000') return;
+            if ((string) $e->getCode() === '23000' && $this->query('SELECT 1 FROM club_users WHERE email=?',[$email])->fetchColumn()) return;
             throw $e;
         }
         $this->send($email, 'verify', $link);
@@ -240,6 +255,82 @@ final class Club
         return self::profile($u);
     }
 
+    public function memberRegion(array $u): array
+    {
+        if ($u['role'] !== 'member' || $u['status'] !== 'active') return ['county'=>'','referral_code'=>'','referrals'=>0];
+        $row = $this->query('SELECT county,referral_code FROM club_member_regions WHERE user_id=?',[$u['id']])->fetch();
+        return [
+            'county'=>$row['county'] ?? '',
+            'referral_code'=>$row['referral_code'] ?? '',
+            'referrals'=>(int)$this->query('SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
+                WHERE r.referred_by=? AND u.verified_at IS NOT NULL',[$u['id']])->fetchColumn(),
+        ];
+    }
+
+    private function capacityRow(string $scope): int
+    {
+        $default = $scope === 'total' ? 600 : 200;
+        $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $insert = $driver === 'mysql' ? 'INSERT IGNORE INTO club_capacities (scope,max_members) VALUES (?,?)'
+            : 'INSERT OR IGNORE INTO club_capacities (scope,max_members) VALUES (?,?)';
+        $this->query($insert,[$scope,$default]);
+        return (int)$this->query('SELECT max_members FROM club_capacities WHERE scope=?' . ($driver === 'mysql' ? ' FOR UPDATE' : ''),[$scope])->fetchColumn();
+    }
+
+    private function capacityGuard(string $county, string $memberId): void
+    {
+        if (!isset(self::COUNTIES[$county])) throw new ClubError('Assign a South Florida county before approving access.',409);
+        $totalLimit = $this->capacityRow('total');
+        $countyLimit = $this->capacityRow($county);
+        $total = (int)$this->query("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='active' AND id<>?",[$memberId])->fetchColumn();
+        $inCounty = (int)$this->query("SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
+            WHERE r.county=? AND u.role='member' AND u.status='active' AND u.id<>?",[$county,$memberId])->fetchColumn();
+        if ($total >= $totalLimit || $inCounty >= $countyLimit)
+            throw new ClubError('This county or the club has reached its current capacity.',409);
+    }
+
+    public function capacities(array $u): array
+    {
+        $this->staffOnly($u,true);
+        $counts = ['total'=>(int)$this->query("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='active'")->fetchColumn()];
+        foreach (self::COUNTIES as $county) $counts[$county] = (int)$this->query("SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
+            WHERE r.county=? AND u.role='member' AND u.status='active'",[$county])->fetchColumn();
+        $limits = ['total'=>600,'Broward'=>200,'Miami-Dade'=>200,'Palm Beach'=>200];
+        foreach ($this->query('SELECT scope,max_members FROM club_capacities')->fetchAll() as $row)
+            if (array_key_exists($row['scope'],$limits)) $limits[$row['scope']] = (int)$row['max_members'];
+        return ['active'=>$counts,'limits'=>$limits];
+    }
+
+    public function setCapacity(array $u, string $scope, int $limit): void
+    {
+        $this->staffOnly($u,true);
+        if (($scope !== 'total' && !isset(self::COUNTIES[$scope])) || $limit < 1 || $limit > 10000)
+            throw new ClubError('Choose a valid county and capacity.');
+        $this->transaction(function () use ($u,$scope,$limit) {
+            $this->capacityRow($scope);
+            $counts = $this->capacities($u)['active'];
+            if ($limit < $counts[$scope]) throw new ClubError('Capacity cannot be lower than current active membership.',409);
+            $this->query('UPDATE club_capacities SET max_members=? WHERE scope=?',[$limit,$scope]);
+            $this->audit($u['id'],'capacity_updated',$scope);
+        });
+    }
+
+    public function setCounty(array $u, string $id, string $county): void
+    {
+        $this->staffOnly($u,true);
+        if (!isset(self::COUNTIES[$county])) throw new ClubError('Choose a South Florida county.');
+        $this->transaction(function () use ($u,$id,$county) {
+            $person = $this->query("SELECT status FROM club_users WHERE id=? AND role='member'",[$id])->fetch();
+            if (!$person) throw new ClubError('Member not found.',404);
+            if ($person['status'] === 'active') $this->capacityGuard($county,$id);
+            $row = $this->query('SELECT user_id FROM club_member_regions WHERE user_id=?',[$id])->fetch();
+            if ($row) $this->query('UPDATE club_member_regions SET county=? WHERE user_id=?',[$county,$id]);
+            else $this->query('INSERT INTO club_member_regions (user_id,county,referral_code) VALUES (?,?,?)',
+                [$id,$county,strtoupper(substr(self::issueId(),0,10))]);
+            $this->audit($u['id'],'member_county_updated',$id);
+        });
+    }
+
     public function deleteAccount(array $u, mixed $password): void
     {
         if ($u['role'] !== 'member') throw new ClubError('Club administrators or staff should contact the operator to remove their account.', 403);
@@ -273,8 +364,10 @@ final class Club
         $this->staffOnly($u, true);
         $term = strtolower(trim($search));
         $term = '%' . strtr(substr($term, 0, 120), ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
-        return $this->query("SELECT id,name,email,status,verified_at FROM club_users WHERE role='member' AND verified_at IS NOT NULL
-            AND (LOWER(name) LIKE ? ESCAPE '!' OR LOWER(email) LIKE ? ESCAPE '!') ORDER BY created_at DESC LIMIT 100", [$term,$term])->fetchAll();
+        return $this->query("SELECT u.id,u.name,u.email,u.status,u.verified_at,COALESCE(r.county,'') AS county
+            FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
+            WHERE u.role='member' AND u.verified_at IS NOT NULL
+            AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!') ORDER BY u.created_at DESC LIMIT 100", [$term,$term])->fetchAll();
     }
 
     public function overview(array $u): array
@@ -298,11 +391,18 @@ final class Club
         $this->staffOnly($u, true);
         if (!in_array($status, ['active', 'suspended'], true)) throw new ClubError('Choose a valid status.');
         $this->transaction(function () use ($u, $id, $status) {
+            $member = $this->query("SELECT u.status,COALESCE(r.county,'') AS county FROM club_users u
+                LEFT JOIN club_member_regions r ON r.user_id=u.id WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL",[$id])->fetch();
+            if (!$member || $member['status'] === $status) throw new ClubError('No eligible member was updated.',404);
+            if ($status === 'active') $this->capacityGuard($member['county'],$id);
             if (!$this->query("UPDATE club_users SET status=? WHERE id=? AND role='member' AND verified_at IS NOT NULL AND status<>?", [$status, $id, $status])->rowCount()) {
                 throw new ClubError('No eligible member was updated.', 404);
             }
             if ($status === 'suspended') {
                 $this->query('DELETE FROM club_tokens WHERE user_id=?', [$id]);
+                // A suspended attendee must not regain old private connections on restoration.
+                $this->query('DELETE FROM club_connections WHERE member_a=? OR member_b=?', [$id,$id]);
+                $this->query('UPDATE club_connection_visibility SET enabled=0 WHERE user_id=?', [$id]);
                 $eventIds = $this->query('SELECT experience_id FROM club_reservations WHERE user_id=? ORDER BY experience_id', [$id])->fetchAll(PDO::FETCH_COLUMN);
                 foreach ($eventIds as $eventId) $this->release($id, $this->lockEvent($eventId));
             }
