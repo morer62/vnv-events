@@ -20,13 +20,14 @@
       "package": "com.vnvevents.waterfrontmomclub",
       "versionCode": 1,
       "allowBackup": false,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#142f3a"
       }
     },
     "plugins": [
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": false }],
       "expo-video",
       ["expo-image-picker", {
         "photosPermission": "Choose an event photo to submit to the club's private moderation queue.",
