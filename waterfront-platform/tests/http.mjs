@@ -46,9 +46,19 @@ async function webSession(email, password = signup.password) {
     return login.headers.get('set-cookie').split(';')[0];
 }
 const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
-function inEastern(hours) {
-    const p = Object.fromEntries(easternFields.formatToParts(new Date(Date.now()+hours*3600000)).map(x=>[x.type,x.value]));
+function easternLocal(date) {
+    const p = Object.fromEntries(easternFields.formatToParts(date).map(x=>[x.type,x.value]));
     return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+function nextJanuaryWednesdayBrunch() {
+    // January is EST, so 15:00 UTC is 10:00 AM in South Florida.
+    for (let year = new Date().getUTCFullYear(); year < new Date().getUTCFullYear()+3; year++) {
+        const start = new Date(Date.UTC(year,0,13,15));
+        start.setUTCDate(start.getUTCDate() + (3-start.getUTCDay()+7)%7);
+        if (start.getTime() > Date.now()+48*3600000) return start;
+    }
+    throw new Error('Unable to select a future January Wednesday.');
 }
 
 try {
@@ -123,8 +133,18 @@ try {
     assert.equal((await (await api('home',undefined,token)).json()).partner_categories.find(c=>c.slug==='dining-social').partners.length,0);
     assert.equal((await api('partner-save',{...partnerFixture,partner:partnerId,status:'published'},admin.token)).status,200);
     assert.equal((await (await api('home',undefined,token)).json()).partner_categories.find(c=>c.slug==='dining-social').partners[0].name,'QA Local Partner');
-    // This is a disposable local fixture, not the real San Patric Palace event.
-    const draft = {title:'San Patric Palace — local QA',category:'family',location:'Local QA',description:'Isolated QA event',capacity:1,starts:inEastern(72),ends:inEastern(75),deadline:inEastern(48)};
+    // Disposable local fixture only: no confirmed venue, ticket price, sale or production publication.
+    const brunchStart = nextJanuaryWednesdayBrunch();
+    const brunchEnd = new Date(brunchStart.getTime()+3*3600000);
+    assert.equal(brunchStart.getUTCDay(),3,'launch brunch is on a Wednesday');
+    assert.equal(brunchStart.getUTCMonth(),0,'launch brunch is in January');
+    assert.equal(brunchEnd.getTime()-brunchStart.getTime(),3*3600000,'launch brunch lasts three hours');
+    const draft = {title:'Waterfront Founding Brunch — local QA',category:'family',location:'Local QA venue — not confirmed',
+      description:'Disposable launch-brunch test; no commercial booking or admission charge.',capacity:1,
+      starts:easternLocal(brunchStart),ends:easternLocal(brunchEnd),
+      deadline:easternLocal(new Date(brunchStart.getTime()-24*3600000))};
+    assert.match(draft.starts,/T10:00$/,'local brunch starts at 10:00 AM ET');
+    assert.match(draft.ends,/T13:00$/,'local brunch ends at 1:00 PM ET');
     assert.equal((await api('new-experience',draft,staff.token)).status,403);
     assert.equal((await api('new-experience',draft,admin.token)).status,200);
     const eventId = cli(['tests/gallery-fixture.php','event-id']);
@@ -312,7 +332,7 @@ try {
     assert.throws(()=>cli(['bin/club.php','invite-admin',guest.user.email,'Do not change existing member']));
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
-    console.log('HTTP smoke passed: register and verify, CSRF, navigation, event draft and publication, RSVP, waitlist promotion, staff and duplicate check-in, private album, one-time administrator enrollment and deletion.');
+    console.log('HTTP smoke passed: registration, CSRF, January Wednesday 10 AM–1 PM launch-brunch fixture, draft/publication, RSVP, waitlist, assigned-staff check-in, private album, admin enrollment and deletion.');
 } finally {
     server.kill();
 }
