@@ -6,7 +6,7 @@ if (PHP_SAPI !== 'cli' || setting('WATERFRONT_ENV') !== 'local'
     || !preg_match('~[/\\\\]waterfront-http-[^/\\\\]+[/\\\\]sandbox\.sqlite\z~', setting('WATERFRONT_DSN'))) exit(1);
 $db = connectClub();
 if (in_array($argv[1] ?? '', ['event-id', 'open-check-in'], true)) {
-    $event = $db->query("SELECT id FROM club_experiences WHERE title='QA waitlist and check-in'")->fetchColumn();
+    $event = $db->query("SELECT id FROM club_experiences WHERE title='San Patric Palace — local QA'")->fetchColumn();
     if (!$event) exit(1);
     if ($argv[1] === 'open-check-in') {
         $db->prepare("UPDATE club_experiences SET starts_at=?,ends_at=?,deadline=? WHERE id=? AND status='published'")

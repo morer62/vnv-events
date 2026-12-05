@@ -107,7 +107,8 @@ try {
     for (const id of [dashboard.user.id, guest.user.id]) {
         assert.equal((await api('member-status',{member:id,status:'active'},admin.token)).status,200);
     }
-    const draft = {title:'QA waitlist and check-in',category:'family',location:'Local QA',description:'Isolated QA event',capacity:1,starts:inEastern(72),ends:inEastern(75),deadline:inEastern(48)};
+    // This is a disposable local fixture, not the real San Patric Palace event.
+    const draft = {title:'San Patric Palace — local QA',category:'family',location:'Local QA',description:'Isolated QA event',capacity:1,starts:inEastern(72),ends:inEastern(75),deadline:inEastern(48)};
     assert.equal((await api('new-experience',draft,staff.token)).status,403);
     assert.equal((await api('new-experience',draft,admin.token)).status,200);
     const eventId = cli(['tests/gallery-fixture.php','event-id']);
@@ -116,6 +117,7 @@ try {
     assert.equal((await api('update-experience',{...draft,description:'Updated QA description',experience:eventId},admin.token)).status,200);
     const editedDraft = await (await api('operations',undefined,admin.token)).json();
     assert.equal(editedDraft.experiences.find(item=>item.id===eventId).description,'Updated QA description');
+    assert.equal(editedDraft.experiences.find(item=>item.id===eventId).title,draft.title);
     assert.equal((await api('duplicate-experience',{experience:eventId},staff.token)).status,403);
     const duplicate = await api('duplicate-experience',{experience:eventId},admin.token);
     assert.equal(duplicate.status,200);
@@ -133,7 +135,9 @@ try {
     assert.equal((await api('publish-experience',{experience:eventId},admin.token)).status,200);
     assert.equal((await api('archive-experience',{experience:eventId},admin.token)).status,409);
     assert.equal((await api('update-experience',{...draft,experience:eventId},admin.token)).status,409);
-    assert.equal((await (await api('home',undefined,token)).json()).experiences[0].id,eventId);
+    const publishedHome = await (await api('home',undefined,token)).json();
+    assert.equal(publishedHome.experiences[0].id,eventId);
+    assert.equal(publishedHome.experiences[0].title,draft.title);
     assert.equal((await (await api('home',undefined,staff.token)).json()).experiences.length,0,'staff must not receive the member event feed');
     assert.equal((await (await api('home')).json()).experiences.length,0);
     assert.equal((await (await api('reserve',{experience:eventId},token)).json()).status,'confirmed');
