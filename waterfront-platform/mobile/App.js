@@ -186,8 +186,8 @@ function ClubApp() {
   const scroll = useRef(null);
   const authenticated = !!data.user;
   useEffect(() => {
-    StatusBar.setBarStyle(!authenticated && page === 'intro' ? 'light-content' : 'dark-content');
-  }, [authenticated, page]);
+    StatusBar.setBarStyle(!starting && !authenticated && page === 'intro' ? 'light-content' : 'dark-content');
+  }, [starting, authenticated, page]);
 
   function setTab(target) {
     setActiveTab(target);
