@@ -20,7 +20,7 @@ This branch contains a runnable club and private event gallery, **not** a cutove
 
 The production web login and admin pages were exercised with both authorized Level 1 accounts using private local configuration. That does not prove a member RSVP on the live site: no real experience or Level 5 account has yet been published there. The isolated HTTP suite covers signup, verification, approval, event draft/edit/publication, staff assignment, RSVP, waitlist, check-in and moderation. Native production authorization needs its own post-deployment smoke: some cPanel PHP handlers strip `Authorization`, so the app also sends a dedicated bearer header. `tests/production-smoke.mjs` checks both web and native API sessions without logging passwords or tokens.
 
-Remaining release gates include direct media uploads, sponsors/Partnership Manager, the VNV paid-ticket bridge, actual event content and imagery, store-signed builds, device QA and store review. Preview builds and Metro exports are not proof of store availability. Keep editorial and community features disabled until verified as described below.
+Remaining release gates include direct media uploads, sponsors/Partnership Manager, the VNV paid-ticket bridge, actual event content and imagery, device QA and store review. Store-distribution builds were created on December 5, but before the later connections, county and partner checkpoints; new signed builds of the current branch and submission verification are still required. Preview builds and Metro exports are not proof of store availability. Keep editorial and community features disabled until verified as described below.
 
 ## Reproduce in development (Windows)
 

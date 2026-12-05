@@ -14,7 +14,12 @@ This checklist distinguishes implemented reuse from requirements that are still 
 
 - Web: Level 1, 4 and 5 navigation checked in desktop, tablet and 390 px mobile browser. Drawer opens inside the viewport, closes by button and Escape, and has no browser page errors. The responsive fix overrides AdminKit's inherited negative sidebar margin.
 - Native Android emulator: the Level 1 drawer opens, and Experiences, Members, Check-in and Profile screens respond from navigation. System-bar contrast was corrected. A 25-second emulator recording showed the bundled film rendering and then transitioning to Sign In; a static poster remains visible until its first frame. This is development-emulator evidence, not physical-device or store evidence.
-- Automated: `node tests/http.mjs`, `npm test`, `npx expo install --check`, and Android/iOS JavaScript exports pass. iOS export only checks the JS bundle; it is not an IPA or TestFlight upload.
+- Automated after the partner-directory checkpoint (`ce8e155e`): 133 PHP checks, the isolated and mounted HTTP suites, eight native unit tests, `npx expo install --check`, and Android/iOS JavaScript exports pass. These exports only check JavaScript bundles; they are not new IPA/AAB builds or store uploads. `composer audit` reported no advisories. `npm audit --omit=dev --audit-level=high` exited successfully but reported three low-severity transitive `minimatch` advisories.
+
+## Build and deployment provenance
+
+- Expo shows store-distribution iOS build `8f02d7ab-6513-46d0-83a1-ae7a6185eaf3` and Android build `aa4e236b-4950-4ea0-b23f-2ce1c7cb61d5` finished on December 5. Both started before the later branch checkpoints for connections, county controls and Preferred Partners. They therefore do **not** contain the complete current branch, and neither is proof of TestFlight/Play publication.
+- The live `/club/api.php?action=home` and login page returned HTTP 200 on December 5. The anonymous API response intentionally omits member-only partner data, so it cannot establish whether this checkpoint was deployed. A deployment revision and authenticated member smoke are still needed. No production schema migration, media upload or payment action was performed in this iteration.
 
 ## Still open before a production/store release
 
