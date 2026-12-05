@@ -8,3 +8,9 @@
 !/assets/**
 !/src
 !/src/**
+/node_modules/
+/android/
+/ios/
+/dist/
+/.expo/
+/tests/
