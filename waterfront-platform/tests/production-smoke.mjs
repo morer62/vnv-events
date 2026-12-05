@@ -57,21 +57,22 @@ for (const email of emails) {
   assert.equal(session.user?.role, 'admin', 'The native session has the wrong role');
   assert.ok(session.token && !JSON.stringify(session.user).includes(password), 'Native session is incomplete');
   const mobileHome = await fetch(origin + '/club/api.php?action=home', {
-    headers: { Authorization: `Bearer ${session.token}`, 'X-Waterfront-Session': `Bearer ${session.token}` },
+    // Exercise the cPanel fallback by itself; its PHP handler may strip Authorization.
+    headers: { 'X-Waterfront-Session': `Bearer ${session.token}` },
   });
   assert.equal(mobileHome.status, 200, 'Native authenticated home unavailable');
   const mobileData = await mobileHome.json();
   assert.equal(mobileData.user?.role, 'admin');
   for (const action of ['operations','members']) {
     const response = await fetch(origin + `/club/api.php?action=${action}`, {
-      headers: { Authorization: `Bearer ${session.token}`, 'X-Waterfront-Session': `Bearer ${session.token}` },
+      headers: { 'X-Waterfront-Session': `Bearer ${session.token}` },
     });
     assert.equal(response.status, 200, `Native ${action} view unavailable`);
     const payload = await response.json();
     assert.ok(action === 'operations' ? Array.isArray(payload.experiences) : Array.isArray(payload.members));
   }
   const apiLogout = await fetch(origin + '/club/api.php?action=logout', {
-    method: 'POST', headers: { Authorization: `Bearer ${session.token}`, 'X-Waterfront-Session': `Bearer ${session.token}`, 'Content-Type': 'application/json' }, body: '{}',
+    method: 'POST', headers: { 'X-Waterfront-Session': `Bearer ${session.token}`, 'Content-Type': 'application/json' }, body: '{}',
   });
   assert.equal(apiLogout.status, 200);
   console.log(`${email}: web and native API sign-in, private Level 1 views and sign-out OK`);
