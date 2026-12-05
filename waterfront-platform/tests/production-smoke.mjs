@@ -38,6 +38,7 @@ for (const email of emails) {
     assert.equal(response.status, 200, `Private page ${view} unavailable`);
     const page = await response.text();
     assert.ok(page.includes(marker) && !page.includes('The club is temporarily unavailable.'), `Private page ${view} is incomplete`);
+    if (view.includes('section=events')) assert.ok(page.includes('Archived ('), 'Experience archive is not deployed');
   }
   const current = await fetch(base + '?view=profile', { headers: { Cookie: cookie } });
   const profile = await current.text();
@@ -69,7 +70,9 @@ for (const email of emails) {
     });
     assert.equal(response.status, 200, `Native ${action} view unavailable`);
     const payload = await response.json();
-    assert.ok(action === 'operations' ? Array.isArray(payload.experiences) : Array.isArray(payload.members));
+    assert.ok(action === 'operations'
+      ? Array.isArray(payload.experiences) && Array.isArray(payload.archived_experiences)
+      : Array.isArray(payload.members));
   }
   const apiLogout = await fetch(origin + '/club/api.php?action=logout', {
     method: 'POST', headers: { 'X-Waterfront-Session': `Bearer ${session.token}`, 'Content-Type': 'application/json' }, body: '{}',
