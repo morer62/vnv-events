@@ -50,19 +50,8 @@ function connectClub(): PDO
     return $db;
 }
 
-function sendClubLink(string $to, string $action, string $token): void
+function configuredClubMailer(): PHPMailer
 {
-    $url = storefrontUrl() . '/index.php?' . http_build_query(['view' => $action, 'token' => $token], '', '&', PHP_QUERY_RFC3986);
-    if (setting('WATERFRONT_ENV') === 'local') {
-        $path = setting('WATERFRONT_CAPTURE_DIR', dirname(__DIR__) . '/var');
-        if (!is_dir($path) && !mkdir($path, 0700, true) && !is_dir($path)) {
-            throw new RuntimeException('Cannot create local mail capture.');
-        }
-        if (file_put_contents($path . '/mail.jsonl', json_encode(['to' => $to, 'url' => $url], JSON_THROW_ON_ERROR) . PHP_EOL, FILE_APPEND | LOCK_EX) === false) {
-            throw new RuntimeException('Cannot write local mail capture.');
-        }
-        return;
-    }
     $mail = new PHPMailer(true);
     $mail->isSMTP();
     $mail->Host = setting('WATERFRONT_SMTP_HOST');
@@ -78,6 +67,23 @@ function sendClubLink(string $to, string $action, string $token): void
     $mail->Timeout = 8;
     $mail->CharSet = 'UTF-8';
     $mail->setFrom(setting('WATERFRONT_FROM_EMAIL'), 'The Waterfront Mom Club');
+    return $mail;
+}
+
+function sendClubLink(string $to, string $action, string $token): void
+{
+    $url = storefrontUrl() . '/index.php?' . http_build_query(['view' => $action, 'token' => $token], '', '&', PHP_QUERY_RFC3986);
+    if (setting('WATERFRONT_ENV') === 'local') {
+        $path = setting('WATERFRONT_CAPTURE_DIR', dirname(__DIR__) . '/var');
+        if (!is_dir($path) && !mkdir($path, 0700, true) && !is_dir($path)) {
+            throw new RuntimeException('Cannot create local mail capture.');
+        }
+        if (file_put_contents($path . '/mail.jsonl', json_encode(['to' => $to, 'url' => $url], JSON_THROW_ON_ERROR) . PHP_EOL, FILE_APPEND | LOCK_EX) === false) {
+            throw new RuntimeException('Cannot write local mail capture.');
+        }
+        return;
+    }
+    $mail = configuredClubMailer();
     $mail->addAddress($to);
     $mail->Subject = match ($action) {
         'activate-admin' => 'Activate your Waterfront administrator account',
@@ -87,6 +93,18 @@ function sendClubLink(string $to, string $action, string $token): void
     $mail->Body = ($action === 'activate-admin'
         ? "You have been invited to administer The Waterfront Mom Club. Use this private link to set your password within one hour. Do not share it."
         : 'Use this link to continue with The Waterfront Mom Club:') . "\n\n" . $url . "\n\nIf you did not request this, you can ignore this email.";
+    $mail->send();
+}
+
+function sendClubTestEmail(string $to): void
+{
+    if (setting('WATERFRONT_ENV') !== 'production' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        throw new RuntimeException('A production Waterfront SMTP recipient is required.');
+    }
+    $mail = configuredClubMailer();
+    $mail->addAddress($to);
+    $mail->Subject = 'Waterfront email delivery test';
+    $mail->Body = "This is a Waterfront transactional email test. No action is required.\n";
     $mail->send();
 }
 
