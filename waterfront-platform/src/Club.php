@@ -14,12 +14,14 @@ final class Club
     public const TERMS = '2026-12-v1';
     public const PASSWORD_MIN_LENGTH = 8;
     public const CATEGORIES = ['mom-kids' => 'Mom & Kids', 'family' => 'With Family', 'solo' => 'Just for Me'];
-    private const DUMMY = '$2y$10$yhOb9MS0TMf4RzDUoGYSqOrxZSu9BLIn7MdULRBB6T6UaL3ug/RXi';
+    private readonly WaterfrontIdentityRepository $identity;
 
     public function __construct(
         private readonly PDO $db,
         private readonly Closure $sendLink
-    ) {}
+    ) {
+        $this->identity = new WaterfrontIdentityRepository($db);
+    }
 
     public static function issueId(): string { return bin2hex(random_bytes(16)); }
     public function community(): Community { return new Community($this->db, $this); }
@@ -107,7 +109,7 @@ final class Club
         }
         $email = self::email($data['email'] ?? '');
         $name = self::name($data['name'] ?? '');
-        $hash = password_hash(self::password($data['password'] ?? ''), PASSWORD_DEFAULT);
+        $hash = WaterfrontIdentityRepository::hash(self::password($data['password'] ?? ''));
         $this->rate('signup-email', $email, 3, 3600);
         try {
             $link = $this->transaction(function () use ($email, $name, $hash) {
@@ -146,7 +148,7 @@ final class Club
             $id = $user['id'] ?? self::issueId();
             if (!$user) {
                 $this->query("INSERT INTO club_users (id,email,name,password_hash,role,status,created_at,terms_version,terms_at) VALUES (?,?,?,?,'admin','pending',?,'',0)",
-                    [$id, $email, $name, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), time()]);
+                    [$id, $email, $name, WaterfrontIdentityRepository::hash(bin2hex(random_bytes(32))), time()]);
             } elseif (!$this->query("UPDATE club_users SET name=? WHERE id=? AND role='admin' AND status='pending' AND verified_at IS NULL", [$name,$id])->rowCount()
                 && !$this->query("SELECT 1 FROM club_users WHERE id=? AND role='admin' AND status='pending' AND verified_at IS NULL", [$id])->fetchColumn()) {
                 throw new ClubError('This invitation can no longer be renewed.', 409);
@@ -163,7 +165,7 @@ final class Club
     {
         $raw = is_string($data['token'] ?? null) ? $data['token'] : '';
         if (!preg_match('/\A[a-f0-9]{64}\z/', $raw)) throw new ClubError('This invitation is invalid or has expired.');
-        $hash = password_hash(self::password($data['password'] ?? ''), PASSWORD_DEFAULT);
+        $hash = WaterfrontIdentityRepository::hash(self::password($data['password'] ?? ''));
         $this->transaction(function () use ($raw, $hash) {
             $digest = hash('sha256', $raw);
             $now = time();
@@ -182,7 +184,7 @@ final class Club
         $raw = (string) ($data['token'] ?? '');
         $purpose = $verify ? 'verify' : 'reset';
         if (!preg_match('/\A[a-f0-9]{64}\z/', $raw)) throw new ClubError('This link is invalid or has expired.');
-        $hash = $verify ? null : password_hash(self::password($data['password'] ?? ''), PASSWORD_DEFAULT);
+        $hash = $verify ? null : WaterfrontIdentityRepository::hash(self::password($data['password'] ?? ''));
         $this->transaction(function () use ($raw, $purpose, $verify, $hash) {
             $digest = hash('sha256', $raw);
             $id = $this->query('SELECT user_id FROM club_tokens WHERE digest=? AND purpose=? AND expires_at>?', [$digest, $purpose, time()])->fetchColumn();
@@ -205,21 +207,20 @@ final class Club
     {
         $email = self::email($data['email'] ?? '');
         $this->rate('login-email', $email, 8, 900);
-        $user = $this->query('SELECT * FROM club_users WHERE email=?', [$email])->fetch();
+        $user = $this->identity->byEmail($email);
         $password = (string) ($data['password'] ?? '');
-        if (strlen($password) > 72 || !password_verify($password, $user['password_hash'] ?? self::DUMMY) || !$user || $user['status'] === 'suspended') {
+        if (!WaterfrontIdentityRepository::matches($password, $user['password'] ?? null) || $user['status'] === 'suspended') {
             throw new ClubError('The email or password was not accepted.', 401);
         }
         if (!$user['verified_at']) throw new ClubError('Verify your email before signing in.', 403);
+        if ((int) $user['is_active'] !== 1) throw new ClubError('The email or password was not accepted.', 401);
         return ['token' => $this->token($user['id'], 'session', 86400 * 30), 'user' => self::profile($user)];
     }
 
     public function user(string $token): ?array
     {
         if (!preg_match('/\A[a-f0-9]{64}\z/', $token)) return null;
-        return $this->query("SELECT u.* FROM club_users u JOIN club_tokens t ON t.user_id=u.id
-            WHERE t.digest=? AND t.expires_at>? AND t.purpose='session' AND u.verified_at IS NOT NULL AND u.status<>'suspended'",
-            [hash('sha256', $token), time()])->fetch() ?: null;
+        return $this->identity->bySession(hash('sha256', $token), time());
     }
 
     public function logout(string $token): void
@@ -242,7 +243,11 @@ final class Club
     public function deleteAccount(array $u, mixed $password): void
     {
         if ($u['role'] !== 'member') throw new ClubError('Club administrators or staff should contact the operator to remove their account.', 403);
-        if (!password_verify((string) $password, $u['password_hash'])) throw new ClubError('Enter your current password.', 403);
+        $account = $this->identity->byEmail($u['email']);
+        if (($account['id'] ?? null) !== $u['id'] || ($account['role'] ?? null) !== 'member'
+            || !WaterfrontIdentityRepository::matches((string) $password, $account['password'] ?? null)) {
+            throw new ClubError('Enter your current password.', 403);
+        }
         $this->transaction(function () use ($u) {
             // Release free reservations and promote a waitlisted member when applicable.
             $eventIds = $this->query('SELECT experience_id FROM club_reservations WHERE user_id=? ORDER BY experience_id', [$u['id']])->fetchAll(PDO::FETCH_COLUMN);

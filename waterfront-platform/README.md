@@ -67,3 +67,9 @@ Waterfront reuses VNV Events' AdminKit `template/css/app.css`, `assets/css/vnv-p
 - Level 4: Assigned events and their rosters; no member directory or administration controls.
 - Level 5: Home and upcoming plans, Experiences, My Experiences, Memories when enabled, notifications and profile settings. The app keeps the native member tabs and its independent session.
 - Password setup and recovery accept a minimum of eight characters while rejecting numeric-only and common passwords. The visibility control never submits the form. No existing password was changed by this release.
+
+### VNV identity contract in the independent database
+
+- `php bin/club.php migrate` adds the `users` read model to the dedicated Waterfront database. It exposes familiar VNV identity columns (`id`, `name`, `email`, `password`, `level`, `is_active`), retaining the existing IDs and projecting Level 1/4/5 from the respective club roles. `club_users` remains the physical write table; renaming it is not required and its reservation, staff, gallery, and audit foreign keys remain intact.
+- Login, member registration, password reset and administrator activation reuse the original `App\Services\HashService` (bcrypt). Existing Waterfront hashes remain valid. The password column is never returned in API profiles or selected for authenticated sessions. A verified member pending event access keeps the same limited dashboard; suspension still revokes access. Do not reuse the VNV browser session or point the club adapter at the VNV database.
+- The view is installed additively; before migration the adapter reads the same projection from `club_users` so code can be rolled out first. A code rollback to the preceding release does not require removing the view. Aliases `/login/` and `/dashboard/` continue to use the Waterfront login, password recovery, and signed-in panel.
