@@ -31,13 +31,21 @@
       }
     },
     "plugins": [
-      ["expo-secure-store", { "faceIDPermission": false }],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-video",
-      ["expo-image-picker", {
-        "photosPermission": "Choose an event photo to submit to the club's private moderation queue.",
-        "cameraPermission": false,
-        "microphonePermission": false
-      }],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose an event photo to submit to the club's private moderation queue.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -46,7 +54,8 @@
           "imageWidth": 180
         }
       ],
-      "expo-image"
+      "expo-image",
+      "expo-font"
     ],
     "extra": {
       "eas": {

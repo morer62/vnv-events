@@ -162,7 +162,7 @@ try {
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
 <?php if (!$u): ?><a class="button" href="?view=signup">Get Started</a>
 <?php elseif ($u['status'] === 'pending'): ?><p class="message">Your email is verified. Your club access is awaiting review.</p>
-<?php else: ?><a class="button" href="?view=experiences">Explore Experiences</a><?php endif; ?>
+<?php else: ?><a class="button" href="?view=experiences">Discover Events</a><?php endif; ?>
 </div><?php if (!$u): ?><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
 <track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
@@ -174,7 +174,7 @@ try {
 <?php else: ?><p>New experiences will appear here when the club publishes them.</p><?php endif; ?>
 <?php $upcoming = array_values(array_filter($home['reservations'], static fn($r) => (int)$r['ends_at'] > time() && $r['status'] !== 'cancelled')); ?>
 <?php if ($upcoming): ?><h3>Your upcoming plans</h3><ul><?php foreach (array_slice($upcoming,0,3) as $reservation): ?><li><?= h($reservation['title']) ?> · <?= h(match($reservation['status']) {'invited'=>'Invitation', 'waitlist'=>'Waiting list', default=>'Confirmed'}) ?></li><?php endforeach; ?></ul><?php endif; ?>
-<a href="?view=mine">Open My Experiences</a>
+<a href="?view=mine">Open My Events</a>
 <?php if ($home['galleries']): ?> · <a href="?view=memories">Recent memories</a><?php endif; ?></section>
 <?php endif; ?>
 <?php if ($home['tip']): $tip = $home['tip']; ?>
@@ -256,7 +256,7 @@ startForm('logout'); button('Sign out'); ?>
 <?php button('Permanently delete my account'); endif; ?>
 </section>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
-<section><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Experiences' : 'Experiences' ?></h1>
+<section><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Events' : 'Discover' ?></h1>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
 <?php elseif ($view === 'experiences'): ?>
 <?php if (!$home['experiences']): ?><p>No upcoming club experiences have been published yet.</p><?php endif;

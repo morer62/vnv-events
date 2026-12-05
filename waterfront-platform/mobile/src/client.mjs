@@ -4,7 +4,7 @@ export const activityFilter = (items, selected) => items.filter(item => selected
 export function tabsForRole(role, hasMemories = false) {
   if (role === 'admin') return ['Home','Experiences','Members','Check-in','Profile'];
   if (role === 'staff') return ['Home','Experiences','Check-in','Profile'];
-  return ['Home','Experiences','My Experiences', ...(hasMemories ? ['Memories'] : []), 'Profile'];
+  return ['Home','Discover','My Events', ...(hasMemories ? ['Memories'] : []), 'Profile'];
 }
 export function eventRsvp(event, reservation, now = Date.now() / 1000) {
   if (reservation?.checked_in_at) return { label: 'Arrival recorded' };

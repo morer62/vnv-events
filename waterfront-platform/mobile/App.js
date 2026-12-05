@@ -1,23 +1,74 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, AppState, Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { DrawerActions, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { AccessibilityInfo, Alert, AppState, Image, Linking, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { activityFilter, baseUrl, categories, easternInput, eventRsvp, experienceDate, request, tabsForRole } from './src/client.mjs';
 import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
-const BRAND = 'https://waterfront.vnvevents.com/media/';
 const palette = { ink: '#142f3a', sage: '#2c584d', cream: '#f7f4ec', paper: '#fffdf8', gold: '#d6c4a2', line: '#c9cfbf', danger: '#721f18' };
 const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[] };
 const emptyOperations = { overview: null, experiences: [], archived_experiences: [], staff: [], assignments: [] };
 const emptyDraft = { title:'', description:'', category:'mom-kids', location:'', capacity:'', starts:'', ends:'', deadline:'' };
 const sessionOptions = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+const Drawer = createDrawerNavigator();
+const navigationRef = createNavigationContainerRef();
+const navigationIcons = {
+  Home: 'home-outline', Discover: 'compass-outline', 'My Events': 'calendar-outline',
+  Experiences: 'calendar-outline', Members: 'people-outline', 'Check-in': 'checkmark-circle-outline',
+  Memories: 'images-outline', Profile: 'person-outline', Notifications: 'notifications-outline',
+};
 const noticeLabels = {
   access_approved: 'Access approved', rsvp_confirmed: 'RSVP confirmed', joined_waitlist: 'Waiting list',
   club_invitation: 'Complimentary invitation', waitlist_promoted: 'A spot is yours', experience_cancelled: 'Experience cancelled',
   photo_tag: 'Photo tag request',
 };
+
+// Adapted from VNV Events' PanelNavigator + DrawerAction: role-grouped drawer,
+// with the familiar five-position BottomActions destinations kept inside Panel.
+function ClubDrawer({ navigation, tabs, activeTab, onSelect, onSignOut, admin, staff, activeMember }) {
+  const groups = admin ? [['Club Operations', tabs.filter(item => item !== 'Profile')], ['Account', ['Profile']]]
+    : staff ? [['Event Operations', tabs.filter(item => item !== 'Profile')], ['Account', ['Profile']]]
+    : [['My Club', tabs.filter(item => item !== 'Profile')], ['Account', ['Profile', ...(activeMember ? ['Notifications'] : [])]]];
+  return <DrawerContentScrollView style={s.drawer} contentContainerStyle={s.drawerContent}>
+    <View style={s.drawerBrand}><Text style={s.drawerTitle}>THE WATERFRONT</Text><Text style={s.drawerSub}>MOM CLUB</Text></View>
+    {groups.map(([group, items]) => <View key={group} style={s.drawerGroup}>
+      <Text style={s.drawerGroupTitle}>{group}</Text>
+      {items.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: activeTab === item }}
+        style={[s.drawerLink, activeTab === item && s.drawerLinkActive]}
+        onPress={() => { navigation.closeDrawer(); onSelect(item); }}>
+        <Ionicons name={navigationIcons[item] || 'ellipse-outline'} size={20} color={activeTab === item ? palette.gold : '#d6e4df'} />
+        <Text style={s.drawerLinkText}>{item}</Text>
+      </Pressable>)}
+    </View>)}
+    <Pressable accessibilityRole="button" style={s.drawerLink} onPress={() => { navigation.closeDrawer(); onSignOut(); }}>
+      <Ionicons name="log-out-outline" size={20} color="#f2a8a0" /><Text style={s.drawerSignOut}>Sign Out</Text>
+    </Pressable>
+  </DrawerContentScrollView>;
+}
+
+function ClubBottomActions({ state, navigation }) {
+  const insets = useSafeAreaInsets();
+  return <View style={[s.bottomActions, { paddingBottom: Math.max(insets.bottom, 9) }]}>
+    {state.routes.filter(route => route.name !== 'Notifications').map(route => {
+      const selected = state.routes[state.index]?.key === route.key;
+      return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={route.name}
+        accessibilityState={{ selected }} style={s.bottomAction} onPress={() => navigation.navigate(route.name)}>
+        <Ionicons name={navigationIcons[route.name] || 'ellipse-outline'} size={24} color={selected ? palette.gold : '#d9e1dc'} />
+        <Text numberOfLines={1} style={[s.bottomLabel, selected && s.bottomLabelActive]}>{route.name}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
 
 function Button({ children, onPress, disabled, secondary, danger }) {
   return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
@@ -45,10 +96,64 @@ function Input({ label, value, change, password, email, multiline, maxLength, au
     </Pressable>}</View>
   </View>;
 }
-function Movie({ onClose }) {
-  const player = useVideoPlayer(BRAND + 'club-film.mp4', p => { p.muted = true; });
-  return <View><VideoView accessibilityLabel="Waterfront introductory video" player={player} style={s.video} allowsFullscreen nativeControls />
-    <Button secondary onPress={onClose}>Back to the club</Button></View>;
+function IntroScreen({ onDone, onSignup }) {
+  const [failed, setFailed] = useState(false);
+  const [firstFrame, setFirstFrame] = useState(false);
+  const player = useVideoPlayer(require('./assets/club-intro.mp4'), instance => {
+    instance.muted = true;
+    instance.loop = false;
+    instance.timeUpdateEventInterval = 0.25;
+  });
+  const finish = useRef(onDone);
+  const finished = useRef(false);
+  const started = useRef(false);
+  finish.current = onDone;
+  const complete = () => {
+    if (finished.current) return;
+    finished.current = true;
+    player.pause();
+    finish.current();
+  };
+  const signup = () => {
+    if (finished.current) return;
+    finished.current = true;
+    player.pause();
+    onSignup();
+  };
+  useEffect(() => {
+    const start = () => {
+      if (started.current || finished.current) return;
+      started.current = true;
+      player.play();
+    };
+    const ended = player.addListener('playToEnd', complete);
+    const progress = player.addListener('timeUpdate', ({ currentTime }) => {
+      if (player.duration && currentTime >= player.duration - 0.2) complete();
+    });
+    const status = player.addListener('statusChange', event => {
+      if (event.status === 'error') setFailed(true);
+      if (event.status === 'readyToPlay') start();
+    });
+    if (player.status === 'readyToPlay') start();
+    const failsafe = setTimeout(complete, 9500);
+    return () => { ended.remove(); progress.remove(); status.remove(); clearTimeout(failsafe); };
+  }, [player]);
+  return <SafeAreaView style={s.intro}>
+    {!failed && <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" surfaceType="textureView" nativeControls={false} onFirstFrameRender={() => setFirstFrame(true)} />}
+    {(!firstFrame || failed) && <Image source={require('./assets/club-intro-poster.jpg')} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Waterfront club film still" />}
+    <View style={s.introShade} />
+    <View style={s.introBrand}>
+      <Image source={require('./assets/icon.png')} style={s.introLogo} resizeMode="contain" />
+      <Text style={s.introKicker}>A South Florida social club</Text>
+      <Text style={s.introTitle}>The Waterfront Mom Club</Text>
+      <Text style={s.introCopy}>Curated moments for mothers, families and friends.</Text>
+      <Button onPress={signup}>Get Started</Button>
+      <Button secondary onPress={complete}>Sign In</Button>
+    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Skip introduction" onPress={complete} style={s.introSkip}>
+      <Text style={s.introSkipText}>Skip</Text>
+    </Pressable>
+  </SafeAreaView>;
 }
 
 function ClubApp() {
@@ -62,7 +167,7 @@ function ClubApp() {
   const [draft, setDraft] = useState(emptyDraft);
   const [editingEvent, setEditingEvent] = useState('');
   const [showArchived, setShowArchived] = useState(false);
-  const [tab, setTab] = useState('Home');
+  const [activeTab, setActiveTab] = useState('Home');
   const [page, setPage] = useState('intro');
   const [starting, setStarting] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -74,13 +179,22 @@ function ClubApp() {
   const [password, setPassword] = useState('');
   const [terms, setTerms] = useState(false);
   const [deleteMode, setDeleteMode] = useState(false);
-  const [movie, setMovie] = useState(false);
   const [selected, setSelected] = useState(Object.keys(categories));
   const [memberProfile, setMemberProfile] = useState({ bio:'',area:'',tag_opt_in:0 });
   const requests = useRef(0);
   const mutations = useRef(false);
   const scroll = useRef(null);
   const authenticated = !!data.user;
+  useEffect(() => {
+    StatusBar.setBarStyle(!authenticated && page === 'intro' ? 'light-content' : 'dark-content');
+  }, [authenticated, page]);
+
+  function setTab(target) {
+    setActiveTab(target);
+    if (navigationRef.isReady() && navigationRef.getRootState()?.routeNames?.includes('Panel')) {
+      navigationRef.navigate('Panel', { screen: target });
+    }
+  }
 
   async function clearSession() {
     requests.current += 1;
@@ -136,10 +250,11 @@ function ClubApp() {
     const listener = AppState.addEventListener('change', state => { if (state === 'active') reload(token); });
     return () => listener.remove();
   }, [token]);
-  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [page, tab]);
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [page, activeTab]);
 
   function navigate(target) {
-    setPage(target); setError(''); setNotice(''); setPassword(''); setMovie(false);
+    setPage(target); setError(''); setNotice(''); setPassword('');
+    if (navigationRef.isReady() && navigationRef.getRootState()?.routeNames?.includes(target)) navigationRef.navigate(target);
   }
   async function submit(action, body) {
     if (mutations.current) return;
@@ -200,18 +315,23 @@ function ClubApp() {
   const remaining = activityFilter(data.activities, selected);
   useEffect(() => {
     if (data.member_profile) setMemberProfile(data.member_profile);
-    if (!data.member_profile && tab === 'Memories') setTab('Home');
+    if (!data.member_profile && activeTab === 'Memories') setTab('Home');
   }, [data.member_profile]);
 
-  return <SafeAreaView style={s.safe}>
-    <View style={s.header}><View><Text style={s.wordmark} accessibilityRole="header">The Waterfront</Text><Text style={s.brandSub}>MOM CLUB</Text></View>
+  function renderScreen(tab, page) { return <SafeAreaView style={s.safe}>
+    {authenticated && <View style={s.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" style={s.menuButton}
+        onPress={() => navigationRef.isReady() && navigationRef.dispatch(DrawerActions.openDrawer())}>
+        <Ionicons name="menu-outline" size={26} color={palette.sage} />
+      </Pressable>
+      <View style={s.headerBrand}><Text style={s.wordmark} accessibilityRole="header">The Waterfront</Text><Text style={s.brandSub}>MOM CLUB</Text></View>
       {activeMember && <Pressable accessibilityRole="button" style={s.headerLink}
         onPress={() => { setTab('Notifications'); setError(''); setNotice(''); setPassword(''); setDeleteMode(false); }}>
         <Text style={s.secondaryText}>Updates{data.notices.some(n => !n.read_at) ? ' (new)' : ''}</Text></Pressable>}
-    </View>
+    </View>}
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(token)} tintColor={palette.sage} />}
-      contentContainerStyle={s.content}>
+      contentContainerStyle={[s.content, !authenticated && s.authContent]}>
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text> : null}
       {starting ? <Text style={s.copy}>Opening the club…</Text> : null}
@@ -220,18 +340,10 @@ function ClubApp() {
         <Button onPress={() => reload(token)}>Try again</Button>
         <Button secondary onPress={() => { clearSession().catch(() => setError('Unable to remove the saved session.')); }}>Sign out on this device</Button>
       </View> : null}
-      {!starting && !authenticated && !token && page === 'intro' ? <>
-        <Text style={s.kicker}>A South Florida social club</Text>
-        <Text style={s.title}>Make some time for yourself.</Text>
-        <Text style={s.copy}>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</Text>
-        {movie ? <Movie onClose={() => setMovie(false)} /> : <>
-          <Image source={{ uri: BRAND + 'club-film.webp' }} style={s.video} accessibilityLabel="A scene from the Waterfront club film" />
-          <Button secondary onPress={() => setMovie(true)}>Watch the club film</Button>
-        </>}
-        <Button onPress={() => navigate('signup')}>Get Started</Button>
-        <Button secondary onPress={() => navigate('login')}>Sign In</Button>
-      </> : null}
-      {!starting && !authenticated && !token && page !== 'intro' ? <View style={s.panel}>
+      {!starting && !authenticated && !token && page !== 'intro' ? <>
+      <View style={s.authBrand}><Image source={require('./assets/icon.png')} style={s.authLogo} resizeMode="contain" />
+        <Text style={s.authWordmark}>The Waterfront Mom Club</Text></View>
+      <View style={s.panel}>
         <Text style={s.title}>{{ signup:'Create Account', login:'Sign In', forgot:'Forgot Password', resend:'Resend Verification' }[page]}</Text>
         {page === 'signup' && <Input label="Your name" value={name} change={setName} />}
         <Input label="Email address" value={email} change={setEmail} email />
@@ -250,12 +362,12 @@ function ClubApp() {
           <Button secondary onPress={() => navigate('resend')}>Resend Verification</Button>
         </> : <Button secondary onPress={() => navigate('login')}>Back to Sign In</Button>}
         <Button secondary onPress={() => navigate('intro')}>About the club</Button>
-      </View> : null}
+      </View></> : null}
       {authenticated && (admin || staff) && tab === 'Home' ? <>
         <Text style={s.kicker}>{admin ? 'Club administration' : 'Event staff'}</Text>
-        <Text style={s.title}>Welcome, {data.user.name}</Text>
-        {admin && Object.entries(operations.overview || {}).map(([label, value]) =>
-          <View key={label} style={s.panel}><Text style={s.label}>{label}</Text><Text style={s.heading}>{value}</Text></View>)}
+        <Text style={s.title}>{admin ? 'Overview' : 'Your events'}</Text>
+        {admin && <View style={s.statGrid}>{Object.entries(operations.overview || {}).map(([label, value]) =>
+          <View key={label} style={s.statCard}><Text style={s.statNumber}>{value}</Text><Text style={s.statLabel}>{label}</Text></View>)}</View>}
         <Text style={s.heading}>{admin ? 'Event workspace' : 'Your assignments'}</Text>
         {!operations.experiences.length && <Text style={s.copy}>{admin ? 'No experiences yet. Create the first draft from Experiences.' : 'No experiences have been assigned to you yet.'}</Text>}
         <Button onPress={() => setTab('Experiences')}>{admin ? 'Manage experiences' : 'View assigned experiences'}</Button>
@@ -371,8 +483,8 @@ function ClubApp() {
           </View>)}
         </>}
       </> : null}
-      {authenticated && data.user.role === 'member' && tab === 'Experiences' ? <>
-        <Text style={s.kicker}>Waterfront calendar</Text><Text style={s.title}>Experiences</Text>
+      {authenticated && data.user.role === 'member' && tab === 'Discover' ? <>
+        <Text style={s.kicker}>Waterfront calendar</Text><Text style={s.title}>Discover</Text>
         {!active ? <Text style={s.copy}>You can reserve once your club access is approved.</Text> : null}
         {active && !data.experiences.length ? <Text style={s.copy}>No upcoming experiences have been published yet.</Text> : null}
         {data.experiences.map(item => { const rsvp = eventRsvp(item, data.reservations.find(r => r.experience_id === item.id)); return <View key={item.id} style={s.panel}>
@@ -383,8 +495,8 @@ function ClubApp() {
             : <Text accessibilityRole="text" style={s.label}>{rsvp.label}</Text> : null}
         </View>; })}
       </> : null}
-      {authenticated && data.user.role === 'member' && tab === 'My Experiences' ? <>
-        <Text style={s.kicker}>Your reservations</Text><Text style={s.title}>My Experiences</Text>
+      {authenticated && data.user.role === 'member' && tab === 'My Events' ? <>
+        <Text style={s.kicker}>Your reservations</Text><Text style={s.title}>My Events</Text>
         {!data.reservations.length && <Text style={s.copy}>Your confirmed RSVPs and waiting list entries will appear here.</Text>}
         {data.reservations.map(item => <View style={s.panel} key={item.id}><Text style={s.kicker}>{item.status === 'waitlist' ? 'Waiting list' : item.status === 'invited' ? 'Complimentary invitation' : item.status}</Text>
           <Text style={s.heading}>{item.title}</Text><Text style={s.copy}>{experienceDate(item.starts_at)} · {item.location}</Text>
@@ -446,28 +558,75 @@ function ClubApp() {
         </View>}
       </> : null}
     </ScrollView>
-    {authenticated && <View style={s.tabs}>{tabs.map(label => <Pressable accessibilityRole="tab" key={label} accessibilityState={{ selected: tab === label }}
-      onPress={() => { setTab(label); setError(''); setNotice(''); setName(''); setPassword(''); setDeleteMode(false); }} style={[s.tab, tab === label && s.tabActive]}>
-      <Text style={[s.tabText, tab === label && s.tabTextActive]}>{label}</Text></Pressable>)}</View>}
+  </SafeAreaView>; }
+
+  if (starting) return <SafeAreaView style={s.centered}><Text style={s.copy}>Opening the club…</Text></SafeAreaView>;
+  if (!authenticated && token) return <SafeAreaView style={s.centered}>
+    <Text style={s.heading}>Reconnect to the club</Text>
+    {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
+    <Button onPress={() => reload(token)}>Try again</Button>
+    <Button secondary onPress={() => { clearSession().catch(() => setError('Unable to remove the saved session.')); }}>Sign out on this device</Button>
   </SafeAreaView>;
+
+  return <NavigationContainer key={authenticated ? 'member-navigation' : 'guest-navigation'} ref={navigationRef}>
+    {authenticated ? <Drawer.Navigator
+      drawerContent={props => <ClubDrawer {...props} tabs={tabs} activeTab={activeTab} onSelect={setTab}
+        onSignOut={() => submit('logout', {})} admin={admin} staff={staff} activeMember={activeMember} />}
+      screenOptions={{ headerShown: false, swipeEnabled: true, drawerStyle: { width: 300, backgroundColor: palette.ink } }}>
+      <Drawer.Screen name="Panel" options={{ title: 'Dashboard' }}>
+        {() => <Tab.Navigator tabBar={props => <ClubBottomActions {...props} />}
+          screenListeners={({ route }) => ({ focus: () => setActiveTab(route.name) })}
+          screenOptions={{ headerShown: false }}>
+          {tabs.map(label => <Tab.Screen name={label} key={label} options={{ title: label }}>
+            {() => renderScreen(label, page)}
+          </Tab.Screen>)}
+          {activeMember && <Tab.Screen name="Notifications" options={{ tabBarButton: () => null }}>
+            {() => renderScreen('Notifications', page)}
+          </Tab.Screen>}
+        </Tab.Navigator>}
+      </Drawer.Screen>
+    </Drawer.Navigator> : <Stack.Navigator initialRouteName={page === 'intro' ? 'intro' : 'login'} screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="intro" options={{ headerShown: false }}>
+        {() => <IntroScreen onDone={() => navigate('login')} onSignup={() => navigate('signup')} />}
+      </Stack.Screen>
+      {['login', 'signup', 'forgot', 'resend'].map(name => <Stack.Screen name={name} key={name}
+        options={{ title: { intro: 'The Waterfront Mom Club', login: 'Sign In', signup: 'Create Account', forgot: 'Forgot Password', resend: 'Resend Verification' }[name] }}>
+        {() => renderScreen(null, name)}
+      </Stack.Screen>)}
+    </Stack.Navigator>}
+  </NavigationContainer>;
 }
 
-export default function App() { return <SafeAreaProvider><ClubApp /></SafeAreaProvider>; }
+export default function App() { return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ClubApp /></SafeAreaProvider></GestureHandlerRootView>; }
 
 const s = StyleSheet.create({
+  centered:{ flex:1, alignItems:'center', justifyContent:'center', gap:14, padding:24, backgroundColor:palette.cream },
+  intro:{ flex:1, backgroundColor:palette.ink }, introShade:{ ...StyleSheet.absoluteFillObject, backgroundColor:'#08171a9c' },
+  introBrand:{ flex:1, justifyContent:'flex-end', gap:12, paddingHorizontal:26, paddingBottom:62 },
+  introLogo:{ width:72, height:72, borderRadius:16 }, introKicker:{ color:palette.gold, fontSize:13, fontWeight:'700', letterSpacing:1.4, textTransform:'uppercase' },
+  introTitle:{ color:palette.paper, fontFamily:'serif', fontSize:42, lineHeight:46 }, introCopy:{ color:palette.paper, fontSize:17, lineHeight:24, marginBottom:9 },
+  introSkip:{ position:'absolute', top:18, right:20, minHeight:44, minWidth:60, alignItems:'center', justifyContent:'center', borderRadius:22, backgroundColor:'#07171a99' },
+  introSkipText:{ color:'#fff', fontWeight:'700' },
+  authContent:{ maxWidth:440, justifyContent:'center', paddingTop:30, paddingBottom:50 },
+  authBrand:{ alignItems:'center', gap:9, marginBottom:12 }, authLogo:{ width:76, height:76, borderRadius:18 },
+  authWordmark:{ color:palette.ink, fontFamily:'serif', fontSize:22, textAlign:'center' },
   passwordRow:{ position:'relative' }, passwordInput:{ paddingRight:56 },
   passwordToggle:{ position:'absolute', right:3, top:0, bottom:0, minWidth:44, minHeight:44, alignItems:'center', justifyContent:'center' },
   passwordEye:{ width:20, height:13, borderRadius:12, borderWidth:1.7, borderColor:palette.sage, alignItems:'center', justifyContent:'center' },
   passwordEyeActive:{ backgroundColor:palette.gold }, passwordPupil:{ width:5, height:5, borderRadius:3, backgroundColor:palette.sage },
-  safe:{ flex:1, backgroundColor:palette.cream }, header:{ paddingHorizontal:22, paddingVertical:14, borderBottomWidth:1, borderColor:palette.line, backgroundColor:palette.paper, flexDirection:'row', justifyContent:'space-between', alignItems:'center' },
+  safe:{ flex:1, backgroundColor:palette.cream }, header:{ paddingHorizontal:16, paddingVertical:8, borderBottomWidth:1, borderColor:palette.line, backgroundColor:palette.paper, flexDirection:'row', alignItems:'center', gap:10 },
+  menuButton:{ width:44, height:44, alignItems:'center', justifyContent:'center' }, headerBrand:{ flex:1 },
   headerLink:{ minHeight:44, justifyContent:'center', paddingHorizontal:6 },
-  wordmark:{ fontFamily:'serif', fontSize:26, color:palette.ink }, brandSub:{ fontSize:12, fontWeight:'700', letterSpacing:4, color:palette.sage },
+  wordmark:{ fontFamily:'serif', fontSize:22, color:palette.ink }, brandSub:{ fontSize:10, fontWeight:'700', letterSpacing:3, color:palette.sage },
   content:{ width:'100%', maxWidth:740, alignSelf:'center', paddingHorizontal:21, paddingTop:22, paddingBottom:38, gap:13 },
   kicker:{ color:palette.sage, fontSize:13, letterSpacing:1.4, fontWeight:'700', textTransform:'uppercase' },
-  title:{ fontFamily:'serif', fontSize:39, lineHeight:44, color:palette.ink }, heading:{ fontFamily:'serif', fontSize:25, lineHeight:31, color:palette.ink },
+  title:{ fontFamily:'serif', fontSize:30, lineHeight:35, color:palette.ink }, heading:{ fontFamily:'serif', fontSize:23, lineHeight:28, color:palette.ink },
   copy:{ color:palette.ink, lineHeight:24, fontSize:16 }, label:{ color:palette.ink, fontWeight:'600', fontSize:15 },
   cream:{ color:palette.gold }, light:{ color:palette.cream }, tip:{ backgroundColor:palette.ink, borderColor:palette.ink },
   panel:{ backgroundColor:palette.paper, padding:17, gap:9, borderRadius:15, borderWidth:1, borderColor:palette.line },
+  statGrid:{ flexDirection:'row', flexWrap:'wrap', gap:10 },
+  statCard:{ width:'48%', flexGrow:1, minHeight:96, backgroundColor:palette.paper, borderWidth:1, borderColor:palette.line, borderRadius:12, padding:13, justifyContent:'center' },
+  statNumber:{ color:palette.sage, fontSize:25, fontWeight:'800' }, statLabel:{ color:palette.ink, fontSize:13, fontWeight:'600' },
   video:{ borderRadius:15, aspectRatio:16/9, width:'100%', backgroundColor:palette.ink, marginVertical:7 },
   button:{ alignSelf:'flex-start', minHeight:46, justifyContent:'center', paddingVertical:10, paddingHorizontal:16, borderRadius:24, backgroundColor:palette.sage },
   secondary:{ backgroundColor:palette.paper, borderWidth:1, borderColor:palette.sage }, buttonText:{ fontWeight:'700', fontSize:15, color:'#fff' },
@@ -478,7 +637,13 @@ const s = StyleSheet.create({
   boxOn:{ backgroundColor:palette.sage }, filters:{ flexDirection:'row', flexWrap:'wrap', columnGap:13 },
   notice:{ padding:11, backgroundColor:'#e2e9db', color:'#183c31', borderRadius:8, fontSize:16 },
   error:{ padding:11, backgroundColor:'#f6dfda', color:palette.danger, borderRadius:8, fontSize:16 },
-  tabs:{ paddingVertical:5, backgroundColor:palette.paper, borderTopWidth:1, borderColor:palette.line, flexDirection:'row', justifyContent:'space-around' },
-  tab:{ flex:1, justifyContent:'center', alignItems:'center', paddingHorizontal:3, paddingVertical:4, minHeight:48 },
-  tabActive:{ backgroundColor:'#e2e9db', borderRadius:8 }, tabText:{ fontSize:13, color:palette.ink, textAlign:'center' }, tabTextActive:{ fontWeight:'700' },
+  bottomActions:{ flexDirection:'row', alignItems:'center', backgroundColor:palette.ink, paddingTop:8, borderTopWidth:1, borderTopColor:'#354a4d' },
+  bottomAction:{ flex:1, alignItems:'center', justifyContent:'center', minHeight:52, gap:3, paddingHorizontal:2 },
+  bottomLabel:{ color:'#d9e1dc', fontSize:10, fontWeight:'700' }, bottomLabelActive:{ color:palette.gold },
+  drawer:{ backgroundColor:palette.ink }, drawerContent:{ paddingBottom:30 },
+  drawerBrand:{ margin:14, marginBottom:20, padding:18, borderRadius:14, borderWidth:1, borderColor:'#496056', backgroundColor:'#1c4146' },
+  drawerTitle:{ color:palette.paper, fontFamily:'serif', fontSize:19 }, drawerSub:{ color:palette.gold, fontSize:10, fontWeight:'800', letterSpacing:3 },
+  drawerGroup:{ marginBottom:16 }, drawerGroupTitle:{ color:palette.gold, fontSize:11, fontWeight:'800', letterSpacing:1.5, textTransform:'uppercase', marginHorizontal:20, marginBottom:7 },
+  drawerLink:{ flexDirection:'row', alignItems:'center', gap:12, minHeight:48, paddingHorizontal:15, marginHorizontal:9, borderRadius:11 },
+  drawerLinkActive:{ backgroundColor:'#2f554d' }, drawerLinkText:{ color:palette.paper, fontSize:15, fontWeight:'600' }, drawerSignOut:{ color:'#f2a8a0', fontSize:15, fontWeight:'600' },
 });

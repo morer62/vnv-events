@@ -7,6 +7,7 @@ function panelIcon(string $name): string
 {
     $paths = match ($name) {
         'menu' => '<path d="M3 6h18M3 12h18M3 18h18"/>',
+        'close' => '<path d="M5 5l14 14M19 5L5 19"/>',
         'home' => '<path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/>',
         'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
         'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-3-12a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/>',
@@ -38,11 +39,13 @@ function panelNavigation(array $u, array $home): array
         ], 'Account'=>[['Settings', '?view=profile', 'user', 'profile']]];
     }
     return ['My club'=>[
-        ['Home', '?view=home', 'home', 'home'], ['Experiences', '?view=experiences', 'calendar', 'experiences'],
-        ['My Experiences', '?view=mine', 'ticket', 'mine'],
+        ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
+        ['My Events', '?view=mine', 'ticket', 'mine'],
         ...($home['member_profile'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
+    ], 'Account'=>[
+        ['Profile & Settings', '?view=profile', 'user', 'profile'],
         ...($u['status'] === 'active' && $u['role'] === 'member' ? [['Notifications', '?view=notices', 'bell', 'notices']] : []),
-    ], 'Account'=>[['Profile & Settings', '?view=profile', 'user', 'profile']]];
+    ]];
 }
 
 function openPanel(array $u, array $home, string $view, string $section): void
@@ -57,7 +60,8 @@ function openPanel(array $u, array $home, string $view, string $section): void
 <div class="wrapper wf-panel" data-panel-shell>
 <aside class="sidebar vnv-events-sidebar" id="wf-sidebar" aria-label="Club navigation">
   <div class="sidebar-content">
-    <a class="sidebar-brand" href="?view=home"><span>THE WATERFRONT</span><small>Mom Club</small></a>
+    <div class="wf-sidebar-heading"><a class="sidebar-brand" href="?view=home"><span>THE WATERFRONT</span><small>Mom Club</small></a>
+      <button type="button" class="wf-sidebar-close wf-icon-button" data-panel-close aria-label="Close navigation"><?= panelIcon('close') ?></button></div>
     <nav aria-label="Dashboard" class="sidebar-nav">
       <?php foreach ($groups as $title => $links): ?>
       <p class="sidebar-header"><?= h($title) ?></p>

@@ -213,7 +213,7 @@ try {
     assert.match(memberPanel,/navbar navbar-light navbar-bg/);
     assert.match(memberPanel,/footer wf-panel-footer/);
     assert.doesNotMatch(memberPanel,/section=users/);
-    for (const [view, heading] of [['experiences','Experiences'],['mine','My Experiences'],['profile','Profile'],['notices','Notifications']]) {
+    for (const [view, heading] of [['experiences','Discover'],['mine','My Events'],['profile','Profile'],['notices','Notifications']]) {
         const page = await fetch(base + '/index.php?view=' + view,{headers:{Cookie:loggedCookie}});
         assert.equal(page.status,200);
         assert.match(await page.text(),new RegExp('<h1[^>]*>' + heading + '</h1>','i'));

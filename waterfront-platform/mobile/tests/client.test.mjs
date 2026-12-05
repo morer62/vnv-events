@@ -4,7 +4,7 @@ import { activityFilter, apiUrl, easternInput, eventRsvp, experienceDate, reques
 test('native navigation is scoped to Level 1, Level 4 and Level 5', () => {
   assert.deepEqual(tabsForRole('admin'), ['Home','Experiences','Members','Check-in','Profile']);
   assert.deepEqual(tabsForRole('staff'), ['Home','Experiences','Check-in','Profile']);
-  assert.deepEqual(tabsForRole('member',true), ['Home','Experiences','My Experiences','Memories','Profile']);
+  assert.deepEqual(tabsForRole('member',true), ['Home','Discover','My Events','Memories','Profile']);
   assert.ok(!tabsForRole('staff').includes('Members'));
 });
 test('experience card matches RSVP status and does not offer duplicate booking', () => {
