@@ -14,9 +14,11 @@ import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
 const palette = { ink: '#142f3a', sage: '#2c584d', cream: '#f7f4ec', paper: '#fffdf8', gold: '#d6c4a2', line: '#c9cfbf', danger: '#721f18' };
-const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[], connections:null, member_region:null };
-const emptyOperations = { overview: null, experiences: [], archived_experiences: [], staff: [], assignments: [], capacities:null };
+const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[], connections:null, member_region:null, partner_categories:[] };
+const emptyOperations = { overview: null, experiences: [], archived_experiences: [], staff: [], assignments: [], capacities:null, partners:[] };
 const counties = ['Broward','Miami-Dade','Palm Beach'];
+const partnerTypes = {'beauty-wellness':'Beauty & Wellness','fitness-lifestyle':'Fitness & Lifestyle','dining-social':'Dining & Social','shopping-lifestyle':'Shopping & Lifestyle'};
+const emptyPartner = {category:'beauty-wellness',name:'',summary:'',area:'',benefit:'',website:'',logo_url:'',status:'draft',sort_order:'0'};
 const emptyDraft = { title:'', description:'', category:'mom-kids', location:'', capacity:'', starts:'', ends:'', deadline:'' };
 const sessionOptions = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const Stack = createNativeStackNavigator();
@@ -26,7 +28,7 @@ const navigationRef = createNavigationContainerRef();
 const navigationIcons = {
   Home: 'home-outline', Discover: 'compass-outline', 'My Events': 'calendar-outline',
   Experiences: 'calendar-outline', Members: 'people-outline', 'Check-in': 'checkmark-circle-outline',
-  Memories: 'images-outline', Profile: 'person-outline', Notifications: 'notifications-outline',
+  Memories: 'images-outline', Partners: 'sparkles-outline', Profile: 'person-outline', Notifications: 'notifications-outline',
 };
 const noticeLabels = {
   access_approved: 'Access approved', rsvp_confirmed: 'RSVP confirmed', joined_waitlist: 'Waiting list',
@@ -60,7 +62,7 @@ function ClubDrawer({ navigation, tabs, activeTab, onSelect, onSignOut, admin, s
 function ClubBottomActions({ state, navigation }) {
   const insets = useSafeAreaInsets();
   return <View style={[s.bottomActions, { paddingBottom: Math.max(insets.bottom, 9) }]}>
-    {state.routes.filter(route => route.name !== 'Notifications').map(route => {
+    {state.routes.filter(route => !['Notifications','Partners'].includes(route.name)).map(route => {
       const selected = state.routes[state.index]?.key === route.key;
       return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={route.name}
         accessibilityState={{ selected }} style={s.bottomAction} onPress={() => navigation.navigate(route.name)}>
@@ -181,6 +183,9 @@ function ClubApp() {
   const [county, setCounty] = useState('');
   const [referralCode, setReferralCode] = useState('');
   const [capacityDraft, setCapacityDraft] = useState({});
+  const [categoryDraft, setCategoryDraft] = useState({});
+  const [partnerDraft, setPartnerDraft] = useState(emptyPartner);
+  const [editingPartner, setEditingPartner] = useState('');
   const [terms, setTerms] = useState(false);
   const [deleteMode, setDeleteMode] = useState(false);
   const [selected, setSelected] = useState(Object.keys(categories));
@@ -228,6 +233,7 @@ function ClubApp() {
         if (id !== requests.current) return;
         setOperations(nextOperations);
         if (nextOperations.capacities) setCapacityDraft(nextOperations.capacities.limits);
+        setCategoryDraft(Object.fromEntries((nextOperations.partners || []).map(item => [item.slug,{description:item.description,image_url:item.image_url,sort_order:String(item.sort_order)}])));
         if (next.user.role === 'admin') {
           const directory = await request('members', { token: authToken, signal: ctl.signal });
           if (id !== requests.current) return;
@@ -281,6 +287,7 @@ function ClubApp() {
       } else if (token) {
         await reload(token);
         if (['new-experience','update-experience'].includes(action)) { setDraft(emptyDraft); setEditingEvent(''); }
+        if (action === 'partner-save') { setPartnerDraft(emptyPartner); setEditingPartner(''); }
         if (action === 'check-in' && selectedEvent) {
           const nextRoster = await request('roster', { token, params: { experience: selectedEvent } });
           setRoster(nextRoster.attendees);
@@ -318,6 +325,7 @@ function ClubApp() {
     } catch (e) { setError(e.message); }
   }
   const remaining = activityFilter(data.activities, selected);
+  const featuredPartner = data.partner_categories?.flatMap(item => item.partners || [])[0];
   useEffect(() => {
     if (data.member_profile) setMemberProfile(data.member_profile);
     if (!data.member_profile && activeTab === 'Memories') setTab('Home');
@@ -443,6 +451,39 @@ function ClubApp() {
           </View>}
         </View>)}
       </> : null}
+      {admin && tab === 'Partners' ? <>
+        <Text style={s.kicker}>Level 1</Text><Text style={s.title}>Preferred Partners</Text>
+        <Text style={s.copy}>Only confirmed businesses and benefits should be published. No placeholder listings are visible to members.</Text>
+        {operations.partners.map(category => <View key={category.slug} style={s.panel}>
+          <Text style={s.heading}>{category.title}</Text>
+          <Input label="Category description" maxLength={400} multiline value={categoryDraft[category.slug]?.description ?? category.description}
+            change={description => setCategoryDraft(current => ({...current,[category.slug]:{...current[category.slug],description}}))} />
+          <Input label="Approved category image URL" maxLength={500} value={categoryDraft[category.slug]?.image_url ?? category.image_url}
+            change={image_url => setCategoryDraft(current => ({...current,[category.slug]:{...current[category.slug],image_url}}))} />
+          <Input label="Display order" value={String(categoryDraft[category.slug]?.sort_order ?? category.sort_order)}
+            change={sort_order => setCategoryDraft(current => ({...current,[category.slug]:{...current[category.slug],sort_order}}))} />
+          <Button disabled={busy} onPress={() => submit('partner-category-save',{category:category.slug,...categoryDraft[category.slug]})}>Save category</Button>
+        </View>)}
+        <View style={s.panel}>
+          <Text style={s.heading}>{editingPartner ? 'Edit partner' : 'Create partner draft'}</Text>
+          <Input label="Name" maxLength={140} value={partnerDraft.name} change={name => setPartnerDraft(current => ({...current,name}))} />
+          <Input label="Short description" multiline maxLength={500} value={partnerDraft.summary} change={summary => setPartnerDraft(current => ({...current,summary}))} />
+          <Text style={s.label}>Category</Text>
+          {Object.entries(partnerTypes).map(([slug,title]) => <Check key={slug} checked={partnerDraft.category===slug}
+            onPress={() => setPartnerDraft(current => ({...current,category:slug}))}>{title}</Check>)}
+          {Object.entries({area:'Area',benefit:'Confirmed member benefit',website:'HTTPS website',logo_url:'Approved logo image URL',sort_order:'Display order'}).map(([key,label]) =>
+            <Input key={key} label={label} value={String(partnerDraft[key] ?? '')} change={value => setPartnerDraft(current => ({...current,[key]:value}))} autoComplete="off" />)}
+          <Text style={s.label}>Publication</Text>
+          <Check checked={partnerDraft.status==='published'} onPress={() => setPartnerDraft(current => ({...current,status:current.status==='published'?'draft':'published'}))}>Published for approved members</Check>
+          <Button disabled={busy} onPress={() => submit('partner-save',{...partnerDraft,...(editingPartner?{partner:editingPartner}:{})})}>{editingPartner?'Save partner':'Create partner draft'}</Button>
+          {editingPartner && <Button secondary onPress={() => {setEditingPartner('');setPartnerDraft(emptyPartner);}}>Cancel edit</Button>}
+        </View>
+        {operations.partners.flatMap(category => category.partners.map(partner => ({...partner,categoryTitle:category.title}))).map(partner =>
+          <View key={partner.id} style={s.panel}>
+            <Text style={s.heading}>{partner.name}</Text><Text style={s.copy}>{partner.categoryTitle} · {partner.status}</Text>
+            <Button secondary onPress={() => {setEditingPartner(partner.id);setPartnerDraft({...partner,category:partner.category_slug,sort_order:String(partner.sort_order)});scroll.current?.scrollTo({y:0,animated:true});}}>Edit partner</Button>
+          </View>)}
+      </> : null}
       {admin && tab === 'Members' ? <>
         <Text style={s.kicker}>Level 1</Text><Text style={s.title}>Members</Text>
         <Text style={s.copy}>Verified Waterfront accounts only. Approval is separate from an RSVP.</Text>
@@ -504,6 +545,11 @@ function ClubApp() {
             {activeMember && <Check checked={data.marks.includes(item.id)} onPress={() => toggleMark(item.id)} disabled={busy}>Save for later</Check>}
           </View>)}
         </>}
+        {featuredPartner && <View style={s.panel}>
+          <Text style={s.kicker}>Preferred Partner</Text><Text style={s.heading}>{featuredPartner.name}</Text>
+          <Text style={s.copy}>{featuredPartner.summary}</Text>
+          <Button secondary onPress={() => setTab('Discover')}>Explore partner guide</Button>
+        </View>}
       </> : null}
       {authenticated && data.user.role === 'member' && tab === 'Discover' ? <>
         <Text style={s.kicker}>Waterfront calendar</Text><Text style={s.title}>Discover</Text>
@@ -516,6 +562,22 @@ function ClubApp() {
             onPress={() => submit('reserve', { experience: item.id })}>{rsvp.label}</Button>
             : <Text accessibilityRole="text" style={s.label}>{rsvp.label}</Text> : null}
         </View>; })}
+        {activeMember && <>
+          <Text style={s.title}>Preferred Partners</Text>
+          <Text style={s.copy}>A curated guide. Benefits appear only when confirmed by the club.</Text>
+          {data.partner_categories.map(category => <View key={category.slug} style={s.panel}>
+            {!!category.image_url && <Image source={{uri:category.image_url}} style={s.partnerImage} resizeMode="cover" accessibilityLabel={`${category.title} category photograph`} />}
+            <Text style={s.heading}>{category.title}</Text><Text style={s.copy}>{category.description}</Text>
+            {!category.partners.length && <Text style={s.copy}>No partners listed yet.</Text>}
+            {category.partners.map(partner => <View key={partner.id} style={s.panel}>
+              {!!partner.logo_url && <Image source={{uri:partner.logo_url}} style={s.partnerLogo} resizeMode="contain" accessibilityLabel={`${partner.name} logo`} />}
+              <Text style={s.heading}>{partner.name}</Text><Text style={s.copy}>{partner.summary}</Text>
+              {!!partner.area && <Text style={s.copy}>{partner.area}</Text>}
+              {!!partner.benefit && <Text style={s.copy}>Member benefit: {partner.benefit}</Text>}
+              {!!partner.website && <Button secondary onPress={() => Linking.openURL(partner.website).catch(() => setError('Unable to open partner website.'))}>Visit partner website</Button>}
+            </View>)}
+          </View>)}
+        </>}
       </> : null}
       {authenticated && data.user.role === 'member' && tab === 'My Events' ? <>
         <Text style={s.kicker}>Your reservations</Text><Text style={s.title}>My Events</Text>
@@ -680,6 +742,8 @@ const s = StyleSheet.create({
   copy:{ color:palette.ink, lineHeight:24, fontSize:16 }, label:{ color:palette.ink, fontWeight:'600', fontSize:15 },
   cream:{ color:palette.gold }, light:{ color:palette.cream }, tip:{ backgroundColor:palette.ink, borderColor:palette.ink },
   panel:{ backgroundColor:palette.paper, padding:17, gap:9, borderRadius:15, borderWidth:1, borderColor:palette.line },
+  partnerImage:{ width:'100%', aspectRatio:16/9, borderRadius:10, backgroundColor:'#ebe9e1' },
+  partnerLogo:{ width:160, height:96 },
   statGrid:{ flexDirection:'row', flexWrap:'wrap', gap:10 },
   statCard:{ width:'48%', flexGrow:1, minHeight:96, backgroundColor:palette.paper, borderWidth:1, borderColor:palette.line, borderRadius:12, padding:13, justifyContent:'center' },
   statNumber:{ color:palette.sage, fontSize:25, fontWeight:'800' }, statLabel:{ color:palette.ink, fontSize:13, fontWeight:'600' },

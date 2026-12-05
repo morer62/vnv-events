@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { activityFilter, apiUrl, easternInput, eventRsvp, experienceDate, request, tabsForRole } from '../src/client.mjs';
 test('native navigation is scoped to Level 1, Level 4 and Level 5', () => {
-  assert.deepEqual(tabsForRole('admin'), ['Home','Experiences','Members','Check-in','Profile']);
+  assert.deepEqual(tabsForRole('admin'), ['Home','Experiences','Partners','Members','Check-in','Profile']);
   assert.deepEqual(tabsForRole('staff'), ['Home','Experiences','Check-in','Profile']);
   assert.deepEqual(tabsForRole('member',true), ['Home','Discover','My Events','Memories','Profile']);
   assert.ok(!tabsForRole('staff').includes('Members'));

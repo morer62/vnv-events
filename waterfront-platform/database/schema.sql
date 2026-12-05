@@ -25,6 +25,27 @@ CREATE TABLE IF NOT EXISTS club_capacities (
     scope VARCHAR(24) PRIMARY KEY,
     max_members INT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS club_partner_categories (
+    slug VARCHAR(32) PRIMARY KEY,
+    description VARCHAR(400) NOT NULL,
+    image_url VARCHAR(500) NOT NULL DEFAULT '',
+    sort_order INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS club_partners (
+    id CHAR(32) PRIMARY KEY,
+    category_slug VARCHAR(32) NOT NULL,
+    name VARCHAR(140) NOT NULL,
+    summary VARCHAR(500) NOT NULL,
+    area VARCHAR(120) NOT NULL DEFAULT '',
+    benefit VARCHAR(250) NOT NULL DEFAULT '',
+    website VARCHAR(500) NOT NULL DEFAULT '',
+    logo_url VARCHAR(500) NOT NULL DEFAULT '',
+    status VARCHAR(12) NOT NULL DEFAULT 'draft',
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (category_slug) REFERENCES club_partner_categories(slug)
+);
 CREATE TABLE IF NOT EXISTS club_tokens (
     digest CHAR(64) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,

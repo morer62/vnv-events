@@ -9,7 +9,7 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
-header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://waterfront.vnvevents.com; media-src 'self' https://waterfront.vnvevents.com");
+header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com");
 
 function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function field(string $label, string $name, string $type = 'text', string $auto = '', string $value = ''): void
@@ -42,6 +42,21 @@ function eastern(int|string $time): string
 function easternInput(int|string $time): string
 {
     return (new DateTimeImmutable('@' . $time))->setTimezone(new DateTimeZone('America/New_York'))->format('Y-m-d\TH:i');
+}
+
+function partnerForm(?array $partner=null): void
+{
+    startForm('partner-save',$partner ? ['partner'=>$partner['id']] : []);
+    echo '<label>Name <input name="name" required maxlength="140" value="'.h($partner['name'] ?? '').'"></label>';
+    echo '<label>Short description <textarea name="summary" required maxlength="500">'.h($partner['summary'] ?? '').'</textarea></label>';
+    echo '<label>Category <select name="category">';
+    foreach (Partners::CATEGORIES as $slug=>[$title]) echo '<option value="'.h($slug).'"'.(($partner['category_slug'] ?? '')===$slug?' selected':'').'>'.h($title).'</option>';
+    echo '</select></label>';
+    foreach (['area'=>'Area','benefit'=>'Confirmed member benefit','website'=>'HTTPS website','logo_url'=>'Approved logo image URL'] as $key=>$label)
+        echo '<label>'.h($label).' <input name="'.h($key).'" maxlength="'.($key==='benefit'?'250':($key==='area'?'120':'500')).'" value="'.h($partner[$key] ?? '').'"></label>';
+    echo '<label>Status <select name="status"><option value="draft"'.(($partner['status'] ?? 'draft')==='draft'?' selected':'').'>Draft</option><option value="published"'.(($partner['status'] ?? '')==='published'?' selected':'').'>Published</option></select></label>';
+    echo '<label>Display order <input type="number" name="sort_order" min="0" max="1000" required value="'.h($partner['sort_order'] ?? '0').'"></label>';
+    button($partner ? 'Save partner' : 'Create partner draft');
 }
 
 try {
@@ -84,6 +99,7 @@ try {
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users',
+                'partner-category-save','partner-save' => '?view=operations&section=partners',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset','activate-admin' => '?view=login',
                 'login' => '?view=dashboard',
@@ -107,7 +123,7 @@ try {
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
     $admin = $staff && $u['role'] === 'admin';
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
-    if (!in_array($section, $admin ? ['events','roster','users','moderation'] : ['events','roster'], true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
+    if (!in_array($section, $admin ? ['events','roster','users','moderation','partners'] : ['events','roster'], true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
     $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
     $archivedEvents = $admin && $view === 'operations' && $section === 'events' ? $club->archivedEvents($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
@@ -177,6 +193,11 @@ try {
 <a href="?view=mine">Open My Events</a>
 <?php if ($home['galleries']): ?> · <a href="?view=memories">Recent memories</a><?php endif; ?></section>
 <?php endif; ?>
+<?php if ($home['partner_categories']): ?><section class="wf-block"><h2>Preferred Partners</h2>
+<p>A curated guide for members. Partner listings appear only after club review.</p>
+<div class="activity-grid"><?php foreach ($home['partner_categories'] as $category): ?><article><h3><?= h($category['title']) ?></h3>
+<p><?= h($category['description']) ?></p><p><?= count($category['partners']) ?> partner<?= count($category['partners'])===1?'':'s' ?> listed</p></article><?php endforeach; ?></div>
+<a href="?view=partners">Explore Preferred Partners</a></section><?php endif; ?>
 <?php if ($home['tip']): $tip = $home['tip']; ?>
 <section class="tip"><p class="kicker">For the modern mom · Daily tip</p>
 <h2><?= h($tip['title']) ?></h2><p><?= h($tip['body']) ?></p>
@@ -276,6 +297,21 @@ startForm('logout'); button('Sign out'); ?>
 <label class="choice"><input required name="confirm" value="1" type="checkbox"> I understand this cannot be undone.</label>
 <?php button('Permanently delete my account'); endif; ?>
 </section>
+<?php elseif ($view === 'partners' && $u['role'] === 'member'): ?>
+<section><p class="kicker">The Waterfront Mom Club</p><h1>Preferred Partners</h1>
+<?php if ($u['status'] !== 'active'): ?><p>Club access is pending. The partner guide is available after approval.</p>
+<?php else: ?><p>A curated South Florida guide. Benefits appear only when confirmed and published by the club.</p>
+<?php foreach ($home['partner_categories'] as $category): ?><section class="wf-block"><h2><?= h($category['title']) ?></h2>
+<?php if ($category['image_url']): ?><img class="wf-partner-image" src="<?= h($category['image_url']) ?>" width="800" height="450" loading="lazy" alt="<?= h($category['title']) ?> category photograph"><?php endif; ?>
+<p><?= h($category['description']) ?></p>
+<?php if (!$category['partners']): ?><p>No partners listed yet.</p><?php endif; ?>
+<div class="activity-grid"><?php foreach ($category['partners'] as $partner): ?><article>
+<?php if ($partner['logo_url']): ?><img class="wf-partner-logo" src="<?= h($partner['logo_url']) ?>" width="160" height="96" loading="lazy" alt="<?= h($partner['name']) ?> logo"><?php endif; ?>
+<h3><?= h($partner['name']) ?></h3><p><?= h($partner['summary']) ?></p>
+<?php if ($partner['area']): ?><p><?= h($partner['area']) ?></p><?php endif; ?>
+<?php if ($partner['benefit']): ?><p><strong>Member benefit:</strong> <?= h($partner['benefit']) ?></p><?php endif; ?>
+<?php if ($partner['website']): ?><a href="<?= h($partner['website']) ?>" rel="noopener noreferrer">Visit partner website</a><?php endif; ?>
+</article><?php endforeach; ?></div></section><?php endforeach; endif; ?></section>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Events' : 'Discover' ?></h1>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
@@ -349,7 +385,19 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<?php if ($section === 'partners' && $admin): ?>
+<p>Only approved profiles are visible to members. Use confirmed photographs and benefit language; do not publish placeholder partners.</p>
+<?php foreach ($club->partners()->adminDirectory($u) as $category): ?><section class="wf-block"><h2><?= h($category['title']) ?></h2>
+<?php startForm('partner-category-save',['category'=>$category['slug']]); ?>
+<label>Category description <textarea name="description" maxlength="400" required><?= h($category['description']) ?></textarea></label>
+<label>Approved category image URL <input name="image_url" maxlength="500" value="<?= h($category['image_url']) ?>"></label>
+<label>Display order <input type="number" name="sort_order" min="0" max="1000" required value="<?= h($category['sort_order']) ?>"></label>
+<?php button('Save category'); ?></section><?php endforeach; ?>
+<details><summary>Create partner draft</summary><?php partnerForm(); ?></details>
+<?php foreach ($club->partners()->adminDirectory($u) as $category): foreach ($category['partners'] as $partner): ?>
+<details><summary><?= h($partner['name']) ?> · <?= h($category['title']) ?> · <?= h($partner['status']) ?></summary><?php partnerForm($partner); ?></details>
+<?php endforeach; endforeach; endif; ?>
 <?php if ($section === 'moderation' && $admin && Community::enabled()): ?>
 <h2>Photo review</h2>
 <?php $queue=$club->community()->pending($u); if (!$queue): ?><p>No photos awaiting moderation.</p><?php endif; ?>

@@ -321,6 +321,32 @@ $deny(fn()=>$club->setMember($admin,$fullMember['id'],'active'),409,'overall clu
 $club->setCapacity($admin,'total',600);
 $club->setCapacity($admin,'Miami-Dade',200);
 $deny(fn()=>$club->setCapacity($admin,'Broward',1),409,'capacity cannot be lowered below existing active members');
+$partners=$club->partners();
+$assert(count($partners->publicDirectory($iris))===4 && array_sum(array_map(fn($c)=>count($c['partners']),$partners->publicDirectory($iris)))===0,
+    'only four approved partner categories appear and no business is fabricated');
+$deny(fn()=>$partners->publicDirectory($fullMember),403,'pending member cannot browse private partners');
+$deny(fn()=>$partners->adminDirectory($staff),403,'staff cannot manage the partner guide');
+$deny(fn()=>$partners->saveCategory($staff,['category'=>'dining-social']),403,'only Level 1 can edit partner categories');
+$deny(fn()=>$partners->savePartner($staff,['category'=>'dining-social']),403,'only Level 1 can create partner profiles');
+$deny(fn()=>$partners->savePartner($admin,['category'=>'other','name'=>'Invalid','summary'=>'No listing','status'=>'published','sort_order'=>0]),422,
+    'partner categories cannot be invented');
+$deny(fn()=>$partners->savePartner($admin,['category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable QA only','website'=>'javascript:alert(1)','status'=>'published','sort_order'=>0]),422,
+    'unsafe partner website is refused');
+$draftPartner=$partners->savePartner($admin,['category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','status'=>'draft','sort_order'=>1]);
+$assert(array_sum(array_map(fn($c)=>count($c['partners']),$partners->publicDirectory($iris)))===0,'draft partner is private to Level 1');
+$partners->savePartner($admin,['partner'=>$draftPartner,'category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile',
+    'area'=>'Broward','benefit'=>'Local QA benefit','website'=>'https://example.test/qa','status'=>'published','sort_order'=>1]);
+$publicPartners=$partners->publicDirectory($iris);
+$dining=array_values(array_filter($publicPartners,fn($c)=>$c['slug']==='dining-social'))[0];
+$assert(count($dining['partners'])===1 && $dining['partners'][0]['name']==='QA Local Partner' && !isset($dining['partners'][0]['email']),
+    'published partner appears in correct member category without private contact data');
+$partners->saveCategory($admin,['category'=>'dining-social','description'=>'Curated local restaurants.','sort_order'=>0,'image_url'=>'']);
+$assert($partners->publicDirectory($iris)[0]['slug']==='dining-social' && $partners->publicDirectory($iris)[0]['description']==='Curated local restaurants.',
+    'Level 1 can reorder and edit approved category copy');
+$deny(fn()=>$partners->saveCategory($admin,['category'=>'dining-social','description'=>'Valid','sort_order'=>0,'image_url'=>'https://example.test/fake.jpg']),422,
+    'unapproved remote category image is rejected');
+$partners->savePartner($admin,['partner'=>$draftPartner,'category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','status'=>'draft','sort_order'=>1]);
+$assert($partners->publicDirectory($iris)[0]['partners']===[],'unpublishing removes partner from member directory');
 
 $_ENV['WATERFRONT_ENV']='production';
 $_ENV['WATERFRONT_COMMUNITY_ENABLED']='0';

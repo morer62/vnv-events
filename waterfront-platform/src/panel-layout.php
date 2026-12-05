@@ -27,6 +27,7 @@ function panelNavigation(array $u, array $home): array
             ['Overview', '?view=home', 'home', 'home'],
             ['Users', '?view=operations&section=users', 'users', 'users'],
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
+            ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
             ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
             ...($home['community_enabled'] ? [['Memories & Moderation', '?view=operations&section=moderation', 'image', 'moderation']] : []),
         ], 'Account'=>[['Settings', '?view=profile', 'user', 'profile']]];
@@ -41,6 +42,7 @@ function panelNavigation(array $u, array $home): array
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
         ['My Events', '?view=mine', 'ticket', 'mine'],
+        ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
         ...($home['member_profile'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
     ], 'Account'=>[
         ['Profile & Settings', '?view=profile', 'user', 'profile'],

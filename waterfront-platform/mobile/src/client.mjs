@@ -2,7 +2,7 @@ export const categories = { 'mom-kids': 'Mom & Kids', family: 'With Family', sol
 export const baseUrl = (process.env.EXPO_PUBLIC_WATERFRONT_URL || 'https://waterfront.vnvevents.com/club').replace(/\/+$/, '');
 export const activityFilter = (items, selected) => items.filter(item => selected.includes(item.category));
 export function tabsForRole(role, hasMemories = false) {
-  if (role === 'admin') return ['Home','Experiences','Members','Check-in','Profile'];
+  if (role === 'admin') return ['Home','Experiences','Partners','Members','Check-in','Profile'];
   if (role === 'staff') return ['Home','Experiences','Check-in','Profile'];
   return ['Home','Discover','My Events', ...(hasMemories ? ['Memories'] : []), 'Profile'];
 }

@@ -113,6 +113,16 @@ try {
         assert.equal((await api('member-status',{member:id,status:'active'},admin.token)).status,200);
     }
     assert.equal((await (await api('home',undefined,token)).json()).member_region.county,'Broward');
+    const partnerFixture = {category:'dining-social',name:'QA Local Partner',summary:'Disposable local-only partner',
+      area:'Broward',benefit:'QA benefit',website:'https://example.test/qa',logo_url:'',sort_order:1,status:'draft'};
+    assert.equal((await api('partner-save',partnerFixture,staff.token)).status,403);
+    const savedPartner = await api('partner-save',partnerFixture,admin.token);
+    assert.equal(savedPartner.status,200);
+    const partnerId = (await savedPartner.json()).partner;
+    assert.match(partnerId,/^[a-f0-9]{32}$/);
+    assert.equal((await (await api('home',undefined,token)).json()).partner_categories.find(c=>c.slug==='dining-social').partners.length,0);
+    assert.equal((await api('partner-save',{...partnerFixture,partner:partnerId,status:'published'},admin.token)).status,200);
+    assert.equal((await (await api('home',undefined,token)).json()).partner_categories.find(c=>c.slug==='dining-social').partners[0].name,'QA Local Partner');
     // This is a disposable local fixture, not the real San Patric Palace event.
     const draft = {title:'San Patric Palace — local QA',category:'family',location:'Local QA',description:'Isolated QA event',capacity:1,starts:inEastern(72),ends:inEastern(75),deadline:inEastern(48)};
     assert.equal((await api('new-experience',draft,staff.token)).status,403);
@@ -240,6 +250,9 @@ try {
     assert.match(memberProfile,/Private connections/);
     assert.match(memberProfile,/Blocked members/);
     assert.match(memberProfile,/Your referral code/);
+    const guide = await (await fetch(base + '/index.php?view=partners',{headers:{Cookie:loggedCookie}})).text();
+    assert.match(guide,/Preferred Partners/);
+    assert.match(guide,/QA Local Partner/);
     assert.doesNotMatch(memberPanel,/section=users/);
     for (const [view, heading] of [['experiences','Discover'],['mine','My Events'],['profile','Profile'],['notices','Notifications']]) {
         const page = await fetch(base + '/index.php?view=' + view,{headers:{Cookie:loggedCookie}});
@@ -271,6 +284,7 @@ try {
     assert.match(await (await adminGet('view=home')).text(),/Registered members/);
     assert.match(await (await adminGet('view=operations&section=users&q=QA%20Member')).text(),/test-local@example.test/);
     assert.match(await (await adminGet('view=operations&section=users&q=QA%20Member')).text(),/Club capacity/);
+    assert.match(await (await adminGet('view=operations&section=partners')).text(),/Create partner draft/);
     const searched = await (await adminGet('view=operations&section=users&q=NoSuchMember')).text();
     assert.match(searched,/No verified members found/);
     assert.doesNotMatch(searched,/test-local@example.test/);

@@ -26,6 +26,7 @@ final class Club
 
     public static function issueId(): string { return bin2hex(random_bytes(16)); }
     public function community(): Community { return new Community($this->db, $this); }
+    public function partners(): Partners { return new Partners($this->db, $this); }
 
     private function query(string $sql, array $args = []): PDOStatement
     {

@@ -77,6 +77,7 @@ function clubHome(Club $club, ?array $u): array
         'blocked_members' => $community ? $community->blockedMembers($u) : [],
         'connections' => $community ? $community->connections($u) : null,
         'member_region' => $member ? $club->memberRegion($u) : null,
+        'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
     ];
 }
 
@@ -90,6 +91,7 @@ function clubOperations(Club $club, array $user): array
         'staff' => $user['role'] === 'admin' ? $club->staffDirectory($user) : [],
         'assignments' => $user['role'] === 'admin' ? $club->staffAssignments($user) : [],
         'capacities' => $user['role'] === 'admin' ? $club->capacities($user) : null,
+        'partners' => $user['role'] === 'admin' ? $club->partners()->adminDirectory($user) : [],
     ];
 }
 
@@ -127,6 +129,11 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'capacity-update':
             $club->setCapacity($u,inputText($data,'scope'),(int)inputText($data,'limit'));
             return ['message'=>'Club capacity saved.'];
+        case 'partner-category-save':
+            $club->partners()->saveCategory($u,$data);
+            return ['message'=>'Partner category saved.'];
+        case 'partner-save':
+            return ['partner'=>$club->partners()->savePartner($u,$data),'message'=>'Partner saved.'];
         case 'connection-visibility':
             $club->community()->setConnectionVisibility($u,isChecked($data,'enabled'));
             return ['message'=>'Connection preference saved.'];
