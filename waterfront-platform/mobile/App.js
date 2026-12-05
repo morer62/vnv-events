@@ -3,13 +3,15 @@ import { AccessibilityInfo, Alert, AppState, Image, Linking, Pressable, RefreshC
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { activityFilter, baseUrl, categories, eventRsvp, experienceDate, request } from './src/client.mjs';
+import { activityFilter, baseUrl, categories, easternInput, eventRsvp, experienceDate, request, tabsForRole } from './src/client.mjs';
 import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
 const BRAND = 'https://waterfront.vnvevents.com/media/';
 const palette = { ink: '#142f3a', sage: '#2c584d', cream: '#f7f4ec', paper: '#fffdf8', gold: '#d6c4a2', line: '#c9cfbf', danger: '#721f18' };
 const empty = { user: null, tip: null, activities: [], experiences: [], reservations: [], marks: [], notices: [], member_profile:null, galleries:[], blocked_members:[] };
+const emptyOperations = { overview: null, experiences: [], staff: [], assignments: [] };
+const emptyDraft = { title:'', description:'', category:'mom-kids', location:'', capacity:'', starts:'', ends:'', deadline:'' };
 const sessionOptions = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const noticeLabels = {
   access_approved: 'Access approved', rsvp_confirmed: 'RSVP confirmed', joined_waitlist: 'Waiting list',
@@ -52,6 +54,13 @@ function Movie({ onClose }) {
 function ClubApp() {
   const [token, setToken] = useState(null);
   const [data, setData] = useState(empty);
+  const [operations, setOperations] = useState(emptyOperations);
+  const [members, setMembers] = useState([]);
+  const [roster, setRoster] = useState([]);
+  const [selectedEvent, setSelectedEvent] = useState('');
+  const [inviteEvent, setInviteEvent] = useState('');
+  const [draft, setDraft] = useState(emptyDraft);
+  const [editingEvent, setEditingEvent] = useState('');
   const [tab, setTab] = useState('Home');
   const [page, setPage] = useState('intro');
   const [starting, setStarting] = useState(true);
@@ -76,6 +85,10 @@ function ClubApp() {
     requests.current += 1;
     setToken(null);
     setData(empty);
+    setOperations(emptyOperations);
+    setMembers([]);
+    setRoster([]);
+    setSelectedEvent('');
     setTab('Home');
     setPage('login');
     setPassword('');
@@ -90,8 +103,21 @@ function ClubApp() {
     try {
       const next = await request('home', { token: authToken, signal: ctl.signal });
       if (id !== requests.current) return;
+      if (authToken && !next.user) throw new Error('The server did not recognize the saved session. Please try again.');
+      if (authToken && ['admin','staff'].includes(next.user?.role) && next.user?.status === 'active') {
+        const nextOperations = await request('operations', { token: authToken, signal: ctl.signal });
+        if (id !== requests.current) return;
+        setOperations(nextOperations);
+        if (next.user.role === 'admin') {
+          const directory = await request('members', { token: authToken, signal: ctl.signal });
+          if (id !== requests.current) return;
+          setMembers(directory.members);
+        }
+      } else {
+        setOperations(emptyOperations);
+        setMembers([]);
+      }
       setData(next);
-      if (authToken && !next.user) await clearSession();
     } catch (e) {
       if (id !== requests.current) return;
       if (authToken && e.status === 401) await clearSession();
@@ -133,6 +159,11 @@ function ClubApp() {
         await clearSession();
       } else if (token) {
         await reload(token);
+        if (['new-experience','update-experience'].includes(action)) { setDraft(emptyDraft); setEditingEvent(''); }
+        if (action === 'check-in' && selectedEvent) {
+          const nextRoster = await request('roster', { token, params: { experience: selectedEvent } });
+          setRoster(nextRoster.attendees);
+        }
       }
       if (result.message) { setNotice(result.message); AccessibilityInfo.announceForAccessibility(result.message); }
     } catch (e) {
@@ -150,8 +181,20 @@ function ClubApp() {
   const updateName = () => submit('profile', { name: name || data.user.name });
   const active = data.user?.status === 'active';
   const activeMember = active && data.user.role === 'member';
+  const admin = active && data.user?.role === 'admin';
+  const staff = active && data.user?.role === 'staff';
   const hasMemories = !!data.member_profile;
-  const tabs = ['Home','Experiences','My Experiences', ...(hasMemories ? ['Memories'] : []), 'Profile'];
+  const tabs = tabsForRole(data.user?.role, hasMemories);
+  async function openRoster(eventId) {
+    setSelectedEvent(eventId);
+    setRoster([]);
+    setTab('Check-in');
+    setError('');
+    try {
+      const next = await request('roster', { token, params: { experience: eventId } });
+      setRoster(next.attendees);
+    } catch (e) { setError(e.message); }
+  }
   const remaining = activityFilter(data.activities, selected);
   useEffect(() => {
     if (data.member_profile) setMemberProfile(data.member_profile);
@@ -206,7 +249,100 @@ function ClubApp() {
         </> : <Button secondary onPress={() => navigate('login')}>Back to Sign In</Button>}
         <Button secondary onPress={() => navigate('intro')}>About the club</Button>
       </View> : null}
-      {authenticated && tab === 'Home' ? <>
+      {authenticated && (admin || staff) && tab === 'Home' ? <>
+        <Text style={s.kicker}>{admin ? 'Club administration' : 'Event staff'}</Text>
+        <Text style={s.title}>Welcome, {data.user.name}</Text>
+        {admin && Object.entries(operations.overview || {}).map(([label, value]) =>
+          <View key={label} style={s.panel}><Text style={s.label}>{label}</Text><Text style={s.heading}>{value}</Text></View>)}
+        <Text style={s.heading}>{admin ? 'Event workspace' : 'Your assignments'}</Text>
+        {!operations.experiences.length && <Text style={s.copy}>{admin ? 'No experiences yet. Create the first draft from Experiences.' : 'No experiences have been assigned to you yet.'}</Text>}
+        <Button onPress={() => setTab('Experiences')}>{admin ? 'Manage experiences' : 'View assigned experiences'}</Button>
+      </> : null}
+      {authenticated && (admin || staff) && tab === 'Experiences' ? <>
+        <Text style={s.kicker}>Club operations</Text><Text style={s.title}>{admin ? 'Experiences' : 'Assigned Experiences'}</Text>
+        {admin && <View style={s.panel}>
+          <Text style={s.heading}>{editingEvent ? 'Edit event draft' : 'New free experience'}</Text>
+          <Input label="Title" value={draft.title} change={title => setDraft(current => ({ ...current, title }))} />
+          <Input label="Description" multiline maxLength={3000} value={draft.description} change={description => setDraft(current => ({ ...current, description }))} />
+          <Text style={s.label}>Category</Text><View style={s.filters}>{Object.entries(categories).map(([key, label]) =>
+            <Check key={key} checked={draft.category === key} onPress={() => setDraft(current => ({ ...current, category:key }))}>{label}</Check>)}</View>
+          <Input label="Location" value={draft.location} change={location => setDraft(current => ({ ...current, location }))} />
+          <Input label="Capacity" value={draft.capacity} change={capacity => setDraft(current => ({ ...current, capacity }))} autoComplete="off" />
+          {['starts','ends','deadline'].map(key => <Input key={key} label={`${key === 'starts' ? 'Start' : key === 'ends' ? 'End' : 'RSVP deadline'} · Eastern (YYYY-MM-DDTHH:mm)`}
+            value={draft[key]} change={value => setDraft(current => ({ ...current, [key]:value }))} autoComplete="off" />)}
+          <Button disabled={busy} onPress={() => submit(editingEvent ? 'update-experience' : 'new-experience', editingEvent ? {...draft,experience:editingEvent} : draft)}>
+            {editingEvent ? 'Save draft' : 'Create draft'}
+          </Button>
+          {editingEvent && <Button secondary onPress={() => {setEditingEvent('');setDraft(emptyDraft);}}>Cancel edit</Button>}
+        </View>}
+        {!operations.experiences.length && <Text style={s.copy}>No experiences to display.</Text>}
+        {operations.experiences.map(item => <View key={item.id} style={s.panel}>
+          <Text style={s.kicker}>{item.status} · {categories[item.category] || item.category}</Text>
+          <Text style={s.heading}>{item.title}</Text>
+          <Text style={s.copy}>{experienceDate(item.starts_at)} · {item.location}</Text>
+          <Text style={s.copy}>Capacity: {item.capacity}</Text>
+          <Button secondary onPress={() => openRoster(item.id)}>Open roster</Button>
+          {admin && item.status === 'draft' && <Button secondary onPress={() => {
+            setDraft({title:item.title,description:item.description,category:item.category,location:item.location,capacity:String(item.capacity),
+              starts:easternInput(item.starts_at),ends:easternInput(item.ends_at),deadline:easternInput(item.deadline)});
+            setEditingEvent(item.id); scroll.current?.scrollTo({y:0,animated:true});
+          }}>Edit draft</Button>}
+          {admin && <Button secondary onPress={() => {
+            setEditingEvent(''); setDraft({title:item.title,description:item.description,category:item.category,location:item.location,capacity:String(item.capacity),starts:'',ends:'',deadline:''});
+            scroll.current?.scrollTo({y:0,animated:true});
+          }}>Use as a new draft</Button>}
+          {admin && item.status === 'draft' && <Button disabled={busy} onPress={() => submit('publish-experience',{ experience:item.id })}>Publish</Button>}
+          {admin && item.status === 'published' && <>
+            <Button secondary onPress={() => { setInviteEvent(item.id); setTab('Members'); }}>Issue invitation</Button>
+            <Button danger disabled={busy} onPress={() => Alert.alert('Cancel this experience?', 'Members will see a cancellation notice.', [
+              {text:'Keep experience',style:'cancel'},
+              {text:'Cancel experience',style:'destructive',onPress:()=>submit('cancel-experience',{experience:item.id})},
+            ])}>Cancel experience</Button>
+          </>}
+          {admin && item.status !== 'cancelled' && <View style={s.panel}>
+            <Text style={s.label}>Event staff</Text>
+            {!operations.staff.length && <Text style={s.copy}>No active staff accounts are available.</Text>}
+            {operations.staff.map(person => {
+              const assigned = operations.assignments.some(row => row.experience_id === item.id && row.user_id === person.id);
+              return <View key={person.id}><Text style={s.copy}>{person.name}</Text>
+                <Button disabled={busy} secondary={assigned} onPress={() => submit('staff-assignment',{experience:item.id,staff:person.id,assigned:!assigned})}>
+                  {assigned ? 'Remove assignment' : 'Assign to experience'}
+                </Button></View>;
+            })}
+          </View>}
+        </View>)}
+      </> : null}
+      {admin && tab === 'Members' ? <>
+        <Text style={s.kicker}>Level 1</Text><Text style={s.title}>Members</Text>
+        <Text style={s.copy}>Verified Waterfront accounts only. Approval is separate from an RSVP.</Text>
+        {inviteEvent && <View style={s.panel}><Text style={s.label}>Complimentary invitation</Text>
+          <Text style={s.copy}>{operations.experiences.find(item => item.id === inviteEvent)?.title || 'Selected experience'}</Text>
+          <Button secondary onPress={() => setInviteEvent('')}>Stop inviting</Button></View>}
+        {!members.length && <Text style={s.copy}>No verified members yet.</Text>}
+        {members.map(person => <View key={person.id} style={s.panel}>
+          <Text style={s.heading}>{person.name}</Text><Text style={s.copy}>{person.email}</Text>
+          <Text style={s.kicker}>{person.status}</Text>
+          <Button disabled={busy} secondary={person.status === 'active'} onPress={() => submit('member-status', {member:person.id,status:person.status === 'active' ? 'suspended' : 'active'})}>
+            {person.status === 'active' ? 'Suspend' : person.status === 'suspended' ? 'Restore access' : 'Approve access'}
+          </Button>
+          {inviteEvent && person.status === 'active' && <Button disabled={busy} onPress={() => submit('invite',{experience:inviteEvent,member:person.id})}>Invite to selected experience</Button>}
+        </View>)}
+      </> : null}
+      {(admin || staff) && tab === 'Check-in' ? <>
+        <Text style={s.kicker}>Event operations</Text><Text style={s.title}>Reservations & Check-in</Text>
+        <Text style={s.label}>Choose an experience</Text>
+        {operations.experiences.map(item => <Button key={item.id} secondary={selectedEvent !== item.id} onPress={() => openRoster(item.id)}>{item.title}</Button>)}
+        {selectedEvent && <>
+          <Text style={s.heading}>Confirmed guests</Text>
+          {!roster.length && <Text style={s.copy}>No confirmed guests for this experience.</Text>}
+          {roster.map(person => <View key={person.id} style={s.panel}>
+            <Text style={s.label}>{person.name}</Text>
+            {person.checked_in_at ? <Text style={s.copy}>Arrival recorded</Text>
+              : <Button disabled={busy} onPress={() => submit('check-in',{experience:selectedEvent,reservation:person.id})}>Check in</Button>}
+          </View>)}
+        </>}
+      </> : null}
+      {authenticated && data.user.role === 'member' && tab === 'Home' ? <>
         <Text style={s.kicker}>Your club in South Florida</Text><Text style={s.title}>Welcome, {data.user.name}</Text>
         {!active && <Text style={s.notice}>Your email is verified. Your club access is awaiting review.</Text>}
         {data.tip && <View style={[s.panel, s.tip]}><Text style={[s.kicker, s.cream]}>For the modern mom · Daily tip</Text>
@@ -226,7 +362,7 @@ function ClubApp() {
           </View>)}
         </>}
       </> : null}
-      {authenticated && tab === 'Experiences' ? <>
+      {authenticated && data.user.role === 'member' && tab === 'Experiences' ? <>
         <Text style={s.kicker}>Waterfront calendar</Text><Text style={s.title}>Experiences</Text>
         {!active ? <Text style={s.copy}>You can reserve once your club access is approved.</Text> : null}
         {active && !data.experiences.length ? <Text style={s.copy}>No upcoming experiences have been published yet.</Text> : null}
@@ -238,7 +374,7 @@ function ClubApp() {
             : <Text accessibilityRole="text" style={s.label}>{rsvp.label}</Text> : null}
         </View>; })}
       </> : null}
-      {authenticated && tab === 'My Experiences' ? <>
+      {authenticated && data.user.role === 'member' && tab === 'My Experiences' ? <>
         <Text style={s.kicker}>Your reservations</Text><Text style={s.title}>My Experiences</Text>
         {!data.reservations.length && <Text style={s.copy}>Your confirmed RSVPs and waiting list entries will appear here.</Text>}
         {data.reservations.map(item => <View style={s.panel} key={item.id}><Text style={s.kicker}>{item.status === 'waitlist' ? 'Waiting list' : item.status === 'invited' ? 'Complimentary invitation' : item.status}</Text>
@@ -288,7 +424,7 @@ function ClubApp() {
           </View>)}
         </View>}
         <Button secondary disabled={busy} onPress={() => submit('logout', {})}>Sign out</Button>
-        <Button secondary onPress={() => web('privacy')}>Privacy &amp; account help</Button>
+        <Button secondary onPress={() => web('privacy')}>Privacy & account help</Button>
         {data.user.role === 'member' && !deleteMode && <Button danger onPress={() => setDeleteMode(true)}>Delete account</Button>}
         {deleteMode && <View style={s.panel}><Text style={s.heading}>Permanently delete your account?</Text>
           <Text style={s.copy}>Your Waterfront account, club reservations and preferences will be deleted.</Text>

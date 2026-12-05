@@ -102,7 +102,7 @@ export function Memories({ galleries, token, Button, Check }) {
         </View>
         {album.photos.length === 0 && <Text style={s.copy}>There are no photos in this album yet.</Text>}
         {album.photos.map(photo => <View style={s.panel} key={photo.id}>
-          <Image source={{ uri:apiUrl('photo',{ photo_id:photo.id }), headers:{ Authorization:'Bearer ' + token } }}
+          <Image source={{ uri:apiUrl('photo',{ photo_id:photo.id }), headers:{ Authorization:'Bearer ' + token, 'X-Waterfront-Session':'Bearer ' + token } }}
             cachePolicy="none" style={s.photo} contentFit="contain" accessibilityLabel="Photo from this private event" />
           {photo.own && <Text style={s.kicker}>Your photo · {photo.state === 'pending' ? 'Awaiting review' : photo.state}</Text>}
           {photo.tags.length > 0 && <Text style={s.copy}>Tagged: {photo.tags.join(', ')}</Text>}

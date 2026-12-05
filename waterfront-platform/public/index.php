@@ -39,6 +39,11 @@ function eastern(int|string $time): string
     return (new DateTimeImmutable('@' . $time))->setTimezone(new DateTimeZone('America/New_York'))->format('D, M j · g:i A T');
 }
 
+function easternInput(int|string $time): string
+{
+    return (new DateTimeImmutable('@' . $time))->setTimezone(new DateTimeZone('America/New_York'))->format('Y-m-d\TH:i');
+}
+
 try {
     $url = storefrontUrl();
     $secure = str_starts_with($url, 'https://');
@@ -75,7 +80,7 @@ try {
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
-                'new-experience','publish-experience','cancel-experience','invite','gallery-toggle' => '?view=operations&section=events',
+                'new-experience','update-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
                 'member-status' => '?view=operations&section=users',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset','activate-admin' => '?view=login',
@@ -346,7 +351,7 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <?php $members=$club->applicants($u, inputText($_GET,'q')); if (!$members): ?><p>No verified members found.</p><?php endif; foreach ($members as $m): ?><article><h3><?= h($m['name']) ?></h3><p><?= h($m['email']) ?> · <?= h($m['status']) ?></p>
 <?php startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':($m['status']==='suspended'?'Restore access':'Approve access')); ?>
 </article><?php endforeach; endif; ?>
-<?php if ($section === 'events'): if ($admin): $members=$club->applicants($u); ?>
+<?php if ($section === 'events'): if ($admin): $members=$club->applicants($u); $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?>
 <details><summary>New free experience</summary><?php startForm('new-experience'); field('Title','title'); ?>
 <label>Description<textarea name="description" required maxlength="3000"></textarea></label>
 <label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"><?= h($name) ?></option><?php endforeach; ?></select></label>
@@ -356,6 +361,15 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <?php if (!$staffEvents): ?><p>No experiences to display.</p><?php endif; foreach ($staffEvents as $e): ?><article><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
 <a href="?view=operations&amp;section=roster&amp;event=<?= h($e['id']) ?>">Open roster</a>
 <?php if ($u['role']==='admin' && $e['status']==='draft'): startForm('publish-experience',['experience'=>$e['id']]); button('Publish'); endif; ?>
+<?php if ($admin && $e['status']==='draft'): ?><details><summary>Edit draft</summary>
+<?php startForm('update-experience',['experience'=>$e['id']]); field('Title','title','text','',$e['title']); ?>
+<label>Description<textarea name="description" required maxlength="3000"><?= h($e['description']) ?></textarea></label>
+<label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"<?= $e['category']===$key?' selected':'' ?>><?= h($name) ?></option><?php endforeach; ?></select></label>
+<?php field('Location','location','text','',$e['location']); field('Capacity','capacity','number','',(string)$e['capacity']);
+field('Start (Eastern)','starts','datetime-local','',easternInput($e['starts_at']));
+field('End (Eastern)','ends','datetime-local','',easternInput($e['ends_at']));
+field('Registration deadline (Eastern)','deadline','datetime-local','',easternInput($e['deadline'])); button('Save draft'); ?>
+</details><?php endif; ?>
 <?php if ($u['role']==='admin' && $e['status']==='published'): startForm('cancel-experience',['experience'=>$e['id']]); button('Cancel experience'); endif; ?>
 <?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
 startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_enabled'])?1:0]); button(empty($e['gallery_enabled'])?'Open private album':'Close private album'); endif; ?>
@@ -364,6 +378,12 @@ startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_
 <label>Approved member<select name="member" required><option value="">Choose member</option>
 <?php foreach ($members as $m): if ($m['status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
 </select></label><?php button('Invite'); ?></details><?php endif; ?>
+<?php if ($admin && $e['status']!=='cancelled'): ?><details><summary>Event staff</summary>
+<?php if (!$eventStaff): ?><p>No active staff accounts are available.</p><?php endif; foreach ($eventStaff as $person):
+$assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experience_id']===$e['id'] && $row['user_id']===$person['id']); ?>
+<p><?= h($person['name']) ?> · <?= h($person['email']) ?></p>
+<?php startForm('staff-assignment',['experience'=>$e['id'],'staff'=>$person['id'],'assigned'=>$assigned?0:1]); button($assigned?'Remove assignment':'Assign to experience'); endforeach; ?>
+</details><?php endif; ?>
 </article><?php endforeach; endif; ?></section>
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>

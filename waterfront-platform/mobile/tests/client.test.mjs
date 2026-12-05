@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activityFilter, apiUrl, eventRsvp, experienceDate, request } from '../src/client.mjs';
+import { activityFilter, apiUrl, easternInput, eventRsvp, experienceDate, request, tabsForRole } from '../src/client.mjs';
+test('native navigation is scoped to Level 1, Level 4 and Level 5', () => {
+  assert.deepEqual(tabsForRole('admin'), ['Home','Experiences','Members','Check-in','Profile']);
+  assert.deepEqual(tabsForRole('staff'), ['Home','Experiences','Check-in','Profile']);
+  assert.deepEqual(tabsForRole('member',true), ['Home','Experiences','My Experiences','Memories','Profile']);
+  assert.ok(!tabsForRole('staff').includes('Members'));
+});
 test('experience card matches RSVP status and does not offer duplicate booking', () => {
   const event = { method:'free', deadline: 100, starts_at: 200 };
   assert.deepEqual(eventRsvp(event,null,50), {label:'RSVP',canReserve:true});
@@ -20,11 +26,15 @@ test('activity category filter supports multiple selected categories and none', 
 test('event times render in Eastern Time on any client', () => {
   assert.match(experienceDate(Date.parse('2026-12-04T15:30:00Z') / 1000), /10:30 AM ET/);
 });
+test('event edit fields preserve Eastern local time', () => {
+  assert.equal(easternInput(Date.parse('2026-12-05T18:30:00Z') / 1000), '2026-12-05T13:30');
+});
 test('API credentials are sent only as authorization headers', async () => {
   const old = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     assert.equal(url, apiUrl('mark'));
     assert.equal(init.headers.Authorization, 'Bearer local-fixture-token');
+    assert.equal(init.headers['X-Waterfront-Session'], 'Bearer local-fixture-token');
     assert.equal(init.method, 'POST');
     assert.equal(JSON.parse(init.body).checked, true);
     assert.ok(!url.includes('local-fixture-token'));
@@ -40,6 +50,7 @@ test('private photo uploads use multipart without exposing credentials or guessi
   globalThis.fetch = async (url, init) => {
     assert.equal(url, apiUrl('photo-upload'));
     assert.equal(init.headers.Authorization, 'Bearer fixture-token');
+    assert.equal(init.headers['X-Waterfront-Session'], 'Bearer fixture-token');
     assert.ok(!Object.hasOwn(init.headers,'Content-Type'));
     assert.equal(init.body,form);
     return new Response(JSON.stringify({ message:'Pending review.' }),{headers:{'Content-Type':'application/json'}});

@@ -1,0 +1,83 @@
+// Read-only production smoke. Never prints credentials, session cookies, tokens or page bodies.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const origin = 'https://waterfront.vnvevents.com';
+const base = origin + '/club/index.php';
+const envFile = process.argv[2];
+if (!envFile) throw new Error('Pass the private local environment file path.');
+const source = await readFile(envFile, 'utf8');
+const values = source.split(/\r?\n/).filter(line => /^(WATER_USER_1|WATER_PASSWORD)\s*=/.test(line))
+  .map(line => line.match(/^([^=]+)=(.*)$/)?.slice(1)).filter(Boolean);
+const password = values.find(([key]) => key.trim() === 'WATER_PASSWORD')?.[1].trim();
+const emails = [...new Set(values.filter(([key]) => key.trim() === 'WATER_USER_1')
+  .map(([, value]) => value.trim().replace(/^['"]|['"]$/g, '')))]
+  .filter(email => ['info@vnvevents.com', 'manager@vnvevents.com'].includes(email));
+assert.ok(password && emails.length === 2, 'The expected private QA configuration is missing.');
+
+for (const email of emails) {
+  const first = await fetch(base + '?view=login', { redirect: 'manual' });
+  assert.equal(first.status, 200, 'Login page unavailable');
+  let cookie = first.headers.get('set-cookie')?.split(';')[0];
+  const html = await first.text();
+  const csrf = html.match(/name="csrf" value="([a-f0-9]{64})"/)?.[1];
+  assert.ok(cookie && csrf && html.includes('Sign in'), 'Login page incomplete');
+  const form = new URLSearchParams({ csrf, action: 'login', email, password });
+  const login = await fetch(base + '?view=login', {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form,
+  });
+  assert.equal(login.status, 303, 'Waterfront sign-in failed');
+  cookie = login.headers.get('set-cookie')?.split(';')[0] || cookie;
+  for (const [view, marker] of [
+    ['?view=dashboard', 'Overview'],
+    ['?view=operations&section=users', 'Search verified members'],
+    ['?view=operations&section=events', 'New free experience'],
+    ['?view=operations&section=roster', 'Open roster'],
+  ]) {
+    const response = await fetch(base + view, { headers: { Cookie: cookie }, redirect: 'manual' });
+    assert.equal(response.status, 200, `Private page ${view} unavailable`);
+    const page = await response.text();
+    assert.ok(page.includes(marker) && !page.includes('The club is temporarily unavailable.'), `Private page ${view} is incomplete`);
+  }
+  const current = await fetch(base + '?view=profile', { headers: { Cookie: cookie } });
+  const profile = await current.text();
+  const freshCsrf = profile.match(/name="csrf" value="([a-f0-9]{64})"/)?.[1];
+  assert.ok(freshCsrf);
+  const logout = await fetch(base + '?view=profile', {
+    method: 'POST', redirect: 'manual', headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ csrf: freshCsrf, action: 'logout' }),
+  });
+  assert.equal(logout.status, 303);
+  const apiLogin = await fetch(origin + '/club/api.php?action=login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  assert.equal(apiLogin.status, 200, 'Native API sign-in failed');
+  const session = await apiLogin.json();
+  assert.equal(session.user?.role, 'admin', 'The native session has the wrong role');
+  assert.ok(session.token && !JSON.stringify(session.user).includes(password), 'Native session is incomplete');
+  const mobileHome = await fetch(origin + '/club/api.php?action=home', {
+    headers: { Authorization: `Bearer ${session.token}`, 'X-Waterfront-Session': `Bearer ${session.token}` },
+  });
+  assert.equal(mobileHome.status, 200, 'Native authenticated home unavailable');
+  const mobileData = await mobileHome.json();
+  assert.equal(mobileData.user?.role, 'admin');
+  for (const action of ['operations','members']) {
+    const response = await fetch(origin + `/club/api.php?action=${action}`, {
+      headers: { Authorization: `Bearer ${session.token}`, 'X-Waterfront-Session': `Bearer ${session.token}` },
+    });
+    assert.equal(response.status, 200, `Native ${action} view unavailable`);
+    const payload = await response.json();
+    assert.ok(action === 'operations' ? Array.isArray(payload.experiences) : Array.isArray(payload.members));
+  }
+  const apiLogout = await fetch(origin + '/club/api.php?action=logout', {
+    method: 'POST', headers: { Authorization: `Bearer ${session.token}`, 'X-Waterfront-Session': `Bearer ${session.token}`, 'Content-Type': 'application/json' }, body: '{}',
+  });
+  assert.equal(apiLogout.status, 200);
+  console.log(`${email}: web and native API sign-in, private Level 1 views and sign-out OK`);
+}
+for (const path of ['/', '/login/', '/club/api.php?action=home']) {
+  const response = await fetch(origin + path, { redirect: 'follow' });
+  assert.equal(response.status, 200, `Public route ${path} unavailable`);
+  console.log(`${path}: 200`);
+}

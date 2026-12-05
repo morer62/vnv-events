@@ -14,12 +14,21 @@ try {
     }
     $method = $_SERVER['REQUEST_METHOD'];
     $action = inputText($_GET, 'action');
+    // Some cPanel PHP handlers do not forward the standard Authorization header.
+    // Keep the bearer token in an HTTP header (never a URL, cookie or request body).
     $header = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if ($header === '') $header = (string) ($_SERVER['HTTP_X_WATERFRONT_SESSION'] ?? '');
     $authorized = preg_match('/\ABearer ([a-f0-9]{64})\z/i', $header, $m) === 1;
     $token = $authorized ? $m[1] : '';
     $club = new Club(connectClub(), sendClubLink(...));
     if ($method === 'GET' && $action === 'home') {
         $data = clubHome($club, $header === '' ? null : clubAccess($club, $token));
+    } elseif ($method === 'GET' && $action === 'operations') {
+        $data = clubOperations($club, clubAccess($club, $token));
+    } elseif ($method === 'GET' && $action === 'members') {
+        $data = ['members' => $club->applicants(clubAccess($club, $token), inputText($_GET, 'q'))];
+    } elseif ($method === 'GET' && $action === 'roster') {
+        $data = ['attendees' => $club->roster(clubAccess($club, $token), inputText($_GET, 'experience'))];
     } elseif ($method === 'GET' && $action === 'gallery') {
         $data = $club->community()->gallery(clubAccess($club,$token),inputText($_GET,'experience'));
     } elseif ($method === 'GET' && $action === 'photo') {

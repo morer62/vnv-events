@@ -76,6 +76,17 @@ function clubHome(Club $club, ?array $u): array
     ];
 }
 
+function clubOperations(Club $club, array $user): array
+{
+    $club->staffOnly($user);
+    return [
+        'overview' => $user['role'] === 'admin' ? $club->overview($user) : null,
+        'experiences' => $club->staffEvents($user),
+        'staff' => $user['role'] === 'admin' ? $club->staffDirectory($user) : [],
+        'assignments' => $user['role'] === 'admin' ? $club->staffAssignments($user) : [],
+    ];
+}
+
 function clubAction(Club $club, string $action, array $data, string $token, array $files = []): array
 {
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'local';
@@ -156,6 +167,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'new-experience':
             $club->newExperience($u, array_filter($data, 'is_scalar'));
             return ['message'=>'Draft created.'];
+        case 'update-experience':
+            $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'));
+            return ['message'=>'Draft updated.'];
+        case 'staff-assignment':
+            $club->assignStaff($u, inputText($data, 'experience'), inputText($data, 'staff'), isChecked($data, 'assigned'));
+            return ['message' => isChecked($data, 'assigned') ? 'Staff member assigned.' : 'Staff member unassigned.'];
         case 'publish-experience':
         case 'cancel-experience':
             $club->publishExperience($u, inputText($data, 'experience'), $action === 'publish-experience');

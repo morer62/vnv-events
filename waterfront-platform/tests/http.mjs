@@ -18,10 +18,10 @@ execFileSync('php', ['bin/club.php','migrate'], { env, windowsHide:true });
 const server = spawn('php',['-S','127.0.0.1:' + port,'-t',mounted ? resolve('../public/waterfront') : 'public'],{ env, windowsHide:true, stdio:'ignore' });
 const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true };
 
-async function api(action, data, token) {
+async function api(action, data, token, params = {}) {
     const headers = { 'Content-Type':'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
-    return fetch(base + '/api.php?action=' + action, { headers, method:data === undefined ? 'GET':'POST', body:data === undefined ? undefined : JSON.stringify(data) });
+    return fetch(base + '/api.php?' + new URLSearchParams({action,...params}), { headers, method:data === undefined ? 'GET':'POST', body:data === undefined ? undefined : JSON.stringify(data) });
 }
 
 async function verifiedAccount(email, name, role) {
@@ -84,6 +84,9 @@ try {
     const login = await api('login',signup);
     assert.equal(login.status,200);
     const { token } = await login.json();
+    const hostedHeader = await fetch(base + '/api.php?action=home', {headers:{'X-Waterfront-Session':'Bearer ' + token}});
+    assert.equal(hostedHeader.status,200,'hosting-compatible bearer header must authenticate');
+    assert.equal((await hostedHeader.json()).user?.role,'member');
     const home = await api('home',undefined,token);
     assert.equal(home.status,200);
     const dashboard = await home.json();
@@ -94,6 +97,13 @@ try {
     const admin = await verifiedAccount('owner@example.test','QA Event Owner','admin');
     const staff = await verifiedAccount('staff@example.test','QA Event Staff','staff');
     const guest = await verifiedAccount('guest@example.test','QA Waitlist Guest');
+    assert.equal((await api('operations')).status,401);
+    assert.equal((await api('operations',undefined,token)).status,403);
+    assert.equal((await api('members',undefined,staff.token)).status,403);
+    assert.equal((await api('roster',undefined,token)).status,403);
+    assert.equal((await api('operations',undefined,admin.token)).status,200);
+    assert.equal((await api('operations',undefined,staff.token)).status,200);
+    assert.equal((await api('members',undefined,admin.token)).status,200);
     for (const id of [dashboard.user.id, guest.user.id]) {
         assert.equal((await api('member-status',{member:id,status:'active'},admin.token)).status,200);
     }
@@ -102,8 +112,13 @@ try {
     assert.equal((await api('new-experience',draft,admin.token)).status,200);
     const eventId = cli(['tests/gallery-fixture.php','event-id']);
     assert.match(eventId,/^[a-f0-9]{32}$/);
+    assert.equal((await api('update-experience',{...draft,description:'Updated QA description',experience:eventId},staff.token)).status,403);
+    assert.equal((await api('update-experience',{...draft,description:'Updated QA description',experience:eventId},admin.token)).status,200);
+    const editedDraft = await (await api('operations',undefined,admin.token)).json();
+    assert.equal(editedDraft.experiences.find(item=>item.id===eventId).description,'Updated QA description');
     assert.equal((await (await api('home',undefined,token)).json()).experiences.length,0);
     assert.equal((await api('publish-experience',{experience:eventId},admin.token)).status,200);
+    assert.equal((await api('update-experience',{...draft,experience:eventId},admin.token)).status,409);
     assert.equal((await (await api('home',undefined,token)).json()).experiences[0].id,eventId);
     assert.equal((await (await api('home',undefined,staff.token)).json()).experiences.length,0,'staff must not receive the member event feed');
     assert.equal((await (await api('home')).json()).experiences.length,0);
@@ -116,7 +131,19 @@ try {
     const arrival = {experience:eventId,reservation:guestHome.reservations[0].id};
     assert.equal((await api('check-in',arrival,guest.token)).status,403);
     assert.equal((await api('check-in',arrival,staff.token)).status,403);
-    cli(['bin/club.php','assign',eventId,'staff@example.test']);
+    assert.equal((await api('staff-assignment',{experience:eventId,staff:staff.user.id,assigned:true},token)).status,403);
+    assert.equal((await api('staff-assignment',{experience:eventId,staff:staff.user.id,assigned:true},admin.token)).status,200);
+    assert.equal((await api('staff-assignment',{experience:eventId,staff:staff.user.id,assigned:true},admin.token)).status,200);
+    const assigned = await (await api('operations',undefined,staff.token)).json();
+    assert.equal(assigned.overview,null);
+    assert.deepEqual(assigned.experiences.map(item=>item.id),[eventId]);
+    const staffRoster = await api('roster',undefined,staff.token,{experience:eventId});
+    assert.equal(staffRoster.status,200);
+    assert.equal((await staffRoster.json()).attendees.length,1);
+    assert.equal((await api('roster',undefined,token,{experience:eventId})).status,403);
+    assert.equal((await api('staff-assignment',{experience:eventId,staff:staff.user.id,assigned:false},admin.token)).status,200);
+    assert.equal((await api('roster',undefined,staff.token,{experience:eventId})).status,403);
+    assert.equal((await api('staff-assignment',{experience:eventId,staff:staff.user.id,assigned:true},admin.token)).status,200);
     assert.equal((await api('check-in',arrival,staff.token)).status,409);
     cli(['tests/gallery-fixture.php','open-check-in']);
     assert.equal((await api('check-in',arrival,staff.token)).status,200);

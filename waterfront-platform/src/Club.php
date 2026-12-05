@@ -425,9 +425,66 @@ final class Club
         return $this->query('SELECT e.* FROM club_experiences e JOIN club_staff_assignments a ON a.experience_id=e.id WHERE a.user_id=? ORDER BY e.starts_at DESC LIMIT 100', [$u['id']])->fetchAll();
     }
 
+    public function staffDirectory(array $u): array
+    {
+        $this->staffOnly($u, true);
+        return $this->query("SELECT id,name,email FROM club_users WHERE role='staff' AND status='active' AND verified_at IS NOT NULL ORDER BY name,email LIMIT 100")->fetchAll();
+    }
+
+    public function staffAssignments(array $u): array
+    {
+        $this->staffOnly($u, true);
+        return $this->query('SELECT experience_id,user_id FROM club_staff_assignments ORDER BY experience_id,user_id')->fetchAll();
+    }
+
+    public function assignStaff(array $u, string $eventId, string $staffId, bool $assigned): void
+    {
+        $this->staffOnly($u, true);
+        $this->transaction(function () use ($u, $eventId, $staffId, $assigned) {
+            $event = $this->lockEvent($eventId);
+            if ($event['status'] === 'cancelled') throw new ClubError('Cancelled experiences cannot receive staff assignments.', 409);
+            if (!$this->query("SELECT 1 FROM club_users WHERE id=? AND role='staff' AND status='active' AND verified_at IS NOT NULL", [$staffId])->fetchColumn()) {
+                throw new ClubError('Choose an active staff member.', 404);
+            }
+            if ($assigned) {
+                $sql = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+                    ? 'INSERT IGNORE INTO club_staff_assignments (experience_id,user_id) VALUES (?,?)'
+                    : 'INSERT OR IGNORE INTO club_staff_assignments (experience_id,user_id) VALUES (?,?)';
+                $this->query($sql, [$eventId, $staffId]);
+            } else {
+                $this->query('DELETE FROM club_staff_assignments WHERE experience_id=? AND user_id=?', [$eventId, $staffId]);
+            }
+            $this->audit($u['id'], $assigned ? 'staff_assigned' : 'staff_unassigned', $eventId);
+        });
+    }
+
     public function newExperience(array $u, array $data): void
     {
         $this->staffOnly($u, true);
+        [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity] = self::experienceFields($data);
+        $id = self::issueId();
+        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity) {
+            $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
+                VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity]);
+            $this->audit($u['id'], 'experience_created', $id);
+        });
+    }
+
+    public function updateExperience(array $u, string $id, array $data): void
+    {
+        $this->staffOnly($u, true);
+        [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity] = self::experienceFields($data);
+        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity) {
+            $event = $this->lockEvent($id);
+            if ($event['status'] !== 'draft') throw new ClubError('Only an unpublished draft can be edited here.', 409);
+            $this->query('UPDATE club_experiences SET title=?,description=?,category=?,location=?,starts_at=?,ends_at=?,deadline=?,capacity=? WHERE id=? AND status=?',
+                [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $id, 'draft']);
+            $this->audit($u['id'], 'experience_updated', $id);
+        });
+    }
+
+    private static function experienceFields(array $data): array
+    {
         $title = self::name($data['title'] ?? '');
         $cat = (string) ($data['category'] ?? '');
         $loc = trim((string) ($data['location'] ?? ''));
@@ -439,12 +496,7 @@ final class Club
         if (!isset(self::CATEGORIES[$cat]) || !$capacity || $loc === '' || strlen($loc) > 160 || $description === '' || strlen($description) > 3000 || $end <= $start || $deadline > $start || $deadline <= time()) {
             throw new ClubError('Check the category, capacity, location, description and event dates.');
         }
-        $id = self::issueId();
-        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity) {
-            $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
-                VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity]);
-            $this->audit($u['id'], 'experience_created', $id);
-        });
+        return [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity];
     }
 
     private static function localTime(mixed $value): int
