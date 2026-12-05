@@ -117,8 +117,10 @@ try {
     const editedDraft = await (await api('operations',undefined,admin.token)).json();
     assert.equal(editedDraft.experiences.find(item=>item.id===eventId).description,'Updated QA description');
     assert.equal((await api('duplicate-experience',{experience:eventId},staff.token)).status,403);
-    assert.equal((await api('duplicate-experience',{experience:eventId},admin.token)).status,200);
-    const copied = (await (await api('operations',undefined,admin.token)).json()).experiences.find(item=>item.id!==eventId);
+    const duplicate = await api('duplicate-experience',{experience:eventId},admin.token);
+    assert.equal(duplicate.status,200);
+    const copiedId = (await duplicate.json()).experience;
+    const copied = (await (await api('operations',undefined,admin.token)).json()).experiences.find(item=>item.id===copiedId);
     assert.equal(copied.status,'draft');
     assert.equal((await api('archive-experience',{experience:copied.id},admin.token)).status,200);
     assert.equal((await api('publish-experience',{experience:copied.id},admin.token)).status,409);

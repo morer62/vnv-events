@@ -80,7 +80,8 @@ try {
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
-                'new-experience','update-experience','duplicate-experience','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
+                'new-experience','update-experience','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
+                'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status' => '?view=operations&section=users',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
@@ -362,14 +363,14 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <?php $showArchive=$admin && inputText($_GET,'archived')==='1'; $listedEvents=$showArchive ? $archivedEvents : $staffEvents; ?>
 <?php if ($admin): ?><nav class="wf-actions" aria-label="Experience lists"><a class="button<?= $showArchive?' wf-secondary':'' ?>" href="?view=operations&amp;section=events">Active (<?= count($staffEvents) ?>)</a><a class="button<?= $showArchive?'':' wf-secondary' ?>" href="?view=operations&amp;section=events&amp;archived=1">Archived (<?= count($archivedEvents) ?>)</a></nav><?php endif; ?>
 <h2><?= $showArchive ? 'Archived experiences' : ($admin ? 'Event list' : 'Your assignments') ?></h2>
-<?php if (!$listedEvents): ?><p>No experiences to display.</p><?php endif; foreach ($listedEvents as $e): ?><article><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
+<?php if (!$listedEvents): ?><p>No experiences to display.</p><?php endif; foreach ($listedEvents as $e): ?><article id="experience-<?= h($e['id']) ?>"><h3><?= h($e['title']) ?></h3><p><?= h($e['status']) ?> · <?= h(eastern($e['starts_at'])) ?></p>
 <a href="?view=operations&amp;section=roster&amp;event=<?= h($e['id']) ?>">Open roster</a>
 <?php if ($admin && $showArchive): startForm('restore-experience',['experience'=>$e['id']]); button('Restore to active list'); endif; ?>
 <?php if ($admin && !$showArchive): startForm('duplicate-experience',['experience'=>$e['id']]); button('Duplicate as draft'); endif; ?>
 <?php if ($admin && !$showArchive && ($e['status']!=='published' || (int)$e['ends_at']<=time())): startForm('archive-experience',['experience'=>$e['id']]); button('Archive experience'); endif; ?>
 <?php if (!$showArchive): ?>
 <?php if ($u['role']==='admin' && $e['status']==='draft'): startForm('publish-experience',['experience'=>$e['id']]); button('Publish'); endif; ?>
-<?php if ($admin && $e['status']==='draft'): ?><details><summary>Edit draft</summary>
+<?php if ($admin && $e['status']==='draft'): ?><details<?= inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
 <?php startForm('update-experience',['experience'=>$e['id']]); field('Title','title','text','',$e['title']); ?>
 <label>Description<textarea name="description" required maxlength="3000"><?= h($e['description']) ?></textarea></label>
 <label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"<?= $e['category']===$key?' selected':'' ?>><?= h($name) ?></option><?php endforeach; ?></select></label>

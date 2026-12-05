@@ -172,8 +172,8 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'));
             return ['message'=>'Draft updated.'];
         case 'duplicate-experience':
-            $club->duplicateExperience($u, inputText($data, 'experience'));
-            return ['message'=>'A separate draft was created. Review its dates before publishing.'];
+            $id = $club->duplicateExperience($u, inputText($data, 'experience'));
+            return ['message'=>'A separate draft was created. Review its dates before publishing.', 'experience'=>$id];
         case 'archive-experience':
         case 'restore-experience':
             $archive = $action === 'archive-experience';
