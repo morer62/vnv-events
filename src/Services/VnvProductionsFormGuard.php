@@ -26,11 +26,6 @@ final class VnvProductionsFormGuard
         }
 
         $ip = GourmetLeadRateLimiter::resolveClientIp($_SERVER);
-        $rate = (new GourmetLeadRateLimiter())->consume($ownerId, $action, $ip);
-        if (!$rate['allowed']) {
-            throw new DomainException('Too many requests. Please wait a few minutes before trying again.');
-        }
-
         $context = stream_context_create(['http' => [
             'method' => 'POST',
             'header' => 'Content-Type: application/x-www-form-urlencoded',
@@ -50,6 +45,12 @@ final class VnvProductionsFormGuard
         $score = self::verifiedScore($assessment, $action, $minimumScore);
         if ($score === null) {
             throw new DomainException('Security verification failed. Please try again. If the issue continues, call (305) 204-5427.');
+        }
+
+        // Invalid tokens must never create rate-limit rows in the shared database.
+        $rate = (new GourmetLeadRateLimiter())->consume($ownerId, $action, $ip);
+        if (!$rate['allowed']) {
+            throw new DomainException('Too many requests. Please wait a few minutes before trying again.');
         }
 
         return $score;

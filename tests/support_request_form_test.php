@@ -63,6 +63,11 @@ assertSupport(VnvProductionsFormGuard::verifiedScore($assessment, VnvProductions
 assertSupport(VnvProductionsFormGuard::verifiedScore(array_replace($assessment, ['hostname' => 'attacker.example']), VnvProductionsFormGuard::SUPPORT, 0.5) === null, 'Foreign CAPTCHA hostname was accepted.');
 assertSupport(VnvProductionsFormGuard::verifiedScore(array_replace($assessment, ['action' => VnvProductionsFormGuard::QUICK]), VnvProductionsFormGuard::SUPPORT, 0.5) === null, 'Wrong CAPTCHA action was accepted.');
 assertSupport(VnvProductionsFormGuard::verifiedScore(array_replace($assessment, ['score' => 0.2]), VnvProductionsFormGuard::SUPPORT, 0.5) === null, 'Low-score CAPTCHA was accepted.');
+foreach ([VnvProductionsFormGuard::PARTNERSHIP, VnvProductionsFormGuard::QUICK, VnvProductionsFormGuard::SPONSOR] as $action) {
+    $productionAssessment = array_replace($assessment, ['action' => $action]);
+    assertSupport(VnvProductionsFormGuard::verifiedScore($productionAssessment, $action, 0.5) === 0.9, 'Valid Productions CAPTCHA was rejected.');
+    assertSupport(VnvProductionsFormGuard::verifiedScore($productionAssessment, VnvProductionsFormGuard::SUPPORT, 0.5) === null, 'Productions CAPTCHA was accepted for Support.');
+}
 assertSupport(GourmetLeadRateLimiter::decision(0, 0)['allowed'] === true, 'A first request was rate-limited.');
 assertSupport(GourmetLeadRateLimiter::decision(5, 5)['allowed'] === false, 'The ten-minute limit was not enforced.');
 assertSupport(GourmetLeadRateLimiter::decision(0, 20)['allowed'] === false, 'The daily limit was not enforced.');
