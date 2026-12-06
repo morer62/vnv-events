@@ -31,7 +31,7 @@ const viewports = [
       assert.equal(response.status(), 200, `${name} ${viewport}: HTTP status`);
       assert.equal(await page.locator('main h1').count(), 1, `${name} ${viewport}: H1 count`);
       assert.equal(await page.locator('.vnv-division-services .vnv-division-card').count(), count, `${name} ${viewport}: service count`);
-      assert.equal(await page.locator('[data-vnv-open-request]').count(), 2, `${name} ${viewport}: CTA count`);
+      assert.equal(await page.locator('main [data-vnv-open-request]').count(), 2, `${name} ${viewport}: CTA count`);
       assert.equal(await page.locator('.vnv-division-card__price').count(), 0, `${name} ${viewport}: prices`);
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base + route, `${name} ${viewport}: canonical`);
       assert((await page.locator('meta[name="description"]').getAttribute('content') || '').length > 50, `${name} ${viewport}: meta description`);
