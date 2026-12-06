@@ -11,6 +11,7 @@ final class VnvProductionsFormGuard
     public const SPONSOR = 'public_sponsor_request';
     public const BREAK_CLUB = 'vnv_break_club_join';
     public const WATERFRONT = 'vnv_waterfront_apply';
+    public const SUPPORT = 'vnv_support_request';
 
     public static function requireVerified(int $ownerId, string $action, mixed $token): float
     {

@@ -43,6 +43,7 @@
     font-weight: 500;
     text-decoration: none;
 }
+.support-honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 </style>
 {% endblock %}
 
@@ -67,25 +68,31 @@
        
 
       {% if sent %}
-        <div class="alert alert-success text-center mt-4">✅ Your message has been sent successfully.</div>
+        <div class="alert alert-success text-center mt-4" role="status">Your message has been sent successfully.</div>
       {% endif %}
       {% if error %}
-        <div class="alert alert-danger text-center mt-4">⚠️ Please fill out all fields correctly.</div>
+        <div class="alert alert-danger text-center mt-4" role="alert">{{ error }}</div>
       {% endif %}
 
       <form method="post" class="mt-4">
-        <div class="mb-3">
-          <label class="form-label">Full Name</label>
-          <input type="text" name="name" class="form-control" placeholder="John Doe" required>
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+        <div class="support-honeypot" aria-hidden="true">
+          <label for="support-website-confirm">Leave this field blank</label>
+          <input type="text" id="support-website-confirm" name="website_confirm" tabindex="-1" autocomplete="off">
         </div>
         <div class="mb-3">
-          <label class="form-label">Email Address</label>
-          <input type="email" name="email" class="form-control" placeholder="you@example.com" required>
+          <label class="form-label" for="support-name">Full Name</label>
+          <input type="text" id="support-name" name="name" class="form-control" placeholder="John Doe" autocomplete="name" maxlength="120" value="{{ form_values.name|default('') }}" required>
         </div>
         <div class="mb-3">
-          <label class="form-label">Your Message</label>
-          <textarea name="message" class="form-control" rows="5" placeholder="Tell us how we can help you..." required></textarea>
+          <label class="form-label" for="support-email">Email Address</label>
+          <input type="email" id="support-email" name="email" class="form-control" placeholder="you@example.com" autocomplete="email" maxlength="254" value="{{ form_values.email|default('') }}" required>
         </div>
+        <div class="mb-3">
+          <label class="form-label" for="support-message">Your Message</label>
+          <textarea id="support-message" name="message" class="form-control" rows="5" placeholder="Tell us how we can help you..." maxlength="5000" required>{{ form_values.message|default('') }}</textarea>
+        </div>
+        {% include 'templates/components/vnvProductionsFormSecurity.twig' with { security_action: 'vnv_support_request' } %}
         <div class="text-center mt-4">
           <button type="submit" class="btn btn-main">Send Message</button>
         </div>
