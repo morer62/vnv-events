@@ -4,6 +4,7 @@ use App\Services\CauseOnCueIntake;
 
 use App\Repositories\LeadIntakeRepository;
 use App\Services\EmailService;
+use App\Services\GourmetLeadRateLimiter;
 use App\Services\PublicRequestNotification;
 use App\Services\RetroGlamEditions;
 use App\Services\VnvProductionsFormGuard;
@@ -117,11 +118,18 @@ $router->post(function () {
     }
 
     $ownerId = quickRequestOwnerId();
-    // Keep the existing native fallback for the main New Request flow.
+    // Keep the no-JavaScript New Request fallback, but never leave it unthrottled.
     $isNativeNewRequest = $requestType === 'EVENT' && quickRequestField('form_source', 80) === 'header_event_request';
-    if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY && !$isNativeNewRequest) {
+    if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY) {
         try {
-            VnvProductionsFormGuard::requireVerified($ownerId, VnvProductionsFormGuard::QUICK, $_POST['recaptcha_token'] ?? null);
+            if ($isNativeNewRequest) {
+                $rate = (new GourmetLeadRateLimiter())->consume($ownerId, 'vnv_new_request_native_fallback');
+                if (!$rate['allowed']) {
+                    throw new DomainException('Too many requests. Please wait a few minutes before trying again.');
+                }
+            } else {
+                VnvProductionsFormGuard::requireVerified($ownerId, VnvProductionsFormGuard::QUICK, $_POST['recaptcha_token'] ?? null);
+            }
         } catch (DomainException $e) {
             MessageUtil::setMessage($e->getMessage(), 'Security', 'warning');
             quickRequestRedirect();

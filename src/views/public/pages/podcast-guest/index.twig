@@ -34,6 +34,7 @@
 {% endif %}
 <form method="post">
 <input type="hidden" name="_token" value="{{ token }}">
+{% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_podcast_guest_application'} %}
 <div class="honey" aria-hidden="true">
 <input name="website_confirm" tabindex="-1" autocomplete="off">
 </div>

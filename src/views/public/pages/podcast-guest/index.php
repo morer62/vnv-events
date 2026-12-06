@@ -1,7 +1,7 @@
 <?php
 use App\Services\BreakClubService;
-use App\Services\GourmetLeadRateLimiter;
 use App\Services\PodcastGuestApplication;
+use App\Services\VnvProductionsFormGuard;
 use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 
@@ -21,13 +21,11 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
         if ((int) ($_SESSION["podcast_next_submit"] ?? 0) > time()) {
             throw new DomainException("Please wait before submitting again.");
         }
-        $rate = (new GourmetLeadRateLimiter())->consume(
+        VnvProductionsFormGuard::requireVerified(
             SiteContext::businessOwnerId(),
-            "podcast_guest_application",
+            VnvProductionsFormGuard::PODCAST_GUEST,
+            $_POST["recaptcha_token"] ?? null,
         );
-        if (!$rate["allowed"]) {
-            throw new DomainException("Please try again later.");
-        }
         PodcastGuestApplication::save($_POST);
         $_SESSION["podcast_next_submit"] = time() + 30;
         $_SESSION["podcast_application_received"] = true;
