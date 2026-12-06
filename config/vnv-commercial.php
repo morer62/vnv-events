@@ -84,8 +84,8 @@ $divisionEditorial = [
         'title_accent' => 'visual experiences',
         'title_after' => '',
         'subtitle' => 'Florals, backdrops, lighting and LED that turn a venue into your event.',
-        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4083.webp',
-        'hero_alt' => 'Guests at the Victoria Venezuela Foundation event backdrop',
+        'hero_image' => 'assets/images/deco8.jpeg',
+        'hero_alt' => 'An event room set with floral arrangements and string lights',
         'pillars' => [
             ['title' => 'Designed around your theme', 'description' => 'Every piece starts from your style, colors and story.'],
             ['title' => 'Set up by our team', 'description' => 'Installation and breakdown coordinated for your event.'],
@@ -103,7 +103,6 @@ $divisionEditorial = [
             ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
         ],
         'proof' => [
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4083.webp', 'alt' => 'Guests posing at the Victoria Venezuela Foundation golf tournament photo backdrop', 'caption' => 'Victoria Venezuela Foundation — event photo opportunity'],
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4415.webp', 'alt' => 'Guests at a Victoria Venezuela Foundation golf tournament photo opportunity', 'caption' => 'Victoria Venezuela Foundation — guest experience'],
         ],
     ],
