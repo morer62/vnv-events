@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const socket = createServer();
+await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
+const port = socket.address().port;
+await new Promise(resolve => socket.close(resolve));
+const output = await mkdtemp(join(tmpdir(), 'waterfront-visual-'));
+const base = `http://127.0.0.1:${port}`;
+const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base,
+  WATERFRONT_DSN:'sqlite:' + join(output, 'visual.sqlite'), WATERFRONT_CAPTURE_DIR:output };
+execFileSync('php', ['bin/club.php', 'migrate'], { env, windowsHide:true });
+const server = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', 'public'], { env, windowsHide:true, stdio:'ignore' });
+const browser = await chromium.launch({ headless:true, executablePath:process.env.WATERFRONT_QA_CHROME || undefined });
+const password = 'visual QA session 2026';
+
+async function api(action, data, token) {
+  const headers = { 'Content-Type':'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  return fetch(`${base}/api.php?action=${action}`, { method:data === undefined ? 'GET' : 'POST', headers,
+    body:data === undefined ? undefined : JSON.stringify(data) });
+}
+async function account(role) {
+  const email = `${role}@visual-waterfront.example.test`;
+  assert.equal((await api('signup', { email, name:`Visual ${role}`, password, adult_terms:true, county:'Broward' })).status, 200);
+  const mail = JSON.parse((await readFile(join(output, 'mail.jsonl'), 'utf8')).trim().split('\n').at(-1));
+  assert.equal((await api('verify', { token:new URL(mail.url).searchParams.get('token') })).status, 200);
+  if (role === 'admin') execFileSync('php', ['bin/club.php', 'grant', 'admin', email], { env, windowsHide:true });
+  return email;
+}
+async function signIn(page, email) {
+  await page.goto(`${base}/index.php?view=login`);
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.getByRole('button', { name:'Sign in' }).click();
+  await page.locator('.wf-panel').waitFor();
+}
+async function noOverflow(page) {
+  const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(excess <= 2, `horizontal overflow: ${excess}px`);
+}
+
+try {
+  for (let i=0; i<30; i++) {
+    try { if ((await fetch(base)).ok) break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); }
+  }
+  const admin = await account('admin');
+  const member = await account('member');
+  const adminSession = await (await api('login', { email:admin, password })).json();
+  const memberId = (await (await api('login', { email:member, password })).json()).user.id;
+  assert.equal((await api('member-status', { member:memberId, status:'active' }, adminSession.token)).status, 200);
+
+  const page = await browser.newPage({ viewport:{width:1440,height:900}, deviceScaleFactor:1 });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(`${base}/index.php?view=login`);
+  await page.getByRole('heading', { name:'Sign in' }).waitFor();
+  assert.match(await page.locator('.wf-auth-card h1').evaluate(el => getComputedStyle(el).fontFamily), /Baskervville/);
+  await noOverflow(page);
+  await page.screenshot({ path:join(output,'login-desktop.png'), fullPage:true });
+  await page.setViewportSize({width:390,height:844});
+  await noOverflow(page);
+  await page.screenshot({ path:join(output,'login-mobile.png'), fullPage:true });
+
+  await page.setViewportSize({width:1440,height:900});
+  await signIn(page, admin);
+  await page.getByRole('heading', { name:'Your club, at a glance.' }).waitFor();
+  assert.equal(await page.locator('.wf-dashboard-hero h1').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+  await noOverflow(page);
+  await page.screenshot({ path:join(output,'admin-desktop.png'), fullPage:true });
+  await page.setViewportSize({width:390,height:844});
+  await noOverflow(page);
+  await page.screenshot({ path:join(output,'admin-mobile.png'), fullPage:true });
+  await page.getByRole('button', { name:'Toggle navigation' }).click();
+  await page.screenshot({ path:join(output,'admin-mobile-menu.png') });
+  await page.keyboard.press('Escape');
+  const memberPage = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:1 });
+  await signIn(memberPage, member);
+  await memberPage.getByRole('heading', { name:/Welcome, Visual member/ }).waitFor();
+  assert.equal(await memberPage.locator('.tip h2').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+  assert.equal(await memberPage.locator('.wf-member-hero a.button').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+  await noOverflow(memberPage);
+  await memberPage.screenshot({ path:join(output,'member-mobile.png'), fullPage:true });
+  assert.deepEqual(errors, []);
+  console.log('Waterfront visual QA passed. Screenshots: ' + output);
+} finally {
+  await browser.close();
+  server.kill();
+}

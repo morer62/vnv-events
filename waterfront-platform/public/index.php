@@ -152,28 +152,28 @@ try {
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#142f3a"><meta name="description" content="A private South Florida experiences club for mothers, hosted by VNV Events.">
-<title>The Waterfront Mom Club</title><?php if ($u): ?><link rel="stylesheet" href="assets.php?file=vnv-theme"><link rel="stylesheet" href="assets.php?file=vnv-panel"><?php endif; ?>
+<title>The Waterfront Mom Club</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><?php if ($u): ?><link rel="stylesheet" href="assets.php?file=vnv-theme"><link rel="stylesheet" href="assets.php?file=vnv-panel"><?php endif; ?>
 <link rel="stylesheet" href="assets.php?file=style"><link rel="stylesheet" href="assets.php?file=panel&amp;v=<?= filemtime(__DIR__.'/panel.css') ?>"><script defer src="assets.php?file=script&amp;v=<?= filemtime(__DIR__.'/club.js') ?>"></script>
 </head><body<?= $u ? ' class="wf-private"' : '' ?>>
 <a class="skip" href="#main">Skip to content</a>
 <?php if ($u): openPanel($u, $home, $view, $section); else: ?>
-<header class="header"><a class="brand" href="index.php"><span>The Waterfront</span><small>Mom Club</small></a>
-<nav aria-label="Club"><a href="index.php">Home</a>
-<a href="?view=login">Sign In</a><a class="nav-cta" href="?view=signup">Create Account</a>
+<header class="header"><a class="brand" href="https://waterfront.vnvevents.com/" aria-label="The Waterfront Mom Club home"><span>The Waterfront</span><small>Mom Club</small></a>
+<nav aria-label="Club"><a href="https://waterfront.vnvevents.com/">The club</a>
+<a href="?view=login">Member sign-in</a><a class="nav-cta" href="?view=signup">Join the club <span aria-hidden="true">↗</span></a>
 </nav></header>
 <main id="main">
 <?php endif; ?>
 <?php if ($notice !== ''): ?><p role="status" class="message"><?= h($notice) ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p role="alert" class="message error"><?= h($error) ?></p><?php endif; ?>
 <?php if ($view === 'home' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Waterfront workspace</p><h1>Overview</h1><p>Welcome, <?= h($u['name']) ?>.</p>
+<section class="wf-panel-page"><div class="wf-dashboard-hero"><div><p class="kicker">The Waterfront Mom Club · <?= $admin ? 'Administration' : 'Event team' ?></p><h1><?= $admin ? 'Your club, at a glance.' : 'The moments you help make.' ?></h1><p>Welcome back, <?= h($u['name']) ?>. <?= $admin ? 'Manage members and experiences from one calm workspace.' : 'Find your assigned experiences and guest check-in in one place.' ?></p></div><a class="button wf-hero-action" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assignments' ?> <span aria-hidden="true">↗</span></a></div>
 <?php if ($admin): ?><dl class="wf-stats"><?php foreach ($metrics as $label=>$value): ?><div class="card"><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl><?php endif; ?>
 <section class="wf-block"><h2><?= $admin ? 'Event workspace' : 'Assigned experiences' ?></h2>
 <?php if (!$staffEvents): ?><p><?= $admin ? 'No experiences yet. Create your first draft when the event details are ready.' : 'No experiences have been assigned to you yet.' ?></p><?php endif; ?>
 <div class="wf-actions"><a class="button" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assigned experiences' ?></a>
 <a class="button wf-secondary" href="?view=operations&amp;section=roster">Reservations &amp; Check-in</a></div></section></section>
 <?php elseif ($view === 'home'): ?>
-<section class="hero"><div><p class="kicker">A South Florida social club</p>
+<section class="hero<?= $u ? ' wf-member-hero' : '' ?>"><div><p class="kicker">A South Florida social club</p>
 <h1><?= $u ? 'Welcome, ' . h($u['name']) : 'Make some time for yourself.' ?></h1>
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
 <?php if (!$u): ?><a class="button" href="?view=signup">Get Started</a>
@@ -182,7 +182,7 @@ try {
 </div><?php if (!$u): ?><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
 <track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
-</video><?php endif; ?></section>
+</video><?php else: ?><figure class="wf-member-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative Waterfront Mom Club yacht brunch concept"><figcaption>Club concept imagery</figcaption></figure><?php endif; ?></section>
 <?php if ($u && $u['status'] === 'active'): ?>
 <section class="wf-block"><h2>Next at Waterfront</h2>
 <?php if ($featured = ($home['experiences'][0] ?? null)): ?>
@@ -221,7 +221,7 @@ try {
 <?php button('Save'); endif; ?></article><?php endforeach; ?>
 </div></section><?php endif; ?>
 <?php elseif (in_array($view, ['login','signup','forgot','resend','verify','reset','activate-admin'], true)): ?>
-<section class="narrow"><p class="kicker">The Waterfront Mom Club</p>
+<section class="wf-auth"><div class="wf-auth-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative club brunch concept on the water"><div><p class="kicker">The Waterfront Mom Club</p><p>A seat for every side of you.</p><small>Club concept imagery</small></div></div><div class="wf-auth-card"><p class="kicker">Your club access</p>
 <?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access']; ?>
 <h1><?= h($names[$view]) ?></h1>
 <?php startForm($view, in_array($view, ['verify','reset','activate-admin'], true) ? ['token'=>inputText($_GET,'token')] : []);
@@ -237,7 +237,7 @@ button($names[$view]); ?>
 <p><a href="?view=forgot">Forgot password?</a> · <a href="?view=resend">Resend verification</a></p>
 <p>Already a Waterfront member through VNV Events? <a href="https://vnvevents.com/panel/waterfront">Use your existing VNV account</a>.</p>
 <?php endif; ?>
-</section>
+<p class="wf-auth-back"><a href="https://waterfront.vnvevents.com/">← Return to the club</a></p></div></section>
 <?php elseif (in_array($view,['terms','privacy','guidelines'],true)): ?>
 <section class="narrow"><p class="kicker">The Waterfront Mom Club</p>
 <?php if ($view === 'terms'): ?>
@@ -472,6 +472,6 @@ $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experie
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>
 <?php if ($u): closePanel(); else: ?></main>
-<footer><p>The Waterfront Mom Club · A VNV Events experience</p><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="?view=guidelines">Community guidelines</a><a href="?view=delete">Account deletion</a><a href="mailto:contact@vnvevents.com">Contact</a></nav></footer>
+<footer class="wf-public-footer"><a class="brand" href="https://waterfront.vnvevents.com/"><span>The Waterfront</span><small>Mom Club</small></a><p>A VNV Events experience in South Florida.</p><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="?view=guidelines">Community guidelines</a><a href="?view=delete">Account deletion</a><a href="mailto:contact@vnvevents.com">Contact</a></nav></footer>
 <?php endif; ?>
 </body></html>

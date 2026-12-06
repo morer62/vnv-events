@@ -5,7 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { AccessibilityInfo, Alert, AppState, Image, Linking, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -73,9 +73,9 @@ function ClubBottomActions({ state, navigation }) {
   </View>;
 }
 
-function Button({ children, onPress, disabled, secondary, danger }) {
+function Button({ children, onPress, disabled, secondary, danger, block }) {
   return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
-    style={({ pressed }) => [s.button, secondary && s.secondary, danger && s.danger, (disabled || pressed) && s.dim]}>
+    style={({ pressed }) => [s.button, secondary && s.secondary, danger && s.danger, block && s.buttonBlock, (disabled || pressed) && s.dim]}>
     <Text style={[s.buttonText, secondary && s.secondaryText]}>{children}</Text>
   </Pressable>;
 }
@@ -244,6 +244,7 @@ function ClubApp() {
         setMembers([]);
       }
       setData(next);
+      setError('');
     } catch (e) {
       if (id !== requests.current) return;
       if (authToken && e.status === 401) await clearSession();
@@ -342,6 +343,7 @@ function ClubApp() {
         onPress={() => { setTab('Notifications'); setError(''); setNotice(''); setPassword(''); setDeleteMode(false); }}>
         <Text style={s.secondaryText}>Updates{data.notices.some(n => !n.read_at) ? ' (new)' : ''}</Text></Pressable>}
     </View>}
+    <KeyboardAvoidingView style={s.screenBody} behavior={authenticated ? undefined : Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(token)} tintColor={palette.sage} />}
       contentContainerStyle={[s.content, !authenticated && s.authContent]}>
@@ -354,10 +356,12 @@ function ClubApp() {
         <Button secondary onPress={() => { clearSession().catch(() => setError('Unable to remove the saved session.')); }}>Sign out on this device</Button>
       </View> : null}
       {!starting && !authenticated && !token && page !== 'intro' ? <>
-      <View style={s.authBrand}><Image source={require('./assets/icon.png')} style={s.authLogo} resizeMode="contain" />
-        <Text style={s.authWordmark}>The Waterfront Mom Club</Text></View>
-      <View style={s.panel}>
+      <View style={s.authScene}><Image source={require('./assets/club-intro-poster.jpg')} style={s.authSceneImage} resizeMode="cover" accessibilityLabel="Waterfront club concept film still" />
+        <View style={s.authSceneShade} /><View style={s.authSceneText}><Text style={s.authSceneKicker}>THE WATERFRONT MOM CLUB</Text><Text style={s.authSceneTitle}>A seat for every side of you.</Text><Text style={s.authSceneNote}>Club concept imagery</Text></View></View>
+      <View style={[s.panel, s.authPanel]}>
+        <Text style={s.kicker}>YOUR CLUB ACCESS</Text>
         <Text style={s.title}>{{ signup:'Create Account', login:'Sign In', forgot:'Forgot Password', resend:'Resend Verification' }[page]}</Text>
+        <Text style={s.copy}>{page === 'login' ? 'Welcome back. Your experiences and people are waiting.' : page === 'signup' ? 'Join the community and discover what is next.' : 'We will send a secure link to your email.'}</Text>
         {page === 'signup' && <Input label="Your name" value={name} change={setName} />}
         <Input label="Email address" value={email} change={setEmail} email />
         {page === 'signup' && <>
@@ -370,20 +374,22 @@ function ClubApp() {
           <Check checked={terms} onPress={() => setTerms(!terms)}>I am 18 or older and accept the club terms.</Check>
           <Button secondary onPress={() => web('terms')}>Read the terms</Button>
         </>}
-        <Button disabled={busy || page === 'signup' && (!terms || !county)}
+        <Button block disabled={busy || page === 'signup' && (!terms || !county)}
           onPress={() => submit(page, page === 'signup' ? { email, password, name, county, referral_code:referralCode, adult_terms: terms }
             : page === 'login' ? { email, password } : { email })}>
           {busy ? 'Please wait…' : page === 'login' ? 'Sign In' : page === 'signup' ? 'Create Account' : 'Send email'}
         </Button>
-        {page === 'login' ? <>
-          <Button secondary onPress={() => navigate('forgot')}>Forgot Password</Button>
-          <Button secondary onPress={() => navigate('resend')}>Resend Verification</Button>
-        </> : <Button secondary onPress={() => navigate('login')}>Back to Sign In</Button>}
-        <Button secondary onPress={() => navigate('intro')}>About the club</Button>
+        {page === 'login' ? <View style={s.authLinks}>
+          <Pressable accessibilityRole="button" onPress={() => navigate('forgot')} style={s.authLink}><Text style={s.authLinkText}>Forgot password?</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => navigate('resend')} style={s.authLink}><Text style={s.authLinkText}>Resend verification</Text></Pressable>
+        </View> : <Button secondary onPress={() => navigate('login')}>Back to Sign In</Button>}
+        <Pressable accessibilityRole="button" onPress={() => navigate('intro')} style={s.aboutLink}><Text style={s.aboutLinkText}>Watch the club film</Text></Pressable>
       </View></> : null}
       {authenticated && (admin || staff) && tab === 'Home' ? <>
-        <Text style={s.kicker}>{admin ? 'Club administration' : 'Event staff'}</Text>
-        <Text style={s.title}>{admin ? 'Overview' : 'Your events'}</Text>
+        <View style={s.homeHero}><Text style={s.homeHeroKicker}>{admin ? 'CLUB ADMINISTRATION' : 'EVENT TEAM'}</Text>
+          <Text style={s.homeHeroTitle}>{admin ? 'Your club, at a glance.' : 'The moments you help make.'}</Text>
+          <Text style={s.homeHeroCopy}>Welcome back, {data.user.name}. {admin ? 'Manage members and experiences from one calm workspace.' : 'Your assigned experiences and guest check-in are right here.'}</Text>
+        </View>
         {admin && <View style={s.statGrid}>{Object.entries(operations.overview || {}).map(([label, value]) =>
           <View key={label} style={s.statCard}><Text style={s.statNumber}>{value}</Text><Text style={s.statLabel}>{label}</Text></View>)}</View>}
         <Text style={s.heading}>{admin ? 'Event workspace' : 'Your assignments'}</Text>
@@ -527,8 +533,13 @@ function ClubApp() {
         </>}
       </> : null}
       {authenticated && data.user.role === 'member' && tab === 'Home' ? <>
-        <Text style={s.kicker}>Your club in South Florida</Text><Text style={s.title}>Welcome, {data.user.name}</Text>
+        <View style={s.memberHero}><Text style={s.kicker}>YOUR CLUB IN SOUTH FLORIDA</Text><Text style={s.memberHeroTitle}>Welcome, {data.user.name}</Text>
+          <Text style={s.copy}>Good things happen when we make time for each other.</Text></View>
         {!active && <Text style={s.notice}>Your email is verified. Your club access is awaiting review.</Text>}
+        {active && <View style={s.panel}><Text style={s.kicker}>YOUR NEXT MOMENT</Text>
+          {data.experiences[0] ? <><Text style={s.heading}>{data.experiences[0].title}</Text><Text style={s.copy}>{experienceDate(data.experiences[0].starts_at)} · {data.experiences[0].location}</Text></>
+            : <Text style={s.copy}>New experiences will appear here when they are announced.</Text>}
+          <Button onPress={() => setTab('Discover')}>Explore experiences</Button></View>}
         {data.tip && <View style={[s.panel, s.tip]}><Text style={[s.kicker, s.cream]}>For the modern mom · Daily tip</Text>
           <Text style={[s.heading, s.light]}>{data.tip.title}</Text><Text style={[s.copy, s.light]}>{data.tip.body}</Text>
           {activeMember && <Check dark checked={data.marks.includes(data.tip.id)} onPress={() => toggleMark(data.tip.id)} disabled={busy}>I tried this today</Check>}
@@ -675,7 +686,7 @@ function ClubApp() {
           <Button secondary onPress={() => { setDeleteMode(false); setPassword(''); }}>Go back</Button>
         </View>}
       </> : null}
-    </ScrollView>
+    </ScrollView></KeyboardAvoidingView>
   </SafeAreaView>; }
 
   if (starting) return <SafeAreaView style={s.centered}><Text style={s.copy}>Opening the club…</Text></SafeAreaView>;
@@ -725,7 +736,21 @@ const s = StyleSheet.create({
   introTitle:{ color:palette.paper, fontFamily:'serif', fontSize:42, lineHeight:46 }, introCopy:{ color:palette.paper, fontSize:17, lineHeight:24, marginBottom:9 },
   introSkip:{ position:'absolute', top:18, right:20, minHeight:44, minWidth:60, alignItems:'center', justifyContent:'center', borderRadius:22, backgroundColor:'#07171a99' },
   introSkipText:{ color:'#fff', fontWeight:'700' },
-  authContent:{ maxWidth:440, justifyContent:'center', paddingTop:30, paddingBottom:50 },
+  screenBody:{ flex:1 },
+  authContent:{ maxWidth:520, paddingHorizontal:0, paddingTop:0, paddingBottom:34, gap:0 },
+  authScene:{ height:190, backgroundColor:palette.ink, overflow:'hidden' },
+  authSceneImage:{ width:'100%', height:'100%' },
+  authSceneShade:{ ...StyleSheet.absoluteFillObject, backgroundColor:'#10262cb8' },
+  authSceneText:{ position:'absolute', left:25, right:25, bottom:21, gap:5 },
+  authSceneKicker:{ color:palette.gold, fontSize:10, fontWeight:'700', letterSpacing:2 },
+  authSceneTitle:{ color:palette.paper, fontFamily:'serif', fontSize:28, lineHeight:32, maxWidth:310 },
+  authSceneNote:{ color:'#e7ece6', fontSize:10, marginTop:5 },
+  authPanel:{ borderRadius:0, borderWidth:0, paddingHorizontal:24, paddingTop:23, paddingBottom:30, gap:11, backgroundColor:palette.paper },
+  authLinks:{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between', gap:12 },
+  authLink:{ minHeight:44, justifyContent:'center' },
+  authLinkText:{ color:palette.sage, fontSize:14, fontWeight:'700', textDecorationLine:'underline' },
+  aboutLink:{ alignSelf:'center', minHeight:44, justifyContent:'center', paddingHorizontal:8 },
+  aboutLinkText:{ color:palette.sage, fontSize:14, fontWeight:'700', textDecorationLine:'underline' },
   authBrand:{ alignItems:'center', gap:9, marginBottom:12 }, authLogo:{ width:76, height:76, borderRadius:18 },
   authWordmark:{ color:palette.ink, fontFamily:'serif', fontSize:22, textAlign:'center' },
   passwordRow:{ position:'relative' }, passwordInput:{ paddingRight:56 },
@@ -737,21 +762,28 @@ const s = StyleSheet.create({
   headerLink:{ minHeight:44, justifyContent:'center', paddingHorizontal:6 },
   wordmark:{ fontFamily:'serif', fontSize:22, color:palette.ink }, brandSub:{ fontSize:10, fontWeight:'700', letterSpacing:3, color:palette.sage },
   content:{ width:'100%', maxWidth:740, alignSelf:'center', paddingHorizontal:21, paddingTop:22, paddingBottom:38, gap:13 },
+  homeHero:{ backgroundColor:palette.ink, padding:23, gap:8, marginHorizontal:-21, marginTop:-22, marginBottom:10, minHeight:210, justifyContent:'center' },
+  homeHeroKicker:{ color:palette.gold, fontSize:10, letterSpacing:1.8, fontWeight:'700' },
+  homeHeroTitle:{ color:palette.paper, fontFamily:'serif', fontSize:33, lineHeight:37 },
+  homeHeroCopy:{ color:'#e1ece5', fontSize:15, lineHeight:22 },
+  memberHero:{ paddingBottom:16, borderBottomWidth:1, borderColor:palette.line, gap:5, marginBottom:4 },
+  memberHeroTitle:{ fontFamily:'serif', color:palette.ink, fontSize:36, lineHeight:40 },
   kicker:{ color:palette.sage, fontSize:13, letterSpacing:1.4, fontWeight:'700', textTransform:'uppercase' },
   title:{ fontFamily:'serif', fontSize:30, lineHeight:35, color:palette.ink }, heading:{ fontFamily:'serif', fontSize:23, lineHeight:28, color:palette.ink },
   copy:{ color:palette.ink, lineHeight:24, fontSize:16 }, label:{ color:palette.ink, fontWeight:'600', fontSize:15 },
   cream:{ color:palette.gold }, light:{ color:palette.cream }, tip:{ backgroundColor:palette.ink, borderColor:palette.ink },
-  panel:{ backgroundColor:palette.paper, padding:17, gap:9, borderRadius:15, borderWidth:1, borderColor:palette.line },
+  panel:{ backgroundColor:palette.paper, padding:17, gap:9, borderRadius:5, borderWidth:1, borderColor:palette.line },
   partnerImage:{ width:'100%', aspectRatio:16/9, borderRadius:10, backgroundColor:'#ebe9e1' },
   partnerLogo:{ width:160, height:96 },
   statGrid:{ flexDirection:'row', flexWrap:'wrap', gap:10 },
-  statCard:{ width:'48%', flexGrow:1, minHeight:96, backgroundColor:palette.paper, borderWidth:1, borderColor:palette.line, borderRadius:12, padding:13, justifyContent:'center' },
+  statCard:{ width:'48%', flexGrow:1, minHeight:96, backgroundColor:palette.paper, borderWidth:1, borderColor:palette.line, borderRadius:4, padding:13, justifyContent:'center' },
   statNumber:{ color:palette.sage, fontSize:25, fontWeight:'800' }, statLabel:{ color:palette.ink, fontSize:13, fontWeight:'600' },
   video:{ borderRadius:15, aspectRatio:16/9, width:'100%', backgroundColor:palette.ink, marginVertical:7 },
-  button:{ alignSelf:'flex-start', minHeight:46, justifyContent:'center', paddingVertical:10, paddingHorizontal:16, borderRadius:24, backgroundColor:palette.sage },
+  button:{ alignSelf:'flex-start', minHeight:48, justifyContent:'center', paddingVertical:11, paddingHorizontal:18, borderRadius:3, backgroundColor:palette.ink },
+  buttonBlock:{ alignSelf:'stretch', alignItems:'center' },
   secondary:{ backgroundColor:palette.paper, borderWidth:1, borderColor:palette.sage }, buttonText:{ fontWeight:'700', fontSize:15, color:'#fff' },
   secondaryText:{ color:palette.sage }, danger:{ backgroundColor:palette.danger }, dim:{ opacity:0.65 },
-  inputBlock:{ gap:5 }, input:{ minHeight:48, paddingHorizontal:12, paddingVertical:9, borderColor:'#8eaaa0', borderWidth:1, borderRadius:8, backgroundColor:'#fff', color:palette.ink, fontSize:16 },
+  inputBlock:{ gap:5 }, input:{ minHeight:48, paddingHorizontal:12, paddingVertical:9, borderColor:'#8eaaa0', borderWidth:1, borderRadius:2, backgroundColor:'#fff', color:palette.ink, fontSize:16 },
   check:{ minHeight:45, flexDirection:'row', alignItems:'center', gap:9 }, checkText:{ flexShrink:1 },
   box:{ width:24, height:24, borderWidth:1, borderColor:palette.sage, backgroundColor:palette.paper, color:palette.paper, borderRadius:4, textAlign:'center', fontWeight:'700', overflow:'hidden' },
   boxOn:{ backgroundColor:palette.sage }, filters:{ flexDirection:'row', flexWrap:'wrap', columnGap:13 },
@@ -761,7 +793,7 @@ const s = StyleSheet.create({
   bottomAction:{ flex:1, alignItems:'center', justifyContent:'center', minHeight:52, gap:3, paddingHorizontal:2 },
   bottomLabel:{ color:'#d9e1dc', fontSize:10, fontWeight:'700' }, bottomLabelActive:{ color:palette.gold },
   drawer:{ backgroundColor:palette.ink }, drawerContent:{ paddingBottom:30 },
-  drawerBrand:{ margin:14, marginBottom:20, padding:18, borderRadius:14, borderWidth:1, borderColor:'#496056', backgroundColor:'#1c4146' },
+  drawerBrand:{ margin:14, marginBottom:20, padding:18, borderRadius:3, borderWidth:1, borderColor:'#496056', backgroundColor:'#1c4146' },
   drawerTitle:{ color:palette.paper, fontFamily:'serif', fontSize:19 }, drawerSub:{ color:palette.gold, fontSize:10, fontWeight:'800', letterSpacing:3 },
   drawerGroup:{ marginBottom:16 }, drawerGroupTitle:{ color:palette.gold, fontSize:11, fontWeight:'800', letterSpacing:1.5, textTransform:'uppercase', marginHorizontal:20, marginBottom:7 },
   drawerLink:{ flexDirection:'row', alignItems:'center', gap:12, minHeight:48, paddingHorizontal:15, marginHorizontal:9, borderRadius:11 },
