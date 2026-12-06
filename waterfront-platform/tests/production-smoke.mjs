@@ -30,7 +30,7 @@ for (const email of emails) {
   cookie = login.headers.get('set-cookie')?.split(';')[0] || cookie;
   try {
     for (const [view, marker] of [
-      ['?view=dashboard', 'Overview'],
+      ['?view=dashboard', 'Your club, at a glance.'],
       ['?view=operations&section=users', 'Search verified members'],
       ['?view=operations&section=events', 'New free experience'],
       ['?view=operations&section=roster', 'Open roster'],
