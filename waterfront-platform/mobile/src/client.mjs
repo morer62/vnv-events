@@ -37,6 +37,7 @@ export async function request(action, { token, data, form, params, signal } = {}
   if (data !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(apiUrl(action, params), {
     method: data === undefined && form === undefined ? 'GET' : 'POST',
+    cache: 'no-store',
     headers,
     body: form ?? (data === undefined ? undefined : JSON.stringify(data)),
     signal,

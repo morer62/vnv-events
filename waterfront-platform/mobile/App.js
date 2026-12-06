@@ -225,9 +225,17 @@ function ClubApp() {
     const ctl = new AbortController();
     const timeout = setTimeout(() => ctl.abort(), 14000);
     try {
-      const next = await request('home', { token: authToken, signal: ctl.signal });
+      const loadHome = nonce => request('home', { token: authToken, signal: ctl.signal, params: authToken ? { session_check: nonce } : undefined });
+      let next;
+      try { next = await loadHome(Date.now()); }
+      catch (e) { if (!authToken || e.status !== 401) throw e; next = await loadHome(Date.now() + 1); }
+      if (authToken && !next.user) next = await loadHome(Date.now() + 2);
       if (id !== requests.current) return;
-      if (authToken && !next.user) throw new Error('The server did not recognize the saved session. Please try again.');
+      if (authToken && !next.user) {
+        const missingSession = new Error('The server did not recognize the saved session. Please sign in again.');
+        missingSession.status = 401;
+        throw missingSession;
+      }
       if (authToken && ['admin','staff'].includes(next.user?.role) && next.user?.status === 'active') {
         const nextOperations = await request('operations', { token: authToken, signal: ctl.signal });
         if (id !== requests.current) return;
