@@ -44,6 +44,128 @@ $divisions = [
     ],
 ];
 
+// Editorial content for the four division landing pages. Service URLs and card
+// imagery still come from the subdivision catalog below.
+$divisionEditorial = [
+    'gourmet-hospitality' => [
+        'meta_description' => 'Live food stations, catering menus, bar and event staff for South Florida events. One team for food and hospitality.',
+        'eyebrow' => 'VNV Gourmet & Hospitality',
+        'title_before' => 'Catering & ',
+        'title_accent' => 'hospitality',
+        'title_after' => ' for South Florida events',
+        'subtitle' => 'Food stations, catering menus, bar and staff, planned by one team.',
+        'hero_image' => 'assets/images/vnv-gourmet-hero-small-fast.webp',
+        'hero_alt' => 'Catering spread prepared for a VNV Gourmet event',
+        'pillars' => [
+            ['title' => 'Prepared in front of your guests', 'description' => 'Our live stations are cooked and served on site.'],
+            ['title' => 'Food, bar and staff together', 'description' => 'One plan for the menu, the bar and the people serving it.'],
+            ['title' => 'Menus built around your event', 'description' => 'Options shaped by your guests, your venue and your timing.'],
+        ],
+        'services_heading' => 'What are you serving?',
+        'services' => [
+            ['key' => 'live-food-stations', 'description' => 'Pasta, crepes, tacos and other chef-led stations, served live.'],
+            ['key' => 'catering', 'name' => 'Catering Menus', 'description' => 'Full catering for weddings, private parties and corporate events.'],
+            ['key' => 'corporate-boxed-meals', 'description' => 'Individually packed meals for meetings and office events.'],
+            ['key' => 'gourmet-to-go', 'description' => 'Chef-prepared trays and boxes for pickup, with delivery options by address.'],
+            ['key' => 'bar-beverage', 'description' => 'Bartenders and bar setup for your guests.'],
+            ['key' => 'event-staffing', 'description' => 'Servers and staff for setup, service and breakdown.'],
+        ],
+        'featured' => [
+            ['name' => 'Pasta Station', 'description' => 'Pasta and sauces prepared to order for each guest.', 'url' => 'pasta-station-catering-south-florida/', 'image' => 'assets/images/service_photos/pasta_station_1.webp', 'alt' => 'Pasta station prepared for service'],
+            ['name' => 'Appetizer Station', 'description' => 'Seven selected bites per guest; presentation confirmed in your proposal.', 'url' => 'appetizer-catering-south-florida/', 'image' => 'assets/images/vnv-gourmet-to-go/signature-appetizer-box.webp', 'alt' => 'Assorted appetizer bites'],
+            ['name' => 'Crepes Station', 'description' => 'Sweet and savory crepes made on the spot.', 'url' => 'crepes-catering-south-florida/', 'image' => 'assets/images/service_photos/crepes_station_1.webp', 'alt' => 'Crepes prepared for service'],
+            ['name' => 'Taco Station', 'description' => "Tacos built fresh with your guests' choice of fillings.", 'url' => 'taco-station-catering-south-florida/', 'image' => 'assets/images/service_photos/tacos.webp', 'alt' => 'Tacos prepared for service'],
+        ],
+    ],
+    'visual-experiences' => [
+        'meta_description' => 'Décor, florals, backdrops, lighting and LED for South Florida events. Designed and set up by the VNV team.',
+        'eyebrow' => 'VNV Visual Experiences',
+        'title_before' => 'Décor & ',
+        'title_accent' => 'visual experiences',
+        'title_after' => '',
+        'subtitle' => 'Florals, backdrops, lighting and LED that turn a venue into your event.',
+        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4083.webp',
+        'hero_alt' => 'Guests at the Victoria Venezuela Foundation event backdrop',
+        'pillars' => [
+            ['title' => 'Designed around your theme', 'description' => 'Every piece starts from your style, colors and story.'],
+            ['title' => 'Set up by our team', 'description' => 'Installation and breakdown coordinated for your event.'],
+            ['title' => 'Made for the photos', 'description' => 'Spaces your guests will want to stand in.'],
+        ],
+        'services_heading' => 'How should your event look?',
+        'services' => [
+            ['key' => 'decor-floral-design', 'description' => 'Florals, centerpieces and arches styled to your theme.'],
+            ['key' => 'immersive-experiences', 'description' => 'Themed rooms and installations guests can walk into.'],
+            ['key' => 'custom-photo-sets', 'description' => 'Photo spots designed for your event or brand.'],
+            ['key' => 'backdrops-scenic-design', 'description' => 'Backdrops and scenic pieces that frame the room.'],
+            ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.'],
+            ['key' => 'led-digital-experiences', 'description' => 'LED screens for content, sponsors and live feeds.'],
+            ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.'],
+            ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
+        ],
+        'proof' => [
+            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4083.webp', 'alt' => 'Guests posing at the Victoria Venezuela Foundation golf tournament photo backdrop', 'caption' => 'Victoria Venezuela Foundation — event photo opportunity'],
+            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4415.webp', 'alt' => 'Guests at a Victoria Venezuela Foundation golf tournament photo opportunity', 'caption' => 'Victoria Venezuela Foundation — guest experience'],
+        ],
+    ],
+    'entertainment-media' => [
+        'meta_description' => 'DJs, sound, photo booths, photography, video and live streaming for South Florida events.',
+        'eyebrow' => 'VNV Entertainment & Media',
+        'title_before' => 'Entertainment & ',
+        'title_accent' => 'media',
+        'title_after' => '',
+        'subtitle' => 'Music that sets the energy, and photo and video that keep the night.',
+        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp',
+        'hero_alt' => 'Speaker using a microphone at the Victoria Venezuela Foundation golf tournament',
+        'pillars' => [
+            ['title' => 'DJs who read the room', 'description' => 'The music follows your crowd, not a fixed playlist.'],
+            ['title' => 'Sound set up for your space', 'description' => 'Audio planned for your venue, speeches and show.'],
+            ['title' => "Content you'll actually use", 'description' => 'Photos and video ready to share after your event.'],
+        ],
+        'services_heading' => 'Set the energy',
+        'services' => [
+            ['key' => 'dj-music', 'url' => 'vnv-live/', 'description' => 'DJs, karaoke and live music for every kind of crowd.'],
+            ['key' => 'professional-audio', 'description' => 'Speakers, mics and sound for speeches and shows.'],
+            ['key' => 'photo-booth-experiences', 'description' => 'Print, 360° and glam booths your guests line up for.'],
+            ['key' => 'photography', 'description' => 'The big moments and the small details, captured.'],
+            ['key' => 'videography', 'description' => 'Highlight films and full coverage of your event.'],
+            ['key' => 'live-streaming', 'description' => "Bring guests who can't be there into the room."],
+            ['key' => 'podcast-production', 'description' => 'Record and produce your podcast at VNV Studio.'],
+            ['key' => 'content-production', 'description' => 'Reels and branded content made from your event.'],
+        ],
+        'proof' => [
+            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp', 'alt' => 'Speaker using event audio at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — sound and audiovisual support'],
+            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4049.webp', 'alt' => 'Event audio and technical equipment at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — technical support'],
+        ],
+    ],
+    'event-production' => [
+        'meta_description' => 'Event planning, day-of coordination and logistics for South Florida events, with VNV-Q keeping everyone on one plan.',
+        'eyebrow' => 'VNV Planning & Coordination',
+        'title_before' => 'Planning & ',
+        'title_accent' => 'coordination',
+        'title_after' => '',
+        'subtitle' => 'A planner before the event, a coordinator on the day, and one shared plan.',
+        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp',
+        'hero_alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament',
+        'pillars' => [
+            ['title' => 'One plan, one timeline', 'description' => 'Budget, vendors and schedule in one place.'],
+            ['title' => 'One point of contact', 'description' => 'Your planner keeps vendors moving in the same direction.'],
+            ['title' => 'Someone in charge on the day', 'description' => 'A dedicated coordinator runs the schedule on site.'],
+        ],
+        'services_heading' => 'How much help do you need?',
+        'services' => [
+            ['key' => 'planning-coordination', 'name' => 'Event Planning', 'description' => 'A planner who builds the budget, vendors and timeline with you.'],
+            ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'description' => 'A coordinator who runs your schedule on the event day.'],
+            ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
+            ['key' => 'logistics-infrastructure', 'description' => 'Tents, rentals and setup logistics for your venue.'],
+        ],
+        'proof' => [
+            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Registration team using event technology at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest registration'],
+            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4078.webp', 'alt' => 'Guests arriving at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest arrival'],
+        ],
+        'platform' => ['title' => 'Powered by VNV-Q', 'description' => 'Your budget, vendors and timeline in one client portal, shared with your planner.', 'url' => 'vnv-support', 'link' => 'How VNV-Q works'],
+    ],
+];
+
 $subdivisions = [
     'gourmet-hospitality' => [
         'catering' => [
@@ -264,6 +386,7 @@ $subdivisions = [
 ];
 
 foreach ($divisions as $key => &$division) {
+    $division['editorial'] = $divisionEditorial[$key];
     $division['subdivisions'] = $subdivisions[$key];
     $division['links'] = array_column($division['subdivisions'], 'url', 'name');
 }

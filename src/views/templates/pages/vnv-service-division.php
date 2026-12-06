@@ -12,9 +12,11 @@ if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
 $division = VnvCommercialCatalog::divisionLanding($divisionKey);
 echo TemplateResponse::render(__DIR__ . '/vnv-service-division.twig', [
     'division' => $division,
+    'skip_base_inter_font' => true,
     'seo' => [
         'title' => $division['name'] . ' for South Florida Events | VNV Events',
-        'description' => $division['summary'] . ' Explore options and check availability for your event in South Florida.',
+        'description' => $division['editorial']['meta_description'],
         'canonical' => SiteContext::DEFAULT_PUBLIC_BASE_URL . '/' . $division['url'],
+        'og_image' => SiteContext::DEFAULT_PUBLIC_BASE_URL . '/' . $division['editorial']['hero_image'],
     ],
 ]);

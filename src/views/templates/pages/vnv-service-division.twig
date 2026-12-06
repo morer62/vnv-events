@@ -1,28 +1,128 @@
 {% extends 'templates/base.twig' %}
-{% block styles %}<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-1'}) }}">{% endblock %}
+{% block styles %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-2'}) }}">{% endblock %}
 {% block body %}
 {% include 'templates/layout/publicHeaderVnv.html.twig' %}
-<main class="vnv-catalog-shell vnv-division-page">
-    <header class="vnv-division-header">
-        <a href="{{ path('store-categories/') }}">All services</a>
-        <h1>{{ division.name }}</h1>
-        <p>{{ division.summary }}</p>
+{% set story = division.editorial %}
+<main class="vnv-division-page">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for(story.hero_image) }}" alt="{{ story.hero_alt }}" width="1440" height="720" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path('store-categories/') }}">All services <span aria-hidden="true">↗</span></a>
+            <p class="vnv-division-eyebrow">{{ story.eyebrow }}</p>
+            <h1>{{ story.title_before }}<em>{{ story.title_accent }}</em>{{ story.title_after }}</h1>
+            <p class="vnv-division-hero__subtitle">{{ story.subtitle }}</p>
+            <div class="vnv-division-actions">
+                <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request>Start a request</button>
+                <a class="vnv-division-button vnv-division-button--outline" href="#division-services">Explore services</a>
+            </div>
+        </div>
     </header>
-    <div class="vnv-division-grid">
-        {% for card in division.cards %}
-        <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-service-{{ loop.index }}">
-            <div class="vnv-division-card__photo">
-                <img src="{{ asset_for(card.image) }}" alt="{{ card.alt }}" width="420" height="252" decoding="async" {% if loop.index > 2 %}loading="lazy"{% endif %}>
+
+    <section class="vnv-division-inner vnv-division-pillars" aria-labelledby="division-value-heading">
+        <h2 id="division-value-heading" class="vnv-division-visually-hidden">Why work with VNV Events</h2>
+        {% for pillar in story.pillars %}
+            <div class="vnv-division-pillar">
+                <span class="vnv-division-pillar__number" aria-hidden="true">0{{ loop.index }}</span>
+                <h3>{{ pillar.title }}</h3>
+                <p>{{ pillar.description }}</p>
             </div>
-            <div class="vnv-division-card__body">
-                <h2 id="division-service-{{ loop.index }}">{{ card.name }}</h2>
-                <p>{{ card.description }}</p>
-                {% if card.price %}<p class="vnv-division-card__price">{{ card.price }}</p>{% endif %}
-                <span class="vnv-division-card__action">{{ card.action }} {% include 'templates/components/vnv-arrow.twig' with {size: 14} %}</span>
-            </div>
-        </a>
         {% endfor %}
-    </div>
+    </section>
+
+    <section id="division-services" class="vnv-division-inner vnv-division-section vnv-division-services">
+        <p class="vnv-division-kicker">Explore our services</p>
+        <h2>{{ story.services_heading }}</h2>
+        <div class="vnv-division-grid">
+            {% for card in division.cards %}
+                <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-service-{{ loop.index }}">
+                    <img src="{{ asset_for(card.image) }}" alt="" width="640" height="430" decoding="async" loading="lazy">
+                    <span class="vnv-division-card__shade"></span>
+                    <span class="vnv-division-card__body">
+                        <h3 id="division-service-{{ loop.index }}">{{ card.name }}</h3>
+                        <span>{{ card.description }}</span>
+                        <span class="vnv-division-card__arrow" aria-hidden="true">↗</span>
+                    </span>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if story.featured is defined %}
+        <section class="vnv-division-inner vnv-division-section vnv-division-featured">
+            <p class="vnv-division-kicker">VNV Gourmet</p>
+            <h2>Featured catering experiences</h2>
+            <div class="vnv-division-grid vnv-division-grid--featured">
+                {% for card in story.featured %}
+                    <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-featured-{{ loop.index }}">
+                        <img src="{{ asset_for(card.image) }}" alt="" width="640" height="430" decoding="async" loading="lazy">
+                        <span class="vnv-division-card__shade"></span>
+                        <span class="vnv-division-card__body">
+                            <h3 id="division-featured-{{ loop.index }}">{{ card.name }}</h3>
+                            <span>{{ card.description }}</span>
+                            <span class="vnv-division-card__arrow" aria-hidden="true">↗</span>
+                        </span>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if story.platform is defined %}
+        <section class="vnv-division-inner vnv-division-platform">
+            <div>
+                <p class="vnv-division-kicker">One shared plan</p>
+                <h2>{{ story.platform.title }}</h2>
+                <p>{{ story.platform.description }}</p>
+            </div>
+            <a href="{{ path(story.platform.url) }}">{{ story.platform.link }} <span aria-hidden="true">↗</span></a>
+        </section>
+    {% endif %}
+
+    {% if story.proof is defined and story.proof|length %}
+        <section class="vnv-division-inner vnv-division-section vnv-division-proof">
+            <div class="vnv-division-section__heading">
+                <h2>From our recent events</h2>
+                <a href="https://www.instagram.com/vnv_events/" target="_blank" rel="noopener noreferrer">See more on Instagram <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="vnv-division-proof__grid">
+                {% for photo in story.proof %}
+                    <figure>
+                        <img src="{{ asset_for(photo.image) }}" alt="{{ photo.alt }}" width="720" height="480" decoding="async" loading="lazy">
+                        <figcaption>{{ photo.caption }}</figcaption>
+                    </figure>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="vnv-division-inner vnv-division-section vnv-division-related">
+        <p class="vnv-division-kicker">Complete your event</p>
+        <h2>One team for the whole event</h2>
+        <p>Add what you need. We coordinate it under one plan.</p>
+        <div class="vnv-division-related__grid">
+            {% for card in division.related %}
+                <a href="{{ path(card.url) }}">
+                    <img src="{{ asset_for(card.image) }}" alt="" width="440" height="320" decoding="async" loading="lazy">
+                    <span><strong>{{ card.name }}</strong><small>{{ card.description }}</small></span>
+                    <span aria-hidden="true">↗</span>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-cta">
+        <div class="vnv-division-inner">
+            <div>
+                <h2>Tell us about your event</h2>
+                <p>Date, guest count and location. We'll reply with options that fit.</p>
+            </div>
+            <div class="vnv-division-actions">
+                <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request>Start a request</button>
+                <a class="vnv-division-button vnv-division-button--outline" href="#division-services">Explore services</a>
+            </div>
+        </div>
+    </section>
 </main>
 {% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
 {% include 'templates/layout/publicFooterVnv.html.twig' %}

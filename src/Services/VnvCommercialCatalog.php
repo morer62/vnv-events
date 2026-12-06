@@ -61,27 +61,34 @@ final class VnvCommercialCatalog
         if ($division === null) return null;
 
         $landing = $division['landing'];
-        $products = self::productCards();
+        $editorial = $division['editorial'];
         $cards = [];
-        foreach ($landing['subdivisions'] ?? array_keys($division['subdivisions']) as $slug) {
-            $category = $division['subdivisions'][$slug];
-            [$photo, $alt, $description, $action] = $category['card'];
-            $pricedProduct = $category['card'][4] ?? null;
-            $price = $pricedProduct ? ($products[$pricedProduct]['price'] ?? '') : '';
-            if (preg_match('/^\$\d/', $price)) {
-                $price = 'From ' . $price;
-            }
-            $priceLabel = $category['card'][5] ?? '';
+        foreach ($editorial['services'] as $service) {
+            $category = $division['subdivisions'][$service['key']];
+            $photo = $category['card'][0] ?? null;
             $cards[] = [
-                'name' => $category['name'],
-                'url' => $category['url'],
-                'image' => 'assets/images/' . $photo,
-                'alt' => $alt,
-                'description' => $description,
-                'action' => $action,
-                'price' => preg_match('/\$\d/', $price)
-                    ? ($priceLabel === '' ? $price : $priceLabel . ' ' . lcfirst($price))
-                    : ($category['card_price'] ?? null),
+                'name' => $service['name'] ?? $category['name'],
+                'url' => $service['url'] ?? $category['url'],
+                'image' => $service['image'] ?? ($photo ? 'assets/images/' . $photo : $editorial['hero_image']),
+                'alt' => $service['alt'] ?? ($category['card'][1] ?? $editorial['hero_alt']),
+                'description' => $service['description'],
+            ];
+        }
+
+        $related = [];
+        foreach (self::divisions() as $otherKey => $other) {
+            if ($otherKey === $key) continue;
+            $related[] = [
+                'name' => $other['landing']['name'],
+                'url' => $other['landing']['url'],
+                'description' => [
+                    'gourmet-hospitality' => 'Food, bar and staff for your guests.',
+                    'visual-experiences' => 'Décor, lighting and scenic design.',
+                    'entertainment-media' => 'Music, sound, photo and video.',
+                    'event-production' => 'Planning, coordination and VNV-Q.',
+                ][$otherKey],
+                'image' => $other['editorial']['hero_image'],
+                'alt' => $other['editorial']['hero_alt'],
             ];
         }
 
@@ -90,6 +97,8 @@ final class VnvCommercialCatalog
             'url' => $landing['url'],
             'summary' => $landing['summary'] ?? $division['summary'],
             'cards' => $cards,
+            'editorial' => $editorial,
+            'related' => $related,
         ];
     }
 
