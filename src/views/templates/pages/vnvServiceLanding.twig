@@ -1,0 +1,80 @@
+{% extends 'templates/base.twig' %}
+{% block title %}{{ page.title }}{% endblock %}
+{% block meta_description %}{{ page.meta_description }}{% endblock %}
+{% block canonical %}{{ page.canonical_url }}{% endblock %}
+{% block og_image %}{{ page.product_image }}{% endblock %}
+{% block og_image_alt %}{{ page.image_alt }}{% endblock %}
+{% block head %}<script type="application/ld+json">{{ page.faq_schema|json_encode|raw }}</script>{% endblock %}
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-2'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-service-landing.css', {v:'service-landings-2'}) }}">
+{% endblock %}
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-division-page vnv-service-page">
+    <header class="vnv-division-hero vnv-service-hero">
+        {% if page.product_image %}<img class="vnv-division-hero__image" src="{{ page.product_image }}" alt="" width="1440" height="900" fetchpriority="high" decoding="async">{% endif %}
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <nav class="vnv-service-crumbs" aria-label="Breadcrumb">
+                <a href="{{ path(page.breadcrumb_division.url) }}">{{ page.breadcrumb_division.name }}</a><span aria-hidden="true">/</span>
+                <a href="{{ path(page.breadcrumb_subpillar.url) }}">{{ page.breadcrumb_subpillar.name }}</a><span aria-hidden="true">/</span>
+                <span aria-current="page">{{ page.breadcrumb_name }}</span>
+            </nav>
+            <p class="vnv-division-eyebrow">{{ page.eyebrow }}</p>
+            <h1>{{ page.h1_before }}<em>{{ page.h1_emphasis }}</em></h1>
+            <p class="vnv-division-hero__subtitle">{{ page.subtitle }}</p>
+            <div class="vnv-division-actions">
+                <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request data-vnv-request-service="{{ page.request_service_key }}">Start a request</button>
+                <a class="vnv-division-button vnv-division-button--outline" href="tel:+13052045427">Call</a>
+                <a class="vnv-division-button vnv-division-button--outline" href="{{ page.whatsapp_url }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-service-intro vnv-division-section">
+        <div><p class="vnv-division-kicker">The experience</p><h2>{{ page.intro }}</h2></div>
+        {% if page.product_image %}<img src="{{ page.product_image }}" alt="{{ page.image_alt }}" width="720" height="540" loading="lazy" decoding="async">{% endif %}
+    </section>
+
+    <section class="vnv-service-tint"><div class="vnv-division-inner vnv-division-section">
+        <p class="vnv-division-kicker">Ideal for</p><h2>{{ page.ideal_heading }}</h2>
+        <ul class="vnv-service-chips">{% for occasion in page.ideal_for %}<li>{{ occasion }}</li>{% endfor %}</ul>
+    </div></section>
+
+    <section class="vnv-division-inner vnv-division-section">
+        <p class="vnv-division-kicker">Why VNV</p><h2>{{ page.why_heading }}</h2>
+        <div class="vnv-service-three">{% for reason in page.why %}<article><span aria-hidden="true">0{{ loop.index }}</span><h3>{{ reason.title }}</h3><p>{{ reason.copy }}</p></article>{% endfor %}</div>
+    </section>
+
+    {% if page.included|length %}<section class="vnv-service-tint"><div class="vnv-division-inner vnv-division-section">
+        <p class="vnv-division-kicker">From the current Store listing</p><h2>What's included</h2>
+        <ul class="vnv-service-included">{% for item in page.included %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div></section>{% endif %}
+
+    <section class="vnv-division-inner vnv-division-section vnv-service-options">
+        <div><p class="vnv-division-kicker">Options &amp; pricing</p><h2>{{ page.price_label }}</h2><p>We'll confirm the setup for your venue and moment.</p></div>
+        <a class="vnv-service-text-link" href="{{ page.product_url }}">View options &amp; pricing <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section class="vnv-service-tint"><div class="vnv-division-inner vnv-division-section">
+        <p class="vnv-division-kicker">Pairs well with</p><h2>{{ page.pairs_heading }}</h2>
+        <div class="vnv-service-pairs">{% for pair in page.pairs %}<a href="{{ path(pair.url) }}">{{ pair.name }} <span aria-hidden="true">→</span></a>{% endfor %}</div>
+    </div></section>
+
+    <section class="vnv-division-inner vnv-division-section vnv-service-faq">
+        <p class="vnv-division-kicker">FAQ</p><h2>{{ page.faq_heading }}</h2>
+        {% for faq in page.faqs %}<details><summary>{{ faq.question }}</summary><p>{{ faq.answer }}</p></details>{% endfor %}
+    </section>
+
+    <section class="vnv-division-cta"><div class="vnv-division-inner">
+        <div><h2>{{ page.cta_heading }}</h2><p>{{ page.cta_copy }}</p></div>
+        <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request data-vnv-request-service="{{ page.request_service_key }}">Start a request</button>
+    </div></section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'service_landing_' ~ page.slug} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

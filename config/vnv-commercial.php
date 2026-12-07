@@ -72,7 +72,7 @@ $divisionEditorial = [
         ],
         'featured' => [
             ['name' => 'Pasta Station', 'description' => 'Pasta and sauces prepared to order for each guest.', 'url' => 'pasta-station-catering-south-florida/', 'image' => 'assets/images/service_photos/pasta_station_1.webp', 'alt' => 'Pasta station prepared for service'],
-            ['name' => 'Appetizer Station', 'description' => 'Seven selected bites per guest; presentation confirmed in your proposal.', 'url' => 'appetizer-catering-south-florida/', 'image' => 'assets/images/vnv-gourmet-to-go/signature-appetizer-box.webp', 'alt' => 'Assorted appetizer bites'],
+            ['name' => 'Appetizer Station', 'description' => 'Seven chef-made bites per guest to open the night.', 'url' => 'appetizer-catering-south-florida/', 'image' => 'assets/images/vnv-gourmet-to-go/signature-appetizer-box.webp', 'alt' => 'Assorted appetizer bites'],
             ['name' => 'Crepes Station', 'description' => 'Sweet and savory crepes made on the spot.', 'url' => 'crepes-catering-south-florida/', 'image' => 'assets/images/service_photos/crepes_station_1.webp', 'alt' => 'Crepes prepared for service'],
             ['name' => 'Taco Station', 'description' => "Tacos built fresh with your guests' choice of fillings.", 'url' => 'taco-station-catering-south-florida/', 'image' => 'assets/images/service_photos/tacos.webp', 'alt' => 'Tacos prepared for service'],
         ],
@@ -99,7 +99,7 @@ $divisionEditorial = [
             ['key' => 'backdrops-scenic-design', 'description' => 'Backdrops and scenic pieces that frame the room.'],
             ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.'],
             ['key' => 'led-digital-experiences', 'description' => 'LED screens for content, sponsors and live feeds.'],
-            ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.'],
+            ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.', 'secondary' => ['label' => 'Cold sparks', 'url' => 'cold-spark-machine-rental-south-florida/']],
             ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
         ],
         'proof' => [
@@ -122,7 +122,7 @@ $divisionEditorial = [
         ],
         'services_heading' => 'Set the energy',
         'services' => [
-            ['key' => 'dj-music', 'url' => 'vnv-live/', 'description' => 'DJs, karaoke and live music for every kind of crowd.'],
+            ['key' => 'dj-music', 'url' => 'vnv-live/', 'description' => 'DJs, karaoke and live music for every kind of crowd.', 'secondary' => ['label' => 'Karaoke', 'url' => 'karaoke-party-rental-south-florida/']],
             ['key' => 'professional-audio', 'description' => 'Speakers, mics and sound for speeches and shows.'],
             ['key' => 'photo-booth-experiences', 'description' => 'Print, 360° and glam booths your guests line up for.'],
             ['key' => 'photography', 'description' => 'The big moments and the small details, captured.'],
@@ -177,7 +177,7 @@ $subdivisions = [
         'live-food-stations' => [
             'name' => 'Live Food Stations',
             'url' => 'catering-stations-south-florida/',
-            'card' => ['service_photos/pasta_station_1.webp', 'A live pasta station ready for service', 'Chef-led pasta, paella, brunch and other stations prepared for your guests.', 'Explore food stations', 'pasta-station'],
+            'card' => ['service_photos/pasta_station_2_lite.webp', 'A live pasta station ready for service', 'Chef-led pasta, paella, brunch and other stations prepared for your guests.', 'Explore food stations', 'pasta-station'],
             'products' => ['pasta-station', 'taco-station', 'pizza-station', 'paella-tapas-station-from-27-77-per-guest-min-25', 'crepes-station-1999-per-guest-25-guest-minimum-buffet-style', 'artisan-burger-station', 'shawarma-station', 'salad-station-19-77-per-guest-minimum-25-guests', 'd-e-s-s-e-r-t-s-19-00-per-guest-min-25'],
             'request' => [['pasta-station', 'Pasta Station'], ['taco-station', 'Taco Station'], ['pizza-station', 'Pizza Station'], ['paella-station', 'Paella Station'], ['crepes-station', 'Crepes Station'], ['artisan-burger-station', 'Artisan Burger Station'], ['shawarma-station', 'Shawarma Station'], ['salad-station', 'Salad Station'], ['dessert-station', 'Desserts']],
         ],
@@ -214,7 +214,7 @@ $subdivisions = [
     'visual-experiences' => [
         'decor-floral-design' => [
             'name' => 'Décor & Floral Design',
-            'url' => 'product-category/decor-floral-design/',
+            'url' => 'vnv-deco-flowers/',
             'card' => ['deco6.png', 'A close view of a floral arrangement', 'Florals, balloon installations and tablescapes built around your event.', 'Explore décor options'],
             'products' => ['balloon-arch', 'natural-flower-arrangements-price-of-flowers-is-not-included', 'elegant-candle-set-glass-cylinder-vases-with-candles', 'hanging-greenery-installations', 'luxury-table-decoration-service-price-per-hour'],
             'request' => [['flower-decorations-arrangements', 'Flower Decorations & Arrangements'], ['wedding-arches', 'Wedding Arches'], ['balloon-decorations', 'Balloon Decorations'], ['balloon-d-cor', 'Balloon Décor'], ['chandeliers', 'Chandeliers']],
@@ -294,7 +294,7 @@ $subdivisions = [
         ],
         'photo-booth-experiences' => [
             'name' => 'Photo Booth Experiences',
-            'url' => 'product-category/photo-booth-experiences/',
+            'url' => 'photo-booth-rental-video-photography-services-in-south-florida/',
             'card' => ['media4.jpg', 'A portrait setup with a softbox and a white backdrop', 'Classic prints, 360-degree video and glam photo booth options.', 'Compare photo booths'],
             'card_price' => 'Classic booth from $650 for 3 hours',
             'products' => [],
@@ -303,7 +303,7 @@ $subdivisions = [
         ],
         'photography' => [
             'name' => 'Photography',
-            'url' => 'product-category/photography/',
+            'url' => 'photo-booth-rental-video-photography-services-in-south-florida/#photo-video-packages',
             'card' => ['media3.jpg', 'An event photographer photographing a couple', 'Coverage for celebrations, corporate events and on-site portraits.', 'View photography packages', 'photography-services'],
             'products' => ['photography-services'],
             'request' => [['photography', 'Photography']],
@@ -311,7 +311,7 @@ $subdivisions = [
         ],
         'videography' => [
             'name' => 'Videography',
-            'url' => 'product-category/videography/',
+            'url' => 'photo-booth-rental-video-photography-services-in-south-florida/#photo-video-packages',
             'card' => ['media5.jpg', 'A camera operator filming a live event', 'Event films and highlight reels with additional drone options.', 'View video packages', 'professional-videography-drone-services'],
             'products' => ['professional-videography-drone-services'],
             'request' => [['videography', 'Videography & Drone']],
@@ -375,7 +375,7 @@ $subdivisions = [
         ],
         'logistics-infrastructure' => [
             'name' => 'Logistics & Infrastructure',
-            'url' => 'product-category/logistics-infrastructure/',
+            'url' => 'party-tents-and-event-rental-services-in-south-florida/',
             'card' => ['rentals3.jpg', 'A structured event tent with furnished guest tables', 'Tents, seating, venue setup and rentals for event operations.', 'View logistics and rentals'],
             'products' => ['round-cake-dessert-tables--white', 'single-seater-throne-gold-white'],
             'request' => [['venue-rental', 'Venue Rental'], ['tents', 'Tents'], ['chairs', 'Chairs'], ['tables', 'Tables'], ['linens-chargers', 'Linens & Chargers'], ['coolers', 'Coolers']],

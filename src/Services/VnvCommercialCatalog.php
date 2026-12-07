@@ -72,6 +72,7 @@ final class VnvCommercialCatalog
                 'image' => $service['image'] ?? ($photo ? 'assets/images/' . $photo : $editorial['hero_image']),
                 'alt' => $service['alt'] ?? ($category['card'][1] ?? $editorial['hero_alt']),
                 'description' => $service['description'],
+                'secondary' => $service['secondary'] ?? null,
             ];
         }
 

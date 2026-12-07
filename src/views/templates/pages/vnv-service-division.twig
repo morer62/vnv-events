@@ -35,6 +35,7 @@
         <h2>{{ story.services_heading }}</h2>
         <div class="vnv-division-grid">
             {% for card in division.cards %}
+                <div class="vnv-division-card-wrap{{ card.secondary ? ' vnv-division-card-wrap--has-secondary' : '' }}">
                 <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-service-{{ loop.index }}">
                     <img src="{{ asset_for(card.image) }}" alt="" width="640" height="430" decoding="async" loading="lazy">
                     <span class="vnv-division-card__shade"></span>
@@ -44,6 +45,8 @@
                         <span class="vnv-division-card__arrow" aria-hidden="true">↗</span>
                     </span>
                 </a>
+                {% if card.secondary %}<a class="vnv-division-card-secondary" href="{{ path(card.secondary.url) }}">{{ card.secondary.label }} <span aria-hidden="true">→</span></a>{% endif %}
+                </div>
             {% endfor %}
         </div>
     </section>

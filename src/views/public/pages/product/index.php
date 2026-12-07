@@ -315,6 +315,19 @@ $canonicalUrl = 'https://vnvevents.com/product/' . rawurlencode((string)$product
 $catalogDisplay = $siteKey === SiteContext::DEFAULT_SITE_KEY
     ? VnvCommercialCatalog::displayProduct($product) : null;
 $catalogSubdivision = $catalogDisplay ? VnvCommercialCatalog::productSubdivision($slug) : null;
+$catalogServiceLanding = null;
+$catalogLandingBreadcrumb = false;
+if ($siteKey === SiteContext::DEFAULT_SITE_KEY) {
+    foreach (require dirname(__DIR__, 5) . '/config/vnv-service-landings.php' as $landingSlug => $landing) {
+        if ($landing['product_slug'] === $slug) {
+            $catalogServiceLanding = $landing + ['url' => $landingSlug . '/'];
+            $context = $landing['product_context'] ?? null;
+            $requestedContext = $_GET['experience'] ?? '';
+            $catalogLandingBreadcrumb = $context === null || (is_string($requestedContext) && $context === $requestedContext);
+            break;
+        }
+    }
+}
 $requestServiceKey ??= match ($slug) {
     'pasta-station', 'taco-station', 'pizza-station', 'shawarma-station' => $slug,
     'paella-tapas-station-from-27-77-per-guest-min-25' => 'paella-station',
@@ -397,6 +410,8 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'offer_request_service_key' => $requestServiceKey,
     'catalog_display' => $catalogDisplay,
     'catalog_subdivision' => $catalogSubdivision,
+    'catalog_service_landing' => $catalogServiceLanding,
+    'catalog_landing_breadcrumb' => $catalogLandingBreadcrumb,
     'gourmet_settings' => (new GourmetExpressService())->settings($ownerId, $siteKey),
     'is_gourmet_express' => $isGourmet,
     'is_vnv_gourmet_service' => $isVnvGourmetService,
