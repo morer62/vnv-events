@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Repositories\Connection;
 use App\Repositories\StoreProductsRepository;
+use App\Repositories\StoreProductVariationsRepository;
 use App\Utils\AvomealContext;
 use App\Utils\SiteContext;
 use Throwable;
@@ -95,13 +96,13 @@ final class CateringLandingProductService
         'dessert' => [
             'code' => 'DESSERT', 'name' => 'Dessert Station',
             'landing_slug' => 'dessert-station-catering-south-florida', 'product_slug' => 'd-e-s-s-e-r-t-s-19-00-per-guest-min-25',
-            'fallback_price' => 21.77, 'minimum_guests' => 25, 'base_variations' => [],
+            'fallback_price' => 0, 'minimum_guests' => 0, 'base_variations' => [],
             'image' => 'assets/images/service_photos/dessert_station_2_lite.webp', 'summary' => 'Explore the current dessert menu and service options.',
         ],
         'brunch' => [
             'code' => 'BRUNCH', 'name' => 'Brunch Stations',
             'landing_slug' => 'brunch-stations-south-florida', 'product_slug' => 'brunch-specials',
-            'fallback_price' => 35.00, 'minimum_guests' => 25, 'base_variations' => [],
+            'fallback_price' => 0, 'minimum_guests' => 0, 'base_variations' => [],
             'image' => 'assets/images/service_photos/brunch_tation_lite.webp', 'summary' => 'Buffet-style brunch with optional live pancake or omelet service.',
         ],
         'shawarma' => [
@@ -131,15 +132,16 @@ final class CateringLandingProductService
         $page['service_key'] = $serviceKey;
         $page['service_code'] = $config['code'];
         $page['service_name'] = $config['name'];
+        $richService = in_array($serviceKey, ['brunch', 'dessert'], true);
         $page['product_slug'] = $config['product_slug'];
         $page['product_url'] = 'https://vnvevents.com/product/' . $config['product_slug'] . '/';
         $page['canonical_url'] = 'https://vnvevents.com/' . $config['landing_slug'] . '/';
         $page['minimum_guests'] = (int)$config['minimum_guests'];
         $page['minimum'] = $serviceKey === 'corporate'
             ? '50-guest minimum for food stations'
-            : ($config['minimum_guests'] > 0 ? $config['minimum_guests'] . '-guest minimum' : 'Minimum confirmed in your quote');
+            : ($config['minimum_guests'] > 0 ? $config['minimum_guests'] . '-guest minimum' : ($richService ? '' : 'Minimum confirmed in your quote'));
         $page['store_price_value'] = (float)$config['fallback_price'];
-        $page['store_price_label'] = self::priceLabel((float)$config['fallback_price']);
+        $page['store_price_label'] = $config['fallback_price'] > 0 ? self::priceLabel((float)$config['fallback_price']) : 'Request a quote';
         $page['store_price_updated'] = false;
         $tenantSettings = self::tenantSettings();
         $page['whatsapp_number'] = $tenantSettings['whatsapp_number'];
@@ -159,12 +161,20 @@ final class CateringLandingProductService
                 SiteContext::siteKey()
             );
             if ($product) {
-                $details = $repository->getFullPublicProductDetails(
-                    (int)$product->id,
-                    AvomealContext::ownerId(),
-                    SiteContext::siteKey()
-                );
-                $price = self::resolveBasePrice($product, (array)($details->variations ?? []), $config);
+                if ($richService) {
+                    $product->variations = (new StoreProductVariationsRepository())->getActiveByProduct((int)$product->id);
+                    $richData = VnvRichLandingProductData::contextForProduct($product)['data'] ?? null;
+                    $price = (float)($richData['price'] ?? 0);
+                    $page['minimum_guests'] = (int)($richData['minimum_guests'] ?? 0);
+                    $page['minimum'] = $page['minimum_guests'] > 0 ? $page['minimum_guests'] . '-guest minimum' : '';
+                } else {
+                    $details = $repository->getFullPublicProductDetails(
+                        (int)$product->id,
+                        AvomealContext::ownerId(),
+                        SiteContext::siteKey()
+                    );
+                    $price = self::resolveBasePrice($product, (array)($details->variations ?? []), $config);
+                }
                 if ($price > 0) {
                     $page['store_price_value'] = $price;
                     $page['store_price_label'] = self::priceLabel($price);
@@ -220,7 +230,7 @@ final class CateringLandingProductService
                 'key' => $key, 'name' => $config['name'],
                 'price' => $page['store_price_label'],
                 'price_value' => (float)$page['store_price_value'],
-                'minimum_guests' => $config['minimum_guests'],
+                'minimum_guests' => $page['minimum_guests'],
                 'minimum' => $page['minimum'], 'image' => $config['image'],
                 'summary' => $config['summary'],
                 'landing_url' => '/' . $config['landing_slug'] . '/',
@@ -288,7 +298,7 @@ final class CateringLandingProductService
                             'unitText' => 'guest',
                         ],
                     ];
-                }, $catalog)),
+                }, array_filter($catalog, static fn(array $item): bool => $item['price_value'] > 0))),
             ], [
                 '@type' => 'BreadcrumbList',
                 'itemListElement' => [
