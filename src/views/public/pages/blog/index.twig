@@ -556,7 +556,7 @@
                                 <span>Planning categories</span>
                             </div>
                             <div class="vnv-blog-stat">
-                                <strong>{{ (featured_posts|length + recent_posts|length) ?: 'New' }}</strong>
+                                <strong>{{ total_posts|default(0) }}</strong>
                                 <span>Event articles</span>
                             </div>
                             <div class="vnv-blog-stat">

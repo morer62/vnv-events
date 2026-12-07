@@ -8,6 +8,7 @@ $categories = [];
 $posts = [];
 $featuredPosts = [];
 $recentPosts = [];
+$totalPosts = 0;
 
 function vnv_blog_query(\App\Repositories\Connection $db, string $sql, array $params = []): array
 {
@@ -109,6 +110,15 @@ try {
             $contentWhere[] = '(' . implode(' OR ', $typeParts) . ')';
         }
 
+        // Keep the headline total independent of the small set of cards rendered below.
+        $countRows = vnv_blog_query(
+            $db,
+            "SELECT COUNT(*) AS total FROM cms_contents c WHERE " . implode(' AND ', $contentWhere),
+            $contentParams
+        );
+        $totalPosts = (int)($countRows[0]['total'] ?? 0);
+        $contentCountParams = $contentParams;
+
         $routeSelect = $hasRoutes ? "r.route AS main_route," : "NULL AS main_route,";
         $routeJoin = '';
         if ($hasRoutes) {
@@ -125,7 +135,8 @@ try {
         }
 
         $categoryJoinParts = [];
-        if ($hasCategories && vnv_blog_column_exists($db, 'cms_contents', 'id_cms_category')) {
+        $hasCmsJoin = $hasCategories && vnv_blog_column_exists($db, 'cms_contents', 'id_cms_category');
+        if ($hasCmsJoin) {
             $categoryJoinParts[] = "LEFT JOIN cms_categories cc ON cc.id = c.id_cms_category";
         }
         $legacyCategoryIdColumn = null;
@@ -140,9 +151,27 @@ try {
         $legacyNameSelect = $hasLegacyJoin ? "bc.name" : "NULL";
         $legacySlugSelect = $hasLegacyJoin ? "bc.slug" : "NULL";
         $legacyImageSelect = $hasLegacyJoin && vnv_blog_column_exists($db, 'blog_categories', 'featured_image_url') ? "bc.featured_image_url" : "NULL";
-        $categorySelect = $hasCategories
+        $categorySelect = $hasCmsJoin
             ? "COALESCE(cc.name, {$legacyNameSelect}) AS category_name, COALESCE(cc.slug, {$legacySlugSelect}) AS category_slug, COALESCE(cc.featured_image_url, {$legacyImageSelect}) AS category_featured_image_url"
             : ($hasLegacyJoin ? "bc.name AS category_name, bc.slug AS category_slug, {$legacyImageSelect} AS category_featured_image_url" : "NULL AS category_name, NULL AS category_slug, NULL AS category_featured_image_url");
+
+        // Category badges must count the same published articles, not just the 48 loaded for the page cards.
+        $cmsCategoryId = $hasCmsJoin ? 'c.id_cms_category' : 'NULL';
+        $legacyCategoryId = $hasLegacyJoin ? 'c.id_blog_category' : 'NULL';
+        $categorySlug = $hasCmsJoin
+            ? "COALESCE(cc.slug, {$legacySlugSelect})"
+            : $legacySlugSelect;
+        $categoryCountSql = "
+            SELECT {$cmsCategoryId} AS id_cms_category,
+                   {$legacyCategoryId} AS id_blog_category,
+                   {$categorySlug} AS category_slug,
+                   COUNT(DISTINCT c.id) AS posts_count
+            FROM cms_contents c
+            {$categoryJoin}
+            WHERE " . implode(' AND ', $contentWhere) . "
+            GROUP BY id_cms_category, id_blog_category, category_slug
+        ";
+        $categoryCounts = vnv_blog_query($db, $categoryCountSql, $contentCountParams);
 
         $orderColumn = vnv_blog_first_existing_column($db, 'cms_contents', ['published_at', 'updated_at', 'created_at', 'id']);
         $orderBy = $orderColumn ? "c.{$orderColumn} DESC" : "c.id DESC";
@@ -179,11 +208,26 @@ try {
         }
     }
 
+    foreach ($categoryCounts ?? [] as $count) {
+        $categorySlug = (string)($count['category_slug'] ?? '');
+        $cmsCategoryId = (int)($count['id_cms_category'] ?? 0);
+        $legacyCategoryId = (int)($count['id_blog_category'] ?? 0);
+        $categoryIndex = $categorySlug !== '' ? ($categoriesBySlug[$categorySlug] ?? null) : null;
+        if ($categoryIndex === null && $cmsCategoryId > 0) {
+            $categoryIndex = $categoriesById[$cmsCategoryId] ?? null;
+        }
+        if ($categoryIndex === null && $legacyCategoryId > 0) {
+            $categoryIndex = $categoriesById[$legacyCategoryId] ?? null;
+        }
+        if ($categoryIndex !== null) {
+            $categories[$categoryIndex]['posts_count'] += (int)($count['posts_count'] ?? 0);
+        }
+    }
+
     foreach ($posts as $post) {
         $categoryId = (int)($post['id_cms_category'] ?? $post['id_blog_category'] ?? 0);
         if ($categoryId > 0 && isset($categoriesById[$categoryId])) {
             $categoryIndex = $categoriesById[$categoryId];
-            $categories[$categoryIndex]['posts_count']++;
             if (empty($categories[$categoryIndex]['dynamic_image_url']) && !empty($post['featured_image_url'])) {
                 $categories[$categoryIndex]['dynamic_image_url'] = $post['featured_image_url'];
             }
@@ -193,7 +237,6 @@ try {
         $categorySlug = (string)($post['category_slug'] ?? '');
         if ($categorySlug !== '' && isset($categoriesBySlug[$categorySlug])) {
             $categoryIndex = $categoriesBySlug[$categorySlug];
-            $categories[$categoryIndex]['posts_count']++;
             if (empty($categories[$categoryIndex]['dynamic_image_url']) && !empty($post['featured_image_url'])) {
                 $categories[$categoryIndex]['dynamic_image_url'] = $post['featured_image_url'];
             }
@@ -222,6 +265,7 @@ try {
 
 echo TemplateResponse::render(__DIR__ . '/index.twig', [
     'categories' => $categories,
+    'total_posts' => $totalPosts,
     'featured_posts' => $featuredPosts,
     'recent_posts' => $recentPosts,
     'meta_title' => 'Tips and Advices | VNV Events',
