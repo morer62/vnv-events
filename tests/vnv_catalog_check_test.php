@@ -21,6 +21,9 @@ $fixture->exec('CREATE TABLE store_product_variations (id INTEGER PRIMARY KEY, i
 $fixture->exec("INSERT INTO store_products VALUES (1,2,'vnvevents','Unlisted Service','unlisted-service',40,NULL,'VARIABLE','', 'ACTIVE',1)");
 $fixture->exec("INSERT INTO store_product_variations VALUES (1,1,40,NULL,'ACTIVE')");
 $fixture->exec("INSERT INTO store_product_variations VALUES (2,1,3,NULL,'INACTIVE')");
+$fixture->exec("INSERT INTO store_products VALUES (2,2,'vnvevents','Pasta Station','pasta-station',0,NULL,'VARIABLE','assets/images/service_photos/pasta_station_1.webp','ACTIVE',1)");
+$fixture->exec("INSERT INTO store_product_variations VALUES (3,2,19,NULL,'ACTIVE')");
+$fixture->exec("INSERT INTO store_product_variations VALUES (4,2,3,NULL,'ACTIVE')");
 $before = (int)$fixture->query('SELECT COUNT(*) FROM store_products')->fetchColumn();
 $prior = $_ENV['DATABASE_URL'] ?? null;
 $_ENV['DATABASE_URL'] = $dsn;
@@ -36,8 +39,9 @@ for ($rule = 1; $rule <= 12; $rule++) {
 expect(str_contains($report, '/product/unlisted-service is published but absent'), 'Published-but-unlisted product was not detected');
 expect(str_contains($report, '/product/unlisted-service has 0 division/subpillar assignments'), 'Missing assignment was not detected');
 expect(str_contains($report, '/product/unlisted-service has no verifiable photograph provenance'), 'Photo provenance was not detected');
+expect(str_contains($report, '/product/pasta-station catalog price $19 differs from raw Store base $3'), 'Add-on contamination of raw From price was not detected');
 expect(!str_contains($report, 'DATABASE_URL is not configured'), 'Fixture database was not read');
 expect((int)$fixture->query('SELECT COUNT(*) FROM store_products')->fetchColumn() === $before, 'Checker changed products');
-expect((int)$fixture->query('SELECT COUNT(*) FROM store_product_variations')->fetchColumn() === 2, 'Checker changed variations');
+expect((int)$fixture->query('SELECT COUNT(*) FROM store_product_variations')->fetchColumn() === 4, 'Checker changed variations');
 
 echo "vnv_catalog_check_test: OK\n";
