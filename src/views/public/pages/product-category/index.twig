@@ -436,7 +436,7 @@
 
                                     <div class="pc-card-body">
                                         <div class="pc-card-title">{{ p.name }}</div>
-                                        <div class="pc-card-desc">{{ p.short_description ?: 'Explore this item inside this category.' }}</div>
+                                        <div class="pc-card-desc">{{ planning_packages[p.slug] is defined ? planning_packages[p.slug].summary : (p.short_description ?: 'Explore this item inside this category.') }}</div>
 
                                         {% set package = planning_packages[p.slug]|default(null) %}
                                         {% if package %}

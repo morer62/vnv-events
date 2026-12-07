@@ -1,0 +1,21 @@
+<div class="vp-price-table-wrap" role="region" aria-label="Planning, coordination and production prices" tabindex="0">
+  <table class="vp-price-table">
+    <caption class="visually-hidden">Prices by guest count on the busiest event day</caption>
+    <thead><tr><th scope="col">Guests</th><th scope="col">Day Coordinator</th><th scope="col">Planner</th><th scope="col">Production</th></tr></thead>
+    <tbody>
+      {% for tier, planner_price in services['event-planner'].tiers %}
+        {% set coordinator_price = services['day-coordinator'].tiers[tier] %}
+        {% set production_key = ['production-essential', 'full-event-production', 'full-event-production-plus'][loop.index0] %}
+        {% set production_label = ['Essential', 'Full', 'Plus'][loop.index0] %}
+        <tr>
+          <th scope="row">{{ tier }}</th>
+          <td data-label="Day Coordinator"><strong>${{ coordinator_price|number_format(0, '.', ',') }}</strong><small>{{ services['day-coordinator'].tier_inclusions[loop.index0] }}</small></td>
+          <td data-label="Planner"><strong>${{ planner_price|number_format(0, '.', ',') }}</strong><small>{{ services['event-planner'].tier_inclusions[loop.index0] }}</small></td>
+          <td data-label="Production"><span class="vp-price-table__level">{{ production_label }}</span><strong>{{ services[production_key].price }}</strong></td>
+        </tr>
+      {% endfor %}
+      <tr><th scope="row">{{ services['event-planner'].quote_tier.label }}</th><td data-label="Day Coordinator"><strong>Custom quote</strong><small>{{ services['day-coordinator'].quote_tier.details }}</small></td><td data-label="Planner"><strong>Custom quote</strong></td><td data-label="Production"><span class="vp-price-table__level">Large-Scale</span><strong>{{ services['advanced-production'].price }}</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="vp-price-table__footnote">Day Coordination covers one event day, up to 10 hours on site. <a href="{{ path('event-planners') }}">See planning and coordination details</a>.</p>

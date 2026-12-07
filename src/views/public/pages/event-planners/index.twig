@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-production-commercial.css', { v: 'ladder-1' }) }}">
 
 <style>
 :root {
@@ -355,6 +356,7 @@ h1, h2, h3, h4, h5, .luxury-font {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 26px;
 }
+.compare-grid--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .compare-card {
     background: rgba(28, 34, 35, 0.82);
@@ -850,18 +852,12 @@ h1, h2, h3, h4, h5, .luxury-font {
     <div class="services-bg-video-wrap" aria-hidden="true"><video class="services-bg-video" autoplay muted loop playsinline preload="none" poster="{{ asset_for('assets/images/planner3.jpg') }}"><source src="{{ asset_for('assets/video/intro.mp4') }}" type="video/mp4"></video><div class="services-bg-overlay"></div></div>
     <div class="container position-relative">
         <h2 class="text-white mb-4">Choose the support you need</h2>
-        <div class="compare-grid">
-            {% for key in ['event-planner','wedding-planner','day-coordinator'] %}
+        <div class="compare-grid compare-grid--two">
+            {% for key in ['event-planner','day-coordinator'] %}
             {% set offer = services[key] %}
             <article class="compare-card" id="{{ key }}">
                 <h3>{{ offer.name }}</h3>
                 <p>{{ offer.summary }}</p>
-                <dl class="planning-rates">
-                {% for tier, price in offer.tiers %}
-                    <div><dt>{{ tier }}</dt><dd><strong>${{ price|number_format(0,'.',',') }}</strong></dd><dd class="tier-includes">{{ offer.tier_inclusions[loop.index0] }}</dd></div>
-                {% endfor %}
-                    <div><dt>{{ offer.quote_tier.label }}</dt><dd><strong>{{ offer.quote_tier.price }}</strong></dd><dd class="tier-includes">{{ offer.quote_tier.details }}</dd></div>
-                </dl>
                 <p>{{ offer.details }}</p>
                 <p>{{ offer.extras }}</p>
                 {% if key != 'day-coordinator' %}<p>For this standalone planning service, book on-site coverage separately as <a class="coord-link" href="#day-coordinator">Day Coordinator</a>.</p>{% endif %}
@@ -870,6 +866,15 @@ h1, h2, h3, h4, h5, .luxury-font {
             {% endfor %}
         </div>
     </div>
+</section>
+<section class="vp-commercial vp-pricing" aria-labelledby="planning-table-title">
+  <div class="vp-commercial__inner">
+    <h2 id="planning-table-title">One price table for every event</h2>
+    <p>Corporate, wedding or private: the planner and coordinator are the same, and so is the price.</p>
+    {% include 'templates/components/vnvProductionPriceTable.html.twig' with {services: services} only %}
+    <p><strong>Planning a wedding?</strong> Same planner, same price. Add a welcome party, rehearsal or brunch for $500 per day. <a href="{{ path('product/' ~ services['wedding-planner'].product_slug) }}">View the Wedding Planner package</a>.</p>
+    <p>Production includes both roles and VNV-Q. Food, sound, rentals and staff are quoted separately.</p>
+  </div>
 </section>
 <section class="section-vnv section-white">
     <div class="container info-wrap">

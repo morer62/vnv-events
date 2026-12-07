@@ -51,9 +51,9 @@ namespace {
     require_once __DIR__ . '/../src/Services/SeoFilesGeneratorService.php';
 
     $expectedFees = [
-        'production-essential' => '$1,950',
-        'full-event-production' => '$3,500',
-        'full-event-production-plus' => '$4,500',
+        'production-essential' => '$2,350',
+        'full-event-production' => '$4,350',
+        'full-event-production-plus' => '$5,500',
         'advanced-production' => 'Custom quote · from $6,500',
         'brand-activation' => '$1,500 for the first event day + $500 for each additional day',
     ];
@@ -67,20 +67,20 @@ namespace {
         }
     }
     $planningFees = [
-        'event-planner' => [1500, 2250, 2950, 3750],
-        'wedding-planner' => [1950, 2750, 3450, 4250],
-        'day-coordinator' => [850, 1100, 1400, 1750],
+        'event-planner' => [1500, 2950, 3750],
+        'wedding-planner' => [1500, 2950, 3750],
+        'day-coordinator' => [850, 1400, 1750],
     ];
     foreach ($planningFees as $key => $fees) {
-        if (($services[$key]['quote_tier']['price'] ?? null) !== 'Custom quote' || end($services[$key]['tiers']) !== $fees[3]
-            || array_key_last($services[$key]['tiers']) !== '251–500 guests') {
+        if (($services[$key]['quote_tier']['price'] ?? null) !== 'Custom quote' || end($services[$key]['tiers']) !== $fees[2]
+            || array_key_last($services[$key]['tiers']) !== '301–500 guests') {
             throw new RuntimeException('Missing or mispriced custom guest tier: ' . $key);
         }
-        if (array_values($services[$key]['tiers']) !== $fees || count($services[$key]['tier_inclusions']) !== 4) {
+        if (array_values($services[$key]['tiers']) !== $fees || count($services[$key]['tier_inclusions']) !== 3) {
             throw new RuntimeException('Incorrect guest tiers or inclusions for ' . $key);
         }
     }
-    if (VnvStoreProduction::packagePrices('vnvevents') !== ['event-planner-packages' => 1500, 'wedding-planner-packages' => 1950, 'day-coordinator-packages' => 850]
+    if (VnvStoreProduction::packagePrices('vnvevents') !== ['event-planner-packages' => 1500, 'wedding-planner-packages' => 1500, 'day-coordinator-packages' => 850]
         || VnvStoreProduction::packagePrices('miamitechlab') !== []) {
         throw new RuntimeException('Unexpected planning product slugs, prices or site scope');
     }

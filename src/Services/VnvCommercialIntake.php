@@ -78,7 +78,8 @@ final class VnvCommercialIntake
                     if ($guests > $cap) continue;
                     foreach ($requestedPackages as $label => $key) {
                         $name = $key === 'day-coordinator' ? 'Day Coordinator' : $label;
-                        $notes[] = $name . ' (' . VnvProductionCatalog::GUEST_TIERS[$index] . ') — $' . number_format(VnvProductionCatalog::PACKAGE_RATES[$key][$index]);
+                        $priceKey = $key === 'wedding-planner' ? 'event-planner' : $key;
+                        $notes[] = $name . ' (' . VnvProductionCatalog::GUEST_TIERS[$index] . ') — $' . number_format(VnvProductionCatalog::PACKAGE_RATES[$priceKey][$index]);
                     }
                     break;
                 }

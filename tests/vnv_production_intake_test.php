@@ -16,7 +16,7 @@ namespace App\Utils {
         public static function redirectTo($path) { throw new \Redirect($path); }
         public static function redirectInternal($path) { throw new \Redirect($path); }
     }
-    class MessageUtil { public static function setMessage(...$args) {} }
+    class MessageUtil { public static array $last = []; public static function setMessage(...$args) { self::$last = $args; } }
 }
 namespace App\Services {
     class LoginService { public static function getSession() { return null; } }
@@ -38,6 +38,7 @@ namespace App\Repositories {
 namespace {
     $base = dirname(__DIR__);
     require $base . '/src/Services/VnvProductionCatalog.php';
+    require $base . '/src/Services/CauseOnCueIntake.php';
     require $base . '/src/Services/VnvCommercialIntake.php';
     require $base . '/src/Services/PublicRequestNotification.php';
     require $base . '/src/views/api/public/event-request/index.php';
@@ -56,14 +57,13 @@ namespace {
         [['Advanced Production'],'CORPORATE'],
         [['Brand Activation'],'ACTIVATION'],
         [['Sponsorship Opportunities'],'CORPORATE'],
-        [['Nonprofit Partnerships'],'NONPROFIT'],
         [['Event Software Demo'],'CORPORATE'],
     ];
     foreach ($cases as [$categories, $program]) {
         Records::$deals = Records::$mail = [];
         $_POST = $common + ['selected_services'=>json_encode($categories)];
         try { (\App\Utils\Router::$submit)(); throw new \RuntimeException('No redirect'); }
-        catch (Redirect $r) { expect(str_contains($r->getMessage(), '/sucess-request?lead=success&lead_id=123'), 'Wrong success redirect'); }
+        catch (Redirect $r) { expect(str_contains($r->getMessage(), '/sucess-request?lead=success&lead_id=123'), 'Wrong success redirect: ' . $r->getMessage() . ' ' . json_encode(\App\Utils\MessageUtil::$last)); }
         expect(json_decode(Records::$request['selected_services'],true) === $categories, 'Selected services changed');
         expect(Records::$lead['external_id'] === 'event-request-123', 'Missing CRM lead');
         expect(Records::$lead['contact_name'] === $_POST['full_name'], 'Missing contact');
@@ -73,12 +73,12 @@ namespace {
             expect(Records::$deals[0][0] === $program && Records::$deals[0][1]['organization_name'] === 'Sample Organization','Wrong partner routing');
             expect(str_contains(Records::$mail[0][2], 'Reception') && str_contains(Records::$request['details'], '$12,000'), 'Missing commercial context');
         } elseif (in_array('Wedding Planner', $categories, true)) {
-            expect(str_contains(Records::$request['details'], 'Wedding Planner (Up to 75 guests) — $1,950'), 'Missing wedding guest tier');
-            expect(str_contains(Records::$request['details'], 'Day Coordinator (Up to 75 guests) — $850'), 'Missing separate coordinator fee');
+            expect(str_contains(Records::$request['details'], 'Wedding Planner (Up to 100 guests) — $1,500'), 'Missing wedding guest tier');
+            expect(str_contains(Records::$request['details'], 'Day Coordinator (Up to 100 guests) — $850'), 'Missing separate coordinator fee');
             expect(!str_contains(Records::$request['details'], 'Sample Organization'), 'Corporate fields leaked into planning');
         } else expect(Records::$request['details'] === 'Please contact me', 'Corporate fields leaked into traditional request');
     }
-    foreach ([0=>null,75=>1500,76=>2250,150=>2250,151=>2950,250=>2950,251=>3750,500=>3750] as $guests => $price) {
+    foreach ([0=>null,75=>1500,100=>1500,101=>2950,300=>2950,301=>3750,500=>3750] as $guests => $price) {
         $plan = \App\Services\VnvCommercialIntake::project(['Event Planner'], ['guest_count'=>$guests]);
         expect($price === null ? $plan['notes'] === '' : str_contains($plan['notes'], '$'.number_format($price)), 'Incorrect request tier at '.$guests.' guests');
     }
@@ -91,7 +91,7 @@ namespace {
     }
     // The requested brochure package is a preference. Sales receives an attendance-based
     // estimate only when the visitor has supplied an actual daily count and duration.
-    foreach ([100 => 4950, 101 => 6500, 300 => 6500, 301 => 7500, 500 => 7500, 501 => null] as $guests => $expected) {
+    foreach ([100 => 5350, 101 => 7350, 300 => 7350, 301 => 8500, 500 => 8500, 501 => null] as $guests => $expected) {
         Records::$request = Records::$lead = Records::$mail = Records::$deals = [];
         $_POST = $common + ['selected_services' => json_encode(['Production Essential', 'Event Coordinator', 'Event Planner']),
             'peak_daily_guests' => $guests, 'event_days' => 3, 'sponsor_count' => 45, 'vendor_count' => 65];

@@ -14,6 +14,15 @@
         <section>
             <h1>{{ service.name }}</h1><p>{{ service.summary }}</p>
             <p class="fee">{% if service.additional_days is defined %}First event day · {% endif %}{{ service.price }}</p>
+            {% if service.tiers is defined %}
+                <dl class="vnv-proposal__tiers">
+                  {% for tier, price in service.tiers %}<div><dt>{{ tier }}</dt><dd>${{ price|number_format(0, '.', ',') }} · {{ service.tier_inclusions[loop.index0] }}</dd></div>{% endfor %}
+                  <div><dt>{{ service.quote_tier.label }}</dt><dd>{{ service.quote_tier.price }} · {{ service.quote_tier.details }}</dd></div>
+                </dl>
+                <p>{{ service.details }}</p><p>{{ service.extras }}</p>
+                {% if slug == 'wedding-planner-packages' %}<p>Same planner, same price as Event Planner. Add a welcome party, rehearsal or brunch for $500 per day.</p>{% endif %}
+                {% if slug != 'day-coordinator-packages' %}<p>On-site coordination is booked separately as <a style="color:inherit" href="{{ path('product/' ~ coordinator_slug) }}">Day Coordinator</a>.</p>{% endif %}
+            {% endif %}
             {% if service.deliverables is defined %}
                 <p>{{ service.eligibility }} {{ service.additional_days }}</p>
                 <h2 style="color:inherit;font-size:1.25rem">{{ service.deliverables_heading|default('What your team receives') }}</h2>
@@ -28,8 +37,8 @@
             <p>{{ direct_costs }}</p>
             {% if service.deliverables is defined %}<p>{{ constant('App\\Services\\VnvProductionCatalog::SUPPLIER_COSTS') }}</p>{% endif %}
             {% if slug == 'brand-activation' %}<p>For a standalone activation, on-site event coordination can be booked separately as <a style="color:inherit" href="{{ path('product/' ~ coordinator_slug) }}">Day Coordinator</a>.</p>{% endif %}
-            <a class="request" href="{{ path('') }}?request_service={{ slug }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ slug }}">Request a proposal</a>
-            <a href="{{ path(service.route) }}">Explore {{ slug == 'brand-activation' ? 'brand activation' : 'event production' }}</a>
+            <a class="request" href="{{ path('') }}?request_service={{ service.request_service }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ service.request_service }}">Request a proposal</a>
+            <a href="{{ path(service.route) }}">Explore {{ service.route == 'event-planners' ? 'planning and coordination' : (slug == 'brand-activation' ? 'brand activation' : 'event production') }}</a>
         </section>
     </article>
 </main>

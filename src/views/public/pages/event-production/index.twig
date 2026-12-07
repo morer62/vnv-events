@@ -980,6 +980,19 @@ h1, h2, h3, h4, h5, .luxury-font {
   }
 } only %}
 
+<section class="vp-commercial vp-ladder" aria-labelledby="production-ladder-title">
+  <div class="vp-commercial__inner">
+    <h2 id="production-ladder-title">Choose how much we take on</h2>
+    <p class="vp-ladder__intro">Every level builds on the one before it. Same team, same standards, any kind of event.</p>
+    <div class="vp-ladder__grid">
+      <article class="vp-ladder__card"><span class="vp-ladder__step">01 · Services</span><h3>You pick the services</h3><p>Food, décor, music and media from our four divisions. You run the day.</p><a href="{{ path('') }}#services">Explore services →</a></article>
+      <article class="vp-ladder__card"><span class="vp-ladder__step">02 · Day Coordination</span><h3>We run your event day</h3><p>A dedicated coordinator directs setup, timing and vendors on site.</p><strong>From ${{ production_services['day-coordinator'].tiers|first|number_format(0, '.', ',') }}</strong><a href="{{ path('event-planners') }}#planning-packages">See coordination →</a></article>
+      <article class="vp-ladder__card"><span class="vp-ladder__step">03 · Planning</span><h3>We plan it with you</h3><p>Budget, vendors and timeline, built together before the day.</p><strong>From ${{ production_services['event-planner'].tiers|first|number_format(0, '.', ',') }}</strong><a href="{{ path('event-planners') }}#planning-packages">See planning →</a></article>
+      <article class="vp-ladder__card vp-ladder__card--featured"><span class="vp-ladder__step">04 · Production</span><h3>One plan, one team</h3><p>Your planner, your day coordinator and VNV-Q, working from the same run of show.</p><strong>From {{ production_services['production-essential'].price }}</strong><a href="{{ path('') }}?request_service=event-production#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-production">Request a proposal →</a></article>
+    </div>
+  </div>
+</section>
+
 {% include "templates/components/vnvProductionFees.html.twig" with {
     services: production_services, keys: ['production-essential', 'full-event-production', 'full-event-production-plus', 'advanced-production'],
     fee_includes: fee_includes, direct_costs: direct_costs, activation: false
@@ -1012,12 +1025,12 @@ h1, h2, h3, h4, h5, .luxury-font {
     <h2 id="production-formats-title">What are you producing?</h2>
     <div class="vp-format-grid">
       {% for format in [
-        {title:'Corporate programs', image:'assets/images/corp2.jpg', work:'Conferences, conventions, trade shows and exhibitions. We plan speaker handoffs, exhibitor access and show-floor schedules.'},
-        {title:'Company milestones', image:'assets/images/corp1.jpg', work:'Product launches, award ceremonies, employee appreciation and brand experiences. We build the reveal, hospitality and program around your business goal.'},
-        {title:'Fundraisers and public events', image:'assets/images/case-studies/victoria-venezuela-2026-P4794.webp', work:'Galas, fundraising and community events. We coordinate your confirmed sponsors’ signage and stage cues, volunteer assignments and guest arrivals.'},
-        {title:'Private celebrations', image:'assets/images/corp3.jpg', work:'Private events and special celebrations. Plan the room layout, service and entertainment from first arrival through the final toast.'}
+        {title:'Corporate events', image:'assets/images/corp2.jpg', work:'Conferences, launches and company milestones.', route:'corporate-events'},
+        {title:'Fundraisers & nonprofits', image:'assets/images/case-studies/victoria-venezuela-2026-P4794.webp', work:'Galas and community events through Cause on Cue.', route:'nonprofit-partnerships'},
+        {title:'Brand experiences', image:'assets/images/corp1.jpg', work:'Activations and launches built for your audience.', route:'sponsor-activation-production'},
+        {title:'Weddings & private celebrations', image:'assets/images/corp3.jpg', work:'From the ceremony to the last song.', route:'event-planners'}
       ] %}
-        <article><img src="{{ asset_for(format.image) }}" alt="" width="520" height="300" loading="lazy"><div><h3>{{ format.title }}</h3><p>{{ format.work }}</p></div></article>
+        <article><img src="{{ asset_for(format.image) }}" alt="" width="520" height="300" loading="lazy"><div><h3>{{ format.title }}</h3><p>{{ format.work }}</p></div><a href="{{ path(format.route) }}">Explore {{ format.title }} →</a></article>
       {% endfor %}
     </div>
     <p class="vp-commercial__note">For a series of separate events, we can agree on shared standards and a scope for each event. If you need just planning or just on-site coordination, <a href="{{ path('event-planners') }}">compare the standalone services</a>.</p>

@@ -61,10 +61,10 @@ $router->get(function () {
         $tiers[] = $service['quote_tier']['label'] . ' — ' . $service['quote_tier']['price'];
         return implode(', ', $tiers) . '.';
     };
-    $meetingTerms = 'The four published fees include up to 3, 4, 5 or 6 scheduled planning meetings, respectively. ' . VnvProductionCatalog::PLANNING_EXTRAS;
-    $coordinatorTerms = VnvProductionCatalog::COORDINATION_DETAILS . ' The 151–250 and 251–500 guest tiers include one assistant coordinator. The custom quote for 501+ guests includes at least two coordinators plus assistants. ' . VnvProductionCatalog::COORDINATION_EXTRAS;
+    $meetingTerms = 'The three published fees include up to 3, 5 or 6 scheduled planning meetings, respectively. ' . VnvProductionCatalog::PLANNING_EXTRAS;
+    $coordinatorTerms = VnvProductionCatalog::COORDINATION_DETAILS . ' The 101–300 and 301–500 guest tiers include one assistant coordinator. The custom quote for more than 500 guests includes at least two coordinators plus assistants. ' . VnvProductionCatalog::COORDINATION_EXTRAS;
     $roles = 'For standalone Event Planner or Wedding Planner services, book a Day Coordinator separately for on-site coverage. Every event production package includes a VNV planner and a dedicated VNV on-site coordinator.';
-    $planningAnswer = 'Event planning starts at $' . number_format(min($production['event-planner']['tiers'])) . ', and wedding planning starts at $' . number_format(min($production['wedding-planner']['tiers'])) . '. Through 500 guests, the fixed fee depends on guest count and program days. ' . VnvProductionCatalog::LARGE_EVENT_PRICING . ' ' . $roles;
+    $planningAnswer = 'Event and wedding planning share the same planner and start at $' . number_format(min($production['event-planner']['tiers'])) . '. Through 500 guests, the fixed fee depends on guest count and program days. ' . VnvProductionCatalog::LARGE_EVENT_PRICING . ' ' . $roles;
     $rentalsAnswer = 'VNV Events can combine rentals, decor, staffing and production with a catering or planning request. Rentals and visual production can include tents, tables, chairs, linens, chargers, dance floors, lighting, backdrops, draping, florals, balloons, welcome boards, photo, video, DJ and event staff.';
 
     $markets = [

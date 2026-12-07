@@ -19,8 +19,9 @@
     {% set prices_by_guest_count = guest_tiers|map((label, i) => label ~ ' — $' ~ prices[i]|number_format(0, '.', ',')) %}
     {% set tier_descriptions = tier_descriptions|merge({(service): prices_by_guest_count|join(', ') ~ ', 501+ guests — Custom quote.'}) %}
 {% endfor %}
-{% set planning_terms = 'The four published fees include up to 3, 4, 5 or 6 scheduled planning meetings, respectively. ' ~ constant('App\\Services\\VnvProductionCatalog::PLANNING_EXTRAS') %}
-{% set coordinator_terms = constant('App\\Services\\VnvProductionCatalog::COORDINATION_DETAILS') ~ ' The 151–250 and 251–500 guest tiers include one assistant coordinator. The custom quote for 501+ guests includes at least two coordinators plus assistants. ' ~ constant('App\\Services\\VnvProductionCatalog::COORDINATION_EXTRAS') %}
+{% set tier_descriptions = tier_descriptions|merge({'wedding-planner': tier_descriptions['event-planner']}) %}
+{% set planning_terms = 'The three published fees include up to 3, 5 or 6 scheduled planning meetings, respectively. ' ~ constant('App\\Services\\VnvProductionCatalog::PLANNING_EXTRAS') %}
+{% set coordinator_terms = constant('App\\Services\\VnvProductionCatalog::COORDINATION_DETAILS') ~ ' The 101–300 and 301–500 guest tiers include one assistant coordinator. The custom quote for more than 500 guests includes at least two coordinators plus assistants. ' ~ constant('App\\Services\\VnvProductionCatalog::COORDINATION_EXTRAS') %}
 {% set role_separation = 'For standalone Event Planner or Wedding Planner services, book a Day Coordinator separately for on-site coverage. Every event production package includes a VNV planner and a dedicated VNV on-site coordinator.' %}
 {% set faqs = [
     { category: "Catering", question: "How much does catering cost per guest at VNV Gourmet?", answer: "Pricing depends on the station you choose. Current published per-guest rates include the Pasta Station from $19.00, Crepes Station at $19.99, Desserts at $19.00, Salad Station at $19.77, Entree & Sides from $18.00, Appetizers (Hors d'oeuvres) at $21.77, and the Paella & Tapas Station from $27.77. Most stations require a 25-guest minimum. Final pricing is confirmed once you select your stations, guest count and any add-ons in the proposal." },

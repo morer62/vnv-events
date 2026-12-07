@@ -193,6 +193,18 @@ $ownerId = AvomealContext::ownerId();
 $siteKey = SiteContext::siteKey();
 
 $packagePrices = \App\Services\VnvStoreProduction::packagePrices($siteKey);
+if ($siteKey === 'vnvevents' && in_array($slug, \App\Services\VnvProductionCatalog::PACKAGE_SLUGS, true)) {
+    $serviceKey = array_search($slug, \App\Services\VnvProductionCatalog::PACKAGE_SLUGS, true);
+    $service = \App\Services\VnvProductionCatalog::services()[$serviceKey];
+    echo TemplateResponse::render(__DIR__ . '/proposal.twig', [
+        'service' => $service, 'slug' => $slug,
+        'direct_costs' => \App\Services\VnvProductionCatalog::DIRECT_COSTS,
+        'fee_includes' => \App\Services\VnvProductionCatalog::FEE_INCLUDES,
+        'coordinator_slug' => \App\Services\VnvProductionCatalog::PACKAGE_SLUGS['day-coordinator'],
+        'seo' => ['canonical' => 'https://vnvevents.com/product/' . rawurlencode($slug)],
+    ]);
+    return;
+}
 if ($siteKey === 'vnvevents' && in_array($slug, \App\Services\VnvStoreProduction::PROPOSALS, true)) {
     $service = \App\Services\VnvProductionCatalog::services()[$slug];
     echo TemplateResponse::render(__DIR__ . '/proposal.twig', [

@@ -9,23 +9,23 @@ final class VnvProductionCatalog
     public const PRODUCTION_DAY_RULE = 'Use the highest guest count on any one event day to choose your package. Count each additional event day once, even when the daily guest counts differ.';
     public const ADDITIONAL_PRODUCTION_DAY = 1500;
     private const PRODUCTION_RATES = [
-        'production-essential' => ['through' => 100, 'fee' => 1950],
-        'full-event-production' => ['through' => 300, 'fee' => 3500],
-        'full-event-production-plus' => ['through' => 500, 'fee' => 4500],
-        'advanced-production' => ['through' => null, 'fee' => 6500],
+        'production-essential' => ['through' => 100, 'tier' => 0],
+        'full-event-production' => ['through' => 300, 'tier' => 1],
+        'full-event-production-plus' => ['through' => 500, 'tier' => 2],
+        'advanced-production' => ['through' => null, 'minimum' => 6500],
     ];
     public const SUPPLIER_COSTS = 'Catering, sound, rentals and event staff beyond the included planner and coordinator are priced separately, even when VNV supplies them.';
     public const DIRECT_COSTS = 'We quote materials, fabrication, rentals, extra staff, installation, technical services and third-party costs separately. You approve those costs before we commit to them.';
-    public const GUEST_TIERS = ['Up to 75 guests', '76–150 guests', '151–250 guests', '251–500 guests'];
+    public const GUEST_TIERS = ['Up to 100 guests', '101–300 guests', '301–500 guests'];
     public const MAX_PUBLISHED_GUESTS = 500;
-    public const GUEST_CAPS = [75, 150, 250, self::MAX_PUBLISHED_GUESTS];
+    public const GUEST_CAPS = [100, 300, self::MAX_PUBLISHED_GUESTS];
+    // 500 remains in Plus; custom scope begins with the next guest.
     public const CUSTOM_GUEST_TIER = '501+ guests';
     public const CUSTOM_COORDINATION = 'Includes at least two coordinators plus assistants.';
     public const LARGE_EVENT_PRICING = 'For more than 500 guests, we prepare a custom quote.';
     public const PACKAGE_RATES = [
-        'event-planner' => [1500, 2250, 2950, 3750],
-        'wedding-planner' => [1950, 2750, 3450, 4250],
-        'day-coordinator' => [850, 1100, 1400, 1750],
+        'event-planner' => [1500, 2950, 3750],
+        'day-coordinator' => [850, 1400, 1750],
     ];
     public const PACKAGE_SLUGS = [
         'event-planner' => 'event-planner-packages',
@@ -47,7 +47,7 @@ final class VnvProductionCatalog
                 'route' => 'event-planners', 'image' => 'assets/images/planner2.jpg',
             ],
             'wedding-planner' => [
-                'name' => 'Wedding Planner', 'tiers' => array_combine(self::GUEST_TIERS, self::PACKAGE_RATES['wedding-planner']),
+                'name' => 'Wedding Planner', 'tiers' => array_combine(self::GUEST_TIERS, self::PACKAGE_RATES['event-planner']),
                 'summary' => 'Plan your ceremony and reception together, from vendor selection and etiquette to guest accommodations and the wedding timeline.',
                 'details' => self::PLANNING_DETAILS, 'extras' => self::PLANNING_EXTRAS,
                 'route' => 'event-planners', 'image' => 'assets/images/planner1.jpg',
@@ -118,7 +118,7 @@ final class VnvProductionCatalog
         $previousCap = 0;
         foreach (self::PRODUCTION_RATES as $slug => $rate) {
             $cap = $rate['through'];
-            $price = '$' . number_format($rate['fee']);
+            $price = '$' . number_format(self::productionFee($rate));
             $services[$slug]['price'] = $cap === null ? 'Custom quote · from ' . $price : $price;
             $range = $cap === null ? ($previousCap + 1) . '+' : ($previousCap ? ($previousCap + 1) . '–' . $cap : 'Up to ' . $cap);
             $services[$slug]['eligibility'] = $range . ' guests on the busiest event day.';
@@ -132,8 +132,8 @@ final class VnvProductionCatalog
             if (isset($service['tiers'])) {
                 $service['product_slug'] = self::PACKAGE_SLUGS[$slug];
                 $service['tier_inclusions'] = $slug === 'day-coordinator'
-                    ? ['Dedicated coordinator', 'Dedicated coordinator', 'Includes one assistant coordinator', 'Includes one assistant coordinator']
-                    : ['Up to 3 scheduled planning meetings', 'Up to 4 scheduled planning meetings', 'Up to 5 scheduled planning meetings', 'Up to 6 scheduled planning meetings'];
+                    ? ['Dedicated coordinator', 'Coordinator + one assistant', 'Coordinator + one assistant']
+                    : ['Up to 3 scheduled planning meetings', 'Up to 5 scheduled planning meetings', 'Up to 6 scheduled planning meetings'];
                 $service['quote_tier'] = [
                     'label' => self::CUSTOM_GUEST_TIER, 'price' => 'Custom quote',
                     'details' => $slug === 'day-coordinator' ? self::CUSTOM_COORDINATION : 'We scope the planning team and scheduled meetings for your event.',
@@ -156,15 +156,23 @@ final class VnvProductionCatalog
                 continue;
             }
             $additionalDay = $rate['through'] === null ? null : self::ADDITIONAL_PRODUCTION_DAY;
-            if ($additionalDay !== null && $eventDays - 1 > intdiv(PHP_INT_MAX - $rate['fee'], $additionalDay)) {
+            $fee = self::productionFee($rate);
+            if ($additionalDay !== null && $eventDays - 1 > intdiv(PHP_INT_MAX - $fee, $additionalDay)) {
                 throw new \InvalidArgumentException('Event day count exceeds the supported range.');
             }
             return [
-                'service' => $service, 'first_day' => $rate['fee'], 'additional_day' => $additionalDay,
-                'days' => $eventDays, 'total' => $additionalDay === null ? null : $rate['fee'] + ($eventDays - 1) * $additionalDay,
+                'service' => $service, 'first_day' => $fee, 'additional_day' => $additionalDay,
+                'days' => $eventDays, 'total' => $additionalDay === null ? null : $fee + ($eventDays - 1) * $additionalDay,
             ];
         }
         throw new \LogicException('The production catalog requires an open-ended guest tier.');
+    }
+
+    private static function productionFee(array $rate): int
+    {
+        if (!isset($rate['tier'])) return $rate['minimum'];
+        $tier = $rate['tier'];
+        return self::PACKAGE_RATES['event-planner'][$tier] + self::PACKAGE_RATES['day-coordinator'][$tier];
     }
 
     public static function phases(): array
