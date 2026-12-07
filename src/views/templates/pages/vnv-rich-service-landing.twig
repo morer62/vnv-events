@@ -1,0 +1,91 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-division-page vnv-service-page">
+    <section class="vnv-division-hero vnv-service-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for(offer.image) }}" alt="{{ offer.image_alt }}" width="1200" height="800" fetchpriority="high">
+        <span class="vnv-division-hero__shade" aria-hidden="true"></span>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <nav class="vnv-service-crumb" aria-label="Breadcrumb">
+                <a href="{{ path('services/gourmet-hospitality/') }}">Gourmet &amp; Hospitality</a>
+                <span aria-hidden="true">/</span>
+                <a href="{{ path('catering-stations-south-florida/') }}">Live Food Stations</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">{{ offer.title }}</span>
+            </nav>
+            <p class="vnv-division-eyebrow">{{ rich.eyebrow }}</p>
+            <h1>{{ rich.h1_before }}<em>{{ rich.h1_em }}</em>{{ rich.h1_after }}</h1>
+            <p class="vnv-division-hero__subtitle">{{ rich.subtitle }}</p>
+            <div class="vnv-division-actions">
+                <a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service={{ rich.request_service|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ rich.request_service }}">Start a request</a>
+                {% if catalog_product %}<a class="vnv-division-button vnv-division-button--outline" href="{{ path('product/' ~ catalog_product.slug) }}">View options &amp; pricing →</a>{% endif %}
+            </div>
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section vnv-service-intro" aria-label="Introduction">
+        <div><p class="vnv-service-intro__line">{{ rich.intro }}</p></div>
+        <img src="{{ asset_for(offer.image) }}" alt="{{ offer.image_alt }}" width="960" height="640" loading="lazy" decoding="async">
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="vnv-service-ideal">
+        <p class="vnv-division-kicker">{{ rich.eyebrow }}</p>
+        <h2 id="vnv-service-ideal">Ideal for</h2>
+        <ul class="vnv-service-chips">{% for item in rich.ideal %}<li>{{ item }}</li>{% endfor %}</ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="vnv-service-why">
+        <h2 id="vnv-service-why">Why VNV</h2>
+        <div class="vnv-service-grid">
+            {% for item in rich.why %}<article class="vnv-service-card"><h3>{{ item[0] }}</h3><p>{{ item[1] }}</p></article>{% endfor %}
+        </div>
+    </section>
+
+    {% if store_data.included_text %}
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="vnv-service-included">
+        <h2 id="vnv-service-included">What's included</h2>
+        <p class="vnv-service-copy">{{ store_data.included_text }}</p>
+    </section>
+    {% endif %}
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="vnv-service-price">
+        <h2 id="vnv-service-price">Price</h2>
+        {% if store_data.price is not null %}
+            <p class="vnv-service-price">From ${{ store_data.price|number_format(2, '.', ',') }}{% if store_data.unit %} {{ store_data.unit }}{% endif %}</p>
+            {% if store_data.minimum_guests %}<p>{{ store_data.minimum_guests }}-guest minimum</p>{% endif %}
+        {% else %}<p class="vnv-service-price">Request a quote</p>{% endif %}
+        {% if catalog_product %}<a class="vnv-service-product-link" href="{{ path('product/' ~ catalog_product.slug) }}">View options &amp; pricing →</a>{% endif %}
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="vnv-service-pairs">
+        <h2 id="vnv-service-pairs">Pairs well with</h2>
+        <div class="vnv-service-grid">
+            {% for pair in rich.pairs %}<a class="vnv-service-card vnv-service-card--link" href="{{ path(pair[1]) }}"><h3>{{ pair[0] }}</h3><span aria-hidden="true">↗</span></a>{% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="vnv-service-faq">
+        <h2 id="vnv-service-faq">FAQ</h2>
+        <div class="vnv-service-faq">
+            {% for faq in rich.faqs %}<article><h3>{{ faq[0] }}</h3><p>{{ faq[1] }}</p></article>{% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-cta">
+        <div class="vnv-division-inner">
+            <div><h2>Tell us about your event</h2><p>Date, guest count and location. We'll reply with options that fit.</p></div>
+            <div class="vnv-division-actions"><a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service={{ rich.request_service|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ rich.request_service }}">Start a request</a></div>
+        </div>
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {
+    request_form_action: '/api/public/event-request',
+    request_form_source: 'commercial_offer_' ~ offer.key|replace({'-':'_'})
+} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

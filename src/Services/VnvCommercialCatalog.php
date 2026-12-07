@@ -27,9 +27,9 @@ final class VnvCommercialCatalog
         'crepes-station-1999-per-guest-25-guest-minimum-buffet-style' => ['Crepes Station', 'From $19 per person', '25-guest minimum'],
         'shawarma-station' => ['Shawarma Station', 'From $19 per person', '25-guest minimum'],
         'salad-station-19-77-per-guest-minimum-25-guests' => ['Salad Station', 'From $19.77 per person', '25-guest minimum'],
-        'd-e-s-s-e-r-t-s-19-00-per-guest-min-25' => ['Dessert Station', 'From $21.77 per person', '25-guest minimum'],
+        'd-e-s-s-e-r-t-s-19-00-per-guest-min-25' => ['Dessert Station'],
         'hors-doeuvres-21-77-per-guest-min-25' => ['Appetizer Station', 'From $21.77 per person', '25-guest minimum', 'Seven pieces per guest. Choose Signature or Ocean Blue.'],
-        'brunch-specials' => ['Brunch Stations', 'From $35 per person', '25-guest minimum', 'Choose two stations for $35 or three for $40. Pancake, omelet, salad or fruit options.'],
+        'brunch-specials' => ['Brunch Stations'],
         'luxury-caviar-bar-experience' => ['Luxury Caviar Bar', 'From $36 per person', '20-guest minimum', 'One hour of service with a choice of caviar and accompaniments.'],
         'artisan-burger-station' => ['Artisan Burger Station', 'From $19 per person', '', 'Live preparation. Menus, staffing and minimum are confirmed with the quote.'],
         'corporate-boxed-meals' => ['Corporate Boxed Meals', 'From $13.50 per person', '', 'Individually packaged meals for meetings, conferences and teams.'],
@@ -145,12 +145,19 @@ final class VnvCommercialCatalog
     {
         $slug = $product->slug;
         $published = self::PRIMARY[$slug] ?? null;
+        $richContext = VnvRichLandingProductData::contextForProduct($product);
+        $richData = $richContext['data'] ?? null;
         $amount = (float)($product->effective_price ?? $product->price ?? 0);
         if (($product->product_type ?? null) === StoreProductsRepository::PRODUCT_TYPE_VARIABLE) {
             $amount = !empty($product->is_addon_only) || ($product->product_role ?? '') === 'ADDON'
                 ? 0 : (float)($product->min_price ?? 0);
         }
         $price = $amount > 0 ? (!empty($product->is_variable) ? 'From ' : '') . self::money($amount) : 'Request a Quote';
+        if ($richData !== null) {
+            $price = $richData['price'] !== null
+                ? 'From ' . self::money($richData['price']) . ($richData['unit'] ? ' ' . $richData['unit'] : '')
+                : 'Request a Quote';
+        }
         $description = trim(html_entity_decode(strip_tags((string)($product->short_description ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $primary = self::primaryPrice($slug, (array)($product->variations ?? []));
         $photo = match ($slug) {
@@ -162,8 +169,10 @@ final class VnvCommercialCatalog
         return [
             'slug' => $slug,
             'name' => $published[0] ?? $product->name,
-            'price' => $primary ?? $published[1] ?? $price,
-            'minimum' => $published[2] ?? '',
+            'price' => $richData !== null ? $price : ($primary ?? $published[1] ?? $price),
+            'minimum' => $richData !== null
+                ? ($richData['minimum_guests'] !== null ? $richData['minimum_guests'] . '-guest minimum' : '')
+                : ($published[2] ?? ''),
             'description' => $published[3] ?? mb_strimwidth($description, 0, 155, '...'),
             'image' => $photo,
             'concept' => $slug === 'immersive-photo-rooms',

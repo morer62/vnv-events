@@ -5,13 +5,13 @@
 {% set brazo_meta_description = 'Light sponge rolled with pastry cream, topped with fresh strawberries. Serves 10–12. Pickup in Sunrise.' %}
 
 {% block title %}
-    {{ product ? product.name ~ ' | ' ~ product_brand_label : 'Product not found' }}
+    {{ experience_landing|default(null) ? experience_landing.name ~ ' — Menu, Options & Pricing | VNV Events' : (product ? product.name ~ ' | ' ~ product_brand_label : 'Product not found') }}
 {% endblock %}
 {% block canonical %}https://vnvevents.com/product/{{ product.slug }}{% endblock %}
 {% block og_type %}product{% endblock %}
 {% block og_site_name %}{{ product_brand_label }}{% endblock %}
-{% block og_title %}{{ product.name }} | {{ product_brand_label }}{% endblock %}
-{% block twitter_title %}{{ product.name }} | {{ product_brand_label }}{% endblock %}
+{% block og_title %}{{ experience_landing|default(null) ? experience_landing.name ~ ' — Menu, Options & Pricing | VNV Events' : product.name ~ ' | ' ~ product_brand_label }}{% endblock %}
+{% block twitter_title %}{{ experience_landing|default(null) ? experience_landing.name ~ ' — Menu, Options & Pricing | VNV Events' : product.name ~ ' | ' ~ product_brand_label }}{% endblock %}
 
 {% block meta_description %}
     {{ product and product.slug == 'brazo-gitano' ? brazo_meta_description : (product and product.short_description ? product.short_description : 'Explore product details in our store.') }}
@@ -537,6 +537,7 @@
                 <div class="pp-details">
                     <h1 class="pp-title">{{ catalog_display.name|default(product.name) }}</h1>
                     <p class="pp-sub">{{ product.short_description ?: 'Explore the details of this product.' }}</p>
+                    {% if experience_landing|default(null) %}<p class="pp-sub"><a href="{{ path(experience_landing.url) }}">See the full experience →</a></p>{% endif %}
 
                     {% if vnv_commercial_divisions is empty and not is_gourmet_express and not package_service %}<div class="pp-badges">
                         {% if product.product_type == 'VARIABLE' %}

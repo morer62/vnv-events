@@ -6,6 +6,7 @@ use App\Services\PublicSeoService;
 use App\Services\GourmetExpressService;
 use App\Services\StoreProductOptionsService;
 use App\Services\VnvCommercialCatalog;
+use App\Services\VnvRichLandingProductData;
 use App\Utils\AvomealContext;
 use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
@@ -393,6 +394,14 @@ if ($imageUrl !== '') {
     $defaultProductSeo += ['og_image' => $imageUrl, 'og_image_alt' => $product->name, 'og_type' => 'product'];
 }
 
+$experienceLanding = null;
+if ($siteKey === 'vnvevents') {
+    $richContext = VnvRichLandingProductData::contextForProduct($product);
+    if ($richContext !== null) {
+        $experienceLanding = ['name' => $richContext['name'], 'url' => $richContext['url']];
+    }
+}
+
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'product' => $product,
     'package_prices' => $packagePrices,
@@ -416,11 +425,12 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'gourmet_category_name' => $gourmetCategory[1],
     'variation_axes' => $variationAxes,
     'variation_sizes' => array_values($variationSizes),
+    'experience_landing' => $experienceLanding,
     'service_area_label' => 'Broward, Miami-Dade and south Palm Beach (Boca Raton, Delray Beach, Boynton Beach)',
     'seo' => $isGourmet
         ? ['title' => $product->name . ' | VNV Gourmet To Go', 'description' => $gourmetSeoDescription, 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name . ' from VNV Gourmet To Go', 'site_name' => 'VNV Gourmet To Go']
         : ($isVnvGourmetService
-            ? ['title' => $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
+            ? ['title' => $experienceLanding ? $experienceLanding['name'] . ' — Menu, Options & Pricing | VNV Events' : $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
             : $defaultProductSeo),
     'schemaJson' => PublicSeoService::productSchema($product, $productFaqs, $catalogDisplay),
 ]);
