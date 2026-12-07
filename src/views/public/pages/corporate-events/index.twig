@@ -608,7 +608,7 @@ h1, h2, h3, h4, h5, .luxury-font {
         <div class="text-center mb-5 pb-5 section-heading">
             <span class="vnv-badge">Core Services</span>
             <h2 class="text-white">Services for your <span class="text-vnv">corporate event</span></h2>
-            <p>Your producer coordinates the services in your approved scope. If you already have a production team, you can also explore individual services below.</p>
+            <p>Your producer coordinates the approved scope. Explore individual services below.</p>
         </div>
 
         <div class="row g-4">
@@ -617,7 +617,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                     <span class="service-num-floating">01</span>
                     <div class="service-icon-box"><i class="fa-solid fa-utensils"></i></div>
                     <h3>Food service &amp; catering</h3>
-                    <p>Plan coffee breaks, working lunches or a reception around the session times, guest count and layout of your venue.</p>
+                    <p>Coffee breaks, working lunches or receptions timed to your program.</p>
                     <a href="{{ path('vnv-gourmet') }}" class="vnv-link-gold">Explore catering <span aria-hidden="true">→</span></a>
                 </div>
             </div>
@@ -627,7 +627,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                     <span class="service-num-floating">02</span>
                     <div class="service-icon-box"><i class="fa-solid fa-volume-high"></i></div>
                     <h3>Sound &amp; entertainment</h3>
-                    <p>Coordinate microphones for presenters and Q&amp;A. For a reception, choose a DJ or live music to suit the room.</p>
+                    <p>Microphones for presenters and Q&amp;A; DJ or live music for receptions.</p>
                     <a href="{{ path('vnv-live') }}" class="vnv-link-gold">Explore DJs and live music <span aria-hidden="true">→</span></a>
                 </div>
             </div>
@@ -637,7 +637,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                     <span class="service-num-floating">03</span>
                     <div class="service-icon-box"><i class="fa-solid fa-display"></i></div>
                     <h3>Multimedia</h3>
-                    <p>Plan how slides and video will play during the program. Add event photography, filming or a photo booth when your brief calls for it.</p>
+                    <p>Slides and video cues, plus photography, filming or a photo booth when needed.</p>
                     <a href="{{ path('photo-booth-rental-video-photography-services-in-south-florida') }}" class="vnv-link-gold">Explore photo and video <span aria-hidden="true">→</span></a>
                 </div>
             </div>
@@ -647,7 +647,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                     <span class="service-num-floating">04</span>
                     <div class="service-icon-box"><i class="fa-solid fa-user-group"></i></div>
                     <h3>Staffing</h3>
-                    <p>Assign setup, welcome desk and service roles so your employees know who handles arrivals and whom to call during the program.</p>
+                    <p>Setup, welcome desk and service roles with clear ownership.</p>
                     <a href="{{ path('event-staffing/') }}" class="vnv-link-gold">Explore event staffing <span aria-hidden="true">→</span></a>
                 </div>
             </div>
@@ -670,14 +670,14 @@ h1, h2, h3, h4, h5, .luxury-font {
         <div class="text-center mb-5 section-heading" style="margin-left:auto;margin-right:auto;">
             <span class="vnv-badge">Corporate Production Programs</span>
             <h2>Planning one event or an annual series?</h2>
-            <p>VNV offers paid production for a single event or an annual calendar. Your proposal sets out the event count, deliverables, budget and approvals.</p>
+            <p>One event or a series. Agree on scope, budget and approvals.</p>
         </div>
         <div class="row g-4">
             <div class="col-lg-4">
                 <div class="vnv-service-grid-card h-100">
                     <div class="service-icon-box"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></div>
                     <h3>One-time full production</h3>
-                    <p>For a single conference, launch or reception, we scope the venue coordination, technical production, hospitality and crew your program needs.</p>
+                    <ul class="vp-scope-points"><li>Conference, launch or reception</li><li>Venue, technical, hospitality and crew scope</li></ul>
                     <a href="{{ path('') }}?request_service=event-production#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-production" class="vnv-link-gold">Discuss one event <span aria-hidden="true">→</span></a>
                 </div>
             </div>
@@ -685,7 +685,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 <div class="vnv-service-grid-card h-100">
                     <div class="service-icon-box"><i class="fa-solid fa-repeat" aria-hidden="true"></i></div>
                     <h3>Annual production partnership</h3>
-                    <p>Plan 2, 4 or 6 events with shared production standards and quarterly reviews. Each event has an agreed scope within the annual plan.</p>
+                    <ul class="vp-scope-points"><li>2, 4 or 6 events</li><li>Shared standards and quarterly reviews</li><li>Agreed scope for each event</li></ul>
                     <a href="{{ path('') }}?request_service=event-production#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-production" class="vnv-link-gold">Discuss an annual plan <span aria-hidden="true">→</span></a>
                 </div>
             </div>
@@ -693,12 +693,19 @@ h1, h2, h3, h4, h5, .luxury-font {
                 <div class="vnv-service-grid-card h-100">
                     <div class="service-icon-box"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></div>
                     <h3>Brand Experiences &amp; Activation</h3>
-                    <p>Brand activation is included when VNV produces your event. At another organizer’s event, standalone activation is {{ production_services['brand-activation'].price }}. We quote graphics, installation and booth staff for your approval.</p>
+                    <ul class="vp-scope-points"><li>Included in VNV-produced events</li><li>Standalone: {{ production_services['brand-activation'].price }}</li><li>Graphics, installation and booth staff quoted for approval</li></ul>
                     <a href="{{ path('sponsor-activation-production') }}" class="vnv-link-gold">Explore brand experiences <span aria-hidden="true">→</span></a>
                 </div>
             </div>
         </div>
-        <p class="text-center text-muted mt-4">Your company finds and signs its sponsors. For all confirmed partners, VNV coordinates booth access, artwork deadlines, stage acknowledgments and delivery of the agreed benefits. The number of sponsors or vendors has no cap and does not set your production fee.</p>
+        <details class="vp-pricing-notes vp-corporate-sponsor-note mt-4">
+            <summary>How sponsor coordination works</summary>
+            <ul class="vp-pricing-notes__list">
+                <li>Your company finds and signs its sponsors.</li>
+                <li>VNV coordinates booth access, artwork deadlines, stage acknowledgments and agreed benefits for confirmed partners.</li>
+                <li>Sponsor or vendor count has no cap and does not set the production fee.</li>
+            </ul>
+        </details>
     </div>
 </section>
 
@@ -712,7 +719,7 @@ h1, h2, h3, h4, h5, .luxury-font {
 
             <div class="solution-panel">
                 <h2>How this helps your team</h2>
-                <p>You set the objective, approve the budget and decide who signs off on brand and program changes. Your producer records approvals in VNV-Q so the crew can see which version of the plan to use.</p>
+                <p>You set the objective, approve the budget and choose sign-offs. VNV-Q keeps the crew aligned.</p>
 
                 <ul>
                     <li><strong>Before the event.</strong> Agree on the venue plan, vendor responsibilities, speaker materials and the run of show.</li>

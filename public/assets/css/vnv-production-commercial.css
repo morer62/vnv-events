@@ -25,9 +25,12 @@
   .vp-rate--scope .vp-rate__action { grid-column:2; grid-row:1; }
 }
 .vp-commercial__note { max-width:76ch; margin:1.2rem 0; }
-.vp-terms { color:#173a36; margin-top:1.2rem; }
-.vp-terms summary { width:fit-content; cursor:pointer; padding:.4rem 0; font-weight:700; }
-.vp-terms p { max-width:78ch; margin:.5rem 0; }
+.vp-terms { margin-top:.75rem; border:1px solid #cbd8d2; border-radius:14px; background:rgba(255,255,255,.75); color:#173a36; }
+.vp-terms summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:48px; padding:.8rem 1rem; cursor:pointer; font-weight:800; list-style:none; }
+.vp-terms summary::-webkit-details-marker { display:none; }
+.vp-terms summary::after { content:'+'; font-size:1.3rem; line-height:1; }
+.vp-terms[open] summary::after { content:'−'; }
+.vp-terms p { max-width:78ch; margin:.5rem 1rem 1rem; }
 .vp-method { background:#f7f9f6; }
 .vp-method .vp-commercial__inner>p { max-width:70ch; }
 .vp-phase-list { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(.65rem,1.7vw,1.65rem); margin:1.5rem 0 0; padding:0; list-style:none; counter-reset:phase; }
@@ -38,8 +41,22 @@
 .vp-brand-modes .vnvp-card { display:flex; flex-direction:column; align-items:flex-start; }
 .vp-brand-modes .vnvp-card a { margin-top:auto; padding-top:.75rem; color:#154e55; font-weight:700; }
 .vp-form-summary { max-width:72ch; }
+.vp-scope-points { display:grid; gap:.55rem; margin:0 0 1.25rem; padding:0; list-style:none; }
+.vp-scope-points li { position:relative; padding-left:1.2rem; line-height:1.4; }
+.vp-scope-points li::before { content:'•'; position:absolute; left:0; color:#d8bd77; }
+#corporate-partnerships .vp-scope-points { color:#e5eeee; }
+.vp-brand-modes .vp-scope-points { color:#405353; font-size:.94rem; }
+.vp-brand-modes .vnvp-card h3 { margin-bottom:.65rem; }
+.vp-brand-modes .vnvp-card p { margin:0 0 .7rem; }
+.vp-corporate-sponsor-note { max-width:75ch; margin-inline:auto; }
+.vp-brief-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin:1.3rem 0 1rem; padding:0; list-style:none; counter-reset:brief; }
+.vp-brief-steps li { display:grid; align-content:start; gap:.5rem; min-width:0; padding:1.2rem; border:1px solid #d0ddd7; border-radius:15px; background:#fff; box-shadow:0 8px 24px rgba(19,50,45,.05); counter-increment:brief; }
+.vp-brief-steps li strong { display:flex; align-items:center; gap:.65rem; color:#143e39; }
+.vp-brief-steps li strong::before { content:counter(brief,decimal-leading-zero); color:#99733b; font-size:.8rem; }
+.vp-brief-steps li span { color:#405353; line-height:1.45; }
 @media(max-width:920px){.vp-phase-list { grid-template-columns:repeat(2,minmax(0,1fr)); }}
 @media(max-width:640px){.vp-rate{grid-template-columns:1fr;gap:.75rem}.vp-phase-list{grid-template-columns:1fr;gap:0}.vp-phase-list li{display:grid;grid-template-columns:2.1rem 1fr;gap:0 .5rem;padding:.75rem 0}.vp-phase-list li p{grid-column:2}.vp-phase-list li:before{grid-row:1 / span 2}.vp-commercial__inner{width:calc(100% - 32px)}}
+@media(max-width:740px){.vp-brief-steps{grid-template-columns:1fr}.vp-brief-steps li{padding:1rem}}
 
 .vp-format-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(12px,2vw,24px); align-items:stretch; }
 .vp-format-grid article { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid #d8e0df; border-radius:18px; background:#fff; box-shadow:0 10px 30px rgba(19,50,45,.06); transition:transform .2s ease,box-shadow .2s ease; }
@@ -90,6 +107,10 @@
 .vp-pricing-notes__list { display:grid; gap:.85rem; margin:0; padding:0 1.2rem 1.2rem 2.2rem; color:#405353; line-height:1.5; }
 .vp-pricing-notes__list li { padding-left:.15rem; }
 .vp-pricing-notes__list li::marker { color:#99733b; }
+#corporate-partnerships .vnv-service-grid-card { padding:clamp(24px,3vw,34px); border-radius:20px; }
+#corporate-partnerships .service-icon-box { width:46px; height:46px; margin-bottom:1rem; font-size:1.2rem; }
+#corporate-partnerships .vnv-service-grid-card h3 { margin-bottom:.8rem; font-size:clamp(1.35rem,2vw,1.65rem); line-height:1.2; }
+#corporate-partnerships .vnv-link-gold { min-height:44px; letter-spacing:.07em; }
 .vp-ladder { overflow:hidden; background:#f8f6f0; }
 .vp-ladder h2 { margin-bottom:.7rem; }
 .vp-ladder__intro { max-width:45ch; margin:0; }
@@ -138,6 +159,8 @@
   .vp-price-table tbody td small { grid-column:1 / -1; grid-row:2; max-width:none; margin-top:.25rem; }
   .vp-price-table tbody td .vp-price-table__level { grid-column:1; grid-row:1; margin:0; }
   .vp-price-table tbody td[data-label="Production"]::before { display:none; }
+  .vp-price-table tbody tr:last-child td[data-label="Production"] { display:flex; flex-direction:column; gap:.2rem; }
+  .vp-price-table tbody tr:last-child td[data-label="Production"] strong { text-align:left; }
 }
 @media (max-width:640px) {
   .vp-ladder__grid { margin-top:1.5rem; }

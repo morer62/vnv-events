@@ -19,7 +19,7 @@
     {% endif %}
     {% include 'templates/components/vnvProductionPriceTable.html.twig' with {services: services} only %}
     <details class="vp-pricing-notes">
-      <summary>How pricing works</summary>
+      <summary>Pricing details and scope</summary>
       <ul class="vp-pricing-notes__list">
         <li>Production is the planner and the day coordinator together, with VNV-Q included. Food, sound, rentals and staff are quoted separately.</li>
         <li>{{ constant('App\\Services\\VnvProductionCatalog::PRODUCTION_DAY_RULE') }} Fixed-price Production tiers add ${{ constant('App\\Services\\VnvProductionCatalog::ADDITIONAL_PRODUCTION_DAY')|number_format(0, '.', ',') }} for each additional event day; Large-Scale dates are priced in the custom proposal.</li>

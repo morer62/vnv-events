@@ -62,13 +62,32 @@ const viewports = [320, 390, 768, 1024, 1440];
       await page.close();
     }
 
-    const planner = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    const response = await planner.goto(base + '/event-planners', { waitUntil: 'networkidle' });
-    assert.equal(response.status(), 200, 'shared planner page status');
-    assert.equal(await planner.locator('.vp-price-table tbody tr').count(), 4, 'shared planner price tiers');
-    assert(await planner.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'shared planner mobile overflow');
-    await planner.close();
-    console.log('Shared planner table passed');
+    for (const route of ['/event-planners', '/corporate-events', '/sponsor-activation-production']) {
+      for (const width of [390, 1440]) {
+        const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+        const response = await page.goto(base + route, { waitUntil: 'networkidle' });
+        assert.equal(response.status(), 200, `${route} ${width}px: page status`);
+        assert.equal(await page.locator('.vp-price-table tbody tr').count(), 4, `${route} ${width}px: shared price tiers`);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${route} ${width}px: no horizontal overflow`);
+        const notes = page.locator('.vp-pricing-notes').first();
+        assert.equal(await notes.getAttribute('open'), null, `${route} ${width}px: pricing notes initially collapsed`);
+        await notes.locator('summary').click();
+        assert.notEqual(await notes.getAttribute('open'), null, `${route} ${width}px: pricing notes expand`);
+        if (width === 390) {
+          const dimensions = await page.locator('.vp-price-table tbody tr').first().evaluate(row => ({rowWidth: row.getBoundingClientRect().width, headerWidth: row.querySelector('th').getBoundingClientRect().width}));
+          assert(dimensions.headerWidth >= dimensions.rowWidth - 4, `${route} ${width}px: guest tier header fills card`);
+        }
+        if (route === '/corporate-events') {
+          assert.equal(await page.locator('#corporate-partnerships .vp-scope-points').count(), 3, `${route} ${width}px: three scannable program cards`);
+        }
+        if (route === '/sponsor-activation-production') {
+          assert.equal(await page.locator('.vp-brand-modes .vp-scope-points').count(), 3, `${route} ${width}px: three scannable activation cards`);
+          assert.equal(await page.locator('.vp-brief-steps li').count(), 3, `${route} ${width}px: three-step brief`);
+        }
+        await page.close();
+      }
+      console.log(`${route}: shared prices and layout passed`);
+    }
   } finally {
     await browser.close();
   }
