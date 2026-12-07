@@ -427,10 +427,12 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'variation_sizes' => array_values($variationSizes),
     'experience_landing' => $experienceLanding,
     'service_area_label' => 'Broward, Miami-Dade and south Palm Beach (Boca Raton, Delray Beach, Boynton Beach)',
-    'seo' => $isGourmet
+    'seo' => $experienceLanding
+        ? ['title' => $experienceLanding['name'] . ' — Menu, Options & Pricing | VNV Events', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Events']
+        : ($isGourmet
         ? ['title' => $product->name . ' | VNV Gourmet To Go', 'description' => $gourmetSeoDescription, 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name . ' from VNV Gourmet To Go', 'site_name' => 'VNV Gourmet To Go']
         : ($isVnvGourmetService
-            ? ['title' => $experienceLanding ? $experienceLanding['name'] . ' — Menu, Options & Pricing | VNV Events' : $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
-            : $defaultProductSeo),
+            ? ['title' => $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
+            : $defaultProductSeo)),
     'schemaJson' => PublicSeoService::productSchema($product, $productFaqs, $catalogDisplay),
 ]);
