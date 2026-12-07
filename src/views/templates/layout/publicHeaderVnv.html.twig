@@ -116,11 +116,13 @@
 .vnvx-nav-group__trigger{gap:7px;}
 .vnvx-nav-group__trigger i{font-size:.7rem;transition:transform .2s ease;}
 .vnvx-nav-group__menu{position:absolute;top:calc(100% + 10px);left:50%;width:300px;padding:10px;border:1px solid rgba(17,24,26,.1);border-radius:18px;background:rgba(255,255,255,.98);box-shadow:0 24px 60px rgba(10,20,22,.18);opacity:0;visibility:hidden;transform:translate(-50%,-6px);transition:opacity .2s ease,transform .2s ease,visibility .2s ease;}
+.vnvx-services-nav .vnvx-nav-group__menu{left:0;transform:translateY(-6px);}
 .vnvx-nav-group__menu a{display:flex;justify-content:flex-start;min-height:42px;padding:10px 13px;border-radius:12px;text-transform:none;letter-spacing:0;font-size:.86rem;overflow:visible;}
 .vnvx-nav-group__menu a::before,.vnvx-nav-group__menu a::after{display:none;}
 .vnvx-nav-group__menu .vnvx-production-secondary{margin-top:5px;border-top:1px solid #e0e8e4;border-radius:0;color:#426860;font-weight:700}
 .vnvx-nav-group__menu .vnvx-production-secondary small{margin-left:auto;color:#637b75;font-weight:400}
 .vnvx-nav-group:hover .vnvx-nav-group__menu,.vnvx-nav-group:focus-within .vnvx-nav-group__menu{opacity:1;visibility:visible;transform:translate(-50%,0);}
+.vnvx-services-nav:hover .vnvx-nav-group__menu,.vnvx-services-nav:focus-within .vnvx-nav-group__menu{transform:translateY(0);}
 .vnvx-nav-group:hover .vnvx-nav-group__trigger i,.vnvx-nav-group:focus-within .vnvx-nav-group__trigger i{transform:rotate(180deg);}
 .vnvx-services-nav > summary {
     display: flex;
@@ -140,7 +142,7 @@
 .vnvx-services-nav[open] > summary { background: rgba(255,255,255,.68); }
 .vnvx-services-nav:focus-within:not([open]) > summary i,
 .vnvx-services-nav:hover:not([open]) > summary i { transform: none; }
-.vnvx-services-nav[open] .vnvx-nav-group__menu { opacity: 1; visibility: visible; transform: translate(-50%,0); }
+.vnvx-services-nav[open] .vnvx-nav-group__menu { opacity: 1; visibility: visible; transform: translateY(0); }
 .vnvx-services-nav[open] > summary i { transform: rotate(180deg); }
 .vnvx-mobile-production{border-bottom:1px solid rgba(255,255,255,.08);}
 .vnvx-mobile-production summary{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:12px 0;color:rgba(255,255,255,.86);font-weight:800;cursor:pointer;list-style:none;}
