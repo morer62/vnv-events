@@ -8,7 +8,7 @@ const base = process.env.VNV_DIVISION_QA_BASE || 'https://vnvevents.com';
 const routes = [
   ['gourmet', '/services/gourmet-hospitality/', 6],
   ['visual', '/services/visual-experiences/', 8],
-  ['media', '/services/entertainment-media/', 8],
+  ['media', '/services/entertainment-media/', 7],
   ['planning', '/services/planning-coordination/', 4],
 ];
 const viewports = [

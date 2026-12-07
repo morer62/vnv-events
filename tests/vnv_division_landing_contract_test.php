@@ -8,7 +8,7 @@ $root = dirname(__DIR__);
 $expected = [
     'gourmet-hospitality' => [6, 4],
     'visual-experiences' => [8, 0],
-    'entertainment-media' => [8, 0],
+    'entertainment-media' => [7, 0],
     'event-production' => [4, 0],
 ];
 
