@@ -475,7 +475,11 @@ h1, h2, h3, h4, h5, .luxury-font {
 }
 
 .vnv-btn-fixed {
-    min-width: 240px;
+    width: min(100%, 260px);
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
     white-space: normal;
     line-height: 1.35;
@@ -508,7 +512,7 @@ h1, h2, h3, h4, h5, .luxury-font {
     }
 
     .vnv-btn-fixed {
-        min-width: 100%;
+        width: 100%;
     }
 
     .services-bg-video {
@@ -800,7 +804,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 </div>
 
                 <div class="col-lg-5 text-center text-lg-end">
-                    <div class="d-flex flex-column flex-lg-row gap-3 justify-content-end">
+                    <div class="d-flex flex-column gap-3 align-items-lg-end">
                         <a href="tel:+13052045427" class="vnv-btn btn-gold-vnv vnv-btn-fixed">Call Now</a>
                         <a href="{{ path('') }}?request_service=event-production#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-production" class="vnv-btn btn-ghost-white vnv-btn-fixed">Request Proposal</a>
                     </div>

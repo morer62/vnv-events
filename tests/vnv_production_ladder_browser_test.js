@@ -79,6 +79,17 @@ const viewports = [320, 390, 768, 1024, 1440];
         }
         if (route === '/corporate-events') {
           assert.equal(await page.locator('#corporate-partnerships .vp-scope-points').count(), 3, `${route} ${width}px: three scannable program cards`);
+          const checkCta = async () => page.locator('.final-cta-card').evaluate(card => {
+            const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            const text = [card.querySelector('h2'), card.querySelector('p')].map(element => element.getBoundingClientRect());
+            const buttons = [...card.querySelectorAll('a.vnv-btn-fixed')].map(element => element.getBoundingClientRect());
+            return buttons.some(button => text.some(line => overlaps(button, line))) || overlaps(buttons[0], buttons[1]);
+          });
+          assert.equal(await checkCta(), false, `${route} ${width}px: final CTA buttons do not overlap text`);
+          if (width === 1440) {
+            await page.setViewportSize({ width: 1320, height: 900 });
+            assert.equal(await checkCta(), false, `${route} 1320px: final CTA buttons do not overlap text`);
+          }
         }
         if (route === '/sponsor-activation-production') {
           assert.equal(await page.locator('.vp-brand-modes .vp-scope-points').count(), 3, `${route} ${width}px: three scannable activation cards`);
