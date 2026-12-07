@@ -39,6 +39,9 @@
                 </article>
             {% endfor %}
         </section>
+        {% if offer.key in constant('App\\Services\\VnvFoodStationSetupPolicy::COMMERCIAL_OFFER_KEYS') %}
+            {% include 'templates/components/vnvFoodStationSetupNotice.html.twig' %}
+        {% endif %}
 
     {% if offer.key == 'corporate-boxed-meals' %}
     <section class="vnv-offer__concepts">

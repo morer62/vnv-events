@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\VnvProductionCatalog;
+use App\Services\VnvFoodStationSetupPolicy;
 use App\Utils\Router;
 use App\Utils\TemplateResponse;
 
@@ -98,6 +99,7 @@ $router->get(function () {
     }
     $productionAnswer = implode(' ', $productionRates) . ' Essential, Full and Plus add $' . number_format(VnvProductionCatalog::ADDITIONAL_PRODUCTION_DAY) . ' for each additional event day. For Advanced, ' . lcfirst($production['advanced-production']['additional_days']);
     $serviceFaqs = [
+        ['How early does VNV set up a food station?', VnvFoodStationSetupPolicy::PUBLIC_MESSAGE, 'Catering'],
         ['How much does full event production cost?', $productionAnswer, 'Planning'],
         ['What does VNV Events include in a full-service event proposal?', VnvProductionCatalog::FEE_INCLUDES . ' ' . VnvProductionCatalog::DIRECT_COSTS, 'Planning'],
         ['Can VNV help with sponsor management for a conference or gala?', VnvProductionCatalog::SPONSOR_SCOPE, 'Planning'],

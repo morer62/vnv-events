@@ -46,6 +46,9 @@
                 </a>
             {% endfor %}
         </div>
+        {% if division.url == 'services/gourmet-hospitality/' %}
+            {% include 'templates/components/vnvFoodStationSetupNotice.html.twig' %}
+        {% endif %}
     </section>
 
     {% if story.featured is defined %}

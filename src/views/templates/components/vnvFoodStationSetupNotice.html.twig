@@ -1,0 +1,10 @@
+<style>
+.vnv-station-setup-notice{display:grid;grid-template-columns:minmax(150px,.32fr) 1fr;gap:12px 20px;align-items:start;margin:24px 0;padding:18px 22px;border:1px solid #b8d9d4;border-radius:16px;background:#eff8f6;color:#123c3a;box-shadow:0 8px 24px rgba(10,55,50,.06)}
+.vnv-station-setup-notice strong{font-size:.92rem;line-height:1.45}
+.vnv-station-setup-notice p{margin:0;color:#234b49;font-size:.91rem;line-height:1.6}
+@media(max-width:680px){.vnv-station-setup-notice{grid-template-columns:1fr;padding:16px}}
+</style>
+<aside class="vnv-station-setup-notice" aria-label="Food station setup and early arrival">
+    <strong>Food station setup</strong>
+    <p>{{ constant('App\\Services\\VnvFoodStationSetupPolicy::PUBLIC_MESSAGE') }}</p>
+</aside>

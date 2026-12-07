@@ -859,6 +859,10 @@
             <div class="pp-desc">{% if catalog_display and product.slug == 'dj-sound-services-for-events' %}{{ catalog_display.description }}{% for option in catalog_display.options %}<p>{{ option.name }}{% if option.price %} / {{ option.price }} per hour{% endif %}</p>{% endfor %}{% else %}{{ product.description|raw }}{% endif %}</div>
         </section>{% endif %}
 
+        {% if product.slug in constant('App\\Services\\VnvFoodStationSetupPolicy::PRODUCT_SLUGS') and constant('App\\Services\\VnvFoodStationSetupPolicy::PUBLIC_MESSAGE') not in product.description|default('') %}
+            {% include 'templates/components/vnvFoodStationSetupNotice.html.twig' %}
+        {% endif %}
+
         {% if food_profile and not is_gourmet_express %}
             <section class="pp-block">
                 <h3>{{ is_gourmet_express ? 'Reheating & serving' : 'Your VNV Gourmet guide' }}</h3>

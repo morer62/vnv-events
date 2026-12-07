@@ -23,6 +23,9 @@
             </article>
         {% endfor %}
     </div>
+    {% if category.slug in ['live-food-stations', 'catering'] %}
+        {% include 'templates/components/vnvFoodStationSetupNotice.html.twig' %}
+    {% endif %}
     {% if category.availability %}
         <section class="vnv-catalog-section">
             <h2>Check Availability</h2>

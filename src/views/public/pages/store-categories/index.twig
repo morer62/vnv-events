@@ -14,6 +14,9 @@
         <div class="vnv-catalog-grid">
             {% for item in featured[key]|default([]) %}{% include 'templates/components/vnv-catalog-product.twig' %}{% endfor %}
         </div>
+        {% if key == 'gourmet-hospitality' %}
+            {% include 'templates/components/vnvFoodStationSetupNotice.html.twig' %}
+        {% endif %}
     </section>
     {% endfor %}
 </main>
