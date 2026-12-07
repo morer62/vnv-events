@@ -1053,10 +1053,17 @@ h1, h2, h3, h4, h5, .luxury-font {
         {title:'Brand experiences', image:'assets/images/corp1.jpg', work:'Activations and launches built for your audience.', route:'sponsor-activation-production'},
         {title:'Weddings & private celebrations', image:'assets/images/corp3.jpg', work:'From the ceremony to the last song.', route:'event-planners'}
       ] %}
-        <article><img src="{{ asset_for(format.image) }}" alt="" width="520" height="300" loading="lazy"><div><h3>{{ format.title }}</h3><p>{{ format.work }}</p></div><a href="{{ path(format.route) }}">Explore {{ format.title }} →</a></article>
+        <article>
+          <img src="{{ asset_for(format.image) }}" alt="" width="520" height="300" loading="lazy" decoding="async">
+          <div><h3>{{ format.title }}</h3><p>{{ format.work }}</p></div>
+          <a href="{{ path(format.route) }}" aria-label="Explore {{ format.title }}">Explore <span aria-hidden="true">↗</span></a>
+        </article>
       {% endfor %}
     </div>
-    <p class="vp-commercial__note">For a series of separate events, we can agree on shared standards and a scope for each event. If you need just planning or just on-site coordination, <a href="{{ path('event-planners') }}">compare the standalone services</a>.</p>
+    <div class="vp-formats__aside">
+      <p><strong>Series of events?</strong> Shared standards. A scope for each event.</p>
+      <a href="{{ path('event-planners') }}">Compare standalone services <span aria-hidden="true">↗</span></a>
+    </div>
     <div class="vp-service-links"><a href="{{ path('nonprofit-partnerships') }}">Nonprofit Partnerships</a><a href="{{ path('sponsor-activation-production') }}">Brand Experiences &amp; Activation</a><a href="{{ path('vnv-events-productions') }}">Original Experiences</a></div>
   </div>
 </section>

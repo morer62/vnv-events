@@ -13,6 +13,19 @@ const viewports = [320, 390, 768, 1024, 1440];
       assert.equal(response.status(), 200, `${width}px: production page status`);
       assert.equal(await page.locator('.vp-ladder__card').count(), 4, `${width}px: four ladder steps`);
       assert.equal(await page.locator('.vp-price-table tbody tr').count(), 4, `${width}px: four price tiers`);
+      assert.equal(await page.locator('.vp-format-grid article').count(), 4, `${width}px: four production formats`);
+      assert.equal(await page.locator('.vp-format-grid article a').count(), 4, `${width}px: four format buttons`);
+      if (width === 390) {
+        const destinations = ['/corporate-events', '/nonprofit-partnerships', '/sponsor-activation-production', '/event-planners'];
+        const links = await page.locator('.vp-format-grid article a').evaluateAll(elements => elements.map(link => new URL(link.href).pathname.replace(/\/$/, '')));
+        assert.deepEqual(links, destinations, 'format buttons preserve destinations');
+        const images = page.locator('.vp-format-grid article img');
+        for (let index = 0; index < await images.count(); index++) {
+          await images.nth(index).scrollIntoViewIfNeeded();
+          await images.nth(index).evaluate(image => image.decode());
+        }
+        assert.deepEqual(await images.evaluateAll(elements => elements.filter(image => !image.naturalWidth).map(image => image.src)), [], 'format images load');
+      }
 
       const layout = await page.evaluate(() => ({
         documentWidth: document.documentElement.scrollWidth,
@@ -20,6 +33,7 @@ const viewports = [320, 390, 768, 1024, 1440];
         steps: [...document.querySelectorAll('.vp-ladder__card')].map(card => card.getBoundingClientRect().top),
         guestHeaderWidth: document.querySelector('.vp-price-table tbody th').getBoundingClientRect().width,
         priceRowWidth: document.querySelector('.vp-price-table tbody tr').getBoundingClientRect().width,
+        formatButtons: [...document.querySelectorAll('.vp-format-grid article a')].map(button => button.getBoundingClientRect().top),
       }));
       assert(layout.documentWidth <= layout.viewportWidth + 1, `${width}px: horizontal overflow`);
       if (width < 1100) {
@@ -29,6 +43,9 @@ const viewports = [320, 390, 768, 1024, 1440];
       }
       if (width <= 900) {
         assert(layout.guestHeaderWidth >= layout.priceRowWidth - 4, `${width}px: guest tier header fills card`);
+      }
+      if (width >= 1100) {
+        assert(layout.formatButtons.every(top => Math.abs(top - layout.formatButtons[0]) < 2), `${width}px: format buttons align`);
       }
 
       const notes = page.locator('.vp-pricing-notes');
