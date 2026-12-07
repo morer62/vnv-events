@@ -102,9 +102,6 @@ $divisionEditorial = [
             ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.'],
             ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
         ],
-        'proof' => [
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4415.webp', 'alt' => 'Guests at a Victoria Venezuela Foundation golf tournament photo opportunity', 'caption' => 'Victoria Venezuela Foundation — guest experience'],
-        ],
     ],
     'entertainment-media' => [
         'meta_description' => 'DJs, sound, photo booths, photography, video and live streaming for South Florida events.',
@@ -130,10 +127,6 @@ $divisionEditorial = [
             ['key' => 'live-streaming', 'description' => "Bring guests who can't be there into the room."],
             ['key' => 'content-production', 'description' => 'Reels and branded content made from your event.'],
         ],
-        'proof' => [
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp', 'alt' => 'Speaker using event audio at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — sound and audiovisual support'],
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4049.webp', 'alt' => 'Event audio and technical equipment at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — technical support'],
-        ],
     ],
     'event-production' => [
         'meta_description' => 'Event planning, day-of coordination and logistics for South Florida events, with VNV-Q keeping everyone on one plan.',
@@ -155,10 +148,6 @@ $divisionEditorial = [
             ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'description' => 'A coordinator who runs your schedule on the event day.'],
             ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
             ['key' => 'logistics-infrastructure', 'description' => 'Tents, rentals and setup logistics for your venue.'],
-        ],
-        'proof' => [
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Registration team using event technology at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest registration'],
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4078.webp', 'alt' => 'Guests arriving at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest arrival'],
         ],
         'platform' => ['title' => 'Powered by VNV-Q', 'description' => 'Your budget, vendors and timeline in one client portal, shared with your planner.', 'url' => 'vnv-support', 'link' => 'How VNV-Q works'],
     ],

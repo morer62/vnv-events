@@ -51,6 +51,7 @@ const subpillars = [
       assert.equal(response.status(), 200, `${name} ${viewport}: HTTP status`);
       assert.equal(await page.locator('main h1').count(), 1, `${name} ${viewport}: H1 count`);
       assert.equal(await page.locator('.vnv-division-services .vnv-division-card').count(), count, `${name} ${viewport}: service count`);
+      assert.equal(await page.locator('.vnv-division-proof').count(), 0, `${name} ${viewport}: legacy event gallery removed`);
       assert.equal(await page.locator('main [data-vnv-open-request]').count(), 2, `${name} ${viewport}: CTA count`);
       assert.equal(await page.locator('.vnv-division-card__price').count(), 0, `${name} ${viewport}: prices`);
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), canonicalBase + route, `${name} ${viewport}: canonical`);

@@ -29,11 +29,11 @@ foreach ($expected as $key => [$serviceCount, $featuredCount]) {
     foreach ($division['editorial']['featured'] ?? [] as $card) {
         assert(is_file($root . '/public/' . $card['image']), "Missing featured image: {$card['image']}");
     }
-    foreach ($division['editorial']['proof'] ?? [] as $photo) {
-        assert(is_file($root . '/public/' . $photo['image']), "Missing proof image: {$photo['image']}");
-        assert(str_contains($photo['image'], 'victoria-venezuela-2026-'), 'Unverified proof image');
-    }
+    assert(!isset($division['editorial']['proof']), "Legacy event gallery data remains: {$key}");
 }
+
+$template = $root . '/src/views/templates/pages/vnv-service-division.twig';
+assert(!str_contains(file_get_contents($template), 'From our recent events'), 'Legacy event gallery section remains');
 
 $autoload = getenv('VNV_VENDOR_AUTOLOAD') ?: $root . '/vendor/autoload.php';
 if (is_file($autoload)) {
@@ -41,7 +41,6 @@ if (is_file($autoload)) {
     $twig = new Twig\Environment(new Twig\Loader\FilesystemLoader($root . '/src/views'));
     $twig->addFunction(new Twig\TwigFunction('asset_for', static fn () => ''));
     $twig->addFunction(new Twig\TwigFunction('path', static fn () => ''));
-    $template = $root . '/src/views/templates/pages/vnv-service-division.twig';
     $source = new Twig\Source(file_get_contents($template), 'vnv-service-division.twig');
     $twig->parse($twig->tokenize($source));
 }
