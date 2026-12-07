@@ -113,8 +113,8 @@ $divisionEditorial = [
         'title_accent' => 'media',
         'title_after' => '',
         'subtitle' => 'Music that sets the energy, and photo and video that keep the night.',
-        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp',
-        'hero_alt' => 'Speaker using a microphone at the Victoria Venezuela Foundation golf tournament',
+        'hero_image' => 'assets/images/hero-entertainment-media.webp',
+        'hero_alt' => 'Audiovisual equipment and monitors in an outdoor event space',
         'pillars' => [
             ['title' => 'DJs who read the room', 'description' => 'The music follows your crowd, not a fixed playlist.'],
             ['title' => 'Sound set up for your space', 'description' => 'Audio planned for your venue, speeches and show.'],
@@ -142,8 +142,8 @@ $divisionEditorial = [
         'title_accent' => 'coordination',
         'title_after' => '',
         'subtitle' => 'A planner before the event, a coordinator on the day, and one shared plan.',
-        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp',
-        'hero_alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament',
+        'hero_image' => 'assets/images/hero-planning-coordination.webp',
+        'hero_alt' => 'Event room set with tables and purple uplighting before guests arrive',
         'pillars' => [
             ['title' => 'One plan, one timeline', 'description' => 'Budget, vendors and schedule in one place.'],
             ['title' => 'One point of contact', 'description' => 'Your planner keeps vendors moving in the same direction.'],
