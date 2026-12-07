@@ -48,6 +48,17 @@ final class VnvCatalogCheck
     {
         try {
             $divisions = require $this->root . '/config/vnv-commercial.php';
+            $expectedNames = [
+                'gourmet-hospitality' => 'Gourmet & Hospitality',
+                'visual-experiences' => 'Visual Experiences',
+                'entertainment-media' => 'Entertainment & Media',
+                'event-production' => 'Planning & Coordination',
+            ];
+            foreach ($expectedNames as $key => $name) {
+                if (($divisions[$key]['name'] ?? null) !== $name) {
+                    $this->issue(3, 'Division ' . $key . ' is labelled ' . ($divisions[$key]['name'] ?? 'missing') . '; expected ' . $name);
+                }
+            }
             $assignments = $this->assignments($divisions);
             $featured = $this->featuredSlugs();
             $landingProducts = $this->landingProducts();
@@ -175,6 +186,7 @@ final class VnvCatalogCheck
         $visible = array_fill_keys(array_merge(...array_values($featured ?: [[]])), true);
         $catalogComponent = file_get_contents($this->root . '/src/views/templates/components/vnv-catalog-product.twig') ?: '';
         $catalogPage = file_get_contents($this->root . '/src/views/public/pages/store-categories/index.twig') ?: '';
+        $productPage = file_get_contents($this->root . '/src/views/public/pages/product/index.twig') ?: '';
 
         if (!str_contains($catalogPage, 'subdivision') && !str_contains($catalogPage, 'subpillar')) {
             $this->issue(3, '/store-categories/ groups cards by division but not by subpillar');
@@ -215,9 +227,8 @@ final class VnvCatalogCheck
                 $this->issue(5, '/product/' . $slug . ' has no verifiable photograph provenance');
             }
             $price = $this->basePrice($product);
-            $catalogService = file_get_contents($this->root . '/src/Services/VnvCommercialCatalog.php') ?: '';
-            if ($price === null && !str_contains(strtolower($catalogService), 'request a quote')) {
-                $this->issue(6, '/product/' . $slug . ' has no priced base/options or quote fallback');
+            if ($price === null && !str_contains(strtolower($productPage), 'request a quote')) {
+                $this->issue(6, '/product/' . $slug . ' has no priced base/options and the product page lacks "Request a quote"');
             }
         }
     }
