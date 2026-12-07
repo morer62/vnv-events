@@ -983,13 +983,36 @@ h1, h2, h3, h4, h5, .luxury-font {
 <section class="vp-commercial vp-ladder" aria-labelledby="production-ladder-title">
   <div class="vp-commercial__inner">
     <h2 id="production-ladder-title">Choose how much we take on</h2>
-    <p class="vp-ladder__intro">Every level builds on the one before it. Same team, same standards, any kind of event.</p>
-    <div class="vp-ladder__grid">
-      <article class="vp-ladder__card"><span class="vp-ladder__step">01 · Services</span><h3>You pick the services</h3><p>Food, décor, music and media from our four divisions. You run the day.</p><a href="{{ path('') }}#services">Explore services →</a></article>
-      <article class="vp-ladder__card"><span class="vp-ladder__step">02 · Day Coordination</span><h3>We run your event day</h3><p>A dedicated coordinator directs setup, timing and vendors on site.</p><strong>From ${{ production_services['day-coordinator'].tiers|first|number_format(0, '.', ',') }}</strong><a href="{{ path('event-planners') }}#planning-packages">See coordination →</a></article>
-      <article class="vp-ladder__card"><span class="vp-ladder__step">03 · Planning</span><h3>We plan it with you</h3><p>Budget, vendors and timeline, built together before the day.</p><strong>From ${{ production_services['event-planner'].tiers|first|number_format(0, '.', ',') }}</strong><a href="{{ path('event-planners') }}#planning-packages">See planning →</a></article>
-      <article class="vp-ladder__card vp-ladder__card--featured"><span class="vp-ladder__step">04 · Production</span><h3>One plan, one team</h3><p>Your planner, your day coordinator and VNV-Q, working from the same run of show.</p><strong>From {{ production_services['production-essential'].price }}</strong><a href="{{ path('') }}?request_service=event-production#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-production">Request a proposal →</a></article>
-    </div>
+    <p class="vp-ladder__intro">Every level builds on the one before it.</p>
+    <ol class="vp-ladder__grid">
+      <li class="vp-ladder__card">
+        <span class="vp-ladder__step"><span class="vp-ladder__number">01</span> Services</span>
+        <h3>You pick the services</h3>
+        <ul class="vp-ladder__points"><li>Food · décor · music · media</li><li>You run the day</li></ul>
+        <a href="{{ path('') }}#services">Explore services <span aria-hidden="true">↗</span></a>
+      </li>
+      <li class="vp-ladder__card">
+        <span class="vp-ladder__step"><span class="vp-ladder__number">02</span> Day Coordination</span>
+        <h3>We run your event day</h3>
+        <ul class="vp-ladder__points"><li>Setup · timing · vendors</li><li>On-site coordinator</li></ul>
+        <strong class="vp-ladder__price">From ${{ production_services['day-coordinator'].tiers|first|number_format(0, '.', ',') }}</strong>
+        <a href="{{ path('event-planners') }}#planning-packages">See coordination <span aria-hidden="true">↗</span></a>
+      </li>
+      <li class="vp-ladder__card">
+        <span class="vp-ladder__step"><span class="vp-ladder__number">03</span> Planning</span>
+        <h3>We plan it with you</h3>
+        <ul class="vp-ladder__points"><li>Budget · vendors · timeline</li><li>Built together before the day</li></ul>
+        <strong class="vp-ladder__price">From ${{ production_services['event-planner'].tiers|first|number_format(0, '.', ',') }}</strong>
+        <a href="{{ path('event-planners') }}#planning-packages">See planning <span aria-hidden="true">↗</span></a>
+      </li>
+      <li class="vp-ladder__card vp-ladder__card--featured">
+        <span class="vp-ladder__step"><span class="vp-ladder__number">04</span> Production</span>
+        <h3>One plan, one team</h3>
+        <ul class="vp-ladder__points"><li>Planner · day coordinator</li><li>VNV-Q · shared run of show</li></ul>
+        <strong class="vp-ladder__price">From {{ production_services['production-essential'].price }}</strong>
+        <a href="{{ path('') }}?request_service=event-production#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-production">Request a proposal <span aria-hidden="true">↗</span></a>
+      </li>
+    </ol>
   </div>
 </section>
 

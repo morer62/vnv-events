@@ -15,12 +15,17 @@
       <h3 class="vp-pricing__subhead">Producing your own event?</h3>
       <p>Compare Essential, Full, Plus and Large-Scale production below. Your activation is included when VNV produces the event.</p>
     {% else %}
-      <p class="vp-pricing__intro">Corporate, wedding or private: the planner and the coordinator are the same, and so is the price.</p>
+      <p class="vp-pricing__intro">Same planner. Same coordinator. Same price.</p>
     {% endif %}
     {% include 'templates/components/vnvProductionPriceTable.html.twig' with {services: services} only %}
-    <p class="vp-commercial__note">Production is the planner and the day coordinator together, with VNV-Q included. Food, sound, rentals and staff are quoted separately.</p>
-    <p class="vp-commercial__note">{{ constant('App\\Services\\VnvProductionCatalog::PRODUCTION_DAY_RULE') }} Fixed-price Production tiers add ${{ constant('App\\Services\\VnvProductionCatalog::ADDITIONAL_PRODUCTION_DAY')|number_format(0, '.', ',') }} for each additional event day; Large-Scale dates are priced in the custom proposal.</p>
-    {% if not activation|default(false) %}<p class="vp-commercial__note">{{ constant('App\\Services\\VnvProductionCatalog::SPONSOR_SCOPE') }}</p>{% endif %}
+    <details class="vp-pricing-notes">
+      <summary>How pricing works</summary>
+      <ul class="vp-pricing-notes__list">
+        <li>Production is the planner and the day coordinator together, with VNV-Q included. Food, sound, rentals and staff are quoted separately.</li>
+        <li>{{ constant('App\\Services\\VnvProductionCatalog::PRODUCTION_DAY_RULE') }} Fixed-price Production tiers add ${{ constant('App\\Services\\VnvProductionCatalog::ADDITIONAL_PRODUCTION_DAY')|number_format(0, '.', ',') }} for each additional event day; Large-Scale dates are priced in the custom proposal.</li>
+        {% if not activation|default(false) %}<li>{{ constant('App\\Services\\VnvProductionCatalog::SPONSOR_SCOPE') }}</li>{% endif %}
+      </ul>
+    </details>
     <details class="vp-terms"><summary>What's included in the production fee?</summary><p>{{ fee_includes }}</p><p>{{ direct_costs }}</p></details>
   </div>
 </section>
