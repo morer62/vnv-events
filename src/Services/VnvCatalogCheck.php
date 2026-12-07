@@ -429,6 +429,7 @@ final class VnvCatalogCheck
         if ($missingStatus !== 404) {
             $this->issue(11, $missing . ' returned HTTP ' . ($missingStatus ?: 'unavailable') . ' instead of 404');
         }
+        $checked = 0;
         foreach ($sitemaps['all'] as $url) {
             if (parse_url($url, PHP_URL_HOST) !== 'vnvevents.com') {
                 $this->issue(11, $url . ' is outside the VNV Events host');
@@ -437,6 +438,10 @@ final class VnvCatalogCheck
             $status = $this->httpStatus($url);
             if ($status !== 200) {
                 $this->issue(11, $url . ' returned HTTP ' . ($status ?: 'unavailable'));
+            }
+            $checked++;
+            if ($checked % 100 === 0) {
+                fwrite(STDERR, 'HTTP sitemap check: ' . $checked . '/' . count($sitemaps['all']) . "\n");
             }
             // One request at a time, with a small pause, to avoid a production traffic spike.
             usleep(250000);
