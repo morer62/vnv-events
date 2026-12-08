@@ -55,6 +55,19 @@ const route = '/set-space-design-south-florida/';
     const card = page.locator('.vnv-division-services .vnv-division-card').filter({ has: page.locator('h3', { hasText: 'Set & Space Design' }) });
     assert.equal(new URL(await card.getAttribute('href'), base).pathname, route);
     await page.close();
+    for (const [slug, image] of [
+      ['custom-foam-board-or-fabric-backdrops', 'printed-backdrop-natural.webp'],
+      ['fabric-ceiling-draping-price-per-linear-foot', 'ceiling-draping-natural.webp'],
+    ]) {
+      const productPage = await browser.newPage();
+      const response = await productPage.goto(`${base}/product/${slug}`, { waitUntil: 'domcontentloaded' });
+      assert.equal(response.status(), 200);
+      const productImage = productPage.locator('#pp-main-image');
+      assert.match(await productImage.getAttribute('src'), new RegExp(`${image.replace('.', '\\.')}($|\\?)`));
+      assert(await productImage.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+      await productPage.close();
+      console.log(`PASS product image ${slug}`);
+    }
   } finally {
     await browser.close();
   }
