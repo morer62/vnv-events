@@ -79,23 +79,6 @@
         </section>
     {% endif %}
 
-    {% if story.proof is defined and story.proof|length %}
-        <section class="vnv-division-inner vnv-division-section vnv-division-proof">
-            <div class="vnv-division-section__heading">
-                <h2>From our recent events</h2>
-                <a href="https://www.instagram.com/vnv_events/" target="_blank" rel="noopener noreferrer">See more on Instagram <span aria-hidden="true">↗</span></a>
-            </div>
-            <div class="vnv-division-proof__grid">
-                {% for photo in story.proof %}
-                    <figure>
-                        <img src="{{ asset_for(photo.image) }}" alt="{{ photo.alt }}" width="720" height="480" decoding="async" loading="lazy">
-                        <figcaption>{{ photo.caption }}</figcaption>
-                    </figure>
-                {% endfor %}
-            </div>
-        </section>
-    {% endif %}
-
     <section class="vnv-division-inner vnv-division-section vnv-division-related">
         <p class="vnv-division-kicker">Complete your event</p>
         <h2>One team for the whole event</h2>

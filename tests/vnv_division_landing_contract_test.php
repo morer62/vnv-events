@@ -7,8 +7,8 @@ use App\Services\VnvCommercialCatalog;
 $root = dirname(__DIR__);
 $expected = [
     'gourmet-hospitality' => [6, 4],
-    'visual-experiences' => [8, 0],
-    'entertainment-media' => [7, 0],
+    'visual-experiences' => [4, 0],
+    'entertainment-media' => [10, 0],
     'event-production' => [4, 0],
 ];
 
@@ -33,6 +33,25 @@ foreach ($expected as $key => [$serviceCount, $featuredCount]) {
         assert(is_file($root . '/public/' . $photo['image']), "Missing proof image: {$photo['image']}");
         assert(str_contains($photo['image'], 'victoria-venezuela-2026-'), 'Unverified proof image');
     }
+}
+
+$visual = VnvCommercialCatalog::divisionLanding('visual-experiences');
+$visualUrls = array_column($visual['cards'], 'url');
+if ($visualUrls !== [
+    'vnv-deco-flowers/',
+    'immersive-event-experiences/',
+    'backdrops-scenic-design-south-florida/',
+    'event-branding-printing-south-florida/',
+]) {
+    throw new RuntimeException('Visual Experiences must lead to its four service landings.');
+}
+foreach ($visualUrls as $url) {
+    if (str_starts_with($url, 'product-category/')) {
+        throw new RuntimeException('A Visual Experiences card bypasses its landing.');
+    }
+}
+if (str_contains(file_get_contents($root . '/src/views/templates/pages/vnv-service-division.twig'), 'From our recent events')) {
+    throw new RuntimeException('The removed event-photo block is still in the shared division template.');
 }
 
 $autoload = getenv('VNV_VENDOR_AUTOLOAD') ?: $root . '/vendor/autoload.php';

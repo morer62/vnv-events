@@ -94,16 +94,9 @@ $divisionEditorial = [
         'services_heading' => 'How should your event look?',
         'services' => [
             ['key' => 'decor-floral-design', 'description' => 'Florals, centerpieces and arches styled to your theme.'],
-            ['key' => 'immersive-experiences', 'description' => 'Themed rooms and installations guests can walk into.'],
-            ['key' => 'custom-photo-sets', 'description' => 'Photo spots designed for your event or brand.'],
-            ['key' => 'backdrops-scenic-design', 'description' => 'Backdrops and scenic pieces that frame the room.'],
-            ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.'],
-            ['key' => 'led-digital-experiences', 'description' => 'LED screens for content, sponsors and live feeds.'],
-            ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.'],
-            ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
-        ],
-        'proof' => [
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4415.webp', 'alt' => 'Guests at a Victoria Venezuela Foundation golf tournament photo opportunity', 'caption' => 'Victoria Venezuela Foundation — guest experience'],
+            ['key' => 'immersive-experiences', 'name' => 'Immersive Experiences & Photo Sets', 'description' => 'Themed rooms and photo sets your guests walk into.'],
+            ['key' => 'backdrops-scenic-design', 'description' => 'Backdrops, draping and scenic pieces that frame the room.'],
+            ['key' => 'event-branding-printing', 'description' => 'Neon signs, welcome boards and printed pieces with your name or brand.'],
         ],
     ],
     'entertainment-media' => [
@@ -129,10 +122,9 @@ $divisionEditorial = [
             ['key' => 'videography', 'description' => 'Highlight films and full coverage of your event.'],
             ['key' => 'live-streaming', 'description' => "Bring guests who can't be there into the room."],
             ['key' => 'content-production', 'description' => 'Reels and branded content made from your event.'],
-        ],
-        'proof' => [
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp', 'alt' => 'Speaker using event audio at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — sound and audiovisual support'],
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4049.webp', 'alt' => 'Event audio and technical equipment at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — technical support'],
+            ['key' => 'led-digital-experiences', 'description' => 'LED screens for content, sponsors and live feeds.'],
+            ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.'],
+            ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
         ],
     ],
     'event-production' => [
@@ -155,10 +147,6 @@ $divisionEditorial = [
             ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'description' => 'A coordinator who runs your schedule on the event day.'],
             ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
             ['key' => 'logistics-infrastructure', 'description' => 'Tents, rentals and setup logistics for your venue.'],
-        ],
-        'proof' => [
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Registration team using event technology at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest registration'],
-            ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4078.webp', 'alt' => 'Guests arriving at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest arrival'],
         ],
         'platform' => ['title' => 'Powered by VNV-Q', 'description' => 'Your budget, vendors and timeline in one client portal, shared with your planner.', 'url' => 'vnv-support', 'link' => 'How VNV-Q works'],
     ],
@@ -236,7 +224,7 @@ $subdivisions = [
         ],
         'backdrops-scenic-design' => [
             'name' => 'Backdrops & Scenic Design',
-            'url' => 'product-category/backdrops-scenic-design/',
+            'url' => 'backdrops-scenic-design-south-florida/',
             'card' => ['deco5.jpg', 'A custom outdoor backdrop with gold panels and florals', 'Custom backdrops, draping and scenic elements for stages and entrances.', 'View backdrops', 'custom-foam-board-or-fabric-backdrops', 'Custom backdrops'],
             'products' => ['custom-foam-board-or-fabric-backdrops', 'event-drapes-curtains', 'luxury-event-backdrops-champagne-wall-grass-wall-floral-walls', 'fabric-ceiling-draping-price-per-linear-foot'],
             'request' => [['backdrops-draping', 'Backdrops & Draping']],
@@ -244,7 +232,7 @@ $subdivisions = [
         ],
         'event-branding-printing' => [
             'name' => 'Event Branding & Printing',
-            'url' => 'product-category/event-branding-printing/',
+            'url' => 'event-branding-printing-south-florida/',
             'card' => ['planner5.jpg', 'An event sign displayed on an easel', 'Printed signs, booth graphics and branded finishes for live events.', 'Explore print options', 'custom-welcome-boards-seating-charts', 'Welcome boards'],
             'products' => ['custom-neon-signs', 'custom-welcome-boards-seating-charts', 'custom-dance-floor-wraps'],
             'request' => [['event-branding-printing', 'Event Branding & Printing'], ['welcome-boards-seating-charts', 'Welcome Boards & Seating Charts']],
@@ -374,6 +362,13 @@ $subdivisions = [
         ],
     ],
 ];
+
+// These production display services belong to Entertainment & Media. Keep their
+// existing category and product URLs while moving their catalog ownership.
+foreach (['led-digital-experiences', 'lighting-special-effects', 'staging-dance-floors'] as $serviceKey) {
+    $subdivisions['entertainment-media'][$serviceKey] = $subdivisions['visual-experiences'][$serviceKey];
+    unset($subdivisions['visual-experiences'][$serviceKey]);
+}
 
 foreach ($divisions as $key => &$division) {
     $division['editorial'] = $divisionEditorial[$key];
