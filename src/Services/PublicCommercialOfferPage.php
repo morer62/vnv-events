@@ -47,6 +47,7 @@ final class PublicCommercialOfferPage
                 $menuCards[] = [
                     'title' => $card['title'],
                     'copy' => str_contains($card['copy'], '%s') ? sprintf($card['copy'], $amount) : $card['copy'],
+                    'amount' => $amount,
                     'price' => $amount === null ? 'Request a quote' : 'From ' . $amount . ' ' . $card['unit'],
                     'slug' => $menuProduct->slug,
                     'image' => $menuProduct->main_image ?? '',

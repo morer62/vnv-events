@@ -6,17 +6,20 @@ const { chromium } = require('playwright');
 const base = process.env.VNV_BOXED_QA_BASE || 'https://vnvevents.com';
 const output = process.env.VNV_BOXED_QA_OUTPUT || path.resolve(__dirname, '../artifacts/corporate-boxed-meals');
 const expectedFaq = [
-  "What's in each box?",
-  'Can you handle vegetarian, vegan or seafood?',
-  'How far ahead should I order?',
-  'Do the meals arrive hot?',
-  'Can you serve a full company event?',
-  'Which areas do you serve?',
+  ['What comes in each box?', 'A full meal for one person. We build the menu with you.'],
+  ['Can I mix vegan, vegetarian and meat options?', 'Yes. Tell us how many of each and we label every box.'],
+  ['How far ahead should I order?', '10 days for individual boxes. 24 hours for shared boxes.'],
+  ['Do the meals arrive hot?', "Some dishes need reheating. Add a warming setup if there's no oven."],
+  ['Can you cover a full company event?', 'Yes. Pair boxes with live food stations and staff.'],
+  ['Which areas do you serve?', 'Broward, Miami-Dade and Palm Beach.'],
 ];
-const expectedProducts = [
-  ['Breakfast & Brunch Box', 'From $79, serves 6.', '/product/appetizer-box-breakfast-brunch'],
-  ['Meeting Bites', 'From $79, serves 6.', '/product/appetizer-box'],
-  ['Dessert Box', 'From $49, serves 8–12.', '/product/dessert-box'],
+const expectedKnow = [
+  "Some dishes are best served hot. We'll tell you which when we confirm your menu.",
+  'Reheat in a preheated oven for 5–10 minutes. Never in the microwave.',
+  'No oven? Add a warming setup: chafing dishes and fuel, set up by our team. $120 per order.',
+  'Need someone to serve? Add a server for $45 per hour.',
+  'Best eaten within 4 hours of delivery.',
+  'Delivery across Broward, Miami-Dade and Palm Beach. Free pickup in Sunrise.',
 ];
 
 (async () => {
@@ -39,25 +42,35 @@ const expectedProducts = [
       await page.locator('#vnvRequestModal .vnv-request-modal__close').click();
       assert.equal(await page.locator('#vnvRequestModal').getAttribute('aria-hidden'), 'true', 'existing New Request modal closes');
       const ways = page.locator('[aria-labelledby="boxed-ways-heading"] .vnv-division-card');
+      assert.equal(await page.locator('#boxed-ways-heading').innerText(), 'Choose your boxes');
       assert.equal(await ways.count(), 2);
-      assert.match(await ways.nth(0).innerText(), /From \$13\.50 per person\. Pick from our Gourmet To Go menu\./);
-      assert.equal(new URL(await ways.nth(0).getAttribute('href'), base).pathname.replace(/\/$/, ''), '/gourmet-to-go');
-      assert.match(await ways.nth(1).innerText(), /Order at least 10 days ahead\. Priced per person with your quote\./);
-      assert.equal(await ways.nth(1).getAttribute('data-vnv-open-request'), '');
-      const table = page.locator('[aria-labelledby="boxed-table-heading"] .vnv-division-card');
-      assert.equal(await table.count(), 3);
-      for (let i = 0; i < expectedProducts.length; i += 1) {
-        assert.equal(await table.nth(i).locator('h3').innerText(), expectedProducts[i][0]);
-        assert.equal(await table.nth(i).locator('.vnv-division-card__body > span:not(.vnv-division-card__arrow)').innerText(), expectedProducts[i][1]);
-        assert.equal(new URL(await table.nth(i).getAttribute('href'), base).pathname, expectedProducts[i][2]);
-      }
-      assert.equal(await page.locator('[aria-labelledby="boxed-know-heading"] li').count(), 6);
+      assert.equal(await ways.nth(0).locator('h3').innerText(), 'One box per person');
+      assert.match(await ways.nth(0).innerText(), /From \$13\.50 per person\. A full meal for each guest/);
+      assert.match(await ways.nth(0).innerText(), /Order at least 10 days ahead\.\s*Request a custom menu ↗/);
+      assert.equal(await ways.nth(0).getAttribute('data-vnv-open-request'), '');
+      assert.match(await ways.nth(0).locator('img').getAttribute('src'), /commercial-2027\/boxed-lunches\.jpg/);
+      assert.equal(await ways.nth(1).locator('h3').innerText(), 'Shared boxes for the table');
+      assert.match(await ways.nth(1).innerText(), /Appetizer boxes from \$79 \(serves 6\) and dessert boxes from \$49 \(serves 8–12\)\. Order at least 24 hours ahead\.\s*See Gourmet To Go ↗/);
+      assert.equal(new URL(await ways.nth(1).getAttribute('href'), base).pathname.replace(/\/$/, ''), '/gourmet-to-go');
+      assert.match(await ways.nth(1).locator('img').getAttribute('src'), /gourmet-to-go\/gtg-box-hero\.webp/);
+      assert.equal(await page.locator('#boxed-table-heading').count(), 0);
+      assert.deepEqual(await page.locator('[aria-labelledby="boxed-know-heading"] li').allInnerTexts(), expectedKnow);
       const faq = page.locator('.vnv-offer__faq details');
-      assert.deepEqual(await faq.locator('summary').allInnerTexts(), expectedFaq);
+      assert.deepEqual(await faq.locator('summary').allInnerTexts(), expectedFaq.map(item => item[0]));
+      assert.equal(await faq.nth(0).getAttribute('open'), null);
+      await faq.nth(0).locator('summary').click();
+      assert.notEqual(await faq.nth(0).getAttribute('open'), null, 'FAQ opens');
+      assert.equal(await faq.nth(0).locator('p').innerText(), expectedFaq[0][1]);
+      await faq.nth(0).locator('summary').click();
+      assert.equal(await faq.nth(0).getAttribute('open'), null, 'FAQ closes');
+      const faqFont = await faq.nth(0).locator('summary').evaluate(el => ({ family: getComputedStyle(el).fontFamily, weight: getComputedStyle(el).fontWeight, icon: getComputedStyle(el, '::after').content }));
+      assert.match(faqFont.family, /Plus Jakarta Sans/);
+      assert.equal(faqFont.weight, '500');
+      assert.equal(faqFont.icon, '"+"');
       const schema = await page.locator('script[type="application/ld+json"]').allTextContents();
       const faqSchema = schema.map(value => JSON.parse(value)).find(value => value['@type'] === 'FAQPage');
       assert(faqSchema, 'FAQ JSON-LD missing');
-      assert.deepEqual(faqSchema.mainEntity.map(item => item.name), expectedFaq);
+      assert.deepEqual(faqSchema.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), expectedFaq);
       for (let i = 0; i < expectedFaq.length; i += 1) {
         assert.equal(faqSchema.mainEntity[i].acceptedAnswer.text, await faq.nth(i).locator('p').textContent());
       }

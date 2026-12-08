@@ -11,15 +11,16 @@ if (!is_array($boxed) || $boxed['product'] !== 'corporate-boxed-meals') {
 if (isset($boxed['price']) || ($boxed['price_unit'] ?? null) !== 'per person') {
     throw new RuntimeException('The landing must not hardcode a boxed-meals base price.');
 }
-$expected = ['appetizer-box-breakfast-brunch', 'appetizer-box', 'dessert-box'];
+$expected = ['appetizer-box', 'dessert-box'];
 if (array_column($boxed['menu_cards'] ?? [], 'product') !== $expected) {
-    throw new RuntimeException('Shared boxes must link to the three published Store products in order.');
+    throw new RuntimeException('Shared-box prices must resolve from the published Store products.');
 }
 $template = file_get_contents($root . '/src/views/public/pages/corporate-boxed-meals-south-florida/index.twig');
 $renderer = file_get_contents($root . '/src/Services/PublicCommercialOfferPage.php');
 if ($template === false || $renderer === false
-    || !str_contains($template, 'offer_menu_cards')
+    || !str_contains($template, 'offer_menu_cards[0].amount')
     || !str_contains($renderer, 'getEffectivePrice($menuProduct)')
+    || !str_contains($renderer, "'amount' => \$amount")
     || str_contains($template, '$13.50')
     || str_contains($template, 'vnv-events-entree-sides-from-18-00-per-guest-min-25')) {
     throw new RuntimeException('The landing must use Store pricing and the approved product links.');
@@ -33,6 +34,10 @@ if (($boxed['meta_title'] ?? null) !== 'Corporate Boxed Meals in South Florida |
 if (count($boxed['faq'] ?? []) !== 6
     || count($boxed['details'] ?? []) !== 3
     || count($boxed['good_to_know'] ?? []) !== 6
+    || ($boxed['faq'][0] ?? null) !== ['What comes in each box?', 'A full meal for one person. We build the menu with you.']
+    || ($boxed['faq'][2] ?? null) !== ['How far ahead should I order?', '10 days for individual boxes. 24 hours for shared boxes.']
+    || str_contains($template, 'boxed-table-heading')
+    || str_contains($template, 'Two ways to order')
     || !str_contains($template, 'offer_faq_schema|json_encode|raw')
     || !str_contains($renderer, "'mainEntity' => array_map")) {
     throw new RuntimeException('Boxed meal sections and FAQ JSON-LD must match the approved copy.');
