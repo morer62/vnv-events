@@ -21,5 +21,13 @@ foreach ([
         throw new RuntimeException('Event Staffing link is missing: ' . $expected);
     }
 }
+$catalog = file_get_contents(dirname(__DIR__) . '/src/views/public/pages/store-categories/index.php');
+if ($catalog === false || !str_contains($catalog, "'professional-servers'")) {
+    throw new RuntimeException('Professional Servers must appear in the Full catalog.');
+}
+$divisions = require dirname(__DIR__) . '/config/vnv-commercial.php';
+if (($divisions['gourmet-hospitality']['subdivisions']['event-staffing']['request'][0][0] ?? null) !== 'professional-servers') {
+    throw new RuntimeException('The request modal cannot preselect Professional Servers.');
+}
 
 echo "PASS Event Staffing destinations and modal fallback links\n";

@@ -9,21 +9,32 @@ $router = new Router();
 
 $router->get(function () {
     $division = VnvCommercialCatalog::divisionLanding('gourmet-hospitality');
-    $featuredPaths = ['catering-stations-south-florida/', 'corporate-boxed-meals-south-florida/', 'gourmet-to-go'];
+    $featuredPaths = [
+        'vnv-gourmet/',
+        'catering-stations-south-florida/',
+        'corporate-boxed-meals-south-florida/',
+        'gourmet-to-go',
+        'bar-bartending-services-south-florida/',
+        'event-staffing/',
+    ];
     $pathDescriptions = [
+        'vnv-gourmet/' => 'Full menus for weddings, parties and corporate events.',
         'catering-stations-south-florida/' => 'Pasta, appetizers, crepes and tacos, served live.',
         'corporate-boxed-meals-south-florida/' => 'One box per person for meetings and office events.',
         'gourmet-to-go' => 'Boxes and buffets to pick up or have delivered.',
+        'bar-bartending-services-south-florida/' => 'Bartenders and bar setup for your guests.',
+        'event-staffing/' => 'Servers and staff for setup, service and breakdown.',
     ];
+    $cardsByUrl = array_column($division['cards'] ?? [], null, 'url');
+    $gourmetPaths = [];
+    foreach ($featuredPaths as $url) {
+        if (isset($cardsByUrl[$url])) {
+            $gourmetPaths[] = array_replace($cardsByUrl[$url], ['description' => $pathDescriptions[$url]]);
+        }
+    }
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         'gourmet_catalog' => CateringLandingProductService::catalog(),
-        'gourmet_paths' => array_map(
-            static fn (array $card): array => array_replace($card, ['description' => $pathDescriptions[$card['url']]]),
-            array_values(array_filter(
-                $division['cards'] ?? [],
-                static fn (array $card): bool => in_array($card['url'], $featuredPaths, true)
-            ))
-        ),
+        'gourmet_paths' => $gourmetPaths,
         'seo' => [
             'title' => 'VNV Gourmet | Luxury Event Catering in South Florida',
             'description' => 'Premium event catering in South Florida with chef-led stations, appetizers, desserts and full VNV Gourmet service.',

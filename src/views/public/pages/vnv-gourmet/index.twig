@@ -882,7 +882,7 @@ h1, h2, h3, h4, h5, .luxury-font {
         <div class="section-heading"><h2 id="gourmet-paths-title">Explore <span class="text-vnv">VNV Gourmet</span></h2></div>
         <div class="gourmet-path-grid">
             {% for card in gourmet_paths %}
-                <a class="gourmet-path" href="{{ path(card.url) }}"><img src="{{ asset_for(card.image) }}" alt="" width="700" height="520" loading="lazy" decoding="async"><div class="gourmet-path-content"><h3>{{ card.name }}</h3><p>{{ card.description }}</p><span class="gourmet-path-arrow" aria-hidden="true">↗</span></div></a>
+                <a class="gourmet-path" href="{{ path(card.url) }}{% if card.url == 'vnv-gourmet/' %}#menu-services{% endif %}"><img src="{{ asset_for(card.image) }}" alt="" width="700" height="520" loading="lazy" decoding="async"><div class="gourmet-path-content"><h3>{{ card.name }}</h3><p>{{ card.description }}</p><span class="gourmet-path-arrow" aria-hidden="true">↗</span></div></a>
             {% endfor %}
         </div>
     </div>
