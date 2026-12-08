@@ -1,0 +1,91 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-3'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-division-page vnv-offer--corporate-boxed-meals">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/deco5.jpg') }}" alt="Outdoor backdrop with gold panels and floral arrangements" width="1350" height="900" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path('services/visual-experiences/') }}">Visual Experiences <span aria-hidden="true">↗</span></a>
+            <p class="vnv-division-eyebrow">VNV Visual Experiences</p>
+            <h1>Set &amp; Space Design</h1>
+            <p class="vnv-division-hero__subtitle">Photo sets, backdrops and draping built around your theme, your brand and your venue.</p>
+            <div class="vnv-division-actions">
+                <a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service=backdrops-draping#vnvRequestModal" data-vnv-open-request data-vnv-request-service="backdrops-draping">Start a request</a>
+                <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="set-build-heading">
+        <h2 id="set-build-heading">What we build</h2>
+        <div class="vnv-division-grid vnv-division-grid--visual">
+            <a class="vnv-division-card" href="{{ path('') }}?request_service=backdrops-draping#vnvRequestModal" data-vnv-open-request data-vnv-request-service="backdrops-draping">
+                <img src="{{ asset_for('assets/images/deco4.png') }}" alt="" width="1280" height="720" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Custom Photo Sets</h3><span>A photo spot designed for your event or brand. Quoted per project.</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
+            <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.luxury) }}">
+                {% set luxury_image = product_images.luxury|default('assets/images/deco5.jpg') %}
+                <img src="{{ luxury_image starts with 'http' ? luxury_image : asset_for(luxury_image) }}" alt="" width="1350" height="900" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Luxury Walls</h3><span>Champagne, grass and floral walls. {{ product_prices.luxury is defined ? 'From ' ~ product_prices.luxury ~ '.' : 'Request a quote.' }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
+            <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.printed) }}">
+                {% set printed_image = product_images.printed|default('assets/images/deco5.jpg') %}
+                <img src="{{ printed_image starts with 'http' ? printed_image : asset_for(printed_image) }}" alt="" width="1024" height="1024" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Printed Backdrops</h3><span>Foam board or fabric with your design. {{ product_prices.printed is defined ? 'From ' ~ product_prices.printed ~ '.' : 'Request a quote.' }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
+            <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.drapes) }}">
+                {% set drapes_image = product_images.ceiling|default('assets/images/deco4.png') %}
+                <img src="{{ drapes_image starts with 'http' ? drapes_image : asset_for(drapes_image) }}" alt="" width="1024" height="1024" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Drapes &amp; Ceiling Draping</h3><span>Soften the room or hide what you don't want in photos. {{ product_prices.drapes is defined ? 'Drapes from ' ~ product_prices.drapes ~ ', ' : '' }}{{ product_prices.ceiling is defined ? 'ceiling draping ' ~ product_prices.ceiling ~ ' per linear foot.' : 'Request a quote.' }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="set-why-heading">
+        <h2 id="set-why-heading">Why it looks different</h2>
+        <div class="vnv-division-pillars">
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">01</span><h3>Built for your space</h3><p>We design for your venue's size and light, not a one-size rental.</p></div>
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">02</span><h3>Made for the photos</h3><p>Every set is planned around where guests will stand and shoot.</p></div>
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">03</span><h3>Set up by our team</h3><p>We deliver, install and pick up when installation is included in your quote.</p></div>
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="set-know-heading">
+        <h2 id="set-know-heading">Good to know before you book</h2>
+        <ul>
+            <li>Send your logo or artwork at least 7 days before the event for printed pieces.</li>
+            <li>Our team needs venue access 2 hours before guests arrive to install, when installation is part of the booking.</li>
+            <li>Outdoor sets need a flat surface. On windy days we anchor or adjust the setup for safety.</li>
+            <li>Want your logo on a sign or neon over the wall? See <a href="{{ path('product-category/event-branding-printing/') }}">Event Branding &amp; Printing ↗</a></li>
+        </ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="set-catalog-heading">
+        <h2 id="set-catalog-heading">Full catalog</h2>
+        <p>See every backdrop, wall and drape with sizes and prices.</p>
+        <a class="vnv-division-button vnv-division-button--gold" href="{{ path('product-category/backdrops-scenic-design/') }}">View the catalog ↗</a>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section vnv-offer__faq" aria-labelledby="set-faq-heading">
+        <h2 id="set-faq-heading">Frequently asked questions</h2>
+        {% for item in faq %}
+            <details><summary>{{ item.question }}</summary><p>{% if item.link is defined %}Yes. Pair it with <a href="{{ path(item.link) }}">Décor &amp; Floral Design ↗</a>{% else %}{{ item.answer }}{% endif %}</p></details>
+        {% endfor %}
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

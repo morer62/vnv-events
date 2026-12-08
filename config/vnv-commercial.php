@@ -95,7 +95,7 @@ $divisionEditorial = [
         'services' => [
             ['key' => 'decor-floral-design', 'description' => 'Florals, centerpieces and arches styled to your theme.'],
             ['key' => 'immersive-experiences', 'description' => 'Themed rooms and installations guests can walk into.'],
-            ['key' => 'backdrops-scenic-design', 'name' => 'Set & Space Design', 'description' => 'Photo sets, backdrops and scenic pieces built for your event or brand.', 'image' => 'assets/images/deco4.png'],
+            ['key' => 'backdrops-scenic-design', 'name' => 'Set & Space Design', 'description' => 'Photo sets, backdrops and scenic pieces built for your event or brand.', 'image' => 'assets/images/deco4.png', 'url' => 'set-space-design-south-florida/'],
             ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.'],
         ],
         'proof' => [
