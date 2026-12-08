@@ -15,8 +15,8 @@ const routes = [
 const cardTargets = {
   visual: {
     'Décor & Floral Design': '/vnv-deco-flowers/',
-    'Set & Space Design': '/product-category/backdrops-scenic-design/',
-    'Event Branding & Printing': '/product-category/event-branding-printing/',
+    'Set & Space Design': '/set-space-design-south-florida/',
+    'Event Branding & Printing': '/event-branding-printing-south-florida/',
   },
   media: {
     'Photo Booth Experiences': '/photo-booth-rental-video-photography-services-in-south-florida/',

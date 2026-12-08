@@ -96,7 +96,7 @@ $divisionEditorial = [
             ['key' => 'decor-floral-design', 'description' => 'Florals, centerpieces and arches styled to your theme.'],
             ['key' => 'immersive-experiences', 'description' => 'Themed rooms and installations guests can walk into.'],
             ['key' => 'backdrops-scenic-design', 'name' => 'Set & Space Design', 'description' => 'Photo sets, backdrops and scenic pieces built for your event or brand.', 'image' => 'assets/images/deco4.png', 'url' => 'set-space-design-south-florida/'],
-            ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.'],
+            ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.', 'url' => 'event-branding-printing-south-florida/'],
         ],
         'proof' => [
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4415.webp', 'alt' => 'Guests at a Victoria Venezuela Foundation golf tournament photo opportunity', 'caption' => 'Victoria Venezuela Foundation — guest experience'],

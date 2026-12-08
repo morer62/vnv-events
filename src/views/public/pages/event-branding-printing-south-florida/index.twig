@@ -1,0 +1,85 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-3'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-division-page vnv-offer--corporate-boxed-meals">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/planner5.jpg') }}" alt="Seating chart displayed at an event entrance" width="2000" height="1334" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path('services/visual-experiences/') }}">Visual Experiences <span aria-hidden="true">↗</span></a>
+            <p class="vnv-division-eyebrow">VNV Visual Experiences</p>
+            <h1>Event Branding &amp; Printing</h1>
+            <p class="vnv-division-hero__subtitle">Your name, your logo, your colors — on the signs, boards and floors your guests see first.</p>
+            <div class="vnv-division-actions">
+                <a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service=event-branding-printing#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-branding-printing">Start a request</a>
+                <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-make-heading">
+        <h2 id="branding-make-heading">What we make</h2>
+        <div class="vnv-division-grid">
+            <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.neon) }}">
+                {% set neon_image = product_images.neon|default('assets/images/planner5.jpg') %}
+                <img src="{{ neon_image starts with 'http' ? neon_image : asset_for(neon_image) }}" alt="" width="1500" height="2000" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Custom Neon Signs</h3><span>Your name, phrase or logo in light. {% if product_prices.neon.small is defined and product_prices.neon.medium is defined and product_prices.neon.large is defined %}Small {{ product_prices.neon.small }}, Medium {{ product_prices.neon.medium }}, Large {{ product_prices.neon.large }}.{% elseif product_prices.neon.base is defined %}From {{ product_prices.neon.base }}.{% else %}Request a quote.{% endif %}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
+            <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.boards) }}">
+                <img src="{{ asset_for('assets/images/planner5.jpg') }}" alt="" width="2000" height="1334" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Welcome Boards &amp; Seating Charts</h3><span>Foam board signs for the entrance and tables. {{ product_prices.boards.base is defined ? 'From ' ~ product_prices.boards.base ~ '.' : 'Request a quote.' }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
+            <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.floor) }}">
+                {% set floor_image = product_images.floor|default('assets/images/planner5.jpg') %}
+                <img src="{{ floor_image starts with 'http' ? floor_image : asset_for(floor_image) }}" alt="" width="1024" height="1024" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Dance Floor Wraps</h3><span>Your monogram or logo printed on the floor. {% if product_prices.floor['8x8'] is defined and product_prices.floor['10x10'] is defined %}8x8 {{ product_prices.floor['8x8'] }}, 10x10 {{ product_prices.floor['10x10'] }}.{% elseif product_prices.floor.base is defined %}From {{ product_prices.floor.base }}.{% else %}Request a quote.{% endif %}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-where-heading">
+        <h2 id="branding-where-heading">Where branding works best</h2>
+        <div class="vnv-division-pillars">
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">01</span><h3>At the entrance</h3><p>A welcome board tells guests they're in the right place.</p></div>
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">02</span><h3>Behind the photos</h3><p>A neon over a wall turns every photo into your brand.</p></div>
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">03</span><h3>On the dance floor</h3><p>A floor wrap shows up in every overhead shot.</p></div>
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-know-heading">
+        <h2 id="branding-know-heading">Good to know before you order</h2>
+        <ul>
+            <li>Custom neon signs are handmade. Order at least 3 weeks ahead.</li>
+            <li>Welcome boards and seating charts: send final names and wording at least 7 days before the event.</li>
+            <li>We send you a proof to approve before we print. Check spelling and names carefully — we print exactly what you approve.</li>
+            <li>Want a full backdrop or photo wall with your logo? See <a href="{{ path('set-space-design-south-florida/') }}">Set &amp; Space Design ↗</a></li>
+        </ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-catalog-heading">
+        <h2 id="branding-catalog-heading">Full catalog</h2>
+        <p>See every sign and print with sizes and prices.</p>
+        <a class="vnv-division-button vnv-division-button--gold" href="{{ path('product-category/event-branding-printing/') }}">View the catalog ↗</a>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section vnv-offer__faq" aria-labelledby="branding-faq-heading">
+        <h2 id="branding-faq-heading">Frequently asked questions</h2>
+        {% for item in faq %}
+            <details><summary>{{ item.question }}</summary><p>{{ item.answer }}</p></details>
+        {% endfor %}
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}
