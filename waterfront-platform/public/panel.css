@@ -1,6 +1,7 @@
 /* VNV panel structure and shared theme, scoped to the independent Waterfront portal. */
 .wf-password{position:relative}.wf-password input{padding-inline-end:3.5rem}
 .wf-password .wf-icon-button{position:absolute;inset-inline-end:.2rem;top:50%;transform:translateY(-50%);border-radius:.35rem}
+.wf-auth-card form .wf-password .wf-icon-button{position:absolute;inset-inline-end:.2rem;top:50%;transform:translateY(-50%);width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:.35rem;background:transparent;color:var(--ink);z-index:1}
 .wf-icon-button{display:inline-flex;align-items:center;justify-content:center;position:relative;min-width:44px;min-height:44px;padding:.5rem;background:transparent;color:var(--ink);border:0;border-radius:.5rem;text-decoration:none;box-shadow:none}
 .wf-icon-button:hover,.wf-icon-button[aria-pressed=true]{background:#e7f0ed;color:#203e38}
 .wf-private{background:#f2f5f7;color:#183236;font-family:system-ui,sans-serif}
