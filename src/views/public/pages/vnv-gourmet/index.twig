@@ -280,7 +280,9 @@ h1, h2, h3, h4, h5, .luxury-font {
 }
 
 .hero-gourmet h1 {
-    font-size: clamp(3rem, 6vw, 5.4rem);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(2.7rem, 6vw, 5.4rem);
+    font-weight: 700;
     line-height: 1.02;
     margin: 20px 0 28px;
     max-width: 900px;
@@ -818,10 +820,21 @@ h1, h2, h3, h4, h5, .luxury-font {
 .top-catering-intro { display:grid; grid-template-columns:1fr auto; gap:30px; align-items:end; margin-bottom:48px; }
 .top-catering-intro .section-heading { margin-bottom:0; }
 .top-catering-count { font-family:Georgia,"Times New Roman",serif; font-size:clamp(5rem,11vw,10rem); color:rgba(94,198,196,.13); line-height:.72; font-weight:900; }
-.gourmet-paths{background:#f4f7f8;color:#11181a;padding:72px 0}.gourmet-path-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.gourmet-path{min-height:330px;border-radius:30px;padding:38px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;position:relative;overflow:hidden;isolation:isolate;box-shadow:0 22px 60px rgba(0,0,0,.16)}.gourmet-path::before{content:"";position:absolute;inset:0;z-index:-2;background:center/cover no-repeat}.gourmet-path::after{content:"";position:absolute;inset:0;z-index:-1;background:rgba(0,0,0,.7)}.gourmet-path.full::before{background-image:url('{{ asset_for('assets/images/vnv-gourmet-hero-small-fast.webp') }}')}.gourmet-path.togo::before{background-image:url('https://res.cloudinary.com/djlzi8bdv/image/upload/v1787926830/ophyra-growth-hub/vnvevents/service-photos/pasta-station-1.webp')}.gourmet-path h3 a{color:#fff}.gourmet-path h3{font-size:clamp(2rem,4vw,3.4rem);margin:12px 0}.gourmet-path p{color:rgba(255,255,255,.9);max-width:580px}.gourmet-path-label{text-transform:uppercase;letter-spacing:.14em;color:#8ffff1;font-size:.75rem;font-weight:900}.gourmet-path-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.gourmet-paths{background:#f4f7f8;color:#11181a;padding:72px 0}
+.gourmet-path-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.gourmet-path{position:relative;display:flex;align-items:end;min-width:0;min-height:250px;padding:24px;background:#13201f;color:#fff;border:1px solid #dae2e3;border-radius:26px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.08);text-decoration:none}
+.gourmet-path::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,14,14,.94),rgba(5,14,14,.68) 55%,rgba(5,14,14,.18));pointer-events:none}
+.gourmet-path img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
+.gourmet-path-content{position:relative;z-index:1;min-width:0}
+.gourmet-path h3{font:700 clamp(1.3rem,2vw,1.7rem)/1.12 "Trebuchet MS","Segoe UI",sans-serif;margin:0 0 8px;color:#fff;text-decoration:none}
+.gourmet-path p{color:#fff;line-height:1.4;margin:0 0 10px;font-size:.95rem}
+.gourmet-path-arrow{color:#8fe6db;font-size:1.25rem;font-weight:900;line-height:1}
+.gourmet-path:hover,.gourmet-path:focus-visible{color:#fff;text-decoration:none}
+.gourmet-path:hover img{transform:scale(1.04)}
+.gourmet-path:focus-visible{outline:3px solid #087e79;outline-offset:4px}
 #menu-services{scroll-margin-top:110px}
-@media (max-width: 991px) { .top-catering-card,.top-catering-card:first-child { grid-column:span 6; }.top-catering-intro{grid-template-columns:1fr}.top-catering-count{display:none} }
-@media (max-width: 640px) { .top-catering-card,.top-catering-card:first-child { grid-column:1/-1; min-height:430px; }.top-catering-content{padding:24px}.top-catering-bottom{align-items:flex-start;flex-direction:column}.gourmet-path-grid{grid-template-columns:1fr}.gourmet-path{min-height:360px;padding:26px} }
+@media (max-width: 991px) { .top-catering-card,.top-catering-card:first-child { grid-column:span 6; }.top-catering-intro{grid-template-columns:1fr}.top-catering-count{display:none}.gourmet-path-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width: 640px) { .top-catering-card,.top-catering-card:first-child { grid-column:1/-1; min-height:430px; }.top-catering-content{padding:24px}.top-catering-bottom{align-items:flex-start;flex-direction:column}.gourmet-path-grid{grid-template-columns:1fr;gap:12px}.gourmet-path{height:200px;min-height:0;max-height:220px;padding:20px}.gourmet-path h3{font-size:1.4rem} }
 
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -868,8 +881,8 @@ h1, h2, h3, h4, h5, .luxury-font {
     <div class="container">
         <div class="section-heading"><h2 id="gourmet-paths-title">Explore <span class="text-vnv">VNV Gourmet</span></h2></div>
         <div class="gourmet-path-grid">
-            {% for name,url in vnv_commercial_divisions['gourmet-hospitality'].links|default([]) %}
-                <article class="gourmet-path {{ loop.index is odd ? 'full' : 'togo' }}"><h3><a href="{{ name == 'Catering' ? '#menu-services' : path(url) }}">{{ name }}</a></h3></article>
+            {% for card in gourmet_paths %}
+                <a class="gourmet-path" href="{{ card.url == 'vnv-gourmet/' ? '#menu-services' : path(card.url) }}"><img src="{{ asset_for(card.image) }}" alt="" width="700" height="520" loading="lazy" decoding="async"><span class="gourmet-path-content"><h3>{{ card.name }}</h3><p>{{ card.description }}</p><span class="gourmet-path-arrow" aria-hidden="true">↗</span></span></a>
             {% endfor %}
         </div>
     </div>

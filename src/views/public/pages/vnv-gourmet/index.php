@@ -3,12 +3,30 @@
 use App\Utils\Router;
 use App\Utils\TemplateResponse;
 use App\Services\CateringLandingProductService;
+use App\Services\VnvCommercialCatalog;
 
 $router = new Router();
 
 $router->get(function () {
+    $division = VnvCommercialCatalog::divisionLanding('gourmet-hospitality');
+    $pathDescriptions = [
+        'vnv-gourmet/' => 'Full menus for weddings, parties and corporate events.',
+        'catering-stations-south-florida/' => 'Pasta, appetizers, crepes and tacos, served live.',
+        'corporate-boxed-meals-south-florida/' => 'One box per person for meetings and office events.',
+        'gourmet-to-go' => 'Boxes and buffets to pick up or have delivered.',
+        'bar-bartending-services-south-florida/' => 'Bartenders and bar setup for your guests.',
+        'event-staffing/' => 'Servers and staff for setup, service and breakdown.',
+    ];
+    $cardsByUrl = array_column($division['cards'] ?? [], null, 'url');
+    $gourmetPaths = [];
+    foreach ($pathDescriptions as $url => $description) {
+        if (isset($cardsByUrl[$url])) {
+            $gourmetPaths[] = array_replace($cardsByUrl[$url], ['description' => $description]);
+        }
+    }
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         'gourmet_catalog' => CateringLandingProductService::catalog(),
+        'gourmet_paths' => $gourmetPaths,
         'seo' => [
             'title' => 'VNV Gourmet | Luxury Event Catering in South Florida',
             'description' => 'Premium event catering in South Florida with chef-led stations, appetizers, desserts and full VNV Gourmet service.',
