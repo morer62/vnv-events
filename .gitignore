@@ -35,6 +35,7 @@ localhost+*.pem
 storage/video-ingest/incoming/
 
 # Video Studio runtime output is reproducible/user data, never source code.
+output/
 public/uploads/video-studio/
 storage/video-proxies/
 storage/video-cache/
