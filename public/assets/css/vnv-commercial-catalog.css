@@ -101,6 +101,20 @@
 .vnv-offer--visual .vnv-offer__hero { background: #211b36; }
 .vnv-offer__hero-grid { display: grid; align-items: center; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: clamp(1.5rem, 5vw, 4rem); }
 .vnv-offer__hero-grid h1 { margin: .7rem 0 1rem; color: #fff; max-width: 16ch; font-size: clamp(2.7rem, 6.2vw, 6rem); font-weight: 850; line-height: .98; letter-spacing: -.045em; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid h1 { max-width: 14ch; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 6vw, 5.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid h1 em { color: #e8bf70; }
+.vnv-offer__eyebrow { margin: 0; color: var(--offer-highlight); font-size: .76rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.vnv-offer__intro { color: #f2eee9; }
+.vnv-offer__ideal { margin: 2.2rem 0 0; line-height: 1.6; }
+.vnv-offer__calculator { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.3rem; margin-top: 2rem; padding: clamp(1.4rem, 4vw, 2.5rem); border-radius: 1.5rem; background: #e8f3f0; }
+.vnv-offer__calculator h2 { margin: 0 0 .4rem; font-family: Georgia, "Times New Roman", serif; }
+.vnv-offer__calculator p { margin: 0; }
+.vnv-offer__faq { padding-bottom: clamp(3rem, 7vw, 5rem); }
+.vnv-offer__faq h2 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 5vw, 3.5rem); }
+.vnv-offer__faq details { border-bottom: 1px solid #cddbd9; padding: 1rem 0; }
+.vnv-offer__faq summary { cursor: pointer; font-weight: 800; }
+.vnv-offer__faq summary:focus-visible { outline: 3px solid #16877a; outline-offset: 4px; }
+.vnv-offer__faq p { max-width: 70ch; }
 .vnv-offer__back,.vnv-offer__text-link { color: var(--offer-highlight); font-weight: 800; text-underline-offset: .25em; }
 .vnv-offer__back:hover,.vnv-offer__text-link:hover { color: #fff; }
 .vnv-offer__price { color: var(--offer-highlight); font-weight: 850; font-size: clamp(1.2rem, 3vw, 2rem); margin: 0 0 .6rem; }
