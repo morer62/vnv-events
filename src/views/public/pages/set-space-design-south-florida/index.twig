@@ -40,12 +40,14 @@
                 <span class="vnv-division-card__body"><h3>Luxury Walls</h3><span>Champagne, grass and floral walls. {{ product_prices.luxury is defined ? 'From ' ~ product_prices.luxury ~ '.' : 'Request a quote.' }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
             </a>
             <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.printed) }}">
-                <img src="{{ asset_for('assets/images/commercial-2027/printed-backdrop-natural.webp') }}" alt="" width="1536" height="1024" loading="lazy" decoding="async">
+                {% set printed_image = product_images.printed|default('assets/images/commercial-2027/printed-backdrop-natural.webp') %}
+                <img src="{{ printed_image starts with 'http' ? printed_image : asset_for(printed_image) }}" alt="" width="1536" height="1024" loading="lazy" decoding="async">
                 <span class="vnv-division-card__shade"></span>
                 <span class="vnv-division-card__body"><h3>Printed Backdrops</h3><span>Foam board or fabric with your design. {{ product_prices.printed is defined ? 'From ' ~ product_prices.printed ~ '.' : 'Request a quote.' }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
             </a>
             <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.drapes) }}">
-                <img src="{{ asset_for('assets/images/commercial-2027/ceiling-draping-natural.webp') }}" alt="" width="1536" height="1024" loading="lazy" decoding="async">
+                {% set drapes_image = product_images.ceiling|default('assets/images/commercial-2027/ceiling-draping-natural.webp') %}
+                <img src="{{ drapes_image starts with 'http' ? drapes_image : asset_for(drapes_image) }}" alt="" width="1536" height="1024" loading="lazy" decoding="async">
                 <span class="vnv-division-card__shade"></span>
                 <span class="vnv-division-card__body"><h3>Drapes &amp; Ceiling Draping</h3><span>Soften the room or hide what you don't want in photos. {{ product_prices.drapes is defined ? 'Drapes from ' ~ product_prices.drapes ~ ', ' : '' }}{{ product_prices.ceiling is defined ? 'ceiling draping ' ~ product_prices.ceiling ~ ' per linear foot.' : 'Request a quote.' }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
             </a>
