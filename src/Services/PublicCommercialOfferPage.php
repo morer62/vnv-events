@@ -24,6 +24,7 @@ final class PublicCommercialOfferPage
 
         $product = null;
         $price = null;
+        $menuCards = [];
         try {
             $products = new StoreProductsRepository();
             $product = $products->getPublicBySlug($offer['product'], SiteContext::businessOwnerId(), SiteContext::siteKey());
@@ -32,6 +33,24 @@ final class PublicCommercialOfferPage
                 if ($minimum > 0) {
                     $price = 'From $' . rtrim(rtrim(number_format($minimum, 2, '.', ','), '0'), '.') . ' ' . ($offer['price_unit'] ?? 'per person');
                 }
+            }
+            foreach ($offer['menu_cards'] ?? [] as $card) {
+                $menuProduct = $products->getPublicBySlug($card['product'], SiteContext::businessOwnerId(), SiteContext::siteKey());
+                if (!$menuProduct) {
+                    continue;
+                }
+                $menuPrice = $products->getEffectivePrice($menuProduct);
+                $amount = $menuPrice > 0 ? '$' . rtrim(rtrim(number_format($menuPrice, 2, '.', ','), '0'), '.') : null;
+                if ($amount === null && str_contains($card['copy'], '%s')) {
+                    continue;
+                }
+                $menuCards[] = [
+                    'title' => $card['title'],
+                    'copy' => str_contains($card['copy'], '%s') ? sprintf($card['copy'], $amount) : $card['copy'],
+                    'price' => $amount === null ? 'Request a quote' : 'From ' . $amount . ' ' . $card['unit'],
+                    'slug' => $menuProduct->slug,
+                    'image' => $menuProduct->main_image ?? '',
+                ];
             }
         } catch (\Throwable $exception) {
             error_log('VNV commercial catalog lookup failed for ' . $slug);
@@ -69,6 +88,7 @@ final class PublicCommercialOfferPage
             'offer' => $offer,
             'catalog_product' => $product,
             'offer_price' => $offer['price'] ?? $price,
+            'offer_menu_cards' => $menuCards,
             'offer_faq_schema' => $faqSchema,
             'seo' => $seo,
         ]);
