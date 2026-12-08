@@ -43,6 +43,10 @@ if (!$slug) {
 
 if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY) {
     $commercial = VnvCommercialCatalog::subdivision($slug);
+    if ($commercial !== null && ($commercial['public'] ?? true) === false) {
+        header('Location: /services/visual-experiences/', true, 301);
+        exit;
+    }
     if ($commercial !== null && !str_starts_with($commercial['url'], 'product-category/')) {
         header('Location: /' . $commercial['url'], true, 301);
         exit;

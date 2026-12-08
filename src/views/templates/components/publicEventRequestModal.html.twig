@@ -94,6 +94,7 @@
         <div class="vnv-request-service-group">
             <h4>{{ division.name }}</h4>
             {% for key, subdivision in division.subdivisions %}
+                {% if subdivision.public is not defined or subdivision.public %}
                                     <details class="vnv-request-subdivision" data-vnv-subdivision>
                         <summary>{{ subdivision.name }}</summary>
                         <div class="vnv-request-pill-list">
@@ -106,6 +107,7 @@
                         {% endif %}
                         </div>
                     </details>
+                {% endif %}
             {% endfor %}
         </div>
     {% endfor %}

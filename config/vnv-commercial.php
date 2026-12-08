@@ -95,12 +95,8 @@ $divisionEditorial = [
         'services' => [
             ['key' => 'decor-floral-design', 'description' => 'Florals, centerpieces and arches styled to your theme.'],
             ['key' => 'immersive-experiences', 'description' => 'Themed rooms and installations guests can walk into.'],
-            ['key' => 'custom-photo-sets', 'description' => 'Photo spots designed for your event or brand.'],
-            ['key' => 'backdrops-scenic-design', 'description' => 'Backdrops and scenic pieces that frame the room.'],
+            ['key' => 'backdrops-scenic-design', 'name' => 'Set & Space Design', 'description' => 'Photo sets, backdrops and scenic pieces built for your event or brand.', 'image' => 'assets/images/deco4.png'],
             ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.'],
-            ['key' => 'led-digital-experiences', 'description' => 'LED screens for content, sponsors and live feeds.'],
-            ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.'],
-            ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
         ],
         'proof' => [
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4415.webp', 'alt' => 'Guests at a Victoria Venezuela Foundation golf tournament photo opportunity', 'caption' => 'Victoria Venezuela Foundation — guest experience'],
@@ -227,6 +223,7 @@ $subdivisions = [
             'request' => [['immersive-experiences', 'Immersive Experiences']],
         ],
         'custom-photo-sets' => [
+            'public' => false,
             'name' => 'Custom Photo Sets',
             'url' => 'immersive-event-experiences/',
             'card' => ['deco4.png', 'A floral installation in front of a draped backdrop', 'Branded photo moments, themed sets and red-carpet installations.', 'Explore photo set concepts'],
@@ -235,11 +232,11 @@ $subdivisions = [
             'concepts' => [['magazine-cover-photo-set', 'Magazine cover experiences and illuminated cabins'], ['themed-scenic-office', 'Themed photography environments'], ['sponsor-activation-set', 'Sponsor photo installations']],
         ],
         'backdrops-scenic-design' => [
-            'name' => 'Backdrops & Scenic Design',
+            'name' => 'Set & Space Design',
             'url' => 'product-category/backdrops-scenic-design/',
             'card' => ['deco5.jpg', 'A custom outdoor backdrop with gold panels and florals', 'Custom backdrops, draping and scenic elements for stages and entrances.', 'View backdrops', 'custom-foam-board-or-fabric-backdrops', 'Custom backdrops'],
             'products' => ['custom-foam-board-or-fabric-backdrops', 'event-drapes-curtains', 'luxury-event-backdrops-champagne-wall-grass-wall-floral-walls', 'fabric-ceiling-draping-price-per-linear-foot'],
-            'request' => [['backdrops-draping', 'Backdrops & Draping']],
+            'request' => [['backdrops-draping', 'Set & Space Design']],
             'concepts' => [['themed-scenic-office', 'Modular scenic panels and themed walls']],
         ],
         'event-branding-printing' => [
@@ -252,6 +249,7 @@ $subdivisions = [
             'concepts' => [['sponsor-activation-set', 'Printed panels, banners and sponsor signage']],
         ],
         'led-digital-experiences' => [
+            'public' => false,
             'name' => 'LED & Digital Experiences',
             'url' => 'product-category/led-digital-experiences/',
             'card' => ['production4.jpg', 'A conference audience facing a large stage display', 'LED walls, video displays and illuminated installations for events.', 'Explore display options', 'led-screen-rental-high-definition-displays-for-your-event', 'LED screens'],
@@ -260,6 +258,7 @@ $subdivisions = [
             'concepts' => [['modular-led-tunnel', 'Modular RGB and illuminated entrance tunnels']],
         ],
         'lighting-special-effects' => [
+            'public' => false,
             'name' => 'Lighting & Special Effects',
             'url' => 'product-category/lighting-special-effects/',
             'card' => ['dj3.jpg', 'Purple beams crossing above an event stage', 'Uplighting, projection, cold sparks, confetti and other live effects.', 'View lighting and effects'],
@@ -267,6 +266,7 @@ $subdivisions = [
             'request' => [['monogram-projection', 'Monogram Projection'], ['uplighting', 'Uplighting'], ['cold-sparks-co-confetti-cannons', 'Cold Sparks / CO₂ / Confetti Cannons']],
         ],
         'staging-dance-floors' => [
+            'public' => false,
             'name' => 'Staging & Dance Floors',
             'url' => 'product-category/staging-dance-floors/',
             'card' => ['rentals4.jpg', 'An open dance floor beneath a draped tent', 'Stages, dance floors, runways and custom floor graphics.', 'View staging options'],
@@ -378,7 +378,7 @@ $subdivisions = [
 foreach ($divisions as $key => &$division) {
     $division['editorial'] = $divisionEditorial[$key];
     $division['subdivisions'] = $subdivisions[$key];
-    $division['links'] = array_column($division['subdivisions'], 'url', 'name');
+    $division['links'] = array_column(array_filter($division['subdivisions'], static fn (array $subdivision): bool => $subdivision['public'] ?? true), 'url', 'name');
 }
 unset($division);
 

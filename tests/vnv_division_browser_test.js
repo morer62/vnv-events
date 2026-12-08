@@ -8,14 +8,15 @@ const base = process.env.VNV_DIVISION_QA_BASE || 'https://vnvevents.com';
 const canonicalBase = process.env.VNV_DIVISION_QA_CANONICAL_BASE || 'https://vnvevents.com';
 const routes = [
   ['gourmet', '/services/gourmet-hospitality/', 6],
-  ['visual', '/services/visual-experiences/', 8],
+  ['visual', '/services/visual-experiences/', 4],
   ['media', '/services/entertainment-media/', 7],
   ['planning', '/services/planning-coordination/', 4],
 ];
 const cardTargets = {
   visual: {
     'Décor & Floral Design': '/vnv-deco-flowers/',
-    'Custom Photo Sets': '/immersive-event-experiences/',
+    'Set & Space Design': '/product-category/backdrops-scenic-design/',
+    'Event Branding & Printing': '/product-category/event-branding-printing/',
   },
   media: {
     'Photo Booth Experiences': '/photo-booth-rental-video-photography-services-in-south-florida/',
@@ -51,6 +52,19 @@ const subpillars = [
       assert.equal(response.status(), 200, `${name} ${viewport}: HTTP status`);
       assert.equal(await page.locator('main h1').count(), 1, `${name} ${viewport}: H1 count`);
       assert.equal(await page.locator('.vnv-division-services .vnv-division-card').count(), count, `${name} ${viewport}: service count`);
+      if (name === 'visual') {
+        assert.equal(await page.title(), 'Visual Experiences for South Florida Events | VNV Events', `${name} ${viewport}: title changed`);
+        assert((await page.locator('main h1').textContent()).includes('visual experiences'), `${name} ${viewport}: H1 changed`);
+        assert.deepEqual(await page.locator('.vnv-division-services .vnv-division-card h3').allTextContents(), [
+          'Décor & Floral Design', 'Immersive Experiences', 'Set & Space Design', 'Event Branding & Printing',
+        ], `${name} ${viewport}: card order`);
+        const columnCount = await page.locator('.vnv-division-services .vnv-division-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+        assert.equal(columnCount, width <= 600 ? 1 : 2, `${name} ${viewport}: grid columns`);
+        const wizardSections = await page.locator('#vnvRequestModal [data-vnv-subdivision] summary').allTextContents();
+        for (const hidden of ['Custom Photo Sets', 'LED & Digital Experiences', 'Lighting & Special Effects', 'Staging & Dance Floors']) {
+          assert(!wizardSections.includes(hidden), `${name} ${viewport}: ${hidden} remains in New Request`);
+        }
+      }
       assert.equal(await page.locator('main [data-vnv-open-request]').count(), 2, `${name} ${viewport}: CTA count`);
       assert.equal(await page.locator('.vnv-division-card__price').count(), 0, `${name} ${viewport}: prices`);
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), canonicalBase + route, `${name} ${viewport}: canonical`);
@@ -67,6 +81,13 @@ const subpillars = [
       assert.deepEqual(layout.brokenImages, [], `${name} ${viewport}: broken images`);
       assert.deepEqual(errors, [], `${name} ${viewport}: browser errors`);
       if (viewport === 'mobile-390') {
+        if (name === 'visual') {
+          for (const category of ['led-digital-experiences', 'lighting-special-effects', 'staging-dance-floors']) {
+            const redirect = await context.request.get(`${base}/product-category/${category}/`, { maxRedirects: 0 });
+            assert.equal(redirect.status(), 301, `${name}: ${category} must redirect permanently`);
+            assert.equal(redirect.headers().location, '/services/visual-experiences/', `${name}: ${category} redirect target`);
+          }
+        }
         for (const [cardName, target] of Object.entries(cardTargets[name] || {})) {
           const card = page.locator('.vnv-division-services .vnv-division-card').filter({ has: page.locator('h3', { hasText: cardName }) });
           assert.equal(await card.getAttribute('href'), base + target, `${name}: ${cardName} target`);

@@ -1,5 +1,5 @@
 {% extends 'templates/base.twig' %}
-{% block styles %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-2'}) }}">{% endblock %}
+{% block styles %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-3'}) }}">{% endblock %}
 {% block body %}
 {% include 'templates/layout/publicHeaderVnv.html.twig' %}
 {% set story = division.editorial %}
@@ -33,7 +33,7 @@
     <section id="division-services" class="vnv-division-inner vnv-division-section vnv-division-services">
         <p class="vnv-division-kicker">Explore our services</p>
         <h2>{{ story.services_heading }}</h2>
-        <div class="vnv-division-grid">
+        <div class="vnv-division-grid{% if division.url == 'services/visual-experiences/' %} vnv-division-grid--visual{% endif %}">
             {% for card in division.cards %}
                 <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-service-{{ loop.index }}">
                     <img src="{{ asset_for(card.image) }}" alt="" width="640" height="430" decoding="async" loading="lazy">
