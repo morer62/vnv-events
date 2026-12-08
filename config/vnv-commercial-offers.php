@@ -2,6 +2,42 @@
 
 return [
 
+    'bar-bartending-services-south-florida' => [
+        'title' => 'Bar & Beverage',
+        'meta_title' => 'Bartending Services in South Florida | VNV Events',
+        'description' => 'Professional bartenders and bar setup for South Florida parties and corporate events, from the VNV Events team.',
+        'price' => '',
+        'key' => 'bar-beverage',
+        'request_key' => 'bartenders',
+        'product' => 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event',
+        'division' => 'Gourmet & Hospitality',
+        'back' => 'services/gourmet-hospitality/',
+        'theme' => 'gourmet',
+        'eyebrow' => 'VNV Gourmet · Bar & Beverage',
+        'headline_start' => 'A bar that keeps the',
+        'headline_emphasis' => 'line',
+        'headline_end' => 'moving',
+        'subtitle' => 'Professional bartenders and bar setup for private parties and corporate events.',
+        'intro' => 'A good bar sets the mood before the music does.',
+        'ideal_for' => ['Weddings', 'Cocktail hours', 'Office parties', 'Birthday celebrations'],
+        'details' => [
+            ['Bartenders who know events', 'Fast service without losing the presentation.'],
+            ['Planned with your menu', 'The bar works in step with food and timeline.'],
+            ['Plan your drinks in minutes', 'Use our free drink calculator before you call.'],
+        ],
+        'calculator' => ['How much will your guests drink?', 'Estimate it with our free cocktail guide and drink calculator.', 'cocktail-guide-and-calculator-for-events/'],
+        'related' => [
+            ['Appetizer Station', 'appetizer-catering-south-florida/'],
+            ['Event Staffing', 'event-staffing/'],
+            ['DJ & Music', 'vnv-live/'],
+        ],
+        'faq' => [
+            ['How many bartenders do I need?', 'It depends on guest count and service style. Our free drink calculator gives a starting point, and we confirm it in the proposal.'],
+            ['Can I add a bar to my catering booking?', 'Yes. The bar is coordinated with your food and timeline under one plan.'],
+            ['How do I check availability?', "Start a request with your date, guest count and location. We'll reply with options that fit."],
+        ],
+    ],
+
     'brunch-stations-south-florida' => [
         'title' => 'Brunch Stations',
         'meta_title' => 'Brunch Stations and Live Chefs in South Florida | VNV Events',

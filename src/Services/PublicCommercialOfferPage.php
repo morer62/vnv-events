@@ -47,12 +47,29 @@ final class PublicCommercialOfferPage
             $seo['og_image_alt'] = $offer['image_alt'];
         }
 
+        $faqSchema = null;
+        if (!empty($offer['faq'])) {
+            $faqSchema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'FAQPage',
+                'mainEntity' => array_map(
+                    static fn (array $item): array => [
+                        '@type' => 'Question',
+                        'name' => $item[0],
+                        'acceptedAnswer' => ['@type' => 'Answer', 'text' => $item[1]],
+                    ],
+                    $offer['faq']
+                ),
+            ];
+        }
+
         $template = dirname(__DIR__) . DIRECTORY_SEPARATOR
             . implode(DIRECTORY_SEPARATOR, ['views', 'public', 'pages', $slug, 'index.twig']);
         return TemplateResponse::render($template, [
             'offer' => $offer,
             'catalog_product' => $product,
             'offer_price' => $offer['price'] ?? $price,
+            'offer_faq_schema' => $faqSchema,
             'seo' => $seo,
         ]);
     }
