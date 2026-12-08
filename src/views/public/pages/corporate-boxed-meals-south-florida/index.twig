@@ -47,7 +47,7 @@
             <a class="vnv-division-card" href="{{ path('gourmet-to-go/') }}">
                 <img src="{{ asset_for('assets/images/gourmet-to-go/gtg-box-hero.webp') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
                 <span class="vnv-division-card__shade"></span>
-                <div class="vnv-division-card__body">
+                <div class="vnv-division-card__body px-3">
                     <h3>Ready-to-order boxes</h3>
                     <span>{{ offer_price ?: 'Request a quote' }}. Pick from our Gourmet To Go menu.</span>
                     <small>Order at least 24 hours ahead.<br><strong>View the menu →</strong></small>
@@ -56,7 +56,7 @@
             <a class="vnv-division-card" href="{{ path('') }}?request_service={{ offer.key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.key }}">
                 <img src="{{ asset_for('assets/images/commercial-2027/boxed-lunches.jpg') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
                 <span class="vnv-division-card__shade"></span>
-                <div class="vnv-division-card__body">
+                <div class="vnv-division-card__body px-3">
                     <h3>Custom menu boxes</h3>
                     <small>Built for your team. Vegetarian, vegan, chicken, beef, pork, fish or seafood — anything on our catering menu can go in a box. No limit on options.</small>
                     <small>Order at least 10 days ahead. Priced per person with your quote. <strong>Request a custom menu →</strong></small>

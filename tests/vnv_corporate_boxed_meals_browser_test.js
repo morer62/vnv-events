@@ -59,7 +59,7 @@ const expectedProducts = [
       assert(faqSchema, 'FAQ JSON-LD missing');
       assert.deepEqual(faqSchema.mainEntity.map(item => item.name), expectedFaq);
       for (let i = 0; i < expectedFaq.length; i += 1) {
-        assert.equal(faqSchema.mainEntity[i].acceptedAnswer.text, await faq.nth(i).locator('p').innerText());
+        assert.equal(faqSchema.mainEntity[i].acceptedAnswer.text, await faq.nth(i).locator('p').textContent());
       }
       for (const tag of ['h1', 'h2']) {
         const font = await page.locator(`main ${tag}`).first().evaluate(el => ({ family: getComputedStyle(el).fontFamily, weight: getComputedStyle(el).fontWeight }));
