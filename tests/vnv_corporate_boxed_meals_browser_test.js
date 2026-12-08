@@ -46,11 +46,13 @@ const expectedKnow = [
       assert.equal(await ways.count(), 2);
       assert.equal(await ways.nth(0).locator('h3').innerText(), 'One box per person');
       assert.match(await ways.nth(0).innerText(), /From \$13\.50 per person\. A full meal for each guest/);
-      assert.match(await ways.nth(0).innerText(), /Order at least 10 days ahead\.\s*Request a custom menu ↗/);
+      assert.match(await ways.nth(0).innerText(), /Order at least 10 days ahead\.\s*Request a custom menu/);
+      assert.equal(await ways.nth(0).locator('strong svg').count(), 1);
       assert.equal(await ways.nth(0).getAttribute('data-vnv-open-request'), '');
       assert.match(await ways.nth(0).locator('img').getAttribute('src'), /commercial-2027\/boxed-lunches\.jpg/);
       assert.equal(await ways.nth(1).locator('h3').innerText(), 'Shared boxes for the table');
-      assert.match(await ways.nth(1).innerText(), /Appetizer boxes from \$79 \(serves 6\) and dessert boxes from \$49 \(serves 8–12\)\. Order at least 24 hours ahead\.\s*See Gourmet To Go ↗/);
+      assert.match(await ways.nth(1).innerText(), /Appetizer boxes from \$79 \(serves 6\) and dessert boxes from \$49 \(serves 8–12\)\. Order at least 24 hours ahead\.\s*See Gourmet To Go/);
+      assert.equal(await ways.nth(1).locator('strong svg').count(), 1);
       assert.equal(new URL(await ways.nth(1).getAttribute('href'), base).pathname.replace(/\/$/, ''), '/gourmet-to-go');
       assert.match(await ways.nth(1).locator('img').getAttribute('src'), /gourmet-to-go\/gtg-box-hero\.webp/);
       assert.equal(await page.locator('#boxed-table-heading').count(), 0);
@@ -94,6 +96,7 @@ const expectedKnow = [
       const metrics = await page.evaluate(() => ({ documentWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }));
       assert(metrics.documentWidth <= metrics.viewportWidth + 1, `horizontal overflow at ${width}: ${JSON.stringify(metrics)}`);
       await page.locator('[aria-labelledby="boxed-ways-heading"]').screenshot({ path: path.join(output, `ways-${width}.png`) });
+      await page.locator('.vnv-offer__faq').screenshot({ path: path.join(output, `faq-${width}.png`) });
       await page.close();
       console.log(`PASS Corporate Boxed Meals ${width}px`);
     }
