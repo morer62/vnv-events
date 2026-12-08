@@ -42,8 +42,8 @@ function url(slug, paid) {
           await page.keyboard.press('Escape');
           assert.equal(await page.locator('#vnvRequestModal').getAttribute('aria-hidden'), 'true', `${label}: modal did not close`);
           if (slug === 'shawarma-station-catering-south-florida') {
-            assert((await page.locator('.cl-hero').evaluate((el) => getComputedStyle(el).backgroundImage)).includes('shawarma-station-daylight-v2.webp'), `${label}: old hero image remains`);
-            assert((await page.locator('.cl-media img').getAttribute('src')).includes('shawarma-station-daylight-v2.webp'), `${label}: old supporting image remains`);
+            assert((await page.locator('.cl-hero').evaluate((el) => getComputedStyle(el).backgroundImage)).includes('shawarma-station-daylight-v3.webp'), `${label}: old hero image remains`);
+            assert((await page.locator('.cl-media img').getAttribute('src')).includes('shawarma-station-daylight-v3.webp'), `${label}: old supporting image remains`);
           }
           checked++;
           await context.close();
