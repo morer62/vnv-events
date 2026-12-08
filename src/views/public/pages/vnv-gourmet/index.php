@@ -13,7 +13,7 @@ $router->get(function () {
         'vnv-gourmet/' => 'Full menus for weddings, parties and corporate events.',
         'catering-stations-south-florida/' => 'Pasta, appetizers, crepes and tacos, served live.',
         'corporate-boxed-meals-south-florida/' => 'One box per person for meetings and office events.',
-        'gourmet-to-go' => 'Boxes and buffets to pick up or have delivered.',
+        'gourmet-to-go' => 'Boxes to pick up or have delivered.',
         'bar-bartending-services-south-florida/' => 'Bartenders and bar setup for your guests.',
         'event-staffing/' => 'Servers and staff for setup, service and breakdown.',
     ];

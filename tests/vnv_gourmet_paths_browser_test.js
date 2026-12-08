@@ -14,6 +14,14 @@ const expected = [
   '/bar-bartending-services-south-florida/',
   '/event-staffing/',
 ];
+const descriptions = [
+  'Full menus for weddings, parties and corporate events.',
+  'Pasta, appetizers, crepes and tacos, served live.',
+  'One box per person for meetings and office events.',
+  'Boxes to pick up or have delivered.',
+  'Bartenders and bar setup for your guests.',
+  'Servers and staff for setup, service and breakdown.',
+];
 
 (async () => {
   fs.mkdirSync(output, { recursive: true });
@@ -25,12 +33,23 @@ const expected = [
       assert.equal(response.status(), 200);
       const cards = page.locator('.gourmet-path-grid .gourmet-path');
       assert.equal(await cards.count(), 6, `${name}: card count`);
+      assert.equal(await page.title(), 'VNV Gourmet | Luxury Event Catering in South Florida', `${name}: title unchanged`);
+      assert.match(await page.locator('main h1').innerText(), /Luxury Event Catering\s+Fast, Elegant & Unbeatable Value/, `${name}: H1 unchanged`);
+      for (const heading of ['h1', 'h2']) {
+        const style = await page.locator(`main ${heading}`).first().evaluate(el => ({ family: getComputedStyle(el).fontFamily, weight: getComputedStyle(el).fontWeight }));
+        assert.match(style.family, /Playfair Display/, `${name}: ${heading} family`);
+        assert.equal(style.weight, '500', `${name}: ${heading} weight`);
+      }
       for (let i = 0; i < expected.length; i += 1) {
         const card = cards.nth(i);
         const target = new URL(await card.getAttribute('href'), base + '/vnv-gourmet/');
         assert.equal(target.pathname + target.hash, expected[i], `${name}: destination ${i}`);
         assert((await card.locator('h3').innerText()).trim(), `${name}: card title ${i}`);
-        assert((await card.locator('p').innerText()).trim(), `${name}: card copy ${i}`);
+        assert.equal((await card.locator('.vnv-division-card__body > span:not(.vnv-division-card__arrow)').innerText()).trim(), descriptions[i], `${name}: card copy ${i}`);
+        const cardStyle = await card.locator('h3').evaluate(el => ({ family: getComputedStyle(el).fontFamily, weight: getComputedStyle(el).fontWeight, decoration: getComputedStyle(el).textDecorationLine }));
+        assert.match(cardStyle.family, /Plus Jakarta Sans/, `${name}: H3 family ${i}`);
+        assert.equal(cardStyle.weight, '500', `${name}: H3 weight ${i}`);
+        assert.equal(cardStyle.decoration, 'none', `${name}: H3 decoration ${i}`);
         await card.scrollIntoViewIfNeeded();
         assert.equal(await card.locator('img').evaluate(img => img.complete && img.naturalWidth > 0), true, `${name}: image ${i}`);
         if (width === 390) {

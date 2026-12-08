@@ -23,6 +23,10 @@
 {% endblock %}
 
 {% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'gourmet-division-type-1'}) }}">
 <style>
 :root {
     --vnv-primary: #5EC6C4;
@@ -56,7 +60,7 @@ body {
     margin: 0;
     background: var(--vnv-dark-deep);
     color: var(--vnv-text-light);
-    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    font-family: "Plus Jakarta Sans", Arial, sans-serif;
     line-height: 1.8;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
@@ -153,8 +157,13 @@ body {
 .fa-linkedin-in::before { content: "IN"; font-size: .68em; letter-spacing: .04em; }
 .fa-pinterest-p::before { content: "PI"; font-size: .68em; letter-spacing: .04em; }
 
-h1, h2, h3, h4, h5, .luxury-font {
-    font-family: Georgia, "Times New Roman", serif;
+h1, h2, .luxury-font {
+    font-family: "Playfair Display", Georgia, serif;
+    font-weight: 500;
+}
+h3, h4, h5 {
+    font-family: "Plus Jakarta Sans", Arial, sans-serif;
+    font-weight: 500;
 }
 
 .text-vnv { color: var(--vnv-primary) !important; }
@@ -281,11 +290,10 @@ h1, h2, h3, h4, h5, .luxury-font {
 }
 
 .hero-gourmet h1 {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(2.7rem, 6vw, 5.4rem);
-    font-weight: 700;
-    line-height: 1.02;
-    margin: 20px 0 28px;
+    font-size: clamp(2.5rem, 5.5vw, 5.6rem);
+    font-weight: 500;
+    line-height: 1.04;
+    margin: .6rem 0 .8rem;
     max-width: 900px;
 }
 
@@ -318,9 +326,10 @@ h1, h2, h3, h4, h5, .luxury-font {
     margin-bottom: 55px;
 }
 .section-heading h2 {
-    font-size: clamp(2.2rem, 4vw, 4.3rem);
-    line-height: 1.04;
-    margin: 16px 0 18px;
+    font-size: clamp(2rem, 4vw, 3.6rem);
+    font-weight: 500;
+    line-height: 1.1;
+    margin: .3rem 0 1.4rem;
 }
 .section-dark .section-heading p {
     color: var(--vnv-text-muted);
@@ -673,7 +682,7 @@ h1, h2, h3, h4, h5, .luxury-font {
     }
 
     .hero-gourmet h1 {
-        font-size: 2.7rem;
+        font-size: clamp(2.15rem, 9vw, 3rem);
     }
 
     .vnv-btn {
@@ -822,20 +831,9 @@ h1, h2, h3, h4, h5, .luxury-font {
 .top-catering-intro .section-heading { margin-bottom:0; }
 .top-catering-count { font-family:Georgia,"Times New Roman",serif; font-size:clamp(5rem,11vw,10rem); color:rgba(94,198,196,.13); line-height:.72; font-weight:900; }
 .gourmet-paths{background:#f4f7f8;color:#11181a;padding:72px 0}
-.gourmet-path-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
-.gourmet-path{position:relative;display:flex;align-items:end;min-width:0;min-height:250px;padding:24px;background:#13201f;color:#fff;border:1px solid #dae2e3;border-radius:26px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.08);text-decoration:none}
-.gourmet-path::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,14,14,.94),rgba(5,14,14,.68) 55%,rgba(5,14,14,.18));pointer-events:none}
-.gourmet-path img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
-.gourmet-path-content{position:relative;z-index:1;min-width:0}
-.gourmet-path h3{font:700 clamp(1.3rem,2vw,1.7rem)/1.12 "Trebuchet MS","Segoe UI",sans-serif;margin:0 0 8px;color:#fff;text-decoration:none}
-.gourmet-path p{color:#fff;line-height:1.4;margin:0 0 10px;font-size:.95rem}
-.gourmet-path-arrow{color:#8fe6db;font-size:1.25rem;font-weight:900;line-height:1}
-.gourmet-path:hover,.gourmet-path:focus-visible{color:#fff;text-decoration:none}
-.gourmet-path:hover img{transform:scale(1.04)}
-.gourmet-path:focus-visible{outline:3px solid #087e79;outline-offset:4px}
 #menu-services{scroll-margin-top:110px}
-@media (max-width: 991px) { .top-catering-card,.top-catering-card:first-child { grid-column:span 6; }.top-catering-intro{grid-template-columns:1fr}.top-catering-count{display:none}.gourmet-path-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
-@media (max-width: 640px) { .top-catering-card,.top-catering-card:first-child { grid-column:1/-1; min-height:430px; }.top-catering-content{padding:24px}.top-catering-bottom{align-items:flex-start;flex-direction:column}.gourmet-path-grid{grid-template-columns:1fr;gap:12px}.gourmet-path{height:200px;min-height:0;max-height:220px;padding:20px}.gourmet-path h3{font-size:1.4rem} }
+@media (max-width: 991px) { .top-catering-card,.top-catering-card:first-child { grid-column:span 6; }.top-catering-intro{grid-template-columns:1fr}.top-catering-count{display:none} }
+@media (max-width: 640px) { .top-catering-card,.top-catering-card:first-child { grid-column:1/-1; min-height:430px; }.top-catering-content{padding:24px}.top-catering-bottom{align-items:flex-start;flex-direction:column}.section-heading h2{font-size:1.95rem;margin-bottom:.9rem} }
 
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -848,7 +846,7 @@ h1, h2, h3, h4, h5, .luxury-font {
 {% include "templates/layout/publicHeaderVnv.html.twig" %}
 
 <main id="main-content" class="gourmet-page">
-<section class="hero-gourmet">
+<section class="hero-gourmet vnv-division-hero">
     <div class="container hero-gourmet-inner">
         <span class="vnv-badge">VNV Gourmet</span>
 
@@ -861,11 +859,11 @@ h1, h2, h3, h4, h5, .luxury-font {
             VNV Gourmet brings polished food stations, staffed service and event-ready catering solutions for South Florida celebrations that need to look expensive without feeling impossible to book.
         </p>
 
-        <div class="hero-cta-row">
-            <a href="tel:+13052045427" class="vnv-btn btn-gold-vnv">Call Now (305) 204 5427</a>
-            <a href="#menu-services" class="vnv-btn btn-gold-vnv">View Menu</a>
-            <a href="#best-sellers" class="vnv-btn btn-gold-vnv">Best Sellers</a>
-            <a href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request class="vnv-btn btn-gold-vnv">New Request</a>
+        <div class="vnv-division-actions">
+            <a href="tel:+13052045427" class="vnv-division-button vnv-division-button--gold">Call Now (305) 204 5427</a>
+            <a href="#menu-services" class="vnv-division-button vnv-division-button--gold">View Menu</a>
+            <a href="#best-sellers" class="vnv-division-button vnv-division-button--gold">Best Sellers</a>
+            <a href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request class="vnv-division-button vnv-division-button--gold">New Request</a>
         </div>
 
         <div class="vnv-breadcrumbs">
@@ -878,12 +876,12 @@ h1, h2, h3, h4, h5, .luxury-font {
     </div>
 </section>
 
-<section class="gourmet-paths" aria-labelledby="gourmet-paths-title">
+<section class="gourmet-paths vnv-division-section" aria-labelledby="gourmet-paths-title">
     <div class="container">
         <div class="section-heading"><h2 id="gourmet-paths-title">Explore <span class="text-vnv">VNV Gourmet</span></h2></div>
-        <div class="gourmet-path-grid">
+        <div class="gourmet-path-grid vnv-division-grid">
             {% for card in gourmet_paths %}
-                <a class="gourmet-path" href="{{ card.url == 'vnv-gourmet/' ? '#menu-services' : path(card.url) }}"><img src="{{ asset_for(card.image) }}" alt="" width="700" height="520" loading="lazy" decoding="async"><span class="gourmet-path-content"><h3>{{ card.name }}</h3><p>{{ card.description }}</p><span class="gourmet-path-arrow" aria-hidden="true">↗</span></span></a>
+                <a class="gourmet-path vnv-division-card" href="{{ card.url == 'vnv-gourmet/' ? '#menu-services' : path(card.url) }}"><img src="{{ asset_for(card.image) }}" alt="" width="700" height="520" loading="lazy" decoding="async"><span class="vnv-division-card__shade"></span><span class="vnv-division-card__body"><h3>{{ card.name }}</h3><span>{{ card.description }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span></a>
             {% endfor %}
         </div>
     </div>

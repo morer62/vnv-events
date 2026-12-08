@@ -30,13 +30,18 @@ $divisionTemplate = file_get_contents($root . '/src/views/templates/pages/vnv-se
 if (!str_contains($template, 'for card in gourmet_paths')) {
     throw new RuntimeException('Gourmet cards must include supplied descriptions and destinations.');
 }
-foreach (['Full menus for weddings', 'Pasta, appetizers, crepes and tacos', 'One box per person', 'Boxes and buffets', 'Bartenders and bar setup', 'Servers and staff'] as $copy) {
+foreach (['Full menus for weddings, parties and corporate events.', 'Pasta, appetizers, crepes and tacos, served live.', 'One box per person for meetings and office events.', 'Boxes to pick up or have delivered.', 'Bartenders and bar setup for your guests.', 'Servers and staff for setup, service and breakdown.'] as $copy) {
     if (!str_contains($controller, $copy)) {
         throw new RuntimeException("Missing supplied Gourmet copy: {$copy}");
     }
 }
-if (!str_contains($template, 'max-height:220px') || !str_contains($template, 'gourmet-path:focus-visible')) {
-    throw new RuntimeException('Gourmet cards must be compact and keyboard-accessible.');
+foreach (['vnv-division-card', 'vnv-division-card__shade', 'vnv-division-card__body', 'vnv-division-card__arrow', 'vnv-division-hero', 'vnv-division-button--gold', '"Playfair Display"', '"Plus Jakarta Sans"'] as $classOrFont) {
+    if (!str_contains($template, $classOrFont)) {
+        throw new RuntimeException("Missing shared division presentation: {$classOrFont}");
+    }
+}
+if (!str_contains($template, '{% block title %}VNV Gourmet | Luxury Event Catering in South Florida{% endblock %}') || !str_contains($template, '<h1>Luxury Event Catering') || !str_contains($template, '<span class="text-gold">Fast, Elegant &amp; Unbeatable Value</span></h1>')) {
+    throw new RuntimeException('Gourmet title or H1 changed.');
 }
 if (str_contains($divisionTemplate, 'From our recent events')) {
     throw new RuntimeException('Division photo proof strip is still rendered.');
