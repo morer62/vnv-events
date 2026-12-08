@@ -30,7 +30,7 @@ final class PublicCommercialOfferPage
             if ($product) {
                 $minimum = $products->getEffectivePrice($product);
                 if ($minimum > 0) {
-                    $price = 'From $' . rtrim(rtrim(number_format($minimum, 2, '.', ','), '0'), '.') . ' per person';
+                    $price = 'From $' . rtrim(rtrim(number_format($minimum, 2, '.', ','), '0'), '.') . ' ' . ($offer['price_unit'] ?? 'per person');
                 }
             }
         } catch (\Throwable $exception) {

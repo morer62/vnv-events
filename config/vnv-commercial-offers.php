@@ -6,7 +6,7 @@ return [
         'title' => 'Bar & Beverage',
         'meta_title' => 'Bartending Services in South Florida | VNV Events',
         'description' => 'Professional bartenders and bar setup for South Florida parties and corporate events, from the VNV Events team.',
-        'price' => '',
+        'price_unit' => 'per hour',
         'key' => 'bar-beverage',
         'request_key' => 'bartenders',
         'product' => 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event',

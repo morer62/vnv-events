@@ -521,6 +521,11 @@
             <span>/</span>
             <strong>{{ product.name }}</strong>
         </div>
+        {% if product.slug == 'professional-servers' %}
+            <p><a href="{{ path('event-staffing/') }}">See the full experience →</a></p>
+        {% elseif product.slug == 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event' %}
+            <p><a href="{{ path('bar-bartending-services-south-florida/') }}">See the full experience →</a></p>
+        {% endif %}
 
         <section class="pp-shell">
             <div class="pp-main">

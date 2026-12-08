@@ -14,7 +14,11 @@
     <section class="vnv-offer__hero">
         <div class="vnv-offer__container vnv-offer__hero-grid">
             <div>
-                <a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }} {% include 'templates/components/vnv-arrow.twig' %}</a>
+                {% if offer.key == 'bar-beverage' %}
+                    <nav class="vnv-offer__breadcrumb" aria-label="Breadcrumb"><a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }}</a><span aria-hidden="true">/</span><span aria-current="page">{{ offer.title }}</span></nav>
+                {% else %}
+                    <a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }} {% include 'templates/components/vnv-arrow.twig' %}</a>
+                {% endif %}
                 {% if offer.headline_start is defined %}
                     <p class="vnv-offer__eyebrow">{{ offer.eyebrow }}</p>
                     <h1>{{ offer.headline_start }} <em>{{ offer.headline_emphasis }}</em> {{ offer.headline_end }}</h1>
@@ -28,7 +32,7 @@
                     {% if catalog_product %}<a class="vnv-offer__text-link" href="{{ path('product/' ~ catalog_product.slug) }}">View options &amp; pricing {% include 'templates/components/vnv-arrow.twig' %}</a>{% endif %}
                 </div>
             </div>
-            {% if offer.image is defined %}
+            {% if offer.image is defined and not offer.hero_background|default(false) %}
                 <figure>
                     <img src="{{ asset_for(offer.image) }}" alt="{{ offer.image_alt }}" width="960" height="640" fetchpriority="high">
                     {% if offer.image_caption is defined %}<figcaption>{{ offer.image_caption }}</figcaption>{% endif %}
