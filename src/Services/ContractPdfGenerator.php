@@ -32,6 +32,8 @@ class ContractPdfGenerator
         }
         if (!$order) throw new Exception("Order not found");
 
+        $isWaterfrontMembership = (int)($order->is_waterfront_membership ?? 0) === 1;
+
         $client = $userRepo->getOne(["id" => $order->id_client]);
         $institution = $institutionRepo->getByOwner($order->id_owner);
         $institution = json_decode(json_encode($institution), true);
@@ -54,6 +56,11 @@ class ContractPdfGenerator
         $institutionAddress = $institution["address"] ?? "";
         $institutionPhone = $institution["phone"] ?? "";
         $institutionEmail = $institution["email"] ?? "";
+
+        $agreementMetadata = $isWaterfrontMembership
+            ? '<div class="grid-cell"><div class="grid-header">Agreement</div><div class="grid-content">The Waterfront Mom Club</div></div>'
+            : '<div class="grid-cell"><div class="grid-header">Event Date</div><div class="grid-content">' . date("F j, Y", strtotime($order->event_date)) . '</div></div>';
+        $venueMetadata = $isWaterfrontMembership ? '' : '<div class="grid-content">Venue: ' . htmlspecialchars($order->address ?? "") . '</div>';
 
         if ($institution && !empty($institution['logo_path'])) {
             $logoPath = $institution['logo_path'];
@@ -146,13 +153,10 @@ class ContractPdfGenerator
                     <div class="grid-cell">
                         <div class="grid-header">Contract Information</div>
                         <div class="grid-content">Order ID: VNV-341' . $order->id . '</div>
-                        <div class="grid-content">Venue: ' . htmlspecialchars($order->address ?? "") . '</div>
+                        ' . $venueMetadata . '
                         <div class="grid-content">Generated: ' . $timestamp . '</div>
                     </div>
-                    <div class="grid-cell">
-                        <div class="grid-header">Event Date</div>
-                        <div class="grid-content">' . date("F j, Y", strtotime($order->event_date)) . '</div>
-                    </div>
+                    ' . $agreementMetadata . '
                     <div class="grid-cell">
                         <div class="grid-header">Signature</div>
                         <div class="grid-content">Electronically signed</div>

@@ -115,10 +115,10 @@ class TemplateResponse
         if (str_starts_with(str_replace('\\', '/', $templateChild), 'panel/')) {
             $panelUser = LoginService::getSession();
             $clubNavigation = \App\Services\BreakClubPanel::showNavigation($panelUser);
-            if ($panelUser && $panelUser->getLevel() === 5 && \App\Services\BreakClubPanel::inClubTenant($panelUser)) {
-                try { $waterfrontNavigation = (new \App\Services\WaterfrontClub())->member($panelUser) !== null; }
-                catch (\PDOException $e) { error_log('[Waterfront navigation] Club records temporarily unavailable.'); }
-            }
+            // All signed-in VNV clients may request membership or review an
+            // application; WaterfrontClub itself gates private member content.
+            $waterfrontNavigation = $panelUser && $panelUser->getLevel() === 5
+                && \App\Services\BreakClubPanel::inClubTenant($panelUser);
             if ($panelUser && \App\Services\BreakClubPanel::inClubTenant($panelUser)) {
                 $productionsNav = ($panelUser->getLevel() === 1 && (int)$panelUser->getId() === SiteContext::businessOwnerId())
                     || ($panelUser->getLevel() === 4 && $panelUser->hasPermissionForModule('pmc_center'));

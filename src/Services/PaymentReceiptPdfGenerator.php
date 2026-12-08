@@ -242,6 +242,34 @@ class PaymentReceiptPdfGenerator
             }
         }
 
+        if (!$isSub && (int)($order->is_waterfront_membership ?? 0) === 1) {
+            // The normal event receipt contains service dates, deposits and a
+            // balance timeline. A membership is one payment, not an event.
+            $receiptHtml = '<!doctype html><html><head><meta charset="UTF-8"><style>
+                @page{margin:48px}body{font-family:Arial,sans-serif;color:#152026;font-size:11px}
+                h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:20px}
+                td{border-bottom:1px solid #d6dde3;padding:10px 0}td:last-child{text-align:right}
+                </style></head><body><h1>Payment receipt</h1><p>VNV Events · The Waterfront Mom Club</p>
+                <table><tr><td>Order</td><td>VNV-341' . (int)$orderId . '</td></tr>
+                <tr><td>Member</td><td>' . htmlspecialchars(trim(($client->name ?? '') . ' ' . ($client->lastname ?? ''))) . '</td></tr>
+                <tr><td>Annual membership</td><td>$' . number_format($total, 2) . '</td></tr>
+                <tr><td>Amount paid</td><td>$' . number_format($amountPaid, 2) . '</td></tr>
+                <tr><td>Payment method</td><td>' . htmlspecialchars($paymentMethodLabel) . '</td></tr>
+                <tr><td>Recorded</td><td>' . htmlspecialchars($timestamp) . '</td></tr></table></body></html>';
+            $options = new Options();
+            $options->set('isHtml5ParserEnabled', true);
+            $options->set('defaultFont', 'Arial');
+            $dompdf = new Dompdf($options);
+            $dompdf->loadHtml($receiptHtml, 'UTF-8');
+            $dompdf->setPaper('A4');
+            $dompdf->render();
+            $path = FileUtils::saveFileFromContent($dompdf->output(), 'documents_contracts', 'pdf');
+            if (!$path) {
+                throw new Exception('Failed to save PDF file');
+            }
+            return $path;
+        }
+
         $html = '
         <html>
         <head>

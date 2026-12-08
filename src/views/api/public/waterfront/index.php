@@ -1,7 +1,6 @@
 <?php
 use App\Services\BreakClubService;
 use App\Services\GourmetLeadRateLimiter;
-use App\Services\VnvProductionsFormGuard;
 use App\Services\WaterfrontClub;
 use App\Utils\SiteContext;
 
@@ -15,6 +14,11 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
     http_response_code(405);
     return;
 }
+$action = $_POST["action"] ?? "";
+if (!in_array($action, ["confirm", "update_interest"], true)) {
+    header("Location: " . SiteContext::publicBaseUrl() . "/panel/waterfront", true, 303);
+    exit();
+}
 $suffix = "#interest";
 try {
     BreakClubService::requireCsrf($_POST["_token"] ?? null);
@@ -26,14 +30,9 @@ try {
             "Please wait a few seconds before trying again.",
         );
     }
-    $action = $_POST["action"] ?? "";
-    if (in_array($action, ["confirm", "update_interest"], true)) {
-        $rate = (new GourmetLeadRateLimiter())->consume(SiteContext::businessOwnerId(), "waterfront_application");
-        if (!$rate["allowed"]) {
-            throw new DomainException("Please try again later.");
-        }
-    } else {
-        VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::WATERFRONT, $_POST['recaptcha_token'] ?? null);
+    $rate = (new GourmetLeadRateLimiter())->consume(SiteContext::businessOwnerId(), "waterfront_application");
+    if (!$rate["allowed"]) {
+        throw new DomainException("Please try again later.");
     }
     $_SESSION["waterfront_next_submit"] = time() + 10;
     $service = new WaterfrontClub();
@@ -51,12 +50,6 @@ try {
         $suffix = "?verify=" . rawurlencode($verification) . "#interest";
         $_SESSION["waterfront_notice"] = [
             "text" => "Your interests have been updated.",
-        ];
-    } else {
-        $service->apply($_POST);
-        $_SESSION["waterfront_notice"] = [
-            "text" =>
-                "Thanks for writing to us. Check your email to confirm your application. Our team will be in touch as we prepare to open founding membership.",
         ];
     }
 } catch (DomainException $e) {

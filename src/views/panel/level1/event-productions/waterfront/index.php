@@ -19,7 +19,40 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
                 );
                 break;
             case "welcome":
-                $service->sendWelcome((int) ($_POST["application_id"] ?? 0));
+                $service->sendWelcome(
+                    (int) ($_POST["application_id"] ?? 0),
+                    (string) ($_POST["email_subject"] ?? ""),
+                    (string) ($_POST["email_message"] ?? ""),
+                );
+                break;
+            case "attach_order":
+                $service->attachMembershipOrder(
+                    (int) ($_POST["application_id"] ?? 0),
+                    (int) ($_POST["order_id"] ?? 0),
+                    (int) $user->getId(),
+                );
+                break;
+            case "create_membership_order":
+                $service->createMembershipOrder(
+                    (int) ($_POST["application_id"] ?? 0),
+                    (int) ($_POST["contract_id"] ?? 0),
+                    (string) ($_POST["annual_fee"] ?? ""),
+                    (int) $user->getId(),
+                );
+                break;
+            case "activate":
+                $service->activateMembership(
+                    (int) ($_POST["application_id"] ?? 0),
+                    (int) $user->getId(),
+                    (string) ($_POST["start_day"] ?? ""),
+                );
+                break;
+            case "suspend":
+                $service->suspendMembership(
+                    (int) ($_POST["application_id"] ?? 0),
+                    (int) $user->getId(),
+                    (string) ($_POST["reason"] ?? ""),
+                );
                 break;
             case "event":
                 $service->saveEvent($_POST);
@@ -28,7 +61,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
                 throw new DomainException("Choose an action.");
         }
         BreakClubPanel::flash(
-            "Club records updated. Membership approval is free.",
+            "Club records updated.",
         );
     } catch (DomainException $e) {
         BreakClubPanel::flash($e->getMessage(), "danger");
@@ -41,8 +74,21 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
     }
     LocationUtils::redirectInternal(WaterfrontClub::ADMIN);
 }
+$applications = $service->applications();
+foreach ($applications as &$application) {
+    $application["membership_link"] = null;
+    if ($application["status"] === "APPROVED" && !empty($application["membership_order_id"])) {
+        try {
+            $application["membership_link"] = $service->membershipLink((int) $application["id"]);
+        } catch (Throwable $e) {
+            error_log("Waterfront membership link: " . get_class($e));
+        }
+    }
+}
+unset($application);
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
-    "applications" => $service->applications(),
+    "applications" => $applications,
+    "membership_contracts" => $service->membershipContracts(),
     "events" => $service->events(),
     "experiences" => WaterfrontExperiences::all(),
     "token" => BreakClubPanel::token($user),

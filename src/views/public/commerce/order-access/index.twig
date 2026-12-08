@@ -182,7 +182,7 @@
 		<div class="row mb-4">
 			<div class="col-12">
 				<div class="d-flex align-items-center justify-content-between mb-3">
-					<h1 class="h2 mb-0"><i class="bi bi-file-earmark-text me-2"></i>{{ trans('planner_hub.your_order_details') }}</h1>
+					<h1 class="h2 mb-0"><i class="bi bi-file-earmark-text me-2"></i>{{ is_waterfront_membership ? 'The Waterfront Mom Club' : trans('planner_hub.your_order_details') }}</h1>
 					<span class="status-badge 
 						{% if current_status == 'INVOICE_DRAFT' %}bg-warning text-dark
 						{% elseif current_status == 'INVOICE_READY' %}bg-info text-white
@@ -246,7 +246,7 @@
 						</div>
 					</div>
 					{% endif %}
-					<div class="col-md-6">
+					{% if not is_waterfront_membership %}<div class="col-md-6">
 						<div class="d-flex align-items-start">
 							<span class="badge bg-secondary me-2"><i class="bi bi-calendar-event me-1"></i>{{ trans('planner_hub.date_label') }}</span>
 							<div>
@@ -254,8 +254,8 @@
 								<small class="text-muted">{{ trans('planner_hub.event_date_label') }}</small>
 							</div>
 						</div>
-					</div>
-					<div class="col-md-6">
+					</div>{% endif %}
+					{% if not is_waterfront_membership %}<div class="col-md-6">
 						<div class="d-flex align-items-start">
 							<span class="badge bg-secondary me-2"><i class="bi bi-clock me-1"></i>{{ trans('planner_hub.time_label') }}</span>
 							<div>
@@ -263,8 +263,8 @@
 								<small class="text-muted">{{ trans('planner_hub.event_duration') }}</small>
 							</div>
 						</div>
-					</div>
-					<div class="col-12">
+					</div>{% endif %}
+					{% if not is_waterfront_membership %}<div class="col-12">
 						<div class="d-flex align-items-start">
 							<span class="badge bg-secondary me-2"><i class="bi bi-geo-alt me-1"></i>{{ trans('planner_hub.location_label') }}</span>
 							<div>
@@ -272,7 +272,7 @@
 								<small class="text-muted">{{ trans('planner_hub.event_venue_address') }}</small>
 							</div>
 						</div>
-					</div>
+					</div>{% endif %}
 				</div>
 			</div>
 		</div>
@@ -532,7 +532,8 @@
 					<div class="alert alert-success mb-3">
 						<i class="bi bi-check-circle me-2"></i><strong>{{ trans('planner_hub.all_payments_completed') }}</strong> {{ trans('planner_hub.order_fully_paid') }}
 					</div>
-					{% if not hasSignedAcceptance %}
+					{% if is_waterfront_membership %}
+					{% elseif not hasSignedAcceptance %}
 					<div class="card border-info mb-0" id="eventAcceptance">
 						<div class="card-header bg-info text-white">
 							<h5 class="mb-0"><i class="bi bi-clipboard-check me-2"></i>{{ trans('planner_hub.confirm_order_receipt') }}</h5>

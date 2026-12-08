@@ -141,6 +141,7 @@
                     <span class="detail-value">VNV341<?php echo htmlspecialchars($orderId ?? ''); ?></span>
                 </div>
                 
+                <?php if (empty($isWaterfrontMembership)): ?>
                 <div class="detail-row">
                     <span class="detail-label">Event Date:</span>
                     <span class="detail-value"><?php echo htmlspecialchars($eventDate ?? ''); ?></span>
@@ -155,6 +156,7 @@
                     <span class="detail-label">Location:</span>
                     <span class="detail-value"><?php echo htmlspecialchars($location ?? ''); ?></span>
                 </div>
+                <?php endif; ?>
                 
                 <div class="detail-row">
                     <span class="detail-label">Status:</span>

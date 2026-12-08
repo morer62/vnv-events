@@ -1,4 +1,5 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__, 3) . '/waterfront-platform/src/mount.php';
-waterfrontAccessRedirect('login');
+// The approved VNV account system owns club authentication.
+header('Location: https://vnvevents.com/login', true, 302);
+exit;

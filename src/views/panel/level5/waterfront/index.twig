@@ -1,7 +1,7 @@
 {% extends 'templates/base.admin.twig' %}{% block body %}<main class="container py-4" style="max-width:1000px">
 <h1>The Waterfront Mom Club</h1>{% if notice %}<p role="status" class="alert alert-{{ notice.type }}">{{ notice.text }}</p>
 {% endif %}
-{% if member %}<p>Welcome, {{ member.name }}. Your approved founding membership is free.</p>
+{% if member %}<p>Welcome, {{ member.name }}. Your membership is active through {{ member.membership_expires_at|date('M j, Y') }}.</p>
 <section class="card p-4 mb-4">
 <h2>Your profile</h2>{% if member.photo_key %}<img src="?photo=1" width="120" height="120" style="border-radius:50%;object-fit:cover" alt="Your profile photo">
 {% endif %}
@@ -24,14 +24,36 @@
 <section class="card p-4">
 <h2>Club invitations</h2>{% for event in events %}<article class="mb-4">
 <h3>{{ event.title }}</h3>
-<p>{{ event.starts_at }} · Miami time<br>{{ event.location }}<br>{% if event.price_cents %}${{ (event.price_cents / 100)|number_format(2) }} planned admission per person{% else %}Admission details will be shared by your host{% endif %}</p><p>Your host will share reservation details when this edition opens.</p>
+<p>{{ event.starts_at|date('M j, Y g:i A') }}{% if event.ends_at %}–{{ event.ends_at|date('g:i A') }}{% endif %} · Miami time<br>{{ event.location }}<br>{% if event.price_cents %}${{ (event.price_cents / 100)|number_format(2) }} planned admission per person{% else %}Admission details will be shared by your host{% endif %}</p><p>Your host will share reservation details when this edition opens.</p>
 </article>
 {% else %}
 <p>Your host will share confirmed dates and invitations here. The six proposed experiences are being planned.</p>
 {% endfor %}
 </section>
 {% else %}
-<p>Our team reviews each application before activating a membership. Sign in using the email you applied with.</p>
-<a href="{{ club_url }}#interest">Express interest in joining</a>
+{% if application %}
+<section class="card p-4" role="status">
+<h2>Your membership request</h2>
+{% if application.suspended_at %}<p>Your membership is suspended. Please contact the club team for details.</p>
+{% elseif application.status == 'DECLINED' %}<p>Your application was not approved. Please contact the club team if you have questions.</p>
+{% elseif application.status == 'APPROVED' and membership_link %}<p>Your application was approved. Review and sign your one-year agreement, then complete the private payment. The club team will confirm your start date.</p><a class="btn btn-primary" href="{{ membership_link }}">Review agreement and payment</a>
+{% elseif application.status == 'APPROVED' %}<p>Your application was approved. The club team will prepare your private agreement and payment link.</p>
+{% else %}<p>Your request is awaiting review. The club team will contact you.</p>{% endif %}
+</section>
+{% else %}
+<section class="card p-4"><h2>Request membership review</h2>
+<p>Your signed-in VNV account provides your name and email. Tell our team a little more so they can contact you.</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="action" value="apply">
+<label class="d-block">Phone<input class="form-control" type="tel" name="phone" value="{{ user.phone }}" maxlength="32" required></label>
+<label class="d-block mt-3">County<select class="form-control" name="county" required><option value="">Choose a county</option><option value="Broward">Broward</option><option value="Palm Beach">Palm Beach</option></select></label>
+<label class="d-block mt-3">City<input class="form-control" name="city" maxlength="120" required></label>
+<label class="d-block mt-3">Social profile URL<input class="form-control" type="url" name="social_url" maxlength="500" placeholder="https://www.instagram.com/yourprofile" required></label>
+<label class="d-block mt-3">Experience of interest<select class="form-control" name="experience" required><option value="">Choose an experience</option>{% for slug, experience in experiences %}<option value="{{ slug }}">{{ experience.name }}</option>{% endfor %}</select></label>
+<label class="d-block mt-3">Message to the club team<textarea class="form-control" name="message" maxlength="3000" rows="3"></textarea></label>
+<label class="d-block mt-3"><input type="checkbox" name="consent" value="1" required> I agree to be contacted about my membership request.</label>
+<button class="btn btn-primary mt-3">Request a call</button>
+</form></section>
+{% endif %}
 {% endif %}
 </main>{% endblock %}

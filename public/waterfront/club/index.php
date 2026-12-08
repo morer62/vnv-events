@@ -1,7 +1,5 @@
 <?php
 declare(strict_types=1);
-$waterfrontRoot = dirname(__DIR__, 3) . '/waterfront-platform';
-require_once $waterfrontRoot . '/src/bootstrap.php';
-require $waterfrontRoot . '/src/mount.php';
-waterfrontMountedRequest();
-require $waterfrontRoot . '/public/index.php';
+// The legacy standalone club UI is retained on disk for reference only.
+header('Location: https://vnvevents.com/panel/waterfront', true, 302);
+exit;

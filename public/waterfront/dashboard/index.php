@@ -1,4 +1,5 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__, 3) . '/waterfront-platform/src/mount.php';
-waterfrontAccessRedirect('dashboard');
+// Keep the old test database intact; route members to the VNV dashboard.
+header('Location: https://vnvevents.com/panel/waterfront', true, 302);
+exit;

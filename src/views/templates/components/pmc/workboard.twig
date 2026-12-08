@@ -45,7 +45,7 @@
 {% endif %}
 
 {% if tab=='originals' %}
-<section class="card mb-3"><div class="card-body"><h2>The Waterfront Mom Club</h2><p>A new private circle for mothers in Broward and the Palm Beaches. Founding membership is free after email confirmation and manual approval.</p><a href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">Explore the landing</a>{% if b.direction %} &middot; <a href="{{ path('panel/event-productions/waterfront') }}">Review applications and club events</a>{% endif %}</div></section>
+<section class="card mb-3"><div class="card-body"><h2>The Waterfront Mom Club</h2><p>A private circle for mothers in Broward and the Palm Beaches. Annual membership requires approval, a signed agreement and private payment.</p><a href="{{ env.WATERFRONT_PUBLIC_URL|default('https://waterfront.vnvevents.com', true) }}">Explore the landing</a>{% if b.direction %} &middot; <a href="{{ path('panel/event-productions/waterfront') }}">Review applications and club events</a>{% endif %}</div></section>
 <section class="card mb-3"><div class="card-body"><h2>Previous event registrations</h2>
 <p>{{ b.club_members }} previously confirmed invitation contacts. These archived records do not grant membership in The Waterfront Mom Club. Each previous edition counts paid tickets and individual admissions separately.</p>
 {% if b.club_events %}<div class="table-responsive"><table class="table"><thead><tr><th>Edition</th><th>Date / status</th><th>Invitations</th><th>Paying buyers</th><th>Paid tickets</th><th>Checked in</th>{% if b.direction %}<th>Net receipts</th>{% endif %}</tr></thead><tbody>

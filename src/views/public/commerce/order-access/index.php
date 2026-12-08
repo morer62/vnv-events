@@ -122,6 +122,7 @@ $router->get(function () {
                             $subject = "VNV-Events - ✅ Contract Signed Successfully - Order #VNV341" . $order->id;
                             $templateData = [
                                 'orderId' => $order->id,
+                                'isWaterfrontMembership' => (int)($order->is_waterfront_membership ?? 0) === 1,
                                 'eventDate' => date("F j, Y", strtotime($order->event_date)),
                                 'eventTime' => date("g:i A", strtotime($order->start_time)) . ' to ' . date("g:i A", strtotime($order->end_time)),
                                 'location' => $order->address,
@@ -166,9 +167,11 @@ $router->get(function () {
     if (!$order)
         LocationUtils::redirectInternal("/404");
 
+    $isWaterfrontMembership = (int)($order->is_waterfront_membership ?? 0) === 1;
+
     $eventDateTs = strtotime((string)($order->event_date ?? ''));
     $todayTs = strtotime(date('Y-m-d'));
-    $isEventPast = ($eventDateTs !== false) && ($eventDateTs < $todayTs);
+    $isEventPast = !$isWaterfrontMembership && ($eventDateTs !== false) && ($eventDateTs < $todayTs);
 
     $userRepo = new \App\Repositories\UserRepository();
     $tokenUser = $userRepo->getOneWithoutOwnership(["id" => (int) ($decoded["user_id"] ?? 0)]);
@@ -526,13 +529,14 @@ $router->get(function () {
     }
 
     $baseUrl = $_ENV["APP_URL"] ?? 'http://localhost/vnv-venue';
-    $showEventDaySignatureReminder = $hasSigned
+    $showEventDaySignatureReminder = !$isWaterfrontMembership && $hasSigned
         && $paymentStatus === 'complete'
         && !$hasSignedAcceptance
         && (string)($order->event_date ?? '') === date('Y-m-d');
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "order" => $order,
+        "is_waterfront_membership" => $isWaterfrontMembership,
         "client" => $client,
         "docs" => $docs,
         "token" => $_GET["token"],
@@ -717,6 +721,10 @@ $router->post(function () {
                     }
                 }
                 
+                $agreementMetadata = (int)($order->is_waterfront_membership ?? 0) === 1
+                    ? '<div class="grid-cell"><div class="grid-header">Agreement</div><div class="grid-content">The Waterfront Mom Club</div></div>'
+                    : '<div class="grid-cell"><div class="grid-header">Event Date</div><div class="grid-content">' . date("F j, Y", strtotime($order->event_date)) . '</div></div>';
+                $venueMetadata = (int)($order->is_waterfront_membership ?? 0) === 1 ? '' : '<div class="grid-content">Venue: ' . htmlspecialchars($order->address ?? "") . '</div>';
                 $html = '
                 <html>
                 <head>
@@ -775,13 +783,10 @@ $router->post(function () {
                             <div class="grid-cell">
                                 <div class="grid-header">Contract Information</div>
                                 <div class="grid-content">Order ID: VNV-341' . $order->id . '</div>
-                                <div class="grid-content">Venue: ' . htmlspecialchars($order->address ?? "") . '</div>
+                                ' . $venueMetadata . '
                                 <div class="grid-content">Generated: ' . $timestamp . '</div>
                             </div>
-                            <div class="grid-cell">
-                                <div class="grid-header">Event Date</div>
-                                <div class="grid-content">' . date("F j, Y", strtotime($order->event_date)) . '</div>
-                            </div>
+                            ' . $agreementMetadata . '
                             <div class="grid-cell">
                                 <div class="grid-header">Signature</div>
                                 <div class="grid-content">Electronically signed</div>
@@ -940,6 +945,7 @@ $router->post(function () {
             // Preparar datos para el template (incluir traducciones)
             $templateData = [
                 'orderId' => $order->id,
+                'isWaterfrontMembership' => (int)($order->is_waterfront_membership ?? 0) === 1,
                 'eventDate' => date("F j, Y", strtotime($order->event_date)),
                 'eventTime' => date("g:i A", strtotime($order->start_time)) . ' to ' . date("g:i A", strtotime($order->end_time)),
                 'location' => $order->address,

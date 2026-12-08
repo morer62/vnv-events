@@ -100,9 +100,11 @@ class PaymentNotificationService
         // Generar notificación para pago completo
         // Loyalty credit must not depend on notification state. The ledger has
         // a unique EARN source per order, so repeated calls remain idempotent.
-        if ($paymentStatus === 'complete') {
+        if ($paymentStatus === 'complete' && (int)($order->is_waterfront_membership ?? 0) !== 1) {
             try { (new LoyaltyRewardsService())->earnForEventOrder($orderId); }
             catch (\Throwable $e) { error_log('[Loyalty] Unable to create reward for order #'.$orderId.': '.$e->getMessage()); }
+        }
+        if ($paymentStatus === 'complete') {
             try { (new InvoiceService())->ensureIfFullyPaid((int)$order->id_owner, $orderId, null); }
             catch (\Throwable $e) { error_log('[Invoices] Unable to auto-create invoice for order #'.$orderId.': '.$e->getMessage()); }
         }
@@ -202,6 +204,7 @@ class PaymentNotificationService
                 $subject = "✅ First Payment Confirmed - Order #VNV341" . $order->id;
                 $templateData = [
                     'orderId' => $order->id,
+                    'isWaterfrontMembership' => (int)($order->is_waterfront_membership ?? 0) === 1,
                     'paymentType' => 'First Payment',
                     'amount' => $amount,
                     'eventDate' => date("F j, Y", strtotime($order->event_date)),
@@ -214,6 +217,7 @@ class PaymentNotificationService
                 $subject = "🎉 Payment Complete - Order #VNV341" . $order->id;
                 $templateData = [
                     'orderId' => $order->id,
+                    'isWaterfrontMembership' => (int)($order->is_waterfront_membership ?? 0) === 1,
                     'paymentType' => 'Full Payment',
                     'amount' => $amount,
                     'eventDate' => date("F j, Y", strtotime($order->event_date)),
