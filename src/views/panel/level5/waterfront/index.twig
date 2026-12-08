@@ -31,7 +31,8 @@
 {% endfor %}
 </section>
 {% else %}
-{% if application %}
+{% if pending_verification %}<section class="card p-4" role="status"><h2>Confirm your email</h2><p>Check your email to confirm your application. If the link expired, request a new confirmation from your VNV account.</p><form method="post"><input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="action" value="resend"><button class="btn btn-outline-primary">Resend confirmation</button></form></section>
+{% elseif application %}
 <section class="card p-4" role="status">
 <h2>Your membership request</h2>
 {% if application.suspended_at %}<p>Your membership is suspended. Please contact the club team for details.</p>

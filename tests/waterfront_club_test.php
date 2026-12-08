@@ -153,6 +153,20 @@ $service->updateApplication($token, [
     "experience" => "morning-terrace",
     "message" => "Please keep me in the loop.",
 ]);
+ok(refuses(fn() => $service->review((int) $row["id"], "APPROVED", 2)), 'legacy email proof alone cannot approve an unlinked VNV account');
+$user = new App\Entity\User(
+    45, "QA", "Mom", "qa@example.test", "unused", null, 1, null, 5,
+    null, 2, [], 0, "FREE", "1",
+);
+ok($service->member($user) === null, "restored unverified account cannot read member data");
+$_SESSION["vnv_credentials_verified_for"] = 45;
+ok($service->applicationForUser($user) === null, 'account with a matching unverified email cannot read the legacy application');
+$pdo->exec("INSERT INTO users (id,id_owner,level,email) VALUES (45,2,5,'qa@example.test'),(46,2,5,'other@example.test')");
+$service->applyFromAccount($user, $input);
+ok($service->pendingVerificationForUser($user), 'legacy application awaits a fresh account-binding email proof');
+preg_match('/verify=([a-f0-9]{64})/', $mail[array_key_last($mail)][1], $claimMatch);
+$service->confirm($claimMatch[1]);
+ok((int)$service->applicationForUser($user)["vnv_user_id"] === 45, 'email proof binds the legacy application to the exact VNV account');
 $service->review((int) $row["id"], "APPROVED", 2);
 ok(
     $pdo->query("SELECT * FROM vnv_break_members")->fetchAll(PDO::FETCH_ASSOC) === $legacyBefore,
@@ -165,30 +179,7 @@ ok(
         ->fetchColumn() === "morning-terrace",
     "interest updated with inbox proof",
 );
-$user = new App\Entity\User(
-    45,
-    "QA",
-    "Mom",
-    "qa@example.test",
-    "unused",
-    null,
-    1,
-    null,
-    5,
-    null,
-    2,
-    [],
-    0,
-    "FREE",
-    "1",
-);
-ok(
-    $service->member($user) === null,
-    "restored unverified account cannot read member data",
-);
-$_SESSION["vnv_credentials_verified_for"] = 45;
 ok($service->member($user) === null, "approval alone never grants paid membership");
-$pdo->exec("INSERT INTO users (id,id_owner,level,email) VALUES (45,2,5,'qa@example.test'),(46,2,5,'other@example.test')");
 $pdo->exec("INSERT INTO orders_contracts (id_owner,title,content) VALUES (2,'Annual agreement','Membership agreement approved for QA'),(3,'Other tenant agreement','Do not use')");
 ok(refuses(fn() => $service->createMembershipOrder((int) $row["id"], 2, '100.00', 2)), 'another tenant contract is rejected');
 ok(refuses(fn() => $service->createMembershipOrder((int) $row["id"], 1, '0', 2)), 'missing annual fee is rejected');
@@ -201,7 +192,7 @@ ok((float)$pdo->query("SELECT unit_price FROM orders_services_assigned WHERE id_
 ok(refuses(fn() => $service->createMembershipOrder((int) $row["id"], 1, '100.00', 2)), 'duplicate membership order is blocked');
 $service->sendWelcome((int) $row["id"], 'QA membership invitation', 'Please review the disposable QA membership agreement.');
 $service->sendWelcome((int) $row["id"], 'QA membership invitation', 'Please review the disposable QA membership agreement.');
-ok(count($mail) === 2 && str_contains($mail[1][1], "/order-access?token="), "private order invitation is idempotent");
+ok(count($mail) === 3 && str_contains($mail[2][1], "/order-access?token="), "private order invitation is idempotent");
 ok(refuses(fn() => $service->sendWelcome((int) $row["id"], 'Short', 'No')), 'unapproved short invitation copy is rejected');
 ok(refuses(fn() => $service->activateMembership((int) $row["id"], 2, date("Y-m-d"))), "unpaid membership cannot activate");
 $pdo->exec("UPDATE orders SET status_workflow='INVOICE_PAID' WHERE id=$orderId");
@@ -301,8 +292,18 @@ $service->applyFromAccount($privateUser, array_replace($input, [
 $privateApplication = $pdo->query("SELECT name,email,verified_at FROM vnv_waterfront_applications WHERE email='other@example.test'")->fetch(PDO::FETCH_ASSOC);
 ok(
     $privateApplication["name"] === "Private Member" &&
-    $privateApplication["verified_at"] !== null &&
+    $privateApplication["verified_at"] === null &&
+    (int) $pdo->query("SELECT COUNT(*) FROM lead_intake WHERE id_owner=2 AND email='other@example.test' AND source='waterfront_club'")->fetchColumn() === 0,
+    "signed-in application uses the account identity but does not assume email ownership",
+);
+ok($service->applicationForUser($privateUser) === null && $service->pendingVerificationForUser($privateUser), 'unverified application details stay private');
+$privateMail = $mail[array_key_last($mail)][1];
+preg_match('/verify=([a-f0-9]{64})/', $privateMail, $privateMatch);
+ok(isset($privateMatch[1]), 'signed-in application sends a confirmation to the account email');
+$service->confirm($privateMatch[1]);
+ok(
+    $pdo->query("SELECT verified_at FROM vnv_waterfront_applications WHERE email='other@example.test'")->fetchColumn() !== null &&
     (int) $pdo->query("SELECT COUNT(*) FROM lead_intake WHERE id_owner=2 AND email='other@example.test' AND source='waterfront_club'")->fetchColumn() === 1,
-    "signed-in application uses the account identity and existing CRM",
+    'email proof unlocks review and creates one CRM lead',
 );
 echo "$assertions Waterfront state, authorization, idempotency and event-isolation checks passed.\n";

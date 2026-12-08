@@ -83,12 +83,12 @@ $router->get(function () {
                 $db,
                 "SELECT COUNT(*) total FROM vnv_waterfront_applications a
                  JOIN orders o ON o.id=a.membership_order_id AND o.id_owner=a.owner_id
-                   AND o.id_client=:user AND o.is_waterfront_membership=1 AND o.status_workflow='INVOICE_PAID'
-                 WHERE a.owner_id=:owner AND a.email=:email AND a.status='APPROVED'
+                   AND o.id_client=:order_user AND o.is_waterfront_membership=1 AND o.status_workflow='INVOICE_PAID'
+                 WHERE a.owner_id=:owner AND a.vnv_user_id=:app_user AND a.email=:email AND a.status='APPROVED'
                    AND a.verified_at IS NOT NULL AND a.suspended_at IS NULL
                    AND a.membership_starts_at<=UTC_TIMESTAMP() AND a.membership_expires_at>UTC_TIMESTAMP()
                    AND EXISTS (SELECT 1 FROM document_logs d WHERE d.id_order=o.id AND d.id_user=o.id_client AND d.doc_type='contract_signed')",
-                [':owner'=>$ownerId, ':user'=>$userId, ':email'=>strtolower(trim($user->getEmail()))]
+                [':owner'=>$ownerId, ':order_user'=>$userId, ':app_user'=>$userId, ':email'=>strtolower(trim($user->getEmail()))]
             ) > 0;
         }
     }

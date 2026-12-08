@@ -251,19 +251,24 @@ final class WaterfrontClub
         if ($data["email"] !== strtolower(trim($user->getEmail()))) {
             throw new DomainException("Use the email on your signed-in account.");
         }
+        $verificationToken = null;
         $this->db->beginTransaction();
         try {
             $this->write(
-                "INSERT INTO vnv_waterfront_applications (owner_id,email,name,phone,city,county,social_url,experience,message,consent_at,verified_at,source) VALUES (:owner,:email,:name,:phone,:city,:county,:social_url,:experience,:message,UTC_TIMESTAMP(),UTC_TIMESTAMP(),'vnv_account') ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
-                $data + ["owner" => $this->owner],
+                "INSERT INTO vnv_waterfront_applications (owner_id,email,name,phone,city,county,social_url,experience,message,consent_at,source,verification_user_id) VALUES (:owner,:email,:name,:phone,:city,:county,:social_url,:experience,:message,UTC_TIMESTAMP(),'vnv_account',:user) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
+                $data + ["owner" => $this->owner, "user" => (int) $user->getId()],
             );
             $application = $this->one(
-                "SELECT id,status FROM vnv_waterfront_applications WHERE owner_id=:owner AND email=:email FOR UPDATE",
+                "SELECT id,status,source,verified_at,vnv_user_id,verification_user_id,verification_expires_at FROM vnv_waterfront_applications WHERE owner_id=:owner AND email=:email FOR UPDATE",
                 ["owner" => $this->owner, "email" => $data["email"]],
             );
-            if ($application["status"] === "APPLIED") {
+            if ($application["vnv_user_id"] && (int) $application["vnv_user_id"] !== (int) $user->getId()) {
+                throw new DomainException("This application is linked to another VNV account.");
+            }
+            if ($application["status"] === "APPLIED" &&
+                ($application["source"] === "vnv_account" || (int) $application["vnv_user_id"] === (int) $user->getId())) {
                 $this->write(
-                    "UPDATE vnv_waterfront_applications SET name=:name,phone=:phone,city=:city,county=:county,social_url=:social_url,experience=:experience,message=:message,consent_at=UTC_TIMESTAMP(),verified_at=UTC_TIMESTAMP(),source='vnv_account' WHERE id=:id AND owner_id=:owner",
+                    "UPDATE vnv_waterfront_applications SET name=:name,phone=:phone,city=:city,county=:county,social_url=:social_url,experience=:experience,message=:message,consent_at=UTC_TIMESTAMP(),source='vnv_account' WHERE id=:id AND owner_id=:owner",
                     [
                         "name" => $data["name"], "phone" => $data["phone"],
                         "city" => $data["city"], "county" => $data["county"],
@@ -272,12 +277,42 @@ final class WaterfrontClub
                     ],
                 );
             }
+            if (!$application["vnv_user_id"] &&
+                (!$application["verification_expires_at"] ||
+                    (int) $application["verification_user_id"] !== (int) $user->getId() ||
+                    strtotime($application["verification_expires_at"] . " UTC") <= time() + 86100)) {
+                $verificationToken = bin2hex(random_bytes(32));
+                $this->write(
+                    "UPDATE vnv_waterfront_applications SET verification_hash=:hash,verification_expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY),verification_user_id=:user WHERE id=:id AND owner_id=:owner",
+                    ["hash" => hash("sha256", $verificationToken), "id" => $application["id"], "owner" => $this->owner, "user" => (int) $user->getId()],
+                );
+            }
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollback();
             throw $e;
         }
-        $this->syncLead((int) $application["id"]);
+        if ($verificationToken !== null) {
+            $link = self::url() . "?verify=" . $verificationToken;
+            try {
+                $sent = ($this->send)(
+                    $data["email"],
+                    "Your Waterfront Mom Club application",
+                    "Thank you for your interest in The Waterfront Mom Club. Confirm your email using this link to send your application to our team for review.\n\n$link\n\nMembership is by application and has a private annual fee. Approval does not activate membership; if approved, our team will send your agreement and secure payment link. Experiences may have separate admission prices. This link expires in 24 hours.",
+                );
+                if (!$sent) {
+                    throw new \RuntimeException("Confirmation delivery failed.");
+                }
+            } catch (\Throwable $e) {
+                $this->write(
+                    "UPDATE vnv_waterfront_applications SET verification_expires_at=NULL WHERE id=:id AND owner_id=:owner AND verification_hash=:hash",
+                    ["id" => $application["id"], "owner" => $this->owner, "hash" => hash("sha256", $verificationToken)],
+                );
+                throw new DomainException("We saved your request but could not send the confirmation. Please try again shortly.");
+            }
+        } elseif ($application["verified_at"] && (int) $application["vnv_user_id"] === (int) $user->getId()) {
+            $this->syncLead((int) $application["id"]);
+        }
     }
 
     public function applicationForUser(User $user): ?array
@@ -287,9 +322,36 @@ final class WaterfrontClub
             return null;
         }
         return $this->one(
-            "SELECT * FROM vnv_waterfront_applications WHERE owner_id=:owner AND email=:email AND verified_at IS NOT NULL",
-            ["owner" => $this->owner, "email" => strtolower(trim($user->getEmail()))],
+            "SELECT * FROM vnv_waterfront_applications WHERE owner_id=:owner AND email=:email AND vnv_user_id=:user AND verified_at IS NOT NULL",
+            ["owner" => $this->owner, "email" => strtolower(trim($user->getEmail())), "user" => (int) $user->getId()],
         );
+    }
+
+    public function pendingVerificationForUser(User $user): bool
+    {
+        if ($user->getLevel() !== 5 || (int) $user->getOwner() !== $this->owner ||
+            !BreakClubService::hasVerifiedLogin($user)) {
+            return false;
+        }
+        return $this->one(
+            "SELECT id FROM vnv_waterfront_applications WHERE owner_id=:owner AND email=:email AND status IN ('APPLIED','APPROVED') AND vnv_user_id IS NULL AND verification_user_id=:user LIMIT 1",
+            ["owner" => $this->owner, "email" => strtolower(trim($user->getEmail())), "user" => (int) $user->getId()],
+        ) !== null;
+    }
+
+    public function resendVerificationForUser(User $user): void
+    {
+        if (!$this->pendingVerificationForUser($user)) {
+            throw new DomainException("No pending application was found for this account.");
+        }
+        $application = $this->one(
+            "SELECT phone,city,county,social_url,experience,message FROM vnv_waterfront_applications WHERE owner_id=:owner AND email=:email AND status IN ('APPLIED','APPROVED') AND vnv_user_id IS NULL AND verification_user_id=:user LIMIT 1",
+            ["owner" => $this->owner, "email" => strtolower(trim($user->getEmail())), "user" => (int) $user->getId()],
+        );
+        if (!$application) {
+            throw new DomainException("No pending application was found for this account.");
+        }
+        $this->applyFromAccount($user, $application + ["consent" => "1"]);
     }
 
     public function verify(string $token): array
@@ -303,7 +365,7 @@ final class WaterfrontClub
         );
         if (!$row) {
             throw new DomainException(
-                "This link has expired. Submit the interest form again to request a new one.",
+                "This link has expired. Sign in to your VNV account and request a new confirmation.",
             );
         }
         return $row;
@@ -313,7 +375,7 @@ final class WaterfrontClub
     {
         $row = $this->verify($token);
         $this->write(
-            "UPDATE vnv_waterfront_applications SET verified_at=COALESCE(verified_at,UTC_TIMESTAMP()) WHERE id=:id AND owner_id=:owner",
+            "UPDATE vnv_waterfront_applications SET verified_at=COALESCE(verified_at,UTC_TIMESTAMP()),vnv_user_id=COALESCE(vnv_user_id,verification_user_id) WHERE id=:id AND owner_id=:owner",
             ["id" => $row["id"], "owner" => $this->owner],
         );
         $this->syncLead((int) $row["id"]);
@@ -411,9 +473,9 @@ final class WaterfrontClub
                 "SELECT * FROM vnv_waterfront_applications WHERE id=:id AND owner_id=:owner FOR UPDATE",
                 ["id" => $id, "owner" => $this->owner],
             );
-            if (!$row || !$row["verified_at"] || $row["status"] !== "APPLIED") {
+            if (!$row || !$row["verified_at"] || !$row["vnv_user_id"] || $row["status"] !== "APPLIED") {
                 throw new DomainException(
-                    "Choose an email-confirmed application awaiting review.",
+                    "Choose an email-confirmed application linked to a VNV client account and awaiting review.",
                 );
             }
             // Approval belongs only to the new club. Preserve every legacy
@@ -468,13 +530,13 @@ final class WaterfrontClub
                 "SELECT * FROM vnv_waterfront_applications WHERE id=:id AND owner_id=:owner FOR UPDATE",
                 ["id" => $applicationId, "owner" => $this->owner],
             );
-            if (!$application || $application["status"] !== "APPROVED" || !$application["verified_at"] ||
+            if (!$application || $application["status"] !== "APPROVED" || !$application["verified_at"] || !$application["vnv_user_id"] ||
                 !empty($application["membership_order_id"])) {
                 throw new DomainException("Choose an approved application without an existing membership order.");
             }
             $client = $this->one(
-                "SELECT id FROM users WHERE id_owner=:owner AND level=5 AND LOWER(email)=:email AND is_active=1 LIMIT 1",
-                ["owner" => $this->owner, "email" => strtolower(trim($application["email"]))],
+                "SELECT id FROM users WHERE id=:user AND id_owner=:owner AND level=5 AND LOWER(email)=:email AND is_active=1 LIMIT 1",
+                ["user" => (int) $application["vnv_user_id"], "owner" => $this->owner, "email" => strtolower(trim($application["email"]))],
             );
             $contract = $this->one(
                 "SELECT id FROM orders_contracts WHERE id=:id AND id_owner=:owner AND TRIM(content)<>'' LIMIT 1",
@@ -520,12 +582,13 @@ final class WaterfrontClub
     public function membershipLink(int $applicationId): string
     {
         $application = $this->one(
-            "SELECT email,membership_order_id FROM vnv_waterfront_applications WHERE id=:id AND owner_id=:owner AND status='APPROVED'",
+            "SELECT email,vnv_user_id,membership_order_id FROM vnv_waterfront_applications WHERE id=:id AND owner_id=:owner AND status='APPROVED'",
             ["id" => $applicationId, "owner" => $this->owner],
         );
         $orderId = (int) ($application["membership_order_id"] ?? 0);
         $order = $orderId > 0 ? $this->membershipOrder($orderId) : null;
-        if (!$application || !$order || strtolower(trim($order["client_email"])) !== strtolower(trim($application["email"]))) {
+        if (!$application || !$order || (int) $application["vnv_user_id"] !== (int) $order["id_client"] ||
+            strtolower(trim($order["client_email"])) !== strtolower(trim($application["email"]))) {
             throw new DomainException("Attach a matching membership order first.");
         }
         return self::orderAccessUrl($orderId, (int) $order["id_client"]);
@@ -554,6 +617,7 @@ final class WaterfrontClub
             );
             $order = $application ? $this->membershipOrder($orderId) : null;
             if (!$application || $application["status"] !== "APPROVED" || !$application["verified_at"] ||
+                (int) $application["vnv_user_id"] !== (int) ($order["id_client"] ?? 0) ||
                 !$order || strtolower(trim($order["client_email"])) !== strtolower(trim($application["email"])) ||
                 (int) $order["id_contract"] < 1 ||
                 !in_array($order["status_workflow"], ["INVOICE_DRAFT", "INVOICE_READY", "INVOICE_PARTIAL", "INVOICE_PAID"], true)) {
@@ -620,7 +684,8 @@ final class WaterfrontClub
             }
             $orderId = (int) ($row["membership_order_id"] ?? 0);
             $order = $orderId > 0 ? $this->membershipOrder($orderId) : null;
-            if (!$order || strtolower(trim($order["client_email"])) !== strtolower(trim($row["email"])) ||
+            if (!$order || (int) $row["vnv_user_id"] !== (int) $order["id_client"] ||
+                strtolower(trim($order["client_email"])) !== strtolower(trim($row["email"])) ||
                 (int) $order["id_contract"] < 1) {
                 throw new DomainException("Attach a contract-backed membership order for this client before sending an invitation.");
             }
@@ -661,6 +726,7 @@ final class WaterfrontClub
             $orderId = (int) ($application["membership_order_id"] ?? 0);
             $order = $orderId > 0 ? $this->membershipOrder($orderId) : null;
             if (!$application || $application["status"] !== "APPROVED" || !$application["verified_at"] ||
+                (int) $application["vnv_user_id"] !== (int) ($order["id_client"] ?? 0) ||
                 !$order || strtolower(trim($order["client_email"])) !== strtolower(trim($application["email"])) ||
                 $order["status_workflow"] !== "INVOICE_PAID" ||
                 !empty($application["suspended_at"]) || !empty($application["membership_expires_at"])) {
@@ -726,14 +792,15 @@ final class WaterfrontClub
         return $this->one(
             "SELECT a.* FROM vnv_waterfront_applications a
              JOIN orders o ON o.id=a.membership_order_id AND o.id_owner=a.owner_id
-               AND o.id_client=:user AND o.is_waterfront_membership=1 AND o.status_workflow='INVOICE_PAID'
-             WHERE a.owner_id=:owner AND a.email=:email AND a.status='APPROVED'
+               AND o.id_client=:order_user AND o.is_waterfront_membership=1 AND o.status_workflow='INVOICE_PAID'
+             WHERE a.owner_id=:owner AND a.vnv_user_id=:app_user AND a.email=:email AND a.status='APPROVED'
                AND a.verified_at IS NOT NULL AND a.suspended_at IS NULL
                AND a.membership_starts_at<=UTC_TIMESTAMP() AND a.membership_expires_at>UTC_TIMESTAMP()
                AND EXISTS (SELECT 1 FROM document_logs d WHERE d.id_order=o.id AND d.id_user=o.id_client AND d.doc_type='contract_signed')",
             [
                 "owner" => $this->owner,
-                "user" => (int) $user->getId(),
+                "order_user" => (int) $user->getId(),
+                "app_user" => (int) $user->getId(),
                 "email" => strtolower(trim($user->getEmail())),
             ],
         );

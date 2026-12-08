@@ -22,12 +22,12 @@
 </td>
 <td>{{ experiences[application.experience].name }}<p>{{ application.message }}</p>
 </td>
-<td>{{ application.status }}<br>{{ application.verified_at ? 'Email confirmed' : 'Awaiting email confirmation' }}<br>
+<td>{{ application.status }}<br>{{ application.verified_at ? 'Email confirmed' : 'Awaiting email confirmation' }}<br>{{ application.vnv_user_id ? 'VNV account linked' : 'Awaiting VNV account link' }}<br>
 {% if application.suspended_at %}<span class="text-danger">Suspended</span>
 {% elseif application.membership_expires_at %}Term: {{ application.membership_starts_at|date('M j, Y') }} to {{ application.membership_expires_at|date('M j, Y') }}
 {% elseif application.status == 'APPROVED' %}Contract and payment pending{% endif %}
 </td>
-<td>{% if application.status == 'APPLIED' and application.verified_at %}<form method="post">
+<td>{% if application.status == 'APPLIED' and application.verified_at and application.vnv_user_id %}<form method="post">
 <input type="hidden" name="csrf_token" value="{{ token }}">
 <input type="hidden" name="action" value="review">
 <input type="hidden" name="application_id" value="{{ application.id }}">

@@ -33,10 +33,15 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
             $service->updateProfile($user, $_POST);
         } elseif (($_POST["action"] ?? "") === "apply") {
             $service->applyFromAccount($user, $_POST);
+        } elseif (($_POST["action"] ?? "") === "resend") {
+            $service->resendVerificationForUser($user);
         } else {
             throw new DomainException("Choose an action.");
         }
-        BreakClubPanel::flash(($_POST["action"] ?? "") === "apply" ? "Your request is with the club team." : "Your profile has been saved.");
+        $action = $_POST["action"] ?? "";
+        BreakClubPanel::flash(in_array($action, ["apply", "resend"], true)
+            ? ($service->pendingVerificationForUser($user) ? "Check your email to confirm your application." : "Your request is with the club team.")
+            : "Your profile has been saved.");
     } catch (DomainException $e) {
         BreakClubPanel::flash($e->getMessage(), "danger");
     } catch (Throwable $e) {
@@ -60,6 +65,7 @@ if ($application && $application["status"] === "APPROVED" && !empty($application
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "member" => $service->member($user),
     "application" => $application,
+    "pending_verification" => $service->pendingVerificationForUser($user),
     "membership_link" => $membershipLink,
     "experiences" => WaterfrontExperiences::all(),
     "events" => $service->memberEvents($user),
