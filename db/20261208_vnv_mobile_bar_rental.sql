@@ -31,7 +31,7 @@ WHERE product.id_owner = 2
       WHERE link.id_product = product.id AND link.id_category = category.id
   );
 
--- Contextual bar-service photo only; do not label it as the rental counter.
+-- Contextual bar-service photo only, not the rental counter.
 INSERT INTO store_product_media (
     id_owner, site_key, id_product, slot, image_url, alt_text,
     is_real_photo, status, sort_order
