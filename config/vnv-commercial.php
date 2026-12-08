@@ -199,7 +199,7 @@ $subdivisions = [
             'name' => 'Bar & Beverage',
             'url' => 'bar-bartending-services-south-florida/',
             'card' => ['staffing2.jpg', 'A bartender pouring a drink', 'Bartenders and bar setup for private parties and corporate events.', 'View bar services', 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event', 'Bartending'],
-            'products' => ['drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event'],
+            'products' => ['drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event', 'mobile-bar-rental'],
             'request' => [['bartenders', 'Bartenders']],
         ],
         'event-staffing' => [

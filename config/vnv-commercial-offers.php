@@ -17,7 +17,10 @@ return [
         'headline_start' => 'A bar that keeps the',
         'headline_emphasis' => 'line',
         'headline_end' => 'moving',
-        'subtitle' => 'Professional bartenders and bar setup for private parties and corporate events.',
+        'subtitle' => 'Professional bartenders, bar setup and a mobile bar for private parties and corporate events across South Florida.',
+        'menu_cards' => [
+            ['title' => 'Mobile bar', 'copy' => 'A finished bar counter your guests walk up to. Delivered, set up and picked up by our team.', 'product' => 'mobile-bar-rental', 'unit' => 'per event'],
+        ],
         'intro' => 'A good bar sets the mood before the music does.',
         'ideal_for' => ['Weddings', 'Cocktail hours', 'Office parties', 'Birthday celebrations'],
         'details' => [
@@ -32,9 +35,12 @@ return [
             ['DJ & Music', 'vnv-live/'],
         ],
         'faq' => [
-            ['How many bartenders do I need?', 'It depends on guest count and service style. Our free drink calculator gives a starting point, and we confirm it in the proposal.'],
-            ['Can I add a bar to my catering booking?', 'Yes. The bar is coordinated with your food and timeline under one plan.'],
-            ['How do I check availability?', "Start a request with your date, guest count and location. We'll reply with options that fit."],
+            ['Do you provide the alcohol?', 'No. You buy it, and we help you plan exactly what to get.'],
+            ['How many bartenders do I need?', 'One per 50 guests for a full bar, one per 75 for beer and wine.'],
+            ["What's the minimum booking?", '4 hours per bartender.'],
+            ['Do I need the mobile bar?', "Only if your venue doesn't have one. A table setup works for smaller parties."],
+            ['Can I add the bar to my catering?', 'Yes. We plan both together.'],
+            ['Which areas do you serve?', 'Broward, Miami-Dade and Palm Beach.'],
         ],
     ],
 

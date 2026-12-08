@@ -1,1 +1,88 @@
-{% extends 'templates/pages/vnv-commercial-offer.twig' %}
+{% extends 'templates/base.twig' %}
+
+{% block head %}
+{% if offer_faq_schema %}<script type="application/ld+json">{{ offer_faq_schema|json_encode|raw }}</script>{% endif %}
+{% endblock %}
+
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'bar-beverage-1'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-division-page vnv-offer vnv-offer--gourmet vnv-offer--bar-beverage">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/staffing2.jpg') }}" alt="Bartender preparing a drink at an event" width="1440" height="960" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path(offer.back) }}">{{ offer.division }} ↗</a>
+            <p class="vnv-division-eyebrow">{{ offer.eyebrow }}</p>
+            <h1>{{ offer.headline_start }} <em>{{ offer.headline_emphasis }}</em> {{ offer.headline_end }}</h1>
+            <p class="vnv-division-hero__subtitle">{{ offer.subtitle }}</p>
+            <div class="vnv-division-actions">
+                <a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service={{ offer.request_key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.request_key }}">Check availability</a>
+                <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="bar-build-heading">
+        <h2 id="bar-build-heading">Build your bar</h2>
+        <div class="vnv-division-grid">
+            {% if catalog_product %}
+                <a class="vnv-division-card" href="{{ path('product/' ~ catalog_product.slug) }}">
+                    <img src="{{ asset_for('assets/images/staffing2.jpg') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body"><h3>Bartenders</h3><span>{{ offer_price ? offer_price|replace({'From ': ''}) : 'Request a quote' }}, 4-hour minimum. Setup, service and breakdown included.</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></div>
+                </a>
+                <a class="vnv-division-card" href="{{ path('product/' ~ catalog_product.slug) }}">
+                    <img src="{{ asset_for('assets/images/staffing2.jpg') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body"><h3>Bar setup</h3><span>$120 per event. Table, tools, shakers and garnish trays.</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></div>
+                </a>
+            {% endif %}
+            {% if offer_menu_cards[0] is defined %}
+                <a class="vnv-division-card" href="{{ path('product/' ~ offer_menu_cards[0].slug) }}">
+                    <img src="{{ asset_for('assets/images/staffing2.jpg') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body"><h3>Mobile bar</h3><span>{{ offer_menu_cards[0].amount }} per event. {{ offer_menu_cards[0].copy }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></div>
+                </a>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="bar-included-heading">
+        <h2 id="bar-included-heading">What's included and what you provide</h2>
+        <div class="vnv-division-proof__grid">
+            <div class="vnv-division-pillar"><h3>We bring</h3><ul><li>Bartenders in uniform</li><li>Bar setup and breakdown</li><li>Cocktails, wine and beer service</li><li>Mobile bar and tools, if you add them</li></ul></div>
+            <div class="vnv-division-pillar"><h3>You provide</h3><ul><li>Liquor, wine and beer</li><li>Ice (about 1.5 lb per guest for 4 hours)</li><li>Cups or glassware</li></ul></div>
+        </div>
+        <p>Not sure what to buy? Our team builds your shopping list with you, so you don't overbuy or run out. Talk to us before you shop.</p>
+        <a class="vnv-division-button vnv-division-button--gold" href="https://wa.me/13053761210" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="bar-count-heading">
+        <h2 id="bar-count-heading">How many bartenders do you need?</h2>
+        <ul><li>Full bar: 1 bartender per 50 guests.</li><li>Beer and wine only: 1 bartender per 75 guests.</li><li>Signature cocktails slow the line. Add one more bartender for big cocktail menus.</li></ul>
+        <a class="vnv-division-button vnv-division-button--gold" href="{{ path('cocktail-guide-and-calculator-for-events/') }}">Use our drink calculator ↗</a>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="bar-book-heading">
+        <h2 id="bar-book-heading">Good to know before you book</h2>
+        <ul><li>Bartenders arrive 1 hour before service to set up. The venue must be open by then.</li><li>Extra hours are billed at $75 per bartender.</li><li>Booking with catering? We plan the bar with your menu and timeline. <a href="{{ path('catering-stations-south-florida/') }}">Explore catering ↗</a></li><li>Need servers too? <a href="{{ path('event-staffing/') }}">Explore staffing ↗</a></li></ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section vnv-offer__faq" aria-labelledby="bar-faq-heading">
+        <h2 id="bar-faq-heading">Frequently asked questions</h2>
+        {% for item in offer.faq %}<details><summary>{{ item[0] }}</summary><p>{{ item[1] }}</p></details>{% endfor %}
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {
+    request_form_action: '/api/public/event-request',
+    request_form_source: 'commercial_offer_' ~ offer.key|replace({'-':'_'})
+} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}
