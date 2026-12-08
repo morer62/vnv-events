@@ -72,6 +72,11 @@ const expectedProducts = [
         assert.equal(font.weight, '500');
         assert.equal(font.decoration, 'none');
         if (width <= 390) assert((await card.boundingBox()).height <= 220, `mobile card exceeds 220px at ${width}`);
+        await card.scrollIntoViewIfNeeded();
+        assert(await card.locator('img').evaluate(async image => {
+          await image.decode();
+          return image.naturalWidth > 0;
+        }), `card image failed to load at ${width}`);
       }
       const metrics = await page.evaluate(() => ({ documentWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }));
       assert(metrics.documentWidth <= metrics.viewportWidth + 1, `horizontal overflow at ${width}: ${JSON.stringify(metrics)}`);
