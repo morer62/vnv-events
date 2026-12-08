@@ -23,5 +23,10 @@ if ($template === false || $renderer === false
     || str_contains($template, 'vnv-events-entree-sides-from-18-00-per-guest-min-25')) {
     throw new RuntimeException('The landing menu must use Store pricing and must not link to the unrelated $18 entrée.');
 }
+require_once $root . '/src/Services/PublicCommercialOfferPage.php';
+$format = new ReflectionMethod(App\Services\PublicCommercialOfferPage::class, 'formatAmount');
+if ($format->invoke(null, 13.50) !== '13.50' || $format->invoke(null, 79.00) !== '79') {
+    throw new RuntimeException('Store prices must retain meaningful cents without adding .00.');
+}
 
 echo "PASS Corporate Boxed Meals menu and Store price contract\n";

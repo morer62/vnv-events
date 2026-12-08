@@ -31,7 +31,7 @@ final class PublicCommercialOfferPage
             if ($product) {
                 $minimum = $products->getEffectivePrice($product);
                 if ($minimum > 0) {
-                    $price = 'From $' . rtrim(rtrim(number_format($minimum, 2, '.', ','), '0'), '.') . ' ' . ($offer['price_unit'] ?? 'per person');
+                    $price = 'From $' . self::formatAmount($minimum) . ' ' . ($offer['price_unit'] ?? 'per person');
                 }
             }
             foreach ($offer['menu_cards'] ?? [] as $card) {
@@ -40,7 +40,7 @@ final class PublicCommercialOfferPage
                     continue;
                 }
                 $menuPrice = $products->getEffectivePrice($menuProduct);
-                $amount = $menuPrice > 0 ? '$' . rtrim(rtrim(number_format($menuPrice, 2, '.', ','), '0'), '.') : null;
+                $amount = $menuPrice > 0 ? '$' . self::formatAmount($menuPrice) : null;
                 if ($amount === null && str_contains($card['copy'], '%s')) {
                     continue;
                 }
@@ -92,5 +92,11 @@ final class PublicCommercialOfferPage
             'offer_faq_schema' => $faqSchema,
             'seo' => $seo,
         ]);
+    }
+
+    private static function formatAmount(float $amount): string
+    {
+        $formatted = number_format($amount, 2, '.', ',');
+        return str_ends_with($formatted, '.00') ? substr($formatted, 0, -3) : $formatted;
     }
 }

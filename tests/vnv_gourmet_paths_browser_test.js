@@ -31,6 +31,7 @@ const expected = [
         assert.equal(target.pathname + target.hash, expected[i], `${name}: destination ${i}`);
         assert((await card.locator('h3').innerText()).trim(), `${name}: card title ${i}`);
         assert((await card.locator('p').innerText()).trim(), `${name}: card copy ${i}`);
+        await card.scrollIntoViewIfNeeded();
         assert.equal(await card.locator('img').evaluate(img => img.complete && img.naturalWidth > 0), true, `${name}: image ${i}`);
         if (width === 390) {
           assert((await card.boundingBox()).height <= 220, `${name}: card too tall ${i}`);
@@ -49,6 +50,7 @@ const expected = [
         })));
         throw new Error(`${name}: horizontal overflow ${widthInfo}; ${JSON.stringify(rootMetrics)}; ${offenders.join(', ')}`);
       }
+      await page.waitForTimeout(250);
       await page.locator('.gourmet-paths').screenshot({ path: path.join(output, `gourmet-paths-${name}.png`) });
       await page.close();
       console.log(`${name}: six linked cards, images, copy and layout verified`);
