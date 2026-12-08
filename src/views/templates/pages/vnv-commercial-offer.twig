@@ -56,17 +56,6 @@
         </aside>
         {% endif %}
 
-    {% if offer.key == 'corporate-boxed-meals' %}
-    <section class="vnv-offer__concepts">
-        <h2>Choose your meal format</h2>
-        <div class="vnv-catalog-grid">
-            <article class="vnv-catalog-card"><div><h3>Corporate Boxed Breakfast</h3><p>Discuss individual breakfast boxes, accompaniments and beverages. Browse the existing breakfast and brunch bites for menu ideas.</p><a href="{{ path('product/appetizer-box-breakfast-brunch') }}">View breakfast selections</a></div></article>
-            <article class="vnv-catalog-card"><div><h3>Corporate Boxed Lunch</h3><p>Request individually packed sandwiches, wraps or prepared lunch entrées. Choose sides and beverages with your menu.</p><a href="{{ path('product/vnv-events-entree-sides-from-18-00-per-guest-min-25') }}">View existing entrée options</a></div></article>
-            <article class="vnv-catalog-card"><div><h3>Ready-to-Eat Meals</h3><p>Plan individual portions for immediate distribution. The selected menu determines accompaniments and beverages.</p></div></article>
-            <article class="vnv-catalog-card"><div><h3>Heat &amp; Serve Meals</h3><p>Ask about prepared options suitable for reheating and handling instructions for your team.</p></div></article>
-        </div>
-    </section>
-    {% endif %}
     {% if offer.minimum_guests|default(0) == 25 %}
     <section class="vnv-offer__concepts"><h2>Serving fewer than 25 guests?</h2>
         <p>Explore prepared menus without an on-site chef or ask us for a customized menu.</p>

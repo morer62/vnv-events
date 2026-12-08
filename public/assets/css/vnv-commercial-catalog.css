@@ -103,6 +103,9 @@
 .vnv-offer__hero-grid h1 { margin: .7rem 0 1rem; color: #fff; max-width: 16ch; font-size: clamp(2.7rem, 6.2vw, 6rem); font-weight: 850; line-height: .98; letter-spacing: -.045em; }
 .vnv-offer--bar-beverage .vnv-offer__hero-grid h1 { max-width: 14ch; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 6vw, 5.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
 .vnv-offer--bar-beverage .vnv-offer__hero-grid h1 em { color: #e8bf70; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid h1 { max-width: 15ch; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 6vw, 5.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid h1 em { color: #e8bf70; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__details article { border-radius: 1.4rem; box-shadow: 0 12px 32px rgba(13, 29, 27, .06); }
 .vnv-offer__eyebrow { margin: 0; color: var(--offer-highlight); font-size: .76rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
 .vnv-offer__intro { color: #f2eee9; }
 .vnv-offer__ideal { margin: 2.2rem 0 0; line-height: 1.6; }
