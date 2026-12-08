@@ -22,6 +22,10 @@ const route = '/set-space-design-south-florida/';
         'Custom Photo Sets', 'Luxury Walls', 'Printed Backdrops', 'Drapes & Ceiling Draping',
       ]);
       const cards = page.locator('.vnv-division-grid--visual .vnv-division-card');
+      assert.match(await cards.nth(2).locator('img').getAttribute('src'), /printed-backdrop-natural\.webp$/);
+      assert.match(await cards.nth(3).locator('img').getAttribute('src'), /ceiling-draping-natural\.webp$/);
+      assert.equal(await cards.nth(2).locator('small').innerText(), 'Concept image');
+      assert.equal(await cards.nth(3).locator('small').innerText(), 'Concept image');
       for (const card of await cards.all()) {
         await card.scrollIntoViewIfNeeded();
         assert(await card.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
