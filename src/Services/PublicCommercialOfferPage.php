@@ -24,14 +24,30 @@ final class PublicCommercialOfferPage
 
         $product = null;
         $price = null;
+        $menuCards = [];
         try {
             $products = new StoreProductsRepository();
             $product = $products->getPublicBySlug($offer['product'], SiteContext::businessOwnerId(), SiteContext::siteKey());
             if ($product) {
                 $minimum = $products->getEffectivePrice($product);
                 if ($minimum > 0) {
-                    $price = 'From $' . rtrim(rtrim(number_format($minimum, 2, '.', ','), '0'), '.') . ' ' . ($offer['price_unit'] ?? 'per person');
+                    $price = 'From ' . self::money($minimum) . ' ' . ($offer['price_unit'] ?? 'per person');
                 }
+            }
+            foreach ($offer['menu_cards'] ?? [] as $card) {
+                $menuProduct = $card[3] === $offer['product']
+                    ? $product
+                    : $products->getPublicBySlug($card[3], SiteContext::businessOwnerId(), SiteContext::siteKey());
+                $menuPrice = $menuProduct ? $products->getEffectivePrice($menuProduct) : 0;
+                $menuCards[] = [
+                    'title' => $card[0],
+                    'line' => $card[1],
+                    'inline_price' => $card[2],
+                    'product_slug' => $card[3],
+                    'image' => $menuProduct && !empty($menuProduct->main_image) && !str_contains($menuProduct->main_image, 'logo')
+                        ? $menuProduct->main_image : $card[4],
+                    'price' => $menuPrice > 0 ? self::money($menuPrice) : null,
+                ];
             }
         } catch (\Throwable $exception) {
             error_log('VNV commercial catalog lookup failed for ' . $slug);
@@ -69,8 +85,14 @@ final class PublicCommercialOfferPage
             'offer' => $offer,
             'catalog_product' => $product,
             'offer_price' => $offer['price'] ?? $price,
+            'offer_menu_cards' => $menuCards,
             'offer_faq_schema' => $faqSchema,
             'seo' => $seo,
         ]);
+    }
+
+    private static function money(float $amount): string
+    {
+        return '$' . rtrim(rtrim(number_format($amount, 2, '.', ','), '0'), '.');
     }
 }

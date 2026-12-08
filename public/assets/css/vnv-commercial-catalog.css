@@ -112,7 +112,27 @@
 @media (max-width: 760px) { .vnv-offer--bar-beverage .vnv-offer__hero { min-height: auto; padding-block: 62px 96px; } }
 .vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid h1 { max-width: 15ch; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 6vw, 5.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
 .vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid h1 em { color: #e8bf70; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__hero { min-height: 72vh; display: grid; align-items: center; background: linear-gradient(90deg, rgba(6,9,9,.95), rgba(6,9,9,.58)), url('../images/commercial-2027/boxed-lunches.jpg') center/cover no-repeat; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid { display: block; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid > div { max-width: 760px; }
 .vnv-offer--corporate-boxed-meals .vnv-offer__details article { border-radius: 1.4rem; box-shadow: 0 12px 32px rgba(13, 29, 27, .06); }
+.vnv-offer__menu { padding-block: clamp(3rem, 7vw, 5rem); }
+.vnv-offer__menu h2 { margin: 0 0 1.5rem; font: 700 clamp(2rem, 5vw, 3.5rem)/1.08 Georgia, "Times New Roman", serif; }
+.vnv-offer__menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.vnv-offer__menu-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #dae2e3; border-radius: 1.5rem; background: #fff; color: #172525; text-decoration: none; box-shadow: 0 18px 50px rgba(0,0,0,.08); }
+.vnv-offer__menu-card img { display: block; width: 100%; height: 200px; object-fit: cover; }
+.vnv-offer__menu-card-body { display: grid; align-content: start; gap: .6rem; flex: 1; padding: 1.4rem; }
+.vnv-offer__menu-card-body strong { font-size: 1.35rem; line-height: 1.18; }
+.vnv-offer__menu-card-body > span:not(.vnv-offer__menu-arrow) { color: #415653; line-height: 1.5; }
+.vnv-offer__menu-price { font-weight: 800; }
+.vnv-offer__menu-arrow { align-self: end; margin-top: auto; color: #087e79; font-size: 1.5rem; font-weight: 900; }
+.vnv-offer__menu-card:hover { color: #172525; text-decoration: none; transform: translateY(-2px); }
+.vnv-offer__menu-card:focus-visible { outline: 3px solid #087e79; outline-offset: 4px; }
+.vnv-offer__closing-cta { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 4rem; padding: clamp(1.5rem, 4vw, 2.8rem); border-radius: 1.5rem; background: #13201f; color: #fff; }
+.vnv-offer__closing-cta h2 { margin: 0 0 .4rem; font: 700 clamp(1.8rem, 4vw, 2.8rem)/1.1 Georgia, "Times New Roman", serif; }
+.vnv-offer__closing-cta p { margin: 0; }
+.vnv-offer__closing-cta .vnv-offer__button { flex: none; }
+@media (max-width: 760px) { .vnv-offer--corporate-boxed-meals .vnv-offer__hero { min-height: auto; padding-block: 48px 68px; } .vnv-offer__menu-grid { grid-template-columns: 1fr; } .vnv-offer__closing-cta { align-items: stretch; flex-direction: column; } }
 .vnv-offer__eyebrow { margin: 0; color: var(--offer-highlight); font-size: .76rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
 .vnv-offer__intro { color: #f2eee9; }
 .vnv-offer__ideal { margin: 2.2rem 0 0; line-height: 1.6; }

@@ -94,6 +94,9 @@ return [
         'theme' => 'gourmet',
         'eyebrow' => 'VNV Gourmet · Corporate',
         'headline_start' => 'Lunch for the whole team,',
+        'image' => 'assets/images/commercial-2027/boxed-lunches.jpg',
+        'image_alt' => 'Individually packed lunch sandwiches',
+        'hero_background' => true,
         'headline_emphasis' => 'one box',
         'headline_end' => 'each',
         'subtitle' => 'Individually packed meals for meetings, trainings and office events.',
@@ -103,6 +106,12 @@ return [
             ['One box per person', 'Easy to hand out, easy to eat at a desk or a table.'],
             ['Ready on time', 'Delivered for your schedule, not the other way around.'],
             ['Scales to a full event', 'Move up to food stations when the meeting becomes a celebration.'],
+        ],
+        'menu_title' => 'What we can box for your team',
+        'menu_cards' => [
+            ['Lunch boxes', 'A custom lunch menu for your team', true, 'corporate-boxed-meals', 'assets/images/commercial-2027/boxed-lunches.jpg'],
+            ['Breakfast boxes', 'Morning favorites from our Breakfast & Brunch box.', false, 'appetizer-box-breakfast-brunch', 'assets/images/service_photos/brunch_tation_lite.webp'],
+            ['Meeting bites', 'Appetizer boxes to share during long meetings.', false, 'appetizer-box', 'assets/images/service_photos/appetizers_lite.webp'],
         ],
         'related' => [
             ['Corporate Catering', 'corporate-catering-south-florida/'],

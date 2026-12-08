@@ -14,7 +14,7 @@
     <section class="vnv-offer__hero">
         <div class="vnv-offer__container vnv-offer__hero-grid">
             <div>
-                {% if offer.key == 'bar-beverage' %}
+                {% if offer.key in ['bar-beverage', 'corporate-boxed-meals'] %}
                     <nav class="vnv-offer__breadcrumb" aria-label="Breadcrumb"><a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }}</a><span aria-hidden="true">/</span><span aria-current="page">{{ offer.title }}</span></nav>
                 {% else %}
                     <a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }} {% include 'templates/components/vnv-arrow.twig' %}</a>
@@ -53,6 +53,25 @@
             {% endfor %}
         </section>
 
+        {% if offer.menu_cards is defined %}
+        <section class="vnv-offer__menu" aria-labelledby="vnv-offer-menu-title">
+            <h2 id="vnv-offer-menu-title">{{ offer.menu_title }}</h2>
+            <div class="vnv-offer__menu-grid">
+                {% for card in offer_menu_cards %}
+                <a class="vnv-offer__menu-card" href="{{ path('product/' ~ card.product_slug) }}">
+                    <img src="{{ card.image starts with 'http' ? card.image : asset_for(card.image) }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                    <span class="vnv-offer__menu-card-body">
+                        <strong>{{ card.title }}</strong>
+                        <span>{% if card.inline_price %}{{ card.line }}{% if card.price %}, from {{ card.price }} per person{% endif %}.{% else %}{{ card.line }}{% endif %}</span>
+                        {% if not card.inline_price and card.price %}<span class="vnv-offer__menu-price">From {{ card.price }}</span>{% endif %}
+                        <span class="vnv-offer__menu-arrow" aria-hidden="true">↗</span>
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
         {% if offer.calculator is defined %}
         <aside class="vnv-offer__calculator">
             <div><h2>{{ offer.calculator[0] }}</h2><p>{{ offer.calculator[1] }}</p></div>
@@ -90,6 +109,12 @@
             <h2 id="offer-faq-heading">Frequently asked questions</h2>
             {% for item in offer.faq %}<details><summary>{{ item[0] }}</summary><p>{{ item[1] }}</p></details>{% endfor %}
         </section>
+        {% endif %}
+        {% if offer.key == 'corporate-boxed-meals' %}
+        <aside class="vnv-offer__closing-cta">
+            <div><h2>Tell us about your event</h2><p>Date, guest count and location. We'll reply with options that fit.</p></div>
+            <a class="vnv-offer__button" href="{{ path('') }}?request_service={{ offer.request_key|default(offer.key)|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.request_key|default(offer.key) }}">Start a request</a>
+        </aside>
         {% endif %}
     </div>
 </main>
