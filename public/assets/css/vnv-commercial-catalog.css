@@ -122,11 +122,11 @@
 .vnv-offer__faq summary { cursor: pointer; font-weight: 800; }
 .vnv-offer__faq summary:focus-visible { outline: 3px solid #16877a; outline-offset: 4px; }
 .vnv-offer__faq p { max-width: 70ch; }
-.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; list-style: none; font: 500 1rem/1.5 'Plus Jakarta Sans', Arial, sans-serif; }
-.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary::-webkit-details-marker { display: none; }
-.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary::after { content: '+'; flex: none; color: #105c51; font-size: 1.4rem; line-height: 1; }
-.vnv-offer--corporate-boxed-meals .vnv-offer__faq details[open] summary::after { content: '−'; }
-.vnv-offer--corporate-boxed-meals .vnv-offer__faq p { margin: .8rem 0 .15rem; line-height: 1.55; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary, .vnv-offer--gourmet-to-go .vnv-offer__faq summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; list-style: none; font: 500 1rem/1.5 'Plus Jakarta Sans', Arial, sans-serif; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary::-webkit-details-marker, .vnv-offer--gourmet-to-go .vnv-offer__faq summary::-webkit-details-marker { display: none; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary::after, .vnv-offer--gourmet-to-go .vnv-offer__faq summary::after { content: '+'; flex: none; color: #105c51; font-size: 1.4rem; line-height: 1; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq details[open] summary::after, .vnv-offer--gourmet-to-go .vnv-offer__faq details[open] summary::after { content: '−'; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq p, .vnv-offer--gourmet-to-go .vnv-offer__faq p { margin: .8rem 0 .15rem; line-height: 1.55; }
 .vnv-offer__back,.vnv-offer__text-link { color: var(--offer-highlight); font-weight: 800; text-underline-offset: .25em; }
 .vnv-offer__back:hover,.vnv-offer__text-link:hover { color: #fff; }
 .vnv-offer__price { color: var(--offer-highlight); font-weight: 850; font-size: clamp(1.2rem, 3vw, 2rem); margin: 0 0 .6rem; }
