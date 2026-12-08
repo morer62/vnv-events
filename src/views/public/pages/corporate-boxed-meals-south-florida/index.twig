@@ -1,1 +1,100 @@
-{% extends 'templates/pages/vnv-commercial-offer.twig' %}
+{% extends 'templates/base.twig' %}
+
+{% block head %}
+{% if offer_faq_schema %}<script type="application/ld+json">{{ offer_faq_schema|json_encode|raw }}</script>{% endif %}
+{% endblock %}
+
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'corporate-boxed-meals-1'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-division-page vnv-offer vnv-offer--gourmet vnv-offer--corporate-boxed-meals">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/commercial-2027/boxed-lunches.jpg') }}" alt="Individually packed meals for an office event" width="1440" height="720" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path(offer.back) }}">{{ offer.division }} ↗</a>
+            <p class="vnv-division-eyebrow">{{ offer.eyebrow }}</p>
+            <h1>{{ offer.headline_start }} <em>{{ offer.headline_emphasis }}</em> {{ offer.headline_end }}</h1>
+            <p class="vnv-division-hero__subtitle">{{ offer.subtitle }}</p>
+            <div class="vnv-division-actions">
+                <a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service={{ offer.key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.key }}">Request a custom menu</a>
+                <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-section" aria-label="Why boxed meals work for teams">
+        <div class="vnv-division-grid">
+            {% for item in offer.details %}
+                <article class="vnv-division-card">
+                    <img src="{{ asset_for(loop.index == 3 ? 'assets/images/service_photos/pasta_station_1.webp' : (loop.index == 2 ? 'assets/images/vnv-gourmet-corporate.webp' : 'assets/images/commercial-2027/boxed-lunches.jpg')) }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body"><h3>{{ item[0] }}</h3><span>{{ item[1] }}</span></div>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="boxed-ways-heading">
+        <h2 id="boxed-ways-heading">Two ways to order</h2>
+        <div class="vnv-division-proof__grid">
+            <a class="vnv-division-card" href="{{ path('gourmet-to-go/') }}">
+                <img src="{{ asset_for('assets/images/gourmet-to-go/gtg-box-hero.webp') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <div class="vnv-division-card__body">
+                    <h3>Ready-to-order boxes</h3>
+                    <span>{{ offer_price ?: 'Request a quote' }}. Pick from our Gourmet To Go menu.</span>
+                    <small>Order at least 24 hours ahead.<br><strong>View the menu →</strong></small>
+                </div>
+            </a>
+            <a class="vnv-division-card" href="{{ path('') }}?request_service={{ offer.key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.key }}">
+                <img src="{{ asset_for('assets/images/commercial-2027/boxed-lunches.jpg') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <div class="vnv-division-card__body">
+                    <h3>Custom menu boxes</h3>
+                    <small>Built for your team. Vegetarian, vegan, chicken, beef, pork, fish or seafood — anything on our catering menu can go in a box. No limit on options.</small>
+                    <small>Order at least 10 days ahead. Priced per person with your quote. <strong>Request a custom menu →</strong></small>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="boxed-table-heading">
+        <h2 id="boxed-table-heading">{{ offer.menu_heading }}</h2>
+        <p>{{ offer.table_intro }}</p>
+        <div class="vnv-division-grid">
+            {% for card in offer_menu_cards %}
+                <a class="vnv-division-card" href="{{ path('product/' ~ card.slug) }}">
+                    {% if card.image %}<img src="{{ card.image starts with 'http' ? card.image : asset_for(card.image) }}" alt="" width="700" height="520" loading="lazy" decoding="async">{% endif %}
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body"><h3>{{ card.title }}</h3><span>{{ card.copy }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></div>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="boxed-know-heading">
+        <h2 id="boxed-know-heading">Good to know before you order</h2>
+        <ul>{% for item in offer.good_to_know %}<li>{{ item }}</li>{% endfor %}</ul>
+    </section>
+
+    <nav class="vnv-division-inner vnv-offer__related" aria-label="Related event services">
+        {% for item in offer.related %}<a href="{{ path(item[1]) }}">{{ item[0] }} ↗</a>{% endfor %}
+    </nav>
+    <section class="vnv-division-inner vnv-division-section vnv-offer__faq" aria-labelledby="boxed-faq-heading">
+        <h2 id="boxed-faq-heading">Frequently asked questions</h2>
+        {% for item in offer.faq %}<details><summary>{{ item[0] }}</summary><p>{{ item[1] }}</p></details>{% endfor %}
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {
+    request_form_action: '/api/public/event-request',
+    request_form_source: 'commercial_offer_' ~ offer.key|replace({'-':'_'})
+} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}
