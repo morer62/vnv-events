@@ -30,3 +30,23 @@ WHERE product.id_owner = 2
       SELECT 1 FROM store_products_categories AS link
       WHERE link.id_product = product.id AND link.id_category = category.id
   );
+
+-- Contextual bar-service photo only; do not label it as the rental counter.
+INSERT INTO store_product_media (
+    id_owner, site_key, id_product, slot, image_url, alt_text,
+    is_real_photo, status, sort_order
+)
+SELECT 2, 'vnvevents', product.id, 'HERO', '/assets/images/staffing2.jpg',
+       'Bartender preparing a drink; mobile bar counter photo available on request',
+       0, 'ACTIVE', 10
+FROM store_products AS product
+WHERE product.id_owner = 2
+  AND product.site_key = 'vnvevents'
+  AND product.slug = 'mobile-bar-rental'
+  AND NOT EXISTS (
+      SELECT 1 FROM store_product_media AS media
+      WHERE media.id_product = product.id
+        AND media.id_owner = product.id_owner
+        AND media.site_key = product.site_key
+        AND media.slot = 'HERO'
+  );
