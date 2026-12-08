@@ -19,7 +19,7 @@ if ($divisions['gourmet-hospitality']['subdivisions']['bar-beverage']['url'] !==
 if ($bar['product'] !== 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event') {
     throw new RuntimeException('The bar landing must reference the existing store product.');
 }
-if ($bar['price'] !== '' || count($bar['faq']) !== 3 || $bar['request_key'] !== 'bartenders') {
+if (array_key_exists('price', $bar) || $bar['price_unit'] !== 'per hour' || count($bar['faq']) !== 3 || $bar['request_key'] !== 'bartenders') {
     throw new RuntimeException('Bar pricing, FAQ or request routing is incorrect.');
 }
 if (!is_file(dirname(__DIR__) . '/src/views/public/pages/bar-bartending-services-south-florida/index.php')) {

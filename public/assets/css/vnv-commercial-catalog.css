@@ -103,6 +103,13 @@
 .vnv-offer__hero-grid h1 { margin: .7rem 0 1rem; color: #fff; max-width: 16ch; font-size: clamp(2.7rem, 6.2vw, 6rem); font-weight: 850; line-height: .98; letter-spacing: -.045em; }
 .vnv-offer--bar-beverage .vnv-offer__hero-grid h1 { max-width: 14ch; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 6vw, 5.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
 .vnv-offer--bar-beverage .vnv-offer__hero-grid h1 em { color: #e8bf70; }
+.vnv-offer--bar-beverage .vnv-offer__hero { min-height: 72vh; display: grid; align-items: center; background: linear-gradient(90deg, rgba(6,9,9,.95), rgba(6,9,9,.58)), url('../images/staffing2.jpg') center/cover no-repeat; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid { display: block; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid > div { max-width: 760px; }
+.vnv-offer__breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; color: #fff; font-size: .85rem; font-weight: 800; }
+.vnv-offer--bar-beverage .vnv-offer__text-link { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .65rem 1rem; border: 2px solid #8fe6db; border-radius: 999px; color: #8fe6db; text-decoration: none; }
+.vnv-offer--bar-beverage .vnv-offer__text-link:hover { color: #fff; border-color: #fff; }
+@media (max-width: 760px) { .vnv-offer--bar-beverage .vnv-offer__hero { min-height: auto; padding-block: 62px 96px; } }
 .vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid h1 { max-width: 15ch; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 6vw, 5.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
 .vnv-offer--corporate-boxed-meals .vnv-offer__hero-grid h1 em { color: #e8bf70; }
 .vnv-offer--corporate-boxed-meals .vnv-offer__details article { border-radius: 1.4rem; box-shadow: 0 12px 32px rgba(13, 29, 27, .06); }
