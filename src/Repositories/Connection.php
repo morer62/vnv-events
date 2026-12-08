@@ -11,6 +11,11 @@ class Connection
     private PDO $dbh; // Database Handler
     private PDOStatement|false $stmt;  //Statement
 
+    public function pdo(): PDO
+    {
+        return $this->dbh;
+    }
+
     public function setTimezone($timezone): void
     {
         $timezone = trim((string)$timezone);
@@ -36,7 +41,9 @@ class Connection
     public function __construct()  {
         $DATABASE_URL = $_ENV["DATABASE_URL"];
         $this->dbh = new PDO ($DATABASE_URL);
-        $this->dbh->exec("SET NAMES 'utf8mb4'");
+        if ($this->dbh->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+            $this->dbh->exec("SET NAMES 'utf8mb4'");
+        }
     }
 
     /**
