@@ -148,9 +148,8 @@ $divisionEditorial = [
         'services_heading' => 'How much help do you need?',
         'services' => [
             ['key' => 'planning-coordination', 'name' => 'Event Planning', 'description' => 'A planner who builds the budget, vendors and timeline with you.'],
-            ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'description' => 'A coordinator who runs your schedule on the event day.'],
+            ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'image' => 'assets/images/commercial-2027/day-of-coordination-miami.webp', 'alt' => 'An event coordinator checking the run sheet while the banquet team sets the tables', 'description' => 'A coordinator who runs your schedule on the event day.'],
             ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4094.webp', 'alt' => 'Guests in the reception hall at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
-            ['key' => 'logistics-infrastructure', 'description' => 'Tents, rentals and setup logistics for your venue.'],
         ],
         'proof' => [
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Registration team using event technology at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest registration'],
