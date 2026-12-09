@@ -39,14 +39,14 @@
                     <div class="vnv-division-card__body"><h3>Bartenders</h3><span>{{ offer_price ? offer_price|replace({'From ': ''}) : 'Request a quote' }}, 4-hour minimum. Setup, service and breakdown included.</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></div>
                 </a>
                 <a class="vnv-division-card" href="{{ path('product/' ~ catalog_product.slug) }}">
-                    <img src="{{ asset_for('assets/images/staffing2.jpg') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                    <img src="{{ asset_for('assets/images/commercial-2027/event-bar-setup.webp') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
                     <span class="vnv-division-card__shade"></span>
                     <div class="vnv-division-card__body"><h3>Bar setup</h3><span>$120 per event. Table, tools, shakers and garnish trays.</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></div>
                 </a>
             {% endif %}
             {% if offer_menu_cards[0] is defined %}
                 <a class="vnv-division-card" href="{{ path('product/' ~ offer_menu_cards[0].slug) }}">
-                    <img src="{{ asset_for('assets/images/staffing2.jpg') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
+                    <img src="{{ asset_for('assets/images/commercial-2027/event-mobile-bar.webp') }}" alt="" width="700" height="520" loading="lazy" decoding="async">
                     <span class="vnv-division-card__shade"></span>
                     <div class="vnv-division-card__body"><h3>Mobile bar</h3><span>{{ offer_menu_cards[0].amount }} per event. {{ offer_menu_cards[0].copy }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></div>
                 </a>
