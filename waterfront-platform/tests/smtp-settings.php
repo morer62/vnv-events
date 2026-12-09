@@ -40,7 +40,12 @@ $smtp = new SmtpSettings($db,$club,static function (array $config,string $to) us
 $deny(fn()=>$smtp->current($manager),403,'Level 4 cannot view SMTP settings');
 $deny(fn()=>$smtp->saveAndTest($manager,$payload),403,'Level 4 cannot change SMTP settings');
 $deny(fn()=>$smtp->saveAndTest($owner,$payload),409,'private encryption key is required');
-$_ENV['WATERFRONT_SMTP_SETTINGS_KEY']=base64_encode(random_bytes(32));
+$_ENV['WATERFRONT_SMTP_SETTINGS_KEY_FILE']=sys_get_temp_dir().'/waterfront-smtp-key-'.bin2hex(random_bytes(8));
+$deny(fn()=>$smtp->initializeKey($manager),403,'Level 4 cannot initialize SMTP storage');
+$smtp->initializeKey($owner);
+$assert(SmtpSettings::keyReady() && is_file($_ENV['WATERFRONT_SMTP_SETTINGS_KEY_FILE']),'Level 1 can initialize a private SMTP key without a terminal');
+$smtp->initializeKey($owner);
+$assert(SmtpSettings::keyReady(),'SMTP key initialization does not rotate an existing key');
 $invalid=$payload; $invalid['smtp_port']='25';
 $deny(fn()=>$smtp->saveAndTest($owner,$invalid),422,'insecure SMTP port is refused');
 $smtp->saveAndTest($owner,$payload);
@@ -61,4 +66,5 @@ $assert(SmtpSettings::transport($db)['password']==='private-test-secret','blank 
 $_ENV['WATERFRONT_SMTP_SETTINGS_KEY']=base64_encode(random_bytes(32));
 try { SmtpSettings::transport($db); $assert(false,'wrong encryption key fails closed'); }
 catch (RuntimeException) { $assert(true,'wrong encryption key fails closed'); }
+unlink($_ENV['WATERFRONT_SMTP_SETTINGS_KEY_FILE']);
 echo "$checks SMTP settings checks passed. No real email was sent.\n";

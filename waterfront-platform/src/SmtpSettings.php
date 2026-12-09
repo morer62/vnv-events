@@ -11,17 +11,60 @@ final class SmtpSettings
 
     private static function key(): string
     {
-        $key = base64_decode(setting('WATERFRONT_SMTP_SETTINGS_KEY'), true);
+        $key = base64_decode(self::encodedKey(), true);
         if ($key === false || strlen($key) !== 32) {
-            throw new ClubError('Set the private Waterfront SMTP encryption key on this server first.', 409);
+            throw new ClubError('Initialize private SMTP storage or restore its original key first.', 409);
         }
         return $key;
     }
 
     public static function keyReady(): bool
     {
-        $key = base64_decode(setting('WATERFRONT_SMTP_SETTINGS_KEY'), true);
+        $key = base64_decode(self::encodedKey(), true);
         return $key !== false && strlen($key) === 32;
+    }
+
+    private static function keyFile(): string
+    {
+        return setting('WATERFRONT_ENV') === 'local'
+            ? setting('WATERFRONT_SMTP_SETTINGS_KEY_FILE', dirname(__DIR__) . '/var/smtp-settings.key')
+            : dirname(__DIR__) . '/var/smtp-settings.key';
+    }
+
+    private static function encodedKey(): string
+    {
+        $fromEnvironment = setting('WATERFRONT_SMTP_SETTINGS_KEY');
+        if ($fromEnvironment !== '') return $fromEnvironment;
+        $file = self::keyFile();
+        return is_file($file) ? trim((string)file_get_contents($file)) : '';
+    }
+
+    /** One-time Level 1 setup. Never replace a key that may protect saved credentials. */
+    public function initializeKey(array $operator): void
+    {
+        $this->club->staffOnly($operator, true);
+        if (self::keyReady()) return;
+        if ($this->row() || setting('WATERFRONT_SMTP_SETTINGS_KEY') !== '') {
+            throw new ClubError('Restore the original SMTP encryption key; saved credentials cannot be re-keyed here.', 409);
+        }
+        $file = self::keyFile();
+        $directory = dirname($file);
+        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            throw new ClubError('Private SMTP storage is not writable.', 409);
+        }
+        $handle = @fopen($file, 'x');
+        if ($handle === false) {
+            if (self::keyReady()) return;
+            throw new ClubError('Private SMTP storage could not be initialized.', 409);
+        }
+        try {
+            if (!chmod($file, 0600)) throw new RuntimeException('Private SMTP key permissions could not be set.');
+            $written = fwrite($handle, base64_encode(random_bytes(32)) . "\n");
+            if ($written !== 45 || !fflush($handle)) throw new RuntimeException('Private SMTP key write failed.');
+        } finally {
+            fclose($handle);
+        }
+        $this->club->audit($operator['id'], 'smtp_private_storage_initialized', 'waterfront');
     }
 
     private static function seal(string $plain): string

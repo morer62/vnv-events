@@ -134,6 +134,7 @@ try {
                 'membership-review','membership-offer-save','membership-offer-issue','membership-test-link' => '?view=operations&section=membership',
                 'payment-settings-save' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
+                'smtp-key-init' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
                 'partner-category-save','partner-save' => '?view=operations&section=partners',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
@@ -455,6 +456,7 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
 <?php if ($section === 'payment-settings' && $admin): $paymentSettings=$club->paymentSettings()->current($u); ?>
 <section class="wf-block"><h2>Stripe Sandbox</h2><p>Your Level 1 account can choose the Stripe TEST destination. Use <code>platform</code> for VNV's main test account, or an onboarded <code>acct_...</code> connected account. This page does not accept secret keys or enable live payments.</p>
+<p>The private TEST payment link is created from <a href="?view=operations&amp;section=membership">Membership requests</a> only after an agreement is signed. This is not yet the VNV live Payment Providers module; no real membership charge can be issued here.</p>
 <?php if (!$paymentSettings['server_gate']): ?><p class="wf-payment-notice" role="status">Test checkout is not available yet. The private server setup must be completed before any membership payment link can be issued.</p><?php endif; ?>
 <details class="wf-payment-diagnostics"><summary>Technical setup status</summary><p>Membership workflow: <?= $membershipEnabled?'On':'Off' ?> · Server test key: <?= $paymentSettings['test_key_ready']?'Configured':'Missing' ?> · Server gate: <?= $paymentSettings['server_gate']?'Open':'Closed' ?> · Webhook signing key: <?= $paymentSettings['webhook_ready']?'Configured':'Missing' ?></p></details>
 <?php startForm('payment-settings-save'); ?>
@@ -474,7 +476,9 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <label>From email <input name="from_email" type="email" required maxlength="190" value="<?= h($smtpSettings['from_email']) ?>"></label>
 <label>From name <input name="from_name" required maxlength="120" value="<?= h($smtpSettings['from_name']) ?>"></label>
 <p>Saving sends one test email to <?= h($u['email']) ?>. If SMTP rejects it, the existing configuration remains unchanged.</p>
-<?php button('Test and save SMTP provider'); else: ?><p>Add a dedicated 32-byte base64 encryption key to the private Waterfront server configuration before using this form.</p><?php endif; ?></section>
+<?php button('Test and save SMTP provider'); else: ?>
+<p>Set up private encryption storage to add your SMTP provider here. This creates a key outside the public website; keep it in your secure server backup. If an older SMTP provider already exists, restore its original key instead.</p>
+<?php startForm('smtp-key-init'); button('Initialize private SMTP storage'); endif; ?></section>
 <?php endif; ?>
 <?php if ($section === 'membership' && $membershipEnabled): $membershipQueue=$club->membership()->queue($u); ?>
 <p>Review prepares a contract offer. It does not grant access, send a payment link or extend a membership.</p>

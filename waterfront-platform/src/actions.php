@@ -266,6 +266,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'smtp-settings-save':
             $club->smtpSettings()->saveAndTest($u,$data);
             return ['message'=>'SMTP provider accepted the test email and settings were saved. Confirm receipt in your inbox.'];
+        case 'smtp-key-init':
+            $club->smtpSettings()->initializeKey($u);
+            return ['message'=>'Private SMTP storage is ready. Back up the private key file before entering credentials.'];
         case 'membership-test-link':
             $account = $club->paymentSettings()->activeTestAccount();
             $club->membershipPayments()->createLink($u,inputText($data,'offer'),$account);
