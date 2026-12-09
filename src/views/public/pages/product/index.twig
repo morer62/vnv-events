@@ -20,6 +20,13 @@
 {% block twitter_description %}{{ product and product.slug == 'brazo-gitano' ? brazo_meta_description : (product.short_description|default('Explore product details in our store.')) }}{% endblock %}
 
 {% block store_body %}
+{% set is_printed_photo_op = product and product.slug == 'printed-photo-op-backdrop-floor-graphic' %}
+{% set visible_product_description = product.description %}
+{% if is_printed_photo_op %}
+    {% set visible_product_description = visible_product_description|replace({
+        ' The image is an AI-generated concept, not a photograph of completed work.': ''
+    }) %}
+{% endif %}
 <style>
     :root{
         --pp-bg:#f8fafc;
@@ -531,7 +538,12 @@
             <div class="pp-main">
                 <div class="pp-image-wrap">
                     {% set primary_media = product_media|default([])|first %}
-                    {% if vnv_commercial_divisions is not empty and catalog_display.concept %}<figure><img class="pp-image" src="{{ asset_for(catalog_display.image) }}" alt="Metallic photo room concept"><figcaption>AI-generated concept illustration</figcaption></figure>{% elseif vnv_commercial_divisions is not empty and product.slug == 'dj-sound-services-for-events' %}<img class="pp-image" src="{{ asset_for(catalog_display.image) }}" alt="An event production venue with stage lighting">{% elseif primary_media or product.main_image %}
+                    {% if vnv_commercial_divisions is not empty and catalog_display.concept %}
+                        <figure>
+                            <img class="pp-image" src="{{ asset_for(catalog_display.image) }}" alt="{{ is_printed_photo_op ? product.name : 'Metallic photo room concept' }}">
+                            {% if not is_printed_photo_op %}<figcaption>AI-generated concept illustration</figcaption>{% endif %}
+                        </figure>
+                    {% elseif vnv_commercial_divisions is not empty and product.slug == 'dj-sound-services-for-events' %}<img class="pp-image" src="{{ asset_for(catalog_display.image) }}" alt="An event production venue with stage lighting">{% elseif primary_media or product.main_image %}
                         <img src="{{ primary_media.image_url|default(product.main_image) }}" alt="{{ primary_media.alt_text|default(product.name) }}" class="pp-image" id="pp-main-image" style="object-position:{{ primary_media.focal_x|default(50) }}% {{ primary_media.focal_y|default(50) }}%">
                         {% if product_media|default([])|length > 1 %}<div class="pp-gallery-thumbs" aria-label="Product photos">{% for media in product_media %}<button type="button" class="pp-gallery-thumb {{ loop.first ? 'is-active' : '' }}" data-gallery-src="{{ media.image_url }}" data-gallery-alt="{{ media.alt_text|default(product.name)|e('html_attr') }}" data-gallery-position="{{ media.focal_x|default(50) }}% {{ media.focal_y|default(50) }}%"><img src="{{ media.image_url }}" alt="" width="160" height="160" loading="lazy"></button>{% endfor %}</div>{% endif %}
                     {% else %}
@@ -861,7 +873,7 @@
 
         {% if not is_gourmet_express %}<section class="pp-block">
             <h3>Product Description</h3>
-            <div class="pp-desc">{% if catalog_display and product.slug == 'dj-sound-services-for-events' %}{{ catalog_display.description }}{% for option in catalog_display.options %}<p>{{ option.name }}{% if option.price %} / {{ option.price }} per hour{% endif %}</p>{% endfor %}{% else %}{{ product.description|raw }}{% endif %}</div>
+            <div class="pp-desc">{% if catalog_display and product.slug == 'dj-sound-services-for-events' %}{{ catalog_display.description }}{% for option in catalog_display.options %}<p>{{ option.name }}{% if option.price %} / {{ option.price }} per hour{% endif %}</p>{% endfor %}{% else %}{{ visible_product_description|raw }}{% endif %}</div>
         </section>{% endif %}
 
         {% if food_profile and not is_gourmet_express %}

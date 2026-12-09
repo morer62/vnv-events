@@ -17,12 +17,13 @@ const route = '/immersive-event-experiences/';
       assert.equal(await page.locator('main h1').innerText(), 'Immersive Event Experiences');
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base + route);
       assert.match(await page.locator('.vnv-division-hero').innerText(), /Photo rooms from \$1,000\./);
+      assert.doesNotMatch(await page.locator('.vnv-division-hero').innerText(), /Concept image/i);
       const titles = await page.locator('.vnv-division-card h3').allInnerTexts();
       assert.deepEqual(titles, ['Mirror Room', 'Magazine Cover Set', 'Tropical Garden Room', 'Brand Lounge']);
       const cards = page.locator('.vnv-division-card');
       for (const card of await cards.all()) {
         assert.equal(new URL(await card.getAttribute('href'), base).pathname, '/product/immersive-photo-rooms');
-        assert.match(await card.innerText(), /Concept image/);
+        assert.doesNotMatch(await card.innerText(), /Concept image/i);
         await card.scrollIntoViewIfNeeded();
         assert(await card.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth === 1600; }));
         if (width === 390) assert((await card.boundingBox()).height <= 220, 'Mobile card exceeds 220px');

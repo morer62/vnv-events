@@ -12,7 +12,7 @@
             {% for name, url in division.links %}<a href="{{ path(url) }}">{{ name }} {% include 'templates/components/vnv-arrow.twig' with {size: 14} %}</a>{% endfor %}
         </nav>
         <div class="vnv-catalog-grid">
-            {% for item in featured[key]|default([]) %}{% include 'templates/components/vnv-catalog-product.twig' %}{% endfor %}
+            {% for item in featured[key]|default([]) %}{% include 'templates/components/vnv-catalog-product.twig' with {show_concept_label: false} %}{% endfor %}
         </div>
     </section>
     {% endfor %}

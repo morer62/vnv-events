@@ -27,8 +27,8 @@ $check(str_contains($template, 'data-vnv-request-service="immersive-experiences"
 $check(str_contains($template, "path('product/immersive-photo-rooms')"), 'All experience cards must link to the existing product');
 $check(str_contains($template, "path('set-space-design-south-florida/')"), 'Link to Set & Space Design');
 $check(str_contains($template, "path('event-branding-printing-south-florida/')"), 'Link to Event Branding & Printing');
-$check(substr_count($template, '<small>Concept image</small>') === 1, 'Each looped card must label its generated image');
-$check(str_contains($template, 'Concept image</p>'), 'The hero must label its generated image');
+$check(!str_contains($template, '<small>Concept image</small>'), 'Keep the concept label out of the visible cards');
+$check(!str_contains($template, 'Concept image</p>'), 'Keep the concept label out of the visible hero');
 $check(str_contains($controller, "getPublicBySlug('immersive-photo-rooms'"), 'Read price from the published Store product');
 $check(str_contains($controller, "'@type' => 'FAQPage'"), 'Emit FAQPage schema');
 $check(!preg_match('/\bLED\b|\bstaging\b|retro broadcast|sponsor installation/i', $template . $controller), 'Remove obsolete offerings from this page');

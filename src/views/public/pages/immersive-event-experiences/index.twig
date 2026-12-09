@@ -15,7 +15,7 @@
         <div class="vnv-division-hero__shade"></div>
         <div class="vnv-division-inner vnv-division-hero__content">
             <a class="vnv-division-crumb" href="{{ path('services/visual-experiences/') }}">Visual Experiences <span aria-hidden="true">↗</span></a>
-            <p class="vnv-division-eyebrow">VNV Visual Experiences · Concept image</p>
+            <p class="vnv-division-eyebrow">VNV Visual Experiences</p>
             <h1>Immersive Event Experiences</h1>
             <p class="vnv-division-hero__subtitle">Walk-in rooms your guests step into, photograph and talk about. Designed, built, installed and removed by our team.</p>
             <p>{{ photo_room_price is not null ? 'Photo rooms from ' ~ photo_room_price ~ '.' : 'Request a quote for photo rooms.' }}</p>
@@ -39,7 +39,7 @@
                 <a class="vnv-division-card" href="{{ path('product/immersive-photo-rooms') }}">
                     <img src="{{ asset_for('assets/images/commercial-2027/' ~ experience.image) }}" alt="{{ experience.alt }}" width="1600" height="900" loading="lazy" decoding="async">
                     <span class="vnv-division-card__shade"></span>
-                    <span class="vnv-division-card__body"><h3>{{ experience.title }}</h3><span>{{ experience.description }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+                    <span class="vnv-division-card__body"><h3>{{ experience.title }}</h3><span>{{ experience.description }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
                 </a>
             {% endfor %}
         </div>
