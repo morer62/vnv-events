@@ -10,7 +10,7 @@ if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
 }
 
 $division = VnvCommercialCatalog::divisionLanding($divisionKey);
-echo TemplateResponse::render(__DIR__ . '/vnv-service-division.twig', [
+echo TemplateResponse::render($divisionTemplate ?? __DIR__ . '/vnv-service-division.twig', [
     'division' => $division,
     'skip_base_inter_font' => true,
     'seo' => [

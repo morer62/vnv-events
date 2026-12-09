@@ -137,7 +137,7 @@ $divisionEditorial = [
         'title_before' => 'Planning & ',
         'title_accent' => 'coordination',
         'title_after' => '',
-        'subtitle' => 'A planner before the event, a coordinator on the day, and one shared plan.',
+        'subtitle' => 'From family celebrations to corporate events — a planner to build it, a coordinator to run it, and a full production team when your event needs more.',
         'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4094.webp',
         'hero_alt' => 'Guests in the reception hall at the Victoria Venezuela Foundation golf tournament',
         'pillars' => [
@@ -145,12 +145,15 @@ $divisionEditorial = [
             ['title' => 'One point of contact', 'description' => 'Your planner keeps vendors moving in the same direction.'],
             ['title' => 'Someone in charge on the day', 'description' => 'A dedicated coordinator runs the schedule on site.'],
         ],
-        'services_heading' => 'How much help do you need?',
+        'services_heading' => 'Celebrations and corporate events',
+        'services_description' => 'We built our name on weddings and family celebrations. Now we bring that same care to corporate events.',
         'services' => [
-            ['key' => 'planning-coordination', 'name' => 'Event Planning', 'description' => 'A planner who builds the budget, vendors and timeline with you.'],
-            ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'image' => 'assets/images/commercial-2027/day-of-coordination-miami.webp', 'alt' => 'An event coordinator checking the run sheet while the banquet team sets the tables', 'description' => 'A coordinator who runs your schedule on the event day.'],
-            ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4094.webp', 'alt' => 'Guests in the reception hall at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
+            ['key' => 'planning-coordination', 'name' => 'Wedding Planner', 'image' => 'assets/images/planner3.jpg', 'description' => 'Your wedding, planned from the first budget to the last dance.'],
+            ['key' => 'planning-coordination', 'name' => 'Celebration Planner', 'image' => 'assets/images/planner2.jpg', 'description' => 'Quinceañeras, bridal and baby showers, birthdays and family milestones.'],
+            ['key' => 'corporate-experiences', 'name' => 'Corporate Event Planner', 'image' => 'assets/images/corp2.jpg', 'description' => "Meetings, launches, galas and team events, planned to your company's standards."],
+            ['key' => 'planning-coordination', 'name' => 'Day-of Coordinator', 'url' => 'event-planners/#day-coordinator', 'image' => 'assets/images/commercial-2027/day-of-coordination-reception.webp', 'description' => "For any event that's already planned and needs someone in charge on the day."],
         ],
+        'related_descriptions' => ['visual-experiences' => 'Décor, florals, sets and branding.'],
         'proof' => [
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Registration team using event technology at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest registration'],
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4078.webp', 'alt' => 'Guests arriving at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest arrival'],

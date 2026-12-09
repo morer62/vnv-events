@@ -81,7 +81,7 @@ final class VnvCommercialCatalog
             $related[] = [
                 'name' => $other['landing']['name'],
                 'url' => $other['landing']['url'],
-                'description' => [
+                'description' => $editorial['related_descriptions'][$otherKey] ?? [
                     'gourmet-hospitality' => 'Food, bar and staff for your guests.',
                     'visual-experiences' => 'Décor, lighting and scenic design.',
                     'entertainment-media' => 'Music, sound, photo and video.',
