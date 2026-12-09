@@ -505,8 +505,6 @@
           <strong>{{ stats.active_tickets }}</strong>
           <span>Active tickets</span>
         </a>
-        <a class="vnv-stat" href="{{ path('panel/store/orders/home') }}"><strong>{{ stats.store_orders }}</strong><span>Store / To Go orders</span></a>
-        <a class="vnv-stat" href="{{ path('panel/store/subscriptions/home') }}"><strong>{{ stats.store_subscriptions }}</strong><span>Recurring orders</span></a>
         <a class="vnv-stat" href="{{ path('panel/rewards') }}"><strong>{{ rewards.available_points|number_format(2) }}</strong><span>Rewards · ${{ rewards.available_value|number_format(2) }} available{% if rewards.pending_points > 0 %} · {{ rewards.pending_points|number_format(2) }} pending{% endif %}</span></a>
       </div>
     </section>
@@ -572,8 +570,6 @@
           <i class="fa-solid fa-file-lines"></i>
           <h3>Orders</h3>
         </a>
-        <a class="vnv-nav-card" href="{{ path('panel/store/orders/home') }}"><i class="fa-solid fa-bag-shopping"></i><h3>Store / To Go Orders</h3></a>
-        <a class="vnv-nav-card" href="{{ path('panel/store/subscriptions/home') }}"><i class="fa-solid fa-rotate"></i><h3>Recurring Orders</h3></a>
 
         <a class="vnv-nav-card" href="{{ path('panel/tickets') }}">
           <i class="fa-solid fa-ticket"></i>

@@ -7,7 +7,6 @@ use App\Services\LoginService;
 use App\Services\OphyraGrowthHubClient;
 use App\Services\LoyaltyRewardsService;
 use App\Services\AutomationCenterService;
-use App\Services\GourmetExpressService;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
@@ -22,7 +21,6 @@ function level1HomeOrderSummary(int $ownerId): array
         'pending_orders' => 0,
         'upcoming_events' => 0,
         'pending_contracts' => 0,
-        'pending_delivery_orders' => 0,
     ];
 
     try {
@@ -49,10 +47,6 @@ function level1HomeOrderSummary(int $ownerId): array
         ");
         $db->bind(':owner', $ownerId);
         $summary['pending_contracts'] = (int)($db->fetchOne()->total ?? 0);
-
-        $db->query("SELECT COUNT(*) AS total FROM store_orders WHERE id_owner=:owner AND fulfillment_method='DELIVERY' AND payment_status='PAID' AND status NOT IN ('DELIVERED','COMPLETED','CANCELLED','CLOSED')");
-        $db->bind(':owner', $ownerId);
-        $summary['pending_delivery_orders'] = (int)($db->fetchOne()->total ?? 0);
     } catch (Throwable $e) {
         error_log('[Level1 Home] Summary failed: ' . $e->getMessage());
     }
@@ -262,7 +256,6 @@ $router->get(function () {
     }catch(Throwable $e){error_log('[Level1 Home] Agent approvals failed: '.$e->getMessage());}
 
     $frogIsReviewer=false;$frogReviewCount=0;$frogState=['state'=>'sad','greeting'=>''];try{$automation=new AutomationCenterService((int)$user->getOwner());$frogIsReviewer=$automation->isReviewer((int)$user->getId())||(int)$user->getLevel()===1;$frogReviewCount=count($automation->pendingReview(100));$frogState=$automation->mascotState($frogReviewCount);}catch(Throwable $e){}
-    $gourmetSettings=[];try{$gourmetSettings=(new GourmetExpressService())->settings((int)$user->getOwner(),'vnvevents');}catch(Throwable $e){error_log('[Level1 Home] Gourmet status failed: '.$e->getMessage());}
     $activeRequests = array_map('level1HomeRequestView', $requestRepo->latestForOwner((int)$user->getOwner(), 100, false));
     $archivedRequests = array_map('level1HomeRequestView', $requestRepo->latestForOwner((int)$user->getOwner(), 100, true));
     usort($activeRequests, static function (array $left, array $right): int {
@@ -291,7 +284,6 @@ $router->get(function () {
         'agentApprovals' => $agentApprovals,
         'agentApprovalsCount' => count($agentApprovals),
         'frogIsReviewer'=>$frogIsReviewer,'frogReviewCount'=>$frogReviewCount,'frogState'=>$frogState,
-        'gourmetSettings'=>$gourmetSettings,
     ]);
 });
 

@@ -143,6 +143,22 @@
 .vnv-offer__details p { margin-bottom: 0; line-height: 1.55; }
 .vnv-offer__related { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; padding-block: 1.6rem 3rem; }
 .vnv-offer__related a { color: #125e55; font-weight: 800; text-underline-offset: .25em; }
+.vnv-offer--corporate-boxed-meals .vnv-boxed-know { padding-block: 2rem .8rem; }
+.vnv-boxed-know__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.vnv-boxed-know__grid li { display: flex; align-items: flex-start; gap: .85rem; min-width: 0; padding: 1rem 1.1rem; border: 1px solid #dbe4df; border-top: 2px solid #d4ae64; border-radius: .85rem; background: #fff; box-shadow: 0 8px 22px rgba(21, 54, 49, .05); }
+.vnv-boxed-know__number { flex: none; color: #927044; font-size: .73rem; font-weight: 800; letter-spacing: .08em; line-height: 1.65; }
+.vnv-boxed-know__grid p { margin: 0; color: #253c38; font-size: .9rem; line-height: 1.5; }
+.vnv-offer--corporate-boxed-meals .vnv-boxed-related { gap: .55rem; padding-block: .7rem 1.5rem; }
+.vnv-offer--corporate-boxed-meals .vnv-boxed-related a { display: inline-flex; align-items: center; min-height: 44px; padding: .55rem .9rem; border: 1px solid #cbdcd6; border-radius: 100vmax; background: #f7faf8; color: #125e55; font-size: .86rem; font-weight: 700; text-decoration: none; }
+.vnv-offer--corporate-boxed-meals .vnv-boxed-related a:hover { border-color: #125e55; background: #ebf3ef; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq { padding-top: 1.5rem; }
+@media (max-width: 900px) { .vnv-boxed-know__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+    .vnv-offer--corporate-boxed-meals .vnv-boxed-know { padding-block: 1.2rem .5rem; }
+    .vnv-boxed-know__grid { grid-template-columns: 1fr; gap: .55rem; }
+    .vnv-boxed-know__grid li { padding: .8rem .9rem; }
+    .vnv-offer--corporate-boxed-meals .vnv-boxed-related { padding-block: .5rem 1rem; }
+}
 @media (max-width: 1050px) {
     .vnv-commercial-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

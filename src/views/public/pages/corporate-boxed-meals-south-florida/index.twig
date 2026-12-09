@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'corporate-boxed-meals-2'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'corporate-boxed-meals-3'}) }}">
 {% endblock %}
 
 {% block body %}
@@ -69,12 +69,16 @@
         </div>
     </section>
 
-    <section class="vnv-division-inner vnv-division-section" aria-labelledby="boxed-know-heading">
+    <section class="vnv-division-inner vnv-division-section vnv-boxed-know" aria-labelledby="boxed-know-heading">
         <h2 id="boxed-know-heading">Good to know before you order</h2>
-        <ul>{% for item in offer.good_to_know %}<li>{{ item }}</li>{% endfor %}</ul>
+        <ol class="vnv-boxed-know__grid">
+            {% for item in offer.good_to_know %}
+                <li><span class="vnv-boxed-know__number" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span><p>{{ item }}</p></li>
+            {% endfor %}
+        </ol>
     </section>
 
-    <nav class="vnv-division-inner vnv-offer__related" aria-label="Related event services">
+    <nav class="vnv-division-inner vnv-offer__related vnv-boxed-related" aria-label="Related event services">
         {% for item in offer.related %}<a href="{{ path(item[1]) }}">{{ item[0] }} ↗</a>{% endfor %}
     </nav>
     <section class="vnv-division-inner vnv-division-section vnv-offer__faq" aria-labelledby="boxed-faq-heading">

@@ -163,20 +163,6 @@ $router->get(function () {
     }
 
     $musicSessions = array_slice($sessionsRepo->getPublicSessionsByPlatform(null, null, null), 0, 3);
-    $storeOrderCount = 0;
-    $storeSubscriptionCount = 0;
-    try {
-        $db = new Connection();
-        $db->query("SELECT COUNT(*) AS total FROM store_orders WHERE id_owner=:owner AND id_user=:user");
-        $db->bind(':owner', (int)$user->getOwner(), \PDO::PARAM_INT);
-        $db->bind(':user', (int)$user->getId(), \PDO::PARAM_INT);
-        $storeOrderCount = (int)($db->fetchOne()->total ?? 0);
-        $db->query("SELECT COUNT(*) AS total FROM store_subscriptions WHERE id_owner=:owner AND id_user=:user AND archive=0");
-        $db->bind(':owner', (int)$user->getOwner(), \PDO::PARAM_INT);
-        $db->bind(':user', (int)$user->getId(), \PDO::PARAM_INT);
-        $storeSubscriptionCount = (int)($db->fetchOne()->total ?? 0);
-    } catch (Throwable $e) { error_log('[Level5 home] Store summary failed: ' . $e->getMessage()); }
-
     $rewards = ['available_points'=>0,'pending_points'=>0,'available_value'=>0,'pending_value'=>0];
     try { $rewards=(new LoyaltyRewardsService())->balance((int)$user->getOwner(),(int)$user->getId()); }
     catch (Throwable $e) { error_log('[Level5 home] Rewards summary failed: '.$e->getMessage()); }
@@ -197,8 +183,6 @@ $router->get(function () {
             'tickets' => $ticketCount,
             'active_tickets' => $activeTicketCount,
             'balance_due' => round($totalBalanceDue, 2),
-            'store_orders' => $storeOrderCount,
-            'store_subscriptions' => $storeSubscriptionCount,
         ],
         'canSwitchToTeam' => (bool)$activeTeamContract,
         'rewards' => $rewards,
