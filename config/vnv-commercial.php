@@ -138,8 +138,8 @@ $divisionEditorial = [
         'title_accent' => 'coordination',
         'title_after' => '',
         'subtitle' => 'A planner before the event, a coordinator on the day, and one shared plan.',
-        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp',
-        'hero_alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament',
+        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4094.webp',
+        'hero_alt' => 'Guests in the reception hall at the Victoria Venezuela Foundation golf tournament',
         'pillars' => [
             ['title' => 'One plan, one timeline', 'description' => 'Budget, vendors and schedule in one place.'],
             ['title' => 'One point of contact', 'description' => 'Your planner keeps vendors moving in the same direction.'],
@@ -149,7 +149,7 @@ $divisionEditorial = [
         'services' => [
             ['key' => 'planning-coordination', 'name' => 'Event Planning', 'description' => 'A planner who builds the budget, vendors and timeline with you.'],
             ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'description' => 'A coordinator who runs your schedule on the event day.'],
-            ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
+            ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4094.webp', 'alt' => 'Guests in the reception hall at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
             ['key' => 'logistics-infrastructure', 'description' => 'Tents, rentals and setup logistics for your venue.'],
         ],
         'proof' => [
