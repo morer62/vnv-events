@@ -109,8 +109,8 @@ $divisionEditorial = [
         'title_accent' => 'media',
         'title_after' => '',
         'subtitle' => 'Music that sets the energy, and photo and video that keep the night.',
-        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp',
-        'hero_alt' => 'Speaker using a microphone at the Victoria Venezuela Foundation golf tournament',
+        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4049.webp',
+        'hero_alt' => 'VNV Events DJ mixing music at the Victoria Venezuela Foundation golf tournament',
         'pillars' => [
             ['title' => 'DJs who read the room', 'description' => 'The music follows your crowd, not a fixed playlist.'],
             ['title' => 'Sound set up for your space', 'description' => 'Audio planned for your venue, speeches and show.'],
