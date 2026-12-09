@@ -1,0 +1,121 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v: 'service-divisions-3'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+{% set occasions = [
+    {name: 'Weddings', image: 'event-podcast-weddings.webp', description: 'Guest stories: friends and family sit down for 2–3 minutes with questions you choose. You get an edited episode.'},
+    {name: 'Networking', image: 'event-podcast-networking.webp', description: 'Interview speakers, sponsors and guests on site. Leave with content for weeks.'},
+    {name: 'Corporate events', image: 'event-podcast-corporate.webp', description: 'Panels, leadership talks and launches, recorded or streamed live.'},
+] %}
+
+<main class="vnv-division-page">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for(hero_image) }}" alt="Portable camera and microphone setup for recording" width="1440" height="720" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path('services/entertainment-media/') }}">Entertainment &amp; Media <span aria-hidden="true">↗</span></a>
+            <p class="vnv-division-eyebrow">On-location podcast production</p>
+            <h1>Podcast &amp; <em>Live Streaming</em></h1>
+            <p class="vnv-division-hero__subtitle">We bring the podcast set to your event. Cameras, mics, lights and a technician — your guests just sit down and talk.</p>
+            <div class="vnv-division-actions">
+                <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request data-vnv-request-service="live-streaming">Check availability</button>
+                <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210?text={{ 'Hi VNV Events, I am interested in Podcast & Live Streaming at my event.'|url_encode }}" target="_blank" rel="noopener">WhatsApp</a>
+            </div>
+            <small>Concept image</small>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-events">
+        <h2 id="podcast-events">Made for your event</h2>
+        <div class="vnv-division-grid">
+            {% for event in occasions %}
+                <article class="vnv-division-card">
+                    <img src="{{ asset_for('assets/images/commercial-2027/' ~ event.image) }}" alt="" width="640" height="430" loading="lazy" decoding="async">
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body">
+                        <h3>{{ event.name }}</h3>
+                        <span>{{ event.description }}</span>
+                        <small>Concept image</small>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-packages">
+        <h2 id="podcast-packages">Choose your package</h2>
+        <p>2-hour minimum. Setup and breakdown included.</p>
+        <div class="vnv-division-grid">
+            {% for package in packages %}
+                <a class="vnv-division-card" href="{{ path('product/' ~ package.slug) }}" aria-labelledby="podcast-package-{{ loop.index }}">
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body">
+                        <h3 id="podcast-package-{{ loop.index }}">{{ package.name }}</h3>
+                        <span><strong>${{ package.price|number_format(0) }} for 2 hours</strong>{% if package.popular|default(false) %} · Most popular{% endif %}</span>
+                        <span>{{ package.details }}</span>
+                        <span>Extra hour ${{ package.extra_hour|number_format(0) }}</span>
+                        <span class="vnv-division-card__arrow" aria-hidden="true">↗</span>
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-add-ons">
+        <h2 id="podcast-add-ons">Add-ons</h2>
+        <ul class="ps-3 mb-0">
+            <li>Edited episode (Essential): $300</li>
+            <li>Extra short clip: $50 each</li>
+            <li>Live streaming (Essential or Signature): +$150 per hour</li>
+        </ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-before-booking">
+        <h2 id="podcast-before-booking">Good to know before you book</h2>
+        <ul class="ps-3 mb-0">
+            <li>We arrive 1 hour before to set up. The space must be ready by then.</li>
+            <li>We need a quiet corner, close to a power outlet.</li>
+            <li>Live streaming needs a wired internet connection at the venue.</li>
+            <li>Delivery across Broward, Miami-Dade and Palm Beach is included.</li>
+        </ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-studio">
+        <h2 id="podcast-studio">Our studio and shows</h2>
+        <div class="vnv-division-grid vnv-division-grid--visual align-items-center">
+            <div>
+                <p>VNV Studio in Sunrise is where we record our own shows and projects with partners. It's not for rent.</p>
+                <p>Have a show idea? If it fits both our goals, let's talk about collaborating.</p>
+                <div class="vnv-division-actions">
+                    <a class="vnv-division-button vnv-division-button--gold" href="{{ path('podcasts') }}">Listen to our shows</a>
+                    <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request>Pitch a collaboration</button>
+                </div>
+            </div>
+            <img class="img-fluid rounded-3" src="{{ asset_for('assets/images/podcasts/ground-floor-episode-2.webp') }}" alt="Official The Ground Floor podcast episode with Tomeka James" width="1280" height="720" loading="lazy" decoding="async">
+        </div>
+    </section>
+
+    <section id="faq" class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-faq">
+        <h2 id="podcast-faq">Frequently asked questions</h2>
+        {% for faq in faqs %}
+            <details class="planning-question border-top py-3" name="podcast-faq">
+                <summary class="fw-bold">{{ faq[0] }}</summary>
+                <p class="mt-2 mb-0">{{ faq[1] }}</p>
+            </details>
+        {% endfor %}
+    </section>
+
+    <div class="vnv-division-inner vnv-division-section">
+        <a class="vnv-division-button vnv-division-button--gold" href="{{ path('product-category/live-streaming/') }}">Full catalog <span aria-hidden="true">↗</span></a>
+    </div>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

@@ -141,7 +141,7 @@ $divisionEditorial = [
             [
                 'key' => 'live-streaming',
                 'name' => 'Podcast & Live Streaming',
-                'url' => 'podcasts',
+                'url' => 'podcast-live-streaming-south-florida/',
                 'image' => 'assets/images/commercial-2027/podcast-recording.webp',
                 'alt' => 'A camera and microphones set up for a recording',
                 'description' => 'We bring a podcast set to your event and record or stream it live.',
@@ -343,7 +343,7 @@ $subdivisions = [
             'name' => 'Live Streaming',
             'url' => 'product-category/live-streaming/',
             'card' => ['production4.jpg', 'A live presentation on stage in a conference room', 'Stream conferences, panels and live programming to remote attendees.', 'View streaming services', 'streaming-services'],
-            'products' => ['streaming-services'],
+            'products' => ['streaming-services', 'event-podcast-essential', 'event-podcast-signature', 'event-podcast-premium'],
             'request' => [['live-streaming', 'Live Streaming']],
         ],
         'content-production' => [
