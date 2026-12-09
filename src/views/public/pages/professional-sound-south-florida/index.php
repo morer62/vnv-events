@@ -54,7 +54,7 @@ foreach ($levels as $slug => $level) {
         foreach ($variations->getActiveByProduct((int) $product->id) as $variation) {
             $levels[$slug]['prices'][] = [
                 'label' => $variation->name,
-                'amount' => $variations->getEffectivePrice($variation),
+                'price' => VnvCommercialCatalog::money($variations->getEffectivePrice($variation)),
             ];
         }
     }

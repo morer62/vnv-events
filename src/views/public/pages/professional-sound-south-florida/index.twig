@@ -63,7 +63,7 @@
                         </ul>
                         <span class="lh-sm pe-4">
                             {% for price in level.prices %}
-                                {{ loop.first ? price.label : price.label|replace({' guests': ''}) }} <strong>${{ price.amount|number_format(0) }}</strong>{% if not loop.last %} · {% endif %}
+                                {{ loop.first ? price.label : price.label|replace({' guests': ''}) }} <strong>{{ price.price }}</strong>{% if not loop.last %} · {% endif %}
                             {% else %}
                                 Check availability
                             {% endfor %}
