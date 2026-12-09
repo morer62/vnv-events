@@ -319,7 +319,10 @@ try {
     assert.match(adminHome,/SMTP Providers/);
     assert.match(adminHome,/Welcome QA First Operator/);
     assert.match(await (await adminGet('view=operations&section=smtp-settings')).text(),/Transactional email/);
-    assert.match(await (await adminGet('view=operations&section=payment-settings')).text(),/Stripe Sandbox/);
+    const paymentPage = await (await adminGet('view=operations&section=payment-settings')).text();
+    assert.match(paymentPage,/Stripe Sandbox/);
+    assert.match(paymentPage,/Level 1 \/ Administrator/);
+    assert.match(paymentPage,/Technical setup status/);
     const memberDirectory = await (await adminGet('view=operations&section=users&tab=members&q=QA%20Member')).text();
     assert.match(memberDirectory,/test-local@example.test/);
     assert.match(memberDirectory,/Club capacity by county/);

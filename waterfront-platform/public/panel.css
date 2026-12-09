@@ -120,3 +120,22 @@
   .wf-user-table td[colspan]{display:block}.wf-user-table td[colspan]:before{display:none}
   .wf-user-table td form{flex-wrap:wrap}.wf-user-table td select{min-width:0;max-width:100%}
 }
+
+/* Waterfront's cream, sage and gold palette on the VNV navigation shell. */
+.wf-panel .sidebar{background:#f7f4ec;color:#142f3a;border-right:1px solid #d8dcd1;scrollbar-color:#b4c8bd transparent;box-shadow:inset -1px 0 #d8dcd1,12px 0 34px #142f3a0c}
+.wf-panel .sidebar-content:before{background:none}
+.wf-panel .sidebar-brand{color:#142f3a!important;border-color:#d8dcd1;background:linear-gradient(135deg,#fffdf8,#eef3ea);box-shadow:0 10px 28px #142f3a0d}
+.wf-panel .sidebar-brand small{color:#346d66}
+.wf-panel .wf-nav-heading{color:#142f3a}
+.wf-panel .wf-nav-heading svg,.wf-panel .wf-nav-group .sidebar-link svg{color:#346d66;filter:none}
+.wf-panel .wf-nav-group .sidebar-link,.wf-panel .wf-nav-panel .sidebar-link{color:#31514c}
+.wf-panel .wf-nav-heading:hover,.wf-panel .wf-nav-group.is-open>.wf-nav-heading{color:#142f3a;background:#e6eee7;border-color:#c7d8cd;box-shadow:none}
+.wf-panel .wf-nav-panel ul{border-left-color:#c7d8cd}
+.wf-panel .wf-nav-panel .sidebar-link:hover,.wf-panel .wf-nav-panel .sidebar-item.active>.sidebar-link{color:#142f3a;background:#fffdf8;border-color:#c7d8cd;box-shadow:0 4px 14px #142f3a0b}
+.wf-panel .wf-nav-panel .sidebar-item.active>.sidebar-link{box-shadow:inset 3px 0 #b4995d,0 4px 14px #142f3a0b}
+.wf-sidebar-close{color:#142f3a}
+.wf-panel .wf-topbar{background:#fffdf8;border-bottom-color:#d8dcd1;box-shadow:0 3px 12px #142f3a08}
+.wf-panel .wf-account summary:hover{background:#e6eee7}
+.wf-payment-notice{padding:.75rem 1rem;border-left:3px solid #b4995d;background:#f7f4ec;color:#27443d}
+.wf-panel #content details.wf-payment-diagnostics{margin:1rem 0;border-color:#d8dcd1;background:#fffdf8}
+.wf-payment-diagnostics summary{color:#31514c}.wf-payment-diagnostics p{margin-bottom:0}

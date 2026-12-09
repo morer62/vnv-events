@@ -62,7 +62,7 @@ function panelNavigation(array $u, array $home): array
 function openPanel(array $u, array $home, string $view, string $section): void
 {
     $key = $view === 'operations' ? $section : ($view === 'delete' ? 'profile' : $view);
-    $role = match ($u['role']) { 'admin'=>'Administration', 'staff'=>'Event Staff', default=>'Member Area' };
+    $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff', default=>'Member Area' };
     $groups = panelNavigation($u, $home);
     $label = $role;
     foreach ($groups as $links) foreach ($links as [$title, , , $linkKey]) if ($key === $linkKey) $label = $title;
