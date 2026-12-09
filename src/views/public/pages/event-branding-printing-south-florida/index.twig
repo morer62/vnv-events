@@ -66,16 +66,60 @@
         </div>
     </section>
 
+    {% set print_groups = [
+        {id: 'branding-print-event', title: 'For your event', items: [
+            {title: 'Fabric backdrops', description: 'Dye-sublimated fabric. Rich color, no glare in photos.'},
+            {title: 'Floor graphics', description: 'Printed vinyl for photo spots, entrances and stages.'},
+            {title: 'Fabric drapes and flags', description: 'Printed fabric that hangs, wraps or flows.'},
+            {title: 'Welcome boards and seating charts', description: 'Foam board or acrylic, up to 9 feet tall.'},
+            {title: 'Acrylic signs', description: 'Clear, frosted or mirrored. Bar menus, table numbers, directions.'},
+            {title: 'Laser-cut details', description: 'Names, monograms and toppers cut to shape.'},
+            {title: 'Freestanding letters', description: 'Big PVC letters for your name, initials or brand.'},
+            {title: 'Dance floor wraps', description: 'Your monogram or logo on the floor.'},
+            {title: 'Neon signs', description: 'Handmade, your name or logo in light.'}
+        ]},
+        {id: 'branding-print-brand', title: 'For your brand', items: [
+            {title: 'Step and repeat banners', description: 'The logo wall for red carpets and press photos.'},
+            {title: 'Pop-up fabric displays', description: 'Booth backdrops that set up in minutes.'},
+            {title: 'Roll-up banners', description: 'Portable signs for entrances, stages and lobbies.'},
+            {title: 'Branded table covers', description: 'Your logo on every table and booth.'},
+            {title: 'Feather flags', description: 'Outdoor visibility for activations and openings.'},
+            {title: 'Branded apparel', description: 'Staff and team shirts printed for the event.'},
+            {title: 'Menus, flyers and stickers', description: 'The small pieces guests take home.'}
+        ]}
+    ] %}
+
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-print-heading">
         <h2 id="branding-print-heading">What we can print</h2>
-        <ul>
-            <li>Fabric backdrops — Dye-sublimated fabric. Rich color, no glare in photos.</li>
-            <li>Floor graphics — Printed vinyl for photo spots, entrances and stages.</li>
-            <li>Fabric drapes and flags — Printed fabric that hangs, wraps or flows.</li>
-            <li>Welcome boards and seating charts — Up to 9 feet tall.</li>
-            <li>Dance floor wraps — Your monogram or logo on the floor.</li>
-            <li>Neon signs — Handmade, your name or logo in light.</li>
-        </ul>
+        {% for group in print_groups %}
+            <div{% if not loop.first %} class="mt-4"{% endif %}>
+                <h3 class="fs-4 fw-semibold mb-0" id="{{ group.id }}">{{ group.title }}</h3>
+                <div class="vnv-division-pillars gap-3" role="group" aria-labelledby="{{ group.id }}">
+                    {% for item in group.items %}
+                        <div class="vnv-division-pillar d-block py-3">
+                            <h3 class="fw-medium mb-2" aria-level="4">{{ item.title }}</h3>
+                            <p>{{ item.description }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+    </section>
+
+    <section class="vnv-division-cta" aria-labelledby="branding-partner-heading">
+        <div class="vnv-division-inner d-block">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-6">
+                    <h2 id="branding-partner-heading">Printed in Sunrise with Signs Almonte</h2>
+                    <p class="mt-3">Everything we print is produced by our partner Signs Almonte, a full sign and print shop in Sunrise, FL. Large-format printing, acrylic, laser cutting and fabrication under one roof.</p>
+                    <p class="mt-3">Need signs for your business beyond the event — window wraps, vehicle graphics or storefront signs? They do that too.</p>
+                    <a class="vnv-division-button vnv-division-button--outline mt-4" href="https://signsalmonte.com/" target="_blank" rel="noopener">Visit Signs Almonte ↗</a>
+                </div>
+                <div class="col-lg-6">
+                    <img class="img-fluid rounded-4 w-100" src="{{ asset_for('assets/images/commercial-2027/signs-almonte-monogram-floor-graphic.webp') }}" alt="A printed monogram on a wedding aisle lined with red roses" width="1284" height="828" loading="lazy" decoding="async">
+                </div>
+            </div>
+        </div>
     </section>
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-process-heading">
@@ -89,13 +133,28 @@
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-know-heading">
         <h2 id="branding-know-heading">Good to know before you order</h2>
-        <ul>
-            <li>Printed pieces take about 5 business days after you approve the proof. Rush available on request.</li>
-            <li>Custom neon signs are handmade. Order at least 3 weeks ahead.</li>
-            <li>Send your logo as a PDF, SVG or AI file. PNG works if it's large and high resolution.</li>
-            <li>Check names and spelling before you approve. We print the proof as is.</li>
-            <li>Need a full set built around the print? See <a href="{{ path('set-space-design-south-florida/') }}">Set &amp; Space Design ↗</a></li>
-        </ul>
+        <div class="vnv-division-pillars gap-3">
+            <div class="vnv-division-pillar d-block py-3">
+                <h3 class="fw-medium mb-2">Print turnaround</h3>
+                <p class="fs-6">Printed pieces take about 5 business days after you approve the proof. Rush available on request.</p>
+            </div>
+            <div class="vnv-division-pillar d-block py-3">
+                <h3 class="fw-medium mb-2">Custom neon signs</h3>
+                <p class="fs-6">Custom neon signs are handmade. Order at least 3 weeks ahead.</p>
+            </div>
+            <div class="vnv-division-pillar d-block py-3">
+                <h3 class="fw-medium mb-2">Logo files</h3>
+                <p class="fs-6">Send your logo as a PDF, SVG or AI file. PNG works if it's large and high resolution.</p>
+            </div>
+            <div class="vnv-division-pillar d-block py-3">
+                <h3 class="fw-medium mb-2">Proof approval</h3>
+                <p class="fs-6">Check names and spelling before you approve. We print the proof as is.</p>
+            </div>
+            <div class="vnv-division-pillar d-block py-3">
+                <h3 class="fw-medium mb-2">Set &amp; Space Design</h3>
+                <p class="fs-6">Need a full set built around the print? See <a href="{{ path('set-space-design-south-florida/') }}">Set &amp; Space Design ↗</a></p>
+            </div>
+        </div>
     </section>
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-catalog-heading">

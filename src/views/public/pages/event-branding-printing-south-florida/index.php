@@ -68,6 +68,7 @@ $faq = [
     ['question' => 'How far ahead should I order?', 'answer' => '3 weeks for neon, 7 days for printed boards and charts.'],
     ['question' => 'Is the dance floor wrap safe to dance on?', 'answer' => "Yes. It's a non-slip floor vinyl, removed after the event."],
     ['question' => 'Do you deliver and install?', 'answer' => 'Delivery and installation are available; we confirm scope and any fee in your quote.'],
+    ['question' => 'Who prints your pieces?', 'answer' => 'Our partner Signs Almonte in Sunrise, FL. We design and install; they produce.'],
 ];
 
 echo TemplateResponse::render(__DIR__ . '/index.twig', [
