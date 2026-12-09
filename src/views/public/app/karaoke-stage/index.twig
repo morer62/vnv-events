@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Karaoke | VNV Events</title>
+  <link rel="stylesheet" href="{{ asset_for('assets/css/karaoke-stage.css') }}">
+  <script defer src="{{ asset_for('assets/js/karaoke-stage.js') }}"></script>
+</head>
+<body class="karaoke-stage">
+  <main id="karaoke-stage" data-endpoint="{{ screenUrl }}" data-csrf="{{ csrf }}">
+    <section id="stage-announcement" aria-label="Karaoke announcement">
+      <div><p class="stage-eyebrow">VNV EVENTS</p><h1>Karaoke</h1><p id="stage-message"></p></div>
+      <img id="stage-qr" alt="Scan this QR code for karaoke" hidden>
+    </section>
+    <div id="stage-player" hidden>
+      <p id="stage-song" aria-live="polite"></p>
+      <div id="stage-video"></div>
+    </div>
+    <div class="stage-status">
+      <button id="stage-enable" type="button">Enable playback</button>
+      <p id="stage-notice" role="status"></p>
+    </div>
+  </main>
+</body>
+</html>

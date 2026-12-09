@@ -2,6 +2,7 @@
 
 use App\Repositories\OrdersRepository;
 use App\Services\EventExecutionService;
+use App\Services\KaraokeStageService;
 use App\Services\LoginService;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
@@ -37,52 +38,52 @@ $resolveSpace = static function () use ($service, $user, $orderId) {
 $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $csrf) {
     $space = $resolveSpace();
     if ($space && !$service->canOpen($space, $user)) $space = null;
+    $modules = $space ? $service->modules($space) : [];
+    $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $modules);
+    $administrator = (int)$user->getLevel() === 1;
+    $karaokeControl = $administrator && $module === 'karaoke';
 
     if (($_GET['format'] ?? '') === 'state') {
         header('Content-Type: application/json; charset=utf-8');
         if (!$space) http_response_code(404);
-        echo json_encode($space
-            ? ['success'=>true,'version'=>$service->stateVersion((int)$space->id)]
-            : ['success'=>false]);
+        $state = ['success'=>false];
+        if ($space) {
+            $state = [
+                'success'=>true,
+                'version'=>$karaokeControl ? $service->karaokeVersion((int)$space->id) : $service->stateVersion((int)$space->id),
+                'latestDjRequest'=>$administrator ? $service->latestDjRequest((int)$space->id) : null,
+            ];
+        }
+        echo json_encode($state);
         exit;
     }
 
-    $modules = $space ? $service->modules($space) : [];
-    $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $modules);
     if ($space) $service->join($space, $user);
     $data = $space ? $service->dashboard($space) : [];
-    $payment = $space && in_array($module, ['tips','dj-requests'], true)
-        ? $service->paymentOptions($space, $user)
-        : ['provider'=>null, 'methods'=>[]];
     $eventUrl = $space
         ? LocationUtils::pathFor($base.($orderId ? '?order_id='.$orderId : '?code='.rawurlencode((string)$space->access_code)))
         : LocationUtils::pathFor($base);
     $joinUrl = $space ? LocationUtils::pathFor('join-event?code='.rawurlencode((string)$space->access_code)) : null;
     $joinQr = $space && !$module ? (new QRCode())->render($joinUrl) : null;
-    $tipQrs = [];
-    if ($module === 'tips') {
-        foreach ($data['team_members'] as $member) {
-            if ((int)$member->id_user === (int)$user->getId() || (int)$user->getLevel() === 1) {
-                $tipQrs[(int)$member->id_user] = (new QRCode())->render($joinUrl.'&recipient='.(int)$member->id_user);
-            }
-        }
-    }
+    $stage = $karaokeControl ? (new KaraokeStageService())->ensure((int)$space->id) : null;
+    $version = $space
+        ? ($karaokeControl ? $service->karaokeVersion((int)$space->id) : $service->stateVersion((int)$space->id))
+        : null;
 
     return TemplateResponse::render(__DIR__.'/index.twig', [
         'space'=>$space, 'eventUrl'=>$eventUrl, 'activeModule'=>$module, 'eventCsrf'=>$csrf,
         'karaoke'=>$data['karaoke']??[], 'songRequests'=>$data['song_requests']??[], 'photoFolders'=>$data['photo_folders']??[],
-        'members'=>$data['members']??[], 'teamMembers'=>$data['team_members']??[], 'eventTipTotal'=>$data['tip_total']??0,
-        'tipsByRecipient'=>$data['tips_by_recipient']??[], 'commentsByRequest'=>$data['comments_by_request']??[],
+        'members'=>$data['members']??[], 'commentsByRequest'=>$data['comments_by_request']??[],
         'currentUserId'=>(int)$user->getId(), 'userLevel'=>(int)$user->getLevel(),
         'isClientOwner'=>$space && (int)$space->id_client === (int)$user->getId(),
         'isMusicManager'=>$space && $service->isMusicManager((int)$space->id,$user),
-        'tipProvider'=>$payment['provider'], 'tipPaymentMethods'=>$payment['methods'],
-        'stateVersion'=>$space ? $service->stateVersion((int)$space->id) : null,
+        'stateVersion'=>$version, 'stage'=>$stage,
+        'stageUrl'=>$stage ? LocationUtils::pathFor('karaoke-stage?screen='.$stage->stage_token) : null,
+        'latestDjRequest'=>$space && $administrator ? $service->latestDjRequest((int)$space->id) : null,
         'isInteractive'=>$space && ($service->isInteractionOpen($space) || (int)$user->getLevel() === 1),
         'photoLimit'=>$space ? (int)($space->max_guest_photos??6) : 6,
         'myPhotoCount'=>count(array_filter($data['photos']??[],fn($photo)=>(int)$photo->id_user===(int)$user->getId())),
-        'modules'=>$modules, 'joinUrl'=>$joinUrl, 'joinQr'=>$joinQr, 'tipQrs'=>$tipQrs,
-        'selectedTipRecipient'=>max(0,(int)($_GET['recipient']??0)),
+        'modules'=>$modules, 'joinUrl'=>$joinUrl, 'joinQr'=>$joinQr,
         'message'=>MessageUtil::getMessage(),
     ]);
 });
@@ -118,15 +119,20 @@ $router->post(function () use ($service, $resolveSpace, $user, $orderId, $base, 
         $photoId = (int)($_POST['photo_id'] ?? 0);
         $clientOwner = (int)$space->id_client === (int)$user->getId();
         if (!in_array($action, ['join','set_member_role'], true)) $service->assertInteractionAllowed($space, $user);
+        if (in_array($action, ['karaoke_announcement','karaoke_control'], true) && ((int)$user->getLevel() !== 1 || $module !== 'karaoke')) {
+            throw new RuntimeException('Open the karaoke control panel as an administrator.');
+        }
+        unset($_POST['tip_amount']);
         match ($action) {
             'join' => null,
             'add_music' => $service->addMusic($spaceId,$user,$_POST),
+            'edit_own_karaoke' => $service->editOwnKaraoke($spaceId,$requestId,$user,$_POST),
             'delete_music' => $service->deleteMusic($spaceId,$requestId,$user),
             'update_music' => $service->updateMusic($spaceId,$requestId,$user,$_POST),
             'add_request_comment' => $service->addRequestComment($spaceId,$requestId,$user,$_POST),
             'set_member_role' => $service->setMemberRole($spaceId,(int)($_POST['member_id']??0),(string)($_POST['role']??''),$user),
-            'pay_tip' => $service->payTip($spaceId,$requestId,(int)($_POST['saved_payment_method_id']??0),$user),
-            'pay_team_tip' => $service->payTeamTip($spaceId,(int)($_POST['recipient_user_id']??0),(float)($_POST['amount']??0),(int)($_POST['saved_payment_method_id']??0),(string)($_POST['note']??''),$user),
+            'karaoke_announcement' => (new KaraokeStageService())->saveAnnouncement($spaceId,(string)($_POST['announcement']??''),(string)($_POST['qr_url']??'')),
+            'karaoke_control' => (new KaraokeStageService())->control($spaceId,$requestId,(string)($_POST['stage_command']??''),(string)($_POST['youtube_url']??'')),
             'add_photo' => $service->addPhoto($spaceId,$user,$_FILES['photo']??[],(string)($_POST['caption']??'')),
             'delete_photo' => $service->deletePhoto($spaceId,$photoId,$user,$clientOwner),
             'delete_all_photos' => $service->deleteAllPhotos($spaceId,$user,$clientOwner),

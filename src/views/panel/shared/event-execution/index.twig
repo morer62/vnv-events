@@ -10,6 +10,11 @@
 .ee-qr{width:min(260px,100%);background:#fff;border-radius:18px;padding:12px}.ee-thread{margin-top:10px;padding:10px;border-left:3px solid #45e3cf;background:#fff}.ee-tip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ee-team-card{border:1px solid #dce8e7;border-radius:16px;padding:16px}.ee-payment-note{padding:10px;border-radius:12px;background:#fff5cc;color:#5d4a00;font-weight:700}
 </style>
 <style>
+.ee-stage-heading{align-items:center;justify-content:space-between;margin-bottom:12px}.ee-stage-heading h1{margin:0}
+.ee-queue-table{width:100%;min-width:760px;border-collapse:collapse}.ee-queue-table th,.ee-queue-table td{padding:12px;text-align:left;border-bottom:1px solid #dfe7e7}.ee-queue-table th{font-weight:650}
+.ee-table-wrap{overflow:auto}.ee-queue-table .is-now-playing{background:#e8faf4}.ee-queue-table .ee-actions{margin:0;flex-wrap:nowrap}
+.ee-portal .ee-btn:disabled{opacity:.45;cursor:not-allowed}.ee-sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
+.ee-karaoke-queue{margin-top:16px}.ee-dj-notice{display:flex;align-items:center;flex-wrap:wrap;gap:12px;background:#eee7ff;color:#28204e;padding:12px 16px;border-radius:10px;margin-bottom:14px}.ee-dj-notice[hidden]{display:none}
 .ee-portal .ee-btn, .ee-portal a.ee-btn:visited, .ee-portal a.ee-btn:hover, .ee-portal a.ee-btn:focus-visible{color:#fff!important;background:#075a51;text-decoration:none}
 .ee-portal button.ee-danger{background:#932419}
 .ee-portal .ee-btn:focus-visible,.ee-module:focus-visible{outline:3px solid #41928a;outline-offset:3px}
@@ -24,6 +29,7 @@
 {% if not space %}
   <section class="ee-hero"><h1>Event Guest Portal</h1><p>Enter the private event code.</p><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="join"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5,6}" minlength="5" maxlength="6" required style="padding:12px;border-radius:10px;border:0"><button class="ee-btn">Enter event</button></form></section>
 {% else %}
+  {% if userLevel == 1 and activeModule != 'dj-requests' and 'REQUESTS' in modules %}<aside id="ee-dj-notice" class="ee-dj-notice" hidden aria-live="polite"><strong>New DJ song request</strong><a href="{{ eventUrl }}&amp;module=dj-requests" class="ee-btn">Open DJ Requests</a></aside>{% endif %}
   <div id="ee-live-update" class="ee-live" hidden><strong>New karaoke or song-request activity is available.</strong><button type="button" class="ee-btn" id="ee-apply-update">Show updates</button></div>
   {% if activeModule %}<div class="ee-module-back"><a class="ee-btn" href="{{ eventUrl }}">&#8592; All event tools</a></div>{% endif %}
   {% if not activeModule %}<section class="ee-hero">
@@ -41,7 +47,7 @@
     {% set cards = [
       ['KARAOKE', 'karaoke', 'Karaoke', 'Pick a song and join the queue.'],
       ['REQUESTS', 'dj-requests', 'DJ Requests', 'Send a song or dedication to the DJ.'],
-      ['TIPS', 'tips', 'Tips', 'Thank your DJ or another team member.'],
+      ['TIPS', 'tips', 'Tips', 'Coming soon'],
       ['PHOTOS', 'photos', 'Photos', 'Take a photo or add one from your phone.']
     ] %}
     {% for card in cards %}{% if card[0] in modules %}
@@ -49,24 +55,33 @@
     {% endif %}{% endfor %}
   </nav>{% endif %}
   {% if not guestView and not activeModule %}<p><a class="ee-btn" href="eplannerhub://join-event/{{ space.access_code }}">Open this event in the VNV app</a></p>{% endif %}
-    {% if activeModule == 'karaoke' %}<section class="ee-card" id="karaoke"><h1>Karaoke queue</h1>
+    {% if activeModule == 'karaoke' and stage %}
+      {% include 'panel/shared/event-execution/karaoke-control.twig' %}
+    {% elseif activeModule == 'karaoke' %}<section class="ee-card" id="karaoke"><h1>Karaoke queue</h1>
       {% if isInteractive %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_music"><input type="hidden" name="request_type" value="KARAOKE"><label for="karaoke-name">Your name</label><input id="karaoke-name" name="participant_name" maxlength="120" autocomplete="name" {{ guestView ? 'required' : '' }}><label for="karaoke-song">Song</label><input id="karaoke-song" name="song_title" required maxlength="180"><label>Artist (optional)</label><input name="artist_name" maxlength="180"><label>YouTube link (optional)</label><input name="youtube_url" type="url"><button class="ee-btn">Join karaoke</button></form><hr>{% endif %}
       <div class="ee-list">{% for item in karaoke %}<article class="ee-row"><strong>#{{ loop.index }} · {{ item.participant_name }}</strong><br>{{ item.song_title }}{% if item.artist_name %} · {{ item.artist_name }}{% endif %}{% if item.youtube_url %}<br><a href="{{ item.youtube_url }}" target="_blank" rel="noopener">Open YouTube</a>{% endif %}<div class="ee-muted">{{ item.status|replace({'_':' '})|title }}</div>{% if item.staff_reply %}<div class="ee-thread"><strong>Team:</strong> {{ item.staff_reply }}</div>{% endif %}{% for comment in commentsByRequest[item.id]|default([]) %}<div class="ee-thread"><strong>{{ comment.author_name|trim|default('Participant') }}:</strong> {{ comment.message }}{% if comment.youtube_url %} <a href="{{ comment.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}</div>{% endfor %}{% if isInteractive and not guestView and (item.id_user == currentUserId or isMusicManager) %}<form method="post" class="ee-thread"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_request_comment"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="message" maxlength="700" placeholder="Reply"><input name="youtube_url" type="url" placeholder="YouTube URL (optional)"><button class="ee-btn">Reply</button></form>{% endif %}
-        <div class="ee-actions">{% if isInteractive and (guestView ? item.is_mine : (item.id_user == currentUserId or isMusicManager)) %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="delete_music"><input type="hidden" name="request_id" value="{{ item.id }}"><button class="ee-btn ee-danger">Remove</button></form>{% endif %}</div>
+        {% if isInteractive and (guestView ? item.is_mine : item.id_user == currentUserId) and item.status not in ['SINGING','PLAYING'] %}
+          <details class="ee-manager"><summary>Edit request</summary><form method="post">
+            <input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="edit_own_karaoke"><input type="hidden" name="request_id" value="{{ item.id }}">
+            <label for="karaoke-edit-name-{{ item.id }}">Your name</label><input id="karaoke-edit-name-{{ item.id }}" name="participant_name" value="{{ item.participant_name }}" maxlength="120" required>
+            <label for="karaoke-edit-song-{{ item.id }}">Song</label><input id="karaoke-edit-song-{{ item.id }}" name="song_title" value="{{ item.song_title }}" maxlength="180" required>
+            <label for="karaoke-edit-artist-{{ item.id }}">Artist (optional)</label><input id="karaoke-edit-artist-{{ item.id }}" name="artist_name" value="{{ item.artist_name }}" maxlength="180">
+            <button class="ee-btn" type="submit">Save request</button>
+          </form></details>
+        {% endif %}
+        <div class="ee-actions">{% if isInteractive and item.status not in ['SINGING','PLAYING'] and (guestView ? item.is_mine : (item.id_user == currentUserId or isMusicManager)) %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="delete_music"><input type="hidden" name="request_id" value="{{ item.id }}"><button class="ee-btn ee-danger">Remove</button></form>{% endif %}</div>
         {% if isMusicManager %}<details class="ee-manager"><summary>Karaoke controls</summary><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="update_music"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="participant_name" value="{{ item.participant_name }}" required><input name="song_title" value="{{ item.song_title }}" required><input name="artist_name" value="{{ item.artist_name }}"><input name="youtube_url" type="url" value="{{ item.youtube_url }}"><label>Team reply</label><textarea name="staff_reply">{{ item.staff_reply }}</textarea><select name="status">{% for status in ['WAITING','UP_NEXT','SINGING','COMPLETED','CANCELLED'] %}<option value="{{ status }}"{{ item.status == status?' selected':'' }}>{{ status|replace({'_':' '})|title }}</option>{% endfor %}</select><input type="number" name="sort_order" value="{{ item.sort_order }}" aria-label="Queue order"><button class="ee-btn">Save</button></form></details>{% endif %}
       </article>{% else %}<p>No singers yet.</p>{% endfor %}</div>
     </section>{% endif %}
     {% if activeModule == 'dj-requests' %}<section class="ee-card" id="dj-requests"><h1>DJ Requests</h1>
-      {% if isInteractive %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_music"><input type="hidden" name="request_type" value="SONG_REQUEST"><label>Song</label><input name="song_title" required maxlength="180"><label>Artist</label><input name="artist_name" maxlength="180"><label>YouTube link (optional)</label><input name="youtube_url" type="url"><label>Message (optional)</label><textarea name="dedication" maxlength="300"></textarea>{% if not guestView %}<label>Optional DJ tip</label><input name="tip_amount" type="number" min="0" step="0.01" placeholder="$0.00">{% endif %}<button class="ee-btn">Send request</button></form><hr>{% endif %}
+      {% if isInteractive %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_music"><input type="hidden" name="request_type" value="SONG_REQUEST"><label>Song</label><input name="song_title" required maxlength="180"><label>Artist</label><input name="artist_name" maxlength="180"><label>YouTube link (optional)</label><input name="youtube_url" type="url"><label>Message (optional)</label><textarea name="dedication" maxlength="300"></textarea><button class="ee-btn">Send request</button></form><hr>{% endif %}
       <div class="ee-list">{% for item in songRequests %}<article class="ee-row"><strong>#{{ loop.index }} · {{ item.song_title }}</strong>{% if item.artist_name %}<br>{{ item.artist_name }}{% endif %}{% if item.youtube_url %}<br><a href="{{ item.youtube_url }}" target="_blank" rel="noopener">Open YouTube</a>{% endif %}{% if item.dedication %}<p>{{ item.dedication }}</p>{% endif %}<div class="ee-muted">{{ item.status|replace({'_':' '})|title }}{% if not guestView and item.tip_amount > 0 %} · Tip ${{ item.tip_amount|number_format(2) }} · {{ item.tip_status }}{% endif %}</div>{% if item.staff_reply %}<div class="ee-thread"><strong>DJ:</strong> {{ item.staff_reply }}</div>{% endif %}{% if item.decline_reason %}<div class="ee-thread"><strong>Reason:</strong> {{ item.decline_reason }}</div>{% endif %}{% for comment in commentsByRequest[item.id]|default([]) %}<div class="ee-thread"><strong>{{ comment.author_name|trim|default('Participant') }}:</strong> {{ comment.message }}{% if comment.youtube_url %} <a href="{{ comment.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}</div>{% endfor %}{% if isInteractive and not guestView and (item.id_user == currentUserId or isMusicManager) %}<form method="post" class="ee-thread"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_request_comment"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="message" maxlength="700" placeholder="Reply"><input name="youtube_url" type="url" placeholder="YouTube URL (optional)"><button class="ee-btn">Reply</button></form>{% endif %}
-        {% if not guestView and item.id_user == currentUserId and item.tip_amount >= 1 and item.tip_status == 'PENDING' %}{% if tipPaymentMethods|length %}<form method="post" class="ee-manager"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="pay_tip"><input type="hidden" name="request_id" value="{{ item.id }}"><label>Pay tip with</label><select name="saved_payment_method_id" required>{% for method in tipPaymentMethods %}<option value="{{ method.id }}">{{ method.brand|default(method.method_type)|title }} •••• {{ method.last4 }}</option>{% endfor %}</select><button class="ee-btn">Pay ${{ item.tip_amount|number_format(2) }}</button></form>{% else %}<p class="ee-muted">Add/save a {{ tipProvider.provider_type|default('supported') }} payment method for this business to pay this tip.</p>{% endif %}{% endif %}
+
         <div class="ee-actions">{% if isInteractive and (guestView ? item.is_mine : (item.id_user == currentUserId or isMusicManager)) %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="delete_music"><input type="hidden" name="request_id" value="{{ item.id }}"><button class="ee-btn ee-danger">Remove</button></form>{% endif %}</div>
         {% if isMusicManager %}<details class="ee-manager"><summary>DJ controls</summary><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="update_music"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="participant_name" value="{{ item.participant_name }}" required><input name="song_title" value="{{ item.song_title }}" required><input name="artist_name" value="{{ item.artist_name }}"><input name="youtube_url" type="url" value="{{ item.youtube_url }}"><textarea name="dedication">{{ item.dedication }}</textarea><label>DJ reply</label><textarea name="staff_reply">{{ item.staff_reply }}</textarea><label>Decline reason</label><input name="decline_reason" value="{{ item.decline_reason }}"><select name="status">{% for status in ['PENDING','ACCEPTED','PLAYING_SOON','PLAYED','DECLINED','NEED_MORE_INFO','CANCELLED'] %}<option value="{{ status }}"{{ item.status==status?' selected':'' }}>{{ status|replace({'_':' '})|title }}</option>{% endfor %}</select><input type="number" name="sort_order" value="{{ item.sort_order }}"><button class="ee-btn">Save</button></form></details>{% endif %}
       </article>{% else %}<p>No song requests yet.</p>{% endfor %}</div>
     </section>{% endif %}
-  {% if activeModule == 'tips' and guestView %}
-  <section class="ee-card" id="event-tips"><h1>Tip the event team</h1><p>To send a tip securely, sign in and choose a saved payment method.</p><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="sign_in_to_tip"><input type="hidden" name="recipient" value="{{ selectedTipRecipient }}"><button class="ee-btn">Continue to tipping</button></form></section>
-  {% elseif activeModule == 'tips' %}<section class="ee-card" id="event-tips" ><h1>Tip a Team Member</h1><p class="ee-payment-note">Tips are paid only by a valid payment method. Rewards and points cannot be applied.</p><div class="ee-tip-grid">{% for member in teamMembers %}<article class="ee-team-card" data-recipient="{{ member.id_user }}"><h3>{{ member.member_name|trim|default('Team member') }}</h3><p>{{ member.role == 'DJ' ? 'DJ' : 'Event Team Member' }}</p>{% if member.id_user == currentUserId or userLevel == 1 %}<details><summary>My Tip QR</summary><p>Scan to Tip Me</p><img class="ee-qr" src="{{ tipQrs[member.id_user] }}" alt="QR code to tip {{ member.member_name|trim }}"></details>{% endif %}{% if isInteractive %}{% if tipPaymentMethods|length %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="pay_team_tip"><input type="hidden" name="recipient_user_id" value="{{ member.id_user }}"><label>Tip amount</label><div class="ee-actions"><button class="ee-btn ee-tip-choice" type="button" data-amount="5">$5</button><button class="ee-btn ee-tip-choice" type="button" data-amount="10">$10</button><button class="ee-btn ee-tip-choice" type="button" data-amount="20">$20</button></div><input name="amount" type="number" min="1" max="1000" step="0.01" placeholder="Custom amount" required><label>Payment method</label><select name="saved_payment_method_id" required>{% for method in tipPaymentMethods %}<option value="{{ method.id }}">{{ method.brand|default(method.method_type)|title }} •••• {{ method.last4 }}</option>{% endfor %}</select><input name="note" maxlength="500" placeholder="Optional thank-you note"><button class="ee-btn">Send Tip</button></form>{% else %}<p>Add a saved payment method before sending a tip.</p><a class="ee-btn" href="{{ path('panel/payment-methods') }}">Payment Methods</a>{% endif %}{% endif %}</article>{% else %}<p>No assigned team members are available for tips.</p>{% endfor %}</div>{% if userLevel == 1 or isClientOwner %}<hr><h3>Tip summary</h3><p><strong>Individual team tips:</strong> ${{ eventTipTotal|number_format(2) }}</p>{% for summary in tipsByRecipient %}<div>{{ summary.name }}: ${{ summary.amount|number_format(2) }}</div>{% endfor %}{% endif %}</section>{% endif %}
+  {% if activeModule == 'tips' %}<section class="ee-card" id="event-tips"><h1>Tips</h1><p>Coming soon</p></section>{% endif %}
   {% if activeModule == 'photos' %}<section class="ee-card" id="event-photos" ><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1>{{ guestView ? 'Your event photos' : 'Event photo folders' }}</h1><p>{{ myPhotoCount }} of {{ photoLimit }} guest photos used. {{ guestView ? 'Use this browser to remove photos you upload.' : 'The gallery remains in your event history.' }}</p></div>{% if isInteractive and not guestView and (isClientOwner or userLevel == 1) %}<form method="post" onsubmit="return confirm('Remove every photo from this event gallery? The audit records will be preserved.')"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="delete_all_photos"><button class="ee-btn ee-danger">Clear gallery</button></form>{% endif %}</div>
     {% if isInteractive and (isClientOwner or userLevel == 1 or myPhotoCount < photoLimit) %}<form method="post" enctype="multipart/form-data"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_photo"><label for="ee-photo-input">Take or choose a photo</label><input id="ee-photo-input" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required><small class="ee-muted">JPG, PNG or WEBP, up to 10 MB.</small><input name="caption" maxlength="240" placeholder="Caption (optional)"><button class="ee-btn">Upload photo</button></form><hr>{% endif %}{% for folder in photoFolders %}<details class="ee-manager" open><summary>{{ folder.name }} · {{ folder.photos|length }} photo{{ folder.photos|length==1?'':'s' }}</summary><div class="ee-gallery" style="margin-top:12px">{% for photo in folder.photos %}<article class="ee-photo"><img src="{{ photo.photo_url }}" alt="Event photo uploaded by {{ photo.uploader_name|trim|default('participant') }}" loading="lazy"><div class="ee-photo-meta">Uploaded by {{ photo.uploader_name|trim|default('Participant') }} · {{ photo.uploaded_at|date('M j, Y g:i A') }}</div>{% if photo.caption %}<p class="ee-photo-comment">{{ photo.caption }}</p>{% endif %}{% if isInteractive and (guestView ? photo.is_mine : (photo.id_user == currentUserId or isClientOwner or userLevel == 1)) %}<form method="post" onsubmit="return confirm('Remove this photo from the event gallery?')"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="delete_photo"><input type="hidden" name="photo_id" value="{{ photo.id }}"><button class="ee-btn ee-danger">Delete</button></form>{% endif %}</article>{% endfor %}</div></details>{% else %}<p>No photos yet.</p>{% endfor %}
   </section>{% endif %}
@@ -98,15 +113,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (navigator.share) { try { await navigator.share(payload); return; } catch (error) { if (error.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(joinUrl); window.alert('Private event link copied.'); } catch (error) { window.prompt('Copy this private event link:', joinUrl); }
   });
-  document.querySelectorAll('.ee-tip-choice').forEach((button) => button.addEventListener('click', () => {
-    const input = button.closest('form')?.querySelector('input[name="amount"]');
-    if (input) input.value = button.dataset.amount || '';
-  }));
-  const selectedRecipient = {{ selectedTipRecipient|default(0) }};
-  if (selectedRecipient > 0) {
-    const card = document.querySelector(`[data-recipient="${selectedRecipient}"]`);
-    if (card) { card.style.boxShadow = '0 0 0 3px #45e3cf'; card.scrollIntoView({behavior:'smooth',block:'center'}); }
-  }
+  const useGuestLink = document.getElementById('karaoke-use-guest-link');
+  useGuestLink?.addEventListener('click', () => {
+    const qrLink = document.getElementById('karaoke-qr-link');
+    qrLink.value = useGuestLink.dataset.guestUrl;
+    qrLink.dispatchEvent(new Event('input', {bubbles:true}));
+    qrLink.focus();
+  });
   const uploadForm = document.querySelector('form[enctype="multipart/form-data"]');
   const comment = uploadForm?.querySelector('input[name="caption"]');
   if (comment) {
@@ -124,6 +137,21 @@ document.addEventListener('DOMContentLoaded', () => {
   let busy = false;
   const banner = document.getElementById('ee-live-update');
   const apply = document.getElementById('ee-apply-update');
+  const djNotice = document.getElementById('ee-dj-notice');
+  const inDjModule = {{ (activeModule == 'dj-requests')|json_encode|raw }};
+  const djEventKey = 'vnv-last-dj-request-{{ space.id }}';
+  let seenDj = 0;
+  try { seenDj = Number(sessionStorage.getItem(djEventKey) || '0'); } catch (_) {}
+  const updateDjNotice = latest => {
+    if (!latest) return;
+    if (inDjModule) {
+      seenDj = Math.max(seenDj, Number(latest));
+      try { sessionStorage.setItem(djEventKey, String(seenDj)); } catch (_) {}
+    } else if (djNotice) {
+      djNotice.hidden = Number(latest) <= seenDj;
+    }
+  };
+  updateDjNotice({{ latestDjRequest|default(0)|json_encode|raw }});
   document.querySelectorAll('main form input:not([type="hidden"]), main form textarea, main form select').forEach((field) => {
     field.addEventListener('input', () => { dirty = true; });
     field.addEventListener('change', () => { dirty = true; });
@@ -139,7 +167,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch(url.toString(), {headers:{'Accept':'application/json'}, credentials:'same-origin', cache:'no-store'});
       if (!response.ok) return;
       const data = await response.json();
-      if (!data.success || !data.version || data.version === version) return;
+      if (!data.success) return;
+      updateDjNotice(data.latestDjRequest);
+      if (!data.version || data.version === version) return;
       version = data.version;
       if (dirty || document.activeElement?.matches('input,textarea,select')) {
         if (banner) banner.hidden = false;
@@ -148,7 +178,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (error) { /* transient connectivity: retry on the next interval */ }
   };
-  window.setInterval(check, 5000);
+  const schedule = () => window.setTimeout(async () => {
+    await check();
+    schedule();
+  }, 3500);
+  schedule();
 })();
 </script>{% endif %}
 {% endblock %}
