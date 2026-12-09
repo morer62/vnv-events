@@ -291,6 +291,79 @@
     .vnv-division-button, .vnv-division-card > img { transition: none; }
 }
 
+/* Professional Sound: keep the existing offer, but make its scope and prices readable. */
+.vnv-sound-page .vnv-division-section { padding-block: clamp(1.7rem, 3.2vw, 2.8rem); }
+.vnv-sound-page .vnv-division-section h2 { margin-bottom: 1.1rem; }
+.vnv-sound-reasons__grid,
+.vnv-sound-steps__grid,
+.vnv-sound-before__grid { display: grid; gap: .85rem; margin: 0; padding: 0; list-style: none; }
+.vnv-sound-reasons__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vnv-sound-reason { min-width: 0; padding: 1.15rem 1.25rem; border: 1px solid #d9e3dc; border-top: 3px solid #d4ab5e; border-radius: .85rem; background: #fff; box-shadow: 0 8px 24px rgba(14, 48, 43, .05); }
+.vnv-sound-reason h3,
+.vnv-sound-step h3 { margin: .35rem 0 .35rem; color: #142f2a; font: 600 clamp(1rem, 1.6vw, 1.2rem)/1.3 'Plus Jakarta Sans', Arial, sans-serif; }
+.vnv-sound-reason p,
+.vnv-sound-step p { margin: 0; color: #3d534e; font-size: .9rem; line-height: 1.5; }
+.vnv-sound-levels { padding-inline: clamp(1rem, 2.5vw, 2rem); border-radius: 1.2rem; background: #eaf0ea; }
+.vnv-sound-levels__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.vnv-sound-level { position: relative; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: .7rem; min-width: 0; padding: clamp(1.15rem, 2.2vw, 1.6rem); border: 1px solid #ccdad1; border-radius: 1rem; background: #fff; color: #17312d; text-decoration: none; box-shadow: 0 12px 28px rgba(14, 48, 43, .07); transition: border-color .18s ease, transform .18s ease; }
+.vnv-sound-level:hover { border-color: #a47c3a; transform: translateY(-2px); color: #17312d; text-decoration: none; }
+.vnv-sound-level__number { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #173c37; color: #f6dc9c; font-size: .76rem; font-weight: 800; }
+.vnv-sound-level__body { min-width: 0; }
+.vnv-sound-level h3 { margin: .08rem 2rem .2rem 0; color: #17312d; font: 600 clamp(1.2rem, 2vw, 1.55rem)/1.2 'Plus Jakarta Sans', Arial, sans-serif; }
+.vnv-sound-level__summary { margin: 0 0 .8rem; color: #415952; font-size: .9rem; }
+.vnv-sound-level__features { display: grid; gap: .34rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.vnv-sound-level__features li { position: relative; padding-left: 1.3rem; font-size: .88rem; line-height: 1.42; }
+.vnv-sound-level__features li::before { position: absolute; left: 0; content: '✓'; color: #0e7969; font-weight: 800; }
+.vnv-sound-level__prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; padding-top: .8rem; border-top: 1px solid #dbe7df; }
+.vnv-sound-level__price { display: grid; align-content: center; gap: .2rem; min-width: 0; padding: .6rem .55rem; border-radius: .55rem; background: #f3f6f1; font-size: .72rem; line-height: 1.3; }
+.vnv-sound-level__price span { color: #34544b; }
+.vnv-sound-level__price strong { color: #153b33; font-size: .98rem; }
+.vnv-sound-level__arrow { position: absolute; top: 1rem; right: 1.25rem; color: #a47c3a; font-size: 1.4rem; }
+.vnv-sound-levels__note { margin: .9rem 0 0; }
+.vnv-sound-levels__note a { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; padding: .55rem .85rem; border: 1px solid #bed5ca; border-radius: 100vmax; color: #155b4d; background: #fff; font-size: .86rem; font-weight: 700; text-decoration: none; }
+.vnv-sound-levels__note a:hover { border-color: #155b4d; text-decoration: none; }
+.vnv-sound-steps__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.vnv-sound-step { position: relative; min-width: 0; padding: 1.15rem 1rem 1.2rem 1.2rem; border-radius: .85rem; background: #173c37; }
+.vnv-sound-step .vnv-division-pillar__number { color: #efd18e; }
+.vnv-sound-step h3 { color: #fff; }
+.vnv-sound-step p { color: #e2ece5; }
+.vnv-sound-before__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vnv-sound-before__grid li { min-width: 0; padding: 1rem 1.15rem; border: 1px solid #d9e3dc; border-radius: .75rem; background: #fff; font-size: .9rem; line-height: 1.5; }
+.vnv-sound-before__grid a { color: #135f52; font-weight: 700; text-underline-offset: .2em; }
+.vnv-sound-page .vnv-sound-faq { padding-bottom: clamp(2.5rem, 4vw, 4rem); }
+.vnv-sound-faq__item { border-top: 1px solid #d4dfd7; }
+.vnv-sound-faq__item:last-of-type { border-bottom: 1px solid #d4dfd7; }
+.vnv-sound-faq__item summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 54px; padding: .8rem .2rem; color: #17312d; cursor: pointer; font-weight: 600; list-style: none; }
+.vnv-sound-faq__item summary::-webkit-details-marker { display: none; }
+.vnv-sound-faq__item summary::after { content: '+'; color: #946e34; font-size: 1.5rem; line-height: 1; }
+.vnv-sound-faq__item[open] summary::after { content: '−'; }
+.vnv-sound-faq__item summary:focus-visible { outline: 3px solid #b58532; outline-offset: 3px; }
+.vnv-sound-faq__item p { max-width: 70ch; margin: 0 0 1rem .2rem; color: #40564f; line-height: 1.5; }
+.vnv-sound-faq__catalog { margin-top: 1.15rem; }
+@media (max-width: 850px) {
+    .vnv-sound-reasons__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vnv-sound-steps__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+    .vnv-sound-page .vnv-division-section { padding-block: 1.35rem 1.75rem; }
+    .vnv-sound-reasons__grid,
+    .vnv-sound-levels__grid,
+    .vnv-sound-before__grid { grid-template-columns: 1fr; }
+    .vnv-sound-reason { padding: .95rem 1rem; }
+    .vnv-sound-levels { padding-inline: 1rem; }
+    .vnv-sound-level { padding: 1rem; }
+    .vnv-sound-step { padding: .9rem 1rem; }
+    .vnv-sound-level__price { padding: .55rem .4rem; font-size: .68rem; }
+    .vnv-sound-level__price strong { font-size: .9rem; }
+    .vnv-sound-before__grid li { padding: .85rem 1rem; }
+}
+@media (max-width: 380px) {
+    .vnv-sound-steps__grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vnv-sound-level { transition: none; }
+}
+
 .vnv-request-subdivision { margin:.3rem 0;padding:.35rem .5rem;border-bottom:1px solid rgba(255,255,255,.18); }
 .vnv-request-subdivision summary { cursor:pointer;padding:.25rem 0; }
 .vnv-request-subdivision .vnv-request-pill-list { padding:.6rem 0; }
