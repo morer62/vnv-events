@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Services;
+
+use App\Repositories\Connection;
+use RuntimeException;
+
+final class KaraokeStageService
+{
+    private Connection $db;
+
+    public function __construct()
+    {
+        $this->db = new Connection();
+    }
+
+    public function ensure(int $spaceId): object
+    {
+        $existing = $this->getForSpace($spaceId);
+        if ($existing) return $existing;
+
+        $this->db->query('INSERT INTO event_execution_karaoke_stage (id_space, stage_token) VALUES (:space,:token)
+            ON DUPLICATE KEY UPDATE id_space=VALUES(id_space)');
+        $this->db->bind(':space', $spaceId);
+        $this->db->bind(':token', bin2hex(random_bytes(24)));
+        $this->db->execute();
+        return $this->getForSpace($spaceId) ?? throw new RuntimeException('The karaoke screen is unavailable.');
+    }
+
+    private function getForSpace(int $spaceId, bool $lock = false): ?object
+    {
+        $this->db->query('SELECT * FROM event_execution_karaoke_stage WHERE id_space=:space'.($lock ? ' FOR UPDATE' : ''));
+        $this->db->bind(':space', $spaceId);
+        return $this->db->fetchOne() ?: null;
+    }
+
+    public function getForDisplay(string $token): ?object
+    {
+        if (!preg_match('/^[a-f0-9]{48}$/D', $token)) return null;
+        $this->db->query("SELECT k.*, r.song_title
+            FROM event_execution_karaoke_stage k
+            JOIN event_execution_spaces s ON s.id=k.id_space AND s.status='ACTIVE'
+            JOIN orders o ON o.id=s.id_order AND COALESCE(o.is_archived,0)=0
+            LEFT JOIN event_execution_music_requests r ON r.id=k.active_request_id AND r.id_space=k.id_space
+            WHERE k.stage_token=:token");
+        $this->db->bind(':token', $token);
+        return $this->db->fetchOne() ?: null;
+    }
+
+    public function saveAnnouncement(int $spaceId, string $message, string $link): void
+    {
+        $link = trim($link);
+        if ($link !== '') {
+            $url = parse_url($link);
+            if (strlen($link) > 900 || !filter_var($link,FILTER_VALIDATE_URL)
+                || !in_array(strtolower($url['scheme']??''),['https','http'],true) || isset($url['user']) || isset($url['pass'])) {
+                throw new RuntimeException('Enter a complete web link for the QR code.');
+            }
+        }
+
+        $this->ensure($spaceId);
+        $this->db->query('UPDATE event_execution_karaoke_stage SET announcement=:message, qr_url=:qr WHERE id_space=:space');
+        $this->db->bind(':space', $spaceId);
+        $this->db->bind(':message', mb_substr(trim($message),0,400));
+        $this->db->bind(':qr', $link ?: null);
+        $this->db->execute();
+    }
+
+    public function control(int $spaceId, int $requestId, string $action, string $link): void
+    {
+        $this->ensure($spaceId);
+        $this->db->beginTransaction();
+        try {
+            $stage = $this->getForSpace($spaceId, true);
+            $this->db->query("SELECT id, status FROM event_execution_music_requests
+                WHERE id=:id AND id_space=:space AND request_type='KARAOKE' AND status NOT IN ('COMPLETED','CANCELLED') FOR UPDATE");
+            $this->db->bind(':space', $spaceId);
+            $this->db->bind(':id', $requestId);
+            if (!$this->db->fetchOne()) throw new RuntimeException('That song is no longer in the queue.');
+
+            $playing = $stage->playback === 'PLAYING';
+            $isCurrent = $playing && (int)$stage->active_request_id === $requestId;
+
+            if (in_array($action, ['stop','restart','finish'], true)) {
+                if (!$isCurrent) throw new RuntimeException('That song is no longer playing.');
+
+                if ($action === 'restart') {
+                    $this->writePlayback($spaceId, 'PLAYING', $requestId, $stage->video_id);
+                } else {
+                    $this->setRequestStatus($spaceId, $requestId, $action === 'finish' ? 'COMPLETED' : 'WAITING');
+                    $this->writePlayback($spaceId, 'IDLE', null, null);
+                }
+            } elseif ($action === 'remove') {
+                if ($isCurrent) throw new RuntimeException('Stop or finish this song before removing it.');
+                $this->setRequestStatus($spaceId, $requestId, 'CANCELLED');
+            } elseif (in_array($action, ['save','play'], true)) {
+                if ($isCurrent || ($playing && $action === 'play')) throw new RuntimeException('Stop the current song before playing another video or editing its link.');
+                $video = self::videoId($link);
+                if (!$video && (trim($link) !== '' || $action === 'play')) throw new RuntimeException('Enter a YouTube video link.');
+                $this->db->query('UPDATE event_execution_music_requests SET youtube_url=:url WHERE id=:id AND id_space=:space');
+                $this->db->bind(':id', $requestId);
+                $this->db->bind(':space', $spaceId);
+                $this->db->bind(':url', $video ? 'https://www.youtube.com/watch?v='.$video : null);
+                $this->db->execute();
+                if ($action === 'play') {
+                    $this->setRequestStatus($spaceId, $requestId, 'SINGING');
+                    $this->writePlayback($spaceId, 'PLAYING', $requestId, $video);
+                }
+            } else {
+                throw new RuntimeException('That karaoke action is unavailable.');
+            }
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollback();
+            throw $error;
+        }
+    }
+
+    public function reportPlaybackEnd(int $spaceId, int $revision, bool $unavailable): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $stage = $this->getForSpace($spaceId, true);
+            if ($stage && $stage->playback === 'PLAYING' && (int)$stage->revision === $revision) {
+                $this->setRequestStatus($spaceId, (int)$stage->active_request_id, $unavailable ? 'WAITING' : 'COMPLETED');
+                $this->writePlayback($spaceId, $unavailable ? 'UNAVAILABLE' : 'IDLE', null, null);
+            }
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollback();
+            throw $error;
+        }
+    }
+
+    private function writePlayback(int $spaceId, string $state, ?int $requestId, ?string $video): void
+    {
+        $this->db->query('UPDATE event_execution_karaoke_stage SET playback=:state,active_request_id=:request,video_id=:video,revision=revision+1 WHERE id_space=:space');
+        foreach (['space'=>$spaceId,'state'=>$state,'request'=>$requestId,'video'=>$video] as $param=>$value) {
+            $this->db->bind(':'.$param, $value);
+        }
+        $this->db->execute();
+    }
+
+    private function setRequestStatus(int $spaceId, int $requestId, string $status): void
+    {
+        $this->db->query("UPDATE event_execution_music_requests SET status=:status WHERE id=:id AND id_space=:space AND request_type='KARAOKE'");
+        foreach (['space'=>$spaceId,'id'=>$requestId,'status'=>$status] as $param=>$value) {
+            $this->db->bind(':'.$param, $value);
+        }
+        $this->db->execute();
+    }
+
+    public static function videoId(string $link): ?string
+    {
+        $url = parse_url(trim($link));
+        if (!is_array($url) || !in_array(strtolower($url['scheme']??''),['https','http'],true)
+            || isset($url['user']) || isset($url['pass'])) return null;
+
+        $host = strtolower($url['host']??'');
+        $path = trim($url['path']??'','/');
+        $id = null;
+        if ($host === 'youtu.be') {
+            $id = $path;
+        } elseif (in_array($host, ['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'], true)) {
+            if ($path === 'watch') {
+                parse_str($url['query']??'', $query);
+                $id = $query['v']??null;
+            } elseif (preg_match('~^(?:embed|shorts|live)/([A-Za-z0-9_-]+)$~D',$path,$matches)) {
+                $id = $matches[1];
+            }
+        }
+        return is_string($id) && preg_match('/^[A-Za-z0-9_-]{11}$/D',$id) ? $id : null;
+    }
+}

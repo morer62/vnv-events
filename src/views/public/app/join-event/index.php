@@ -1,7 +1,6 @@
 <?php
 
 use App\Services\EventExecutionService;
-use App\Services\LoginService;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
@@ -68,7 +67,6 @@ $router->get(function () use ($join, $resolve, $service, $eventId, $csrf) {
         'karaoke'=>$data['karaoke']??[], 'songRequests'=>$data['song_requests']??[],
         'photoFolders'=>$data['photo_folders']??[], 'myPhotoCount'=>count($data['photos']??[]),
         'photoLimit'=>(int)$space->max_guest_photos, 'stateVersion'=>$service->stateVersion($eventId),
-        'selectedTipRecipient'=>max(0, (int)($_GET['recipient'] ?? 0)),
         'message'=>MessageUtil::getMessage(),
     ]);
 });
@@ -99,6 +97,10 @@ $router->post(function () use ($join, $resolve, $service, $eventId, $csrf) {
                 if (!in_array($module, ['karaoke','dj-requests'], true)) throw new RuntimeException('Open the music module to remove a request.');
                 $service->deleteMusic($eventId, (int)($_POST['request_id']??0), null, $key);
                 break;
+            case 'edit_own_karaoke':
+                if ($module !== 'karaoke') throw new RuntimeException('Open Karaoke to edit a request.');
+                $service->editOwnKaraoke($eventId, (int)($_POST['request_id']??0), null, $_POST, $key);
+                break;
             case 'add_photo':
                 if ($module !== 'photos') throw new RuntimeException('Open Photos to upload an image.');
                 $service->addPhoto($eventId, null, $_FILES['photo']??[], (string)($_POST['caption']??''), $key);
@@ -106,13 +108,6 @@ $router->post(function () use ($join, $resolve, $service, $eventId, $csrf) {
             case 'delete_photo':
                 if ($module !== 'photos') throw new RuntimeException('Open Photos to remove an image.');
                 $service->deletePhoto($eventId, (int)($_POST['photo_id']??0), null, false, $key);
-                break;
-            case 'sign_in_to_tip':
-                if ($module !== 'tips') throw new RuntimeException('Open Tips to continue.');
-                $_SESSION['pending_event_code'] = (string)$space->access_code;
-                $_SESSION['pending_event_tip_recipient'] = max(0, (int)($_POST['recipient']??0));
-                $_SESSION['post_auth_redirect'] = 'join-event/continue';
-                LocationUtils::redirectInternal(LoginService::getSession() ? 'join-event/continue' : 'login');
                 break;
             default:
                 throw new RuntimeException('That action is unavailable to guests.');

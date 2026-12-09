@@ -153,7 +153,8 @@ final class EventExecutionService
         $this->db->query("SELECT id, request_type, participant_name, song_title, artist_name, youtube_url, status,
             COALESCE(guest_key=:mine,0) is_mine, CASE WHEN guest_key=:for_reply THEN staff_reply END staff_reply
             FROM event_execution_music_requests WHERE id_space=:space AND status<>'CANCELLED'
-            AND (request_type='KARAOKE' OR guest_key=:for_request) ORDER BY sort_order,created_at,id");
+            AND ((request_type='KARAOKE' AND status<>'COMPLETED') OR (request_type='SONG_REQUEST' AND guest_key=:for_request))
+            ORDER BY CASE WHEN request_type='KARAOKE' THEN 0 ELSE sort_order END,created_at,id");
         foreach (['mine','for_reply','for_request'] as $param) $this->db->bind(':'.$param, $key);
         $this->db->bind(':space', (int)$space->id);
         $music = $this->db->fetchAll();
@@ -173,7 +174,10 @@ final class EventExecutionService
     public function dashboard(object $space): array
     {
         $this->syncAssignedMembers($space);
-        $this->db->query("SELECT r.*, CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) user_name FROM event_execution_music_requests r LEFT JOIN users u ON u.id=r.id_user WHERE r.id_space=:space AND r.status<>'CANCELLED' ORDER BY r.request_type,r.sort_order,r.created_at");
+        $this->db->query("SELECT r.*, CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) user_name
+            FROM event_execution_music_requests r LEFT JOIN users u ON u.id=r.id_user
+            WHERE r.id_space=:space AND r.status<>'CANCELLED' AND (r.request_type<>'KARAOKE' OR r.status<>'COMPLETED')
+            ORDER BY r.request_type,CASE WHEN r.request_type='KARAOKE' THEN 0 ELSE r.sort_order END,r.created_at,r.id");
         $this->db->bind(':space',(int)$space->id); $music=$this->db->fetchAll();
         $this->db->query("SELECT p.*, CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) uploader_name FROM event_execution_photos p LEFT JOIN users u ON u.id=p.id_user WHERE p.id_space=:space AND p.deleted_at IS NULL ORDER BY p.id_user,p.uploaded_at DESC");
         $this->db->bind(':space',(int)$space->id); $photos=$this->db->fetchAll();
@@ -202,7 +206,27 @@ final class EventExecutionService
             (SELECT COALESCE(MAX(created_at),'1970-01-01') FROM event_execution_tip_payments WHERE id_space=:tip_space) tip_version");
         foreach(['music_space','photo_space','member_space','music_count','photo_count','comment_space','tip_space'] as $key)$this->db->bind(':'.$key,$spaceId);
         $state=$this->db->fetchOne();
-        return hash('sha256',json_encode($state));
+        return hash('sha256',json_encode($state).$this->karaokeVersion($spaceId));
+    }
+
+    public function karaokeVersion(int $spaceId): string
+    {
+        $this->db->query("SELECT id, status, participant_name, song_title, artist_name, youtube_url, staff_reply
+            FROM event_execution_music_requests WHERE id_space=:space AND request_type='KARAOKE'
+            AND status NOT IN ('CANCELLED','COMPLETED') ORDER BY created_at,id");
+        $this->db->bind(':space', $spaceId);
+        $songs = $this->db->fetchAll();
+        $this->db->query('SELECT revision, playback FROM event_execution_karaoke_stage WHERE id_space=:space');
+        $this->db->bind(':space', $spaceId);
+        return hash('sha256',json_encode([$songs,$this->db->fetchOne()]));
+    }
+
+    public function latestDjRequest(int $spaceId): int
+    {
+        $this->db->query("SELECT COALESCE(MAX(id),0) AS newest FROM event_execution_music_requests
+            WHERE id_space=:space AND request_type='SONG_REQUEST' AND status='PENDING'");
+        $this->db->bind(':space', $spaceId);
+        return (int)($this->db->fetchOne()->newest ?? 0);
     }
 
     public function addMusic(int $spaceId, ?object $user, array $data, ?string $guestKey = null): void
@@ -227,13 +251,38 @@ final class EventExecutionService
     {
         $admin = $user && $this->isMusicManager($spaceId, $user);
         $ownerFilter = $guestKey !== null ? ' AND guest_key=:guest' : ($admin ? '' : ' AND id_user=:user');
-        $this->db->query("UPDATE event_execution_music_requests SET status='CANCELLED' WHERE id=:id AND id_space=:space AND status<>'CANCELLED'" . $ownerFilter);
+        $this->db->query("UPDATE event_execution_music_requests r SET status='CANCELLED'
+            WHERE r.id=:id AND r.id_space=:space AND r.status<>'CANCELLED'
+            AND NOT EXISTS (SELECT 1 FROM event_execution_karaoke_stage k WHERE k.id_space=r.id_space AND k.active_request_id=r.id AND k.playback='PLAYING')" . $ownerFilter);
         $this->db->bind(':id', $requestId);
         $this->db->bind(':space', $spaceId);
         if ($guestKey !== null) $this->db->bind(':guest', $guestKey);
         elseif (!$admin) $this->db->bind(':user', (int)$user->getId());
         $this->db->execute();
-        if ($guestKey !== null && $this->db->rowCount() !== 1) throw new RuntimeException('Request not found.');
+        if ($this->db->rowCount() !== 1) throw new RuntimeException('That request is unavailable or currently playing.');
+    }
+
+    public function editOwnKaraoke(int $spaceId, int $requestId, ?object $user, array $data, ?string $guestKey = null): void
+    {
+        if (!$user && $guestKey === null) throw new RuntimeException('This request cannot be edited.');
+        $name = mb_substr(trim((string)($data['participant_name']??'')),0,120);
+        $song = mb_substr(trim((string)($data['song_title']??'')),0,180);
+        $artist = mb_substr(trim((string)($data['artist_name']??'')),0,180);
+        if ($name === '' || $song === '') throw new RuntimeException('Enter your name and the song title.');
+
+        $owner = $guestKey !== null ? 'r.guest_key=:actor' : 'r.id_user=:actor';
+        $editable = "r.id=:id AND r.id_space=:space AND r.request_type='KARAOKE' AND {$owner}
+            AND r.status NOT IN ('CANCELLED','COMPLETED','SINGING','PLAYING')
+            AND NOT EXISTS (SELECT 1 FROM event_execution_karaoke_stage k WHERE k.id_space=r.id_space AND k.active_request_id=r.id AND k.playback='PLAYING')";
+        $keys = ['id'=>$requestId,'space'=>$spaceId,'actor'=>$guestKey??(int)$user->getId()];
+        $this->db->query("UPDATE event_execution_music_requests r SET participant_name=:name,song_title=:song,artist_name=:artist WHERE ".$editable);
+        foreach ($keys+['name'=>$name,'song'=>$song,'artist'=>$artist] as $param=>$value) $this->db->bind(':'.$param,$value);
+        $this->db->execute();
+        if ($this->db->rowCount() === 0) {
+            $this->db->query("SELECT 1 FROM event_execution_music_requests r WHERE ".$editable);
+            foreach ($keys as $param=>$value) $this->db->bind(':'.$param,$value);
+            if (!$this->db->fetchOne()) throw new RuntimeException('That request is unavailable or currently playing.');
+        }
     }
 
     public function isMusicManager(int $spaceId, object $user): bool
@@ -251,9 +300,12 @@ final class EventExecutionService
         $status=in_array(($data['status']??''),$allowed,true)?$data['status']:'PENDING';
         $song=mb_substr(trim((string)($data['song_title']??'')),0,180); if($song==='') throw new RuntimeException('Song title is required.');
         $youtube=$this->validatedYoutubeUrl((string)($data['youtube_url']??''));$reply=mb_substr(trim((string)($data['staff_reply']??'')),0,500);$decline=mb_substr(trim((string)($data['decline_reason']??'')),0,300);
-        $this->db->query('UPDATE event_execution_music_requests SET song_title=:song,artist_name=:artist,youtube_url=:youtube,participant_name=:name,dedication=:dedication,staff_reply=:reply,decline_reason=:decline,status=:status,sort_order=:sort WHERE id=:id AND id_space=:space');
+        $this->db->query("UPDATE event_execution_music_requests r SET song_title=:song,artist_name=:artist,youtube_url=:youtube,participant_name=:name,dedication=:dedication,staff_reply=:reply,decline_reason=:decline,status=:status,sort_order=:sort
+            WHERE r.id=:id AND r.id_space=:space AND NOT EXISTS
+            (SELECT 1 FROM event_execution_karaoke_stage k WHERE k.id_space=r.id_space AND k.active_request_id=r.id AND k.playback='PLAYING')");
         foreach(['song'=>$song,'artist'=>mb_substr(trim((string)($data['artist_name']??'')),0,180),'youtube'=>$youtube,'name'=>mb_substr(trim((string)($data['participant_name']??'')),0,120),'dedication'=>mb_substr(trim((string)($data['dedication']??'')),0,300),'reply'=>$reply,'decline'=>$decline,'status'=>$status,'sort'=>(int)($data['sort_order']??0),'id'=>$requestId,'space'=>$spaceId] as $k=>$v)$this->db->bind(':'.$k,$v);
         $this->db->execute();
+        if ($this->db->rowCount() === 0) return;
         $this->db->query('SELECT id_user FROM event_execution_music_requests WHERE id=:id AND id_space=:space');$this->db->bind(':id',$requestId);$this->db->bind(':space',$spaceId);$request=$this->db->fetchOne();if($request)$this->notify((int)$request->id_user,'Your event request is now '.str_replace('_',' ',strtolower($status)).'.','/panel/event-execution');
     }
 
