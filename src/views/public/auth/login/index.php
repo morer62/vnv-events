@@ -45,7 +45,8 @@ $router->get(function () use ($client) {
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "googleAuthUrl" => $client->createAuthUrl(),
-        "apple_url" => AppleSignInService::getAppleSignInUrl()
+        "apple_url" => AppleSignInService::getAppleSignInUrl(),
+        "eventCsrf" => $_SESSION['event_execution_csrf'] ??= bin2hex(random_bytes(32))
     ]);
 });
 

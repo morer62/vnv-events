@@ -217,6 +217,7 @@
             </div>
             <div class="modal-body" id="vnvOrderCalendarModalBody"></div>
             <div class="modal-footer">
+                <a href="#" class="btn btn-outline-success d-none" id="vnvOrderCalendarEventArea">Open Event Area</a>
                 <a href="#" class="btn vnv-btn-primary" id="vnvOrderCalendarModalLink">Open Full View</a>
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
             </div>
@@ -231,6 +232,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalElement = document.getElementById('vnvOrderCalendarModal');
     const body = document.getElementById('vnvOrderCalendarModalBody');
     const link = document.getElementById('vnvOrderCalendarModalLink');
+    const eventArea = document.getElementById('vnvOrderCalendarEventArea');
     if (!modalElement || !body || !link || !window.bootstrap) return;
 
     const modal = new bootstrap.Modal(modalElement);
@@ -341,6 +343,8 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-vnv-order-details]').forEach((button) => {
         button.addEventListener('click', function () {
             const data = JSON.parse(this.dataset.vnvOrderDetails || '{}');
+            eventArea.href = data.eventAreaUrl || '#';
+            eventArea.classList.toggle('d-none', !data.eventAreaUrl);
             if (data.url) {
                 link.href = data.url;
                 link.classList.remove('d-none');

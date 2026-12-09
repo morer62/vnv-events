@@ -17,14 +17,14 @@ final class EventExecutionService
 
     public function findByCode(string $code): ?object
     {
-        $this->db->query("SELECT s.*, o.id_client, o.event_date, o.start_time, o.end_time, o.address, TRIM(CONCAT(COALESCE(c.name,''),' ',COALESCE(c.lastname,''))) event_name FROM event_execution_spaces s JOIN orders o ON o.id=s.id_order LEFT JOIN users c ON c.id=o.id_client WHERE s.access_code=:code AND s.status<>'ARCHIVED' LIMIT 1");
+        $this->db->query("SELECT s.*, o.id_client, o.main_manager_id, o.event_date, o.start_time, o.end_time, o.address, TRIM(CONCAT(COALESCE(c.name,''),' ',COALESCE(c.lastname,''))) event_name FROM event_execution_spaces s JOIN orders o ON o.id=s.id_order LEFT JOIN users c ON c.id=o.id_client WHERE s.access_code=:code AND s.status<>'ARCHIVED' AND COALESCE(o.is_archived,0)=0 LIMIT 1");
         $this->db->bind(':code', $code);
         return $this->db->fetchOne() ?: null;
     }
 
     public function getOrCreateForOrder(int $orderId, int $actorId, int $ownerId): object
     {
-        $this->db->query("SELECT s.*, o.id_client, o.event_date, o.start_time, o.end_time, o.address, TRIM(CONCAT(COALESCE(c.name,''),' ',COALESCE(c.lastname,''))) event_name FROM event_execution_spaces s JOIN orders o ON o.id=s.id_order LEFT JOIN users c ON c.id=o.id_client WHERE s.id_order=:order LIMIT 1");
+        $this->db->query("SELECT s.*, o.id_client, o.main_manager_id, o.event_date, o.start_time, o.end_time, o.address, TRIM(CONCAT(COALESCE(c.name,''),' ',COALESCE(c.lastname,''))) event_name FROM event_execution_spaces s JOIN orders o ON o.id=s.id_order LEFT JOIN users c ON c.id=o.id_client WHERE s.id_order=:order LIMIT 1");
         $this->db->bind(':order', $orderId);
         $space = $this->db->fetchOne();
         if ($space) { $this->syncAssignedMembers($space); return $space; }
@@ -49,28 +49,41 @@ final class EventExecutionService
             $this->db->query("INSERT INTO event_execution_members (id_space,id_user,role) VALUES (:space,:user,'CLIENT') ON DUPLICATE KEY UPDATE role=IF(role='PARTICIPANT','CLIENT',role)");
             $this->db->bind(':space',(int)$space->id);$this->db->bind(':user',(int)$space->id_client);$this->db->execute();
         }
-        $this->db->query("INSERT INTO event_execution_members (id_space,id_user,role) SELECT :space,i.id_user,'TEAM' FROM orders_staff_invites i WHERE i.id_order=:order AND i.is_confirmed=1 ON DUPLICATE KEY UPDATE role=IF(role IN ('PARTICIPANT','CLIENT'),'TEAM',role)");
-        $this->db->bind(':space',(int)$space->id);$this->db->bind(':order',(int)$space->id_order);$this->db->execute();
+        $this->db->query("INSERT INTO event_execution_members (id_space,id_user,role) SELECT :space, eligible.id_user, 'TEAM' FROM (SELECT i.id_user FROM orders_staff_invites i WHERE i.id_order=:order AND i.is_confirmed=1 UNION SELECT o.main_manager_id FROM orders o JOIN users u ON u.id=o.main_manager_id AND u.level=4 WHERE o.id=:managed_order) eligible ON DUPLICATE KEY UPDATE role=IF(role IN ('PARTICIPANT','CLIENT'),'TEAM',role)");
+        $this->db->bind(':space',(int)$space->id);$this->db->bind(':order',(int)$space->id_order);$this->db->bind(':managed_order',(int)$space->id_order);$this->db->execute();
+    }
+
+    public function canAccessOrder(object $order, object $user): bool
+    {
+        $level = (int)$user->getLevel();
+        $userId = (int)$user->getId();
+        if ($level === 1) return (int)$order->id_owner === (int)$user->getOwner();
+        if ($level === 5) return (int)$order->id_client === $userId;
+        if ($level !== 4) return false;
+        if ((int)($order->main_manager_id ?? 0) === $userId) return true;
+
+        $this->db->query('SELECT 1 FROM orders_staff_invites WHERE id_order=:order AND id_user=:user AND is_confirmed=1 LIMIT 1');
+        $this->db->bind(':order', (int)$order->id);
+        $this->db->bind(':user', $userId);
+        return (bool)$this->db->fetchOne();
     }
 
     public function canOpen(object $space, object $user): bool
     {
-        $level=(int)$user->getLevel(); $uid=(int)$user->getId();
-        if ($level===1 || $uid===(int)$space->id_client) return true;
-        if ($level===4) {
-            $this->db->query('SELECT 1 FROM orders_staff_invites WHERE id_order=:order AND id_user=:user AND is_confirmed=1 LIMIT 1');
-            $this->db->bind(':order',(int)$space->id_order); $this->db->bind(':user',$uid);
-            if ($this->db->fetchOne()) return true;
-        }
-        $this->db->query('SELECT 1 FROM event_execution_members WHERE id_space=:space AND id_user=:user LIMIT 1');
-        $this->db->bind(':space',(int)$space->id); $this->db->bind(':user',$uid);
+        if (($space->status ?? '') === 'ARCHIVED') return false;
+        if ($this->canAccessOrder((object)['id'=>$space->id_order,'id_owner'=>$space->id_owner,'id_client'=>$space->id_client,'main_manager_id'=>$space->main_manager_id??null], $user)) return true;
+        if ((int)$user->getLevel() !== 5) return false;
+
+        $this->db->query("SELECT 1 FROM event_execution_members WHERE id_space=:space AND id_user=:user AND role='PARTICIPANT' LIMIT 1");
+        $this->db->bind(':space', (int)$space->id);
+        $this->db->bind(':user', (int)$user->getId());
         return (bool)$this->db->fetchOne();
     }
 
     public function join(object $space, object $user): void
     {
         $role=(int)$user->getId()===(int)$space->id_client?'CLIENT':((int)$user->getLevel()===4?'TEAM':((int)$user->getLevel()===1?'ADMIN':'PARTICIPANT'));
-        $this->db->query('INSERT INTO event_execution_members (id_space,id_user,role) VALUES (:space,:user,:role) ON DUPLICATE KEY UPDATE role=VALUES(role)');
+        $this->db->query("INSERT INTO event_execution_members (id_space,id_user,role) VALUES (:space,:user,:role) ON DUPLICATE KEY UPDATE role=IF(role='DJ' AND VALUES(role)='TEAM',role,VALUES(role))");
         $this->db->bind(':space',(int)$space->id); $this->db->bind(':user',(int)$user->getId()); $this->db->bind(':role',$role); $this->db->execute();
     }
 
@@ -98,6 +111,65 @@ final class EventExecutionService
         if(!$this->isInteractionOpen($space)) throw new RuntimeException('This event is now read-only.');
     }
 
+    public function findGuestEvent(string $code): ?object
+    {
+        $hash = GourmetLeadRateLimiter::hashIp(GourmetLeadRateLimiter::resolveClientIp($_SERVER));
+        $window = intdiv(time(), 600);
+        $this->db->query('SELECT failures FROM event_execution_code_attempts WHERE ip_hash=:ip AND window_start=:window');
+        $this->db->bind(':ip', $hash);
+        $this->db->bind(':window', $window);
+        if ((int)($this->db->fetchOne()->failures ?? 0) >= 12) return null;
+
+        $space = preg_match('/^[0-9]{5,6}$/D', $code) ? $this->findByCode($code) : null;
+        if ($space && (int)$space->id_owner === \App\Utils\SiteContext::businessOwnerId() && $this->isInteractionOpen($space)) return $space;
+
+        $this->db->query('INSERT INTO event_execution_code_attempts (ip_hash,window_start) VALUES (:ip,:window) ON DUPLICATE KEY UPDATE failures=failures+1');
+        $this->db->bind(':ip', $hash);
+        $this->db->bind(':window', $window);
+        $this->db->execute();
+        if (random_int(1, 100) === 1) {
+            $this->db->query('DELETE FROM event_execution_code_attempts WHERE window_start < :window');
+            $this->db->bind(':window', $window - 144);
+            $this->db->execute();
+        }
+        return null;
+    }
+
+    public function modules(object $space): array
+    {
+        $default = ['KARAOKE','REQUESTS','TIPS','PHOTOS'];
+        $configured = json_decode((string)($space->modules_json ?? ''), true);
+        return is_array($configured) && $configured ? array_values(array_intersect($default, $configured)) : $default;
+    }
+
+    public static function visibleModule(mixed $value, array $modules): string
+    {
+        $key = ['karaoke'=>'KARAOKE','dj-requests'=>'REQUESTS','tips'=>'TIPS','photos'=>'PHOTOS'];
+        return is_string($value) && isset($key[$value]) && in_array($key[$value], $modules, true) ? $value : '';
+    }
+
+    public function guestDashboard(object $space, string $key): array
+    {
+        $this->db->query("SELECT id, request_type, participant_name, song_title, artist_name, youtube_url, status,
+            COALESCE(guest_key=:mine,0) is_mine, CASE WHEN guest_key=:for_reply THEN staff_reply END staff_reply
+            FROM event_execution_music_requests WHERE id_space=:space AND status<>'CANCELLED'
+            AND (request_type='KARAOKE' OR guest_key=:for_request) ORDER BY sort_order,created_at,id");
+        foreach (['mine','for_reply','for_request'] as $param) $this->db->bind(':'.$param, $key);
+        $this->db->bind(':space', (int)$space->id);
+        $music = $this->db->fetchAll();
+
+        $this->db->query('SELECT id,photo_url,caption,uploaded_at,1 is_mine FROM event_execution_photos WHERE id_space=:space AND guest_key=:guest AND deleted_at IS NULL ORDER BY uploaded_at DESC');
+        $this->db->bind(':space', (int)$space->id);
+        $this->db->bind(':guest', $key);
+        $photos = $this->db->fetchAll();
+        return [
+            'karaoke' => array_values(array_filter($music, fn($item) => $item->request_type === 'KARAOKE')),
+            'song_requests' => array_values(array_filter($music, fn($item) => $item->request_type === 'SONG_REQUEST')),
+            'photos' => $photos,
+            'photo_folders' => $photos ? [['name' => 'Your photos', 'photos' => $photos]] : [],
+        ];
+    }
+
     public function dashboard(object $space): array
     {
         $this->syncAssignedMembers($space);
@@ -112,7 +184,7 @@ final class EventExecutionService
         $this->db->query("SELECT c.*,CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) author_name FROM event_execution_request_comments c LEFT JOIN users u ON u.id=c.id_user JOIN event_execution_music_requests r ON r.id=c.id_music_request WHERE r.id_space=:space ORDER BY c.created_at");
         $this->db->bind(':space',(int)$space->id);$comments=$this->db->fetchAll();$commentsByRequest=[];foreach($comments as $comment)$commentsByRequest[(int)$comment->id_music_request][]=$comment;
         $folders=[];
-        foreach($photos as $photo){$key=(int)$photo->id_user;if(!isset($folders[$key]))$folders[$key]=['id_user'=>$key,'name'=>trim((string)$photo->uploader_name)?:'Participant','photos'=>[]];$folders[$key]['photos'][]=$photo;}
+        foreach($photos as $photo){$key=(int)$photo->id_user;if(!isset($folders[$key]))$folders[$key]=['id_user'=>$key,'name'=>trim((string)$photo->uploader_name)?:'Guest uploads','photos'=>[]];$folders[$key]['photos'][]=$photo;}
         $teamMembers=array_values(array_filter($members,fn($m)=>in_array($m->role,['TEAM','DJ'],true)));
         $tipTotal=0.0;$tipsByRecipient=[];foreach($tips as $tip){if($tip->status!=='PAID')continue;$tipTotal+=(float)$tip->amount;$key=(int)($tip->recipient_user_id??0);if($key){if(!isset($tipsByRecipient[$key]))$tipsByRecipient[$key]=['name'=>trim((string)$tip->recipient_name)?:'Team member','amount'=>0.0];$tipsByRecipient[$key]['amount']+=(float)$tip->amount;}}
         return ['karaoke'=>array_values(array_filter($music,fn($r)=>$r->request_type==='KARAOKE')),'song_requests'=>array_values(array_filter($music,fn($r)=>$r->request_type==='SONG_REQUEST')),'photos'=>$photos,'photo_folders'=>array_values($folders),'members'=>$members,'team_members'=>$teamMembers,'tips'=>$tips,'tip_total'=>$tipTotal,'tips_by_recipient'=>array_values($tipsByRecipient),'comments_by_request'=>$commentsByRequest,'modules'=>json_decode((string)($space->modules_json??'[]'),true)?:['PHOTOS','TIPS','REQUESTS','KARAOKE']];
@@ -133,23 +205,35 @@ final class EventExecutionService
         return hash('sha256',json_encode($state));
     }
 
-    public function addMusic(int $spaceId, object $user, array $data): void
+    public function addMusic(int $spaceId, ?object $user, array $data, ?string $guestKey = null): void
     {
         $type=($data['request_type']??'')==='SONG_REQUEST'?'SONG_REQUEST':'KARAOKE';
         $song=trim((string)($data['song_title']??'')); if ($song==='') throw new RuntimeException('Song title is required.');
-        $name=trim((string)($data['participant_name']??'')); if ($name==='') $name=trim($user->getName().' '.$user->getLastname());
+        $name=trim((string)($data['participant_name']??'')); if ($name==='') $name=$user ? trim($user->getName().' '.$user->getLastname()) : 'Guest';
+        if ($guestKey !== null) {
+            $this->db->query('SELECT COUNT(*) total FROM event_execution_music_requests WHERE id_space=:space AND guest_key=:guest AND created_at >= NOW() - INTERVAL 10 MINUTE');
+            $this->db->bind(':space', $spaceId);
+            $this->db->bind(':guest', $guestKey);
+            if ((int)$this->db->fetchOne()->total >= 8) throw new RuntimeException('Please wait a few minutes before adding another song.');
+        }
         $youtube=$this->validatedYoutubeUrl((string)($data['youtube_url']??''));
-        $tip=$type==='SONG_REQUEST'?max(0,(float)($data['tip_amount']??0)):0;$status=$type==='KARAOKE'?'WAITING':'PENDING';
-        $this->db->query("INSERT INTO event_execution_music_requests (id_space,id_user,request_type,participant_name,song_title,artist_name,youtube_url,dedication,status,tip_amount,tip_status) VALUES (:space,:user,:type,:name,:song,:artist,:youtube,:dedication,:status,:tip,:tip_status)");
-        foreach(['space'=>$spaceId,'user'=>(int)$user->getId(),'type'=>$type,'name'=>mb_substr($name,0,120),'song'=>mb_substr($song,0,180),'artist'=>mb_substr(trim((string)($data['artist_name']??'')),0,180),'youtube'=>$youtube,'dedication'=>mb_substr(trim((string)($data['dedication']??'')),0,300),'status'=>$status,'tip'=>$tip,'tip_status'=>$tip>0?'PENDING':'NONE'] as $k=>$v) $this->db->bind(':'.$k,$v);
+        $tip=$user && $type==='SONG_REQUEST'?max(0,(float)($data['tip_amount']??0)):0;$status=$type==='KARAOKE'?'WAITING':'PENDING';
+        $this->db->query("INSERT INTO event_execution_music_requests (id_space,id_user,guest_key,request_type,participant_name,song_title,artist_name,youtube_url,dedication,status,tip_amount,tip_status) VALUES (:space,:user,:guest,:type,:name,:song,:artist,:youtube,:dedication,:status,:tip,:tip_status)");
+        foreach(['space'=>$spaceId,'user'=>(int)($user?->getId() ?? 0),'guest'=>$guestKey,'type'=>$type,'name'=>mb_substr($name,0,120),'song'=>mb_substr($song,0,180),'artist'=>mb_substr(trim((string)($data['artist_name']??'')),0,180),'youtube'=>$youtube,'dedication'=>mb_substr(trim((string)($data['dedication']??'')),0,300),'status'=>$status,'tip'=>$tip,'tip_status'=>$tip>0?'PENDING':'NONE'] as $k=>$v) $this->db->bind(':'.$k,$v);
         $this->db->execute();
     }
 
-    public function deleteMusic(int $spaceId, int $requestId, object $user): void
+    public function deleteMusic(int $spaceId, int $requestId, ?object $user, ?string $guestKey = null): void
     {
-        $admin=$this->isMusicManager($spaceId,$user);
-        $sql="UPDATE event_execution_music_requests SET status='CANCELLED' WHERE id=:id AND id_space=:space".($admin?'':' AND id_user=:user');
-        $this->db->query($sql); $this->db->bind(':id',$requestId); $this->db->bind(':space',$spaceId); if(!$admin)$this->db->bind(':user',(int)$user->getId()); $this->db->execute();
+        $admin = $user && $this->isMusicManager($spaceId, $user);
+        $ownerFilter = $guestKey !== null ? ' AND guest_key=:guest' : ($admin ? '' : ' AND id_user=:user');
+        $this->db->query("UPDATE event_execution_music_requests SET status='CANCELLED' WHERE id=:id AND id_space=:space AND status<>'CANCELLED'" . $ownerFilter);
+        $this->db->bind(':id', $requestId);
+        $this->db->bind(':space', $spaceId);
+        if ($guestKey !== null) $this->db->bind(':guest', $guestKey);
+        elseif (!$admin) $this->db->bind(':user', (int)$user->getId());
+        $this->db->execute();
+        if ($guestKey !== null && $this->db->rowCount() !== 1) throw new RuntimeException('Request not found.');
     }
 
     public function isMusicManager(int $spaceId, object $user): bool
@@ -242,30 +326,50 @@ final class EventExecutionService
         $this->notify($recipientUserId,'You received a $'.number_format($amount,2).' event tip.','/panel/event-execution');
     }
 
-    public function addPhoto(int $spaceId, object $user, array $file, string $caption=''): void
+    public function addPhoto(int $spaceId, ?object $user, array $file, string $caption='', ?string $guestKey=null): void
     {
-        if (($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK || ($file['size']??0)>10485760) throw new RuntimeException('Choose an image up to 10 MB.');
+        if (($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK || ($file['size']??0)>10485760 || !is_uploaded_file((string)($file['tmp_name']??''))) throw new RuntimeException('Choose an image up to 10 MB.');
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']); if(!in_array($mime,['image/jpeg','image/png','image/webp'],true)) throw new RuntimeException('Only JPG, PNG and WEBP images are allowed.');
         $this->db->query('SELECT s.max_guest_photos,o.id_client FROM event_execution_spaces s JOIN orders o ON o.id=s.id_order WHERE s.id=:space LIMIT 1');$this->db->bind(':space',$spaceId);$space=$this->db->fetchOne();
         if(!$space) throw new RuntimeException('Event area not found.');
         $limit=max(1,(int)($space->max_guest_photos??self::DEFAULT_PHOTO_LIMIT));
-        $this->db->query('SELECT COUNT(*) total FROM event_execution_photos WHERE id_space=:space AND id_user=:user AND deleted_at IS NULL');
-        $this->db->bind(':space',$spaceId); $this->db->bind(':user',(int)$user->getId());
-        $photoCount=(int)($this->db->fetchOne()->total??0);
-        if((int)$user->getLevel()!==1 && (int)$user->getId()!==(int)$space->id_client && $photoCount>=$limit) throw new RuntimeException('You already reached the maximum of '.$limit.' photos for this event.');
-        $url=FileUtils::saveFile($file,'vnv-events/event-execution/'.$spaceId);
-        $this->db->query('INSERT INTO event_execution_photos (id_space,id_user,photo_url,caption,expires_at) VALUES (:space,:user,:url,:caption,NULL)');
-        $this->db->bind(':space',$spaceId);$this->db->bind(':user',(int)$user->getId());$this->db->bind(':url',$url);$this->db->bind(':caption',mb_substr(trim($caption),0,240));$this->db->execute();
+        $userId = (int)($user?->getId() ?? 0);
+        $ownerFilter = $guestKey !== null ? 'guest_key=:actor' : 'id_user=:actor';
+        $this->db->query('SELECT COUNT(*) total FROM event_execution_photos WHERE id_space=:space AND '.$ownerFilter.' AND deleted_at IS NULL');
+        $this->db->bind(':space', $spaceId);
+        $this->db->bind(':actor', $guestKey ?? $userId);
+        $photoCount = (int)($this->db->fetchOne()->total ?? 0);
+        $unlimited = $user && ((int)$user->getLevel() === 1 || $userId === (int)$space->id_client);
+        if (!$unlimited && $photoCount >= $limit) throw new RuntimeException('You already reached the maximum of '.$limit.' photos for this event.');
+        $file['type'] = $mime;
+        $url = FileUtils::saveFile($file, 'vnv-events/event-execution/'.$spaceId);
+        if (!$url) throw new RuntimeException('The photo could not be saved.');
+        try {
+            $this->db->query('INSERT INTO event_execution_photos (id_space,id_user,guest_key,photo_url,caption,expires_at) VALUES (:space,:user,:guest,:url,:caption,NULL)');
+            foreach (['space'=>$spaceId, 'user'=>$userId, 'guest'=>$guestKey, 'url'=>$url, 'caption'=>mb_substr(trim($caption),0,240)] as $key=>$value) {
+                $this->db->bind(':'.$key, $value);
+            }
+            $this->db->execute();
+        } catch (\Throwable $error) {
+            FileUtils::removeFile($url);
+            throw $error;
+        }
     }
 
-    public function deletePhoto(int $spaceId, int $photoId, object $user, bool $clientOwner): void
+    public function deletePhoto(int $spaceId, int $photoId, ?object $user, bool $clientOwner, ?string $guestKey=null): void
     {
-        $all=$clientOwner || (int)$user->getLevel()===1;
-        $where='id=:id AND id_space=:space AND deleted_at IS NULL'.($all?'':' AND id_user=:user');
-        $this->db->query('SELECT photo_url FROM event_execution_photos WHERE '.$where.' LIMIT 1');$this->db->bind(':id',$photoId);$this->db->bind(':space',$spaceId);if(!$all)$this->db->bind(':user',(int)$user->getId());$photo=$this->db->fetchOne();
-        if(!$photo) throw new RuntimeException('Photo not found or cannot be deleted by this user.');
-        $sql='UPDATE event_execution_photos SET deleted_at=NOW(),deleted_by=:actor WHERE '.$where;
-        $this->db->query($sql);$this->db->bind(':actor',(int)$user->getId());$this->db->bind(':id',$photoId);$this->db->bind(':space',$spaceId);if(!$all)$this->db->bind(':user',(int)$user->getId());$this->db->execute();
+        $all = $user && ($clientOwner || (int)$user->getLevel() === 1);
+        $where = 'id=:id AND id_space=:space AND deleted_at IS NULL';
+        if ($guestKey !== null) $where .= ' AND guest_key=:guest';
+        elseif (!$all) $where .= ' AND id_user=:user';
+        $this->db->query('UPDATE event_execution_photos SET deleted_at=NOW(),deleted_by=:actor WHERE '.$where);
+        $this->db->bind(':actor', $user?->getId());
+        $this->db->bind(':id', $photoId);
+        $this->db->bind(':space', $spaceId);
+        if ($guestKey !== null) $this->db->bind(':guest', $guestKey);
+        elseif (!$all) $this->db->bind(':user', (int)$user->getId());
+        $this->db->execute();
+        if ($this->db->rowCount() !== 1) throw new RuntimeException('Photo not found or cannot be deleted by this participant.');
     }
 
     public function deleteAllPhotos(int $spaceId, object $user, bool $clientOwner): void
