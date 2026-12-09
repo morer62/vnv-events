@@ -112,6 +112,7 @@ require_once dirname(__DIR__, 2) . '/src/Services/HashService.php';
 require_once __DIR__ . '/IdentityRepository.php';
 require_once __DIR__ . '/Club.php';
 require_once __DIR__ . '/MembershipRequests.php';
+require_once __DIR__ . '/MembershipOffers.php';
 require_once __DIR__ . '/Editorial.php';
 require_once __DIR__ . '/Community.php';
 require_once __DIR__ . '/Partners.php';

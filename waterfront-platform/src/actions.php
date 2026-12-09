@@ -30,6 +30,21 @@ function postedPhoto(array $files): string
     return $bytes;
 }
 
+function postedSignature(array $files): ?string
+{
+    $image = $files['signature_image'] ?? [];
+    if (($image['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+    $path = $image['tmp_name'] ?? null;
+    $size = $image['size'] ?? null;
+    if (($image['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($path) || !is_int($size)
+        || $size > 1024 * 1024 || !is_uploaded_file($path)) {
+        throw new ClubError('Choose a PNG or JPEG signature image smaller than 1 MB.', 413);
+    }
+    $bytes = file_get_contents($path, false, null, 0, 1024 * 1024 + 1);
+    if ($bytes === false) throw new ClubError('The signature image could not be read.');
+    return $bytes;
+}
+
 function outputClubPhoto(Community $community, array $user, string $id): never
 {
     $bytes = $community->image($user,$id);
@@ -79,6 +94,7 @@ function clubHome(Club $club, ?array $u): array
         'member_region' => $member ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
         'membership_requests' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
+        'membership_offers' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membershipOffers()->forMember($u) : [],
     ];
 }
 
@@ -230,6 +246,15 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'membership-review':
             $club->membership()->review($u,inputText($data,'member'),inputText($data,'kind'),inputText($data,'decision'));
             return ['message'=>'Review saved. No access or payment link was issued.'];
+        case 'membership-offer-save':
+            $club->membershipOffers()->saveDraft($u,inputText($data,'request'),inputText($data,'concept'),inputText($data,'amount'),inputText($data,'agreement'));
+            return ['message'=>'Agreement draft saved. The member cannot see it yet.'];
+        case 'membership-offer-issue':
+            $club->membershipOffers()->issue($u,inputText($data,'request'));
+            return ['message'=>'Agreement issued in the member account. Signing does not activate access or take payment.'];
+        case 'membership-offer-sign':
+            $club->membershipOffers()->sign($u,inputText($data,'offer'),inputText($data,'signature_name'),isChecked($data,'esign_consent'),postedSignature($files));
+            return ['message'=>'Your signed agreement is saved. Payment and membership activation are still pending.'];
         case 'check-in':
             $club->checkIn($u, inputText($data, 'experience'), inputText($data, 'reservation'));
             return ['message'=>'Arrival recorded.'];

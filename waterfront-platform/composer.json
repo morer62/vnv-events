@@ -4,9 +4,10 @@
   "license": "proprietary",
   "require": {
     "php": ">=8.2",
-    "ext-pdo": "*",
-    "ext-json": "*",
     "ext-gd": "*",
+    "ext-json": "*",
+    "ext-pdo": "*",
+    "dompdf/dompdf": "~3.1.6",
     "phpmailer/phpmailer": "^7.4.1",
     "vlucas/phpdotenv": "^5.6"
   },

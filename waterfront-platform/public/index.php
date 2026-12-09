@@ -59,6 +59,28 @@ function partnerForm(?array $partner=null): void
     button($partner ? 'Save partner' : 'Create partner draft');
 }
 
+function membershipOfferForm(string $requestId, ?array $offer): void
+{
+    if ($offer && $offer['state'] !== 'draft') {
+        echo '<p>Agreement: ' . h($offer['state']) . ' · $' . h(number_format((int)$offer['amount_cents']/100,2)) . ' USD</p>';
+        if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
+        else echo '<p>Member sign-in link: <a href="' . h(storefrontUrl() . '/index.php?view=login') . '">Open member sign-in</a>. The agreement appears in their profile.</p>';
+        return;
+    }
+    startForm('membership-offer-save',['request'=>$requestId]);
+    echo '<label>Concept <input name="concept" required maxlength="160" value="' . h($offer['concept'] ?? '') . '"></label>';
+    echo '<label>Membership total (USD) <input name="amount" type="number" inputmode="decimal" min="0.01" max="999999.99" step="0.01" required value="'
+        . h($offer ? number_format((int)$offer['amount_cents']/100,2,'.','') : '') . '"></label>';
+    echo '<label>Approved agreement text <textarea name="agreement" required maxlength="20000" rows="10">'
+        . h($offer['agreement_text'] ?? '') . '</textarea></label>';
+    echo '<p>The exact text and total are locked when issued. No default legal terms are inserted.</p>';
+    button($offer ? 'Save agreement draft' : 'Create agreement draft');
+    if ($offer) {
+        startForm('membership-offer-issue',['request'=>$requestId]);
+        button('Issue agreement to member account');
+    }
+}
+
 try {
     $url = storefrontUrl();
     $secure = str_starts_with($url, 'https://');
@@ -99,8 +121,8 @@ try {
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users',
-                'membership-review' => '?view=operations&section=membership',
-                'membership-renewal-request' => '?view=profile',
+                'membership-review','membership-offer-save','membership-offer-issue' => '?view=operations&section=membership',
+                'membership-renewal-request','membership-offer-sign' => '?view=profile',
                 'partner-category-save','partner-save' => '?view=operations&section=partners',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset','activate-admin' => '?view=login',
@@ -135,6 +157,14 @@ try {
     $gallery = null;
     $galleryId = inputText($_GET,'experience');
     try {
+        if ($view === 'membership-pdf') {
+            $pdf = $club->membershipOffers()->signedPdf(clubAccess($club,$token),inputText($_GET,'id'));
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="waterfront-membership-agreement.pdf"');
+            header('Content-Length: ' . strlen($pdf));
+            echo $pdf;
+            exit;
+        }
         if ($view === 'photo') outputClubPhoto($club->community(),clubAccess($club,$token),inputText($_GET,'photo_id'));
         if ($view === 'memories' && $galleryId !== '') $gallery = $club->community()->gallery(clubAccess($club,$token),$galleryId);
     } catch (ClubError $e) {
@@ -276,6 +306,15 @@ if ($membershipEnabled && $u['role']==='member'): ?>
 <?php if ($home['membership_requests']): ?><p>Latest review: <?= h(str_replace('_',' ', $home['membership_requests'][0]['state'])) ?>.</p><?php endif; ?>
 <?php if ($u['status']==='active' && !in_array($home['membership_requests'][0]['state'] ?? '', ['requested','offer_pending'], true)):
 startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
+<?php foreach ($home['membership_offers'] as $offer): ?><article class="wf-block"><h3><?= h($offer['concept']) ?></h3>
+<p>Annual membership offer · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature') ?></p>
+<details><summary>Read the exact agreement</summary><div><?= nl2br(h($offer['agreement_text'])) ?></div></details>
+<?php if ($offer['state']==='offered'): startForm('membership-offer-sign',['offer'=>$offer['id']],true); ?>
+<label>Type your full signature name <input name="signature_name" required maxlength="120" autocomplete="name"></label>
+<label>Or upload a signature image <input name="signature_image" type="file" accept="image/png,image/jpeg"></label>
+<label class="choice"><input type="checkbox" name="esign_consent" value="1" required> I have read this exact agreement and agree to sign it electronically.</label>
+<?php button('Sign membership agreement'); ?>
+<?php else: ?><p><a href="?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p><?php endif; ?></article><?php endforeach; ?>
 <?php endif;
 if ($home['member_profile']): $memberProfile=$home['member_profile']; ?>
 <h2>My private profile</h2>
@@ -406,14 +445,20 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <p><?= h($applicant['email']) ?> · <?= h($applicant['county'] ?: 'County not assigned') ?> · <?= h(str_replace('_',' ', $applicant['review_state'] ?: 'Awaiting review')) ?></p>
 <?php if (!$applicant['review_state']):
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract');
-startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application'); endif; ?>
+startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');
+elseif ($applicant['review_state']==='offer_pending' && $applicant['request_id']):
+$offer=$club->membershipOffers()->forRequest($u,$applicant['request_id']);
+membershipOfferForm($applicant['request_id'],$offer); endif; ?>
 </article><?php endforeach; ?>
 <h2>Renewal requests</h2>
 <?php if (!$membershipQueue['renewals']): ?><p>No renewal requests yet.</p><?php endif; ?>
 <?php foreach ($membershipQueue['renewals'] as $renewal): ?><article><h3><?= h($renewal['name']) ?></h3><p><?= h($renewal['email']) ?> · <?= h(str_replace('_',' ', $renewal['state'])) ?></p>
 <?php if ($renewal['state']==='requested'):
 startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'offer_pending']); button('Approve for contract');
-startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'declined']); button('Decline renewal'); endif; ?>
+startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'declined']); button('Decline renewal');
+elseif ($renewal['state']==='offer_pending'):
+$offer=$club->membershipOffers()->forRequest($u,$renewal['id']);
+membershipOfferForm($renewal['id'],$offer); endif; ?>
 </article><?php endforeach; ?>
 <?php endif; ?>
 <?php if ($section === 'partners' && $admin): ?>

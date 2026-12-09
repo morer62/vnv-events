@@ -22,8 +22,7 @@ CREATE TABLE IF NOT EXISTS club_member_regions (
     FOREIGN KEY (referred_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
 -- An operator approval prepares an offer and never grants club access.
--- Payment, contract and term records will be added through the verified
--- membership checkout workflow, not through a browser return URL.
+-- A signed agreement does not grant a term or imply payment.
 CREATE TABLE IF NOT EXISTS club_membership_requests (
     id CHAR(32) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,
@@ -34,6 +33,29 @@ CREATE TABLE IF NOT EXISTS club_membership_requests (
     decided_by CHAR(32),
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (decided_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
+-- The exact agreement and price are set by an operator for each offer.
+-- A signed PDF is kept inside the Waterfront database, never the web root.
+CREATE TABLE IF NOT EXISTS club_membership_offers (
+    id CHAR(32) PRIMARY KEY,
+    request_id CHAR(32) NOT NULL UNIQUE,
+    user_id CHAR(32) NOT NULL,
+    concept VARCHAR(160) NOT NULL,
+    amount_cents INT NOT NULL,
+    agreement_text TEXT NOT NULL,
+    state VARCHAR(16) NOT NULL DEFAULT 'draft',
+    created_by CHAR(32) NOT NULL,
+    created_at BIGINT NOT NULL,
+    offered_at BIGINT,
+    signed_at BIGINT,
+    signer_name VARCHAR(120),
+    signature_method VARCHAR(12),
+    signed_ip VARCHAR(45),
+    pdf_sha256 CHAR(64),
+    signed_pdf MEDIUMBLOB,
+    FOREIGN KEY (request_id) REFERENCES club_membership_requests(id),
+    FOREIGN KEY (user_id) REFERENCES club_users(id),
+    FOREIGN KEY (created_by) REFERENCES club_users(id)
 );
 CREATE TABLE IF NOT EXISTS club_capacities (
     scope VARCHAR(24) PRIMARY KEY,

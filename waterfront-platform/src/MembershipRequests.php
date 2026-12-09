@@ -98,6 +98,7 @@ final class MembershipRequests
         $this->operator($operator);
         return [
             'applicants'=>$this->query("SELECT u.id,u.name,u.email,u.created_at,COALESCE(r.county,'') AS county,
+                (SELECT m.id FROM club_membership_requests m WHERE m.user_id=u.id AND m.kind='initial' ORDER BY m.created_at DESC LIMIT 1) AS request_id,
                 (SELECT m.state FROM club_membership_requests m WHERE m.user_id=u.id AND m.kind='initial' ORDER BY m.created_at DESC LIMIT 1) AS review_state
                 FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
                 WHERE u.role='member' AND u.status='pending' AND u.verified_at IS NOT NULL

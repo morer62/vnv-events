@@ -28,6 +28,7 @@ final class Club
     public function community(): Community { return new Community($this->db, $this); }
     public function partners(): Partners { return new Partners($this->db, $this); }
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
+    public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
 
     private function query(string $sql, array $args = []): PDOStatement
     {
@@ -342,6 +343,11 @@ final class Club
             throw new ClubError('Enter your current password.', 403);
         }
         $this->transaction(function () use ($u) {
+            if (MembershipRequests::enabled()) {
+                $signed = (int)$this->query("SELECT COUNT(*) FROM club_membership_offers WHERE user_id=? AND state='signed'",[$u['id']])->fetchColumn();
+                if ($signed > 0) throw new ClubError('Contact club support to request account deletion with a signed membership agreement.',409);
+                $this->query('DELETE FROM club_membership_offers WHERE user_id=?',[$u['id']]);
+            }
             // Release free reservations and promote a waitlisted member when applicable.
             $eventIds = $this->query('SELECT experience_id FROM club_reservations WHERE user_id=? ORDER BY experience_id', [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
             foreach ($eventIds as $eventId) {
