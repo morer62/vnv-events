@@ -21,7 +21,8 @@ if (
 }
 
 $slug = 'printed-photo-op-backdrop-floor-graphic';
-$image = '/assets/images/commercial-2027/printed-photo-op-concept.webp';
+$previousImage = '/assets/images/commercial-2027/printed-photo-op-concept.webp';
+$image = '/assets/images/commercial-2027/printed-photo-op-concept-v2.webp';
 $db = new PDO((string) $_ENV['DATABASE_URL'], null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $db->beginTransaction();
 try {
@@ -54,11 +55,19 @@ try {
             || $product['status'] !== 'ACTIVE'
             || (int) $product['is_public'] !== 1
             || $product['purchase_mode'] !== 'REQUEST'
-            || $product['main_image'] !== $image
+            || !in_array($product['main_image'], [$previousImage, $image], true)
         ) {
             throw new RuntimeException('Existing Printed Photo Op differs from the approved product; no changes made.');
         }
         $productId = (int) $product['id'];
+        if ($product['main_image'] === $previousImage) {
+            $updateProductImage = $db->prepare("UPDATE store_products SET main_image = :image
+                WHERE id = :id AND id_owner = 2 AND site_key = 'vnvevents' AND main_image = :previous_image");
+            $updateProductImage->execute(['image' => $image, 'id' => $productId, 'previous_image' => $previousImage]);
+            if ($updateProductImage->rowCount() !== 1) {
+                throw new RuntimeException('Could not update the existing product image; no changes made.');
+            }
+        }
     }
 
     $link = $db->prepare("INSERT INTO store_products_categories (id_owner, id_product, id_category)
@@ -71,12 +80,33 @@ try {
         'existing_category_id' => (int) $categoryId,
     ]);
 
-    $media = $db->prepare("INSERT INTO store_product_media
-        (id_owner, site_key, id_product, slot, image_url, alt_text, is_real_photo, status, sort_order)
-        SELECT 2, 'vnvevents', :product_id, 'HERO', :image,
-               'Concept image of a printed backdrop, fabric drape and floor graphic', 0, 'ACTIVE', 10
-        WHERE NOT EXISTS (SELECT 1 FROM store_product_media WHERE id_owner = 2 AND site_key = 'vnvevents' AND id_product = :existing_product_id AND slot = 'HERO')");
-    $media->execute(['product_id' => $productId, 'image' => $image, 'existing_product_id' => $productId]);
+    $mediaQuery = $db->prepare("SELECT id, image_url, is_real_photo FROM store_product_media
+        WHERE id_owner = 2 AND site_key = 'vnvevents' AND id_product = :product_id AND slot = 'HERO' FOR UPDATE");
+    $mediaQuery->execute(['product_id' => $productId]);
+    $heroMedia = $mediaQuery->fetchAll(PDO::FETCH_ASSOC);
+    if (count($heroMedia) > 1) {
+        throw new RuntimeException('Multiple HERO images exist for this product; no changes made.');
+    }
+    if ($heroMedia === []) {
+        $media = $db->prepare("INSERT INTO store_product_media
+            (id_owner, site_key, id_product, slot, image_url, alt_text, is_real_photo, status, sort_order)
+            VALUES (2, 'vnvevents', :product_id, 'HERO', :image,
+                    'Concept image of a printed backdrop, fabric drape and floor graphic', 0, 'ACTIVE', 10)");
+        $media->execute(['product_id' => $productId, 'image' => $image]);
+    } else {
+        $hero = $heroMedia[0];
+        if ((int) $hero['is_real_photo'] !== 0 || !in_array($hero['image_url'], [$previousImage, $image], true)) {
+            throw new RuntimeException('Existing HERO image differs from the approved concept; no changes made.');
+        }
+        if ($hero['image_url'] === $previousImage) {
+            $updateMediaImage = $db->prepare("UPDATE store_product_media SET image_url = :image
+                WHERE id = :id AND id_owner = 2 AND site_key = 'vnvevents' AND image_url = :previous_image");
+            $updateMediaImage->execute(['image' => $image, 'id' => (int) $hero['id'], 'previous_image' => $previousImage]);
+            if ($updateMediaImage->rowCount() !== 1) {
+                throw new RuntimeException('Could not update the HERO image; no changes made.');
+            }
+        }
+    }
 
     $db->commit();
     echo "VNV Printed Photo Op verified: product {$productId}, $450, quote-only, Event Branding & Printing.\n";

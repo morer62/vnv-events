@@ -80,7 +80,7 @@ echo TemplateResponse::render(__DIR__ . '/index.twig', [
         'title' => 'Event Branding & Printing | Neon Signs, Welcome Boards & Floor Wraps | VNV Events',
         'description' => 'Printed photo ops, fabric backdrops, floor graphics, seating charts and custom signs for weddings, parties and brand events in South Florida.',
         'canonical' => $baseUrl . '/' . $pagePath,
-        'og_image' => $baseUrl . '/assets/images/commercial-2027/printed-photo-op-concept.webp',
+        'og_image' => $baseUrl . '/assets/images/commercial-2027/printed-photo-op-concept-v2.webp',
         'og_image_alt' => 'Concept image of a custom printed backdrop, fabric drape and floor graphic at a South Florida event',
     ],
     'schemaJson' => [

@@ -18,6 +18,8 @@ const route = '/event-branding-printing-south-florida/';
       assert.equal(await page.locator('main h1').count(), 1);
       assert.equal(await page.locator('main h1').innerText(), 'Event Branding & Printing');
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base + route);
+      assert.match(await page.locator('.vnv-division-hero__image').getAttribute('src'), /printed-photo-op-concept-v2\.webp/);
+      assert.match(await page.locator('meta[property="og:image"]').getAttribute('content'), /printed-photo-op-concept-v2\.webp/);
       assert.deepEqual(await page.locator('.vnv-division-card h3').allInnerTexts(), [
         'Printed Photo Ops', 'Custom Neon Signs', 'Welcome Boards & Seating Charts', 'Dance Floor Wraps',
       ]);
@@ -28,6 +30,7 @@ const route = '/event-branding-printing-south-florida/';
         if (width === 390) assert((await card.boundingBox()).height <= 220, 'Mobile card exceeds 220px');
       }
       assert.match(await cards.nth(0).innerText(), /From \$450/);
+      assert.match(await cards.nth(0).locator('img').getAttribute('src'), /printed-photo-op-concept-v2\.webp/);
       assert.match(await cards.nth(1).innerText(), /Small \$250, Medium \$450, Large \$750/);
       assert.match(await cards.nth(2).innerText(), /From \$120/);
       assert.match(await cards.nth(3).innerText(), /8x8 \$600, 10x10 \$800/);

@@ -15,7 +15,7 @@
 {% include 'templates/layout/publicHeaderVnv.html.twig' %}
 <main class="vnv-division-page vnv-offer--corporate-boxed-meals">
     <header class="vnv-division-hero">
-        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/commercial-2027/printed-photo-op-concept.webp') }}" alt="Concept image of a custom printed backdrop, fabric drape and floor graphic at a South Florida event" width="1600" height="900" fetchpriority="high" decoding="async">
+        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/commercial-2027/printed-photo-op-concept-v2.webp') }}" alt="Concept image of a custom printed backdrop, fabric drape and floor graphic at a South Florida event" width="1600" height="900" fetchpriority="high" decoding="async">
         <div class="vnv-division-hero__shade"></div>
         <div class="vnv-division-inner vnv-division-hero__content">
             <a class="vnv-division-crumb" href="{{ path('services/visual-experiences/') }}">Visual Experiences <span aria-hidden="true">↗</span></a>
@@ -34,7 +34,7 @@
         <h2 id="branding-make-heading">What we make</h2>
         <div class="vnv-division-grid vnv-division-grid--visual">
             <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.photo_op) }}">
-                <img src="{{ asset_for('assets/images/commercial-2027/printed-photo-op-concept.webp') }}" alt="" width="1600" height="900" loading="lazy" decoding="async">
+                <img src="{{ asset_for('assets/images/commercial-2027/printed-photo-op-concept-v2.webp') }}" alt="" width="1600" height="900" loading="lazy" decoding="async">
                 <span class="vnv-division-card__shade"></span>
                 <span class="vnv-division-card__body"><h3>Printed Photo Ops</h3><span>Fabric backdrop, floor graphic and printed drapes designed as one scene. {{ product_prices.photo_op.base is defined ? 'From ' ~ product_prices.photo_op.base ~ '.' : 'Request a quote.' }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
             </a>
