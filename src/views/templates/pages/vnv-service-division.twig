@@ -33,7 +33,7 @@
     <section id="division-services" class="vnv-division-inner vnv-division-section vnv-division-services">
         <p class="vnv-division-kicker">Explore our services</p>
         <h2>{{ story.services_heading }}</h2>
-        <div class="vnv-division-grid{% if division.url == 'services/visual-experiences/' %} vnv-division-grid--visual{% endif %}">
+        <div class="vnv-division-grid{% if division.url in ['services/visual-experiences/', 'services/entertainment-media/'] %} vnv-division-grid--visual{% endif %}">
             {% for card in division.cards %}
                 <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-service-{{ loop.index }}">
                     <img src="{{ asset_for(card.image) }}" alt="" width="640" height="430" decoding="async" loading="lazy">

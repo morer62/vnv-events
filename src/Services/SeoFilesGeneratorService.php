@@ -540,6 +540,9 @@ class SeoFilesGeneratorService
         $ownerId = AvomealContext::ownerId();
         $siteKey = SiteContext::siteKey();
         $proposalSlugs = $siteKey === 'vnvevents' ? VnvStoreProduction::PROPOSALS : [];
+        $sitemapExclusions = $siteKey === 'vnvevents'
+            ? [...$proposalSlugs, ...VnvCommercialCatalog::hiddenCatalogProductSlugs()]
+            : [];
         if ($proposalSlugs) {
             $services = VnvProductionCatalog::services();
             $modified = max(
@@ -563,7 +566,7 @@ class SeoFilesGeneratorService
             foreach ($productsRepo->getPublicSitemapEntries(5000, $ownerId, $siteKey) as $product) {
                 if ((int)($product->is_addon_only ?? 0) === 1 || strtoupper((string)($product->product_role ?? 'MAIN')) === 'ADDON') continue;
                 $slug = trim((string)$product->slug, '/');
-                if (in_array($slug, $proposalSlugs, true)) continue;
+                if (in_array($slug, $sitemapExclusions, true)) continue;
                 $entries[] = $this->entry(
                     '/product/' . $slug,
                     $product->name ?? 'Product',

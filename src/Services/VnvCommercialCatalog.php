@@ -114,6 +114,12 @@ final class VnvCommercialCatalog
         return null;
     }
 
+    public static function hiddenCatalogProductSlugs(): array
+    {
+        $contentProduction = self::subdivision('content-production');
+        return ($contentProduction['public'] ?? true) === false ? $contentProduction['products'] : [];
+    }
+
     public static function productCards(): array
     {
         $repo = new StoreProductsRepository();
@@ -138,7 +144,7 @@ final class VnvCommercialCatalog
                 'concept' => $key === 'brand-activation',
             ];
         }
-        return $cards;
+        return array_diff_key($cards, array_flip(self::hiddenCatalogProductSlugs()));
     }
 
     public static function displayProduct(object $product): array
