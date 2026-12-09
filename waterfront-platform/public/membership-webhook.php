@@ -31,8 +31,10 @@ if (in_array($event->type, ['checkout.session.completed','checkout.session.async
     $session = $event->data->object;
     if (($session->metadata->waterfront_program ?? '') === 'membership' && ($session->payment_status ?? '') === 'paid') {
         try {
-            $account = (string)($event->account ?? '');
-            if (!preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D',$account)) throw new RuntimeException('Missing connected account.');
+            $account = (string)($event->account ?? 'platform');
+            if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D',$account)) {
+                throw new RuntimeException('Invalid payment account.');
+            }
             $club = new Club(connectClub(), sendClubLink(...));
             $club->membershipPayments()->reconcile((string)$session->id,$account);
         } catch (Throwable $error) {

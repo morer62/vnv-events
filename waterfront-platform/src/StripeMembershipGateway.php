@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use Stripe\StripeClient;
 
-/** Same Stripe Checkout + Connect pattern as VNV's Break Club, scoped to Waterfront offers. */
+/** Stripe TEST Checkout on VNV's platform or an onboarded Connect account. */
 final class StripeMembershipGateway implements MembershipPaymentGateway
 {
     private readonly StripeClient $client;
@@ -18,6 +18,9 @@ final class StripeMembershipGateway implements MembershipPaymentGateway
 
     public function create(array $offer, string $account): object
     {
+        if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) {
+            throw new RuntimeException('Invalid Stripe TEST destination.');
+        }
         $reference = [
             'waterfront_program' => 'membership',
             'offer_id' => $offer['id'],
@@ -43,16 +46,18 @@ final class StripeMembershipGateway implements MembershipPaymentGateway
             // Returning to the portal does not grant access; reconciliation does.
             'success_url' => $base . '/index.php?view=profile&checkout_return=1',
             'cancel_url' => $base . '/index.php?view=profile&checkout_return=cancelled',
-        ], [
-            'stripe_account' => $account,
-            'idempotency_key' => 'waterfront-membership-' . $offer['id'] . '-1',
-        ]);
+        ], $account === 'platform'
+            ? ['idempotency_key' => 'waterfront-membership-' . $offer['id'] . '-1']
+            : ['stripe_account' => $account, 'idempotency_key' => 'waterfront-membership-' . $offer['id'] . '-1']);
     }
 
     public function retrieve(string $sessionId, string $account): object
     {
+        if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) {
+            throw new RuntimeException('Invalid Stripe TEST destination.');
+        }
         return $this->client->checkout->sessions->retrieve($sessionId, [
             'expand' => ['payment_intent.latest_charge'],
-        ], ['stripe_account' => $account]);
+        ], $account === 'platform' ? [] : ['stripe_account' => $account]);
     }
 }

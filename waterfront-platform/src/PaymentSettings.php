@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Level 1 selects only a Stripe Connect destination; secrets remain in the server environment. */
+/** Level 1 selects a Stripe TEST destination; secrets remain in the server environment. */
 final class PaymentSettings
 {
     public function __construct(private readonly PDO $db, private readonly Club $club,
@@ -44,12 +44,14 @@ final class PaymentSettings
     public function save(array $operator, string $account, bool $enabled): void
     {
         $this->club->staffOnly($operator,true);
-        if (!preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) throw new ClubError('Enter a Stripe connected account ID.');
+        if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) {
+            throw new ClubError('Select the VNV platform or enter a Stripe connected account ID.');
+        }
         if ($enabled && !self::testGateOpen()) throw new ClubError('Test checkout is not enabled on this server.',409);
         if ($enabled) {
             try {
                 $lookup = $this->accountLookup ?? static fn(string $id): object =>
-                    (new Stripe\StripeClient(setting('WATERFRONT_STRIPE_KEY')))->accounts->retrieve($id);
+                    (new Stripe\StripeClient(setting('WATERFRONT_STRIPE_KEY')))->accounts->retrieve($id === 'platform' ? null : $id);
                 $stripeAccount = $lookup($account);
                 if (($stripeAccount->charges_enabled ?? false) !== true || ($stripeAccount->details_submitted ?? false) !== true) {
                     throw new ClubError('This Stripe TEST account cannot accept Checkout yet. Complete its test onboarding first.',409);

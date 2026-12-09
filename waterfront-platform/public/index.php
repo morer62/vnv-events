@@ -453,10 +453,10 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <?php elseif ($view === 'operations' && $staff): ?>
 <section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment settings', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
 <?php if ($section === 'payment-settings' && $admin && $membershipEnabled): $paymentSettings=$club->paymentSettings()->current($u); ?>
-<section class="wf-block"><h2>Test checkout</h2><p>Only Level 1 can choose the Stripe destination. This screen never accepts API or webhook secrets, and live payments cannot be enabled here.</p>
+<section class="wf-block"><h2>Test checkout</h2><p>Only Level 1 can choose the Stripe destination. Use <code>platform</code> for VNV's main test account, or an onboarded <code>acct_...</code> connected account. This screen never accepts API or webhook secrets, and live payments cannot be enabled here.</p>
 <p>Server test key: <?= $paymentSettings['test_key_ready']?'Configured':'Missing' ?> · Server gate: <?= $paymentSettings['server_gate']?'Open':'Closed' ?> · Webhook signing key: <?= $paymentSettings['webhook_ready']?'Configured':'Missing' ?></p>
 <?php startForm('payment-settings-save'); ?>
-<label>Stripe test connected account ID <input name="stripe_account" required maxlength="100" pattern="acct_[A-Za-z0-9]{8,95}" value="<?= h($paymentSettings['account']) ?>"></label>
+<label>Stripe test destination <input name="stripe_account" required maxlength="100" pattern="platform|acct_[A-Za-z0-9]{8,95}" value="<?= h($paymentSettings['account'] ?: 'platform') ?>"></label>
 <label class="choice"><input type="checkbox" name="test_checkout_enabled" value="1"<?= $paymentSettings['enabled']?' checked':'' ?>> Allow Level 4 to generate private TEST checkout links for signed agreements</label>
 <?php button('Save test payment settings'); ?></section>
 <section class="wf-block"><h2>Email transport</h2><p>Waterfront can use VNV's approved SMTP transport through separate private server configuration. Credentials are never displayed here.</p>

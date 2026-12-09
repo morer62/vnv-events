@@ -28,7 +28,7 @@ final class MembershipPayments
     {
         if (!MembershipRequests::enabled()) throw new ClubError('Membership payments are not open yet.', 404);
         $this->club->staffOnly($operator);
-        if (!preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) {
+        if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) {
             throw new ClubError('Configure a valid payment account first.', 409);
         }
         $this->db->beginTransaction();
