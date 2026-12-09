@@ -24,6 +24,8 @@ const route = '/set-space-design-south-florida/';
       const cards = page.locator('.vnv-division-grid--visual .vnv-division-card');
       assert.match(await cards.nth(2).locator('img').getAttribute('src'), /printed-backdrop-natural\.webp$/);
       assert.match(await cards.nth(3).locator('img').getAttribute('src'), /ceiling-draping-natural\.webp$/);
+      assert.match(await cards.nth(2).innerText(), /Quoted per project/);
+      assert.doesNotMatch(await cards.nth(2).innerText(), /\$\d/);
       assert.equal(await cards.nth(2).locator('small').innerText(), 'Concept image');
       assert.equal(await cards.nth(3).locator('small').innerText(), 'Concept image');
       for (const card of await cards.all()) {
@@ -76,6 +78,15 @@ const route = '/set-space-design-south-florida/';
       const productImage = productPage.locator('#pp-main-image');
       assert.match(await productImage.getAttribute('src'), new RegExp(`${image.replace('.', '\\.')}($|\\?)`));
       assert(await productImage.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+      if (slug === 'custom-foam-board-or-fabric-backdrops') {
+        assert.equal(await productPage.locator('#product-price-display').innerText(), 'Quoted per project');
+        const options = productPage.locator('[data-vnv-product-options]');
+        assert.doesNotMatch(await options.innerText(), /\$\d/);
+        assert(await options.getByRole('link', { name: 'Request a Quote' }).isVisible());
+        const schemas = (await productPage.locator('script[type="application/ld+json"]').allTextContents()).map(JSON.parse);
+        const product = schemas.flatMap(item => item['@graph'] || [item]).find(item => item['@type'] === 'Product');
+        assert(product && !Object.hasOwn(product, 'offers'));
+      }
       await productPage.close();
       console.log(`PASS product image ${slug}`);
     }

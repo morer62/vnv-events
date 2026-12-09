@@ -29,11 +29,15 @@ try {
         if ($product === null) {
             continue;
         }
+        $productImages[$key] = (string)($product->main_image ?? '');
+        if (VnvCommercialCatalog::isQuotedPerProject($slug)) {
+            continue;
+        }
+
         $amount = $products->getEffectivePrice($product);
         if ($amount > 0) {
             $productPrices[$key] = VnvCommercialCatalog::money($amount);
         }
-        $productImages[$key] = (string)($product->main_image ?? '');
     }
 } catch (Throwable $exception) {
     error_log('Set & Space Design catalog lookup failed: ' . $exception->getMessage());

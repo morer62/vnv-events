@@ -24,6 +24,19 @@ assert(substr_count($template, 'class="vnv-division-card"') === 4);
 assert(str_contains($template, 'vnv-set-space-know__grid'));
 assert(substr_count($template, 'class="vnv-set-space-know__card"') === 4);
 assert(str_contains($template, '.vnv-set-space-page .vnv-set-space-know'));
+assert(str_contains($template, 'Foam board or fabric with your design. Quoted per project.'));
+$printedBackdrop = (object) [
+    'slug' => 'custom-foam-board-or-fabric-backdrops',
+    'name' => 'Custom Foam Board or Fabric Backdrops',
+    'product_type' => 'VARIABLE',
+    'is_variable' => true,
+    'min_price' => 160,
+    'max_price' => 250,
+];
+$display = VnvCommercialCatalog::displayProduct($printedBackdrop);
+assert($display['quote_only']);
+assert($display['price'] === 'Quoted per project');
+assert($display['options'] === []);
 assert(str_contains($template, 'product_prices.drapes'));
 assert(str_contains($template, 'product_prices.ceiling'));
 assert(str_contains($template, 'product-category/backdrops-scenic-design/'));

@@ -1,6 +1,7 @@
 {% extends "templates/base.store.twig" %}
 {% set product_brand_label = is_gourmet_express|default(false) ? 'VNV Gourmet To Go' : (is_vnv_gourmet_service|default(false) ? 'VNV Gourmet' : 'VNV Events') %}
 {% set request_service_key = package_service ?: offer_request_service_key %}
+{% set project_quote = catalog_display.quote_only|default(false) %}
 {% set is_box_builder = product and product.slug in ['appetizer-box','appetizer-box-breakfast-brunch','dessert-box'] %}
 {% set brazo_meta_description = 'Light sponge rolled with pastry cream, topped with fresh strawberries. Serves 10–12. Pickup in Sunrise.' %}
 
@@ -553,7 +554,7 @@
 
                 <div class="pp-details">
                     <h1 class="pp-title">{{ catalog_display.name|default(product.name) }}</h1>
-                    <p class="pp-sub">{{ product.short_description ?: 'Explore the details of this product.' }}</p>
+                    <p class="pp-sub">{{ project_quote ? catalog_display.description : (product.short_description ?: 'Explore the details of this product.') }}</p>
 
                     {% if vnv_commercial_divisions is empty and not is_gourmet_express and not package_service %}<div class="pp-badges">
                         {% if product.product_type == 'VARIABLE' %}
@@ -624,7 +625,7 @@
             <select class="pp-select" id="inquiry-variation">
                 <option value="">Confirm options with our team</option>
                 {% for variation in product.variations %}
-                    <option value="{{ variation.id }}">{{ catalog_display.options[loop.index0].name|default(variation.name) }}{% if variation.effective_price > 0 %} (&#36;{{ variation.effective_price|number_format(2) }}){% endif %}</option>
+                    <option value="{{ variation.id }}">{{ catalog_display.options[loop.index0].name|default(variation.name) }}{% if not project_quote and variation.effective_price > 0 %} (&#36;{{ variation.effective_price|number_format(2) }}){% endif %}</option>
                 {% endfor %}
             </select>
         {% endif %}
@@ -633,15 +634,15 @@
                 <summary>{{ group.name }}</summary>
                 <div class="pp-catalog-grid">
                     {% for choice in group.choices %}
-                        <label><input type="checkbox" value="{{ choice.name }}"> {{ choice.name }}{% if product.slug in ['appetizer-box', 'appetizer-box-breakfast-brunch'] and choice.serve_label|default('')|upper starts with 'OVEN' %} <span class="pp-chip">OVEN</span>{% endif %}{% if choice.price_modifier > 0 %} (+&#36;{{ choice.price_modifier|number_format(2) }}){% endif %}</label>
+                        <label><input type="checkbox" value="{{ choice.name }}"> {{ choice.name }}{% if product.slug in ['appetizer-box', 'appetizer-box-breakfast-brunch'] and choice.serve_label|default('')|upper starts with 'OVEN' %} <span class="pp-chip">OVEN</span>{% endif %}{% if not project_quote and choice.price_modifier > 0 %} (+&#36;{{ choice.price_modifier|number_format(2) }}){% endif %}</label>
                     {% endfor %}
                 </div>
             </details>
         {% endfor %}
-        <p class="pp-helper">Our team confirms your selections, availability and final pricing.</p>
+        <p class="pp-helper">{{ project_quote ? 'Tell us the size, material and design you need for a custom quote.' : 'Our team confirms your selections, availability and final pricing.' }}</p>
         <a class="pp-btn pp-btn-main" href="{{ path('') }}?request_service={{ request_service_key|default('general')|url_encode }}#vnvRequestModal"
            data-vnv-open-request data-vnv-request-service="{{ request_service_key }}" data-vnv-request-product="{{ catalog_display.name|default(product.name) }}">
-            {{ is_gourmet_express ? 'Request Order' : 'Check Availability' }}
+            {{ project_quote ? 'Request a Quote' : (is_gourmet_express ? 'Request Order' : 'Check Availability') }}
         </a>
     </section>
 {% elseif product.purchase_mode|default('REQUEST') == 'REQUEST' %}
@@ -871,7 +872,7 @@
             </div>
         </section>
 
-        {% if not is_gourmet_express %}<section class="pp-block">
+        {% if not is_gourmet_express and (not project_quote or visible_product_description|trim) %}<section class="pp-block">
             <h3>Product Description</h3>
             <div class="pp-desc">{% if catalog_display and product.slug == 'dj-sound-services-for-events' %}{{ catalog_display.description }}{% for option in catalog_display.options %}<p>{{ option.name }}{% if option.price %} / {{ option.price }} per hour{% endif %}</p>{% endfor %}{% else %}{{ visible_product_description|raw }}{% endif %}</div>
         </section>{% endif %}
@@ -949,7 +950,7 @@
     {% endif %}
 </main>
 
-{% if store_active and vnv_commercial_divisions is empty %}
+{% if not project_quote and store_active and vnv_commercial_divisions is empty %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const galleryImage = document.getElementById('pp-main-image');
@@ -1811,7 +1812,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (requestedEditIndex >= 0 && isBoxBuilder) loadBoxForEditing(requestedEditIndex);
 });
 </script>
-{% else %}
+{% elseif not project_quote %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const variationSelect = document.getElementById('variation-select');

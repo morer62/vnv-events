@@ -19,6 +19,10 @@ final class VnvCommercialCatalog
         'content-production' => ['Event recap footage', 'Sponsor content', 'Interviews and event highlights'],
     ];
 
+    private const PROJECT_QUOTE_DESCRIPTIONS = [
+        'custom-foam-board-or-fabric-backdrops' => 'Foam board or fabric with your design.',
+    ];
+
     private const PRIMARY = [
         'pasta-station' => ['Pasta Station', 'From $19 per person', '25-guest minimum', 'Three pastas, three sauces, two proteins and live chefs.'],
         'taco-station' => ['Taco Station', 'From $19 per person', '25-guest minimum'],
@@ -147,10 +151,16 @@ final class VnvCommercialCatalog
         return array_diff_key($cards, array_flip(self::hiddenCatalogProductSlugs()));
     }
 
+    public static function isQuotedPerProject(string $slug): bool
+    {
+        return isset(self::PROJECT_QUOTE_DESCRIPTIONS[$slug]);
+    }
+
     public static function displayProduct(object $product): array
     {
         $slug = $product->slug;
         $published = self::PRIMARY[$slug] ?? null;
+        $projectQuote = self::isQuotedPerProject($slug);
         $amount = (float)($product->effective_price ?? $product->price ?? 0);
         if (($product->product_type ?? null) === StoreProductsRepository::PRODUCT_TYPE_VARIABLE) {
             $amount = !empty($product->is_addon_only) || ($product->product_role ?? '') === 'ADDON'
@@ -168,12 +178,13 @@ final class VnvCommercialCatalog
         return [
             'slug' => $slug,
             'name' => $published[0] ?? $product->name,
-            'price' => $primary ?? $published[1] ?? $price,
+            'price' => $projectQuote ? 'Quoted per project' : ($primary ?? $published[1] ?? $price),
+            'quote_only' => $projectQuote,
             'minimum' => $published[2] ?? '',
-            'description' => $published[3] ?? mb_strimwidth($description, 0, 155, '...'),
+            'description' => self::PROJECT_QUOTE_DESCRIPTIONS[$slug] ?? $published[3] ?? mb_strimwidth($description, 0, 155, '...'),
             'image' => $photo,
             'concept' => in_array($slug, ['immersive-photo-rooms', 'printed-photo-op-backdrop-floor-graphic'], true),
-            'options' => self::priceOptions($slug, (array)($product->variations ?? [])),
+            'options' => $projectQuote ? [] : self::priceOptions($slug, (array)($product->variations ?? [])),
         ];
     }
 
