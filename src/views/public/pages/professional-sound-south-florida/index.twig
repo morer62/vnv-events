@@ -58,12 +58,12 @@
                     <div class="vnv-division-card__body px-2 py-2 px-sm-3 py-sm-3 gap-1">
                         <h3 id="sound-level-{{ loop.index }}">{{ level.name }}</h3>
                         <span class="lh-sm">{{ level.summary }}</span>
-                        <ul class="ps-2 mb-0 small lh-sm">
+                        <ul class="ps-3 mb-0 small lh-sm">
                             {% for feature in level.features %}<li>{{ feature }}</li>{% endfor %}
                         </ul>
                         <span class="lh-sm pe-4">
                             {% for price in level.prices %}
-                                {{ loop.first ? price.label : price.label|replace({' guests': ''}) }} <strong>{{ price.price }}</strong>{% if not loop.last %} · {% endif %}
+                                <span class="text-nowrap">{{ loop.first ? price.label : price.label|replace({' guests': ''}) }} <strong>{{ price.price }}</strong></span>{% if not loop.last %} · {% endif %}
                             {% else %}
                                 Check availability
                             {% endfor %}
