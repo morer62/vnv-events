@@ -42,7 +42,7 @@
 {% endif %}
 {% else %}
 {% if club_section == 'events' %}<section class="card p-4" role="status"><h2>Upcoming events</h2><p>Club events become available after your membership is approved and activated.</p><a class="btn btn-outline-primary" href="?club_section=membership">View membership status</a></section>{% else %}
-{% if pending_verification %}<section class="card p-4" role="status"><h2>Confirm your email</h2><p>Check your email to confirm your application. If the link expired, request a new confirmation from your VNV account.</p><form method="post"><input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="action" value="resend"><button class="btn btn-outline-primary">Resend confirmation</button></form></section>
+{% if pending_verification %}<section class="card p-4" role="status"><h2>Confirm your email</h2><p>Check your email to confirm your application. If the link expired, request a new confirmation from your club account.</p><form method="post"><input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="action" value="resend"><button class="btn btn-outline-primary">Resend confirmation</button></form></section>
 {% elseif application %}
 <section class="card p-4" role="status">
 <h2>Your membership request</h2>
@@ -54,7 +54,7 @@
 </section>
 {% else %}
 <section class="card p-4"><h2>Request membership review</h2>
-<p>Your signed-in VNV account provides your name and email. Tell our team a little more so they can contact you.</p>
+<p>Your signed-in club account provides your name and email. Tell our team a little more so they can contact you.</p>
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="action" value="apply">
 <label class="d-block">Phone<input class="form-control" type="tel" name="phone" value="{{ user.phone }}" maxlength="32" required></label>

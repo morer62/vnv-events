@@ -1,6 +1,6 @@
 {% extends 'templates/base.admin.twig' %}{% block body %}<main class="container py-4">
 <h1>The Waterfront Mom Club</h1>
-<p>Review applications, prepare a private VNV membership order with an approved agreement and fee, then send the signature and payment link. Only a signed, fully paid order can start a one-year term.</p>{% if notice %}<div role="status" class="alert alert-{{ notice.type }}">{{ notice.text }}</div>
+<p>Review applications, prepare a private club membership order with an approved agreement and fee, then send the signature and payment link. Only a signed, fully paid order can start a one-year term.</p>{% if notice %}<div role="status" class="alert alert-{{ notice.type }}">{{ notice.text }}</div>
 {% endif %}
 <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Waterfront management">
 <a class="btn {{ club_section == 'events' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=events">Club events</a>
@@ -29,7 +29,7 @@
 </td>
 <td>{{ experiences[application.experience].name }}<p>{{ application.message }}</p>
 </td>
-<td>{{ application.status }}<br>{{ application.verified_at ? 'Email confirmed' : 'Awaiting email confirmation' }}<br>{{ application.vnv_user_id ? 'VNV account linked' : 'Awaiting VNV account link' }}<br>
+<td>{{ application.status }}<br>{{ application.verified_at ? 'Email confirmed' : 'Awaiting email confirmation' }}<br>{{ application.vnv_user_id ? 'Club account linked' : 'Awaiting club account link' }}<br>
 {% if application.suspended_at %}<span class="text-danger">Suspended</span>
 {% elseif application.membership_expires_at %}Term: {{ application.membership_starts_at|date('M j, Y') }} to {{ application.membership_expires_at|date('M j, Y') }}
 {% elseif application.status == 'APPROVED' %}Contract and payment pending{% endif %}
@@ -47,7 +47,7 @@
 <input type="hidden" name="application_id" value="{{ application.id }}">
 <label class="d-block">Annual membership fee · USD<input class="form-control" type="number" name="annual_fee" min="0.01" max="99999.99" step="0.01" required></label>
 <label class="d-block mt-2">Approved membership agreement<select class="form-control" name="contract_id" required><option value="">Select an existing contract</option>{% for contract in membership_contracts %}<option value="{{ contract.id }}">{{ contract.title }}</option>{% endfor %}</select></label>
-<button class="btn btn-outline-primary mt-2" {{ membership_contracts is empty ? 'disabled' : '' }}>Create private VNV order</button>
+<button class="btn btn-outline-primary mt-2" {{ membership_contracts is empty ? 'disabled' : '' }}>Create private membership order</button>
 <p class="small mt-2"><a href="/panel/planner-hub/management/orders/contracts">Manage contract templates</a>. No price or agreement is published until you enter and approve it.</p>
 </form>{% endif %}
 {% if application.membership_link %}<p class="mb-1"><a href="{{ application.membership_link }}" target="_blank" rel="noopener noreferrer">Open client contract and payment link</a></p>
@@ -139,7 +139,7 @@
 </section>{% endif %}
 {% if club_section == 'settings' %}<section class="card p-3">
 <h2>Club settings</h2>
-<p>Membership agreements use the existing VNV contract and payment workflow. Club event publication and subscriber approvals stay in their dedicated Waterfront areas.</p>
+<p>Membership agreements use the existing secure contract and payment workflow. Club event publication and subscriber approvals stay in their dedicated Waterfront areas.</p>
 <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="/panel/planner-hub/management/orders/contracts">Membership agreement templates</a><a class="btn btn-outline-primary" href="?club_section=members">Review subscribers</a><a class="btn btn-outline-primary" href="?club_section=events">Manage club events</a></div>
 </section>{% endif %}
 </main>{% endblock %}
