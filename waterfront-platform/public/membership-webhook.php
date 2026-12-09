@@ -11,20 +11,31 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     exit;
 }
-$secret = setting('WATERFRONT_STRIPE_WEBHOOK_SECRET');
-if (!PaymentSettings::testKeyConfigured() || !str_starts_with($secret,'whsec_')) {
-    http_response_code(503);
-    exit;
-}
 try {
     $raw = file_get_contents('php://input', false, null, 0, 1048577);
     if ($raw === false || strlen($raw) > 1048576) {
         http_response_code(413);
         exit;
     }
-    $event = Stripe\Webhook::constructEvent($raw, $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '', $secret);
+    $club = new Club(connectClub(), sendClubLink(...));
+    $candidates = $club->paymentProviders()->webhookCandidates();
+    $legacySecret = setting('WATERFRONT_STRIPE_WEBHOOK_SECRET');
+    if (PaymentSettings::testKeyConfigured() && str_starts_with($legacySecret, 'whsec_')) {
+        $candidates[] = ['webhook_secret'=>$legacySecret, 'legacy'=>true];
+    }
+    if (!$candidates) { http_response_code(503); exit; }
+    $event = null;
+    $matched = null;
+    foreach ($candidates as $candidate) {
+        try {
+            $event = Stripe\Webhook::constructEvent($raw, $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '', $candidate['webhook_secret']);
+            $matched = $candidate;
+            break;
+        } catch (Throwable) { /* Try the next dedicated signing secret. */ }
+    }
+    if (!$event || !$matched) { http_response_code(400); exit; }
 } catch (Throwable) {
-    http_response_code(400);
+    http_response_code(503);
     exit;
 }
 if (in_array($event->type, ['checkout.session.completed','checkout.session.async_payment_succeeded'],true)) {
@@ -35,8 +46,8 @@ if (in_array($event->type, ['checkout.session.completed','checkout.session.async
             if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D',$account)) {
                 throw new RuntimeException('Invalid payment account.');
             }
-            $club = new Club(connectClub(), sendClubLink(...));
-            $club->membershipPayments()->reconcile((string)$session->id,$account);
+            $gateway = $club->membershipPayments($matched);
+            $gateway->reconcile((string)$session->id,$account);
         } catch (Throwable $error) {
             error_log('Waterfront membership payment reconciliation failed (' . get_class($error) . ').');
             http_response_code(503);

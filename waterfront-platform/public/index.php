@@ -59,19 +59,20 @@ function partnerForm(?array $partner=null): void
     button($partner ? 'Save partner' : 'Create partner draft');
 }
 
-function membershipOfferForm(string $requestId, ?array $offer): void
+function membershipOfferForm(Club $club, string $requestId, ?array $offer): void
 {
     if ($offer && $offer['state'] !== 'draft') {
         echo '<p>Agreement: ' . h($offer['state']) . ' · $' . h(number_format((int)$offer['amount_cents']/100,2)) . ' USD</p>';
         if ($offer['paid_at']) echo '<p>Payment verified. Club term ends ' . h(eastern($offer['ends_at'])) . '.</p>';
         if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
         else echo '<p>Member sign-in link: <a href="' . h(storefrontUrl() . '/index.php?view=login') . '">Open member sign-in</a>. The agreement appears in their profile.</p>';
-        if ($offer['state'] === 'signed' && !$offer['paid_at'] && PaymentSettings::testGateOpen()) {
+        if ($offer['state'] === 'signed' && !$offer['paid_at'] && $club->membershipCheckoutReady()) {
+            $mode = $club->membershipPaymentEnvironment() === 'production' ? 'payment' : 'TEST payment';
             if ($offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')) {
-                echo '<label>Private TEST payment link <input readonly value="' . h($offer['checkout_url']) . '"></label>';
+                echo '<label>Private ' . h($mode) . ' link <input readonly value="' . h($offer['checkout_url']) . '"></label>';
             } else {
-                startForm('membership-test-link',['offer'=>$offer['id']]);
-                button('Create private TEST payment link');
+                startForm('membership-payment-link',['offer'=>$offer['id']]);
+                button('Create private ' . $mode . ' link');
             }
         }
         return;
@@ -131,8 +132,8 @@ try {
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
                 'operator-invite' => '?view=operations&section=users&tab=team',
-                'membership-review','membership-offer-save','membership-offer-issue','membership-test-link' => '?view=operations&section=membership',
-                'payment-settings-save' => '?view=operations&section=payment-settings',
+                'membership-review','membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link' => '?view=operations&section=membership',
+                'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
@@ -329,7 +330,7 @@ startForm('membership-renewal-request'); button('Request renewal review'); endif
 <label class="choice"><input type="checkbox" name="esign_consent" value="1" required> I have read this exact agreement and agree to sign it electronically.</label>
 <?php button('Sign membership agreement'); ?>
 <?php else: ?><p><a href="?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p>
-<?php if (!$offer['paid_at'] && PaymentSettings::testGateOpen() && $offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')): ?>
+<?php if (!$offer['paid_at'] && $club->membershipCheckoutReady() && $offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')): ?>
 <p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open TEST checkout</a></p>
 <?php endif; endif; ?></article><?php endforeach; ?>
 <?php endif;
@@ -454,15 +455,51 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
 <section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
-<?php if ($section === 'payment-settings' && $admin): $paymentSettings=$club->paymentSettings()->current($u); ?>
-<section class="wf-block"><h2>Stripe Sandbox</h2><p>Your Level 1 account can choose the Stripe TEST destination. Use <code>platform</code> for VNV's main test account, or an onboarded <code>acct_...</code> connected account. This page does not accept secret keys or enable live payments.</p>
-<p>The private TEST payment link is created from <a href="?view=operations&amp;section=membership">Membership requests</a> only after an agreement is signed. This is not yet the VNV live Payment Providers module; no real membership charge can be issued here.</p>
-<?php if (!$paymentSettings['server_gate']): ?><p class="wf-payment-notice" role="status">Test checkout is not available yet. The private server setup must be completed before any membership payment link can be issued.</p><?php endif; ?>
-<details class="wf-payment-diagnostics"><summary>Technical setup status</summary><p>Membership workflow: <?= $membershipEnabled?'On':'Off' ?> · Server test key: <?= $paymentSettings['test_key_ready']?'Configured':'Missing' ?> · Server gate: <?= $paymentSettings['server_gate']?'Open':'Closed' ?> · Webhook signing key: <?= $paymentSettings['webhook_ready']?'Configured':'Missing' ?></p></details>
-<?php startForm('payment-settings-save'); ?>
-<label>Stripe test destination <input name="stripe_account" required maxlength="100" pattern="platform|acct_[A-Za-z0-9]{8,95}" value="<?= h($paymentSettings['account'] ?: 'platform') ?>"></label>
-<label class="choice"><input type="checkbox" name="test_checkout_enabled" value="1"<?= $paymentSettings['enabled']?' checked':'' ?>> Allow Level 4 to generate private TEST checkout links for signed agreements</label>
-<?php button('Save test payment settings'); ?></section>
+<?php if ($section === 'payment-settings' && $admin):
+    $providerRegistry=$club->paymentProviders();
+    $providerRows=$providerRegistry->list($u);
+    $activeProvider=$providerRegistry->activeCredentials();
+    $editId=inputText($_GET,'edit');
+    $editing=null;
+    foreach ($providerRows as $candidate) if ($candidate['id']===$editId) $editing=$candidate;
+?>
+<section class="wf-block"><h2>Payment providers</h2>
+<p>Manage Waterfront's own payment accounts. Credentials are kept in its private vault, separate from VNV Events. Only Level 1 can configure and activate a provider.</p>
+<p class="wf-payment-notice" role="status">Membership checkout: <?= $club->membershipCheckoutReady() ? h($club->membershipPaymentEnvironment()==='production'?'Production provider ready':'Sandbox provider ready') : 'Closed' ?>. A signed agreement is required before a private payment link can be created.</p>
+<?php if (!PaymentProviders::keyReady()): ?>
+<p>Initialize private encrypted storage before entering provider credentials. Back up the generated key with Waterfront's database; losing it makes saved credentials unreadable.</p>
+<?php startForm('payment-provider-key-init'); button('Initialize private payment storage'); ?>
+<?php else: ?>
+<div class="wf-table-wrap" tabindex="0" role="region" aria-label="Waterfront payment providers">
+<table class="wf-user-table"><thead><tr><th>Provider</th><th>Name</th><th>Environment</th><th>Currency</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead><tbody>
+<?php foreach ($providerRows as $p): ?>
+<tr><td data-label="Provider"><strong><?= h(ucfirst($p['provider_type'])) ?></strong></td>
+<td data-label="Name"><?= h($p['provider_name']) ?></td>
+<td data-label="Mode"><?= h($p['environment']==='production'?'Production':'Sandbox') ?></td>
+<td data-label="Currency"><?= h($p['currency']) ?></td>
+<td data-label="Status"><span class="wf-user-badge<?= $p['is_active']?' is-active':'' ?>"><?= $p['is_active']?'Active':'Inactive' ?></span></td>
+<td data-label="Verified"><?= $p['is_verified']?'Verified':'Not verified' ?><?= $p['last_verified_at']?' · '.h(eastern($p['last_verified_at'])):'' ?></td>
+<td data-label="Actions"><?php if (!$p['is_active']): ?><a href="?view=operations&amp;section=payment-settings&amp;edit=<?= h($p['id']) ?>#provider-form">Edit</a><?php else: ?>Active provider<?php endif; ?>
+<?php startForm('payment-provider-verify',['provider_id'=>$p['id']]); button('Test'); ?>
+<?php if ($p['is_active']): startForm('payment-provider-deactivate',['provider_id'=>$p['id']]); button('Deactivate');
+elseif ($p['is_verified'] && $p['provider_type']==='stripe'): startForm('payment-provider-activate',['provider_id'=>$p['id']]); button('Activate');
+else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':'Test before activating' ?><?php endif; ?></td></tr>
+<?php endforeach; ?>
+<?php if (!$providerRows): ?><tr><td colspan="7">No Waterfront payment provider configured yet.</td></tr><?php endif; ?>
+</tbody></table></div>
+<h3 id="provider-form"><?= $editing?'Edit '.h($editing['provider_name']):'Add payment provider' ?></h3>
+<?php startForm('payment-provider-save',$editing?['provider_id'=>$editing['id']]:[]); ?>
+<label>Provider <select name="provider_type" required><option value="stripe"<?= ($editing['provider_type']??'stripe')==='stripe'?' selected':'' ?>>Stripe</option><option value="square"<?= ($editing['provider_type']??'')==='square'?' selected':'' ?>>Square</option></select></label>
+<label>Name <input name="provider_name" required maxlength="100" value="<?= h($editing['provider_name']??'') ?>"></label>
+<label>Environment <select name="environment"><option value="sandbox"<?= ($editing['environment']??'sandbox')==='sandbox'?' selected':'' ?>>Sandbox</option><option value="production"<?= ($editing['environment']??'')==='production'?' selected':'' ?>>Production</option></select></label>
+<label>Publishable key / Square application ID <input name="public_key" required maxlength="255" autocomplete="off" value="<?= h($editing['public_key']??'') ?>"></label>
+<label>Secret key / Square access token <input name="secret_key" type="password" autocomplete="new-password" maxlength="1024"<?= $editing?'':' required' ?> placeholder="<?= $editing?'Leave blank to keep existing secret':'Required for a new provider' ?>"></label>
+<label>Dedicated Waterfront webhook signing secret <input name="webhook_secret" type="password" autocomplete="new-password" maxlength="1024"<?= $editing?'':' required' ?> placeholder="<?= $editing?'Leave blank to keep existing secret':'Required for a new provider' ?>"></label>
+<label>Square location ID (Square only) <input name="location_id" maxlength="100" value="<?= h($editing['location_id']??'') ?>"></label>
+<p>Stripe webhook URL: <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Register a separate endpoint and signing secret for Waterfront. Secret values are never shown after saving.</p>
+<p>Square credentials can be stored and tested here, but Square membership checkout is not connected yet and cannot be activated. Do not send members to Square from this screen.</p>
+<?php button($editing?'Save provider changes':'Add provider'); ?>
+<?php endif; ?></section>
 <?php endif; ?>
 <?php if ($section === 'smtp-settings' && $admin): $smtpSettings=$club->smtpSettings()->current($u); ?>
 <section class="wf-block"><h2>Transactional email</h2><p>Level 1 configures Waterfront's own SMTP provider. A test message must be accepted before these settings replace the private server fallback. The password is never displayed.</p>
@@ -491,7 +528,7 @@ startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','dec
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');
 elseif ($applicant['review_state']==='offer_pending' && $applicant['request_id']):
 $offer=$club->membershipOffers()->forRequest($u,$applicant['request_id']);
-membershipOfferForm($applicant['request_id'],$offer); endif; ?>
+membershipOfferForm($club,$applicant['request_id'],$offer); endif; ?>
 </article><?php endforeach; ?>
 <h2>Renewal requests</h2>
 <?php if (!$membershipQueue['renewals']): ?><p>No renewal requests yet.</p><?php endif; ?>
@@ -501,7 +538,7 @@ startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','
 startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'declined']); button('Decline renewal');
 elseif ($renewal['state']==='offer_pending'):
 $offer=$club->membershipOffers()->forRequest($u,$renewal['id']);
-membershipOfferForm($renewal['id'],$offer); endif; ?>
+membershipOfferForm($club,$renewal['id'],$offer); endif; ?>
 </article><?php endforeach; ?>
 <?php endif; ?>
 <?php if ($section === 'partners' && $admin): ?>

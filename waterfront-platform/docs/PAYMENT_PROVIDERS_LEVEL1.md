@@ -1,0 +1,13 @@
+# Waterfront Payment Providers (Level 1)
+
+The Level 1 screen follows VNV Events' add, test, activate, and deactivate flow, but uses Waterfront's own `club_payment_providers` table and encryption key. It does not read or change VNV Events provider records. Level 4 cannot view or edit these settings.
+
+Run `php bin/club.php migrate` before opening the new screen. The migration adds only `club_payment_providers`. No existing membership offers, checkout references, terms, or provider settings are deleted.
+
+Initialize the private payment vault from Level 1 and back up `var/payment-settings.key` with the Waterfront database, outside the web root. Alternatively configure `WATERFRONT_PAYMENT_SETTINGS_KEY` as a base64-encoded 32-byte value. Never regenerate a lost key over existing encrypted credentials. Enter Waterfront-specific Stripe sandbox or production keys, and register a dedicated Stripe webhook at the URL shown in the panel. Test credentials before activation. The screen never re-displays secret keys.
+
+The membership payment link remains private and requires an approved, signed agreement. A verified active Stripe sandbox provider can issue test links only when `WATERFRONT_MEMBERSHIP_WORKFLOW_ENABLED=1` and `WATERFRONT_TEST_CHECKOUT_ENABLED=1`. A production provider additionally requires `WATERFRONT_LIVE_CHECKOUT_ENABLED=1` in private server configuration. This flag defaults off. No live credentials are installed by the code deployment. Existing legacy sandbox checkouts remain reconcilable with their legacy signing secret; do not remove it while those payments are outstanding. Provider switching is blocked while there are unpaid checkout references.
+
+Square credentials can be stored and tested, but cannot be activated for memberships. The current checkout ledger and webhook reconciliation are Stripe-specific; a separate Square checkout and webhook implementation is required before Square can be used to collect membership payments. Do not treat Square configuration as a working payment flow.
+
+Deployment check: migrate; sign in as Level 1; confirm the vault initialization screen, provider table, and Level 4 denial; use isolated test keys and a disposable signed offer to create one Stripe test checkout, confirm the signed webhook grants exactly one annual term, and replay the webhook to confirm idempotency. No live payment should be made during this check. If a fault occurs, leave `WATERFRONT_LIVE_CHECKOUT_ENABLED=0`, stop issuing links, and retain the database and vault key for reconciliation. Roll back the application commit only after checking outstanding checkouts; never delete the provider table or key as a rollback step.

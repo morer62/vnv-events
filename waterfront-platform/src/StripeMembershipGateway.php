@@ -3,15 +3,17 @@ declare(strict_types=1);
 
 use Stripe\StripeClient;
 
-/** Stripe TEST Checkout on VNV's platform or an onboarded Connect account. */
+/** Stripe Checkout using the selected, isolated Waterfront provider credentials. */
 final class StripeMembershipGateway implements MembershipPaymentGateway
 {
     private readonly StripeClient $client;
 
-    public function __construct(string $secretKey)
+    public function __construct(string $secretKey, string $environment = 'sandbox')
     {
-        if (!preg_match('/\Ask_test_[A-Za-z0-9]+\z/D', $secretKey)) {
-            throw new RuntimeException('Only a private Stripe TEST key is accepted in this stage.');
+        $prefix = $environment === 'production' ? 'live' : 'test';
+        if (!in_array($environment, ['sandbox','production'], true)
+            || !preg_match('/\Ask_' . $prefix . '_[A-Za-z0-9]+\z/D', $secretKey)) {
+            throw new RuntimeException('The private Stripe key does not match the selected environment.');
         }
         $this->client = new StripeClient($secretKey);
     }

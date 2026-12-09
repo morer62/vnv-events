@@ -78,7 +78,8 @@ final class MembershipPayments
     /** Called only after a signed webhook or an authenticated provider lookup. */
     public function reconcile(string $sessionId, string $account): array
     {
-        if (!MembershipRequests::enabled()) throw new ClubError('Membership payments are not open yet.', 404);
+        // An already-issued checkout must still reconcile if operators close
+        // new sales while a provider is delivering its signed webhook.
         if (!preg_match('/\Acs_[A-Za-z0-9_]{8,185}\z/D', $sessionId)) throw new ClubError('Invalid checkout reference.', 400);
         $session = $this->gateway->retrieve($sessionId, $account);
         $this->db->beginTransaction();

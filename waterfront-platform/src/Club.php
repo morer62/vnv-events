@@ -30,9 +30,25 @@ final class Club
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
     public function paymentSettings(): PaymentSettings { return new PaymentSettings($this->db, $this); }
-    public function smtpSettings(): SmtpSettings { return new SmtpSettings($this->db, $this); }
-    public function membershipPayments(): MembershipPayments
+    public function paymentProviders(): PaymentProviders { return new PaymentProviders($this->db, $this); }
+    public function membershipCheckoutReady(): bool
     {
+        $providers = $this->paymentProviders();
+        return $providers->activeCredentials() ? $providers->checkoutReady() : PaymentSettings::testGateOpen();
+    }
+    public function membershipPaymentEnvironment(): string
+    {
+        return $this->paymentProviders()->activeCredentials()['environment'] ?? 'sandbox';
+    }
+    public function smtpSettings(): SmtpSettings { return new SmtpSettings($this->db, $this); }
+    public function membershipPayments(?array $provider = null): MembershipPayments
+    {
+        $provider ??= $this->paymentProviders()->activeCredentials();
+        if ($provider && empty($provider['legacy'])) {
+            if ($provider['provider_type'] !== 'stripe') throw new ClubError('The selected provider is not connected to membership checkout.', 409);
+            return new MembershipPayments($this->db, $this,
+                new StripeMembershipGateway($provider['secret_key'], $provider['environment']));
+        }
         if (!PaymentSettings::testKeyConfigured()) throw new ClubError('Stripe test credentials are not configured.', 409);
         return new MembershipPayments($this->db, $this, new StripeMembershipGateway(setting('WATERFRONT_STRIPE_KEY')));
     }

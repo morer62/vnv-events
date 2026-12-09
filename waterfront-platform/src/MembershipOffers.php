@@ -117,7 +117,7 @@ final class MembershipOffers
             t.paid_at,t.starts_at,t.ends_at,c.checkout_url FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
             LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id
             WHERE o.user_id=? AND o.state IN ('offered','signed') ORDER BY o.created_at DESC LIMIT 10", [$member['id']])->fetchAll();
-        if (!PaymentSettings::testGateOpen() || ($member['status'] ?? '') === 'suspended') {
+        if (!$this->club->membershipCheckoutReady() || ($member['status'] ?? '') === 'suspended') {
             foreach ($offers as &$offer) $offer['checkout_url'] = null;
             unset($offer);
         }

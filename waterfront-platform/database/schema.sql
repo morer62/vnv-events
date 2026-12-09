@@ -93,6 +93,25 @@ CREATE TABLE IF NOT EXISTS club_payment_settings (
     updated_at BIGINT NOT NULL,
     FOREIGN KEY (updated_by) REFERENCES club_users(id)
 );
+-- Dedicated Waterfront provider vault. Never share VNV's credential rows or
+-- encryption key. Activation is explicit and limited to verified providers.
+CREATE TABLE IF NOT EXISTS club_payment_providers (
+    id CHAR(32) PRIMARY KEY,
+    provider_type VARCHAR(12) NOT NULL,
+    provider_name VARCHAR(100) NOT NULL,
+    environment VARCHAR(12) NOT NULL,
+    currency CHAR(3) NOT NULL DEFAULT 'USD',
+    public_key VARCHAR(255) NOT NULL DEFAULT '',
+    secret_cipher TEXT NOT NULL,
+    webhook_cipher TEXT NOT NULL,
+    location_id VARCHAR(100) NOT NULL DEFAULT '',
+    is_active INT NOT NULL DEFAULT 0,
+    is_verified INT NOT NULL DEFAULT 0,
+    last_verified_at BIGINT,
+    updated_by CHAR(32) NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (updated_by) REFERENCES club_users(id)
+);
 -- Waterfront's own SMTP settings become active after a successful Level 1 test.
 -- The encryption key is private server configuration, never stored here.
 CREATE TABLE IF NOT EXISTS club_smtp_settings (

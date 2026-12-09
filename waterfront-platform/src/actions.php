@@ -263,6 +263,21 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'payment-settings-save':
             $club->paymentSettings()->save($u,inputText($data,'stripe_account'),isChecked($data,'test_checkout_enabled'));
             return ['message'=>'Test payment destination saved. Live payments remain disabled.'];
+        case 'payment-provider-key-init':
+            $club->paymentProviders()->initializeKey($u);
+            return ['message'=>'Private payment storage is ready. Include its key in your secure server backup.'];
+        case 'payment-provider-save':
+            $club->paymentProviders()->save($u,$data);
+            return ['message'=>'Payment provider saved. Verify its credentials before activation.'];
+        case 'payment-provider-verify':
+            $club->paymentProviders()->verify($u,inputText($data,'provider_id'));
+            return ['message'=>'Payment provider credentials verified.'];
+        case 'payment-provider-activate':
+            $club->paymentProviders()->activate($u,inputText($data,'provider_id'));
+            return ['message'=>'Payment provider activated. Checkout remains subject to the private server gate.'];
+        case 'payment-provider-deactivate':
+            $club->paymentProviders()->deactivate($u,inputText($data,'provider_id'));
+            return ['message'=>'Payment provider deactivated.'];
         case 'smtp-settings-save':
             $club->smtpSettings()->saveAndTest($u,$data);
             return ['message'=>'SMTP provider accepted the test email and settings were saved. Confirm receipt in your inbox.'];
@@ -270,9 +285,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->smtpSettings()->initializeKey($u);
             return ['message'=>'Private SMTP storage is ready. Back up the private key file before entering credentials.'];
         case 'membership-test-link':
-            $account = $club->paymentSettings()->activeTestAccount();
-            $club->membershipPayments()->createLink($u,inputText($data,'offer'),$account);
-            return ['message'=>'Private TEST checkout link is ready in the offer. No real charge has been made.'];
+        case 'membership-payment-link':
+            $provider = $club->paymentProviders()->activeCredentials();
+            if ($provider) $club->paymentProviders()->activeForCheckout();
+            $account = $provider ? 'platform' : $club->paymentSettings()->activeTestAccount();
+            $club->membershipPayments($provider)->createLink($u,inputText($data,'offer'),$account);
+            return ['message'=>$provider && $provider['environment'] === 'production'
+                ? 'Private payment link is ready in the offer. No charge has been made yet.'
+                : 'Private TEST checkout link is ready in the offer. No real charge has been made.'];
         case 'check-in':
             $club->checkIn($u, inputText($data, 'experience'), inputText($data, 'reservation'));
             return ['message'=>'Arrival recorded.'];
