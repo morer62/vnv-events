@@ -101,6 +101,32 @@
 .vnv-offer--visual .vnv-offer__hero { background: #211b36; }
 .vnv-offer__hero-grid { display: grid; align-items: center; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: clamp(1.5rem, 5vw, 4rem); }
 .vnv-offer__hero-grid h1 { margin: .7rem 0 1rem; color: #fff; max-width: 16ch; font-size: clamp(2.7rem, 6.2vw, 6rem); font-weight: 850; line-height: .98; letter-spacing: -.045em; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid h1 { max-width: 14ch; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.7rem, 6vw, 5.4rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid h1 em { color: #e8bf70; }
+.vnv-offer--bar-beverage .vnv-offer__hero { min-height: 72vh; display: grid; align-items: center; background: linear-gradient(90deg, rgba(6,9,9,.95), rgba(6,9,9,.58)), url('../images/staffing2.jpg') center/cover no-repeat; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid { display: block; }
+.vnv-offer--bar-beverage .vnv-offer__hero-grid > div { max-width: 760px; }
+.vnv-offer__breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; color: #fff; font-size: .85rem; font-weight: 800; }
+.vnv-offer--bar-beverage .vnv-offer__text-link { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .65rem 1rem; border: 2px solid #8fe6db; border-radius: 999px; color: #8fe6db; text-decoration: none; }
+.vnv-offer--bar-beverage .vnv-offer__text-link:hover { color: #fff; border-color: #fff; }
+@media (max-width: 760px) { .vnv-offer--bar-beverage .vnv-offer__hero { min-height: auto; padding-block: 62px 96px; } }
+.vnv-offer__eyebrow { margin: 0; color: var(--offer-highlight); font-size: .76rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.vnv-offer__intro { color: #f2eee9; }
+.vnv-offer__ideal { margin: 2.2rem 0 0; line-height: 1.6; }
+.vnv-offer__calculator { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.3rem; margin-top: 2rem; padding: clamp(1.4rem, 4vw, 2.5rem); border-radius: 1.5rem; background: #e8f3f0; }
+.vnv-offer__calculator h2 { margin: 0 0 .4rem; font-family: Georgia, "Times New Roman", serif; }
+.vnv-offer__calculator p { margin: 0; }
+.vnv-offer__faq { padding-bottom: clamp(3rem, 7vw, 5rem); }
+.vnv-offer__faq h2 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 5vw, 3.5rem); }
+.vnv-offer__faq details { border-bottom: 1px solid #cddbd9; padding: 1rem 0; }
+.vnv-offer__faq summary { cursor: pointer; font-weight: 800; }
+.vnv-offer__faq summary:focus-visible { outline: 3px solid #16877a; outline-offset: 4px; }
+.vnv-offer__faq p { max-width: 70ch; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary, .vnv-offer--gourmet-to-go .vnv-offer__faq summary, .vnv-offer--bar-beverage .vnv-offer__faq summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; list-style: none; font: 500 1rem/1.5 'Plus Jakarta Sans', Arial, sans-serif; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary::-webkit-details-marker, .vnv-offer--gourmet-to-go .vnv-offer__faq summary::-webkit-details-marker, .vnv-offer--bar-beverage .vnv-offer__faq summary::-webkit-details-marker { display: none; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq summary::after, .vnv-offer--gourmet-to-go .vnv-offer__faq summary::after, .vnv-offer--bar-beverage .vnv-offer__faq summary::after { content: '+'; flex: none; color: #105c51; font-size: 1.4rem; line-height: 1; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq details[open] summary::after, .vnv-offer--gourmet-to-go .vnv-offer__faq details[open] summary::after, .vnv-offer--bar-beverage .vnv-offer__faq details[open] summary::after { content: '−'; }
+.vnv-offer--corporate-boxed-meals .vnv-offer__faq p, .vnv-offer--gourmet-to-go .vnv-offer__faq p, .vnv-offer--bar-beverage .vnv-offer__faq p { margin: .8rem 0 .15rem; line-height: 1.55; }
 .vnv-offer__back,.vnv-offer__text-link { color: var(--offer-highlight); font-weight: 800; text-underline-offset: .25em; }
 .vnv-offer__back:hover,.vnv-offer__text-link:hover { color: #fff; }
 .vnv-offer__price { color: var(--offer-highlight); font-weight: 850; font-size: clamp(1.2rem, 3vw, 2rem); margin: 0 0 .6rem; }
@@ -183,6 +209,7 @@
 .vnv-division-section { padding-block: clamp(2.6rem, 5vw, 5rem); scroll-margin-top: 6rem; }
 .vnv-division-section h2, .vnv-division-platform h2, .vnv-division-cta h2 { margin: .3rem 0 1.4rem; font-size: clamp(2rem, 4vw, 3.6rem); line-height: 1.1; }
 .vnv-division-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.vnv-division-grid--visual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vnv-division-card { position: relative; display: flex; align-items: end; min-width: 0; min-height: 290px; overflow: hidden; isolation: isolate; border-radius: 1rem; background: #162c2a; color: #fff; text-decoration: none; }
 .vnv-division-card > img, .vnv-division-card__shade { position: absolute; inset: 0; width: 100%; height: 100%; }
 .vnv-division-card > img { z-index: -2; object-fit: cover; transition: transform .3s ease; }

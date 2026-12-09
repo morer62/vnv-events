@@ -14,7 +14,15 @@ $cardByName = static function (string $division, string $name): array {
 
 assert(str_contains(file_get_contents($root . '/src/views/public/404.php'), 'http_response_code(404);'));
 assert($cardByName('visual-experiences', 'Décor & Floral Design')['url'] === 'vnv-deco-flowers/');
-assert($cardByName('visual-experiences', 'Custom Photo Sets')['url'] === 'immersive-event-experiences/');
+assert($cardByName('visual-experiences', 'Set & Space Design')['url'] === 'set-space-design-south-florida/');
+assert($cardByName('visual-experiences', 'Set & Space Design')['image'] === 'assets/images/deco4.png');
+assert($cardByName('visual-experiences', 'Event Branding & Printing')['url'] === 'event-branding-printing-south-florida/');
+assert(count(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards']) === 4);
+$visual = VnvCommercialCatalog::divisions()['visual-experiences'];
+foreach (['custom-photo-sets', 'led-digital-experiences', 'lighting-special-effects', 'staging-dance-floors'] as $hidden) {
+    assert($visual['subdivisions'][$hidden]['public'] === false);
+    assert(!isset($visual['links'][$visual['subdivisions'][$hidden]['name']]));
+}
 assert($cardByName('entertainment-media', 'Photo Booth Experiences')['url'] === 'photo-booth-rental-video-photography-services-in-south-florida/');
 assert($cardByName('entertainment-media', 'Photography')['url'] === 'photo-booth-rental-video-photography-services-in-south-florida/');
 assert($cardByName('entertainment-media', 'Videography')['url'] === 'photo-booth-rental-video-photography-services-in-south-florida/');

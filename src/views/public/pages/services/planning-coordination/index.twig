@@ -1,0 +1,255 @@
+{% extends 'templates/base.twig' %}
+{% block styles %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-3'}) }}">
+    <style>
+        .vnv-planning-intro { max-width: 72ch; margin: -.4rem 0 1.4rem; color: #40534e; }
+        .vnv-planning-panel { display: block; }
+        .vnv-planning-panel h3, .vnv-planning-team h3 {
+            font: 700 1.35rem/1.25 'Playfair Display', Georgia, serif;
+            margin: 0 0 .6rem;
+        }
+        .vnv-planning-panel p { margin: 0 0 .7rem; }
+        .vnv-planning-list { padding-inline-start: 1.2rem; margin: 0; line-height: 1.6; }
+        .vnv-planning-list li + li { margin-top: .3rem; }
+        .vnv-planning-choice { margin: 1.25rem 0 0; }
+        .vnv-planning-steps { list-style: none; padding: 0; margin: 0; }
+        .vnv-planning-steps--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        .vnv-planning-team { margin-top: 1.5rem; }
+        .vnv-planning-faq .planning-question { border-top: 1px solid #cad5d4; padding: .75rem 0; }
+        .vnv-planning-faq .planning-question summary { cursor: pointer; font-weight: 700; }
+        .vnv-planning-faq .planning-question p { margin: .65rem 0; }
+        @media (max-width: 980px) {
+            .vnv-planning-steps--five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 600px) {
+            .vnv-planning-steps--five { grid-template-columns: 1fr; }
+        }
+    </style>
+{% endblock %}
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+{% set story = division.editorial %}
+<main class="vnv-division-page">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for(story.hero_image) }}" alt="{{ story.hero_alt }}" width="1440" height="720" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path('store-categories/') }}">All services <span aria-hidden="true">↗</span></a>
+            <p class="vnv-division-eyebrow">{{ story.eyebrow }}</p>
+            <h1>{{ story.title_before }}<em>{{ story.title_accent }}</em>{{ story.title_after }}</h1>
+            <p class="vnv-division-hero__subtitle">{{ story.subtitle }}</p>
+            <div class="vnv-division-actions">
+                <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request>Start a request</button>
+                <a class="vnv-division-button vnv-division-button--outline" href="#division-services">Explore services</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-pillars" aria-labelledby="division-value-heading">
+        <h2 id="division-value-heading" class="vnv-division-visually-hidden">Why work with VNV Events</h2>
+        {% for pillar in story.pillars %}
+            <div class="vnv-division-pillar">
+                <span class="vnv-division-pillar__number" aria-hidden="true">0{{ loop.index }}</span>
+                <h3>{{ pillar.title }}</h3>
+                <p>{{ pillar.description }}</p>
+            </div>
+        {% endfor %}
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="planning-roles">
+        <h2 id="planning-roles">Planner or coordinator?</h2>
+        <div class="vnv-division-grid vnv-division-grid--visual">
+            <article class="vnv-division-platform vnv-planning-panel">
+                <h3>Event Planner</h3>
+                <p>Builds your event with you</p>
+                <ul class="vnv-planning-list">
+                    <li>Starts months ahead</li>
+                    <li>Budget, vendors and contracts</li>
+                    <li>Venue walkthrough, layout and design</li>
+                    <li>Timeline built with you, step by step</li>
+                    <li>One point of contact the whole way</li>
+                </ul>
+            </article>
+            <article class="vnv-division-platform vnv-planning-panel">
+                <h3>Day-of Coordinator</h3>
+                <p>Runs the plan you already have</p>
+                <ul class="vnv-planning-list">
+                    <li>Starts at least 90 days before the event</li>
+                    <li>Reviews your contracts and confirms every vendor</li>
+                    <li>Builds the run-of-show, minute by minute</li>
+                    <li>Leads the final walkthrough at the venue</li>
+                    <li>In charge on site, from setup to last guest out</li>
+                </ul>
+            </article>
+        </div>
+        <p class="vnv-planning-choice">Have most of it planned? <strong>You need a coordinator.</strong> Starting from zero? <strong>You need a planner.</strong></p>
+    </section>
+
+    <section id="division-services" class="vnv-division-inner vnv-division-section vnv-division-services">
+        <p class="vnv-division-kicker">Explore our services</p>
+        <h2>{{ story.services_heading }}</h2>
+        <p class="vnv-planning-intro">{{ story.services_description }}</p>
+        <div class="vnv-division-grid vnv-division-grid--featured">
+            {% for card in division.cards %}
+                <a href="{{ path(card.url) }}" class="vnv-division-card" aria-labelledby="division-service-{{ loop.index }}">
+                    <img src="{{ asset_for(card.image) }}" alt="" width="640" height="430" decoding="async" loading="lazy">
+                    <span class="vnv-division-card__shade"></span>
+                    <span class="vnv-division-card__body">
+                        <h3 id="division-service-{{ loop.index }}">{{ card.name }}</h3>
+                        <span>{{ card.description }}</span>
+                        <span class="vnv-division-card__arrow" aria-hidden="true">↗</span>
+                    </span>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% set corporatePoints = [
+        ['More approvals', 'We work with your team, your budget owner and your brand guidelines.'],
+        ['A tighter agenda', 'Speakers, sessions and breaks timed to the minute.'],
+        ['Sound and A/V that work', 'A sound engineer and A/V tech plan the room before the day, not on the day.'],
+        ['Reporting after', 'A wrap-up with what happened, what it cost and what to repeat.'],
+    ] %}
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="planning-corporate">
+        <h2 id="planning-corporate">What changes in a corporate event</h2>
+        <p class="vnv-planning-intro">A company event has more people to answer to. We plan for that.</p>
+        <div class="vnv-division-grid vnv-division-grid--visual">
+            {% for point in corporatePoints %}
+                <article class="vnv-division-platform vnv-planning-panel">
+                    <h3>{{ point[0] }}</h3>
+                    <p>{{ point[1] }}</p>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% set workflow = [
+        ['Discovery call', 'We learn your event, your guests and your budget.'],
+        ['Proposal', 'One clear plan with scope, team and timeline.'],
+        ['Planning', 'Vendors, contracts, design and run-of-show, step by step.'],
+        ['Final walkthrough', 'We confirm every detail at the venue with the people who will run it.'],
+        ['Event day', 'Your coordinator leads. You enjoy it.'],
+    ] %}
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="planning-workflow">
+        <h2 id="planning-workflow">How we work</h2>
+        <ol class="vnv-division-grid vnv-planning-steps vnv-planning-steps--five">
+            {% for step in workflow %}
+                <li class="vnv-division-pillar">
+                    <span class="vnv-division-pillar__number" aria-hidden="true">0{{ loop.index }}</span>
+                    <h3>{{ step[0] }}</h3>
+                    <p>{{ step[1] }}</p>
+                </li>
+            {% endfor %}
+        </ol>
+    </section>
+
+    {% set productionLevels = [
+        ['Coordinator', 'You planned it. We run the day.'],
+        ['Planner', 'We plan it with you and run the day.'],
+        ['Production', 'Planner, coordinator and the lead of every department meet before the proposal. You get one plan, one budget and one timeline.'],
+    ] %}
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="planning-production">
+        <h2 id="planning-production">When your event needs more than a planner</h2>
+        <p class="vnv-planning-intro">Some events involve more teams: catering, décor, a sound engineer, A/V, photo and video. That's when we move to production.</p>
+        <ol class="vnv-division-grid vnv-planning-steps">
+            {% for level in productionLevels %}
+                <li class="vnv-division-pillar">
+                    <span class="vnv-division-pillar__number" aria-hidden="true">0{{ loop.index }}</span>
+                    <h3>{{ level[0] }}</h3>
+                    <p>{{ level[1] }}</p>
+                </li>
+            {% endfor %}
+        </ol>
+        <div class="vnv-planning-team">
+            <h3>Who's on a production team</h3>
+            <ul class="vnv-planning-list">
+                <li>Planner and coordinator</li>
+                <li>Catering and bar lead</li>
+                <li>Décor and set lead</li>
+                <li>Sound engineer and A/V tech</li>
+                <li>Photo and video lead</li>
+            </ul>
+        </div>
+        <div class="vnv-division-actions">
+            <a class="vnv-division-button vnv-division-button--gold" href="{{ path('event-production/') }}">How we produce <span aria-hidden="true">↗</span></a>
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="planning-booking">
+        <h2 id="planning-booking">When to book</h2>
+        <ul class="vnv-planning-list">
+            <li><strong>Weddings:</strong> start with your planner about a year before.</li>
+            <li><strong>Corporate events:</strong> at least 90 days before.</li>
+            <li><strong>Day-of coordination:</strong> at least 90 days before.</li>
+            <li><strong>Celebrations:</strong> the sooner, the better your choice of dates and vendors.</li>
+        </ul>
+    </section>
+
+    {% if story.platform is defined %}
+        <section class="vnv-division-inner vnv-division-platform">
+            <div>
+                <p class="vnv-division-kicker">One shared plan</p>
+                <h2>{{ story.platform.title }}</h2>
+                <p>{{ story.platform.description }}</p>
+            </div>
+            <a href="{{ path(story.platform.url) }}">{{ story.platform.link }} <span aria-hidden="true">↗</span></a>
+        </section>
+    {% endif %}
+
+    <section class="vnv-division-inner vnv-division-section vnv-division-related">
+        <p class="vnv-division-kicker">Complete your event</p>
+        <h2>One team for the whole event</h2>
+        <p>Add what you need. We coordinate it under one plan.</p>
+        <div class="vnv-division-related__grid">
+            {% for card in division.related %}
+                <a href="{{ path(card.url) }}">
+                    <img src="{{ asset_for(card.image) }}" alt="" width="440" height="320" decoding="async" loading="lazy">
+                    <span><strong>{{ card.name }}</strong><small>{{ card.description }}</small></span>
+                    <span aria-hidden="true">↗</span>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% set faqs = [
+        { question: 'Do I need a planner or a coordinator?', answer: "If you're starting from zero, a planner. If it's already planned, a coordinator." },
+        { question: 'When does the coordinator start?', answer: "At least 90 days before your event. That's the time it takes to confirm every vendor and build a run-of-show that works." },
+        { question: 'Do you plan corporate events?', answer: 'Yes. Meetings, launches, galas and team events, with sound and A/V planned in advance.' },
+        { question: "What's the difference between a planner and production?", answer: 'Production brings the lead of every department (catering, décor, sound, A/V, media) into one plan and one proposal.' },
+        { question: 'Can I book only one service, like catering?', answer: "Yes. Planning is optional, but it's what keeps every vendor on the same timeline." },
+        { question: 'Where are prices?', answer: "On each service page. Start a request and we'll send a proposal." },
+    ] %}
+    <section class="vnv-division-inner vnv-division-section vnv-planning-faq" aria-labelledby="planning-faq">
+        <h2 id="planning-faq">Frequently asked questions</h2>
+        {% for faq in faqs %}
+            <details class="planning-question" name="planning-faq">
+                <summary>{{ faq.question }}</summary>
+                <p>{{ faq.answer }}</p>
+            </details>
+        {% endfor %}
+    </section>
+    <script type="application/ld+json">{{ {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqs|map(faq => {
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+        }),
+    }|json_encode(constant('JSON_HEX_TAG'))|raw }}</script>
+
+    <section class="vnv-division-cta">
+        <div class="vnv-division-inner">
+            <div>
+                <h2>Tell us about your event</h2>
+                <p>Date, guest count and location. We'll reply with options that fit.</p>
+            </div>
+            <div class="vnv-division-actions">
+                <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request>Start a request</button>
+                <a class="vnv-division-button vnv-division-button--outline" href="#division-services">Explore services</a>
+            </div>
+        </div>
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

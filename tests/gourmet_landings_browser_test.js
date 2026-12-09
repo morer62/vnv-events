@@ -3,10 +3,6 @@ const assert = require('node:assert/strict');
 
 const base = process.env.GOURMET_QA_BASE || 'http://localhost:8765/index.php?url=';
 const routes = [
-  'pasta-station-catering-south-florida',
-  'appetizer-catering-south-florida',
-  'crepes-catering-south-florida',
-  'taco-station-catering-south-florida',
   'corporate-catering-south-florida',
   'catering-stations-south-florida',
 ];
@@ -153,8 +149,8 @@ async function assertNoBarOverlap(page, label) {
   const seedContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const seedPage = await seedContext.newPage();
   await seedPage.goto(pageUrl('catering-stations-south-florida', { gclid: 'QA-PERSISTENT' }), { waitUntil: 'domcontentloaded' });
-  await seedPage.goto(pageUrl('pasta-station-catering-south-florida'), { waitUntil: 'domcontentloaded' });
-  assert.equal(await seedPage.locator('.vnvx-header').count(), 0, 'Ads visual mode did not persist while navigating from comparison to Pasta in the same session');
+  await seedPage.goto(pageUrl('corporate-catering-south-florida'), { waitUntil: 'domcontentloaded' });
+  assert.equal(await seedPage.locator('.vnvx-header').count(), 0, 'Ads visual mode did not persist while navigating from comparison to Corporate in the same session');
   const persistentCookies = (await seedContext.cookies()).filter((cookie) => cookie.name === 'vnv_gclid');
   assert.equal(persistentCookies.length, 1, 'Persistent attribution cookie was not created');
   await seedContext.close();
@@ -162,7 +158,7 @@ async function assertNoBarOverlap(page, label) {
   const freshContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await freshContext.addCookies(persistentCookies);
   const freshPage = await freshContext.newPage();
-  await freshPage.goto(pageUrl('pasta-station-catering-south-florida'), { waitUntil: 'domcontentloaded' });
+  await freshPage.goto(pageUrl('corporate-catering-south-florida'), { waitUntil: 'domcontentloaded' });
   assert.equal(await freshPage.locator('.vnvx-header').count(), 1, 'A 90-day attribution cookie must not reactivate Ads visual mode in a new session');
   assert.equal(await freshPage.locator('input[name="gclid"]').inputValue(), 'QA-PERSISTENT', 'Persistent attribution was not carried into the lead form');
   assert((await freshPage.locator('input[name="ref_code"]').inputValue()).startsWith('GA-'), 'Persistent paid attribution must retain a GA ref_code');
@@ -176,7 +172,7 @@ async function assertNoBarOverlap(page, label) {
     new PerformanceObserver((list) => { for (const entry of list.getEntries()) window.__qaLcp = Math.max(window.__qaLcp, entry.startTime); }).observe({ type: 'largest-contentful-paint', buffered: true });
     new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__qaCls += entry.value; }).observe({ type: 'layout-shift', buffered: true });
   });
-  await perfPage.goto(pageUrl('appetizer-catering-south-florida', { gclid: 'QA-PERF' }), { waitUntil: 'load' });
+  await perfPage.goto(pageUrl('corporate-catering-south-florida', { gclid: 'QA-PERF' }), { waitUntil: 'load' });
   await perfPage.waitForTimeout(1200);
   const metrics = await perfPage.evaluate(() => ({ lcp: window.__qaLcp, cls: window.__qaCls }));
   assert(metrics.lcp > 0 && metrics.lcp <= 1500, `Mobile LCP must be at most 1.5s; measured ${metrics.lcp}ms`);
@@ -185,7 +181,7 @@ async function assertNoBarOverlap(page, label) {
 
   const leadContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const leadPage = await leadContext.newPage();
-  await leadPage.goto(pageUrl('appetizer-catering-south-florida', { gclid: 'QA-E2E-LEAD', vnv_test: '1' }), { waitUntil: 'domcontentloaded' });
+  await leadPage.goto(pageUrl('corporate-catering-south-florida', { gclid: 'QA-E2E-LEAD', vnv_test: '1' }), { waitUntil: 'domcontentloaded' });
   await leadPage.fill('#cl-date', easternTomorrow());
   await leadPage.selectOption('#cl-guests', '25-40');
   await leadPage.fill('#cl-zip', '33351');

@@ -81,7 +81,7 @@ final class VnvCommercialCatalog
             $related[] = [
                 'name' => $other['landing']['name'],
                 'url' => $other['landing']['url'],
-                'description' => [
+                'description' => $editorial['related_descriptions'][$otherKey] ?? [
                     'gourmet-hospitality' => 'Food, bar and staff for your guests.',
                     'visual-experiences' => 'Décor, lighting and scenic design.',
                     'entertainment-media' => 'Music, sound, photo and video.',
@@ -114,6 +114,12 @@ final class VnvCommercialCatalog
         return null;
     }
 
+    public static function hiddenCatalogProductSlugs(): array
+    {
+        $contentProduction = self::subdivision('content-production');
+        return ($contentProduction['public'] ?? true) === false ? $contentProduction['products'] : [];
+    }
+
     public static function productCards(): array
     {
         $repo = new StoreProductsRepository();
@@ -138,7 +144,7 @@ final class VnvCommercialCatalog
                 'concept' => $key === 'brand-activation',
             ];
         }
-        return $cards;
+        return array_diff_key($cards, array_flip(self::hiddenCatalogProductSlugs()));
     }
 
     public static function displayProduct(object $product): array
@@ -166,7 +172,7 @@ final class VnvCommercialCatalog
             'minimum' => $published[2] ?? '',
             'description' => $published[3] ?? mb_strimwidth($description, 0, 155, '...'),
             'image' => $photo,
-            'concept' => $slug === 'immersive-photo-rooms',
+            'concept' => in_array($slug, ['immersive-photo-rooms', 'printed-photo-op-backdrop-floor-graphic'], true),
             'options' => self::priceOptions($slug, (array)($product->variations ?? [])),
         ];
     }

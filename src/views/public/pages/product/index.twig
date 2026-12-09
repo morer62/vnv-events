@@ -521,6 +521,11 @@
             <span>/</span>
             <strong>{{ product.name }}</strong>
         </div>
+        {% if product.slug == 'professional-servers' %}
+            <p><a href="{{ path('event-staffing/') }}">See the full experience →</a></p>
+        {% elseif product.slug == 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event' %}
+            <p><a href="{{ path('bar-bartending-services-south-florida/') }}">See the full experience →</a></p>
+        {% endif %}
 
         <section class="pp-shell">
             <div class="pp-main">
@@ -616,7 +621,7 @@
                 <summary>{{ group.name }}</summary>
                 <div class="pp-catalog-grid">
                     {% for choice in group.choices %}
-                        <label><input type="checkbox" value="{{ choice.name }}"> {{ choice.name }}{% if choice.price_modifier > 0 %} (+&#36;{{ choice.price_modifier|number_format(2) }}){% endif %}</label>
+                        <label><input type="checkbox" value="{{ choice.name }}"> {{ choice.name }}{% if product.slug in ['appetizer-box', 'appetizer-box-breakfast-brunch'] and choice.serve_label|default('')|upper starts with 'OVEN' %} <span class="pp-chip">OVEN</span>{% endif %}{% if choice.price_modifier > 0 %} (+&#36;{{ choice.price_modifier|number_format(2) }}){% endif %}</label>
                     {% endfor %}
                 </div>
             </details>

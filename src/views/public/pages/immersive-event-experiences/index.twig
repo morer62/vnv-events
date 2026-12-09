@@ -1,1 +1,77 @@
-{% extends 'templates/pages/vnv-commercial-offer.twig' %}
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-3'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-division-page vnv-offer--corporate-boxed-meals">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/commercial-2027/immersive-mirror-room-2026.webp') }}" alt="Concept of a mirrored walk-in room with suspended disco spheres and two guests taking a photo" width="1600" height="900" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path('services/visual-experiences/') }}">Visual Experiences <span aria-hidden="true">↗</span></a>
+            <p class="vnv-division-eyebrow">VNV Visual Experiences · Concept image</p>
+            <h1>Immersive Event Experiences</h1>
+            <p class="vnv-division-hero__subtitle">Walk-in rooms your guests step into, photograph and talk about. Designed, built, installed and removed by our team.</p>
+            <p>{{ photo_room_price is not null ? 'Photo rooms from ' ~ photo_room_price ~ '.' : 'Request a quote for photo rooms.' }}</p>
+            <div class="vnv-division-actions">
+                <a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service=immersive-experiences#vnvRequestModal" data-vnv-open-request data-vnv-request-service="immersive-experiences">Check availability</a>
+                <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="immersive-experiences-heading">
+        <h2 id="immersive-experiences-heading">Choose your experience</h2>
+        <div class="vnv-division-grid vnv-division-grid--visual">
+            {% set experiences = [
+                {title: 'Mirror Room', description: 'Giant mirror spheres, chrome and reflective surfaces. Every angle catches the light.', image: 'immersive-mirror-room-2026.webp', alt: 'Concept of a mirror room with disco spheres and guests taking a photo'},
+                {title: 'Magazine Cover Set', description: "A walk-in cover frame with your event's name. Guests become the headline.", image: 'immersive-magazine-cover-2026.webp', alt: 'Concept of a guest posing inside a freestanding magazine-style frame'},
+                {title: 'Tropical Garden Room', description: 'Lush greenery and florals you walk through. South Florida, indoors.', image: 'immersive-tropical-garden-2026.webp', alt: 'Concept of guests walking through a lush indoor tropical garden room'},
+                {title: 'Brand Lounge', description: 'A branded space with seating, your colors and your product. Built for launches and corporate events.', image: 'immersive-brand-lounge-2026.webp', alt: 'Concept of a corporate brand lounge with curved seating and product displays'}
+            ] %}
+            {% for experience in experiences %}
+                <a class="vnv-division-card" href="{{ path('product/immersive-photo-rooms') }}">
+                    <img src="{{ asset_for('assets/images/commercial-2027/' ~ experience.image) }}" alt="{{ experience.alt }}" width="1600" height="900" loading="lazy" decoding="async">
+                    <span class="vnv-division-card__shade"></span>
+                    <span class="vnv-division-card__body"><h3>{{ experience.title }}</h3><span>{{ experience.description }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="immersive-included-heading">
+        <h2 id="immersive-included-heading">What's included</h2>
+        <ul>
+            <li>Design built around your theme or brand</li>
+            <li>Fabrication of walls, props and graphics</li>
+            <li>Delivery, installation and breakdown</li>
+            <li>A site check before we build: size, power and access</li>
+        </ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="immersive-know-heading">
+        <h2 id="immersive-know-heading">Good to know before you book</h2>
+        <ul>
+            <li>Custom rooms need at least 4 weeks from approval to build.</li>
+            <li>We confirm the space at your venue before we start.</li>
+            <li>Want a single photo wall instead of a full room? See <a href="{{ path('set-space-design-south-florida/') }}">Set &amp; Space Design ↗</a></li>
+            <li>Add your logo in neon or print. <a href="{{ path('event-branding-printing-south-florida/') }}">Event Branding &amp; Printing ↗</a></li>
+        </ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section vnv-offer__faq" aria-labelledby="immersive-faq-heading">
+        <h2 id="immersive-faq-heading">Frequently asked questions</h2>
+        {% for item in faq %}
+            <details><summary>{{ item.question }}</summary><p>{{ item.answer }}</p></details>
+        {% endfor %}
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

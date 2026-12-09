@@ -95,12 +95,8 @@ $divisionEditorial = [
         'services' => [
             ['key' => 'decor-floral-design', 'description' => 'Florals, centerpieces and arches styled to your theme.'],
             ['key' => 'immersive-experiences', 'description' => 'Themed rooms and installations guests can walk into.'],
-            ['key' => 'custom-photo-sets', 'description' => 'Photo spots designed for your event or brand.'],
-            ['key' => 'backdrops-scenic-design', 'description' => 'Backdrops and scenic pieces that frame the room.'],
-            ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.'],
-            ['key' => 'led-digital-experiences', 'description' => 'LED screens for content, sponsors and live feeds.'],
-            ['key' => 'lighting-special-effects', 'description' => 'Lighting and effects that change the mood of the room.'],
-            ['key' => 'staging-dance-floors', 'description' => 'Stages and dance floors sized to your venue.'],
+            ['key' => 'backdrops-scenic-design', 'name' => 'Set & Space Design', 'description' => 'Photo sets, backdrops and scenic pieces built for your event or brand.', 'image' => 'assets/images/deco4.png', 'url' => 'set-space-design-south-florida/'],
+            ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.', 'url' => 'event-branding-printing-south-florida/'],
         ],
         'proof' => [
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4415.webp', 'alt' => 'Guests at a Victoria Venezuela Foundation golf tournament photo opportunity', 'caption' => 'Victoria Venezuela Foundation — guest experience'],
@@ -113,22 +109,44 @@ $divisionEditorial = [
         'title_accent' => 'media',
         'title_after' => '',
         'subtitle' => 'Music that sets the energy, and photo and video that keep the night.',
-        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp',
-        'hero_alt' => 'Speaker using a microphone at the Victoria Venezuela Foundation golf tournament',
+        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4049.webp',
+        'hero_alt' => 'VNV Events DJ mixing music at the Victoria Venezuela Foundation golf tournament',
         'pillars' => [
             ['title' => 'DJs who read the room', 'description' => 'The music follows your crowd, not a fixed playlist.'],
             ['title' => 'Sound set up for your space', 'description' => 'Audio planned for your venue, speeches and show.'],
-            ['title' => "Content you'll actually use", 'description' => 'Photos and video ready to share after your event.'],
+            ['title' => "Content you'll actually use", 'description' => 'Photos, video and podcast episodes delivered ready to share.'],
         ],
         'services_heading' => 'Set the energy',
         'services' => [
-            ['key' => 'dj-music', 'url' => 'vnv-live/', 'description' => 'DJs, karaoke and live music for every kind of crowd.'],
-            ['key' => 'professional-audio', 'description' => 'Speakers, mics and sound for speeches and shows.'],
-            ['key' => 'photo-booth-experiences', 'description' => 'Print, 360° and glam booths your guests line up for.'],
-            ['key' => 'photography', 'description' => 'The big moments and the small details, captured.'],
-            ['key' => 'videography', 'description' => 'Highlight films and full coverage of your event.'],
-            ['key' => 'live-streaming', 'description' => "Bring guests who can't be there into the room."],
-            ['key' => 'content-production', 'description' => 'Reels and branded content made from your event.'],
+            [
+                'key' => 'dj-music',
+                'name' => 'DJ & Karaoke',
+                'url' => 'vnv-live/',
+                'image' => 'assets/images/dj2.jpg',
+                'alt' => 'A DJ mixing music on a turntable',
+                'description' => 'DJs who read the room, plus karaoke when the party wants the mic.',
+            ],
+            [
+                'key' => 'professional-audio',
+                'name' => 'Professional Sound',
+                'url' => 'professional-sound-south-florida/',
+                'description' => 'A sound engineer plans your room, your mics and your speakers before the day.',
+            ],
+            [
+                'key' => 'photo-booth-experiences',
+                'name' => 'Photo, Video & Photo Booth',
+                'image' => 'assets/images/media3.jpg',
+                'alt' => 'A photographer capturing a couple at a reception',
+                'description' => 'Photographers, videographers and photo booths for every kind of event.',
+            ],
+            [
+                'key' => 'live-streaming',
+                'name' => 'Podcast & Live Streaming',
+                'url' => 'podcast-live-streaming-south-florida/',
+                'image' => 'assets/images/commercial-2027/podcast-recording.webp',
+                'alt' => 'A camera and microphones set up for a recording',
+                'description' => 'We bring a podcast set to your event and record or stream it live.',
+            ],
         ],
         'proof' => [
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4316.webp', 'alt' => 'Speaker using event audio at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — sound and audiovisual support'],
@@ -141,21 +159,23 @@ $divisionEditorial = [
         'title_before' => 'Planning & ',
         'title_accent' => 'coordination',
         'title_after' => '',
-        'subtitle' => 'A planner before the event, a coordinator on the day, and one shared plan.',
-        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp',
-        'hero_alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament',
+        'subtitle' => 'From family celebrations to corporate events — a planner to build it, a coordinator to run it, and a full production team when your event needs more.',
+        'hero_image' => 'assets/images/case-studies/victoria-venezuela-2026-P4094.webp',
+        'hero_alt' => 'Guests in the reception hall at the Victoria Venezuela Foundation golf tournament',
         'pillars' => [
             ['title' => 'One plan, one timeline', 'description' => 'Budget, vendors and schedule in one place.'],
             ['title' => 'One point of contact', 'description' => 'Your planner keeps vendors moving in the same direction.'],
             ['title' => 'Someone in charge on the day', 'description' => 'A dedicated coordinator runs the schedule on site.'],
         ],
-        'services_heading' => 'How much help do you need?',
+        'services_heading' => 'Celebrations and corporate events',
+        'services_description' => 'We built our name on weddings and family celebrations. Now we bring that same care to corporate events.',
         'services' => [
-            ['key' => 'planning-coordination', 'name' => 'Event Planning', 'description' => 'A planner who builds the budget, vendors and timeline with you.'],
-            ['key' => 'planning-coordination', 'name' => 'Day-of Coordination', 'description' => 'A coordinator who runs your schedule on the event day.'],
-            ['key' => 'full-event-production', 'image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Event registration team coordinating guests at the Victoria Venezuela Foundation golf tournament', 'description' => 'For larger events that need full production management.'],
-            ['key' => 'logistics-infrastructure', 'description' => 'Tents, rentals and setup logistics for your venue.'],
+            ['key' => 'planning-coordination', 'name' => 'Wedding Planner', 'image' => 'assets/images/planner3.jpg', 'description' => 'Your wedding, planned from the first budget to the last dance.'],
+            ['key' => 'planning-coordination', 'name' => 'Celebration Planner', 'image' => 'assets/images/planner2.jpg', 'description' => 'Quinceañeras, bridal and baby showers, birthdays and family milestones.'],
+            ['key' => 'corporate-experiences', 'name' => 'Corporate Event Planner', 'image' => 'assets/images/corp2.jpg', 'description' => "Meetings, launches, galas and team events, planned to your company's standards."],
+            ['key' => 'planning-coordination', 'name' => 'Day-of Coordinator', 'url' => 'event-planners/#day-coordinator', 'image' => 'assets/images/commercial-2027/day-of-coordination-reception.webp', 'description' => "For any event that's already planned and needs someone in charge on the day."],
         ],
+        'related_descriptions' => ['visual-experiences' => 'Décor, florals, sets and branding.'],
         'proof' => [
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp', 'alt' => 'Registration team using event technology at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest registration'],
             ['image' => 'assets/images/case-studies/victoria-venezuela-2026-P4078.webp', 'alt' => 'Guests arriving at the Victoria Venezuela Foundation golf tournament', 'caption' => 'Victoria Venezuela Foundation — guest arrival'],
@@ -197,9 +217,9 @@ $subdivisions = [
         ],
         'bar-beverage' => [
             'name' => 'Bar & Beverage',
-            'url' => 'product-category/bar-beverage/',
+            'url' => 'bar-bartending-services-south-florida/',
             'card' => ['staffing2.jpg', 'A bartender pouring a drink', 'Bartenders and bar setup for private parties and corporate events.', 'View bar services', 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event', 'Bartending'],
-            'products' => ['drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event'],
+            'products' => ['drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event', 'mobile-bar-rental'],
             'request' => [['bartenders', 'Bartenders']],
         ],
         'event-staffing' => [
@@ -227,6 +247,7 @@ $subdivisions = [
             'request' => [['immersive-experiences', 'Immersive Experiences']],
         ],
         'custom-photo-sets' => [
+            'public' => false,
             'name' => 'Custom Photo Sets',
             'url' => 'immersive-event-experiences/',
             'card' => ['deco4.png', 'A floral installation in front of a draped backdrop', 'Branded photo moments, themed sets and red-carpet installations.', 'Explore photo set concepts'],
@@ -235,23 +256,24 @@ $subdivisions = [
             'concepts' => [['magazine-cover-photo-set', 'Magazine cover experiences and illuminated cabins'], ['themed-scenic-office', 'Themed photography environments'], ['sponsor-activation-set', 'Sponsor photo installations']],
         ],
         'backdrops-scenic-design' => [
-            'name' => 'Backdrops & Scenic Design',
+            'name' => 'Set & Space Design',
             'url' => 'product-category/backdrops-scenic-design/',
             'card' => ['deco5.jpg', 'A custom outdoor backdrop with gold panels and florals', 'Custom backdrops, draping and scenic elements for stages and entrances.', 'View backdrops', 'custom-foam-board-or-fabric-backdrops', 'Custom backdrops'],
             'products' => ['custom-foam-board-or-fabric-backdrops', 'event-drapes-curtains', 'luxury-event-backdrops-champagne-wall-grass-wall-floral-walls', 'fabric-ceiling-draping-price-per-linear-foot'],
-            'request' => [['backdrops-draping', 'Backdrops & Draping']],
+            'request' => [['backdrops-draping', 'Set & Space Design']],
             'concepts' => [['themed-scenic-office', 'Modular scenic panels and themed walls']],
         ],
         'event-branding-printing' => [
             'name' => 'Event Branding & Printing',
             'url' => 'product-category/event-branding-printing/',
             'card' => ['planner5.jpg', 'An event sign displayed on an easel', 'Printed signs, booth graphics and branded finishes for live events.', 'Explore print options', 'custom-welcome-boards-seating-charts', 'Welcome boards'],
-            'products' => ['custom-neon-signs', 'custom-welcome-boards-seating-charts', 'custom-dance-floor-wraps'],
+            'products' => ['printed-photo-op-backdrop-floor-graphic', 'custom-neon-signs', 'custom-welcome-boards-seating-charts', 'custom-dance-floor-wraps'],
             'request' => [['event-branding-printing', 'Event Branding & Printing'], ['welcome-boards-seating-charts', 'Welcome Boards & Seating Charts']],
             'reference' => 'sponsor-activation-production/',
             'concepts' => [['sponsor-activation-set', 'Printed panels, banners and sponsor signage']],
         ],
         'led-digital-experiences' => [
+            'public' => false,
             'name' => 'LED & Digital Experiences',
             'url' => 'product-category/led-digital-experiences/',
             'card' => ['production4.jpg', 'A conference audience facing a large stage display', 'LED walls, video displays and illuminated installations for events.', 'Explore display options', 'led-screen-rental-high-definition-displays-for-your-event', 'LED screens'],
@@ -260,6 +282,7 @@ $subdivisions = [
             'concepts' => [['modular-led-tunnel', 'Modular RGB and illuminated entrance tunnels']],
         ],
         'lighting-special-effects' => [
+            'public' => false,
             'name' => 'Lighting & Special Effects',
             'url' => 'product-category/lighting-special-effects/',
             'card' => ['dj3.jpg', 'Purple beams crossing above an event stage', 'Uplighting, projection, cold sparks, confetti and other live effects.', 'View lighting and effects'],
@@ -267,6 +290,7 @@ $subdivisions = [
             'request' => [['monogram-projection', 'Monogram Projection'], ['uplighting', 'Uplighting'], ['cold-sparks-co-confetti-cannons', 'Cold Sparks / CO₂ / Confetti Cannons']],
         ],
         'staging-dance-floors' => [
+            'public' => false,
             'name' => 'Staging & Dance Floors',
             'url' => 'product-category/staging-dance-floors/',
             'card' => ['rentals4.jpg', 'An open dance floor beneath a draped tent', 'Stages, dance floors, runways and custom floor graphics.', 'View staging options'],
@@ -287,7 +311,7 @@ $subdivisions = [
             'name' => 'Professional Audio',
             'url' => 'product-category/professional-audio/',
             'card' => ['media1.jpg', 'Audio equipment set up for an outdoor event', 'Sound systems, microphones and live audio support for your venue.', 'View audio services'],
-            'products' => [],
+            'products' => ['sound-coordinator', 'sound-planner'],
             'request' => [['professional-audio', 'Professional Audio']],
             'reference' => 'vnv-live/',
         ],
@@ -320,10 +344,11 @@ $subdivisions = [
             'name' => 'Live Streaming',
             'url' => 'product-category/live-streaming/',
             'card' => ['production4.jpg', 'A live presentation on stage in a conference room', 'Stream conferences, panels and live programming to remote attendees.', 'View streaming services', 'streaming-services'],
-            'products' => ['streaming-services'],
+            'products' => ['streaming-services', 'event-podcast-essential', 'event-podcast-signature', 'event-podcast-premium'],
             'request' => [['live-streaming', 'Live Streaming']],
         ],
         'content-production' => [
+            'public' => false,
             'name' => 'Content Production',
             'url' => 'product-category/content-production/',
             'card' => ['media2.jpg', 'A camera operator capturing an event close-up', 'Event recaps, short interviews and sponsor-ready footage.', 'Explore content services'],
@@ -378,7 +403,7 @@ $subdivisions = [
 foreach ($divisions as $key => &$division) {
     $division['editorial'] = $divisionEditorial[$key];
     $division['subdivisions'] = $subdivisions[$key];
-    $division['links'] = array_column($division['subdivisions'], 'url', 'name');
+    $division['links'] = array_column(array_filter($division['subdivisions'], static fn (array $subdivision): bool => $subdivision['public'] ?? true), 'url', 'name');
 }
 unset($division);
 

@@ -540,6 +540,9 @@ class SeoFilesGeneratorService
         $ownerId = AvomealContext::ownerId();
         $siteKey = SiteContext::siteKey();
         $proposalSlugs = $siteKey === 'vnvevents' ? VnvStoreProduction::PROPOSALS : [];
+        $sitemapExclusions = $siteKey === 'vnvevents'
+            ? [...$proposalSlugs, ...VnvCommercialCatalog::hiddenCatalogProductSlugs()]
+            : [];
         if ($proposalSlugs) {
             $services = VnvProductionCatalog::services();
             $modified = max(
@@ -563,7 +566,7 @@ class SeoFilesGeneratorService
             foreach ($productsRepo->getPublicSitemapEntries(5000, $ownerId, $siteKey) as $product) {
                 if ((int)($product->is_addon_only ?? 0) === 1 || strtoupper((string)($product->product_role ?? 'MAIN')) === 'ADDON') continue;
                 $slug = trim((string)$product->slug, '/');
-                if (in_array($slug, $proposalSlugs, true)) continue;
+                if (in_array($slug, $sitemapExclusions, true)) continue;
                 $entries[] = $this->entry(
                     '/product/' . $slug,
                     $product->name ?? 'Product',
@@ -581,6 +584,7 @@ class SeoFilesGeneratorService
             $modified = date('Y-m-d', filemtime(dirname(__DIR__, 2) . '/config/vnv-commercial.php'));
             foreach (VnvCommercialCatalog::divisions() as $division) {
                 foreach ($division['subdivisions'] as $category) {
+                    if (($category['public'] ?? true) === false) continue;
                     if (!str_starts_with($category['url'], 'product-category/')) continue;
                     $entries[] = $this->entry('/' . $category['url'], $category['name'], $modified, 'weekly', 0.65, 'product_category');
                 }

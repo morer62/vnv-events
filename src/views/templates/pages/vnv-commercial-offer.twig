@@ -1,26 +1,38 @@
 {% extends 'templates/base.twig' %}
 
+{% block head %}
+{% if offer_faq_schema %}<script type="application/ld+json">{{ offer_faq_schema|json_encode|raw }}</script>{% endif %}
+{% endblock %}
+
 {% block styles %}
 <link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
 {% endblock %}
 
 {% block body %}
 {% include 'templates/layout/publicHeaderVnv.html.twig' %}
-<main class="vnv-offer vnv-offer--{{ offer.theme }}">
+<main class="vnv-offer vnv-offer--{{ offer.theme }} vnv-offer--{{ offer.key }}">
     <section class="vnv-offer__hero">
         <div class="vnv-offer__container vnv-offer__hero-grid">
             <div>
-                <a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }} {% include 'templates/components/vnv-arrow.twig' %}</a>
-                <h1>{{ offer.title }}</h1>
+                {% if offer.key == 'bar-beverage' %}
+                    <nav class="vnv-offer__breadcrumb" aria-label="Breadcrumb"><a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }}</a><span aria-hidden="true">/</span><span aria-current="page">{{ offer.title }}</span></nav>
+                {% else %}
+                    <a class="vnv-offer__back" href="{{ path(offer.back) }}">{{ offer.division }} {% include 'templates/components/vnv-arrow.twig' %}</a>
+                {% endif %}
+                {% if offer.headline_start is defined %}
+                    <p class="vnv-offer__eyebrow">{{ offer.eyebrow }}</p>
+                    <h1>{{ offer.headline_start }} <em>{{ offer.headline_emphasis }}</em> {{ offer.headline_end }}</h1>
+                {% else %}<h1>{{ offer.title }}</h1>{% endif %}
                 {% if offer_price %}<p class="vnv-offer__price">{{ offer_price }}</p>{% endif %}
                 {% if offer.minimum_guests|default(0) %}<p>{{ offer.minimum_guests }}-guest minimum</p>{% endif %}
-                <p class="vnv-offer__lead">{{ offer.description }}</p>
+                <p class="vnv-offer__lead">{{ offer.subtitle|default(offer.description) }}</p>
+                {% if offer.intro is defined %}<p class="vnv-offer__intro">{{ offer.intro }}</p>{% endif %}
                 <div class="vnv-offer__actions">
-                    <a class="vnv-offer__button" href="{{ path('') }}?request_service={{ offer.key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.key }}">{{ offer.key == 'corporate-boxed-meals' ? 'Request a Customized Menu' : 'Check Availability' }}</a>
-                    {% if catalog_product %}<a class="vnv-offer__text-link" href="{{ path('product/' ~ catalog_product.slug) }}">View store details {% include 'templates/components/vnv-arrow.twig' %}</a>{% endif %}
+                    <a class="vnv-offer__button" href="{{ path('') }}?request_service={{ offer.request_key|default(offer.key)|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ offer.request_key|default(offer.key) }}">{{ offer.key == 'corporate-boxed-meals' ? 'Request a Customized Menu' : 'Check Availability' }}</a>
+                    {% if catalog_product %}<a class="vnv-offer__text-link" href="{{ path('product/' ~ catalog_product.slug) }}">View options &amp; pricing {% include 'templates/components/vnv-arrow.twig' %}</a>{% endif %}
                 </div>
             </div>
-            {% if offer.image is defined %}
+            {% if offer.image is defined and not offer.hero_background|default(false) %}
                 <figure>
                     <img src="{{ asset_for(offer.image) }}" alt="{{ offer.image_alt }}" width="960" height="640" fetchpriority="high">
                     {% if offer.image_caption is defined %}<figcaption>{{ offer.image_caption }}</figcaption>{% endif %}
@@ -31,6 +43,7 @@
         </div>
     </section>
     <div class="vnv-offer__container">
+        {% if offer.ideal_for is defined %}<p class="vnv-offer__ideal"><strong>Ideal for:</strong> {{ offer.ideal_for|join(' · ') }}</p>{% endif %}
         <section class="vnv-offer__details" aria-label="Service details">
             {% for item in offer.details %}
                 <article{% if item|length == 3 %} id="{{ item[0] }}"{% endif %}>
@@ -40,14 +53,23 @@
             {% endfor %}
         </section>
 
-    {% if offer.key == 'corporate-boxed-meals' %}
+        {% if offer.calculator is defined %}
+        <aside class="vnv-offer__calculator">
+            <div><h2>{{ offer.calculator[0] }}</h2><p>{{ offer.calculator[1] }}</p></div>
+            <a class="vnv-offer__button" href="{{ path(offer.calculator[2]) }}">{{ offer.calculator[0] }} {% include 'templates/components/vnv-arrow.twig' %}</a>
+        </aside>
+        {% endif %}
+
+    {% if offer.key == 'corporate-boxed-meals' and offer_menu_cards|length %}
     <section class="vnv-offer__concepts">
-        <h2>Choose your meal format</h2>
+        <h2>{{ offer.menu_heading }}</h2>
         <div class="vnv-catalog-grid">
-            <article class="vnv-catalog-card"><div><h3>Corporate Boxed Breakfast</h3><p>Discuss individual breakfast boxes, accompaniments and beverages. Browse the existing breakfast and brunch bites for menu ideas.</p><a href="{{ path('product/appetizer-box-breakfast-brunch') }}">View breakfast selections</a></div></article>
-            <article class="vnv-catalog-card"><div><h3>Corporate Boxed Lunch</h3><p>Request individually packed sandwiches, wraps or prepared lunch entrées. Choose sides and beverages with your menu.</p><a href="{{ path('product/vnv-events-entree-sides-from-18-00-per-guest-min-25') }}">View existing entrée options</a></div></article>
-            <article class="vnv-catalog-card"><div><h3>Ready-to-Eat Meals</h3><p>Plan individual portions for immediate distribution. The selected menu determines accompaniments and beverages.</p></div></article>
-            <article class="vnv-catalog-card"><div><h3>Heat &amp; Serve Meals</h3><p>Ask about prepared options suitable for reheating and handling instructions for your team.</p></div></article>
+            {% for card in offer_menu_cards %}
+                <article class="vnv-catalog-card">
+                    {% if card.image %}<img src="{{ card.image starts with 'http' ? card.image : asset_for(card.image) }}" alt="{{ card.title }}" width="600" height="400" loading="lazy" decoding="async">{% endif %}
+                    <div><h3>{{ card.title }}</h3><p>{{ card.copy }}</p><strong>{{ card.price }}</strong><a href="{{ path('product/' ~ card.slug) }}">View options &amp; pricing {% include 'templates/components/vnv-arrow.twig' %}</a></div>
+                </article>
+            {% endfor %}
         </div>
     </section>
     {% endif %}
@@ -76,6 +98,12 @@
                 <a href="{{ path(item[1]) }}">{{ item[0] }} {% include 'templates/components/vnv-arrow.twig' %}</a>
             {% endfor %}
         </nav>
+        {% if offer.faq is defined %}
+        <section class="vnv-offer__faq" aria-labelledby="offer-faq-heading">
+            <h2 id="offer-faq-heading">Frequently asked questions</h2>
+            {% for item in offer.faq %}<details><summary>{{ item[0] }}</summary><p>{{ item[1] }}</p></details>{% endfor %}
+        </section>
+        {% endif %}
     </div>
 </main>
 {% include 'templates/components/publicEventRequestModal.html.twig' with {

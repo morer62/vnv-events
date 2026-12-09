@@ -986,7 +986,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                     Sponsor booths, trade shows and branded activations need a different kind of staff — charismatic, brand-trained and comfortable engaging a crowd. This role is coordinated directly with our VNV Event Production team for sponsor-driven events.
                 </p>
             </div>
-            <a href="#" class="vnv-btn btn-gold-vnv activation-banner-cta">See Event Production →</a>
+            <a href="{{ path('event-production/') }}" class="vnv-btn btn-gold-vnv activation-banner-cta">See Event Production →</a>
         </div>
     </div>
 </section>
@@ -1147,6 +1147,10 @@ h1, h2, h3, h4, h5, .luxury-font {
         <p class="rate-disclaimer">
             Rates reflect general South Florida market ranges as of 2026 and are a starting point for budgeting, not a fixed quote. Overtime typically applies after 8 hours per staff member.
         </p>
+        <div class="d-flex flex-wrap gap-3 justify-content-center mt-4">
+            <a href="{{ path('product/professional-servers') }}" class="vnv-btn btn-gold-vnv">View options &amp; pricing →</a>
+            <a href="{{ path('store-categories/') }}#gourmet-hospitality" class="vnv-btn btn-ghost-white">See all staffing in the catalog →</a>
+        </div>
     </div>
 </section>
 
@@ -1234,7 +1238,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                             Get Directions
                         </a>
 
-                        <a href="#" data-vnv-open-request class="vnv-btn btn-gold-vnv">
+                        <a href="{{ path('event-staffing/') }}?request_service=professional-servers#vnvRequestModal" data-vnv-open-request data-vnv-request-service="professional-servers" class="vnv-btn btn-gold-vnv">
                             Request Proposal
                         </a>
                     </div>
@@ -1260,7 +1264,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 <div class="col-lg-5 text-center text-lg-end">
                     <div class="d-flex flex-column flex-lg-row gap-3 justify-content-end">
                         <a href="tel:+13052045427" class="vnv-btn btn-gold-vnv vnv-btn-fixed">Call Now</a>
-                        <a href="#" data-vnv-open-request class="vnv-btn btn-ghost-white vnv-btn-fixed">Request Staffing Quote</a>
+                        <a href="{{ path('event-staffing/') }}?request_service=professional-servers#vnvRequestModal" data-vnv-open-request data-vnv-request-service="professional-servers" class="vnv-btn btn-ghost-white vnv-btn-fixed">Request Staffing Quote</a>
                     </div>
                 </div>
             </div>

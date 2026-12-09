@@ -394,6 +394,7 @@ final class VnvCatalogCheck
         foreach ($divisions as $division) {
             $urls = [$division['landing']['url'] ?? ''];
             foreach ($division['subdivisions'] ?? [] as $subpillar) {
+                if (($subpillar['public'] ?? true) === false) continue;
                 $urls[] = $subpillar['url'] ?? '';
             }
             foreach ($urls as $url) {
