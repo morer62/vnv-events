@@ -44,6 +44,6 @@ assert(str_contains($controller, 'Can I keep the printed backdrop?'));
 assert(str_contains($controller, "'og_image_alt' => 'Concept image"));
 assert(str_contains($controller, 'Delivery and installation are available; we confirm scope and any fee'));
 assert(str_contains($controller, "'canonical' => \$baseUrl . '/' . \$pagePath"));
-assert(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards'][3]['url'] === 'event-branding-printing-south-florida/');
+assert(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards'][2]['url'] === 'event-branding-printing-south-florida/');
 
 echo "Event Branding & Printing contract passed.\n";

@@ -8,7 +8,7 @@ const base = process.env.VNV_DIVISION_QA_BASE || 'https://vnvevents.com';
 const canonicalBase = process.env.VNV_DIVISION_QA_CANONICAL_BASE || 'https://vnvevents.com';
 const routes = [
   ['gourmet', '/services/gourmet-hospitality/', 6],
-  ['visual', '/services/visual-experiences/', 4],
+  ['visual', '/services/visual-experiences/', 3],
   ['media', '/services/entertainment-media/', 7],
   ['planning', '/services/planning-coordination/', 4],
 ];
@@ -56,10 +56,10 @@ const subpillars = [
         assert.equal(await page.title(), 'Visual Experiences for South Florida Events | VNV Events', `${name} ${viewport}: title changed`);
         assert((await page.locator('main h1').textContent()).includes('visual experiences'), `${name} ${viewport}: H1 changed`);
         assert.deepEqual(await page.locator('.vnv-division-services .vnv-division-card h3').allTextContents(), [
-          'Décor & Floral Design', 'Immersive Experiences', 'Set & Space Design', 'Event Branding & Printing',
+          'Décor & Floral Design', 'Set & Space Design', 'Event Branding & Printing',
         ], `${name} ${viewport}: card order`);
         const columnCount = await page.locator('.vnv-division-services .vnv-division-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-        assert.equal(columnCount, width <= 600 ? 1 : 2, `${name} ${viewport}: grid columns`);
+        assert.equal(columnCount, width <= 600 ? 1 : width <= 850 ? 2 : 3, `${name} ${viewport}: grid columns`);
         const wizardSections = await page.locator('#vnvRequestModal [data-vnv-subdivision] summary').allTextContents();
         for (const hidden of ['Custom Photo Sets', 'LED & Digital Experiences', 'Lighting & Special Effects', 'Staging & Dance Floors']) {
           assert(!wizardSections.includes(hidden), `${name} ${viewport}: ${hidden} remains in New Request`);

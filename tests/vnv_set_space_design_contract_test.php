@@ -39,6 +39,6 @@ assert(str_contains($controller, "'@type' => 'FAQPage'"));
 assert(str_contains($controller, "'@type' => 'Service'"));
 assert(str_contains($controller, 'Not always. We confirm installation availability'));
 assert(str_contains($controller, "'canonical' => \$baseUrl . '/' . \$pagePath"));
-assert(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards'][2]['url'] === 'set-space-design-south-florida/');
+assert(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards'][1]['url'] === 'set-space-design-south-florida/');
 
 echo "Set & Space Design contract passed.\n";

@@ -94,7 +94,6 @@ $divisionEditorial = [
         'services_heading' => 'How should your event look?',
         'services' => [
             ['key' => 'decor-floral-design', 'description' => 'Florals, centerpieces and arches styled to your theme.'],
-            ['key' => 'immersive-experiences', 'description' => 'Themed rooms and installations guests can walk into.'],
             ['key' => 'backdrops-scenic-design', 'name' => 'Set & Space Design', 'description' => 'Photo sets, backdrops and scenic pieces built for your event or brand.', 'image' => 'assets/images/deco4.png', 'url' => 'set-space-design-south-florida/'],
             ['key' => 'event-branding-printing', 'description' => 'Signage, banners and printed pieces with your brand.', 'image' => 'assets/images/commercial-2027/printed-photo-op-concept-v2.webp', 'alt' => 'A printed photo backdrop and floor graphic in Venezuelan flag colors', 'url' => 'event-branding-printing-south-florida/'],
         ],
@@ -241,7 +240,7 @@ $subdivisions = [
         ],
         'immersive-experiences' => [
             'name' => 'Immersive Experiences',
-            'url' => 'immersive-event-experiences/',
+            'url' => 'event-branding-printing-south-florida/',
             'card' => ['production2.jpg', 'An event space with dramatic lighting and scenic elements', 'Photo rooms and themed spaces designed for guests to step inside.', 'View immersive experiences', 'immersive-photo-rooms', 'Photo rooms'],
             'products' => ['immersive-photo-rooms'],
             'request' => [['immersive-experiences', 'Immersive Experiences']],
@@ -249,7 +248,7 @@ $subdivisions = [
         'custom-photo-sets' => [
             'public' => false,
             'name' => 'Custom Photo Sets',
-            'url' => 'immersive-event-experiences/',
+            'url' => 'event-branding-printing-south-florida/',
             'card' => ['deco4.png', 'A floral installation in front of a draped backdrop', 'Branded photo moments, themed sets and red-carpet installations.', 'Explore photo set concepts'],
             'products' => [],
             'request' => [['custom-photo-sets', 'Custom Photo Sets']],

@@ -17,7 +17,7 @@ assert($cardByName('visual-experiences', 'Décor & Floral Design')['url'] === 'v
 assert($cardByName('visual-experiences', 'Set & Space Design')['url'] === 'set-space-design-south-florida/');
 assert($cardByName('visual-experiences', 'Set & Space Design')['image'] === 'assets/images/deco4.png');
 assert($cardByName('visual-experiences', 'Event Branding & Printing')['url'] === 'event-branding-printing-south-florida/');
-assert(count(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards']) === 4);
+assert(count(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards']) === 3);
 $visual = VnvCommercialCatalog::divisions()['visual-experiences'];
 foreach (['custom-photo-sets', 'led-digital-experiences', 'lighting-special-effects', 'staging-dance-floors'] as $hidden) {
     assert($visual['subdivisions'][$hidden]['public'] === false);
