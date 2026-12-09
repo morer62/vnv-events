@@ -76,10 +76,11 @@ function openPanel(array $u, array $home, string $view, string $section): void
     <nav aria-label="Dashboard" class="sidebar-nav">
       <?php foreach ($groups as $title => $links): ?>
       <?php $groupActive = in_array($key, array_column($links, 3), true); ?>
-      <details class="wf-nav-group"<?= $groupActive ? ' open' : '' ?>><summary class="wf-nav-heading"><span><?= panelIcon(match ($title) {'Settings'=>'settings','Account'=>'user',default=>'home'}) ?><?= h($title) ?></span><?= panelIcon('chevron') ?></summary>
-      <ul><?php foreach ($links as [$text,$url,$icon,$linkKey]): ?>
+      <?php $groupId = 'wf-nav-' . strtolower(str_replace(' ', '-', $title)); ?>
+      <section class="wf-nav-group<?= $groupActive ? ' is-open' : '' ?>"><button type="button" class="wf-nav-heading" aria-expanded="<?= $groupActive ? 'true' : 'false' ?>" aria-controls="<?= h($groupId) ?>"><span><?= panelIcon(match ($title) {'Settings'=>'settings','Account'=>'user',default=>'home'}) ?><?= h($title) ?></span><?= panelIcon('chevron') ?></button>
+      <div id="<?= h($groupId) ?>" class="wf-nav-panel"<?= $groupActive ? '' : ' inert' ?>><ul><?php foreach ($links as [$text,$url,$icon,$linkKey]): ?>
         <li class="sidebar-item<?= $key === $linkKey ? ' active' : '' ?>"><a class="sidebar-link" href="<?= h($url) ?>"<?= $key === $linkKey ? ' aria-current="page"' : '' ?>><?= panelIcon($icon) ?><span><?= h($text) ?></span></a></li>
-      <?php endforeach; ?></ul></details>
+      <?php endforeach; ?></ul></div></section>
       <?php endforeach; ?>
     </nav>
 </div></aside>
@@ -95,7 +96,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     </details>
   </div>
 </header>
-<button type="button" hidden class="wf-scrim" data-panel-close aria-label="Close navigation"></button>
+<button type="button" class="wf-scrim" data-panel-close aria-label="Close navigation" aria-hidden="true" tabindex="-1"></button>
 <main id="main" class="content"><div class="container-fluid p-0" id="content">
 <?php }
 

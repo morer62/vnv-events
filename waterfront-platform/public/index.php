@@ -129,14 +129,15 @@ try {
                 'new-experience','update-experience','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
-                'member-status','member-county','capacity-update' => '?view=operations&section=users',
+                'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
+                'operator-invite' => '?view=operations&section=users&tab=team',
                 'membership-review','membership-offer-save','membership-offer-issue','membership-test-link' => '?view=operations&section=membership',
                 'payment-settings-save' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
                 'partner-category-save','partner-save' => '?view=operations&section=partners',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
-                'verify','reset','activate-admin' => '?view=login',
+                'verify','reset','activate-admin','activate-staff' => '?view=login',
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp' => '?view=mine',
@@ -266,17 +267,17 @@ try {
 <label class="choice"><input type="checkbox" value="1" name="checked" <?= in_array($item['id'], $home['marks'], true) ? 'checked' : '' ?>> Save for later</label>
 <?php button('Save'); endif; ?></article><?php endforeach; ?>
 </div></section><?php endif; ?>
-<?php elseif (in_array($view, ['login','signup','forgot','resend','verify','reset','activate-admin'], true)): ?>
+<?php elseif (in_array($view, ['login','signup','forgot','resend','verify','reset','activate-admin','activate-staff'], true)): ?>
 <section class="wf-auth"><div class="wf-auth-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative club brunch concept on the water"><div><p class="kicker">The Waterfront Mom Club</p><p>A seat for every side of you.</p><small>Club concept imagery</small></div></div><div class="wf-auth-card"><p class="kicker">Your club access</p>
-<?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access']; ?>
+<?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access','activate-staff'=>'Activate team access']; ?>
 <h1><?= h($names[$view]) ?></h1>
-<?php startForm($view, in_array($view, ['verify','reset','activate-admin'], true) ? ['token'=>inputText($_GET,'token')] : []);
+<?php startForm($view, in_array($view, ['verify','reset','activate-admin','activate-staff'], true) ? ['token'=>inputText($_GET,'token')] : []);
 if ($view === 'signup') field('Your name', 'name', 'text', 'name');
-if (!in_array($view, ['verify','reset','activate-admin'], true)) field('Email address', 'email', 'email', 'email');
+if (!in_array($view, ['verify','reset','activate-admin','activate-staff'], true)) field('Email address', 'email', 'email', 'email');
 if ($view === 'signup'): ?><label>County <select name="county" required><option value="">Choose your county</option>
 <?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"><?= h($county) ?></option><?php endforeach; ?></select></label>
 <label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off"></label><?php endif;
-if (in_array($view, ['login','signup','reset','activate-admin'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
+if (in_array($view, ['login','signup','reset','activate-admin','activate-staff'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>
 <?php if ($view === 'login'): ?>
@@ -451,7 +452,7 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
 <?php if ($section === 'payment-settings' && $admin): $paymentSettings=$club->paymentSettings()->current($u); ?>
 <section class="wf-block"><h2>Stripe Sandbox</h2><p>Only Level 1 can choose the Stripe destination. Use <code>platform</code> for VNV's main test account, or an onboarded <code>acct_...</code> connected account. This screen never accepts API or webhook secrets, and live payments cannot be enabled here.</p>
 <?php if (!$membershipEnabled): ?><p role="status">Membership workflow is off. No payment links can be issued.</p><?php endif; ?>
@@ -532,18 +533,20 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php else: startForm('check-in',['experience'=>$event,'reservation'=>$r['id']]); button('Check in'); endif; ?>
 </article><?php endforeach; endif; endif; ?>
 <?php if ($section === 'users' && $admin): ?>
-<?php $capacity=$club->capacities($u); ?><h2>Club capacity</h2><p>Active members by county. Existing active members without an assigned county count toward the total.</p>
-<?php foreach ($capacity['limits'] as $scope=>$limit): ?><article><strong><?= h($scope==='total'?'Entire club':$scope) ?>:</strong> <?= h($capacity['active'][$scope]) ?> / <?= h($limit) ?>
-<?php startForm('capacity-update',['scope'=>$scope]); ?><label>Capacity <input name="limit" type="number" min="1" max="10000" required value="<?= h($limit) ?>"></label><?php button('Save capacity'); ?></article><?php endforeach; ?>
-<form method="get" class="wf-toolbar"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="users"><label for="wf-search">Search verified members</label><input id="wf-search" name="q" type="search" maxlength="120" placeholder="Name or email" value="<?= h(inputText($_GET,'q')) ?>"><button>Search</button></form>
-<?php $members=$club->applicants($u, inputText($_GET,'q')); if (!$members): ?><p>No verified members found.</p><?php endif; foreach ($members as $m): ?><article><h3><?= h($m['name']) ?></h3><p><?= h($m['email']) ?> · <?= h($m['status']) ?></p>
-<p>County: <?= h($m['county'] ?: 'Not assigned') ?></p>
-<?php startForm('member-county',['member'=>$m['id']]); ?><label>County <select name="county" required><option value="">Choose a county</option>
-<?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"<?= $m['county']===$county?' selected':'' ?>><?= h($county) ?></option><?php endforeach; ?></select></label><?php button('Save county'); ?>
-<?php if ($m['status']==='active' || !$membershipEnabled):
-startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':($m['status']==='suspended'?'Restore access':'Approve access'));
-else: ?><p>Access awaits a signed contract and verified payment. Review this application under Membership requests.</p><?php endif; ?>
-</article><?php endforeach; endif; ?>
+<?php $userTab=inputText($_GET,'tab')==='members'?'members':'team'; $userSearch=inputText($_GET,'q'); ?>
+<div class="wf-users-heading"><div><p>Manage club operators and verified members from one place.</p></div>
+<?php if ($userTab==='team'): ?><a class="button" href="#invite-team"><?= panelIcon('users') ?> Add New User</a><?php endif; ?></div>
+<nav class="wf-user-tabs" aria-label="User lists"><a href="?view=operations&amp;section=users&amp;tab=team"<?= $userTab==='team'?' aria-current="page"':'' ?>><?= panelIcon('users') ?> Team Members</a><a href="?view=operations&amp;section=users&amp;tab=members"<?= $userTab==='members'?' aria-current="page"':'' ?>><?= panelIcon('ticket') ?> Members</a></nav>
+<?php if ($userTab==='team'): ?>
+<details class="wf-invite-panel" id="invite-team"><summary>Invite a team member</summary><p>Level 1 or Level 4. An invitation email lets the person choose a password; no password is shown here.</p>
+<?php startForm('operator-invite'); ?><div class="wf-invite-fields"><label>Name <input name="name" required maxlength="120" autocomplete="name"></label><label>Email <input name="email" type="email" required maxlength="190" autocomplete="off"></label><label>Access level <select name="role" required><option value="staff">Level 4 · Event staff</option><option value="admin">Level 1 · Administrator</option></select></label></div><?php button('Send invitation'); ?></details>
+<?php else: ?><p class="wf-users-note">Members create their own password and accept the club terms during <a href="?view=signup">registration</a>. Level 1 reviews their access and membership here.</p><?php endif; ?>
+<form method="get" class="wf-user-search"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="users"><input type="hidden" name="tab" value="<?= h($userTab) ?>"><label for="wf-user-search">Search by name or email</label><div><input id="wf-user-search" name="q" type="search" maxlength="120" placeholder="Name or email" value="<?= h($userSearch) ?>"><button>Filter <?= $userTab==='team'?'Team Members':'Members' ?></button></div></form>
+<div class="wf-table-wrap" role="region" aria-label="<?= $userTab==='team'?'Team members':'Club members' ?>" tabindex="0"><table class="wf-user-table"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col"><?= $userTab==='team'?'Role':'County' ?></th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
+<?php if ($userTab==='team'): $operators=$club->operators($u,$userSearch); foreach ($operators as $operator): ?><tr><td data-label="Name"><strong><?= h($operator['name']) ?></strong></td><td data-label="Email"><?= h($operator['email']) ?></td><td data-label="Role"><?= $operator['role']==='admin'?'Level 1 · Administrator':'Level 4 · Event staff' ?></td><td data-label="Status"><span class="wf-user-badge <?= $operator['status']==='active'?'is-active':'is-pending' ?>"><?= h($operator['status']==='pending'?'Invitation pending':ucfirst($operator['status'])) ?></span></td><td data-label="Actions"><?php if ($operator['status']==='pending' && !$operator['verified_at']): startForm('operator-invite',['email'=>$operator['email'],'name'=>$operator['name'],'role'=>$operator['role']]); button('Resend invitation'); else: ?>—<?php endif; ?></td></tr><?php endforeach; if (!$operators): ?><tr><td colspan="5">No team members found.</td></tr><?php endif;
+else: $members=$club->applicants($u,$userSearch); foreach ($members as $m): ?><tr><td data-label="Name"><strong><?= h($m['name']) ?></strong></td><td data-label="Email"><?= h($m['email']) ?></td><td data-label="County"><?php startForm('member-county',['member'=>$m['id']]); ?><label class="wf-visually-hidden" for="county-<?= h($m['id']) ?>">County for <?= h($m['name']) ?></label><select id="county-<?= h($m['id']) ?>" name="county" required><option value="">Choose county</option><?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"<?= $m['county']===$county?' selected':'' ?>><?= h($county) ?></option><?php endforeach; ?></select><?php button('Save'); ?></td><td data-label="Status"><span class="wf-user-badge <?= $m['status']==='active'?'is-active':'is-pending' ?>"><?= h(ucfirst($m['status'])) ?></span></td><td data-label="Actions"><?php if ($m['status']==='active' || !$membershipEnabled): startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':($m['status']==='suspended'?'Restore access':'Approve access')); else: ?><a href="?view=operations&amp;section=membership">Review membership</a><?php endif; ?></td></tr><?php endforeach; if (!$members): ?><tr><td colspan="5">No verified members found.</td></tr><?php endif; endif; ?>
+</tbody></table></div>
+<?php if ($userTab==='members'): $capacity=$club->capacities($u); ?><details class="wf-capacity-panel"><summary>Club capacity by county</summary><p>Active members without a county count toward the total.</p><div class="wf-capacity-grid"><?php foreach ($capacity['limits'] as $scope=>$limit): ?><div><strong><?= h($scope==='total'?'Entire club':$scope) ?></strong><span><?= h($capacity['active'][$scope]) ?> / <?= h($limit) ?></span><?php startForm('capacity-update',['scope'=>$scope]); ?><label>Capacity <input name="limit" type="number" min="1" max="10000" required value="<?= h($limit) ?>"></label><?php button('Save'); ?></div><?php endforeach; ?></div></details><?php endif; endif; ?>
 <?php if ($section === 'events'): if ($admin): $members=$club->applicants($u); $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?>
 <details><summary>New free experience</summary><?php startForm('new-experience'); field('Title','title'); ?>
 <label>Description<textarea name="description" required maxlength="3000"></textarea></label>

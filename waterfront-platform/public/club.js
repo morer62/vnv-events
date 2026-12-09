@@ -32,10 +32,35 @@ if (shell) {
     const navigation = document.getElementById('wf-sidebar');
     const mainContent = shell.querySelector('#main');
     const account = shell.querySelector('.wf-account');
+    const inviteLink = shell.querySelector('a[href="#invite-team"]');
+    inviteLink?.addEventListener('click', event => {
+        const invitation = document.getElementById('invite-team');
+        if (!invitation) return;
+        event.preventDefault();
+        invitation.open = true;
+        invitation.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+        invitation.querySelector('input[name="name"]')?.focus({preventScroll:true});
+    });
+    const navGroups = [...navigation.querySelectorAll('.wf-nav-group')];
+    navGroups.forEach(group => {
+        const heading = group.querySelector('.wf-nav-heading');
+        const panel = group.querySelector('.wf-nav-panel');
+        heading.addEventListener('click', () => {
+            const opening = !group.classList.contains('is-open');
+            navGroups.forEach(other => {
+                const expanded = opening && other === group;
+                other.classList.toggle('is-open', expanded);
+                other.querySelector('.wf-nav-heading').setAttribute('aria-expanded', String(expanded));
+                other.querySelector('.wf-nav-panel').inert = !expanded;
+            });
+            if (opening) panel.querySelector('a')?.focus({preventScroll:true});
+        });
+    });
     const sync = () => {
         const drawer = mobile.matches && shell.classList.contains('sidebar-open');
         toggle.setAttribute('aria-expanded', String(mobile.matches ? drawer : !shell.classList.contains('sidebar-collapsed')));
-        overlay.hidden = !drawer;
+        overlay.setAttribute('aria-hidden', String(!drawer));
+        overlay.tabIndex = drawer ? 0 : -1;
         mainContent.inert = drawer;
         document.body.style.overflow = drawer ? 'hidden' : '';
     };
@@ -51,8 +76,8 @@ if (shell) {
     mobile.addEventListener('change', () => { shell.classList.remove('sidebar-open', 'sidebar-collapsed'); sync(); });
     document.addEventListener('keydown', event => {
         if (event.key === 'Tab' && mobile.matches && shell.classList.contains('sidebar-open')) {
-            const focusable = [...navigation.querySelectorAll('a, button, summary')]
-                .filter(item => !item.hidden && item.getClientRects().length > 0);
+            const focusable = [...navigation.querySelectorAll('a, button')]
+                .filter(item => !item.hidden && !item.closest('[inert]') && item.getClientRects().length > 0);
             const first = focusable[0];
             const last = focusable.at(-1);
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }

@@ -72,11 +72,12 @@ function sendClubLink(string $to, string $action, string $token): void
     $mail->addAddress($to);
     $mail->Subject = match ($action) {
         'activate-admin' => 'Activate your Waterfront administrator account',
+        'activate-staff' => 'Activate your Waterfront team account',
         'verify' => 'Confirm your Waterfront email',
         default => 'Reset your Waterfront password',
     };
-    $mail->Body = ($action === 'activate-admin'
-        ? "You have been invited to administer The Waterfront Mom Club. Use this private link to set your password within one hour. Do not share it."
+    $mail->Body = (in_array($action, ['activate-admin','activate-staff'], true)
+        ? "You have been invited to join The Waterfront Mom Club team. Use this private link to set your password within one hour. Do not share it."
         : 'Use this link to continue with The Waterfront Mom Club:') . "\n\n" . $url . "\n\nIf you did not request this, you can ignore this email.";
     $mail->send();
 }
