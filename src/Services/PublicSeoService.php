@@ -6,6 +6,7 @@ class PublicSeoService
 {
     private const SITE_URL = 'https://vnvevents.com';
     private const SITE_NAME = 'VNV Events';
+    public const BUSINESS_DESCRIPTION = 'VNV Events is an event planning, production and hospitality company based in Sunrise, Florida, serving Broward, Miami-Dade and Palm Beach counties.';
     private const LOGO_URL = 'https://vnvevents.com/assets/images/planner-hub-logo-negative.png';
     private const LOCAL_BUSINESS_ID = 'https://vnvevents.com/#localbusiness';
     private const WEBSITE_ID = 'https://vnvevents.com/#website';
@@ -69,7 +70,6 @@ class PublicSeoService
         $graph = [
             self::organizationNode(),
             self::websiteNode(),
-            self::locationBusinessNode($canonical, $page, $areaName),
             [
                 '@type' => 'WebPage',
                 '@id' => $canonical . '#webpage',
@@ -77,7 +77,7 @@ class PublicSeoService
                 'name' => $title,
                 'description' => $description,
                 'isPartOf' => ['@id' => self::WEBSITE_ID],
-                'about' => ['@id' => $canonical . '#localbusiness'],
+                'about' => ['@id' => $canonical . '#service'],
                 'breadcrumb' => ['@id' => $canonical . '#breadcrumb'],
                 'inLanguage' => 'en-US',
             ],
@@ -463,22 +463,22 @@ class PublicSeoService
             '@type' => 'LocalBusiness',
             '@id' => self::LOCAL_BUSINESS_ID,
             'name' => self::SITE_NAME,
+            'legalName' => 'VNV Events LLC',
             'url' => self::SITE_URL . '/',
+            'founder' => [
+                '@type' => 'Person',
+                'name' => 'Jonathan Moreno',
+                'url' => 'https://jonnys.media/',
+            ],
             'telephone' => '+13052045427',
             'email' => 'info@vnvevents.com',
             'priceRange' => '$$-$$$$',
-            'additionalType' => [
-                'https://schema.org/EventPlanner',
-                'https://schema.org/FoodEstablishment',
-                'https://schema.org/Florist',
-                'https://schema.org/EntertainmentBusiness',
-            ],
             'logo' => [
                 '@type' => 'ImageObject',
                 'url' => self::LOGO_URL,
             ],
             'image' => self::LOGO_URL,
-            'description' => 'VNV Events LLC provides event planning, catering, decor, floral design, entertainment, rentals, photography, videography, event staffing, and event production services in South Florida.',
+            'description' => self::BUSINESS_DESCRIPTION,
             'address' => [
                 '@type' => 'PostalAddress',
                 'streetAddress' => '10258 NW 47th St',
@@ -522,47 +522,6 @@ class PublicSeoService
             'sameAs' => [
                 'https://www.instagram.com/vnv_events/',
                 self::GOOGLE_BUSINESS_PROFILE_URL,
-            ],
-        ];
-    }
-
-    private static function locationBusinessNode(string $canonical, object $page, string $areaName): array
-    {
-        $city = self::clean($page->city ?? '');
-        $state = self::clean($page->state ?? '');
-        $nameArea = $areaName !== '' ? $areaName : self::firstFilled([$city, $page->title ?? null, 'South Florida']);
-
-        return [
-            '@type' => 'LocalBusiness',
-            '@id' => $canonical . '#localbusiness',
-            'name' => 'VNV Events in ' . $nameArea,
-            'url' => $canonical,
-            'telephone' => '+13052045427',
-            'email' => 'info@vnvevents.com',
-            'description' => self::firstFilled([
-                $page->meta_description ?? null,
-                $page->excerpt ?? null,
-                'VNV Events provides event planning, catering, rentals, decor, DJ, staffing and production services in ' . $nameArea . '.',
-            ]),
-            'parentOrganization' => ['@id' => self::LOCAL_BUSINESS_ID],
-            'address' => [
-                '@type' => 'PostalAddress',
-                'streetAddress' => '10258 NW 47th St',
-                'addressLocality' => 'Sunrise',
-                'addressRegion' => 'FL',
-                'postalCode' => '33351',
-                'addressCountry' => 'US',
-            ],
-            'areaServed' => [[
-                '@type' => $city !== '' ? 'City' : 'AdministrativeArea',
-                'name' => $nameArea,
-                'addressRegion' => $state ?: 'FL',
-            ]],
-            'priceRange' => '$$-$$$$',
-            'image' => self::absoluteUrl(self::firstFilled([$page->hero_image ?? null, $page->og_image ?? null, self::LOGO_URL])),
-            'sameAs' => [
-                self::GOOGLE_BUSINESS_PROFILE_URL,
-                'https://www.instagram.com/vnv_events/',
             ],
         ];
     }

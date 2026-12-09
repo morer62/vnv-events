@@ -21,6 +21,10 @@ The panel is available at:
 
 Access is intended for Level 1 and Level 6 users.
 
+## VNV Events discovery files
+
+The VNV Events overview and expanded reference list are curated in the SEO file generator. Regenerating either file from SEO Center restores the same public identity and links. The expanded file links to the sitemap for the full URL inventory.
+
 ## Public Content Sources
 
 The generator includes only public, published, indexable URLs from:

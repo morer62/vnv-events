@@ -1,70 +1,41 @@
 # VNV Events
 
-VNV Events is a South Florida event planning, production and event services business.
+> VNV Events is an event planning, production and hospitality company based in Sunrise, Florida, serving Broward, Miami-Dade and Palm Beach counties.
 
-## Main Event Services
+VNV Events LLC was founded by Jonathan Moreno. Clients can book individual event services or work with a VNV planner and an on-site coordinator on a complete production. VNV-Q, powered by Ophyra, connects the planning team, vendors and on-site crew around the same event plan.
 
-- Event planning and coordination
-- Corporate event production
-- Weddings and social celebrations
-- Decor, flowers and styling
-- DJ, sound and multimedia
-- Event rentals and staffing
-- Photo booth, video and photography support
+For event inquiries, use New Request on the VNV Events website, call +1 305-204-5427 or email info@vnvevents.com.
 
-## Main Public Pages
+## Event production and partnerships
 
-- Home: https://vnvevents.com/
-- Event Planners: https://vnvevents.com/event-planners/
-- Event Production: https://vnvevents.com/event-production/
-- Nonprofit Partnerships: https://vnvevents.com/nonprofit-partnerships/
-- Brand Experiences & Activation: https://vnvevents.com/sponsor-activation-production/
-- VNV-Q Event Software: https://vnvevents.com/vnv-support/
-- Original Experiences: https://vnvevents.com/vnv-events-productions/
-- Locations: https://vnvevents.com/locations/
-- Blog: https://vnvevents.com/blog/
-- FAQ: https://vnvevents.com/faq/
-- VNV Gourmet: https://vnvevents.com/vnv-gourmet/
-- Live Catering Stations: https://vnvevents.com/catering-stations-south-florida/
-- Appetizer Catering: https://vnvevents.com/appetizer-catering-south-florida/
-- Crepe Station Catering: https://vnvevents.com/crepes-catering-south-florida/
-- Pasta Station Catering: https://vnvevents.com/pasta-station-catering-south-florida/
-- Pizza Station Catering: https://vnvevents.com/pizza-station-catering-south-florida/
-- Paella Catering: https://vnvevents.com/paella-catering-south-florida/
-- Taco Station Catering: https://vnvevents.com/taco-station-catering-south-florida/
-- Shawarma Station Catering: https://vnvevents.com/shawarma-station-catering-south-florida/
-- Corporate Catering: https://vnvevents.com/corporate-catering-south-florida/
-- Store Categories: https://vnvevents.com/store-categories/
+- [VNV Events official website](https://vnvevents.com/)
+- [Full event production for weddings, corporate events and celebrations](https://vnvevents.com/event-production/)
+- [Corporate and brand events](https://vnvevents.com/corporate-events/)
+- [Cause on Cue 2027 nonprofit fundraiser production, case study and application status](https://vnvevents.com/nonprofit-partnerships/)
+- [Brand activations, trade shows and sponsorship opportunities](https://vnvevents.com/sponsor-activation-production/)
+- [VNV-Q event management software](https://vnvevents.com/vnv-support/)
 
-## Main Service Areas
+## Services and ordering
 
-- Event Planning & Catering in Aventura, FL | VNV Events: https://vnvevents.com/locations/aventura-fl/
-- Event Planning & Catering in Bal Harbour, FL | VNV Events: https://vnvevents.com/locations/bal-harbour-fl/
-- Event Planning & Catering in Bay Harbor Islands, FL | VNV Events: https://vnvevents.com/locations/bay-harbor-islands-fl/
-- Event Planning & Catering in Biscayne Park, FL | VNV Events: https://vnvevents.com/locations/biscayne-park-fl/
-- Event Planning & Catering in Boca Raton, FL | VNV Events: https://vnvevents.com/locations/boca-raton-fl/
-- Event Planning & Catering in Brickell, FL | VNV Events: https://vnvevents.com/locations/brickell-fl/
-- Event Catering in Aventura FL | VNV Gourmet: https://vnvevents.com/locations/catering-aventura-fl/
-- Event Catering in Bal Harbour FL | VNV Gourmet: https://vnvevents.com/locations/catering-bal-harbour-fl/
-- Event Catering in Bay Harbor Islands FL | VNV Gourmet: https://vnvevents.com/locations/catering-bay-harbor-islands-fl/
-- Event Catering in Biscayne Park FL | VNV Gourmet: https://vnvevents.com/locations/catering-biscayne-park-fl/
-- Event Catering in Boca Raton FL | VNV Gourmet: https://vnvevents.com/locations/catering-boca-raton-fl/
-- Event Catering in Brickell FL | VNV Gourmet: https://vnvevents.com/locations/catering-brickell-fl/
-- Event Catering in Coconut Creek FL | VNV Gourmet: https://vnvevents.com/locations/catering-coconut-creek-fl/
-- Event Catering in Coconut Grove FL | VNV Gourmet: https://vnvevents.com/locations/catering-coconut-grove-fl/
-- Event Catering in Cooper City FL | VNV Gourmet: https://vnvevents.com/locations/catering-cooper-city-fl/
+- [Gourmet & Hospitality](https://vnvevents.com/services/gourmet-hospitality/)
+- [Visual Experiences](https://vnvevents.com/services/visual-experiences/)
+- [Entertainment & Media](https://vnvevents.com/services/entertainment-media/)
+- [Planning & Coordination](https://vnvevents.com/services/planning-coordination/)
+- [Event service catalog, packages and quote options](https://vnvevents.com/store-categories/)
+- [VNV Gourmet To Go for pickup or delivery requests](https://vnvevents.com/gourmet-to-go)
 
-## Featured Public Content
+## Service areas and company information
 
-- Appetizer Box — All Day: https://vnvevents.com/product/appetizer-box
-- Appetizer Box — Breakfast & Brunch: https://vnvevents.com/product/appetizer-box-breakfast-brunch
-- Balloon Decoration: https://vnvevents.com/product/balloon-arch
-- Brazo Gitano: https://vnvevents.com/product/brazo-gitano
-- Brunch Specials (25-guest minimum) – (Buffet Style): https://vnvevents.com/product/brunch-specials
-- Candy Cart: https://vnvevents.com/product/candy-cart
-- Classic Cannoli ??? 12 Pieces: https://vnvevents.com/product/classic-cannoli-12
-- Classic Cannoli ??? 6 Pieces: https://vnvevents.com/product/classic-cannoli-6
-- Classic Meat Lasagna ??? Serves 12: https://vnvevents.com/product/classic-meat-lasagna-12
-- Classic Meat Lasagna ??? Serves 16: https://vnvevents.com/product/classic-meat-lasagna-16
-- Classic Meat Lasagna ??? Serves 8: https://vnvevents.com/product/classic-meat-lasagna-8
-- Corporate Team Appreciation Catering ($17.00 p/p – Min 50): https://vnvevents.com/product/corporate-team-appreciation-catering-22-5-p-p-min-50
+- [South Florida service areas by city](https://vnvevents.com/locations/)
+- [Event services and booking FAQ](https://vnvevents.com/faq/)
+- [Jonathan Moreno, founder of VNV Events](https://jonnys.media/)
+
+## Original experiences and shows
+
+- [VNV Events Productions and original experiences](https://vnvevents.com/vnv-events-productions/)
+- [VNV Studio and original shows](https://vnvevents.com/vnv-sessions/)
+- [VNV podcast episodes](https://vnvevents.com/podcasts/)
+
+## Optional
+
+- [Expanded VNV Events overview and additional sources](https://vnvevents.com/llms-full.txt)

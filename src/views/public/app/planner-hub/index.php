@@ -51,7 +51,7 @@ $router->get(function () {
 
     $seo = [
         'title' => 'South Florida Event Production & Catering | VNV Events',
-        'description' => 'One team for catering, live food stations, décor, entertainment, media and full event production in Miami-Dade, Broward and Palm Beach.',
+        'description' => 'Full-service event planning, production and catering in Broward, Miami-Dade and Palm Beach. One team for hospitality, décor, entertainment and media.',
         'canonical' => 'https://vnvevents.com/',
         'og_image' => 'https://vnvevents.com/assets/images/commercial-2027/production.webp',
         'og_image_alt' => 'South Florida event stage with a live performance and lighting',
@@ -62,6 +62,7 @@ $router->get(function () {
         "audienceBlocks" => $audienceBlocks,
         "seo" => $seo,
         "schemaJson" => PublicSeoService::homepageSchema($seo),
+        "businessDescription" => PublicSeoService::BUSINESS_DESCRIPTION,
         'cause_on_cue_open' => CauseOnCueIntake::APPLICATIONS_OPEN,
         'podcastPrograms' => $podcastPrograms,
         'quick_request_csrf' => $_SESSION['quick_request_csrf'],

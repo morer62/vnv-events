@@ -15,6 +15,10 @@
 #}
 
 {% set show_whatsapp = true %}
+{% block head %}
+<link rel="describedby" href="https://vnvevents.com/llms.txt" type="text/plain">
+{% endblock %}
+
 {% block styles %}
 <link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -1939,7 +1943,7 @@ h1, h2, h3, h4, .luxury-font {
     <div class="container">
         <header class="vnv-commercial-heading">
             <h2 id="commercial-services-heading">Choose your event services</h2>
-            <p>Build your event with one South Florida team across four service divisions.</p>
+            <p>{{ businessDescription }}</p>
         </header>
         {% include "templates/components/vnv-commercial-cards.twig" %}
         <div class="vnv-commercial-quick-links">
@@ -2233,7 +2237,7 @@ h1, h2, h3, h4, .luxury-font {
                     <span class="text-vnv fw-bold mb-3 d-block letter-spacing-lg">DIGITAL ECOSYSTEM</span>
                     <h2 class="display-3 fw-black text-white mb-4">A smarter client experience with <span class="text-vnv">VNV-Q.</span></h2>
                     <p class="fs-5 opacity-75 mb-5">
-                        As a VNV client, you gain access to a modern command center to review updates, manage requests and keep your event process more organized.
+                        <a href="{{ path('vnv-support/') }}" class="text-vnv">VNV-Q</a> gives your planner, vendors and on-site crew one place to manage the budget, run of show, guest registration and check-in.
                     </p>
 
                     <div class="row g-4 mb-5">

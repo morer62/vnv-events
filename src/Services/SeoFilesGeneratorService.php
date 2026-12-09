@@ -269,6 +269,10 @@ class SeoFilesGeneratorService
 
     private function generateLlms(?int $userId, bool $full): array
     {
+        if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY) {
+            return $this->generateVnvLlms($userId, $full);
+        }
+
         $urls = $this->collectPublicUrls();
         $locations = array_values(array_filter($urls, fn ($url) => ($url['type'] ?? '') === 'location'));
         $posts = array_values(array_filter($urls, fn ($url) => ($url['type'] ?? '') === 'blog'));
@@ -358,6 +362,100 @@ class SeoFilesGeneratorService
         $fileType = $full ? 'llms_full' : 'llms';
 
         return $this->writeAndLog($fileType, $filename, implode("\n", $lines) . "\n", count($urls), $userId);
+    }
+
+    private function generateVnvLlms(?int $userId, bool $full): array
+    {
+        $lines = [
+            '# VNV Events',
+            '',
+            '> ' . PublicSeoService::BUSINESS_DESCRIPTION,
+            '',
+            'VNV Events LLC was founded by Jonathan Moreno. Clients can book individual event services or work with a VNV planner and an on-site coordinator on a complete production. VNV-Q, powered by Ophyra, connects the planning team, vendors and on-site crew around the same event plan.',
+            '',
+            'For event inquiries, use New Request on the VNV Events website, call +1 305-204-5427 or email info@vnvevents.com.',
+        ];
+
+        $sections = [
+            'Event production and partnerships' => [
+                'VNV Events official website' => '/',
+                'Full event production for weddings, corporate events and celebrations' => '/event-production/',
+                'Corporate and brand events' => '/corporate-events/',
+                'Cause on Cue 2027 nonprofit fundraiser production, case study and application status' => '/nonprofit-partnerships/',
+                'Brand activations, trade shows and sponsorship opportunities' => '/sponsor-activation-production/',
+                'VNV-Q event management software' => '/vnv-support/',
+            ],
+            'Services and ordering' => [
+                'Gourmet & Hospitality' => '/services/gourmet-hospitality/',
+                'Visual Experiences' => '/services/visual-experiences/',
+                'Entertainment & Media' => '/services/entertainment-media/',
+                'Planning & Coordination' => '/services/planning-coordination/',
+                'Event service catalog, packages and quote options' => '/store-categories/',
+                'VNV Gourmet To Go for pickup or delivery requests' => '/gourmet-to-go',
+            ],
+            'Service areas and company information' => [
+                'South Florida service areas by city' => '/locations/',
+                'Event services and booking FAQ' => '/faq/',
+                'Jonathan Moreno, founder of VNV Events' => 'https://jonnys.media/',
+            ],
+            'Original experiences and shows' => [
+                'VNV Events Productions and original experiences' => '/vnv-events-productions/',
+                'VNV Studio and original shows' => '/vnv-sessions/',
+                'VNV podcast episodes' => '/podcasts/',
+            ],
+        ];
+
+        $sectionDescriptions = [
+            'Event production and partnerships' => 'A VNV planner prepares the budget, schedule and vendor plan. An on-site coordinator runs event day. The team can manage registration, guest check-in and on-site logistics. Cause on Cue is the nonprofit program for fundraiser production and, within approved projects, year-round tools for donations, volunteers and sponsorships. Its public case study documents how VNV connected a registration portal and mobile app with check-in at a 2026 charity golf tournament in Weston.',
+            'Services and ordering' => 'Hire VNV for live catering stations, bar and staffing, décor and printing, DJ and professional sound, photography, video, photo booths or podcast production on location. See the catalog for current options and quote terms. Gourmet To Go offers appetizer boxes and desserts for pickup in Sunrise or delivery where available.',
+            'Original experiences and shows' => 'VNV develops its own event concepts, including Retro Glam Sessions and The Waterfront Mom Club. Check their official pages for current availability. The Sunrise studio is used for VNV shows and partner projects. Podcast and streaming services for clients are set up at their event.',
+        ];
+
+        if ($full) {
+            $sections['Service details and planning resources'] = [
+                'VNV Gourmet staffed catering' => '/vnv-gourmet/',
+                'Live catering stations' => '/catering-stations-south-florida/',
+                'Event branding and printing with Signs Almonte' => '/event-branding-printing-south-florida/',
+                'Professional Sound and audio engineers' => '/professional-sound-south-florida/',
+                'Podcast & Live Streaming at your event' => '/podcast-live-streaming-south-florida/',
+                'Event budget calculator' => '/event-budget-calculator/',
+                'VNV Events blog and planning guides' => '/blog/',
+                'The Waterfront Mom Club' => 'https://waterfront.vnvevents.com/',
+            ];
+        }
+
+        $sections['Optional'] = $full
+            ? [
+                'Short VNV Events overview' => '/llms.txt',
+                'XML sitemap index for public pages, service areas, articles and products' => '/sitemap.xml',
+            ]
+            : ['Expanded VNV Events overview and additional sources' => '/llms-full.txt'];
+
+        $linkCount = 0;
+        foreach ($sections as $heading => $links) {
+            $lines[] = '';
+            $lines[] = '## ' . $heading;
+            $lines[] = '';
+
+            if ($full && isset($sectionDescriptions[$heading])) {
+                $lines[] = $sectionDescriptions[$heading];
+                $lines[] = '';
+            }
+
+            foreach ($links as $label => $target) {
+                $url = str_starts_with($target, '/') ? $this->absoluteUrl($target) : $target;
+                $lines[] = '- [' . $label . '](' . $url . ')';
+                $linkCount++;
+            }
+        }
+
+        return $this->writeAndLog(
+            $full ? 'llms_full' : 'llms',
+            $full ? 'llms-full.txt' : 'llms.txt',
+            implode("\n", $lines) . "\n",
+            $linkCount,
+            $userId
+        );
     }
 
     private function collectPublicUrls(): array
