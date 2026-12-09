@@ -87,14 +87,15 @@ final class EventExecutionService
         $this->db->bind(':space',(int)$space->id); $this->db->bind(':user',(int)$user->getId()); $this->db->bind(':role',$role); $this->db->execute();
     }
 
-    public function isInteractionOpen(object $space): bool
+    public function isInteractionOpen(object $space, bool $guestAccess = false): bool
     {
         if (($space->status ?? '') !== 'ACTIVE' || empty($space->event_date)) return false;
         try {
             $timezone=new \DateTimeZone('America/New_York');
             $now=new \DateTimeImmutable('now',$timezone);
-            $start=(new \DateTimeImmutable((string)$space->event_date,$timezone))->setTime(0,0);
-            $end=$start->modify('+'.max(0,(int)($space->interaction_days_after??1)).' days')->setTime(23,59,59);
+            $eventDay=(new \DateTimeImmutable((string)$space->event_date,$timezone))->setTime(0,0);
+            $start=$guestAccess ? $eventDay->modify('-1 day') : $eventDay;
+            $end=$eventDay->modify('+'.max(0,(int)($space->interaction_days_after??1)).' days')->setTime(23,59,59);
             return $now >= $start && $now <= $end;
         } catch (\Throwable) { return false; }
     }
@@ -121,7 +122,7 @@ final class EventExecutionService
         if ((int)($this->db->fetchOne()->failures ?? 0) >= 12) return null;
 
         $space = preg_match('/^[0-9]{5,6}$/D', $code) ? $this->findByCode($code) : null;
-        if ($space && (int)$space->id_owner === \App\Utils\SiteContext::businessOwnerId() && $this->isInteractionOpen($space)) return $space;
+        if ($space && (int)$space->id_owner === \App\Utils\SiteContext::businessOwnerId() && $this->isInteractionOpen($space, guestAccess: true)) return $space;
 
         $this->db->query('INSERT INTO event_execution_code_attempts (ip_hash,window_start) VALUES (:ip,:window) ON DUPLICATE KEY UPDATE failures=failures+1');
         $this->db->bind(':ip', $hash);

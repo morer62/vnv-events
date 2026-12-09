@@ -1,15 +1,49 @@
 {% extends 'templates/base.twig' %}
+{% block styles %}
+<style>
+  .vnv-event-join, .vnv-event-join * { box-sizing:border-box; }
+  .vnv-event-join {
+    width:100%;
+    min-height:75vh;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    place-items:center;
+    padding:clamp(12px,4vw,32px);
+    background:linear-gradient(145deg,#071113,#173033);
+  }
+  .vnv-event-join__card {
+    width:100%;
+    max-width:520px;
+    min-width:0;
+    padding:clamp(16px,5vw,32px);
+    border-radius:24px;
+    background:#fff;
+    box-shadow:0 24px 70px #0005;
+    overflow-wrap:anywhere;
+  }
+  .vnv-event-join__card form { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  .vnv-event-join__card input[name="code"] {
+    width:100%;
+    min-width:0;
+    padding:12px 14px;
+    font-size:clamp(1.2rem,6vw,1.6rem);
+    letter-spacing:.12em;
+    border:1px solid #b9c8c8;
+    border-radius:12px;
+  }
+</style>
+{% endblock %}
 {% block body %}
-<main style="min-height:75vh;display:grid;place-items:center;padding:32px 18px;background:linear-gradient(145deg,#071113,#173033)">
-  <section style="width:min(520px,100%);padding:32px;border-radius:24px;background:#fff;box-shadow:0 24px 70px #0005">
+<main class="vnv-event-join">
+  <section class="vnv-event-join__card">
     <small style="font-weight:900;color:#087267;letter-spacing:.12em">VNV EVENTS · PRIVATE</small>
     <h1 style="margin:10px 0">Join your event</h1>
     <p>Use the code shared by your host to join karaoke, request songs or upload your photos.</p>
     {% if message %}<div role="alert" style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#ffe8e8;color:#7f1d1d;border:1px solid #efb4b4"><strong>{{ message.title|default('Event access') }}</strong> {{ message.message }}</div>{% endif %}
-    <form method="post" style="display:grid;gap:14px">
+    <form method="post">
       <input type="hidden" name="event_csrf" value="{{ eventCsrf }}">
       <label for="event-code"><strong>Event code</strong></label>
-      <input id="event-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5,6}" minlength="5" maxlength="6" placeholder="000000" required style="font-size:1.6rem;letter-spacing:.18em;padding:14px;border:1px solid #b9c8c8;border-radius:12px">
+      <input id="event-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5,6}" minlength="5" maxlength="6" placeholder="000000" required>
       <button type="submit" style="border:0;border-radius:999px;padding:13px 18px;background:#087267;color:#fff;font-weight:900">Continue</button>
     </form>
   </section>

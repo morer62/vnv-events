@@ -1,6 +1,6 @@
 {% extends guestView|default(false) ? 'templates/base.twig' : 'templates/base.admin.twig' %}
 {% block body %}
-<main class="container py-4 ee-portal" style="max-width:1200px">
+<main class="container py-4 ee-portal{{ guestView ? ' ee-guest-portal' : '' }}" style="max-width:1200px">
 {% if message %}<div class="alert alert-{{ message.type == 'error' ? 'danger' : message.type }}" role="alert"><strong>{{ message.title }}</strong> {{ message.message }}</div>{% endif %}
 <style>
 .ee-hero{background:linear-gradient(135deg,#091315,#13282a);color:#fff;border-radius:24px;padding:28px}.ee-hero h1,.ee-hero p,.ee-hero small{color:#fff}.ee-code{font-size:2rem;font-weight:900;letter-spacing:.18em;color:#45e3cf}.ee-card{background:#fff;border:1px solid #dfe7e7;border-radius:20px;padding:20px;box-shadow:0 14px 40px #10202012}.ee-list{display:grid;gap:10px}.ee-row{padding:12px;border-radius:14px;background:#f5f8f8}.ee-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.ee-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ee-photo img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px}.ee-card input,.ee-card select,.ee-card textarea{width:100%;margin:5px 0 10px;padding:10px;border:1px solid #ccd7d7;border-radius:10px}.ee-btn{border:0;border-radius:999px;background:#087267;color:#fff;padding:10px 16px;font-weight:800}.ee-danger{background:#9b2929;font-size:12px;padding:7px 10px}.ee-muted{color:#607174;font-size:.88rem}.ee-manager{margin-top:10px;padding-top:10px;border-top:1px dashed #ccd7d7}.ee-manager summary{cursor:pointer;font-weight:800}.ee-live{position:sticky;top:10px;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px;padding:12px 16px;border-radius:14px;background:#fff5cc;border:1px solid #e6c95f;box-shadow:0 8px 24px #0002}.ee-live[hidden]{display:none}@media(max-width:760px){.ee-grid,.ee-gallery{grid-template-columns:1fr}}
@@ -23,6 +23,8 @@
 .ee-portal .ee-module:hover,.ee-portal .ee-module:focus-visible{border-color:#117b6e;background:#ecf9f6}
 .ee-module strong{font-size:1.2rem;font-weight:800}.ee-module span{color:#365551;font-size:.95rem}
 .ee-module-back{margin:16px 0}
+.ee-guest-portal{box-sizing:border-box;width:min(100%,1200px);margin-inline:auto;padding-inline:clamp(14px,4vw,24px);min-width:0;overflow-wrap:anywhere}
+.ee-guest-portal .ee-card,.ee-guest-portal input,.ee-guest-portal select,.ee-guest-portal textarea{box-sizing:border-box;min-width:0;max-width:100%}
 @media(max-width:860px){.ee-module-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.ee-module-menu{gap:8px}.ee-portal .ee-module{min-height:110px;padding:12px}.ee-module strong{font-size:1.08rem}}
 </style>
@@ -40,7 +42,7 @@
       <div class="ee-actions"><button class="ee-btn" type="button" id="ee-copy-code">Copy Code</button><button class="ee-btn" type="button" id="ee-share-event">Share</button><button class="ee-btn" type="button" id="ee-toggle-qr">Show QR</button></div>
       <div id="ee-qr-panel" hidden class="mt-3"><img class="ee-qr" src="{{ joinQr }}" alt="QR code to join this event"><p><a href="{{ joinUrl }}" style="color:#9ef6e9">Open guest link</a></p></div>
       <p>{{ space.event_date|date('M j, Y') }}{% if space.start_time %} &middot; {{ space.start_time|date('g:i A') }}{% endif %}{% if space.address %} &middot; {{ space.address }}{% endif %}</p>
-      <span class="ee-status{{ isInteractive ? '' : ' is-readonly' }}">{{ isInteractive ? 'Event interactions are open' : 'Event tools are read-only outside the participation window' }}</span>
+      <span class="ee-status{{ guestAccessOpen ? '' : ' is-readonly' }}">{{ guestAccessOpen ? 'Guest access is open' : 'Guest access is closed' }}</span>
     {% endif %}
   </section>
   <nav class="ee-module-menu" aria-label="Event tools">

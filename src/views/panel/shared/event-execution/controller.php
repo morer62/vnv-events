@@ -81,6 +81,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         'stageUrl'=>$stage ? LocationUtils::pathFor('karaoke-stage?screen='.$stage->stage_token) : null,
         'latestDjRequest'=>$space && $administrator ? $service->latestDjRequest((int)$space->id) : null,
         'isInteractive'=>$space && ($service->isInteractionOpen($space) || (int)$user->getLevel() === 1),
+        'guestAccessOpen'=>$space && $service->isInteractionOpen($space, guestAccess: true),
         'photoLimit'=>$space ? (int)($space->max_guest_photos??6) : 6,
         'myPhotoCount'=>count(array_filter($data['photos']??[],fn($photo)=>(int)$photo->id_user===(int)$user->getId())),
         'modules'=>$modules, 'joinUrl'=>$joinUrl, 'joinQr'=>$joinQr,

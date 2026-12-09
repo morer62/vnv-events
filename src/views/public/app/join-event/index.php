@@ -18,7 +18,7 @@ $service = new EventExecutionService();
 $join = static function (string $code) use ($service): void {
     $space = $service->findGuestEvent(trim($code));
     if (!$space) {
-        MessageUtil::setMessage('Check the event code and try again during the event.', 'Event access', 'error');
+        MessageUtil::setMessage('Check the code with your host. Guest access opens the day before the event.', 'Event access', 'error');
         LocationUtils::redirectInternal('join-event');
     }
 
@@ -35,7 +35,7 @@ $join = static function (string $code) use ($service): void {
 $resolve = static function () use ($service, $eventId): array {
     $grant = $_SESSION['event_guest_access'][$eventId] ?? null;
     $space = $grant ? $service->findByCode($grant['code']) : null;
-    if (!$space || (int)$space->id !== $eventId || !$service->isInteractionOpen($space)) {
+    if (!$space || (int)$space->id !== $eventId || !$service->isInteractionOpen($space, guestAccess: true)) {
         return [null, null];
     }
     return [$space, $grant['key']];
