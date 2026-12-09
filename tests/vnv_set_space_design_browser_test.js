@@ -31,6 +31,17 @@ const route = '/set-space-design-south-florida/';
         assert(await card.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
         if (width === 390) assert((await card.boundingBox()).height <= 220, 'Mobile card exceeds 220px');
       }
+      const knowCards = page.locator('.vnv-set-space-know__card');
+      assert.equal(await knowCards.count(), 4);
+      assert.deepEqual(await knowCards.locator('.vnv-set-space-know__number').allInnerTexts(), ['01', '02', '03', '04']);
+      assert.match(await knowCards.nth(0).innerText(), /7 days before the event/);
+      assert.match(await knowCards.nth(1).innerText(), /2 hours before guests arrive/);
+      assert.equal(new URL(await knowCards.nth(3).locator('a').getAttribute('href'), base).pathname, '/product-category/event-branding-printing/');
+      const columns = await page.locator('.vnv-set-space-know__grid').evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length);
+      assert.equal(columns, width === 390 ? 1 : 4);
+      const whyBottom = (await page.locator('.vnv-division-pillars').boundingBox()).y + (await page.locator('.vnv-division-pillars').boundingBox()).height;
+      const knowTop = (await page.locator('#set-know-heading').boundingBox()).y;
+      assert(knowTop - whyBottom < 125, 'Excessive gap before booking notes');
       const faq = page.locator('.vnv-offer__faq details');
       assert.equal(await faq.count(), 5);
       await faq.nth(3).locator('summary').click();

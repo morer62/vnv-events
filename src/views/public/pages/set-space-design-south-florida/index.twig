@@ -5,11 +5,24 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-3'}) }}">
+<style>
+.vnv-set-space-page .vnv-set-space-why { padding-bottom: clamp(1rem, 2vw, 1.75rem); }
+.vnv-set-space-page .vnv-set-space-know { padding-top: clamp(.75rem, 1.5vw, 1.25rem); padding-bottom: clamp(1.5rem, 2.5vw, 2.25rem); }
+.vnv-set-space-page .vnv-set-space-catalog { padding-top: clamp(1rem, 2vw, 1.75rem); }
+.vnv-set-space-know__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; margin: 0; padding: 0; list-style: none; }
+.vnv-set-space-know__card { min-width: 0; display: flex; flex-direction: column; gap: 1rem; min-height: 188px; padding: 1.2rem; border: 1px solid #e6dccb; border-radius: 1rem; background: linear-gradient(145deg, #fff 65%, #f8f1e4); box-shadow: 0 9px 26px rgba(23, 37, 37, .055); }
+.vnv-set-space-know__card:last-child { background: linear-gradient(145deg, #f7ebd2, #fff8ec); border-color: #dfc48a; }
+.vnv-set-space-know__number { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #e3bd70; color: #172525; font-size: .7rem; font-weight: 800; }
+.vnv-set-space-know__card p { margin: 0; color: #263b38; font-size: .92rem; line-height: 1.5; }
+.vnv-set-space-know__card a { color: #105c51; font-weight: 700; text-underline-offset: .2em; }
+@media (max-width: 960px) { .vnv-set-space-know__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vnv-set-space-know__card { min-height: 145px; } }
+@media (max-width: 600px) { .vnv-set-space-know__grid { grid-template-columns: 1fr; gap: .65rem; } .vnv-set-space-know__card { min-height: 0; flex-direction: row; align-items: flex-start; gap: .9rem; padding: 1rem; } .vnv-set-space-know__number { flex: none; } }
+</style>
 {% endblock %}
 
 {% block body %}
 {% include 'templates/layout/publicHeaderVnv.html.twig' %}
-<main class="vnv-division-page vnv-offer--corporate-boxed-meals">
+<main class="vnv-division-page vnv-offer--corporate-boxed-meals vnv-set-space-page">
     <header class="vnv-division-hero">
         <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/deco5.jpg') }}" alt="Outdoor backdrop with gold panels and floral arrangements" width="1350" height="900" fetchpriority="high" decoding="async">
         <div class="vnv-division-hero__shade"></div>
@@ -54,7 +67,7 @@
         </div>
     </section>
 
-    <section class="vnv-division-inner vnv-division-section" aria-labelledby="set-why-heading">
+    <section class="vnv-division-inner vnv-division-section vnv-set-space-why" aria-labelledby="set-why-heading">
         <h2 id="set-why-heading">Why it looks different</h2>
         <div class="vnv-division-pillars">
             <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">01</span><h3>Built for your space</h3><p>We design for your venue's size and light, not a one-size rental.</p></div>
@@ -63,17 +76,17 @@
         </div>
     </section>
 
-    <section class="vnv-division-inner vnv-division-section" aria-labelledby="set-know-heading">
+    <section class="vnv-division-inner vnv-division-section vnv-set-space-know" aria-labelledby="set-know-heading">
         <h2 id="set-know-heading">Good to know before you book</h2>
-        <ul>
-            <li>Send your logo or artwork at least 7 days before the event for printed pieces.</li>
-            <li>Our team needs venue access 2 hours before guests arrive to install, when installation is part of the booking.</li>
-            <li>Outdoor sets need a flat surface. On windy days we anchor or adjust the setup for safety.</li>
-            <li>Want your logo on a sign or neon over the wall? See <a href="{{ path('product-category/event-branding-printing/') }}">Event Branding &amp; Printing ↗</a></li>
+        <ul class="vnv-set-space-know__grid">
+            <li class="vnv-set-space-know__card"><span class="vnv-set-space-know__number" aria-hidden="true">01</span><p>Send your logo or artwork at least 7 days before the event for printed pieces.</p></li>
+            <li class="vnv-set-space-know__card"><span class="vnv-set-space-know__number" aria-hidden="true">02</span><p>Our team needs venue access 2 hours before guests arrive to install, when installation is part of the booking.</p></li>
+            <li class="vnv-set-space-know__card"><span class="vnv-set-space-know__number" aria-hidden="true">03</span><p>Outdoor sets need a flat surface. On windy days we anchor or adjust the setup for safety.</p></li>
+            <li class="vnv-set-space-know__card"><span class="vnv-set-space-know__number" aria-hidden="true">04</span><p>Want your logo on a sign or neon over the wall? See <a href="{{ path('product-category/event-branding-printing/') }}">Event Branding &amp; Printing ↗</a></p></li>
         </ul>
     </section>
 
-    <section class="vnv-division-inner vnv-division-section" aria-labelledby="set-catalog-heading">
+    <section class="vnv-division-inner vnv-division-section vnv-set-space-catalog" aria-labelledby="set-catalog-heading">
         <h2 id="set-catalog-heading">Full catalog</h2>
         <p>See every backdrop, wall and drape with sizes and prices.</p>
         <a class="vnv-division-button vnv-division-button--gold" href="{{ path('product-category/backdrops-scenic-design/') }}">View the catalog ↗</a>
