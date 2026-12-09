@@ -52,22 +52,7 @@ function connectClub(): PDO
 
 function configuredClubMailer(): PHPMailer
 {
-    $mail = new PHPMailer(true);
-    $mail->isSMTP();
-    $mail->Host = setting('WATERFRONT_SMTP_HOST');
-    $mail->Port = (int) setting('WATERFRONT_SMTP_PORT', '587');
-    $security = setting('WATERFRONT_SMTP_SECURITY', 'tls');
-    if (!in_array($security, ['tls', 'ssl'], true)) {
-        throw new RuntimeException('Waterfront mail must use TLS.');
-    }
-    $mail->SMTPSecure = $security;
-    $mail->SMTPAuth = true;
-    $mail->Username = setting('WATERFRONT_SMTP_USER');
-    $mail->Password = setting('WATERFRONT_SMTP_PASSWORD');
-    $mail->Timeout = 8;
-    $mail->CharSet = 'UTF-8';
-    $mail->setFrom(setting('WATERFRONT_FROM_EMAIL'), 'The Waterfront Mom Club');
-    return $mail;
+    return SmtpSettings::mailer(SmtpSettings::transport(connectClub()));
 }
 
 function sendClubLink(string $to, string $action, string $token): void
@@ -116,6 +101,7 @@ require_once __DIR__ . '/MembershipOffers.php';
 require_once __DIR__ . '/MembershipPayments.php';
 require_once __DIR__ . '/StripeMembershipGateway.php';
 require_once __DIR__ . '/PaymentSettings.php';
+require_once __DIR__ . '/SmtpSettings.php';
 require_once __DIR__ . '/Editorial.php';
 require_once __DIR__ . '/Community.php';
 require_once __DIR__ . '/Partners.php';

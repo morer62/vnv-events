@@ -15,6 +15,10 @@ function panelIcon(string $name): string
         'image' => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
         'bell' => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
         'eye' => '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+        'settings' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2.2 2.2m9.6 9.6L19 19M19 5l-2.2 2.2m-9.6 9.6L5 19"/>',
+        'mail' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+        'card' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+        'chevron' => '<path d="m6 9 6 6 6-6"/>',
         default => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     };
     return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$paths.'</svg>';
@@ -23,16 +27,18 @@ function panelIcon(string $name): string
 function panelNavigation(array $u, array $home): array
 {
     if ($u['role'] === 'admin' && $u['status'] === 'active') {
-        return ['Management'=>[
+        return ['Club management'=>[
             ['Overview', '?view=home', 'home', 'home'],
             ['Users', '?view=operations&section=users', 'users', 'users'],
             ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
-            ...(MembershipRequests::enabled() ? [['Payment settings', '?view=operations&section=payment-settings', 'ticket', 'payment-settings']] : []),
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
             ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
             ...($home['community_enabled'] ? [['Memories & Moderation', '?view=operations&section=moderation', 'image', 'moderation']] : []),
-        ], 'Account'=>[['Settings', '?view=profile', 'user', 'profile']]];
+        ], 'Settings'=>[
+            ['Payment Providers', '?view=operations&section=payment-settings', 'card', 'payment-settings'],
+            ['SMTP Providers', '?view=operations&section=smtp-settings', 'mail', 'smtp-settings'],
+        ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
     if ($u['role'] === 'staff' && $u['status'] === 'active') {
         return ['Event operations'=>[
@@ -40,7 +46,7 @@ function panelNavigation(array $u, array $home): array
             ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
             ['Assigned Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
-        ], 'Account'=>[['Settings', '?view=profile', 'user', 'profile']]];
+        ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
@@ -65,14 +71,15 @@ function openPanel(array $u, array $home, string $view, string $section): void
 <div class="wrapper wf-panel" data-panel-shell>
 <aside class="sidebar vnv-events-sidebar" id="wf-sidebar" aria-label="Club navigation">
   <div class="sidebar-content">
-    <div class="wf-sidebar-heading"><a class="sidebar-brand" href="?view=home"><span>THE WATERFRONT</span><small>Mom Club</small></a>
+    <div class="wf-sidebar-heading"><a class="sidebar-brand" href="?view=home"><small>The Waterfront Mom Club</small><span>Welcome <?= h($u['name']) ?></span></a>
       <button type="button" class="wf-sidebar-close wf-icon-button" data-panel-close aria-label="Close navigation"><?= panelIcon('close') ?></button></div>
     <nav aria-label="Dashboard" class="sidebar-nav">
       <?php foreach ($groups as $title => $links): ?>
-      <p class="sidebar-header"><?= h($title) ?></p>
+      <?php $groupActive = in_array($key, array_column($links, 3), true); ?>
+      <details class="wf-nav-group"<?= $groupActive ? ' open' : '' ?>><summary class="wf-nav-heading"><span><?= panelIcon(match ($title) {'Settings'=>'settings','Account'=>'user',default=>'home'}) ?><?= h($title) ?></span><?= panelIcon('chevron') ?></summary>
       <ul><?php foreach ($links as [$text,$url,$icon,$linkKey]): ?>
         <li class="sidebar-item<?= $key === $linkKey ? ' active' : '' ?>"><a class="sidebar-link" href="<?= h($url) ?>"<?= $key === $linkKey ? ' aria-current="page"' : '' ?>><?= panelIcon($icon) ?><span><?= h($text) ?></span></a></li>
-      <?php endforeach; ?></ul>
+      <?php endforeach; ?></ul></details>
       <?php endforeach; ?>
     </nav>
 </div></aside>
@@ -83,7 +90,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
   </div>
   <div class="wf-header-actions">
     <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
-    <details class="wf-account"><summary aria-label="Account menu"><?= panelIcon('user') ?><span><?= h($u['name']) ?></span></summary>
+    <details class="wf-account"><summary aria-label="Account menu"><span class="wf-avatar" aria-hidden="true"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span><span><?= h($u['email']) ?></span></summary>
       <div class="wf-account-menu"><a href="?view=profile">Profile &amp; Settings</a><?php startForm('logout'); button('Sign out'); ?></div>
     </details>
   </div>

@@ -304,7 +304,14 @@ try {
     assert.equal((await api('activate-admin',firstData)).status,422);
     const adminCookie = await webSession(firstAdmin);
     const adminGet = path => fetch(base + '/index.php?' + path,{headers:{Cookie:adminCookie}});
-    assert.match(await (await adminGet('view=home')).text(),/Registered members/);
+    const adminHome = await (await adminGet('view=home')).text();
+    assert.match(adminHome,/Registered members/);
+    assert.match(adminHome,/class="wf-nav-group"[^>]*><summary class="wf-nav-heading"/);
+    assert.match(adminHome,/Payment Providers/);
+    assert.match(adminHome,/SMTP Providers/);
+    assert.match(adminHome,/Welcome QA First Operator/);
+    assert.match(await (await adminGet('view=operations&section=smtp-settings')).text(),/Transactional email/);
+    assert.match(await (await adminGet('view=operations&section=payment-settings')).text(),/Stripe Sandbox/);
     assert.match(await (await adminGet('view=operations&section=users&q=QA%20Member')).text(),/test-local@example.test/);
     assert.match(await (await adminGet('view=operations&section=users&q=QA%20Member')).text(),/Club capacity/);
     assert.match(await (await adminGet('view=operations&section=partners')).text(),/Create partner draft/);
@@ -332,6 +339,7 @@ try {
     const staffPanel = await (await fetch(base + '/index.php?view=operations&section=users',{headers:{Cookie:staffCookie}})).text();
     assert.match(staffPanel,/Assigned Experiences/);
     assert.doesNotMatch(staffPanel,/Search verified members|Create draft/);
+    assert.doesNotMatch(staffPanel,/SMTP Providers|Payment Providers/);
     assert.throws(()=>cli(['bin/club.php','invite-admin',guest.user.email,'Do not change existing member']));
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);

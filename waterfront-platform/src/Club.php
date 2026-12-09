@@ -30,6 +30,7 @@ final class Club
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
     public function paymentSettings(): PaymentSettings { return new PaymentSettings($this->db, $this); }
+    public function smtpSettings(): SmtpSettings { return new SmtpSettings($this->db, $this); }
     public function membershipPayments(): MembershipPayments
     {
         if (!PaymentSettings::testKeyConfigured()) throw new ClubError('Stripe test credentials are not configured.', 409);

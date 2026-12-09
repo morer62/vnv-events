@@ -36,8 +36,6 @@ final class PaymentSettings
             'test_key_ready'=>self::testKeyConfigured(),
             'server_gate'=>self::testGateOpen(),
             'webhook_ready'=>preg_match('/\Awhsec_[A-Za-z0-9]+\z/D', setting('WATERFRONT_STRIPE_WEBHOOK_SECRET')) === 1,
-            'smtp_ready'=>setting('WATERFRONT_SMTP_HOST') !== '' && setting('WATERFRONT_SMTP_USER') !== ''
-                && setting('WATERFRONT_SMTP_PASSWORD') !== '' && setting('WATERFRONT_FROM_EMAIL') !== '',
         ];
     }
 

@@ -51,7 +51,8 @@ if (shell) {
     mobile.addEventListener('change', () => { shell.classList.remove('sidebar-open', 'sidebar-collapsed'); sync(); });
     document.addEventListener('keydown', event => {
         if (event.key === 'Tab' && mobile.matches && shell.classList.contains('sidebar-open')) {
-            const focusable = [...navigation.querySelectorAll('a, button')].filter(item => !item.hidden);
+            const focusable = [...navigation.querySelectorAll('a, button, summary')]
+                .filter(item => !item.hidden && item.getClientRects().length > 0);
             const first = focusable[0];
             const last = focusable.at(-1);
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }

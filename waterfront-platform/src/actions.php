@@ -259,6 +259,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'payment-settings-save':
             $club->paymentSettings()->save($u,inputText($data,'stripe_account'),isChecked($data,'test_checkout_enabled'));
             return ['message'=>'Test payment destination saved. Live payments remain disabled.'];
+        case 'smtp-settings-save':
+            $club->smtpSettings()->saveAndTest($u,$data);
+            return ['message'=>'SMTP provider accepted the test email and settings were saved. Confirm receipt in your inbox.'];
         case 'membership-test-link':
             $account = $club->paymentSettings()->activeTestAccount();
             $club->membershipPayments()->createLink($u,inputText($data,'offer'),$account);

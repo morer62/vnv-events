@@ -93,6 +93,22 @@ CREATE TABLE IF NOT EXISTS club_payment_settings (
     updated_at BIGINT NOT NULL,
     FOREIGN KEY (updated_by) REFERENCES club_users(id)
 );
+-- Waterfront's own SMTP settings become active after a successful Level 1 test.
+-- The encryption key is private server configuration, never stored here.
+CREATE TABLE IF NOT EXISTS club_smtp_settings (
+    id INT PRIMARY KEY,
+    smtp_host VARCHAR(255) NOT NULL,
+    smtp_port INT NOT NULL,
+    smtp_security VARCHAR(8) NOT NULL,
+    smtp_user VARCHAR(255) NOT NULL,
+    smtp_password_cipher TEXT NOT NULL,
+    from_email VARCHAR(190) NOT NULL,
+    from_name VARCHAR(120) NOT NULL,
+    verified_at BIGINT NOT NULL,
+    updated_by CHAR(32) NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (updated_by) REFERENCES club_users(id)
+);
 CREATE TABLE IF NOT EXISTS club_capacities (
     scope VARCHAR(24) PRIMARY KEY,
     max_members INT NOT NULL

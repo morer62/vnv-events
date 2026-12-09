@@ -132,6 +132,7 @@ try {
                 'member-status','member-county','capacity-update' => '?view=operations&section=users',
                 'membership-review','membership-offer-save','membership-offer-issue','membership-test-link' => '?view=operations&section=membership',
                 'payment-settings-save' => '?view=operations&section=payment-settings',
+                'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
                 'partner-category-save','partner-save' => '?view=operations&section=partners',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
@@ -158,8 +159,7 @@ try {
     $admin = $staff && $u['role'] === 'admin';
     $membershipEnabled = MembershipRequests::enabled();
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
-    $allowedSections = $admin ? ['events','roster','users','moderation','partners'] : ['events','roster'];
-    if ($membershipEnabled && $admin) $allowedSections[] = 'payment-settings';
+    $allowedSections = $admin ? ['events','roster','users','moderation','partners','payment-settings','smtp-settings'] : ['events','roster'];
     if ($membershipEnabled && $staff) $allowedSections[] = 'membership';
     if (!in_array($section, $allowedSections, true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
     $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
@@ -451,16 +451,29 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment settings', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
-<?php if ($section === 'payment-settings' && $admin && $membershipEnabled): $paymentSettings=$club->paymentSettings()->current($u); ?>
-<section class="wf-block"><h2>Test checkout</h2><p>Only Level 1 can choose the Stripe destination. Use <code>platform</code> for VNV's main test account, or an onboarded <code>acct_...</code> connected account. This screen never accepts API or webhook secrets, and live payments cannot be enabled here.</p>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<?php if ($section === 'payment-settings' && $admin): $paymentSettings=$club->paymentSettings()->current($u); ?>
+<section class="wf-block"><h2>Stripe Sandbox</h2><p>Only Level 1 can choose the Stripe destination. Use <code>platform</code> for VNV's main test account, or an onboarded <code>acct_...</code> connected account. This screen never accepts API or webhook secrets, and live payments cannot be enabled here.</p>
+<?php if (!$membershipEnabled): ?><p role="status">Membership workflow is off. No payment links can be issued.</p><?php endif; ?>
 <p>Server test key: <?= $paymentSettings['test_key_ready']?'Configured':'Missing' ?> · Server gate: <?= $paymentSettings['server_gate']?'Open':'Closed' ?> · Webhook signing key: <?= $paymentSettings['webhook_ready']?'Configured':'Missing' ?></p>
 <?php startForm('payment-settings-save'); ?>
 <label>Stripe test destination <input name="stripe_account" required maxlength="100" pattern="platform|acct_[A-Za-z0-9]{8,95}" value="<?= h($paymentSettings['account'] ?: 'platform') ?>"></label>
 <label class="choice"><input type="checkbox" name="test_checkout_enabled" value="1"<?= $paymentSettings['enabled']?' checked':'' ?>> Allow Level 4 to generate private TEST checkout links for signed agreements</label>
 <?php button('Save test payment settings'); ?></section>
-<section class="wf-block"><h2>Email transport</h2><p>Waterfront can use VNV's approved SMTP transport through separate private server configuration. Credentials are never displayed here.</p>
-<p>SMTP settings: <?= $paymentSettings['smtp_ready']?'Present; delivery still needs a test':'Missing' ?>.</p></section>
+<?php endif; ?>
+<?php if ($section === 'smtp-settings' && $admin): $smtpSettings=$club->smtpSettings()->current($u); ?>
+<section class="wf-block"><h2>Transactional email</h2><p>Level 1 configures Waterfront's own SMTP provider. A test message must be accepted before these settings replace the private server fallback. The password is never displayed.</p>
+<p>Provider: <?= $smtpSettings['configured'] ? 'Verified; confirm inbox delivery' : ($smtpSettings['env_fallback'] ? 'Private server fallback; not verified here' : 'Not configured') ?> · Encryption key: <?= $smtpSettings['key_ready'] ? 'Ready' : 'Missing' ?></p>
+<?php if ($smtpSettings['key_ready']): startForm('smtp-settings-save'); ?>
+<label>SMTP host <input name="smtp_host" required maxlength="255" value="<?= h($smtpSettings['host']) ?>" autocomplete="off"></label>
+<label>Port <select name="smtp_port"><option value="587"<?= (int)$smtpSettings['port']===587?' selected':'' ?>>587 · TLS</option><option value="465"<?= (int)$smtpSettings['port']===465?' selected':'' ?>>465 · SSL</option><option value="2525"<?= (int)$smtpSettings['port']===2525?' selected':'' ?>>2525 · TLS</option></select></label>
+<label>Security <select name="smtp_security"><option value="tls"<?= $smtpSettings['security']==='tls'?' selected':'' ?>>TLS</option><option value="ssl"<?= $smtpSettings['security']==='ssl'?' selected':'' ?>>SSL</option></select></label>
+<label>Username <input name="smtp_user" required maxlength="255" value="<?= h($smtpSettings['user']) ?>" autocomplete="off"></label>
+<label>SMTP password <input name="smtp_password" type="password" autocomplete="new-password" maxlength="1024"<?= $smtpSettings['configured']?'':' required' ?> placeholder="<?= $smtpSettings['configured']?'Leave blank to keep the saved password':'Required for first setup' ?>"></label>
+<label>From email <input name="from_email" type="email" required maxlength="190" value="<?= h($smtpSettings['from_email']) ?>"></label>
+<label>From name <input name="from_name" required maxlength="120" value="<?= h($smtpSettings['from_name']) ?>"></label>
+<p>Saving sends one test email to <?= h($u['email']) ?>. If SMTP rejects it, the existing configuration remains unchanged.</p>
+<?php button('Test and save SMTP provider'); else: ?><p>Add a dedicated 32-byte base64 encryption key to the private Waterfront server configuration before using this form.</p><?php endif; ?></section>
 <?php endif; ?>
 <?php if ($section === 'membership' && $membershipEnabled): $membershipQueue=$club->membership()->queue($u); ?>
 <p>Review prepares a contract offer. It does not grant access, send a payment link or extend a membership.</p>
