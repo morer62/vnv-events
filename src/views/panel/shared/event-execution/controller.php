@@ -66,6 +66,15 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
     $joinUrl = $space ? LocationUtils::pathFor('join-event?code='.rawurlencode((string)$space->access_code)) : null;
     $joinQr = $space && !$module ? (new QRCode())->render($joinUrl) : null;
     $stage = $karaokeControl ? (new KaraokeStageService())->ensure((int)$space->id) : null;
+    $stageQrLink = (string)($stage->qr_url ?? '');
+    $stageQrProblem = null;
+    if ($stage) {
+        try {
+            $stageQrLink = KaraokeStageService::eventQrLink($stageQrLink, $joinUrl, (int)$space->id);
+        } catch (RuntimeException $error) {
+            $stageQrProblem = $error->getMessage();
+        }
+    }
     $version = $space
         ? ($karaokeControl ? $service->karaokeVersion((int)$space->id) : $service->stateVersion((int)$space->id))
         : null;
@@ -79,6 +88,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         'isMusicManager'=>$space && $service->isMusicManager((int)$space->id,$user),
         'stateVersion'=>$version, 'stage'=>$stage,
         'stageUrl'=>$stage ? LocationUtils::pathFor('karaoke-stage?screen='.$stage->stage_token) : null,
+        'stageQrLink'=>$stageQrLink, 'stageQrProblem'=>$stageQrProblem,
         'latestDjRequest'=>$space && $administrator ? $service->latestDjRequest((int)$space->id) : null,
         'isInteractive'=>$space && ($service->isInteractionOpen($space) || (int)$user->getLevel() === 1),
         'guestAccessOpen'=>$space && $service->isInteractionOpen($space, guestAccess: true),
@@ -132,7 +142,15 @@ $router->post(function () use ($service, $resolveSpace, $user, $orderId, $base, 
             'update_music' => $service->updateMusic($spaceId,$requestId,$user,$_POST),
             'add_request_comment' => $service->addRequestComment($spaceId,$requestId,$user,$_POST),
             'set_member_role' => $service->setMemberRole($spaceId,(int)($_POST['member_id']??0),(string)($_POST['role']??''),$user),
-            'karaoke_announcement' => (new KaraokeStageService())->saveAnnouncement($spaceId,(string)($_POST['announcement']??''),(string)($_POST['qr_url']??'')),
+            'karaoke_announcement' => (new KaraokeStageService())->saveAnnouncement(
+                $spaceId,
+                (string)($_POST['announcement']??''),
+                KaraokeStageService::eventQrLink(
+                    (string)($_POST['qr_url']??''),
+                    LocationUtils::pathFor('join-event?code='.rawurlencode((string)$space->access_code)),
+                    $spaceId
+                )
+            ),
             'karaoke_control' => (new KaraokeStageService())->control($spaceId,$requestId,(string)($_POST['stage_command']??''),(string)($_POST['youtube_url']??'')),
             'add_photo' => $service->addPhoto($spaceId,$user,$_FILES['photo']??[],(string)($_POST['caption']??'')),
             'delete_photo' => $service->deletePhoto($spaceId,$photoId,$user,$clientOwner),

@@ -37,7 +37,7 @@ final class KaraokeStageService
     public function getForDisplay(string $token): ?object
     {
         if (!preg_match('/^[a-f0-9]{48}$/D', $token)) return null;
-        $this->db->query("SELECT k.*, r.song_title
+        $this->db->query("SELECT k.*, r.song_title, s.access_code AS guest_event_code
             FROM event_execution_karaoke_stage k
             JOIN event_execution_spaces s ON s.id=k.id_space AND s.status='ACTIVE'
             JOIN orders o ON o.id=s.id_order AND COALESCE(o.is_archived,0)=0
@@ -45,6 +45,27 @@ final class KaraokeStageService
             WHERE k.stage_token=:token");
         $this->db->bind(':token', $token);
         return $this->db->fetchOne() ?: null;
+    }
+
+    public static function eventQrLink(string $link, string $guestLink, int $spaceId): string
+    {
+        $link = trim($link);
+        $host = static fn(string $url): string => preg_replace('/^www\./', '', strtolower((string)parse_url($url, PHP_URL_HOST)));
+        $path = static fn(string $url): string => rtrim(rawurldecode((string)parse_url($url, PHP_URL_PATH)), '/');
+        if ($link === '' || $host($link) !== $host($guestLink) || $path($link) !== $path($guestLink)) {
+            return $link;
+        }
+
+        parse_str((string)parse_url($link, PHP_URL_QUERY), $selection);
+        if (!isset($selection['code']) && !isset($selection['event'])) return $link;
+
+        parse_str((string)parse_url($guestLink, PHP_URL_QUERY), $own);
+        if ((isset($selection['event']) && $selection['event'] !== (string)$spaceId)
+            || (isset($selection['code']) && $selection['code'] !== ($own['code'] ?? null))) {
+            throw new RuntimeException('That QR link points to a different event. Use this event’s guest link.');
+        }
+
+        return $guestLink;
     }
 
     public function saveAnnouncement(int $spaceId, string $message, string $link): void

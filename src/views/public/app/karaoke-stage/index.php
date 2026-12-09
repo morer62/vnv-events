@@ -23,7 +23,13 @@ if (!$stage) {
 
 $router = new Router();
 $screenUrl = LocationUtils::pathFor('karaoke-stage?screen='.$token);
-$router->get(function () use ($stage, $screenUrl, $token) {
+$guestUrl = LocationUtils::pathFor('join-event?code='.rawurlencode((string)$stage->guest_event_code));
+try {
+    $qrLink = KaraokeStageService::eventQrLink((string)$stage->qr_url, $guestUrl, (int)$stage->id_space);
+} catch (RuntimeException $error) {
+    $qrLink = '';
+}
+$router->get(function () use ($stage, $screenUrl, $token, $qrLink) {
     $format = $_GET['format'] ?? '';
     if ($format === 'state') {
         header('Content-Type: application/json; charset=utf-8');
@@ -33,18 +39,18 @@ $router->get(function () use ($stage, $screenUrl, $token) {
             'videoId'=>$stage->video_id,
             'song'=>$stage->song_title,
             'message'=>$stage->announcement,
-            'qr'=>$stage->qr_url ? $screenUrl.'&format=qr&v='.substr(hash('sha256',$stage->qr_url),0,12) : null,
+            'qr'=>$qrLink ? $screenUrl.'&format=qr&v='.substr(hash('sha256',$qrLink),0,12) : null,
         ]);
         return;
     }
 
     if ($format === 'qr') {
-        if (!$stage->qr_url) {
+        if (!$qrLink) {
             http_response_code(404);
             return;
         }
         header('Content-Type: image/svg+xml; charset=utf-8');
-        echo (new QRCode(new QROptions(['outputBase64'=>false])))->render($stage->qr_url);
+        echo (new QRCode(new QROptions(['outputBase64'=>false])))->render($qrLink);
         return;
     }
 

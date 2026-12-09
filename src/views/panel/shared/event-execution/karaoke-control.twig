@@ -1,6 +1,9 @@
 <section class="ee-card" id="karaoke-stage-control">
   <div class="ee-actions ee-stage-heading">
-    <h1>Karaoke control</h1>
+    <div>
+      <h1>Karaoke control</h1>
+      <p class="ee-muted mb-0">Order #{{ space.id_order }} · {{ space.event_date|date('M j, Y') }}</p>
+    </div>
     <a class="ee-btn" href="{{ stageUrl }}" target="_blank" rel="noopener">Open display</a>
   </div>
   <label for="karaoke-screen-link">Display URL</label>
@@ -11,7 +14,8 @@
     <label for="karaoke-message">Screen message</label>
     <textarea id="karaoke-message" name="announcement" maxlength="400" rows="3">{{ stage.announcement }}</textarea>
     <label for="karaoke-qr-link">QR code link</label>
-    <input id="karaoke-qr-link" type="url" name="qr_url" maxlength="900" value="{{ stage.qr_url }}" placeholder="{{ joinUrl }}">
+    <input id="karaoke-qr-link" type="url" name="qr_url" maxlength="900" value="{{ stageQrLink }}" placeholder="{{ joinUrl }}">
+    {% if stageQrProblem %}<p role="alert" class="alert alert-warning">{{ stageQrProblem }}</p>{% endif %}
     <div class="ee-actions">
       <button type="button" class="ee-btn" data-guest-url="{{ joinUrl }}" id="karaoke-use-guest-link">Use event guest link</button>
       <button class="ee-btn" type="submit">Save screen message and QR</button>
