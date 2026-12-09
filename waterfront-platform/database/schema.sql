@@ -21,6 +21,20 @@ CREATE TABLE IF NOT EXISTS club_member_regions (
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (referred_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
+-- An operator approval prepares an offer and never grants club access.
+-- Payment, contract and term records will be added through the verified
+-- membership checkout workflow, not through a browser return URL.
+CREATE TABLE IF NOT EXISTS club_membership_requests (
+    id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32) NOT NULL,
+    kind VARCHAR(12) NOT NULL,
+    state VARCHAR(24) NOT NULL DEFAULT 'requested',
+    created_at BIGINT NOT NULL,
+    decided_at BIGINT,
+    decided_by CHAR(32),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (decided_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS club_capacities (
     scope VARCHAR(24) PRIMARY KEY,
     max_members INT NOT NULL

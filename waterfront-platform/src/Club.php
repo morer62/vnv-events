@@ -27,6 +27,7 @@ final class Club
     public static function issueId(): string { return bin2hex(random_bytes(16)); }
     public function community(): Community { return new Community($this->db, $this); }
     public function partners(): Partners { return new Partners($this->db, $this); }
+    public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
 
     private function query(string $sql, array $args = []): PDOStatement
     {
@@ -391,6 +392,9 @@ final class Club
     {
         $this->staffOnly($u, true);
         if (!in_array($status, ['active', 'suspended'], true)) throw new ClubError('Choose a valid status.');
+        if ($status === 'active' && MembershipRequests::enabled()) {
+            throw new ClubError('Access cannot be activated before the membership contract and verified payment.', 409);
+        }
         $this->transaction(function () use ($u, $id, $status) {
             $member = $this->query("SELECT u.status,COALESCE(r.county,'') AS county FROM club_users u
                 LEFT JOIN club_member_regions r ON r.user_id=u.id WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL",[$id])->fetch();

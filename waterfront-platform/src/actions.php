@@ -78,6 +78,7 @@ function clubHome(Club $club, ?array $u): array
         'connections' => $community ? $community->connections($u) : null,
         'member_region' => $member ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
+        'membership_requests' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
     ];
 }
 
@@ -92,6 +93,7 @@ function clubOperations(Club $club, array $user): array
         'assignments' => $user['role'] === 'admin' ? $club->staffAssignments($user) : [],
         'capacities' => $user['role'] === 'admin' ? $club->capacities($user) : null,
         'partners' => $user['role'] === 'admin' ? $club->partners()->adminDirectory($user) : [],
+        'membership_queue' => MembershipRequests::enabled() ? $club->membership()->queue($user) : null,
     ];
 }
 
@@ -222,6 +224,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'member-status':
             $club->setMember($u, inputText($data, 'member'), inputText($data, 'status'));
             return ['message'=>'Member status updated.'];
+        case 'membership-renewal-request':
+            $club->membership()->requestRenewal($u);
+            return ['message'=>'Your renewal request is ready for the club team to review. No payment has been taken.'];
+        case 'membership-review':
+            $club->membership()->review($u,inputText($data,'member'),inputText($data,'kind'),inputText($data,'decision'));
+            return ['message'=>'Review saved. No access or payment link was issued.'];
         case 'check-in':
             $club->checkIn($u, inputText($data, 'experience'), inputText($data, 'reservation'));
             return ['message'=>'Arrival recorded.'];

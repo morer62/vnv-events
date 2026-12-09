@@ -26,6 +26,7 @@ function panelNavigation(array $u, array $home): array
         return ['Management'=>[
             ['Overview', '?view=home', 'home', 'home'],
             ['Users', '?view=operations&section=users', 'users', 'users'],
+            ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
             ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
@@ -35,6 +36,7 @@ function panelNavigation(array $u, array $home): array
     if ($u['role'] === 'staff' && $u['status'] === 'active') {
         return ['Event operations'=>[
             ['Overview', '?view=home', 'home', 'home'],
+            ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
             ['Assigned Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
         ], 'Account'=>[['Settings', '?view=profile', 'user', 'profile']]];
