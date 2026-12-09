@@ -1,0 +1,118 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v: 'service-divisions-3'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+{% set reasons = [
+    ['Every room sounds different', 'Ceilings, glass and crowd size change how sound travels.'],
+    ["Speeches can't fail", 'Toasts, vows and keynotes need mics that work the first time.'],
+    ['Many voices, one mix', 'DJ, live music, speakers and video all run through one board.'],
+] %}
+{% set steps = [
+    ['Tell us about your event', 'Guests, venue, speeches and music.'],
+    ['We plan the room', 'Where the speakers, mics and engineer go.'],
+    ['Sound check', 'Before guests arrive, every mic tested.'],
+    ['Event day', 'Your engineer runs the mix until the last song.'],
+] %}
+
+<main class="vnv-division-page">
+    <header class="vnv-division-hero">
+        <img class="vnv-division-hero__image" src="{{ asset_for(hero_image) }}" alt="{{ hero_alt }}" width="1440" height="720" fetchpriority="high" decoding="async">
+        <div class="vnv-division-hero__shade"></div>
+        <div class="vnv-division-inner vnv-division-hero__content">
+            <a class="vnv-division-crumb" href="{{ path('services/entertainment-media/') }}">Entertainment &amp; Media <span aria-hidden="true">↗</span></a>
+            <h1>Professional <em>Sound</em></h1>
+            <p class="vnv-division-hero__subtitle">Clear speeches, clean music and no feedback. A sound engineer plans your room before the day and runs it on the day.</p>
+            <div class="vnv-division-actions">
+                <button type="button" class="vnv-division-button vnv-division-button--gold" data-vnv-open-request data-vnv-request-service="professional-audio">Check availability</button>
+                <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210?text={{ 'Hi VNV Events, I am interested in Professional Sound for my event.'|url_encode }}" target="_blank" rel="noopener">WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="sound-plan">
+        <h2 id="sound-plan">Why sound needs a plan</h2>
+        <ol class="vnv-division-pillars list-unstyled ps-0 py-0 mb-0">
+            {% for reason in reasons %}
+                <li class="vnv-division-pillar">
+                    <span class="vnv-division-pillar__number" aria-hidden="true">0{{ loop.index }}</span>
+                    <h3>{{ reason[0] }}</h3>
+                    <p>{{ reason[1] }}</p>
+                </li>
+            {% endfor %}
+        </ol>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="sound-levels">
+        <h2 id="sound-levels">Choose your level</h2>
+        <div class="vnv-division-grid vnv-division-grid--visual">
+            {% for level in levels %}
+                <a class="vnv-division-card" href="{{ path(level.product_url) }}" aria-labelledby="sound-level-{{ loop.index }}">
+                    <span class="vnv-division-card__shade"></span>
+                    <div class="vnv-division-card__body px-2 py-2 px-sm-3 py-sm-3 gap-1">
+                        <h3 id="sound-level-{{ loop.index }}">{{ level.name }}</h3>
+                        <span class="lh-sm">{{ level.summary }}</span>
+                        <ul class="ps-2 mb-0 small lh-sm">
+                            {% for feature in level.features %}<li>{{ feature }}</li>{% endfor %}
+                        </ul>
+                        <span class="lh-sm pe-4">
+                            {% for price in level.prices %}
+                                {{ loop.first ? price.label : price.label|replace({' guests': ''}) }} <strong>${{ price.amount|number_format(0) }}</strong>{% if not loop.last %} · {% endif %}
+                            {% else %}
+                                Check availability
+                            {% endfor %}
+                        </span>
+                        <span class="vnv-division-card__arrow" aria-hidden="true">↗</span>
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+        <p class="mt-3 mb-0"><a href="{{ path('event-production/') }}">More than 500 guests? We quote it with your production.</a></p>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="sound-steps">
+        <h2 id="sound-steps">How it works</h2>
+        <ol class="vnv-division-grid vnv-division-grid--featured list-unstyled ps-0 mb-0">
+            {% for step in steps %}
+                <li class="vnv-division-pillar">
+                    <span class="vnv-division-pillar__number" aria-hidden="true">0{{ loop.index }}</span>
+                    <h3>{{ step[0] }}</h3>
+                    <p>{{ step[1] }}</p>
+                </li>
+            {% endfor %}
+        </ol>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="sound-before-booking">
+        <h2 id="sound-before-booking">Good to know before you book</h2>
+        <ul class="ps-3 mb-0">
+            <li>We arrive at least 2 hours before guests for setup and sound check.</li>
+            <li>Your venue must give us access and power by then.</li>
+            <li><a href="{{ path('vnv-live/') }}">Booking a DJ with us?</a> Sound for the DJ is already included.</li>
+            <li><a href="{{ path('services/planning-coordination/') }}">Planning a full event?</a> Sound Planner works with your planner from day one.</li>
+        </ul>
+    </section>
+
+    <section id="faq" class="vnv-division-inner vnv-division-section" aria-labelledby="sound-faq">
+        <h2 id="sound-faq">Frequently asked questions</h2>
+        {% for faq in faqs %}
+            <details class="planning-question border-top py-3" name="sound-faq">
+                <summary class="fw-bold">{{ faq[0] }}</summary>
+                <p class="mt-2 mb-0">{{ faq[1] }}</p>
+            </details>
+        {% endfor %}
+    </section>
+
+    <div class="vnv-division-inner vnv-division-section">
+        <a class="vnv-division-button vnv-division-button--gold" href="{{ path('product-category/professional-audio/') }}">Full catalog <span aria-hidden="true">↗</span></a>
+    </div>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

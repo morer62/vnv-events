@@ -129,6 +129,7 @@ $divisionEditorial = [
             [
                 'key' => 'professional-audio',
                 'name' => 'Professional Sound',
+                'url' => 'professional-sound-south-florida/',
                 'description' => 'A sound engineer plans your room, your mics and your speakers before the day.',
             ],
             [
@@ -310,7 +311,7 @@ $subdivisions = [
             'name' => 'Professional Audio',
             'url' => 'product-category/professional-audio/',
             'card' => ['media1.jpg', 'Audio equipment set up for an outdoor event', 'Sound systems, microphones and live audio support for your venue.', 'View audio services'],
-            'products' => [],
+            'products' => ['sound-coordinator', 'sound-planner'],
             'request' => [['professional-audio', 'Professional Audio']],
             'reference' => 'vnv-live/',
         ],
