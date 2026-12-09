@@ -83,6 +83,16 @@ CREATE TABLE IF NOT EXISTS club_membership_terms (
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id),
     FOREIGN KEY (user_id) REFERENCES club_users(id)
 );
+-- Only Level 1 may choose the destination account. API/webhook secrets stay in
+-- the server environment and are never stored in this database.
+CREATE TABLE IF NOT EXISTS club_payment_settings (
+    id INT PRIMARY KEY,
+    stripe_account_id VARCHAR(100) NOT NULL,
+    test_checkout_enabled INT NOT NULL DEFAULT 0,
+    updated_by CHAR(32) NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (updated_by) REFERENCES club_users(id)
+);
 CREATE TABLE IF NOT EXISTS club_capacities (
     scope VARCHAR(24) PRIMARY KEY,
     max_members INT NOT NULL

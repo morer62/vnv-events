@@ -29,6 +29,12 @@ final class Club
     public function partners(): Partners { return new Partners($this->db, $this); }
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
+    public function paymentSettings(): PaymentSettings { return new PaymentSettings($this->db, $this); }
+    public function membershipPayments(): MembershipPayments
+    {
+        if (!PaymentSettings::testKeyConfigured()) throw new ClubError('Stripe test credentials are not configured.', 409);
+        return new MembershipPayments($this->db, $this, new StripeMembershipGateway(setting('WATERFRONT_STRIPE_KEY')));
+    }
 
     private function query(string $sql, array $args = []): PDOStatement
     {

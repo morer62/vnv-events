@@ -256,6 +256,13 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'membership-offer-sign':
             $club->membershipOffers()->sign($u,inputText($data,'offer'),inputText($data,'signature_name'),isChecked($data,'esign_consent'),postedSignature($files));
             return ['message'=>'Your signed agreement is saved. Payment and membership activation are still pending.'];
+        case 'payment-settings-save':
+            $club->paymentSettings()->save($u,inputText($data,'stripe_account'),isChecked($data,'test_checkout_enabled'));
+            return ['message'=>'Test payment destination saved. Live payments remain disabled.'];
+        case 'membership-test-link':
+            $account = $club->paymentSettings()->activeTestAccount();
+            $club->membershipPayments()->createLink($u,inputText($data,'offer'),$account);
+            return ['message'=>'Private TEST checkout link is ready in the offer. No real charge has been made.'];
         case 'check-in':
             $club->checkIn($u, inputText($data, 'experience'), inputText($data, 'reservation'));
             return ['message'=>'Arrival recorded.'];

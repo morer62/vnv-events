@@ -60,6 +60,20 @@ $create = static function (string $tag, string $role='member') use ($club,$db,&$
 $admin = $create('owner','admin');
 $staff = $create('manager','staff');
 $member = $create('member');
+$settings = new PaymentSettings($db,$club,static fn(string $id): object =>
+    (object)['charges_enabled'=>true,'details_submitted'=>true]);
+$deny(fn()=>$settings->current($staff),403,'Level 4 cannot view payment settings');
+$deny(fn()=>$settings->save($staff,'acct_test12345',false),403,'Level 4 cannot change payment settings');
+$deny(fn()=>$settings->save($admin,'acct_test12345',true),409,'server gate blocks test checkout by default');
+$_ENV['WATERFRONT_STRIPE_KEY']='sk_test_OnlyForAutomatedChecks';
+$_ENV['WATERFRONT_TEST_CHECKOUT_ENABLED']='1';
+$deny(fn()=>$settings->save($admin,'acct_test12345',true),409,'webhook secret is required before enabling checkout');
+$_ENV['WATERFRONT_STRIPE_WEBHOOK_SECRET']='whsec_OnlyForAutomatedChecks';
+$unreadySettings = new PaymentSettings($db,$club,static fn(string $id): object =>
+    (object)['charges_enabled'=>false,'details_submitted'=>false]);
+$deny(fn()=>$unreadySettings->save($admin,'acct_test12345',true),409,'unready Stripe test account cannot be enabled');
+$settings->save($admin,'acct_test12345',true);
+$assert($settings->current($admin)['enabled'] && $settings->activeTestAccount()==='acct_test12345','Level 1 configures test account without storing secrets');
 $requests = $club->membership();
 $offers = $club->membershipOffers();
 $requests->review($staff,$member['id'],'initial','offer_pending');
@@ -71,6 +85,10 @@ $offers->sign($member,$offerId,'Member Example',true);
 $deny(fn()=>$payments->createLink($member,$offerId,'acct_test12345'),403,'member cannot issue payment link');
 $link = $payments->createLink($staff,$offerId,'acct_test12345');
 $assert(str_starts_with($link,'https://checkout.stripe.com/'),'hosted link is private and provider-issued');
+$assert($offers->forMember($member)[0]['checkout_url']===$link,'signed member sees private TEST link when gate is open');
+$_ENV['WATERFRONT_TEST_CHECKOUT_ENABLED']='0';
+$assert($offers->forMember($member)[0]['checkout_url']===null,'member API hides link when server gate closes');
+$_ENV['WATERFRONT_TEST_CHECKOUT_ENABLED']='1';
 $assert($payments->createLink($admin,$offerId,'acct_test12345')===$link,'checkout creation is idempotent');
 $sessionId = array_key_first($gateway->sessions);
 $deny(fn()=>$payments->reconcile($sessionId,'acct_other12345'),404,'foreign account cannot settle');

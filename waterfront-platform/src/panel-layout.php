@@ -27,6 +27,7 @@ function panelNavigation(array $u, array $home): array
             ['Overview', '?view=home', 'home', 'home'],
             ['Users', '?view=operations&section=users', 'users', 'users'],
             ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
+            ...(MembershipRequests::enabled() ? [['Payment settings', '?view=operations&section=payment-settings', 'ticket', 'payment-settings']] : []),
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
             ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],

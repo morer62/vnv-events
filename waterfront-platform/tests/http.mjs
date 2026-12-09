@@ -13,7 +13,8 @@ const dir = await mkdtemp(join(tmpdir(), 'waterfront-http-'));
 const origin = 'http://127.0.0.1:' + port;
 const mounted = process.argv.includes('--mounted');
 const base = origin + (mounted ? '/club' : '');
-const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir };
+const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir,
+    WATERFRONT_STRIPE_KEY:'sk_test_HttpChecksOnly', WATERFRONT_STRIPE_WEBHOOK_SECRET:'whsec_HttpChecksOnly', WATERFRONT_TEST_CHECKOUT_ENABLED:'0' };
 execFileSync('php', ['bin/club.php','migrate'], { env, windowsHide:true });
 const server = spawn('php',['-S','127.0.0.1:' + port,'-t',mounted ? resolve('../public/waterfront') : 'public'],{ env, windowsHide:true, stdio:'ignore' });
 const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true, county:'Broward' };
@@ -72,6 +73,8 @@ try {
     assert.match((await fetch(base + '/assets.php?file=script')).headers.get('content-type'), /^text\/javascript/);
     for (const file of ['panel','vnv-theme','vnv-panel']) assert.equal((await fetch(base + '/assets.php?file=' + file)).status,200);
     assert.equal((await fetch(base + '/assets.php?file=.env')).status,404);
+    assert.equal((await fetch(base + '/membership-webhook.php')).status,405,'webhook accepts POST only');
+    assert.equal((await fetch(base + '/membership-webhook.php',{method:'POST',body:'{}'})).status,400,'unsigned webhook is rejected');
     if (mounted) {
         for (const path of ['/login/', '/dashboard/']) {
             const redirect = await fetch(origin + path, {redirect:'manual'});

@@ -66,6 +66,14 @@ function membershipOfferForm(string $requestId, ?array $offer): void
         if ($offer['paid_at']) echo '<p>Payment verified. Club term ends ' . h(eastern($offer['ends_at'])) . '.</p>';
         if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
         else echo '<p>Member sign-in link: <a href="' . h(storefrontUrl() . '/index.php?view=login') . '">Open member sign-in</a>. The agreement appears in their profile.</p>';
+        if ($offer['state'] === 'signed' && !$offer['paid_at'] && PaymentSettings::testGateOpen()) {
+            if ($offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')) {
+                echo '<label>Private TEST payment link <input readonly value="' . h($offer['checkout_url']) . '"></label>';
+            } else {
+                startForm('membership-test-link',['offer'=>$offer['id']]);
+                button('Create private TEST payment link');
+            }
+        }
         return;
     }
     startForm('membership-offer-save',['request'=>$requestId]);
@@ -122,7 +130,8 @@ try {
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users',
-                'membership-review','membership-offer-save','membership-offer-issue' => '?view=operations&section=membership',
+                'membership-review','membership-offer-save','membership-offer-issue','membership-test-link' => '?view=operations&section=membership',
+                'payment-settings-save' => '?view=operations&section=payment-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
                 'partner-category-save','partner-save' => '?view=operations&section=partners',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
@@ -150,6 +159,7 @@ try {
     $membershipEnabled = MembershipRequests::enabled();
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
     $allowedSections = $admin ? ['events','roster','users','moderation','partners'] : ['events','roster'];
+    if ($membershipEnabled && $admin) $allowedSections[] = 'payment-settings';
     if ($membershipEnabled && $staff) $allowedSections[] = 'membership';
     if (!in_array($section, $allowedSections, true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
     $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
@@ -316,7 +326,10 @@ startForm('membership-renewal-request'); button('Request renewal review'); endif
 <label>Or upload a signature image <input name="signature_image" type="file" accept="image/png,image/jpeg"></label>
 <label class="choice"><input type="checkbox" name="esign_consent" value="1" required> I have read this exact agreement and agree to sign it electronically.</label>
 <?php button('Sign membership agreement'); ?>
-<?php else: ?><p><a href="?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p><?php endif; ?></article><?php endforeach; ?>
+<?php else: ?><p><a href="?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p>
+<?php if (!$offer['paid_at'] && PaymentSettings::testGateOpen() && $offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')): ?>
+<p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open TEST checkout</a></p>
+<?php endif; endif; ?></article><?php endforeach; ?>
 <?php endif;
 if ($home['member_profile']): $memberProfile=$home['member_profile']; ?>
 <h2>My private profile</h2>
@@ -438,7 +451,17 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'membership'=>'Membership requests', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment settings', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<?php if ($section === 'payment-settings' && $admin && $membershipEnabled): $paymentSettings=$club->paymentSettings()->current($u); ?>
+<section class="wf-block"><h2>Test checkout</h2><p>Only Level 1 can choose the Stripe destination. This screen never accepts API or webhook secrets, and live payments cannot be enabled here.</p>
+<p>Server test key: <?= $paymentSettings['test_key_ready']?'Configured':'Missing' ?> · Server gate: <?= $paymentSettings['server_gate']?'Open':'Closed' ?> · Webhook signing key: <?= $paymentSettings['webhook_ready']?'Configured':'Missing' ?></p>
+<?php startForm('payment-settings-save'); ?>
+<label>Stripe test connected account ID <input name="stripe_account" required maxlength="100" pattern="acct_[A-Za-z0-9]{8,95}" value="<?= h($paymentSettings['account']) ?>"></label>
+<label class="choice"><input type="checkbox" name="test_checkout_enabled" value="1"<?= $paymentSettings['enabled']?' checked':'' ?>> Allow Level 4 to generate private TEST checkout links for signed agreements</label>
+<?php button('Save test payment settings'); ?></section>
+<section class="wf-block"><h2>Email transport</h2><p>Waterfront can use VNV's approved SMTP transport through separate private server configuration. Credentials are never displayed here.</p>
+<p>SMTP settings: <?= $paymentSettings['smtp_ready']?'Present; delivery still needs a test':'Missing' ?>.</p></section>
+<?php endif; ?>
 <?php if ($section === 'membership' && $membershipEnabled): $membershipQueue=$club->membership()->queue($u); ?>
 <p>Review prepares a contract offer. It does not grant access, send a payment link or extend a membership.</p>
 <h2>New applicants</h2>
