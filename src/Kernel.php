@@ -367,6 +367,17 @@ class Kernel
                         $_SESSION['vnv_credentials_verified_for'] = (int)$user->getId();
                         $_SESSION['IS_MOBILE_APP'] = true;
                         $redirectTo = implode("/", $internalRoute);
+                        // Keep only the Waterfront section selector across the
+                        // token-to-session redirect. Other VNV routes are unchanged.
+                        $clubSections = [
+                            'panel/event-productions/waterfront' => ['events', 'create', 'members', 'settings'],
+                            'panel/waterfront' => ['events', 'membership', 'profile'],
+                        ];
+                        $clubSection = $_GET['club_section'] ?? null;
+                        if (isset($clubSections[$redirectTo]) && is_string($clubSection) &&
+                            in_array($clubSection, $clubSections[$redirectTo], true)) {
+                            $redirectTo .= '?club_section=' . rawurlencode($clubSection);
+                        }
                         LocationUtils::redirectInternal($redirectTo);
                     }
                 }

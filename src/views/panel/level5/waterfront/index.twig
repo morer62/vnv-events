@@ -1,7 +1,14 @@
 {% extends 'templates/base.admin.twig' %}{% block body %}<main class="container py-4" style="max-width:1000px">
 <h1>The Waterfront Mom Club</h1>{% if notice %}<p role="status" class="alert alert-{{ notice.type }}">{{ notice.text }}</p>
 {% endif %}
-{% if member %}<p>Welcome, {{ member.name }}. Your membership is active through {{ member.membership_expires_at|date('M j, Y') }}.</p>
+<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Waterfront member area">
+<a class="btn {{ club_section == 'events' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=events">Upcoming events</a>
+<a class="btn {{ club_section == 'membership' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=membership">Membership status</a>
+{% if member %}<a class="btn {{ club_section == 'profile' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=profile">My profile</a>{% endif %}
+</nav>
+{% if member %}
+{% if club_section == 'membership' %}<section class="card p-4 mb-4" role="status"><h2>Membership status</h2><p>Your one-year Waterfront membership is active through <strong>{{ member.membership_expires_at|date('M j, Y') }}</strong>.</p></section>{% endif %}
+{% if club_section == 'profile' %}
 <section class="card p-4 mb-4">
 <h2>Your profile</h2>{% if member.photo_key %}<img src="?photo=1" width="120" height="120" style="border-radius:50%;object-fit:cover" alt="Your profile photo">
 {% endif %}
@@ -21,8 +28,10 @@
 </form>
 <p class="mt-3">Private conversations, member-led meetups and membership renewal are in development. Official club events are created by our team.</p>
 </section>
+{% endif %}
+{% if club_section == 'events' %}
 <section class="card p-4">
-<h2>Club invitations</h2>{% for event in events %}<article class="mb-4">
+<h2>Upcoming club events</h2>{% for event in events %}<article class="mb-4">
 <h3>{{ event.title }}</h3>
 <p>{{ event.starts_at|date('M j, Y g:i A') }}{% if event.ends_at %}–{{ event.ends_at|date('g:i A') }}{% endif %} · Miami time<br>{{ event.location }}<br>{% if event.price_cents %}${{ (event.price_cents / 100)|number_format(2) }} planned admission per person{% else %}Admission details will be shared by your host{% endif %}</p><p>Your host will share reservation details when this edition opens.</p>
 </article>
@@ -30,7 +39,9 @@
 <p>Your host will share confirmed dates and invitations here. The six proposed experiences are being planned.</p>
 {% endfor %}
 </section>
+{% endif %}
 {% else %}
+{% if club_section == 'events' %}<section class="card p-4" role="status"><h2>Upcoming events</h2><p>Club events become available after your membership is approved and activated.</p><a class="btn btn-outline-primary" href="?club_section=membership">View membership status</a></section>{% else %}
 {% if pending_verification %}<section class="card p-4" role="status"><h2>Confirm your email</h2><p>Check your email to confirm your application. If the link expired, request a new confirmation from your VNV account.</p><form method="post"><input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="action" value="resend"><button class="btn btn-outline-primary">Resend confirmation</button></form></section>
 {% elseif application %}
 <section class="card p-4" role="status">
@@ -55,6 +66,7 @@
 <label class="d-block mt-3"><input type="checkbox" name="consent" value="1" required> I agree to be contacted about my membership request.</label>
 <button class="btn btn-primary mt-3">Request a call</button>
 </form></section>
+{% endif %}
 {% endif %}
 {% endif %}
 </main>{% endblock %}

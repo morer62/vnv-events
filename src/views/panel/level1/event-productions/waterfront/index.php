@@ -7,6 +7,10 @@ use App\Utils\TemplateResponse;
 
 $user = BreakClubPanel::requireUser(1);
 $service = new WaterfrontClub();
+$clubSection = (string) ($_GET['club_section'] ?? 'events');
+if (!in_array($clubSection, ['events', 'create', 'members', 'settings'], true)) {
+    $clubSection = 'events';
+}
 if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
     BreakClubPanel::requireToken($user, $_POST["csrf_token"] ?? null);
     try {
@@ -72,7 +76,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
             "danger",
         );
     }
-    LocationUtils::redirectInternal(WaterfrontClub::ADMIN);
+    LocationUtils::redirectInternal(WaterfrontClub::ADMIN . '?club_section=' . $clubSection);
 }
 $applications = $service->applications();
 foreach ($applications as &$application) {
@@ -93,4 +97,5 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "experiences" => WaterfrontExperiences::all(),
     "token" => BreakClubPanel::token($user),
     "notice" => BreakClubPanel::notice(),
+    "club_section" => $clubSection,
 ]);

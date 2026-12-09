@@ -2,8 +2,15 @@
 <h1>The Waterfront Mom Club</h1>
 <p>Review applications, prepare a private VNV membership order with an approved agreement and fee, then send the signature and payment link. Only a signed, fully paid order can start a one-year term.</p>{% if notice %}<div role="status" class="alert alert-{{ notice.type }}">{{ notice.text }}</div>
 {% endif %}
+<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Waterfront management">
+<a class="btn {{ club_section == 'events' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=events">Club events</a>
+<a class="btn {{ club_section == 'create' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=create">Publish an event</a>
+<a class="btn {{ club_section == 'members' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=members">Subscribers</a>
+<a class="btn {{ club_section == 'settings' ? 'btn-primary' : 'btn-outline-primary' }}" href="?club_section=settings">Club settings</a>
+</nav>
+{% if club_section == 'members' %}
 <section class="card p-3 mb-4">
-<h2>Applications</h2>
+<h2>Subscribers &amp; applications</h2>
 <div class="table-responsive">
 <table class="table">
 <thead>
@@ -82,7 +89,8 @@
 </table>
 </div>
 </section>
-<section class="card p-3">
+{% endif %}
+{% if club_section == 'create' %}<section class="card p-3">
 <h2>Create an official club event</h2>
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{ token }}">
@@ -110,6 +118,9 @@
 <button class="btn btn-primary mt-3">Save event</button>
 </form>
 <p class="mt-3">The new club keeps its own event feed. Paid reservations and guest rules will be configured separately before an edition opens.</p>
+</section>{% endif %}
+{% if club_section == 'events' %}<section class="card p-3">
+<h2>Club events</h2><p>Published and draft experiences appear here. Select an event to update its details or publication status.</p>
 {% for event in events %}
 <details class="border-top py-3">
 <summary>{{ event.title }} · {{ event.status }} · {{ event.starts_at }}</summary>
@@ -125,5 +136,10 @@
 <button class="btn btn-primary mt-2">Update event</button>
 </form></details>
 {% endfor %}
-</section>
+</section>{% endif %}
+{% if club_section == 'settings' %}<section class="card p-3">
+<h2>Club settings</h2>
+<p>Membership agreements use the existing VNV contract and payment workflow. Club event publication and subscriber approvals stay in their dedicated Waterfront areas.</p>
+<div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="/panel/planner-hub/management/orders/contracts">Membership agreement templates</a><a class="btn btn-outline-primary" href="?club_section=members">Review subscribers</a><a class="btn btn-outline-primary" href="?club_section=events">Manage club events</a></div>
+</section>{% endif %}
 </main>{% endblock %}

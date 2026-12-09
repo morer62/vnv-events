@@ -7,6 +7,10 @@ use App\Utils\TemplateResponse;
 
 $user = BreakClubPanel::requireUser(5);
 $service = new WaterfrontClub();
+$clubSection = (string) ($_GET['club_section'] ?? 'membership');
+if (!in_array($clubSection, ['events', 'membership', 'profile'], true)) {
+    $clubSection = 'membership';
+}
 if (($_GET["photo"] ?? "") === "1") {
     try {
         $photo = $service->photo($user);
@@ -51,7 +55,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "POST") {
             "danger",
         );
     }
-    LocationUtils::redirectInternal(WaterfrontClub::MEMBER);
+    LocationUtils::redirectInternal(WaterfrontClub::MEMBER . '?club_section=' . $clubSection);
 }
 $application = $service->applicationForUser($user);
 $membershipLink = null;
@@ -72,4 +76,5 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "token" => BreakClubPanel::token($user),
     "notice" => BreakClubPanel::notice(),
     "club_url" => WaterfrontClub::url(),
+    "club_section" => $clubSection,
 ]);
