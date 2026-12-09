@@ -367,3 +367,50 @@
 .vnv-request-subdivision { margin:.3rem 0;padding:.35rem .5rem;border-bottom:1px solid rgba(255,255,255,.18); }
 .vnv-request-subdivision summary { cursor:pointer;padding:.25rem 0; }
 .vnv-request-subdivision .vnv-request-pill-list { padding:.6rem 0; }
+
+/* On-location podcast landing: compact comparison and scannable booking notes. */
+.vnv-podcast-page .vnv-division-section { padding-block: clamp(1.6rem, 3vw, 2.65rem); }
+.vnv-podcast-page .vnv-division-section h2 { margin-bottom: 1rem; }
+.vnv-podcast-section-lead { margin: -.2rem 0 1.1rem; color: #40564f; }
+.vnv-podcast-packages { align-items: stretch; }
+.vnv-podcast-package { display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; min-width: 0; padding: 1.3rem; border: 1px solid #d5e0d9; border-radius: 1rem; background: #fff; color: #17312d; box-shadow: 0 10px 28px rgba(14,48,43,.06); text-decoration: none; transition: border-color .18s ease, transform .18s ease; }
+.vnv-podcast-package:hover { border-color: #a47c3a; transform: translateY(-2px); color: #17312d; text-decoration: none; }
+.vnv-podcast-package--featured { border-color: #bf9854; background: #f9f6ed; }
+.vnv-podcast-package__head, .vnv-podcast-package__footer { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.vnv-podcast-package__number { color: #9c763d; font-size: .76rem; font-weight: 800; letter-spacing: .12em; }
+.vnv-podcast-package__badge { padding: .3rem .6rem; border-radius: 100vmax; background: #e9d8a9; color: #18352f; font-size: .7rem; font-weight: 800; }
+.vnv-podcast-package h3 { margin: 0 0 .3rem; color: #17312d; font: 600 clamp(1.22rem, 1.8vw, 1.5rem)/1.2 'Plus Jakarta Sans', Arial, sans-serif; }
+.vnv-podcast-package__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; margin: 0 0 .8rem; }
+.vnv-podcast-package__price strong { color: #105c51; font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.15; }
+.vnv-podcast-package__price span { color: #40564f; font-size: .85rem; }
+.vnv-podcast-package__features { display: grid; gap: .4rem; margin: 0; padding: 0; color: #354d47; font-size: .86rem; line-height: 1.45; list-style: none; }
+.vnv-podcast-package__features li { position: relative; padding-left: 1rem; }
+.vnv-podcast-package__features li::before { position: absolute; left: 0; content: '•'; color: #aa803b; }
+.vnv-podcast-package__footer { padding-top: .75rem; border-top: 1px solid #d8e4dc; color: #25483f; font-size: .82rem; }
+.vnv-podcast-package__footer > span:last-child { color: #956e30; font-size: 1.35rem; line-height: 1; }
+.vnv-podcast-facts { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.vnv-podcast-facts--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vnv-podcast-facts--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vnv-podcast-facts li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-width: 0; min-height: 68px; padding: .85rem 1rem; border: 1px solid #d9e3dc; border-left: 3px solid #d4ab5e; border-radius: .7rem; background: #fff; color: #223d36; font-size: .88rem; line-height: 1.45; }
+.vnv-podcast-facts li small { display: block; color: #577068; font-size: .74rem; }
+.vnv-podcast-facts li strong { flex: none; color: #105c51; font-size: .86rem; }
+.vnv-podcast-facts--four li { justify-content: flex-start; }
+.vnv-podcast-studio { gap: clamp(1rem, 3vw, 2rem); padding: clamp(1rem, 2vw, 1.5rem); border-radius: 1rem; background: #e9eee9; }
+.vnv-podcast-studio p { max-width: 56ch; margin: 0 0 .65rem; color: #334d45; font-size: .92rem; line-height: 1.5; }
+.vnv-podcast-studio .vnv-division-actions { margin-top: .9rem; }
+.vnv-podcast-studio img { display: block; width: 100%; height: 230px; object-fit: cover; }
+.vnv-podcast-catalog { margin-top: 1.15rem; }
+@media (max-width: 850px) {
+    .vnv-podcast-facts--three { grid-template-columns: 1fr; }
+    .vnv-podcast-packages { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+    .vnv-podcast-page .vnv-division-section { padding-block: 1.2rem 1.45rem; }
+    .vnv-podcast-package { gap: .7rem; padding: 1rem; }
+    .vnv-podcast-facts--four { grid-template-columns: 1fr; }
+    .vnv-podcast-facts li { min-height: 0; padding: .75rem .9rem; }
+    .vnv-podcast-studio img { height: auto; aspect-ratio: 16/9; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vnv-podcast-package { transition: none; }
+}

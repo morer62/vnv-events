@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v: 'service-divisions-3'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v: 'podcast-landing-1'}) }}">
 {% endblock %}
 
 {% block body %}
@@ -15,7 +15,7 @@
     {name: 'Corporate events', image: 'event-podcast-corporate.webp', description: 'Panels, leadership talks and launches, recorded or streamed live.'},
 ] %}
 
-<main class="vnv-division-page">
+<main class="vnv-division-page vnv-podcast-page">
     <header class="vnv-division-hero">
         <img class="vnv-division-hero__image" src="{{ asset_for(hero_image) }}" alt="Portable camera and microphone setup for recording" width="1440" height="720" fetchpriority="high" decoding="async">
         <div class="vnv-division-hero__shade"></div>
@@ -51,18 +51,22 @@
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-packages">
         <h2 id="podcast-packages">Choose your package</h2>
-        <p>2-hour minimum. Setup and breakdown included.</p>
-        <div class="vnv-division-grid">
+        <p class="vnv-podcast-section-lead">2-hour minimum. Setup and breakdown included.</p>
+        <div class="vnv-division-grid vnv-podcast-packages">
             {% for package in packages %}
-                <a class="vnv-division-card" href="{{ path('product/' ~ package.slug) }}" aria-labelledby="podcast-package-{{ loop.index }}">
-                    <span class="vnv-division-card__shade"></span>
-                    <div class="vnv-division-card__body">
-                        <h3 id="podcast-package-{{ loop.index }}">{{ package.name }}</h3>
-                        <span><strong>${{ package.price|number_format(0) }} for 2 hours</strong>{% if package.popular|default(false) %} · Most popular{% endif %}</span>
-                        <span>{{ package.details }}</span>
-                        <span>Extra hour ${{ package.extra_hour|number_format(0) }}</span>
-                        <span class="vnv-division-card__arrow" aria-hidden="true">↗</span>
+                <a class="vnv-podcast-package{% if package.popular|default(false) %} vnv-podcast-package--featured{% endif %}" href="{{ path('product/' ~ package.slug) }}" aria-labelledby="podcast-package-{{ loop.index }}">
+                    <div class="vnv-podcast-package__head">
+                        <span class="vnv-podcast-package__number">0{{ loop.index }}</span>
+                        {% if package.popular|default(false) %}<span class="vnv-podcast-package__badge">Most popular</span>{% endif %}
                     </div>
+                    <div class="vnv-podcast-package__content">
+                        <h3 id="podcast-package-{{ loop.index }}">{{ package.name }}</h3>
+                        <p class="vnv-podcast-package__price"><strong>${{ package.price|number_format(0) }}</strong><span>for 2 hours</span></p>
+                        <ul class="vnv-podcast-package__features">
+                            {% for feature in package.features %}<li>{{ feature }}</li>{% endfor %}
+                        </ul>
+                    </div>
+                    <div class="vnv-podcast-package__footer"><span>Extra hour <strong>${{ package.extra_hour|number_format(0) }}</strong></span><span aria-hidden="true">↗</span></div>
                 </a>
             {% endfor %}
         </div>
@@ -70,16 +74,16 @@
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-add-ons">
         <h2 id="podcast-add-ons">Add-ons</h2>
-        <ul class="ps-3 mb-0">
-            <li>Edited episode (Essential): $300</li>
-            <li>Extra short clip: $50 each</li>
-            <li>Live streaming (Essential or Signature): +$150 per hour</li>
+        <ul class="vnv-podcast-facts vnv-podcast-facts--three">
+            <li><span>Edited episode <small>Essential</small></span><strong>$300</strong></li>
+            <li><span>Extra short clip</span><strong>$50 each</strong></li>
+            <li><span>Live streaming <small>Essential or Signature</small></span><strong>+$150 per hour</strong></li>
         </ul>
     </section>
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-before-booking">
         <h2 id="podcast-before-booking">Good to know before you book</h2>
-        <ul class="ps-3 mb-0">
+        <ul class="vnv-podcast-facts vnv-podcast-facts--four">
             <li>We arrive 1 hour before to set up. The space must be ready by then.</li>
             <li>We need a quiet corner, close to a power outlet.</li>
             <li>Live streaming needs a wired internet connection at the venue.</li>
@@ -89,7 +93,7 @@
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-studio">
         <h2 id="podcast-studio">Our studio and shows</h2>
-        <div class="vnv-division-grid vnv-division-grid--visual align-items-center">
+        <div class="vnv-division-grid vnv-division-grid--visual vnv-podcast-studio align-items-center">
             <div>
                 <p>VNV Studio in Sunrise is where we record our own shows and projects with partners. It's not for rent.</p>
                 <p>Have a show idea? If it fits both our goals, let's talk about collaborating.</p>
@@ -105,16 +109,13 @@
     <section id="faq" class="vnv-division-inner vnv-division-section" aria-labelledby="podcast-faq">
         <h2 id="podcast-faq">Frequently asked questions</h2>
         {% for faq in faqs %}
-            <details class="planning-question border-top py-3" name="podcast-faq">
-                <summary class="fw-bold">{{ faq[0] }}</summary>
-                <p class="mt-2 mb-0">{{ faq[1] }}</p>
+            <details class="vnv-sound-faq__item" name="podcast-faq">
+                <summary>{{ faq[0] }}</summary>
+                <p>{{ faq[1] }}</p>
             </details>
         {% endfor %}
+        <a class="vnv-division-button vnv-division-button--gold vnv-podcast-catalog" href="{{ path('product-category/live-streaming/') }}">Full catalog <span aria-hidden="true">↗</span></a>
     </section>
-
-    <div class="vnv-division-inner vnv-division-section">
-        <a class="vnv-division-button vnv-division-button--gold" href="{{ path('product-category/live-streaming/') }}">Full catalog <span aria-hidden="true">↗</span></a>
-    </div>
 </main>
 {% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source: 'public_service_catalog'} %}
 {% include 'templates/layout/publicFooterVnv.html.twig' %}

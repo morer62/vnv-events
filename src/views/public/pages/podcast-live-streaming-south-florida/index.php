@@ -28,14 +28,14 @@ $packages = [
         'slug' => 'event-podcast-essential',
         'price' => 650,
         'extra_hour' => 250,
-        'details' => 'One 4K camera framed three ways (wide and two close-ups), 2 mics, 2 chairs, basic lighting, 1 technician. Raw files in 48 hours.',
+        'features' => ['One 4K camera framed three ways (wide and two close-ups)', '2 mics, 2 chairs, basic lighting', '1 technician', 'Raw files in 48 hours'],
     ],
     [
         'name' => 'Signature',
         'slug' => 'event-podcast-signature',
         'price' => 950,
         'extra_hour' => 350,
-        'details' => 'Two cameras, up to 4 mics, sofa or two armchairs, lighting, 1 technician. Edited episode + 3 short clips.',
+        'features' => ['Two cameras, up to 4 mics', 'Sofa or two armchairs, lighting', '1 technician', 'Edited episode + 3 short clips'],
         'popular' => true,
     ],
     [
@@ -43,7 +43,7 @@ $packages = [
         'slug' => 'event-podcast-premium',
         'price' => 1450,
         'extra_hour' => 500,
-        'details' => 'Three cameras with live switching, up to 4 mics, full set and lighting, 2 technicians. Live streaming, edited episode + 5 short clips.',
+        'features' => ['Three cameras with live switching, up to 4 mics', 'Full set and lighting', '2 technicians', 'Live streaming, edited episode + 5 short clips'],
     ],
 ];
 
