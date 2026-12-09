@@ -599,6 +599,7 @@
 					</div>
 				</div>
 				<div class="modal-footer orders-calendar-modal-actions">
+					<a id="calendarOrderEventArea" class="btn btn-outline-success" href="#">Open Event Area</a>
 					<a id="calendarOrderDetailsLink" class="btn btn-primary" href="#">
 						<i data-feather="external-link"></i>
 						{{ trans('planner_hub.view_details') }}
@@ -658,6 +659,7 @@
 			title.textContent = '{{ trans('planner_hub.order_details') }} - ' + (order.code || ('#' + order.id));
 			detailsLink.href = order.detail_url_resolved || '#';
 			detailsLink.target = '_blank';
+			document.getElementById('calendarOrderEventArea').href = '{{ path('panel/event-execution')|e('js') }}?order_id=' + encodeURIComponent(order.id);
 			editLink.href = order.edit_url_resolved || '#';
 			statusLink.href = order.status_url_resolved || '#';
 			paymentsLink.href = order.payments_url_resolved || '#';

@@ -70,30 +70,29 @@ class OrdersRepository extends BaseRepository
 
 
 
-   public function getOrdersByInvitation(int $userId): array
+    public function getOrdersByInvitation(int $userId, bool $includeManaged = false): array
     {
+        $assignment = $includeManaged ? 'OR o.main_manager_id = :managed_user' : '';
+        $confirmation = $includeManaged ? 'IF(o.main_manager_id = :confirmed_manager, 1, osi.is_confirmed)' : 'osi.is_confirmed';
         $sql = "
-            SELECT DISTINCT o.*, osi.is_confirmed, i.company_name as institution_name
+            SELECT DISTINCT o.*, {$confirmation} AS is_confirmed, i.company_name AS institution_name
             FROM orders o
-            INNER JOIN orders_staff_invites osi ON osi.id_order = o.id
+            LEFT JOIN orders_staff_invites osi ON osi.id_order = o.id AND osi.id_user = :userId
             LEFT JOIN institution_profile i ON i.id_owner = o.id_owner
-            WHERE osi.id_user = :userId
-            AND is_archived = 0
-            AND o.event_date >= CURDATE()
+            WHERE (osi.id_user IS NOT NULL {$assignment})
+              AND o.is_archived = 0
+              AND o.event_date >= CURDATE()
             ORDER BY o.event_date ASC, o.start_time ASC
         ";
 
-        $this->db->query(sql: $sql);
-        $this->db->bind(param: ":userId", value: $userId);
-
+        $this->db->query($sql);
+        $this->db->bind(':userId', $userId);
+        if ($includeManaged) {
+            $this->db->bind(':managed_user', $userId);
+            $this->db->bind(':confirmed_manager', $userId);
+        }
         return $this->db->fetchAll();
     }
-
-
-
-
-   
-
 
     public function calculateTotal(int $orderId): float
     {

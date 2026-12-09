@@ -396,6 +396,16 @@ body{
                             </button>
                         </form>
 
+                        <section class="border-top mt-4 pt-3" aria-labelledby="login-event-title">
+                            <h3 id="login-event-title" class="h5">Joining an event?</h3>
+                            <form method="post" action="{{ path('join-event') }}">
+                                <input type="hidden" name="event_csrf" value="{{ eventCsrf }}">
+                                <label for="login-event-code" class="vnv-form-label">Private event code</label>
+                                <input id="login-event-code" class="vnv-form-control mb-2" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5,6}" minlength="5" maxlength="6" required>
+                                <button class="vnv-btn vnv-btn-primary" type="submit">Join event as a guest</button>
+                            </form>
+                        </section>
+
                         <div class="vnv-support-line">
                             Need help? <a href="{{ path('support') }}">Go to Support Center</a>
                         </div>

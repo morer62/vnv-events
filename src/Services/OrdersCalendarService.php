@@ -152,7 +152,7 @@ class OrdersCalendarService
 
     public function fetchTeamOrders(int $userId): array
     {
-        return (new OrdersRepository())->getOrdersByInvitation($userId);
+        return (new OrdersRepository())->getOrdersByInvitation($userId, includeManaged: true);
     }
 
     public function fetchClientOrders(int $clientId): array
@@ -312,6 +312,8 @@ class OrdersCalendarService
             'payments' => $order->calendar_payments ?? [],
             'totals' => $order->calendar_totals ?? [],
             'chatContacts' => $order->calendar_chat_contacts ?? [],
+            'eventAreaUrl' => $mode === 'team' && (int)($order->is_confirmed ?? 0) !== 1
+                ? null : LocationUtils::pathFor('panel/event-execution?order_id='.(int)$order->id),
         ];
     }
 
