@@ -172,7 +172,7 @@ final class VnvCommercialCatalog
             'minimum' => $published[2] ?? '',
             'description' => $published[3] ?? mb_strimwidth($description, 0, 155, '...'),
             'image' => $photo,
-            'concept' => $slug === 'immersive-photo-rooms',
+            'concept' => in_array($slug, ['immersive-photo-rooms', 'printed-photo-op-backdrop-floor-graphic'], true),
             'options' => self::priceOptions($slug, (array)($product->variations ?? [])),
         ];
     }

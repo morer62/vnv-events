@@ -14,7 +14,7 @@ $router->get(function () {
     $cards = VnvCommercialCatalog::productCards();
     $featuredSlugs = [
         'gourmet-hospitality' => ['pasta-station', 'artisan-burger-station', 'corporate-boxed-meals', 'appetizer-box', 'drinks-bartender-40-per-hour-bar-setup-for-just-80-per-event', 'professional-servers'],
-        'visual-experiences' => ['immersive-photo-rooms', 'custom-foam-board-or-fabric-backdrops'],
+        'visual-experiences' => ['printed-photo-op-backdrop-floor-graphic', 'immersive-photo-rooms', 'custom-foam-board-or-fabric-backdrops'],
         'entertainment-media' => ['dj-sound-services-for-events', 'photography-services', 'professional-videography-drone-services', 'streaming-services'],
         'event-production' => ['event-planner-packages', 'day-coordinator-packages', 'production-essential', 'brand-activation'],
     ];

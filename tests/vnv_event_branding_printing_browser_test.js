@@ -52,6 +52,11 @@ const route = '/event-branding-printing-south-florida/';
       console.log(`PASS Event Branding & Printing ${width}px`);
     }
     const page = await browser.newPage();
+    for (const productRoute of ['/product/printed-photo-op-backdrop-floor-graphic', '/product-category/event-branding-printing/', '/store-categories/']) {
+      const productResponse = await page.goto(base + productRoute, { waitUntil: 'domcontentloaded' });
+      assert.equal(productResponse.status(), 200, `${productRoute} should be public`);
+      assert.match(await page.locator('body').innerText(), /Printed Photo Op/, `${productRoute} should show the new product`);
+    }
     await page.goto(base + '/services/visual-experiences/', { waitUntil: 'domcontentloaded' });
     const card = page.locator('.vnv-division-services .vnv-division-card').filter({ has: page.locator('h3', { hasText: 'Event Branding & Printing' }) });
     assert.equal(new URL(await card.getAttribute('href'), base).pathname, route);
