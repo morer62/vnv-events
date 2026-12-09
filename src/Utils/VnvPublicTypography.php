@@ -27,6 +27,13 @@ final class VnvPublicTypography
             if (preg_match('/^<meta\b/i', $node)) {
                 return self::cleanMeta($node, $isStudio);
             }
+            if (preg_match('/^<a\b/i', $node)) {
+                $node = str_replace(
+                    ['https://maps.google.com/?q=10258+NW+47th+St+Sunrise+FL+33351', 'href="https://maps.app.goo.gl/"', "href='https://maps.app.goo.gl/'"],
+                    ['https://maps.app.goo.gl/XE7zewaukQPHUwbFA', 'href="https://maps.app.goo.gl/XE7zewaukQPHUwbFA"', "href='https://maps.app.goo.gl/XE7zewaukQPHUwbFA'"],
+                    $node
+                );
+            }
             if (str_starts_with($node, '<')) {
                 return str_replace('tel:+13052042547', 'tel:+13052045427', $node);
             }
