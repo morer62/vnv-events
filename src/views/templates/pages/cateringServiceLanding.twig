@@ -5,8 +5,7 @@
 {% set skip_public_gtm_initial = true %}
 {% set gourmet_lead_ref_code = page.ref_code %}
 {% set initial_whatsapp_url = 'https://wa.me/' ~ page.whatsapp_number ~ '?text=' ~ page.whatsapp_message|url_encode %}
-{% set quote_via_modal = page.slug in ['appetizer-catering-south-florida', 'crepes-catering-south-florida', 'taco-station-catering-south-florida', 'pasta-station-catering-south-florida', 'paella-catering-south-florida', 'shawarma-station-catering-south-florida'] %}
-{% set request_service_keys = {'appetizer': 'appetizers', 'crepes': 'crepes-station', 'taco': 'taco-station', 'pasta': 'pasta-station', 'paella': 'paella-station', 'shawarma': 'shawarma-station'} %}
+{% set request_service_keys = {'appetizer': 'appetizers', 'crepes': 'crepes-station', 'taco': 'taco-station', 'pasta': 'pasta-station', 'pizza': 'pizza-station', 'paella': 'paella-station', 'shawarma': 'shawarma-station', 'corporate': 'corporate-catering', 'burger': 'artisan-burger-station', 'salad': 'salad-station', 'dessert': 'dessert-station', 'brunch': 'brunch-stations'} %}
 {% set request_service_key = request_service_keys[page.service_key]|default(page.service_key) %}
 
 {% block title %}{{ page.meta_title|replace({'&':'and'}) }}{% endblock %}
@@ -39,7 +38,7 @@
   <div class="cl-actions">
     <a class="cl-btn" href="tel:{{ page.phone_number }}" data-cl-call>Call now</a>
     <a class="cl-btn dark" href="{{ initial_whatsapp_url }}" target="_blank" rel="noopener" data-cl-whatsapp>WhatsApp</a>
-    {% if quote_via_modal %}<a class="cl-btn alt" href="{{ path('') }}?request_service={{ request_service_key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ request_service_key }}">Get a quote</a>{% else %}<a class="cl-btn alt" href="#quote">Get a quote</a>{% endif %}
+    <a class="cl-btn alt" href="{{ path('') }}?request_service={{ request_service_key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ request_service_key }}">Get a quote</a>
   </div>
   <div class="cl-trust"><span>Broward · Miami-Dade · Palm Beach</span><span>Published starting price</span><span>Real VNV event service</span></div>
 </div></section>
@@ -57,40 +56,14 @@
 
 <section class="cl-section cl-light" style="padding-top:0"><div class="cl-wrap cl-faq"><div class="cl-heading"><span class="cl-eyebrow">Questions</span><h2 class="cl-title">Before you reserve</h2></div>{% for faq in page.faqs %}<details><summary>{{ faq.question }}</summary><p>{{ faq.answer }}</p></details>{% endfor %}</div></section>
 
-{% if not quote_via_modal %}
-<section class="cl-section cl-quote" id="quote"><div class="cl-wrap"><div class="cl-heading"><span class="cl-eyebrow">Quick quote request</span><h2 class="cl-title">Check availability in one step</h2><p>Tell us who you are and when and where the event will take place. Phone or email is required; both are welcome.</p></div>
-{% if page.landing_notice.message|default('') %}<div class="cl-notice {{ page.landing_notice.type == 'error' ? 'error' : '' }}" role="status" aria-live="polite">{{ page.landing_notice.message }}</div>{% endif %}
-<form class="cl-card cl-form" method="post" action="{{ path('/api/public/gourmet-lead') }}" data-cl-form>
-  <input type="hidden" name="csrf_token" value="{{ get_csrf() }}">
-  <input type="hidden" name="service" value="{{ page.service_key }}">
-  <input type="hidden" name="service_name" value="{{ page.service_name }}">
-  <input type="hidden" name="landing_url" value="/{{ page.slug }}/">
-  <input type="hidden" name="ref_code" value="{{ page.ref_code }}">
-  <input type="hidden" name="vnv_test" value="{{ page.is_test ? '1' : '0' }}">
-  {% for key in ['gclid','gbraid','wbraid','utm_source','utm_medium','utm_campaign','utm_term','utm_content'] %}<input type="hidden" name="{{ key }}" value="" data-cl-attribution="{{ key }}">{% endfor %}
-  <div class="cl-honeypot" aria-hidden="true"><label>Website<input type="text" name="company_website" tabindex="-1" autocomplete="off"></label></div>
-  <div class="cl-field"><label for="cl-name">Full name</label><input class="cl-input" id="cl-name" name="full_name" autocomplete="name" minlength="2" maxlength="180" required></div>
-  <div class="cl-field"><label for="cl-date">Event date</label><input class="cl-input" id="cl-date" name="event_date" type="date" min="{{ page.minimum_event_date }}" required></div>
-  <div class="cl-field"><label for="cl-time">Event time</label><input class="cl-input" id="cl-time" name="event_time" type="time" required></div>
-  <div class="cl-field"><label for="cl-guests">Guests</label><select class="cl-input" id="cl-guests" name="guest_bucket" required><option value="">Choose a range</option><option value="25-40">25–40</option><option value="41-75">41–75</option><option value="76-150">76–150</option><option value="150+">150+</option><option value="fewer-than-25">Fewer than 25</option></select>{% if page.minimum_guests == 25 %}<p class="cl-help" id="cl-small-group" hidden><a href="{{ path('gourmet-to-go') }}">Explore prepared menus for groups under 25</a> or ask for a customized menu.</p>{% endif %}</div>
-  <div class="cl-field full"><label for="cl-address">Event location <span class="cl-help">(venue or full address)</span></label><input class="cl-input" id="cl-address" name="event_address" autocomplete="street-address" minlength="5" maxlength="255" required></div>
-  <div class="cl-field"><label for="cl-zip">Event ZIP</label><input class="cl-input" id="cl-zip" name="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" required></div>
-  <div class="cl-field"><label for="cl-phone">Phone</label><input class="cl-input" id="cl-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(305) 555-0123"></div>
-  <div class="cl-field"><label for="cl-email">Email</label><input class="cl-input" id="cl-email" name="email" type="email" autocomplete="email"></div>
-  <div class="cl-field full"><p class="cl-help">For groups under 25, submit the request and our team will confirm the smaller-format options currently available.</p><button class="cl-btn dark" type="submit">Send request</button></div>
-</form></div></section>
-{% endif %}
-
-<section class="cl-cta"><h2>{{ page.cta_title }}</h2><p>{{ page.cta_copy }}</p><div class="cl-actions" style="justify-content:center">{% if quote_via_modal %}<a class="cl-btn" href="{{ path('') }}?request_service={{ request_service_key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ request_service_key }}">Get a quote</a>{% else %}<a class="cl-btn" href="#quote">Get a quote</a>{% endif %}<a class="cl-btn alt" href="{{ page.ads_mode ? '#menu' : page.product_url }}">View menu</a></div></section>
+<section class="cl-cta"><h2>{{ page.cta_title }}</h2><p>{{ page.cta_copy }}</p><div class="cl-actions" style="justify-content:center"><a class="cl-btn" href="{{ path('') }}?request_service={{ request_service_key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ request_service_key }}">Get a quote</a><a class="cl-btn alt" href="{{ page.ads_mode ? '#menu' : page.product_url }}">View menu</a></div></section>
 </main>
 {% if not page.ads_mode %}{% include "templates/layout/publicFooterVnv.html.twig" %}{% endif %}
 <div class="cl-mobile-bar" aria-label="Quick contact"><a class="cl-mobile-call" href="tel:{{ page.phone_number }}" data-cl-call>Call</a><a class="cl-mobile-wa" href="{{ initial_whatsapp_url }}" target="_blank" rel="noopener" data-cl-whatsapp>WhatsApp</a></div>
-{% if quote_via_modal %}<input type="hidden" id="cl-tracking-csrf" value="{{ get_csrf() }}">{% endif %}
-{% if not page.ads_mode or quote_via_modal %}
+<input type="hidden" id="cl-tracking-csrf" value="{{ get_csrf() }}">
 {% include "templates/components/publicEventRequestModal.html.twig" with {
   request_form_source: 'gourmet_landing_' ~ page.service_key
 } %}
-{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -99,16 +72,12 @@
   const keys=['gclid','gbraid','wbraid','utm_source','utm_medium','utm_campaign','utm_term','utm_content'];
   const q=new URLSearchParams(location.search),maxAge=7776000,secure=location.protocol==='https:'?'; Secure':'';
   if(q.get('gclid')||q.get('gbraid')||q.get('wbraid')||(q.get('utm_source')||'').toLowerCase()==='google'){document.cookie='vnv_ads_session=1; Path=/; SameSite=Lax'+secure;}
-  keys.forEach(function(key){const incoming=q.get(key);if(incoming){document.cookie='vnv_'+key+'='+encodeURIComponent(incoming)+'; Max-Age='+maxAge+'; Path=/; SameSite=Lax'+secure;}const match=document.cookie.match(new RegExp('(?:^|; )vnv_'+key+'=([^;]*)'));const value=incoming||(match?decodeURIComponent(match[1]):'');document.querySelectorAll('[data-cl-attribution="'+key+'"]').forEach(function(input){input.value=value;});});
-  const form=document.querySelector('[data-cl-form]'),date=document.getElementById('cl-date')||document.getElementById('vnv_event_date'),guests=document.getElementById('cl-guests')||document.getElementById('vnv_guest_count'),zip=document.getElementById('cl-zip'),phoneInput=document.getElementById('cl-phone');
-  function formatPhone(value){let digits=value.replace(/\D/g,'').slice(0,11);if(digits.length===11&&digits[0]==='1')return '+1 ('+digits.slice(1,4)+') '+digits.slice(4,7)+'-'+digits.slice(7);if(digits.length>6)return '('+digits.slice(0,3)+') '+digits.slice(3,6)+'-'+digits.slice(6);if(digits.length>3)return '('+digits.slice(0,3)+') '+digits.slice(3);return digits;}
-  phoneInput?.addEventListener('input',function(){const caretAtEnd=this.selectionStart===this.value.length;this.value=formatPhone(this.value);if(caretAtEnd)this.setSelectionRange(this.value.length,this.value.length);});
+  keys.forEach(function(key){const incoming=q.get(key);if(incoming)document.cookie='vnv_'+key+'='+encodeURIComponent(incoming)+'; Max-Age='+maxAge+'; Path=/; SameSite=Lax'+secure;});
+  const date=document.getElementById('vnv_event_date'),guests=document.getElementById('vnv_guest_count');
   function track(event,extra){window.vnvTrackMarketingEvent(event,Object.assign({service:'{{ page.service_key|e('js') }}',ref_code:'{{ page.ref_code|e('js') }}',landing_url:location.pathname},extra||{}));}
-  guests?.addEventListener('change',()=>{const note=document.getElementById('cl-small-group');if(note)note.hidden=guests.value!=='fewer-than-25';});
-  function waUrl(){const guestLabel=guests?.tagName==='SELECT'?guests.options[guests.selectedIndex]?.text:guests?.value;const message=['Hi VNV Events, I am interested in {{ page.service_name|e('js') }}.','Visible price: {{ page.store_price_label|e('js') }}','Event date: '+(date?.value||'Not provided'),'Guests: '+(guestLabel||'Not provided'),'ZIP: '+(zip?.value||'Not provided'),'Reference: {{ page.ref_code|e('js') }}'].join('\n');return 'https://wa.me/{{ page.whatsapp_number|e('js') }}?text='+encodeURIComponent(message);}
+  function waUrl(){const message=['Hi VNV Events, I am interested in {{ page.service_name|e('js') }}.','Visible price: {{ page.store_price_label|e('js') }}','Event date: '+(date?.value||'Not provided'),'Guests: '+(guests?.value||'Not provided'),'Reference: {{ page.ref_code|e('js') }}'].join('\n');return 'https://wa.me/{{ page.whatsapp_number|e('js') }}?text='+encodeURIComponent(message);}
   document.querySelectorAll('[data-cl-call]').forEach(a=>a.addEventListener('click',()=>track('call_click',{method:'phone'})));
-  document.querySelectorAll('[data-cl-whatsapp]').forEach(function(a){a.addEventListener('click',function(){a.href=waUrl();track('whatsapp_click',{method:'whatsapp'});const payload={csrf_token:form?.querySelector('[name=csrf_token]')?.value||document.getElementById('cl-tracking-csrf')?.value||'',service:'{{ page.service_key|e('js') }}',landing_url:location.pathname,ref_code:'{{ page.ref_code|e('js') }}',vnv_test:form?.querySelector('[name=vnv_test]')?.value||q.get('vnv_test')||'0'};keys.forEach(function(k){const match=document.cookie.match(new RegExp('(?:^|; )vnv_'+k+'=([^;]*)'));payload[k]=form?.querySelector('[name='+k+']')?.value||q.get(k)||(match?decodeURIComponent(match[1]):'');});navigator.sendBeacon('{{ path('/api/public/gourmet-track') }}',new Blob([JSON.stringify(payload)],{type:'application/json'}));});});
-  form?.addEventListener('submit',function(event){const phone=form.phone.value.replace(/\D/g,''),email=form.email.value.trim();if(phone.length<10&&!email){event.preventDefault();alert('Please enter a phone number or email address.');}});
+  document.querySelectorAll('[data-cl-whatsapp]').forEach(function(a){a.addEventListener('click',function(){a.href=waUrl();track('whatsapp_click',{method:'whatsapp'});const payload={csrf_token:document.getElementById('cl-tracking-csrf')?.value||'',service:'{{ page.service_key|e('js') }}',landing_url:location.pathname,ref_code:'{{ page.ref_code|e('js') }}',vnv_test:q.get('vnv_test')||'0'};keys.forEach(function(k){const match=document.cookie.match(new RegExp('(?:^|; )vnv_'+k+'=([^;]*)'));payload[k]=q.get(k)||(match?decodeURIComponent(match[1]):'');});navigator.sendBeacon('{{ path('/api/public/gourmet-track') }}',new Blob([JSON.stringify(payload)],{type:'application/json'}));});});
 })();
 </script>
 {% endblock %}

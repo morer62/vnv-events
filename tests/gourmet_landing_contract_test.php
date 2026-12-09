@@ -106,12 +106,11 @@ foreach (['Google Click ID', 'Conversion Name', 'Conversion Currency', 'QA-GCLID
 }
 
 $template = file_get_contents(dirname(__DIR__) . '/src/views/templates/pages/cateringServiceLanding.twig');
-foreach (['call_click', 'whatsapp_click', 'gclid', 'gbraid', 'wbraid', 'SameSite=Lax', 'vnv_ads_session', 'minimum_event_date', 'data-cl-form'] as $needle) {
+foreach (['call_click', 'whatsapp_click', 'gclid', 'gbraid', 'wbraid', 'SameSite=Lax', 'vnv_ads_session', 'data-vnv-open-request'] as $needle) {
     $assert(str_contains($template, $needle), 'Landing template missing contract: ' . $needle);
 }
-$assert(str_contains($template, 'name="full_name" autocomplete="name" minlength="2" maxlength="180" required'), 'Gourmet landing name must be required.');
-$assert(str_contains($template, 'name="event_time" type="time" required'), 'Gourmet landing event time must be required.');
-$assert(str_contains($template, 'name="event_address"'), 'Gourmet landing event location is missing.');
+$assert(!str_contains($template, 'data-cl-form') && !str_contains($template, '/api/public/gourmet-lead'), 'Catering landings must not render the retired short form.');
+$assert(str_contains($template, "'burger': 'artisan-burger-station'") && str_contains($template, "'brunch': 'brunch-stations'"), 'Every station must route to New Request.');
 $assert(!str_contains($template, "submit',function(event){const phone=form.phone.value.replace(/\\D/g,''),email=form.email.value.trim();if(phone.length<10&&!email){event.preventDefault();alert('Please enter a phone number or email address.');return;}track('generate_lead')"), 'Lead conversion is still emitted before persistence.');
 $assert(
     str_contains($template, 'templates/components/publicEventRequestModal.html.twig')
@@ -119,12 +118,10 @@ $assert(
     'Organic Gourmet landings must load the New Request modal used by the shared header.'
 );
 $comparison = file_get_contents(dirname(__DIR__) . '/src/views/public/pages/catering-stations-south-florida/index.twig');
-foreach (['data-cs-form', 'not-sure-yet', 'vnv_ads_session', 'minimum_event_date'] as $needle) {
+foreach (['data-vnv-open-request', 'vnv_ads_session', 'vnvRequestModal'] as $needle) {
     $assert(str_contains($comparison, $needle), 'Comparison Ads mode missing contract: ' . $needle);
 }
-$assert(str_contains($comparison, 'name="full_name" autocomplete="name" minlength="2" maxlength="180" required'), 'Comparison landing name must be required.');
-$assert(str_contains($comparison, 'name="event_time" type="time" required'), 'Comparison landing event time must be required.');
-$assert(str_contains($comparison, 'name="event_address"'), 'Comparison landing event location is missing.');
+$assert(!str_contains($comparison, 'data-cs-form') && !str_contains($comparison, '/api/public/gourmet-lead'), 'Comparison landing must not render the retired short form.');
 $assert(
     str_contains($comparison, 'templates/components/publicEventRequestModal.html.twig')
     && str_contains($comparison, "request_form_source: 'gourmet_comparison_landing'"),
