@@ -19,7 +19,7 @@ const route = '/event-branding-printing-south-florida/';
       assert.equal(await page.locator('main h1').innerText(), 'Event Branding & Printing');
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), base + route);
       assert.deepEqual(await page.locator('.vnv-division-card h3').allInnerTexts(), [
-        'Custom Neon Signs', 'Welcome Boards & Seating Charts', 'Dance Floor Wraps',
+        'Printed Photo Ops', 'Custom Neon Signs', 'Welcome Boards & Seating Charts', 'Dance Floor Wraps',
       ]);
       const cards = page.locator('.vnv-division-card');
       for (const card of await cards.all()) {
@@ -27,17 +27,20 @@ const route = '/event-branding-printing-south-florida/';
         assert(await card.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
         if (width === 390) assert((await card.boundingBox()).height <= 220, 'Mobile card exceeds 220px');
       }
-      assert.match(await cards.nth(0).innerText(), /Small \$250, Medium \$450, Large \$750/);
-      assert.match(await cards.nth(1).innerText(), /From \$120/);
-      assert.match(await cards.nth(2).innerText(), /8x8 \$600, 10x10 \$800/);
+      assert.match(await cards.nth(0).innerText(), /From \$450/);
+      assert.match(await cards.nth(1).innerText(), /Small \$250, Medium \$450, Large \$750/);
+      assert.match(await cards.nth(2).innerText(), /From \$120/);
+      assert.match(await cards.nth(3).innerText(), /8x8 \$600, 10x10 \$800/);
+      assert.equal(new URL(await cards.nth(0).getAttribute('href'), base).pathname, '/product/printed-photo-op-backdrop-floor-graphic');
       const faq = page.locator('.vnv-offer__faq details');
-      assert.equal(await faq.count(), 5);
-      await faq.nth(4).locator('summary').click();
-      assert.match(await faq.nth(4).locator('p').innerText(), /confirm scope and any fee/);
+      assert.equal(await faq.count(), 7);
+      await faq.nth(6).locator('summary').click();
+      assert.match(await faq.nth(6).locator('p').innerText(), /confirm scope and any fee/);
       const schemas = (await page.locator('script[type="application/ld+json"]').allTextContents()).map(JSON.parse);
       const graph = schemas.flatMap(item => item['@graph'] || [item]);
       assert(graph.some(item => item['@type'] === 'Service' && item.name === 'Event Branding & Printing'));
-      assert(graph.some(item => item['@type'] === 'FAQPage' && item.mainEntity.length === 5));
+      assert(graph.some(item => item['@type'] === 'FAQPage' && item.mainEntity.length === 7));
+      assert.equal(await page.locator('meta[property="og:image:alt"]').getAttribute('content'), 'Concept image of a custom printed backdrop, fabric drape and floor graphic at a South Florida event');
       await page.locator('.vnv-division-hero [data-vnv-open-request]').click();
       assert.equal(await page.locator('#vnvRequestModal').getAttribute('aria-hidden'), 'false');
       await page.locator('#vnvRequestModal .vnv-request-modal__close').click();

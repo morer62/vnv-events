@@ -7,11 +7,15 @@
 <link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css', {v:'service-divisions-3'}) }}">
 {% endblock %}
 
+{% block head %}
+<meta name="twitter:image:alt" content="Concept image of a custom printed backdrop, fabric drape and floor graphic at a South Florida event">
+{% endblock %}
+
 {% block body %}
 {% include 'templates/layout/publicHeaderVnv.html.twig' %}
 <main class="vnv-division-page vnv-offer--corporate-boxed-meals">
     <header class="vnv-division-hero">
-        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/planner5.jpg') }}" alt="Seating chart displayed at an event entrance" width="2000" height="1334" fetchpriority="high" decoding="async">
+        <img class="vnv-division-hero__image" src="{{ asset_for('assets/images/commercial-2027/printed-photo-op-concept.webp') }}" alt="Concept image of a custom printed backdrop, fabric drape and floor graphic at a South Florida event" width="1600" height="900" fetchpriority="high" decoding="async">
         <div class="vnv-division-hero__shade"></div>
         <div class="vnv-division-inner vnv-division-hero__content">
             <a class="vnv-division-crumb" href="{{ path('services/visual-experiences/') }}">Visual Experiences <span aria-hidden="true">↗</span></a>
@@ -22,12 +26,18 @@
                 <a class="vnv-division-button vnv-division-button--gold" href="{{ path('') }}?request_service=event-branding-printing#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-branding-printing">Start a request</a>
                 <a class="vnv-division-button vnv-division-button--outline" href="https://wa.me/13053761210" target="_blank" rel="noopener noreferrer">WhatsApp</a>
             </div>
+            <small>Concept image</small>
         </div>
     </header>
 
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-make-heading">
         <h2 id="branding-make-heading">What we make</h2>
-        <div class="vnv-division-grid">
+        <div class="vnv-division-grid vnv-division-grid--visual">
+            <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.photo_op) }}">
+                <img src="{{ asset_for('assets/images/commercial-2027/printed-photo-op-concept.webp') }}" alt="" width="1600" height="900" loading="lazy" decoding="async">
+                <span class="vnv-division-card__shade"></span>
+                <span class="vnv-division-card__body"><h3>Printed Photo Ops</h3><span>Fabric backdrop, floor graphic and printed drapes designed as one scene. {{ product_prices.photo_op.base is defined ? 'From ' ~ product_prices.photo_op.base ~ '.' : 'Request a quote.' }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+            </a>
             <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.neon) }}">
                 {% set neon_image = product_images.neon|default('assets/images/planner5.jpg') %}
                 <img src="{{ neon_image starts with 'http' ? neon_image : asset_for(neon_image) }}" alt="" width="1500" height="2000" loading="lazy" decoding="async">
@@ -35,9 +45,9 @@
                 <span class="vnv-division-card__body"><h3>Custom Neon Signs</h3><span>Your name, phrase or logo in light. {% if product_prices.neon.small is defined and product_prices.neon.medium is defined and product_prices.neon.large is defined %}Small {{ product_prices.neon.small }}, Medium {{ product_prices.neon.medium }}, Large {{ product_prices.neon.large }}.{% elseif product_prices.neon.base is defined %}From {{ product_prices.neon.base }}.{% else %}Request a quote.{% endif %}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
             </a>
             <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.boards) }}">
-                <img src="{{ asset_for('assets/images/planner5.jpg') }}" alt="" width="2000" height="1334" loading="lazy" decoding="async">
+                <img src="{{ asset_for('assets/images/commercial-2027/seating-chart-concept.webp') }}" alt="" width="1600" height="1200" loading="lazy" decoding="async">
                 <span class="vnv-division-card__shade"></span>
-                <span class="vnv-division-card__body"><h3>Welcome Boards &amp; Seating Charts</h3><span>Foam board signs for the entrance and tables. {{ product_prices.boards.base is defined ? 'From ' ~ product_prices.boards.base ~ '.' : 'Request a quote.' }}</span><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
+                <span class="vnv-division-card__body"><h3>Welcome Boards &amp; Seating Charts</h3><span>Foam board signs for the entrance and tables. {{ product_prices.boards.base is defined ? 'From ' ~ product_prices.boards.base ~ '.' : 'Request a quote.' }}</span><small>Concept image</small><span class="vnv-division-card__arrow" aria-hidden="true">↗</span></span>
             </a>
             <a class="vnv-division-card" href="{{ path('product/' ~ product_slugs.floor) }}">
                 {% set floor_image = product_images.floor|default('assets/images/planner5.jpg') %}
@@ -57,13 +67,35 @@
         </div>
     </section>
 
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-print-heading">
+        <h2 id="branding-print-heading">What we can print</h2>
+        <ul>
+            <li>Fabric backdrops — Dye-sublimated fabric. Rich color, no glare in photos.</li>
+            <li>Floor graphics — Printed vinyl for photo spots, entrances and stages.</li>
+            <li>Fabric drapes and flags — Printed fabric that hangs, wraps or flows.</li>
+            <li>Welcome boards and seating charts — Up to 9 feet tall.</li>
+            <li>Dance floor wraps — Your monogram or logo on the floor.</li>
+            <li>Neon signs — Handmade, your name or logo in light.</li>
+        </ul>
+    </section>
+
+    <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-process-heading">
+        <h2 id="branding-process-heading">How it works</h2>
+        <div class="vnv-division-pillars">
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">01</span><h3>Send your idea</h3><p>Logo, colors, photos or a reference.</p></div>
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">02</span><h3>Approve the proof</h3><p>We send a digital proof. We print exactly what you approve.</p></div>
+            <div class="vnv-division-pillar"><span class="vnv-division-pillar__number" aria-hidden="true">03</span><h3>We print and install</h3><p>Delivered and set up before guests arrive.</p></div>
+        </div>
+    </section>
+
     <section class="vnv-division-inner vnv-division-section" aria-labelledby="branding-know-heading">
         <h2 id="branding-know-heading">Good to know before you order</h2>
         <ul>
+            <li>Printed pieces take about 5 business days after you approve the proof. Rush available on request.</li>
             <li>Custom neon signs are handmade. Order at least 3 weeks ahead.</li>
-            <li>Welcome boards and seating charts: send final names and wording at least 7 days before the event.</li>
-            <li>We send you a proof to approve before we print. Check spelling and names carefully — we print exactly what you approve.</li>
-            <li>Want a full backdrop or photo wall with your logo? See <a href="{{ path('set-space-design-south-florida/') }}">Set &amp; Space Design ↗</a></li>
+            <li>Send your logo as a PDF, SVG or AI file. PNG works if it's large and high resolution.</li>
+            <li>Check names and spelling before you approve. We print the proof as is.</li>
+            <li>Need a full set built around the print? See <a href="{{ path('set-space-design-south-florida/') }}">Set &amp; Space Design ↗</a></li>
         </ul>
     </section>
 

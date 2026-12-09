@@ -19,7 +19,14 @@ if (is_file($autoload)) {
 
 assert(substr_count($template, '<h1>') === 1);
 assert(str_contains($template, '<h1>Event Branding &amp; Printing</h1>'));
-assert(substr_count($template, 'class="vnv-division-card"') === 3);
+assert(substr_count($template, 'class="vnv-division-card"') === 4);
+assert(str_contains($template, 'product_prices.photo_op.base'));
+assert(str_contains($template, 'product_slugs.photo_op'));
+assert(str_contains($template, 'What we can print'));
+assert(str_contains($template, 'How it works'));
+assert(str_contains($template, 'Concept image'));
+assert(str_contains($template, 'assets/images/commercial-2027/printed-photo-op-concept.webp'));
+assert(str_contains($template, 'assets/images/commercial-2027/seating-chart-concept.webp'));
 assert(str_contains($template, "product_prices.neon.small"));
 assert(str_contains($template, "product_prices.boards.base"));
 assert(str_contains($template, "product_prices.floor['8x8']"));
@@ -31,6 +38,9 @@ assert(str_contains($controller, 'getPublicBySlug'));
 assert(str_contains($controller, 'getActiveByProduct'));
 assert(str_contains($controller, "'@type' => 'FAQPage'"));
 assert(str_contains($controller, "'@type' => 'Service'"));
+assert(str_contains($controller, "What's a printed photo op?"));
+assert(str_contains($controller, 'Can I keep the printed backdrop?'));
+assert(str_contains($controller, "'og_image_alt' => 'Concept image"));
 assert(str_contains($controller, 'Delivery and installation are available; we confirm scope and any fee'));
 assert(str_contains($controller, "'canonical' => \$baseUrl . '/' . \$pagePath"));
 assert(VnvCommercialCatalog::divisionLanding('visual-experiences')['cards'][3]['url'] === 'event-branding-printing-south-florida/');

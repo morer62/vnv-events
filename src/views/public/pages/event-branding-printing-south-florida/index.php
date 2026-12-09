@@ -15,6 +15,7 @@ if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
 $pagePath = 'event-branding-printing-south-florida/';
 $baseUrl = rtrim(SiteContext::publicBaseUrl(), '/');
 $productSlugs = [
+    'photo_op' => 'printed-photo-op-backdrop-floor-graphic',
     'neon' => 'custom-neon-signs',
     'boards' => 'custom-welcome-boards-seating-charts',
     'floor' => 'custom-dance-floor-wraps',
@@ -60,6 +61,8 @@ try {
 }
 
 $faq = [
+    ['question' => "What's a printed photo op?", 'answer' => 'A full photo spot made of printed pieces: backdrop, floor and drapes designed together.'],
+    ['question' => 'Can I keep the printed backdrop?', 'answer' => 'Yes. Fabric backdrops fold and can be reused at future events.'],
     ['question' => 'Can I keep the neon sign?', 'answer' => "Ask us when you order. We'll quote rental or purchase."],
     ['question' => 'Can you use my logo?', 'answer' => 'Yes. Send it as a PNG, SVG or PDF and we handle the rest.'],
     ['question' => 'How far ahead should I order?', 'answer' => '3 weeks for neon, 7 days for printed boards and charts.'],
@@ -75,9 +78,10 @@ echo TemplateResponse::render(__DIR__ . '/index.twig', [
     'skip_base_inter_font' => true,
     'seo' => [
         'title' => 'Event Branding & Printing | Neon Signs, Welcome Boards & Floor Wraps | VNV Events',
-        'description' => 'Custom neon signs, welcome boards, seating charts and dance floor wraps for weddings, parties and brand events in South Florida.',
+        'description' => 'Printed photo ops, fabric backdrops, floor graphics, seating charts and custom signs for weddings, parties and brand events in South Florida.',
         'canonical' => $baseUrl . '/' . $pagePath,
-        'og_image' => $baseUrl . '/assets/images/planner5.jpg',
+        'og_image' => $baseUrl . '/assets/images/commercial-2027/printed-photo-op-concept.webp',
+        'og_image_alt' => 'Concept image of a custom printed backdrop, fabric drape and floor graphic at a South Florida event',
     ],
     'schemaJson' => [
         '@context' => 'https://schema.org',
@@ -85,8 +89,8 @@ echo TemplateResponse::render(__DIR__ . '/index.twig', [
             [
                 '@type' => 'Service',
                 'name' => 'Event Branding & Printing',
-                'serviceType' => 'Custom signs, welcome boards, seating charts and floor wraps',
-                'description' => 'Custom neon signs, welcome boards, seating charts and dance floor wraps for events in South Florida.',
+                'serviceType' => 'Printed photo ops, custom signs, welcome boards, seating charts and floor graphics',
+                'description' => 'Printed backdrops, floor graphics, drapes, neon signs and event branding for events in South Florida.',
                 'url' => $baseUrl . '/' . $pagePath,
                 'provider' => ['@type' => 'Organization', 'name' => 'VNV Events', 'url' => $baseUrl . '/'],
                 'areaServed' => array_map(static fn (string $name): array => ['@type' => 'AdministrativeArea', 'name' => $name], ['Broward County, Florida', 'Miami-Dade County, Florida', 'Palm Beach County, Florida']),
