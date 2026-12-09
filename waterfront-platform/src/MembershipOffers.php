@@ -104,16 +104,17 @@ final class MembershipOffers
     {
         $this->enabled();
         $this->club->staffOnly($operator);
-        return $this->query('SELECT id,request_id,user_id,concept,amount_cents,agreement_text,state,created_at,offered_at,signed_at,pdf_sha256
-            FROM club_membership_offers WHERE request_id=?', [$requestId])->fetch() ?: null;
+        return $this->query('SELECT o.id,o.request_id,o.user_id,o.concept,o.amount_cents,o.agreement_text,o.state,o.created_at,o.offered_at,o.signed_at,o.pdf_sha256,
+            t.paid_at,t.starts_at,t.ends_at FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id WHERE o.request_id=?', [$requestId])->fetch() ?: null;
     }
 
     public function forMember(array $member): array
     {
         $this->enabled();
         if (($member['role'] ?? '') !== 'member') throw new ClubError('Member access is required.',403);
-        return $this->query("SELECT id,request_id,concept,amount_cents,agreement_text,state,offered_at,signed_at,pdf_sha256
-            FROM club_membership_offers WHERE user_id=? AND state IN ('offered','signed') ORDER BY created_at DESC LIMIT 10", [$member['id']])->fetchAll();
+        return $this->query("SELECT o.id,o.request_id,o.concept,o.amount_cents,o.agreement_text,o.state,o.offered_at,o.signed_at,o.pdf_sha256,
+            t.paid_at,t.starts_at,t.ends_at FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            WHERE o.user_id=? AND o.state IN ('offered','signed') ORDER BY o.created_at DESC LIMIT 10", [$member['id']])->fetchAll();
     }
 
     /** Only typed names and verified raster images may enter the PDF renderer. */

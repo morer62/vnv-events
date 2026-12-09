@@ -63,6 +63,7 @@ function membershipOfferForm(string $requestId, ?array $offer): void
 {
     if ($offer && $offer['state'] !== 'draft') {
         echo '<p>Agreement: ' . h($offer['state']) . ' · $' . h(number_format((int)$offer['amount_cents']/100,2)) . ' USD</p>';
+        if ($offer['paid_at']) echo '<p>Payment verified. Club term ends ' . h(eastern($offer['ends_at'])) . '.</p>';
         if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
         else echo '<p>Member sign-in link: <a href="' . h(storefrontUrl() . '/index.php?view=login') . '">Open member sign-in</a>. The agreement appears in their profile.</p>';
         return;
@@ -303,11 +304,12 @@ if ($home['member_region']): ?><h2>Your club area</h2><p>County: <?= h($home['me
 if ($membershipEnabled && $u['role']==='member'): ?>
 <h2>Membership request</h2>
 <p>Your club team reviews membership and renewal requests. This step does not charge you or extend your membership.</p>
+<?php if ($home['membership_term']): ?><p>Membership: <?= h($u['status']==='expired'?'Expired':'Active') ?> · <?= h($u['status']==='expired'?'Ended':'Paid through') ?> <?= h(eastern($home['membership_term']['ends_at'])) ?>.</p><?php endif; ?>
 <?php if ($home['membership_requests']): ?><p>Latest review: <?= h(str_replace('_',' ', $home['membership_requests'][0]['state'])) ?>.</p><?php endif; ?>
-<?php if ($u['status']==='active' && !in_array($home['membership_requests'][0]['state'] ?? '', ['requested','offer_pending'], true)):
+<?php if (in_array($u['status'],['active','expired'],true) && !in_array($home['membership_requests'][0]['state'] ?? '', ['requested','offer_pending'], true)):
 startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
 <?php foreach ($home['membership_offers'] as $offer): ?><article class="wf-block"><h3><?= h($offer['concept']) ?></h3>
-<p>Annual membership offer · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature') ?></p>
+<p>Annual membership offer · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['paid_at']?'Payment verified':($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature')) ?></p>
 <details><summary>Read the exact agreement</summary><div><?= nl2br(h($offer['agreement_text'])) ?></div></details>
 <?php if ($offer['state']==='offered'): startForm('membership-offer-sign',['offer'=>$offer['id']],true); ?>
 <label>Type your full signature name <input name="signature_name" required maxlength="120" autocomplete="name"></label>

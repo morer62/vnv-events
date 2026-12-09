@@ -95,6 +95,7 @@ function clubHome(Club $club, ?array $u): array
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
         'membership_requests' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
         'membership_offers' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membershipOffers()->forMember($u) : [],
+        'membership_term' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membership()->latestTerm($u) : null,
     ];
 }
 

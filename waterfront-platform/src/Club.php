@@ -232,13 +232,24 @@ final class Club
         }
         if (!$user['verified_at']) throw new ClubError('Verify your email before signing in.', 403);
         if ((int) $user['is_active'] !== 1) throw new ClubError('The email or password was not accepted.', 401);
-        return ['token' => $this->token($user['id'], 'session', 86400 * 30), 'user' => self::profile($user)];
+        return ['token' => $this->token($user['id'], 'session', 86400 * 30), 'user' => self::profile($this->effectiveMembership($user))];
     }
 
     public function user(string $token): ?array
     {
         if (!preg_match('/\A[a-f0-9]{64}\z/', $token)) return null;
-        return $this->identity->bySession(hash('sha256', $token), time());
+        $user = $this->identity->bySession(hash('sha256', $token), time());
+        return $user ? $this->effectiveMembership($user) : null;
+    }
+
+    private function effectiveMembership(array $user): array
+    {
+        if (MembershipRequests::enabled() && ($user['role'] ?? '') === 'member' && ($user['status'] ?? '') === 'active') {
+            $expiry = $this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?',[$user['id']])->fetchColumn();
+            // Existing accounts without a paid term remain unchanged until migrated deliberately.
+            if ($expiry !== null && (int)$expiry <= time()) $user['status'] = 'expired';
+        }
+        return $user;
     }
 
     public function logout(string $token): void

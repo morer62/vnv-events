@@ -57,6 +57,32 @@ CREATE TABLE IF NOT EXISTS club_membership_offers (
     FOREIGN KEY (user_id) REFERENCES club_users(id),
     FOREIGN KEY (created_by) REFERENCES club_users(id)
 );
+-- A checkout reference is issued only for a signed agreement. This table never
+-- contains card data. A return URL cannot mark it paid.
+CREATE TABLE IF NOT EXISTS club_membership_checkouts (
+    offer_id CHAR(32) PRIMARY KEY,
+    provider_account VARCHAR(100) NOT NULL,
+    provider_session VARCHAR(190) NOT NULL UNIQUE,
+    checkout_url VARCHAR(1000) NOT NULL,
+    created_at BIGINT NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
+);
+-- One immutable annual term per signed offer, inserted only after the provider
+-- session has been retrieved and its captured payment verified.
+CREATE TABLE IF NOT EXISTS club_membership_terms (
+    id CHAR(32) PRIMARY KEY,
+    offer_id CHAR(32) NOT NULL UNIQUE,
+    user_id CHAR(32) NOT NULL,
+    provider_session VARCHAR(190) NOT NULL UNIQUE,
+    provider_payment VARCHAR(190) NOT NULL UNIQUE,
+    amount_cents INT NOT NULL,
+    currency CHAR(3) NOT NULL,
+    paid_at BIGINT NOT NULL,
+    starts_at BIGINT NOT NULL,
+    ends_at BIGINT NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id),
+    FOREIGN KEY (user_id) REFERENCES club_users(id)
+);
 CREATE TABLE IF NOT EXISTS club_capacities (
     scope VARCHAR(24) PRIMARY KEY,
     max_members INT NOT NULL

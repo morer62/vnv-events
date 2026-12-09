@@ -32,8 +32,8 @@ final class MembershipRequests
     public function requestRenewal(array $user): string
     {
         $this->requireEnabled();
-        if (($user['role'] ?? '') !== 'member' || ($user['status'] ?? '') !== 'active' || empty($user['verified_at'])) {
-            throw new ClubError('An active, verified membership is required to request renewal.', 403);
+        if (($user['role'] ?? '') !== 'member' || !in_array($user['status'] ?? '', ['active','expired'], true) || empty($user['verified_at'])) {
+            throw new ClubError('A verified membership is required to request renewal.', 403);
         }
         $this->club->rate('renewal-user', $user['id'], 5, 86400);
         $this->db->beginTransaction();
@@ -115,6 +115,13 @@ final class MembershipRequests
         $this->requireEnabled();
         if (($user['role'] ?? '') !== 'member') throw new ClubError('Membership requests are for members.',403);
         return $this->query('SELECT kind,state,created_at,decided_at FROM club_membership_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 10', [$user['id']])->fetchAll();
+    }
+
+    public function latestTerm(array $user): ?array
+    {
+        $this->requireEnabled();
+        if (($user['role'] ?? '') !== 'member') throw new ClubError('Member access is required.', 403);
+        return $this->query('SELECT paid_at,starts_at,ends_at FROM club_membership_terms WHERE user_id=? ORDER BY ends_at DESC LIMIT 1',[$user['id']])->fetch() ?: null;
     }
 
     /** Calendar arithmetic only; never creates entitlement without a verified payment. */
