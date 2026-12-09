@@ -161,7 +161,7 @@ class TemplateResponse
             "isWeb" => PlatformDetector::isWeb(),
             ...$data
         ]);
-        return $vnvPublic ? VnvPublicTypography::cleanHtml($html) : $html;
+        return $showCommercialNavigation ? VnvPublicTypography::cleanHtml($html, $currentCanonicalUrl) : $html;
     }
 
     /**
@@ -336,7 +336,7 @@ class TemplateResponse
             "GOOGLE_MAPS_API_KEY" => $_ENV['GOOGLE_MAPS_API_KEY'] ?? getenv('GOOGLE_MAPS_API_KEY') ?: '',
             ...$data
         ]);
-        return $vnvPublic ? VnvPublicTypography::cleanHtml($html) : $html;
+        return $vnvPublic ? VnvPublicTypography::cleanHtml($html, $currentCanonicalUrl) : $html;
     }
 
     private static function getCurrentCanonicalUrl(): string

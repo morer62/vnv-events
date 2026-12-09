@@ -777,9 +777,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                     </div>
 
                     <div class="vnv-studio-actions">
-                        <a href="https://maps.google.com/?q=10258+NW+47th+St+Sunrise+FL+33351" target="_blank" class="vnv-btn btn-ghost-white">
-                            Get Directions
-                        </a>
+                        {% include 'templates/components/vnvOfficeDirections.twig' with {directions_class: 'vnv-btn btn-ghost-white'} only %}
 
                         <a href="{{ path('') }}?request_service=event-production#vnvRequestModal" data-vnv-open-request data-vnv-request-service="event-production" class="vnv-btn btn-gold-vnv">
                             Book a Meeting

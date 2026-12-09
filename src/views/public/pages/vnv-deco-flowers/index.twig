@@ -1004,11 +1004,9 @@ h1, h2, h3, h4, h5, .luxury-font {
                     </div>
 
                     <div class="vnv-studio-actions">
-                        <a href="https://maps.google.com/?q=10258+NW+47th+St+Sunrise+FL+33351" target="_blank" class="vnv-btn btn-ghost-white">
-                            Get Directions
-                        </a>
+                        {% include 'templates/components/vnvOfficeDirections.twig' with {directions_class: 'vnv-btn btn-ghost-white'} only %}
 
-                        <a href="#" data-vnv-open-request class="vnv-btn btn-gold-vnv">
+                        <a href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request class="vnv-btn btn-gold-vnv">
                             Book a Meeting
                         </a>
                     </div>
@@ -1034,7 +1032,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                 <div class="col-lg-5 text-center text-lg-end">
                     <div class="d-flex flex-column flex-lg-row gap-3 justify-content-end">
                         <a href="tel:+13052045427" class="vnv-btn btn-gold-vnv vnv-btn-fixed">Call Now</a>
-                        <a href="#" class="vnv-btn btn-ghost-white vnv-btn-fixed">Request Proposal</a>
+                        <a href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request class="vnv-btn btn-ghost-white vnv-btn-fixed">Request Proposal</a>
                     </div>
                 </div>
             </div>

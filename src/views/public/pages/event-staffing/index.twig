@@ -1234,9 +1234,7 @@ h1, h2, h3, h4, h5, .luxury-font {
                     </div>
 
                     <div class="d-flex gap-3 flex-wrap mt-4">
-                        <a href="https://maps.app.goo.gl/" target="_blank" class="vnv-btn btn-ghost-white">
-                            Get Directions
-                        </a>
+                        {% include 'templates/components/vnvOfficeDirections.twig' with {directions_class: 'vnv-btn btn-ghost-white'} only %}
 
                         <a href="{{ path('event-staffing/') }}?request_service=professional-servers#vnvRequestModal" data-vnv-open-request data-vnv-request-service="professional-servers" class="vnv-btn btn-gold-vnv">
                             Request Proposal

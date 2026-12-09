@@ -89,28 +89,7 @@
 
 
 {% if vnv_commercial_divisions is not empty %}
-    {% set applications_open = constant('App\\Services\\CauseOnCueIntake::APPLICATIONS_OPEN') %}
-    {% for division in vnv_commercial_divisions %}
-        <div class="vnv-request-service-group">
-            <h4>{{ division.name }}</h4>
-            {% for key, subdivision in division.subdivisions %}
-                {% if subdivision.public is not defined or subdivision.public %}
-                                    <details class="vnv-request-subdivision" data-vnv-subdivision>
-                        <summary>{{ subdivision.name }}</summary>
-                        <div class="vnv-request-pill-list">
-                        {% if key == 'nonprofit-fundraising-events' and not applications_open %}
-                            <a href="{{ path('nonprofit-partnerships/') }}">Explore nonprofit partnerships</a>
-                        {% else %}
-                            {% for option in subdivision.request %}
-                                <button type="button" class="vnv-request-pill" data-service-key="{{ option[0] }}" data-service="{{ option[1] }}" data-organization="{{ key in ['corporate-experiences', 'corporate-boxed-meals', 'full-event-production', 'brand-activations', 'nonprofit-fundraising-events'] ? 'true' : 'false' }}" aria-pressed="false">{{ option[2]|default(option[1]) }}</button>
-                            {% endfor %}
-                        {% endif %}
-                        </div>
-                    </details>
-                {% endif %}
-            {% endfor %}
-        </div>
-    {% endfor %}
+    {% include 'templates/components/vnvRequestServiceOptions.twig' %}
 {% else %}
                     <div class="vnv-request-service-group">
                         <h4>Corporate &amp; Professional Event Services</h4>
@@ -134,7 +113,7 @@
                         <h4>Primary Services</h4>
                         <div class="vnv-request-pill-list">
                             <button type="button" class="vnv-request-pill" data-service="Venue Rental">Venue Rental</button>
-                            <button type="button" class="vnv-request-pill" data-service="Dj and Karaoke Services">Dj and Karaoke Services</button>
+                            <button type="button" class="vnv-request-pill" data-service="Dj and Karaoke Services">DJ &amp; Karaoke</button>
                             <button type="button" class="vnv-request-pill" data-service="Flower Decorations & Arrangements">Flower Decorations & Arrangements</button>
                             <button type="button" class="vnv-request-pill" data-service="Wedding Arches">Wedding Arches</button>
                             <button type="button" class="vnv-request-pill" data-service="Balloon Decorations">Balloon Decorations</button>
@@ -1124,7 +1103,7 @@ body.vnv-request-lock{
 
     function updateSelectedServices() {
         serviceButtons.forEach(button => {
-            const active = selectedServices.has(button.dataset.service);
+            const active = selectedServices.has(button.dataset.service) || selectedServices.has(button.dataset.vnvServiceAlias);
             button.classList.toggle('is-active', active);
             button.setAttribute('aria-pressed', String(active));
         });
@@ -1152,7 +1131,7 @@ body.vnv-request-lock{
             return;
         }
 
-        const text = items.join(', ');
+        const text = items.map(value => Array.from(serviceButtons).find(button => button.dataset.service === value)?.textContent.trim() || value).join(', ');
         selectedServicesPreview.textContent = text;
         summaryServices.textContent = text;
     }
@@ -1482,10 +1461,12 @@ body.vnv-request-lock{
         btn.addEventListener('click', function () {
             const value = this.getAttribute('data-service');
             if (!value) return;
-            if (value === suggestedService) suggestedService = null;
+            const alias = this.dataset.vnvServiceAlias;
+            if (value === suggestedService || alias === suggestedService) suggestedService = null;
 
-            if (selectedServices.has(value)) {
+            if (selectedServices.has(value) || selectedServices.has(alias)) {
                 selectedServices.delete(value);
+                if (alias) selectedServices.delete(alias);
                 this.classList.remove('is-active');
             } else {
                 selectedServices.add(value);

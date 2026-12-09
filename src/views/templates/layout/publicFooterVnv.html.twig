@@ -44,7 +44,7 @@
                             10258 NW 47th St,<br>
                             Sunrise, FL 33351
                         </p>
-                        <a href="https://maps.app.goo.gl/XE7zewaukQPHUwbFA" target="_blank" rel="noopener" class="vnv-public-footer__textlink">Get Directions</a>
+                        {% include 'templates/components/vnvOfficeDirections.twig' with {directions_class: 'vnv-public-footer__textlink'} only %}
                     </div>
                 </div>
 
@@ -81,9 +81,8 @@
 
             <div class="vnv-public-footer__bottom">
                 <div class="vnv-public-footer__hours">
-                    <span>Mon - Fri: 10 AM - 5 PM</span>
-                    <span>Sat: 10 AM - 2 PM</span>
-                    <span>Sun: Closed</span>
+                    <span>Office hours</span>
+                    <span>{% include 'templates/components/vnvOfficeHours.twig' %}</span>
                 </div>
                 <p>© {{ "now"|date("Y") }} VNV Events LLC. All rights reserved.</p>
             </div>

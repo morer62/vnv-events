@@ -707,16 +707,7 @@ body::before{
     {% endif %}
 </head>
 <body>
-
-
- 
-
-{% if not skip_public_gtm_initial|default(false) %}
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T9SFK2QR"
-    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
-{% endif %}
+{% if not skip_public_gtm_initial|default(false) %}<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T9SFK2QR" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>{% endif %}
 
     {% block body %}
     {% endblock %}
@@ -728,7 +719,7 @@ body::before{
         rel="noopener noreferrer"
         aria-label="Chat with VNV Events on WhatsApp">
             <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
-            <span>Chat with us</span>
+            <span>WhatsApp</span>
         </a>
     {% endif %}
 

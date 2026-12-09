@@ -1,0 +1,91 @@
+{% set groups = {
+    'gourmet-hospitality': [
+        {title: 'Catering Menus', options: {'appetizers': 'Appetizers', 'brunch-stations': 'Brunch Stations', 'entr-es-sides': 'Entrées & Sides', 'sushi-boat-packages': 'Sushi Boat Packages'}, legacy: {'catering': 'Catering Menus'}},
+        {title: 'Live Food Stations', options: {'pasta-station': 'Pasta', 'taco-station': 'Taco', 'pizza-station': 'Pizza', 'paella-station': 'Paella', 'crepes-station': 'Crepes', 'artisan-burger-station': 'Artisan Burger', 'shawarma-station': 'Shawarma', 'salad-station': 'Salad', 'dessert-station': 'Desserts'}},
+        {options: {'corporate-boxed-meals': 'Corporate Boxed Meals'}},
+        {options: {'gourmet-to-go': 'Gourmet To Go'}},
+        {title: 'Bar & Beverage', options: {'bartenders': 'Bartenders'}, mobile_bar: true},
+        {title: 'Event Staffing', options: {'professional-servers': 'Professional Servers'}}
+    ],
+    'visual-experiences': [
+        {title: 'Décor & Floral Design', options: {'flower-decorations-arrangements': 'Flower Decorations & Arrangements', 'wedding-arches': 'Wedding Arches', 'balloon-d-cor': 'Balloon Décor', 'chandeliers': 'Chandeliers'}, legacy: {'balloon-decorations': 'Balloon Décor'}},
+        {options: {'immersive-experiences': 'Immersive Experiences'}},
+        {options: {'backdrops-draping': 'Set & Space Design'}},
+        {title: 'Event Branding & Printing', options: {'welcome-boards-seating-charts': 'Welcome Boards & Seating Charts'}, legacy: {'event-branding-printing': 'Event Branding & Printing'}}
+    ],
+    'entertainment-media': [
+        {options: {'dj-and-karaoke-services': 'DJ & Karaoke'}},
+        {options: {'professional-audio': 'Professional Sound'}},
+        {title: 'Photo, Video & Photo Booth', options: {'photo-booth': 'Photo Booth', 'photography': 'Photography', 'videography': 'Videography & Drone'}},
+        {options: {'live-streaming': 'Podcast & Live Streaming'}}
+    ],
+    'event-production': [
+        {title: 'Planning & Coordination', options: {'event-planner': 'Event Planner', 'wedding-planner': 'Wedding Planner', 'day-coordinator': 'Day Coordinator'}},
+        {title: 'Event Production', options: {'production-essential': 'Production Essential', 'full-event-production': 'Full Production', 'full-event-production-plus': 'Production Plus', 'advanced-production': 'Large-Scale Production'}, legacy: {'event-production': 'Event Production'}},
+        {options: {'corporate-experiences': 'Corporate Events', 'vnv-q-demo': 'Event Software Demo'}},
+        {options: {'nonprofit-partnerships': 'Nonprofit & Fundraising Events'}},
+        {title: 'Brand Activations', options: {'brand-activation': 'Brand Activation', 'sponsorship-opportunities': 'Sponsorship Opportunities'}},
+        {title: 'Logistics & Infrastructure', subdivision: 'logistics-infrastructure'}
+    ]
+} %}
+{% set applications_open = constant('App\\Services\\CauseOnCueIntake::APPLICATIONS_OPEN') %}
+{% set organization_subdivisions = ['corporate-experiences', 'corporate-boxed-meals', 'full-event-production', 'brand-activations', 'nonprofit-fundraising-events'] %}
+
+{% macro pill(key, label, requests, alias_value = '') %}
+    {% if requests[key] is defined %}
+        {% set request = requests[key] %}
+        <button type="button" class="vnv-request-pill" data-service-key="{{ key }}" data-service="{{ request.value }}"
+                data-organization="{{ request.organization ? 'true' : 'false' }}"
+                {% if alias_value %}data-vnv-service-alias="{{ alias_value }}"{% endif %} aria-pressed="false">{{ label }}</button>
+    {% endif %}
+{% endmacro %}
+
+{% for division_key, division in vnv_commercial_divisions %}
+    {% set requests = {} %}
+    {% for key, subdivision in division.subdivisions %}
+        {% if subdivision.public is not defined or subdivision.public %}
+            {% for option in subdivision.request %}
+                {% set requests = requests|merge({(option[0]): {value: option[1], organization: key in organization_subdivisions}}) %}
+            {% endfor %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="vnv-request-service-group">
+        <h4>{{ division.name }}</h4>
+        {% for group in groups[division_key] %}
+            {% if group.title is defined %}
+                <details class="vnv-request-subdivision" data-vnv-subdivision>
+                    <summary>{{ group.title }}</summary>
+            {% endif %}
+            <div class="vnv-request-pill-list">
+                {% if group.subdivision is defined %}
+                    {% for option in division.subdivisions[group.subdivision].request %}
+                        {{ _self.pill(option[0], option[2]|default(option[1]), requests) }}
+                    {% endfor %}
+                {% else %}
+                    {% for key, label in group.options %}
+                        {% if key == 'nonprofit-partnerships' and not applications_open %}
+                            <a href="{{ path('nonprofit-partnerships/') }}" class="vnv-request-pill">{{ label }}</a>
+                        {% else %}
+                            {{ _self.pill(key, label, requests, key == 'balloon-d-cor' ? requests['balloon-decorations'].value : '') }}
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+                {% if group.mobile_bar|default(false) %}
+                    <a class="vnv-request-pill" href="{{ path('product/mobile-bar-rental') }}" data-vnv-open-request
+                       data-vnv-request-service="bartenders" data-vnv-request-product="Mobile Bar">Mobile Bar</a>
+                {% endif %}
+                {% if group.legacy is defined %}
+                    <span hidden>
+                        {% for key, label in group.legacy %}
+                            {{ _self.pill(key, label, requests) }}
+                        {% endfor %}
+                    </span>
+                {% endif %}
+            </div>
+            {% if group.title is defined %}
+                </details>
+            {% endif %}
+        {% endfor %}
+    </div>
+{% endfor %}
