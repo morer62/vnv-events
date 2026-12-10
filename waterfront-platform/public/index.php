@@ -228,7 +228,7 @@ try {
 <?php if ($notice !== ''): ?><p role="status" class="message"><?= h($notice) ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p role="alert" class="message error"><?= h($error) ?></p><?php endif; ?>
 <?php if ($view === 'home' && $staff): ?>
-<section class="wf-panel-page"><div class="wf-dashboard-hero"><div><p class="kicker">The Waterfront Mom Club · <?= $admin ? 'Administration' : 'Event team' ?></p><h1><?= $admin ? 'Your club, at a glance.' : 'The moments you help make.' ?></h1><p>Welcome back, <?= h($u['name']) ?>. <?= $admin ? 'Manage members and experiences from one calm workspace.' : 'Find your assigned experiences and guest check-in in one place.' ?></p></div><a class="button wf-hero-action" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assignments' ?> <span aria-hidden="true">↗</span></a></div>
+<section class="wf-panel-page"><div class="wf-dashboard-hero"><div class="wf-dashboard-copy"><p class="kicker">The Waterfront Mom Club · <?= $admin ? 'Administration' : 'Event team' ?></p><h1><?= $admin ? 'Your club, at a glance.' : 'The moments you help make.' ?></h1><p>Welcome back, <?= h($u['name']) ?>. <?= $admin ? 'Manage members and experiences from one calm workspace.' : 'Find your assigned experiences and guest check-in in one place.' ?></p><a class="button wf-hero-action" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assignments' ?> <span aria-hidden="true">↗</span></a></div><figure class="wf-dashboard-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative Waterfront Mom Club brunch concept"><figcaption>Club concept imagery</figcaption></figure></div>
 <?php if ($admin): ?><dl class="wf-stats"><?php foreach ($metrics as $label=>$value): ?><div class="card"><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl><?php endif; ?>
 <section class="wf-block"><h2><?= $admin ? 'Event workspace' : 'Assigned experiences' ?></h2>
 <?php if (!$staffEvents): ?><p><?= $admin ? 'No experiences yet. Create your first draft when the event details are ready.' : 'No experiences have been assigned to you yet.' ?></p><?php endif; ?>
@@ -246,14 +246,14 @@ try {
 <track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
 </video><?php else: ?><figure class="wf-member-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative Waterfront Mom Club yacht brunch concept"><figcaption>Club concept imagery</figcaption></figure><?php endif; ?></section>
 <?php if ($u && $u['status'] === 'active'): ?>
-<section class="wf-block"><h2>Next at Waterfront</h2>
+<section class="wf-block wf-next-block"><div class="wf-next-heading"><p class="kicker">Your club calendar</p><h2>Next at Waterfront</h2></div>
 <?php if ($featured = ($home['experiences'][0] ?? null)): ?>
-<h3><?= h($featured['title']) ?></h3><p><?= h(eastern($featured['starts_at'])) ?> · <?= h($featured['location']) ?></p>
+<div class="wf-next-event"><span class="wf-next-mark" aria-hidden="true">W</span><div><h3><?= h($featured['title']) ?></h3><p><?= h(eastern($featured['starts_at'])) ?> · <?= h($featured['location']) ?></p></div></div>
 <?php else: ?><p>New experiences will appear here when the club publishes them.</p><?php endif; ?>
 <?php $upcoming = array_values(array_filter($home['reservations'], static fn($r) => (int)$r['ends_at'] > time() && $r['status'] !== 'cancelled')); ?>
 <?php if ($upcoming): ?><h3>Your upcoming plans</h3><ul><?php foreach (array_slice($upcoming,0,3) as $reservation): ?><li><?= h($reservation['title']) ?> · <?= h(match($reservation['status']) {'invited'=>'Invitation', 'waitlist'=>'Waiting list', default=>'Confirmed'}) ?></li><?php endforeach; ?></ul><?php endif; ?>
-<a href="?view=mine">Open My Events</a>
-<?php if ($home['galleries']): ?> · <a href="?view=memories">Recent memories</a><?php endif; ?></section>
+<div class="wf-next-links"><a href="?view=mine">Open My Events <span aria-hidden="true">↗</span></a>
+<?php if ($home['galleries']): ?><a href="?view=memories">Recent memories <span aria-hidden="true">↗</span></a><?php endif; ?></div></section>
 <?php endif; ?>
 <?php if ($home['partner_categories']): ?><section class="wf-block"><h2>Preferred Partners</h2>
 <p>A curated guide for members. Partner listings appear only after club review.</p>
