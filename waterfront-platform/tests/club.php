@@ -32,6 +32,11 @@ $deny = function (Closure $operation, int $status, string $name) use ($assert): 
     try { $operation(); } catch (ClubError $error) { $assert($error->status === $status, $name); return; }
     $assert(false, $name);
 };
+$migrationDb=new PDO('sqlite::memory:',options:[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$migrationSql=preg_replace('/^[ \t]*--[^\r\n]*\r?$/m','',file_get_contents(dirname(__DIR__).'/database/schema.sql'));
+foreach (explode(';',$migrationSql) as $statement) if (trim($statement)) $migrationDb->exec($statement);
+$assert((int)$migrationDb->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('club_partner_logos','club_partner_codes')")->fetchColumn()===2,
+    'additive schema parser creates partner logo and benefit code tables');
 $goodPassword = 'a long QA phrase 79';
 $account = fn(string $tag) => ['email'=>$tag.'@example.test', 'name'=>ucfirst($tag), 'password'=>$goodPassword, 'adult_terms'=>true, 'county'=>'Broward'];
 $adminInfo = $account('admin');
@@ -404,8 +409,42 @@ $deny(fn()=>$partners->savePartner($admin,['category'=>'dining-social','name'=>'
     'unsafe partner website is refused');
 $draftPartner=$partners->savePartner($admin,['category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','status'=>'draft','sort_order'=>1]);
 $assert(array_sum(array_map(fn($c)=>count($c['partners']),$partners->publicDirectory($iris)))===0,'draft partner is private to Level 1');
+$deny(fn()=>$partners->issueCode($referredUser,$draftPartner),404,'draft partner cannot issue a member code');
+$deny(fn()=>$partners->issueCode($fullMember,$draftPartner),403,'pending account cannot issue a member code');
 $partners->savePartner($admin,['partner'=>$draftPartner,'category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile',
     'area'=>'Broward','benefit'=>'Local QA benefit','website'=>'https://example.test/qa','status'=>'published','sort_order'=>1]);
+$logoImage=imagecreatetruecolor(12,8); imagefill($logoImage,0,0,imagecolorallocate($logoImage,250,240,220));
+ob_start(); imagepng($logoImage); $logoBytes=ob_get_clean(); imagedestroy($logoImage);
+$deny(fn()=>$partners->saveLogo($staff,$draftPartner,$logoBytes),403,'Level 4 cannot upload a partner logo');
+$partners->saveLogo($admin,$draftPartner,$logoBytes);
+$assert(str_starts_with($partners->logo($referredUser,$draftPartner),"\xff\xd8"),
+    'approved member can receive a normalized real uploaded logo');
+$deny(fn()=>$partners->logo($fullMember,$draftPartner),403,'pending account cannot fetch a partner logo');
+$assert(clubAction($club,'partner-code-issue',['partner'=>$draftPartner],$referredSession['token'])['message']==='Your private benefit code is ready below. Show it when you use the offer.',
+    'member can request a code through the real panel action');
+$code=$partners->issueCode($referredUser,$draftPartner);
+$assert(preg_match('/\AWM-[A-F0-9]{10}\z/',$code)===1 && $partners->issueCode($referredUser,$draftPartner)===$code,
+    'member receives one stable unredeemed partner code on demand');
+$referredGuide=$partners->publicDirectory($referredUser);
+$referredDining=array_values(array_filter($referredGuide,fn($c)=>$c['slug']==='dining-social'))[0];
+$irisDining=array_values(array_filter($partners->publicDirectory($iris),fn($c)=>$c['slug']==='dining-social'))[0];
+$assert($referredDining['partners'][0]['member_code']===$code && $irisDining['partners'][0]['member_code']==='',
+    'private member guide shows the code only to its owner');
+$assert($partners->codes($admin,$code)[0]['member_email']===$referredUser['email'],
+    'Level 1 can look up the actual member and offer behind a code');
+$assert($partners->codes($staff,$code)[0]['member_email']===$referredUser['email'],
+    'Level 4 can verify a member benefit code without editing partners');
+$deny(fn()=>$partners->redeemCode($referredUser,$code),403,'member cannot mark own code as used');
+$assert(clubAction($club,'partner-code-redeem',['code'=>$code],$staffSession['token'])['message']==='Benefit code marked as used.',
+    'Level 4 manager can mark a verified code used through the panel action');
+$deny(fn()=>$partners->redeemCode($admin,$code),409,'single-use partner code cannot be redeemed twice');
+$assert($partners->codes($admin,$code)[0]['redeemed_at']!==null,
+    'redemption is persisted for manager review');
+$newCode=$partners->issueCode($referredUser,$draftPartner);
+$assert($newCode!==$code,'a later visit can issue a new code after the prior code is used');
+$club->setMember($admin,$referredUser['id'],'suspended');
+$deny(fn()=>$partners->redeemCode($admin,$newCode),409,'suspended member code cannot be redeemed');
+$club->restoreSuspendedMember($admin,$referredUser['id']);
 $publicPartners=$partners->publicDirectory($iris);
 $dining=array_values(array_filter($publicPartners,fn($c)=>$c['slug']==='dining-social'))[0];
 $assert(count($dining['partners'])===1 && $dining['partners'][0]['name']==='QA Local Partner' && !isset($dining['partners'][0]['email']),

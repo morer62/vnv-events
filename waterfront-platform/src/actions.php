@@ -156,7 +156,24 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->partners()->saveCategory($u,$data);
             return ['message'=>'Partner category saved.'];
         case 'partner-save':
-            return ['partner'=>$club->partners()->savePartner($u,$data),'message'=>'Partner saved.'];
+            $preparedLogo=null;
+            if (($files['logo']['error'] ?? UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {
+                $logo=$files['logo'];
+                if (($logo['error'] ?? null)!==UPLOAD_ERR_OK || !is_uploaded_file((string)($logo['tmp_name'] ?? ''))
+                    || (int)($logo['size'] ?? 0)>2*1024*1024) throw new ClubError('Choose a logo smaller than 2 MB.',413);
+                $bytes=file_get_contents($logo['tmp_name'],false,null,0,2*1024*1024+1);
+                if ($bytes===false) throw new ClubError('The logo could not be opened.');
+                $preparedLogo=Partners::prepareLogo($bytes);
+            }
+            $partner=$club->partners()->savePartner($u,$data);
+            if ($preparedLogo!==null) $club->partners()->saveLogo($u,$partner,$preparedLogo);
+            return ['partner'=>$partner,'message'=>'Partner saved.'];
+        case 'partner-code-issue':
+            $club->partners()->issueCode($u,inputText($data,'partner'));
+            return ['message'=>'Your private benefit code is ready below. Show it when you use the offer.'];
+        case 'partner-code-redeem':
+            $club->partners()->redeemCode($u,inputText($data,'code'));
+            return ['message'=>'Benefit code marked as used.'];
         case 'connection-visibility':
             $club->community()->setConnectionVisibility($u,isChecked($data,'enabled'));
             return ['message'=>'Connection preference saved.'];

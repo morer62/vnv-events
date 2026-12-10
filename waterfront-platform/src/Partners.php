@@ -68,10 +68,14 @@ final class Partners
     {
         $this->seedCategories();
         $categories=$this->query('SELECT slug,description,image_url,sort_order FROM club_partner_categories ORDER BY sort_order,slug')->fetchAll();
-        $partners=$this->query('SELECT id,category_slug,name,summary,area,benefit,website,logo_url,status,sort_order
-            FROM club_partners '.($all?'':"WHERE status='published'").' ORDER BY sort_order,name,id')->fetchAll();
+        $partners=$this->query('SELECT p.id,p.category_slug,p.name,p.summary,p.area,p.benefit,p.website,p.logo_url,p.status,p.sort_order,
+            (SELECT COUNT(*) FROM club_partner_logos l WHERE l.partner_id=p.id) AS uploaded_logo
+            FROM club_partners p '.($all?'':"WHERE p.status='published'").' ORDER BY p.sort_order,p.name,p.id')->fetchAll();
         $byCategory=[];
-        foreach ($partners as $partner) $byCategory[$partner['category_slug']][]=$partner;
+        foreach ($partners as $partner) {
+            if ($partner['uploaded_logo']) $partner['logo_url']='?view=partner-logo&id='.rawurlencode($partner['id']);
+            $byCategory[$partner['category_slug']][]=$partner;
+        }
         foreach ($categories as &$category) {
             $category['title']=self::CATEGORIES[$category['slug']][0];
             $category['partners']=$byCategory[$category['slug']] ?? [];
@@ -82,7 +86,12 @@ final class Partners
     public function publicDirectory(array $user): array
     {
         if ($user['role']!=='member' || $user['status']!=='active') throw new ClubError('Approved membership is required.',403);
-        return $this->directory(false);
+        $categories=$this->directory(false);
+        foreach ($categories as &$category) foreach ($category['partners'] as &$partner) {
+            $partner['member_code']=$this->query('SELECT code FROM club_partner_codes WHERE partner_id=? AND member_id=? AND redeemed_at IS NULL ORDER BY created_at DESC LIMIT 1',
+                [$partner['id'],$user['id']])->fetchColumn() ?: '';
+        }
+        return $categories;
     }
 
     public function adminDirectory(array $user): array
@@ -108,6 +117,9 @@ final class Partners
     public function savePartner(array $user, array $data): string
     {
         $this->club->staffOnly($user,true);
+        $id=(string)($data['partner'] ?? '');
+        $previous=$id!=='' ? $this->query('SELECT logo_url,sort_order FROM club_partners WHERE id=?',[$id])->fetch() : null;
+        if ($id!=='' && !$previous) throw new ClubError('Partner not found.',404);
         $slug=(string)($data['category'] ?? '');
         if (!isset(self::CATEGORIES[$slug])) throw new ClubError('Choose an approved category.');
         $name=self::short((string)($data['name'] ?? ''),140,'partner name');
@@ -115,11 +127,11 @@ final class Partners
         $area=self::short((string)($data['area'] ?? ''),120,'area',false);
         $benefit=self::short((string)($data['benefit'] ?? ''),250,'member benefit',false);
         $website=self::url((string)($data['website'] ?? ''));
-        $logo=self::url((string)($data['logo_url'] ?? ''),true);
+        $logo=self::url((string)($data['logo_url'] ?? ($previous['logo_url'] ?? '')),true);
         $status=(string)($data['status'] ?? 'draft');
         if (!in_array($status,['draft','published'],true)) throw new ClubError('Choose draft or published.');
-        $order=self::order($data['sort_order'] ?? '0');
-        $id=(string)($data['partner'] ?? '');
+        if ($status==='published' && $benefit==='') throw new ClubError('Add the confirmed member offer before publishing.');
+        $order=self::order($data['sort_order'] ?? ($previous['sort_order'] ?? '0'));
         $this->seedCategories();
         if ($id==='') {
             $id=Club::issueId();
@@ -133,5 +145,102 @@ final class Partners
         }
         $this->club->audit($user['id'],'partner_saved',$id);
         return $id;
+    }
+
+    /** Uploaded logos are normalized and kept in the private club database. */
+    public static function prepareLogo(string $bytes): string
+    {
+        if ($bytes==='' || strlen($bytes)>2*1024*1024) throw new ClubError('Choose a logo smaller than 2 MB.',413);
+        $info=@getimagesizefromstring($bytes);
+        if (!$info || !in_array($info[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true)
+            || $info[0]<1 || $info[1]<1 || $info[0]*$info[1]>8000000) throw new ClubError('Choose a JPEG, PNG or WebP logo.');
+        $source=@imagecreatefromstring($bytes);
+        if (!$source) throw new ClubError('The logo could not be opened.');
+        $scale=min(1,800/max($info[0],$info[1]));
+        $w=max(1,(int)round($info[0]*$scale)); $h=max(1,(int)round($info[1]*$scale));
+        $image=imagecreatetruecolor($w,$h);
+        imagefill($image,0,0,imagecolorallocate($image,255,255,255));
+        imagecopyresampled($image,$source,0,0,0,0,$w,$h,$info[0],$info[1]);
+        ob_start();
+        try {
+            if (!imagejpeg($image,null,85)) throw new ClubError('The logo could not be prepared.');
+            $jpeg=ob_get_contents();
+        } finally { ob_end_clean(); imagedestroy($image); imagedestroy($source); }
+        if (!is_string($jpeg) || strlen($jpeg)>1000000) throw new ClubError('The logo could not be prepared.');
+        return $jpeg;
+    }
+
+    public function saveLogo(array $user, string $partnerId, string $bytes): void
+    {
+        $this->club->staffOnly($user,true);
+        if (!preg_match('/\A[a-f0-9]{32}\z/',$partnerId)
+            || !$this->query('SELECT 1 FROM club_partners WHERE id=?',[$partnerId])->fetchColumn()) throw new ClubError('Partner not found.',404);
+        $jpeg=self::prepareLogo($bytes);
+        if (!$this->query('UPDATE club_partner_logos SET jpeg=? WHERE partner_id=?',[$jpeg,$partnerId])->rowCount()) {
+            if (!$this->query('SELECT 1 FROM club_partner_logos WHERE partner_id=?',[$partnerId])->fetchColumn())
+                $this->query('INSERT INTO club_partner_logos (partner_id,jpeg) VALUES (?,?)',[$partnerId,$jpeg]);
+        }
+        $this->club->audit($user['id'],'partner_logo_saved',$partnerId);
+    }
+
+    public function logo(array $user, string $partnerId): string
+    {
+        if ($user['status']!=='active') throw new ClubError('Club access is required.',403);
+        $sql='SELECT l.jpeg FROM club_partner_logos l JOIN club_partners p ON p.id=l.partner_id WHERE p.id=?';
+        if ($user['role']==='member') $sql.=" AND p.status='published'";
+        elseif ($user['role']!=='admin') throw new ClubError('Club access is required.',403);
+        return $this->query($sql,[$partnerId])->fetchColumn() ?: throw new ClubError('Logo not found.',404);
+    }
+
+    public function issueCode(array $member, string $partnerId): string
+    {
+        if ($member['role']!=='member' || $member['status']!=='active') throw new ClubError('Active membership is required.',403);
+        $partner=$this->query("SELECT id,benefit FROM club_partners WHERE id=? AND status='published'",[$partnerId])->fetch();
+        if (!$partner || trim($partner['benefit'])==='') throw new ClubError('No confirmed member benefit is available.',404);
+        $existing=$this->query('SELECT code FROM club_partner_codes WHERE partner_id=? AND member_id=? AND redeemed_at IS NULL ORDER BY created_at DESC LIMIT 1',
+            [$partnerId,$member['id']])->fetchColumn();
+        if ($existing) return $existing;
+        $this->club->rate('partner-code',$member['id'],10,86400);
+        for ($attempt=0;$attempt<4;$attempt++) {
+            $code='WM-'.strtoupper(bin2hex(random_bytes(5)));
+            try {
+                $this->query('INSERT INTO club_partner_codes (code,partner_id,member_id,created_at) VALUES (?,?,?,?)',
+                    [$code,$partnerId,$member['id'],time()]);
+                $this->club->audit($member['id'],'partner_code_issued',$partnerId);
+                return $code;
+            } catch (PDOException $e) {
+                if (!str_contains(strtolower($e->getMessage()),'unique') && !str_contains(strtolower($e->getMessage()),'duplicate')) throw $e;
+            }
+        }
+        throw new ClubError('A code could not be issued. Please try again.',503);
+    }
+
+    public function codes(array $user, string $search=''): array
+    {
+        $this->club->staffOnly($user);
+        $search=strtoupper(trim($search));
+        if ($search!=='' && !preg_match('/\AWM-[A-F0-9]{10}\z/',$search)) return [];
+        return $this->query('SELECT c.code,c.created_at,c.redeemed_at,p.name AS partner,p.benefit,u.name AS member,u.email AS member_email,u.status AS member_status,p.status AS partner_status,
+            (SELECT MAX(t.ends_at) FROM club_membership_terms t WHERE t.user_id=u.id) AS membership_ends_at
+            FROM club_partner_codes c JOIN club_partners p ON p.id=c.partner_id JOIN club_users u ON u.id=c.member_id
+            WHERE (?=\'\' OR c.code=?) ORDER BY c.created_at DESC LIMIT 100',[$search,$search])->fetchAll();
+    }
+
+    public function redeemCode(array $user, string $code): void
+    {
+        $this->club->staffOnly($user);
+        $code=strtoupper(trim($code));
+        if (!preg_match('/\AWM-[A-F0-9]{10}\z/',$code)) throw new ClubError('Enter a valid benefit code.');
+        $record=$this->query('SELECT c.redeemed_at,u.status AS member_status,p.status AS partner_status,
+            (SELECT MAX(t.ends_at) FROM club_membership_terms t WHERE t.user_id=u.id) AS membership_ends_at FROM club_partner_codes c
+            JOIN club_users u ON u.id=c.member_id JOIN club_partners p ON p.id=c.partner_id WHERE c.code=?',[$code])->fetch();
+        if (!$record) throw new ClubError('Code not found.',404);
+        if ($record['redeemed_at']!==null) throw new ClubError('This code has already been used.',409);
+        if ($record['member_status']!=='active' || $record['partner_status']!=='published'
+            || (MembershipRequests::enabled() && $record['membership_ends_at']!==null && (int)$record['membership_ends_at']<=time()))
+            throw new ClubError('This code is not currently valid.',409);
+        if (!$this->query('UPDATE club_partner_codes SET redeemed_at=?,redeemed_by=? WHERE code=? AND redeemed_at IS NULL',
+            [time(),$user['id'],$code])->rowCount()) throw new ClubError('This code has already been used.',409);
+        $this->club->audit($user['id'],'partner_code_redeemed',$code);
     }
 }

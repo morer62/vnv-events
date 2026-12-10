@@ -33,6 +33,7 @@ function panelNavigation(array $u, array $home): array
             ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
+            ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],
             ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
             ...($home['community_enabled'] ? [['Memories & Moderation', '?view=operations&section=moderation', 'image', 'moderation']] : []),
         ], 'Settings'=>[
@@ -45,6 +46,7 @@ function panelNavigation(array $u, array $home): array
             ['Overview', '?view=home', 'home', 'home'],
             ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
             ['Assigned Experiences', '?view=operations&section=events', 'calendar', 'events'],
+            ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],
             ['Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
@@ -61,7 +63,7 @@ function panelNavigation(array $u, array $home): array
 
 function openPanel(array $u, array $home, string $view, string $section): void
 {
-    $key = $view === 'operations' ? $section : ($view === 'delete' ? 'profile' : $view);
+    $key = $view === 'operations' ? ($section === 'partner-categories' ? 'partners' : $section) : ($view === 'delete' ? 'profile' : $view);
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff', default=>'Member Area' };
     $groups = panelNavigation($u, $home);
     $label = $role;

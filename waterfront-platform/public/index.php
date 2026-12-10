@@ -54,16 +54,17 @@ function easternInput(int|string $time): string
 
 function partnerForm(?array $partner=null): void
 {
-    startForm('partner-save',$partner ? ['partner'=>$partner['id']] : []);
+    startForm('partner-save',$partner ? ['partner'=>$partner['id']] : [],true);
     echo '<label>Name <input name="name" required maxlength="140" value="'.h($partner['name'] ?? '').'"></label>';
     echo '<label>Short description <textarea name="summary" required maxlength="500">'.h($partner['summary'] ?? '').'</textarea></label>';
     echo '<label>Category <select name="category">';
     foreach (Partners::CATEGORIES as $slug=>[$title]) echo '<option value="'.h($slug).'"'.(($partner['category_slug'] ?? '')===$slug?' selected':'').'>'.h($title).'</option>';
     echo '</select></label>';
-    foreach (['area'=>'Area','benefit'=>'Confirmed member benefit','website'=>'HTTPS website','logo_url'=>'Approved logo image URL'] as $key=>$label)
+    foreach (['area'=>'Area','benefit'=>'Member-only offer and redemption terms','website'=>'HTTPS website'] as $key=>$label)
         echo '<label>'.h($label).' <input name="'.h($key).'" maxlength="'.($key==='benefit'?'250':($key==='area'?'120':'500')).'" value="'.h($partner[$key] ?? '').'"></label>';
+    if (!empty($partner['logo_url'])) echo '<img class="wf-partner-logo" src="'.h($partner['logo_url']).'" width="160" height="96" alt="'.h($partner['name']).' logo">';
+    echo '<label>Partner logo <input name="logo" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="wf-form-help">JPEG, PNG or WebP, up to 2 MB. Upload a new file only when replacing the logo.</p>';
     echo '<label>Status <select name="status"><option value="draft"'.(($partner['status'] ?? 'draft')==='draft'?' selected':'').'>Draft</option><option value="published"'.(($partner['status'] ?? '')==='published'?' selected':'').'>Published</option></select></label>';
-    echo '<label>Display order <input type="number" name="sort_order" min="0" max="1000" required value="'.h($partner['sort_order'] ?? '0').'"></label>';
     button($partner ? 'Save partner' : 'Create partner draft');
 }
 
@@ -159,7 +160,10 @@ try {
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
-                'partner-category-save','partner-save' => '?view=operations&section=partners',
+                'partner-category-save' => '?view=operations&section=partner-categories',
+                'partner-save' => '?view=operations&section=partners',
+                'partner-code-issue' => '?view=partners',
+                'partner-code-redeem' => '?view=operations&section=partner-codes',
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
                 'verify','reset','activate-admin','activate-staff' => '?view=login',
                 'login' => '?view=dashboard',
@@ -184,7 +188,7 @@ try {
     $admin = $staff && $u['role'] === 'admin';
     $membershipEnabled = MembershipRequests::enabled();
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
-    $allowedSections = $admin ? ['events','roster','users','moderation','partners','payment-settings','smtp-settings'] : ['events','roster'];
+    $allowedSections = $admin ? ['events','roster','users','moderation','partners','partner-categories','partner-codes','payment-settings','smtp-settings'] : ['events','roster','partner-codes'];
     if ($membershipEnabled && $staff) $allowedSections[] = 'membership';
     if (!in_array($section, $allowedSections, true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
     $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
@@ -202,10 +206,15 @@ try {
             exit;
         }
         if ($view === 'photo') outputClubPhoto($club->community(),clubAccess($club,$token),inputText($_GET,'photo_id'));
+        if ($view === 'partner-logo') {
+            $jpeg=$club->partners()->logo(clubAccess($club,$token),inputText($_GET,'id'));
+            header('Content-Type: image/jpeg'); header('Content-Length: '.strlen($jpeg)); header('Cache-Control: private, no-store');
+            echo $jpeg; exit;
+        }
         if ($view === 'memories' && $galleryId !== '') $gallery = $club->community()->gallery(clubAccess($club,$token),$galleryId);
     } catch (ClubError $e) {
         http_response_code($e->status);
-        if ($view === 'photo') exit('Photo not available.');
+        if (in_array($view,['photo','partner-logo'],true)) exit('Image not available.');
         $error = $e->getMessage();
     }
     $roster = [];
@@ -401,6 +410,8 @@ startForm('logout'); button('Sign out'); ?>
 <h3><?= h($partner['name']) ?></h3><p><?= h($partner['summary']) ?></p>
 <?php if ($partner['area']): ?><p><?= h($partner['area']) ?></p><?php endif; ?>
 <?php if ($partner['benefit']): ?><p><strong>Member benefit:</strong> <?= h($partner['benefit']) ?></p><?php endif; ?>
+<?php if ($partner['benefit']): if ($partner['member_code']): ?><p class="wf-benefit-code"><span>Your private code</span><strong><?= h($partner['member_code']) ?></strong></p><p>Show this code when you use the offer. It can be marked used once by the club team.</p>
+<?php else: startForm('partner-code-issue',['partner'=>$partner['id']]); button('Generate my benefit code'); endif; endif; ?>
 <?php if ($partner['website']): ?><a href="<?= h($partner['website']) ?>" rel="noopener noreferrer">Visit partner website</a><?php endif; ?>
 </article><?php endforeach; ?></div></section><?php endforeach; endif; ?></section>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
@@ -476,7 +487,7 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
 <?php if ($section === 'payment-settings' && $admin):
     $providerRegistry=$club->paymentProviders();
     $providerRows=$providerRegistry->list($u);
@@ -568,17 +579,30 @@ membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 </article><?php endforeach; ?>
 <?php endif; ?>
 <?php if ($section === 'partners' && $admin): ?>
-<p>Only approved profiles are visible to members. Use confirmed photographs and benefit language; do not publish placeholder partners.</p>
-<?php foreach ($club->partners()->adminDirectory($u) as $category): ?><section class="wf-block"><h2><?= h($category['title']) ?></h2>
-<?php startForm('partner-category-save',['category'=>$category['slug']]); ?>
-<label>Category description <textarea name="description" maxlength="400" required><?= h($category['description']) ?></textarea></label>
-<label>Approved category image URL <input name="image_url" maxlength="500" value="<?= h($category['image_url']) ?>"></label>
-<label>Display order <input type="number" name="sort_order" min="0" max="1000" required value="<?= h($category['sort_order']) ?>"></label>
-<?php button('Save category'); ?></section><?php endforeach; ?>
-<details><summary>Create partner draft</summary><?php partnerForm(); ?></details>
-<?php foreach ($club->partners()->adminDirectory($u) as $category): foreach ($category['partners'] as $partner): ?>
-<details><summary><?= h($partner['name']) ?> · <?= h($category['title']) ?> · <?= h($partner['status']) ?></summary><?php partnerForm($partner); ?></details>
-<?php endforeach; endforeach; endif; ?>
+<p>Add the logo, description and confirmed member offer here. Published partners appear in the private member guide; benefit codes are issued by members when needed.</p>
+<nav class="wf-partner-nav" aria-label="Partner management"><a aria-current="page" href="?view=operations&amp;section=partners">Partners</a><a href="?view=operations&amp;section=partner-categories">Categories</a><a href="?view=operations&amp;section=partner-codes">Benefit codes</a></nav>
+<?php $partnerCategories=$club->partners()->adminDirectory($u); $editPartner=null; foreach ($partnerCategories as $category) foreach ($category['partners'] as $candidate) if ($candidate['id']===inputText($_GET,'edit')) $editPartner=$candidate; ?>
+<details id="partner-editor" class="wf-partner-editor"<?= $editPartner ? ' open' : '' ?>><summary><?= $editPartner ? 'Edit '.h($editPartner['name']) : 'Add a preferred partner' ?></summary><?php partnerForm($editPartner); ?></details>
+<?php if ($editPartner): ?><p><a href="?view=operations&amp;section=partners#partner-editor">Add a different partner</a></p><?php endif; ?>
+<div class="wf-table-wrap" role="region" aria-label="Preferred partner list" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Partner</th><th scope="col">Category</th><th scope="col">Offer</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
+<?php $partnerCount=0; foreach ($partnerCategories as $category) foreach ($category['partners'] as $partner): $partnerCount++; ?><tr><td><strong><?= h($partner['name']) ?></strong></td><td><?= h($category['title']) ?></td><td><?= h($partner['benefit'] ?: 'No offer yet') ?></td><td><?= h(ucfirst($partner['status'])) ?></td><td><a href="?view=operations&amp;section=partners&amp;edit=<?= h($partner['id']) ?>#partner-editor">Edit partner</a></td></tr><?php endforeach; if (!$partnerCount): ?><tr><td colspan="5">No partners yet. Add the first one above.</td></tr><?php endif; ?></tbody></table></div>
+<?php endif; ?>
+<?php if ($section === 'partner-categories' && $admin): $partnerCategories=$club->partners()->adminDirectory($u); $selectedSlug=inputText($_GET,'category') ?: $partnerCategories[0]['slug']; $selectedCategory=null; foreach ($partnerCategories as $category) if ($category['slug']===$selectedSlug) $selectedCategory=$category; ?>
+<p>Choose one category to edit. Categories organize the private member guide; partners are added on the Partners page.</p>
+<nav class="wf-partner-nav" aria-label="Partner management"><a href="?view=operations&amp;section=partners">Partners</a><a aria-current="page" href="?view=operations&amp;section=partner-categories">Categories</a><a href="?view=operations&amp;section=partner-codes">Benefit codes</a></nav>
+<div class="wf-table-wrap" role="region" aria-label="Partner categories" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Partners</th><th scope="col">Action</th></tr></thead><tbody>
+<?php foreach ($partnerCategories as $category): ?><tr><td><strong><?= h($category['title']) ?></strong></td><td><?= h($category['description']) ?></td><td><?= count($category['partners']) ?></td><td><a href="?view=operations&amp;section=partner-categories&amp;category=<?= h($category['slug']) ?>#category-editor">Edit</a></td></tr><?php endforeach; ?></tbody></table></div>
+<?php if ($selectedCategory): ?><section class="wf-block wf-partner-editor" id="category-editor"><h2>Edit <?= h($selectedCategory['title']) ?></h2>
+<?php startForm('partner-category-save',['category'=>$selectedCategory['slug'],'sort_order'=>$selectedCategory['sort_order']]); ?>
+<label>Category description <textarea name="description" maxlength="400" required><?= h($selectedCategory['description']) ?></textarea></label>
+<label>Approved category image URL <input name="image_url" maxlength="500" value="<?= h($selectedCategory['image_url']) ?>"></label>
+<?php button('Save category'); ?></section><?php endif; endif; ?>
+<?php if ($section === 'partner-codes'): $codeSearch=inputText($_GET,'code'); $codes=$club->partners()->codes($u,$codeSearch); ?>
+<p>Search a member's code and mark it used only after the partner honors the offer. Codes belong to active members and published partners.</p>
+<?php if ($admin): ?><nav class="wf-partner-nav" aria-label="Partner management"><a href="?view=operations&amp;section=partners">Partners</a><a href="?view=operations&amp;section=partner-categories">Categories</a><a aria-current="page" href="?view=operations&amp;section=partner-codes">Benefit codes</a></nav><?php endif; ?>
+<form method="get" class="wf-code-search"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="partner-codes"><label>Benefit code <input name="code" maxlength="13" value="<?= h($codeSearch) ?>" placeholder="WM-XXXXXXXXXX"></label><button>Find code</button></form>
+<div class="wf-table-wrap" role="region" aria-label="Issued benefit codes" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Code</th><th scope="col">Partner and offer</th><th scope="col">Member</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
+<?php foreach ($codes as $code): $valid=$code['redeemed_at']===null && $code['member_status']==='active' && $code['partner_status']==='published' && (!MembershipRequests::enabled() || $code['membership_ends_at']===null || (int)$code['membership_ends_at']>time()); ?><tr><td><code><?= h($code['code']) ?></code></td><td><strong><?= h($code['partner']) ?></strong><br><?= h($code['benefit']) ?></td><td><?= h($code['member']) ?><br><?= h($code['member_email']) ?></td><td><?= $code['redeemed_at']!==null?'Used':($valid?'Valid':'Inactive') ?></td><td><?php if ($valid): startForm('partner-code-redeem',['code'=>$code['code']]); button('Mark used'); endif; ?></td></tr><?php endforeach; if (!$codes): ?><tr><td colspan="5">No benefit codes found.</td></tr><?php endif; ?></tbody></table></div><?php endif; ?>
 <?php if ($section === 'moderation' && $admin && Community::enabled()): ?>
 <h2>Photo review</h2>
 <?php $queue=$club->community()->pending($u); if (!$queue): ?><p>No photos awaiting moderation.</p><?php endif; ?>

@@ -245,3 +245,24 @@
 .wf-experience-card details form{max-width:680px}
 @media(max-width:720px){.wf-panel #content article.wf-experience-card{grid-template-columns:1fr}.wf-experience-actions{align-items:stretch}.wf-experience-actions a,.wf-experience-actions form{flex:1 1 calc(50% - .5rem)}.wf-experience-actions button{width:100%;white-space:normal;text-align:center}.wf-panel #content .wf-experience-card details[open]{grid-column:auto}}
 @media(max-width:420px){.wf-experience-actions a,.wf-experience-actions form{flex-basis:100%}}
+
+/* One partner editor, a separate category table, and a practical code desk. */
+.wf-partner-nav{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.3rem 0}
+.wf-partner-nav a{display:inline-flex;align-items:center;min-height:44px;padding:.6rem 1rem;border:1px solid #c8d8cd;border-radius:999px;background:#fffdf8;color:#24584e;font-weight:700;text-decoration:none}
+.wf-partner-nav a[aria-current="page"]{background:#2d6b61;color:#fff;border-color:#2d6b61}
+.wf-partner-editor{margin:1.2rem 0;padding:1rem;border:1px solid #d6dfd5;border-radius:.85rem;background:#fffdf8}
+.wf-partner-editor summary{min-height:44px;cursor:pointer;font-weight:700}
+.wf-partner-editor form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem 1rem;margin-top:1rem}
+.wf-partner-editor form label:has(textarea),.wf-partner-editor form .wf-form-help,.wf-partner-editor form button{grid-column:1/-1}
+.wf-partner-editor form textarea{min-height:6rem}
+.wf-form-help{margin:0;color:#647970;font-size:.85rem}
+.wf-partner-logo{object-fit:contain;background:#fff;border:1px solid #e2e6dc;border-radius:.5rem}
+.wf-partner-table{width:100%;min-width:680px;border-collapse:collapse;background:#fff}
+.wf-partner-table th,.wf-partner-table td{text-align:left;vertical-align:top;padding:.8rem;border-bottom:1px solid #dde6dd}
+.wf-partner-table th{background:#142f3a;color:#fff}
+.wf-partner-table a{color:#245e56;font-weight:700}
+.wf-code-search{display:flex;align-items:end;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+.wf-code-search label{min-width:min(100%,260px)}
+.wf-benefit-code{display:grid;gap:.2rem;padding:.8rem;border:1px dashed #32736b;border-radius:.6rem;background:#eef5ed}
+.wf-benefit-code strong{font-size:1.2rem;letter-spacing:.08em}
+@media(max-width:660px){.wf-partner-editor form{grid-template-columns:1fr}.wf-partner-nav a{flex:1 1 auto;justify-content:center}.wf-code-search button{min-height:44px}}
