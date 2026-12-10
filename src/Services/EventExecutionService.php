@@ -249,19 +249,22 @@ final class EventExecutionService
         return $music + ['photos'=>$photos,'photo_folders'=>array_values($folders),'members'=>$members,'team_members'=>$teamMembers,'tips'=>$tips,'tip_total'=>$tipTotal,'tips_by_recipient'=>array_values($tipsByRecipient),'modules'=>json_decode((string)($space->modules_json??'[]'),true)?:['PHOTOS','TIPS','REQUESTS','KARAOKE']];
     }
 
-    public function stateVersion(int $spaceId): string
+    public function stateVersion(int $spaceId, bool $includeMusic = true): string
     {
-        $this->db->query("SELECT
+        $musicFields = $includeMusic ? "
             (SELECT COALESCE(MAX(updated_at),'1970-01-01') FROM event_execution_music_requests WHERE id_space=:music_space) music_version,
+            (SELECT COUNT(*) FROM event_execution_music_requests WHERE id_space=:music_count AND status<>'CANCELLED') music_count,
+            (SELECT COALESCE(MAX(c.created_at),'1970-01-01') FROM event_execution_request_comments c JOIN event_execution_music_requests r ON r.id=c.id_music_request WHERE r.id_space=:comment_space) comment_version," : '';
+        $this->db->query("SELECT {$musicFields}
             (SELECT COALESCE(MAX(COALESCE(deleted_at,uploaded_at)),'1970-01-01') FROM event_execution_photos WHERE id_space=:photo_space) photo_version,
             (SELECT COALESCE(MAX(joined_at),'1970-01-01') FROM event_execution_members WHERE id_space=:member_space) member_version,
-            (SELECT COUNT(*) FROM event_execution_music_requests WHERE id_space=:music_count AND status<>'CANCELLED') music_count,
             (SELECT COUNT(*) FROM event_execution_photos WHERE id_space=:photo_count AND deleted_at IS NULL) photo_count,
-            (SELECT COALESCE(MAX(c.created_at),'1970-01-01') FROM event_execution_request_comments c JOIN event_execution_music_requests r ON r.id=c.id_music_request WHERE r.id_space=:comment_space) comment_version,
             (SELECT COALESCE(MAX(created_at),'1970-01-01') FROM event_execution_tip_payments WHERE id_space=:tip_space) tip_version");
-        foreach(['music_space','photo_space','member_space','music_count','photo_count','comment_space','tip_space'] as $key)$this->db->bind(':'.$key,$spaceId);
-        $state=$this->db->fetchOne();
-        return hash('sha256',json_encode($state).$this->karaokeVersion($spaceId));
+        $params = ['photo_space','member_space','photo_count','tip_space'];
+        if ($includeMusic) array_push($params, 'music_space', 'music_count', 'comment_space');
+        foreach ($params as $key) $this->db->bind(':'.$key, $spaceId);
+        $state = $this->db->fetchOne();
+        return hash('sha256', json_encode($state).($includeMusic ? $this->karaokeVersion($spaceId) : ''));
     }
 
     public function karaokeVersion(int $spaceId): string
@@ -281,12 +284,25 @@ final class EventExecutionService
         return $this->db->fetchAll();
     }
 
-    public function latestDjRequest(int $spaceId): int
+    public function latestMusicRequests(int $spaceId, array $modules): array
     {
-        $this->db->query("SELECT COALESCE(MAX(id),0) AS newest FROM event_execution_music_requests
-            WHERE id_space=:space AND request_type='SONG_REQUEST' AND status='PENDING'");
+        $this->db->query("SELECT request.id, request.request_type, request.song_title
+            FROM event_execution_music_requests request
+            JOIN (
+                SELECT MAX(id) AS newest FROM event_execution_music_requests WHERE id_space=:space
+                AND ((request_type='KARAOKE' AND status IN ('WAITING','UP_NEXT','QUEUED'))
+                    OR (request_type='SONG_REQUEST' AND status='PENDING'))
+                GROUP BY request_type
+            ) latest ON latest.newest=request.id");
         $this->db->bind(':space', $spaceId);
-        return (int)($this->db->fetchOne()->newest ?? 0);
+        $notices = [];
+        foreach ($this->db->fetchAll() as $request) {
+            $module = $request->request_type === 'KARAOKE' ? 'KARAOKE' : 'REQUESTS';
+            if (in_array($module, $modules, true)) {
+                $notices[$request->request_type] = ['id'=>(int)$request->id, 'song'=>$request->song_title];
+            }
+        }
+        return $notices;
     }
 
     public function addMusic(int $spaceId, ?object $user, array $data, ?string $guestKey = null): void

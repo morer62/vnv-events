@@ -1,0 +1,20 @@
+<link rel="stylesheet" href="{{ asset_for('assets/css/event-music-notices.css') }}?v=1">
+<div id="ee-music-notices" class="ee-music-notices" data-event-key="{{ currentUserId }}-{{ space.id }}" data-initial="{{ musicNotices|json_encode }}">
+  <div class="ee-sr-only" data-notice-status role="status" aria-live="polite" aria-atomic="true"></div>
+  {% set notices = [
+    ['KARAOKE', 'KARAOKE', 'New karaoke request', 'karaoke', 'Open Karaoke'],
+    ['REQUESTS', 'SONG_REQUEST', 'New DJ song request', 'dj-requests', 'Open DJ Requests']
+  ] %}
+  {% for notice in notices %}
+    {% if notice[0] in modules %}
+      <div class="ee-music-notice" data-notice-type="{{ notice[1] }}" hidden>
+        <div class="ee-music-notice__content">
+          <strong data-notice-title>{{ notice[2] }}</strong>
+          <span data-notice-song></span>
+          <a href="{{ eventUrl }}&amp;module={{ notice[3] }}">{{ notice[4] }} <span aria-hidden="true">→</span></a>
+        </div>
+        <button type="button" data-notice-dismiss aria-label="Dismiss notification"><span aria-hidden="true">&times;</span></button>
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>

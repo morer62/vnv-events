@@ -46,6 +46,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
     $modules = $space ? $service->modules($space) : [];
     $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $modules);
     $administrator = (int)$user->getLevel() === 1;
+    $staff = in_array((int)$user->getLevel(), [1,4], true);
     $karaokeControl = $administrator && $module === 'karaoke';
     $format = $_GET['format'] ?? '';
 
@@ -64,6 +65,10 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         return json_encode(['videoId'=>$video, 'startSeconds'=>KaraokeStageService::videoStartSeconds($link)]);
     }
 
+    $musicNotices = $space && $staff && array_intersect(['KARAOKE','REQUESTS'], $modules)
+        ? $service->latestMusicRequests((int)$space->id, $modules) : null;
+    $includeMusicInPageVersion = !$staff || EventExecutionService::musicRequestType($module) !== null;
+
     if ($format === 'state') {
         header('Content-Type: application/json; charset=utf-8');
         if (!$space) http_response_code(404);
@@ -71,8 +76,9 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         if ($space) {
             $state = [
                 'success'=>true,
-                'version'=>$karaokeControl ? $service->karaokeVersion((int)$space->id) : $service->stateVersion((int)$space->id),
-                'latestDjRequest'=>$administrator ? $service->latestDjRequest((int)$space->id) : null,
+                'version'=>$karaokeControl ? $service->karaokeVersion((int)$space->id) : $service->stateVersion((int)$space->id, $includeMusicInPageVersion),
+                'musicNotices'=>$musicNotices,
+                'latestDjRequest'=>$musicNotices === null ? null : ($musicNotices['SONG_REQUEST']['id'] ?? 0),
             ];
         }
         echo json_encode($state);
@@ -86,7 +92,6 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
             return 'The music queue is unavailable.';
         }
         $spaceId = (int)$space->id;
-        $latestDj = $administrator ? $service->latestDjRequest($spaceId) : null;
         if ($karaokeControl) {
             $stage = (new KaraokeStageService())->ensure($spaceId);
             return EventMusicQueueResponse::render(__DIR__.'/karaoke-queue.twig', [
@@ -94,7 +99,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
                 'karaoke'=>$service->activeKaraokeRequests($spaceId),
                 'stage'=>['playback'=>$stage->playback, 'active_request_id'=>$stage->active_request_id],
                 'playerError'=>$stage->player_error === null ? null : KaraokeStageService::playerErrorMessage((int)$stage->player_error),
-            ], $_GET['version'] ?? null, $latestDj);
+            ], $_GET['version'] ?? null, $musicNotices);
         }
 
         $music = $service->musicQueue($spaceId, $requestType);
@@ -103,7 +108,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
             'karaoke'=>$music['karaoke'], 'songRequests'=>$music['song_requests'], 'commentsByRequest'=>$music['comments_by_request'],
             'isInteractive'=>$administrator || $service->isInteractionOpen($space),
             'isMusicManager'=>$service->isMusicManager($spaceId, $user),
-        ], $_GET['version'] ?? null, $latestDj);
+        ], $_GET['version'] ?? null, $musicNotices);
     }
 
     if ($space) $service->join($space, $user);
@@ -124,7 +129,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         }
     }
     $version = $space
-        ? ($karaokeControl ? $service->karaokeVersion((int)$space->id) : $service->stateVersion((int)$space->id))
+        ? ($karaokeControl ? $service->karaokeVersion((int)$space->id) : $service->stateVersion((int)$space->id, $includeMusicInPageVersion))
         : null;
 
     return TemplateResponse::render(__DIR__.'/index.twig', [
@@ -138,7 +143,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         'playerError'=>isset($stage->player_error) ? KaraokeStageService::playerErrorMessage((int)$stage->player_error) : null,
         'stageUrl'=>$stage ? LocationUtils::pathFor('karaoke-stage?screen='.$stage->stage_token) : null,
         'stageQrLink'=>$stageQrLink, 'stageQrProblem'=>$stageQrProblem,
-        'latestDjRequest'=>$space && $administrator ? $service->latestDjRequest((int)$space->id) : null,
+        'musicNotices'=>$musicNotices,
         'isInteractive'=>$space && ($service->isInteractionOpen($space) || (int)$user->getLevel() === 1),
         'guestAccessOpen'=>$space && $service->isInteractionOpen($space, guestAccess: true),
         'photoLimit'=>$space ? (int)($space->max_guest_photos??6) : 6,

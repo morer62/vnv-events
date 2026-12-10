@@ -15,7 +15,7 @@
 .ee-queue-table{width:100%;min-width:760px;border-collapse:collapse}.ee-queue-table th,.ee-queue-table td{padding:12px;text-align:left;border-bottom:1px solid #dfe7e7}.ee-queue-table th{font-weight:650}
 .ee-table-wrap{overflow:auto}.ee-queue-table .is-now-playing{background:#e8faf4}.ee-queue-table .ee-actions{margin:0;flex-wrap:nowrap}
 .ee-portal .ee-btn:disabled{opacity:.45;cursor:not-allowed}.ee-sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
-.ee-karaoke-queue{margin-top:16px}.ee-dj-notice{display:flex;align-items:center;flex-wrap:wrap;gap:12px;background:#eee7ff;color:#28204e;padding:12px 16px;border-radius:10px;margin-bottom:14px}.ee-dj-notice[hidden]{display:none}
+.ee-karaoke-queue{margin-top:16px}
 .ee-portal:not(.ee-guest-portal) .ee-btn, .ee-portal:not(.ee-guest-portal) a.ee-btn:visited, .ee-portal:not(.ee-guest-portal) a.ee-btn:hover, .ee-portal:not(.ee-guest-portal) a.ee-btn:focus-visible{color:#fff!important;background:#075a51;text-decoration:none}
 .ee-portal:not(.ee-guest-portal) button.ee-danger{background:#932419}
 .ee-portal .ee-btn:focus-visible,.ee-module:focus-visible{outline:3px solid #41928a;outline-offset:3px}
@@ -37,12 +37,14 @@
 #karaoke-preview-player iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;border:0;border-radius:10px}
 #karaoke-preview-start{font-weight:800;font-variant-numeric:tabular-nums}
 </style>{% endif %}
+{% if musicNotices is defined and musicNotices is not null %}
+  {% include 'panel/shared/event-execution/music-notices.twig' %}
+{% endif %}
 {% if not space %}
   <section class="ee-hero"><h1>Event Guest Portal</h1><p>Enter the private event code.</p><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="join"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5,6}" minlength="5" maxlength="6" required style="padding:12px;border-radius:10px;border:0"><button class="ee-btn">Enter event</button></form></section>
 {% else %}
   {% set guestTitle = space.guest_display_name|default(space.event_name|default('Event')) %}
-  {% if userLevel == 1 and activeModule != 'dj-requests' and 'REQUESTS' in modules %}<aside id="ee-dj-notice" class="ee-dj-notice" hidden aria-live="polite"><strong>New DJ song request</strong><a href="{{ eventUrl }}&amp;module=dj-requests" class="ee-btn">Open DJ Requests</a></aside>{% endif %}
-  <div id="ee-live-update" class="ee-live" hidden><strong>New karaoke or song-request activity is available.</strong><button type="button" class="ee-btn" id="ee-apply-update">Show updates</button></div>
+  <div id="ee-live-update" class="ee-live" hidden><strong>New event activity is available.</strong><button type="button" class="ee-btn" id="ee-apply-update">Show updates</button></div>
   {% if activeModule %}<div class="ee-module-back"><a class="ee-btn" href="{{ eventUrl }}">&#8592; All event tools</a></div>{% endif %}
   {% if not activeModule %}<section class="{{ guestView ? 'event-guest__welcome' : 'ee-hero' }}">
     {% if not guestView %}<small>PRIVATE EVENT AREA</small>{% endif %}
@@ -165,21 +167,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const feedback = document.getElementById('karaoke-live-feedback');
   const banner = document.getElementById('ee-live-update');
   const apply = document.getElementById('ee-apply-update');
-  const djNotice = document.getElementById('ee-dj-notice');
-  const inDjModule = {{ (activeModule == 'dj-requests')|json_encode|raw }};
-  const djEventKey = 'vnv-last-dj-request-{{ space.id }}';
-  let seenDj = 0;
-  try { seenDj = Number(sessionStorage.getItem(djEventKey) || '0'); } catch (_) {}
-  const updateDjNotice = latest => {
-    if (latest == null) return;
-    if (inDjModule) {
-      seenDj = Math.max(seenDj, Number(latest));
-      try { sessionStorage.setItem(djEventKey, String(seenDj)); } catch (_) {}
-    } else if (djNotice) {
-      djNotice.hidden = Number(latest) <= seenDj;
-    }
-  };
-  updateDjNotice({{ latestDjRequest|default(0)|json_encode|raw }});
+  let updateMusicNotices = () => false;
+  {% if musicNotices is defined and musicNotices is not null %}
+  const noticesPanel = document.getElementById('ee-music-notices');
+  let latestNotices;
+  updateMusicNotices = notices => { latestNotices = notices; return false; };
+  import('{{ asset_for('assets/js/event-music-notices.js') }}?v=1').then(({initMusicNotices}) => {
+    updateMusicNotices = initMusicNotices(noticesPanel);
+    updateMusicNotices(latestNotices);
+  });
+  {% endif %}
   const formFields = 'input:not([type="hidden"]),textarea,select';
   for (const eventName of ['input','change']) {
     portal.addEventListener(eventName, event => {
@@ -202,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!response.ok) throw new Error('Could not refresh the music queue.');
     const state = await response.json();
     if (queueGeneration !== generation) return;
-    updateDjNotice(state.latestDjRequest);
+    updateMusicNotices(state.musicNotices);
     if (state.html !== null) applyQueue(state.html, savedForm);
     queueVersion = state.version;
   }
@@ -322,10 +319,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!response.ok) return;
       const data = await response.json();
       if (!data.success || generation !== queueGeneration) return;
-      updateDjNotice(data.latestDjRequest);
+      const showedMusicNotice = updateMusicNotices(data.musicNotices);
       if (!data.version || data.version === version) return;
       version = data.version;
-      if (dirty || document.activeElement?.matches('input,textarea,select')) {
+      if (dirty || showedMusicNotice || document.activeElement?.matches('input,textarea,select')) {
         if (banner) banner.hidden = false;
       } else {
         window.location.reload();
