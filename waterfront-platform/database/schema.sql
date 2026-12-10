@@ -184,6 +184,60 @@ CREATE TABLE IF NOT EXISTS club_partner_codes (
     FOREIGN KEY (member_id) REFERENCES club_users(id),
     FOREIGN KEY (redeemed_by) REFERENCES club_users(id)
 );
+-- Waterfront CRM is isolated from VNV Events CRM and from the public member directory.
+CREATE TABLE IF NOT EXISTS club_crm_categories (
+    id CHAR(32) PRIMARY KEY,
+    name VARCHAR(120) NOT NULL UNIQUE,
+    created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS club_crm_stages (
+    id CHAR(32) PRIMARY KEY,
+    name VARCHAR(120) NOT NULL UNIQUE,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS club_crm_statuses (
+    id CHAR(32) PRIMARY KEY,
+    name VARCHAR(120) NOT NULL UNIQUE,
+    created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS club_crm_leads (
+    id CHAR(32) PRIMARY KEY,
+    name VARCHAR(140) NOT NULL,
+    email VARCHAR(190) NOT NULL UNIQUE,
+    phone VARCHAR(40) NOT NULL DEFAULT '',
+    address VARCHAR(300) NOT NULL DEFAULT '',
+    language VARCHAR(20) NOT NULL DEFAULT 'english',
+    comments VARCHAR(1000) NOT NULL DEFAULT '',
+    category_id CHAR(32) NOT NULL,
+    stage_id CHAR(32) NOT NULL,
+    status_id CHAR(32) NOT NULL,
+    archived INT NOT NULL DEFAULT 0,
+    created_by CHAR(32) NOT NULL,
+    updated_by CHAR(32) NOT NULL,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (category_id) REFERENCES club_crm_categories(id),
+    FOREIGN KEY (stage_id) REFERENCES club_crm_stages(id),
+    FOREIGN KEY (status_id) REFERENCES club_crm_statuses(id),
+    FOREIGN KEY (created_by) REFERENCES club_users(id),
+    FOREIGN KEY (updated_by) REFERENCES club_users(id)
+);
+CREATE TABLE IF NOT EXISTS club_crm_history (
+    id CHAR(32) PRIMARY KEY,
+    lead_id CHAR(32) NOT NULL,
+    revision INT NOT NULL,
+    old_stage VARCHAR(120) NOT NULL DEFAULT '',
+    new_stage VARCHAR(120) NOT NULL DEFAULT '',
+    old_status VARCHAR(120) NOT NULL DEFAULT '',
+    new_status VARCHAR(120) NOT NULL DEFAULT '',
+    note VARCHAR(1000) NOT NULL DEFAULT '',
+    actor_id CHAR(32) NOT NULL,
+    created_at BIGINT NOT NULL,
+    FOREIGN KEY (lead_id) REFERENCES club_crm_leads(id) ON DELETE CASCADE,
+    FOREIGN KEY (actor_id) REFERENCES club_users(id),
+    UNIQUE (lead_id, revision)
+);
 CREATE TABLE IF NOT EXISTS club_tokens (
     digest CHAR(64) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,
