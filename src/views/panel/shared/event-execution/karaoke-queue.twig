@@ -43,7 +43,7 @@
                   <button class="ee-btn" form="song-control-{{ item.id }}" name="stage_command" value="finish">Mark played</button>
                 {% else %}
                   <button class="ee-btn" form="song-control-{{ item.id }}" name="stage_command" value="save">Save link</button>
-                  <button class="ee-btn" form="song-control-{{ item.id }}" name="stage_command" value="play" {{ stage.playback == 'PLAYING' ? 'disabled' : '' }}>Play</button>
+                  <button class="ee-btn" type="button" id="song-preview-{{ item.id }}" form="song-control-{{ item.id }}" data-karaoke-preview>Preview</button>
                   <button class="ee-btn ee-danger" form="song-control-{{ item.id }}" name="stage_command" value="remove">Remove</button>
                 {% endif %}
               </div>

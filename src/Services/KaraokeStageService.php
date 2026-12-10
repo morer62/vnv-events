@@ -7,6 +7,8 @@ use RuntimeException;
 
 final class KaraokeStageService
 {
+    private const MAX_START_SECONDS = 86399;
+
     private Connection $db;
 
     public function __construct()
@@ -37,7 +39,7 @@ final class KaraokeStageService
     public function getForDisplay(string $token): ?object
     {
         if (!preg_match('/^[a-f0-9]{48}$/D', $token)) return null;
-        $this->db->query("SELECT k.*, r.song_title, s.access_code AS guest_event_code
+        $this->db->query("SELECT k.*, r.song_title, r.youtube_url AS active_youtube_url, s.access_code AS guest_event_code
             FROM event_execution_karaoke_stage k
             JOIN event_execution_spaces s ON s.id=k.id_space AND s.status='ACTIVE'
             JOIN orders o ON o.id=s.id_order AND COALESCE(o.is_archived,0)=0
@@ -87,7 +89,7 @@ final class KaraokeStageService
         $this->db->execute();
     }
 
-    public function control(int $spaceId, int $requestId, string $action, string $link): void
+    public function control(int $spaceId, int $requestId, string $action, string $link, mixed $startAt = null): void
     {
         $this->ensure($spaceId);
         $this->db->beginTransaction();
@@ -118,10 +120,19 @@ final class KaraokeStageService
                 if ($isCurrent || ($playing && $action === 'play')) throw new RuntimeException('Stop the current song before playing another video or editing its link.');
                 $video = self::videoId($link);
                 if (!$video && (trim($link) !== '' || $action === 'play')) throw new RuntimeException('Enter a YouTube video link.');
+                $startSeconds = self::videoStartSeconds($link);
+                if ($action === 'play' && $startAt !== null) {
+                    $startSeconds = filter_var($startAt, FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 0, 'max_range' => self::MAX_START_SECONDS],
+                    ]);
+                    if ($startSeconds === false) throw new RuntimeException('Choose a valid start time.');
+                }
+                $url = $video ? 'https://www.youtube.com/watch?v='.$video : null;
+                if ($url && $startSeconds > 0) $url .= '&t='.$startSeconds.'s';
                 $this->db->query('UPDATE event_execution_music_requests SET youtube_url=:url WHERE id=:id AND id_space=:space');
                 $this->db->bind(':id', $requestId);
                 $this->db->bind(':space', $spaceId);
-                $this->db->bind(':url', $video ? 'https://www.youtube.com/watch?v='.$video : null);
+                $this->db->bind(':url', $url);
                 $this->db->execute();
                 if ($action === 'play') {
                     $this->setRequestStatus($spaceId, $requestId, 'SINGING');
@@ -212,5 +223,20 @@ final class KaraokeStageService
             }
         }
         return is_string($id) && preg_match('/^[A-Za-z0-9_-]{11}$/D',$id) ? $id : null;
+    }
+
+    public static function videoStartSeconds(string $link): int
+    {
+        parse_str((string)parse_url(trim($link), PHP_URL_QUERY), $query);
+        $time = $query['start'] ?? $query['t'] ?? '';
+        if (!is_string($time)) return 0;
+        if (preg_match('/^\d{1,5}s?$/D', $time)) {
+            $seconds = (int)$time;
+        } elseif (preg_match('/^(?:(\d{1,2})h)?(?:(\d{1,4})m)?(?:(\d{1,5})s)?$/D', $time, $parts)) {
+            $seconds = (int)($parts[1] ?? 0) * 3600 + (int)($parts[2] ?? 0) * 60 + (int)($parts[3] ?? 0);
+        } else {
+            return 0;
+        }
+        return $seconds <= self::MAX_START_SECONDS ? $seconds : 0;
     }
 }

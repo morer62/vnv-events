@@ -33,10 +33,13 @@ $router->get(function () use ($stage, $screenUrl, $token, $qrLink) {
     $format = $_GET['format'] ?? '';
     if ($format === 'state') {
         header('Content-Type: application/json; charset=utf-8');
+        $activeUrl = (string)$stage->active_youtube_url;
         echo json_encode([
             'revision'=>(int)$stage->revision,
             'playback'=>$stage->playback,
             'videoId'=>$stage->video_id,
+            'startSeconds'=>$stage->video_id && KaraokeStageService::videoId($activeUrl) === $stage->video_id
+                ? KaraokeStageService::videoStartSeconds($activeUrl) : 0,
             'playerError'=>$stage->player_error === null ? null : (int)$stage->player_error,
             'song'=>$stage->song_title,
             'message'=>$stage->announcement,

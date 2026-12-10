@@ -25,3 +25,24 @@
 
 <p id="karaoke-live-feedback" role="status" aria-live="polite" hidden></p>
 {% include 'panel/shared/event-execution/karaoke-queue.twig' %}
+
+<dialog id="karaoke-preview" class="ee-card ee-karaoke-preview" aria-labelledby="karaoke-preview-title">
+  <div class="ee-actions ee-stage-heading">
+    <h2 id="karaoke-preview-title">Video preview</h2>
+    <button class="ee-btn" type="button" data-close-preview>Close</button>
+  </div>
+  <p id="karaoke-preview-song" class="ee-muted"></p>
+  <label for="karaoke-preview-url">YouTube video link</label>
+  <input id="karaoke-preview-url" type="url" placeholder="https://www.youtube.com/watch?v=..." autofocus>
+  <button class="ee-btn" type="button" id="karaoke-preview-test">Test video</button>
+  <p id="karaoke-preview-status" class="mt-2" role="status"></p>
+  <div id="karaoke-preview-player" hidden></div>
+  <p class="mt-3">Skip the intro in the preview, then choose where the display should start.</p>
+  <p>Start on display at <output id="karaoke-preview-start">0:00</output></p>
+  <div class="ee-actions">
+    <button class="ee-btn" type="button" id="karaoke-preview-mark" disabled>Set start here</button>
+    <button class="ee-btn" type="button" id="karaoke-preview-reset" disabled>Reset to 0:00</button>
+    <button class="ee-btn" type="button" id="karaoke-preview-play" disabled>Play on display</button>
+  </div>
+  <p id="karaoke-preview-display-status" class="ee-muted mt-2 mb-0" role="status"></p>
+</dialog>

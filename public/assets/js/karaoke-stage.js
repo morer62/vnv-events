@@ -142,7 +142,7 @@
         song.textContent = state.song || '';
         notice.textContent = '';
         showPlayer(true);
-        player.loadVideoById({videoId:track.videoId,startSeconds:0});
+        player.loadVideoById({videoId:track.videoId,startSeconds:state.startSeconds ?? 0});
     }
 
     enable.addEventListener('click',() => {

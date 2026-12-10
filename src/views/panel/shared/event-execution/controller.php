@@ -44,6 +44,21 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
     $karaokeControl = $administrator && $module === 'karaoke';
     $format = $_GET['format'] ?? '';
 
+    if ($format === 'karaoke-preview') {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!$space || !$karaokeControl) {
+            http_response_code(404);
+            return json_encode(['message'=>'Karaoke control is unavailable.']);
+        }
+        $link = $_GET['youtube_url'] ?? '';
+        $video = is_string($link) ? KaraokeStageService::videoId($link) : null;
+        if (!$video) {
+            http_response_code(422);
+            return json_encode(['message'=>'Enter a YouTube video link.']);
+        }
+        return json_encode(['videoId'=>$video, 'startSeconds'=>KaraokeStageService::videoStartSeconds($link)]);
+    }
+
     if ($format === 'state') {
         header('Content-Type: application/json; charset=utf-8');
         if (!$space) http_response_code(404);
@@ -172,7 +187,9 @@ $router->post(function () use ($service, $resolveSpace, $user, $orderId, $base, 
                     $spaceId
                 )
             ),
-            'karaoke_control' => (new KaraokeStageService())->control($spaceId,$requestId,(string)($_POST['stage_command']??''),(string)($_POST['youtube_url']??'')),
+            'karaoke_control' => (new KaraokeStageService())->control(
+                $spaceId, $requestId, (string)($_POST['stage_command']??''), (string)($_POST['youtube_url']??''), $_POST['start_seconds']??null
+            ),
             'add_photo' => $service->addPhoto($spaceId,$user,$_FILES['photo']??[],(string)($_POST['caption']??'')),
             'delete_photo' => $service->deletePhoto($spaceId,$photoId,$user,$clientOwner),
             'delete_all_photos' => $service->deleteAllPhotos($spaceId,$user,$clientOwner),

@@ -10,7 +10,7 @@
 .ee-qr{width:min(260px,100%);background:#fff;border-radius:18px;padding:12px}.ee-thread{margin-top:10px;padding:10px;border-left:3px solid #45e3cf;background:#fff}.ee-tip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ee-team-card{border:1px solid #dce8e7;border-radius:16px;padding:16px}.ee-payment-note{padding:10px;border-radius:12px;background:#fff5cc;color:#5d4a00;font-weight:700}
 </style>
 <style>
-.ee-stage-heading{align-items:center;justify-content:space-between;margin-bottom:12px}.ee-stage-heading h1{margin:0}
+.ee-stage-heading{align-items:center;justify-content:space-between;margin-bottom:12px}.ee-stage-heading h1,.ee-stage-heading h2{margin:0}
 .ee-queue-table{width:100%;min-width:760px;border-collapse:collapse}.ee-queue-table th,.ee-queue-table td{padding:12px;text-align:left;border-bottom:1px solid #dfe7e7}.ee-queue-table th{font-weight:650}
 .ee-table-wrap{overflow:auto}.ee-queue-table .is-now-playing{background:#e8faf4}.ee-queue-table .ee-actions{margin:0;flex-wrap:nowrap}
 .ee-portal .ee-btn:disabled{opacity:.45;cursor:not-allowed}.ee-sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
@@ -28,6 +28,13 @@
 @media(max-width:860px){.ee-module-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.ee-module-menu{gap:8px}.ee-portal .ee-module{min-height:110px;padding:12px}.ee-module strong{font-size:1.08rem}}
 </style>
+{% if stage %}<style>
+.ee-karaoke-preview{box-sizing:border-box;color:#182c2b;width:min(620px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.ee-karaoke-preview input{box-sizing:border-box}
+.ee-karaoke-preview::backdrop{background:#071614bc}
+#karaoke-preview-player iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;border:0;border-radius:10px}
+#karaoke-preview-start{font-weight:800;font-variant-numeric:tabular-nums}
+</style>{% endif %}
 {% if not space %}
   <section class="ee-hero"><h1>Event Guest Portal</h1><p>Enter the private event code.</p><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="join"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5,6}" minlength="5" maxlength="6" required style="padding:12px;border-radius:10px;border:0"><button class="ee-btn">Enter event</button></form></section>
 {% else %}
@@ -204,8 +211,49 @@ document.addEventListener('DOMContentLoaded', () => {
     nextFocus?.focus({preventScroll:true});
     if (selection && nextFocus && !nextFocus.readOnly) nextFocus.setSelectionRange(...selection);
     if (window.scrollY !== scrollY || window.scrollX !== scrollX) window.scrollTo(scrollX,scrollY);
+    syncPreview();
     return true;
   }
+
+  async function submitKaraoke(form, button, overrides = {}) {
+    if (busy) throw new Error('The karaoke queue is updating. Try again.');
+    busy = true;
+    const generation = ++queueGeneration;
+    const data = new FormData(form);
+    if (button?.name) data.append(button.name,button.value);
+    for (const [name,value] of Object.entries(overrides)) data.set(name,value);
+    if (button) button.disabled = true;
+    feedback.hidden = true;
+    try {
+      const response = await fetch(window.location.href,{
+        method:'POST',body:data,credentials:'same-origin',cache:'no-store',
+        headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'The karaoke change could not be saved.');
+      await replaceQueue(generation,form).catch(() => {
+        version = null;
+        feedback.textContent = 'Change saved. Reconnecting to the karaoke queue.';
+        feedback.className = 'alert alert-warning';
+        feedback.hidden = false;
+      });
+    } catch (error) {
+      throw new Error(error instanceof SyntaxError ? 'Refresh the event page and try again.' : error.message);
+    } finally {
+      if (button?.isConnected) button.disabled = false;
+      busy = false;
+    }
+  }
+  let syncPreview = () => {};
+  {% if stage %}
+  import('{{ asset_for('assets/js/karaoke-preview.js') }}?v=1').then(({initKaraokePreview}) => {
+    syncPreview = initKaraokePreview(portal, (form, fields) => submitKaraoke(form, null, fields));
+  }).catch(() => {
+    feedback.textContent = 'The video preview could not load. Refresh this page to try again.';
+    feedback.className = 'alert alert-warning';
+    feedback.hidden = false;
+  });
+  {% endif %}
 
   portal.addEventListener('submit',async event => {
     if (event.defaultPrevented) return;
@@ -216,28 +264,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     event.preventDefault();
     if (busy) return;
-    busy = true;
-    const generation = ++queueGeneration;
-    const button = event.submitter;
-    const data = new FormData(form);
-    if (button?.name) data.append(button.name,button.value);
-    if (button) button.disabled = true;
-    feedback.hidden = true;
     try {
-      const response = await fetch(window.location.href,{
-        method:'POST',body:data,credentials:'same-origin',cache:'no-store',
-        headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}
-      });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || 'The karaoke change could not be saved.');
-      await replaceQueue(generation,form);
+      await submitKaraoke(form,event.submitter);
     } catch (error) {
-      feedback.textContent = error instanceof SyntaxError ? 'Refresh the event page and try again.' : error.message;
+      feedback.textContent = error.message;
       feedback.className = 'alert alert-danger';
       feedback.hidden = false;
-    } finally {
-      if (button?.isConnected) button.disabled = false;
-      busy = false;
     }
   });
   if (apply) apply.addEventListener('click', () => window.location.reload());
