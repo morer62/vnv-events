@@ -1,13 +1,14 @@
-{% extends guestView|default(false) ? 'templates/base.twig' : 'templates/base.admin.twig' %}
+{% extends guestView|default(false) ? 'public/app/join-event/layout.twig' : 'templates/base.admin.twig' %}
 {% block body %}
+{% if not guestView and space and not activeModule %}<link rel="stylesheet" href="{{ asset_for('assets/css/event-guest.css') }}?v=1">{% endif %}
 <main class="container py-4 ee-portal{{ guestView ? ' ee-guest-portal' : '' }}" style="max-width:1200px">
-{% if message %}<div class="alert alert-{{ message.type == 'error' ? 'danger' : message.type }}" role="alert"><strong>{{ message.title }}</strong> {{ message.message }}</div>{% endif %}
+{% if message %}<div class="{{ guestView ? 'event-guest__alert' : 'alert alert-' ~ (message.type == 'error' ? 'danger' : message.type) }}" role="{{ message.type == 'error' ? 'alert' : 'status' }}"><strong>{{ message.title }}</strong> {{ message.message }}</div>{% endif %}
 <style>
 .ee-hero{background:linear-gradient(135deg,#091315,#13282a);color:#fff;border-radius:24px;padding:28px}.ee-hero h1,.ee-hero p,.ee-hero small{color:#fff}.ee-code{font-size:2rem;font-weight:900;letter-spacing:.18em;color:#45e3cf}.ee-card{background:#fff;border:1px solid #dfe7e7;border-radius:20px;padding:20px;box-shadow:0 14px 40px #10202012}.ee-list{display:grid;gap:10px}.ee-row{padding:12px;border-radius:14px;background:#f5f8f8}.ee-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.ee-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ee-photo img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px}.ee-card input,.ee-card select,.ee-card textarea{width:100%;margin:5px 0 10px;padding:10px;border:1px solid #ccd7d7;border-radius:10px}.ee-btn{border:0;border-radius:999px;background:#087267;color:#fff;padding:10px 16px;font-weight:800}.ee-danger{background:#9b2929;font-size:12px;padding:7px 10px}.ee-muted{color:#607174;font-size:.88rem}.ee-manager{margin-top:10px;padding-top:10px;border-top:1px dashed #ccd7d7}.ee-manager summary{cursor:pointer;font-weight:800}.ee-live{position:sticky;top:10px;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px;padding:12px 16px;border-radius:14px;background:#fff5cc;border:1px solid #e6c95f;box-shadow:0 8px 24px #0002}.ee-live[hidden]{display:none}@media(max-width:760px){.ee-grid,.ee-gallery{grid-template-columns:1fr}}
 </style>
 <style>
 .ee-photo{padding:10px;border:1px solid #e0e8e8;border-radius:16px;background:#fff}.ee-photo img{border-radius:12px}.ee-photo-meta{margin:9px 0 4px;color:#087267;font-size:.82rem;font-weight:800}.ee-photo-comment{margin:4px 0 8px;color:#344548;line-height:1.45}.ee-status{display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;font-weight:800;background:#c9faef;color:#07584f}.ee-status.is-readonly{background:#eef1f1;color:#4e5a5c}
-.ee-qr{width:min(260px,100%);background:#fff;border-radius:18px;padding:12px}.ee-thread{margin-top:10px;padding:10px;border-left:3px solid #45e3cf;background:#fff}.ee-tip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ee-team-card{border:1px solid #dce8e7;border-radius:16px;padding:16px}.ee-payment-note{padding:10px;border-radius:12px;background:#fff5cc;color:#5d4a00;font-weight:700}
+.ee-thread{margin-top:10px;padding:10px;border-left:3px solid #45e3cf;background:#fff}.ee-tip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ee-team-card{border:1px solid #dce8e7;border-radius:16px;padding:16px}.ee-payment-note{padding:10px;border-radius:12px;background:#fff5cc;color:#5d4a00;font-weight:700}
 </style>
 <style>
 .ee-stage-heading{align-items:center;justify-content:space-between;margin-bottom:12px}.ee-stage-heading h1,.ee-stage-heading h2{margin:0}
@@ -15,11 +16,12 @@
 .ee-table-wrap{overflow:auto}.ee-queue-table .is-now-playing{background:#e8faf4}.ee-queue-table .ee-actions{margin:0;flex-wrap:nowrap}
 .ee-portal .ee-btn:disabled{opacity:.45;cursor:not-allowed}.ee-sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
 .ee-karaoke-queue{margin-top:16px}.ee-dj-notice{display:flex;align-items:center;flex-wrap:wrap;gap:12px;background:#eee7ff;color:#28204e;padding:12px 16px;border-radius:10px;margin-bottom:14px}.ee-dj-notice[hidden]{display:none}
-.ee-portal .ee-btn, .ee-portal a.ee-btn:visited, .ee-portal a.ee-btn:hover, .ee-portal a.ee-btn:focus-visible{color:#fff!important;background:#075a51;text-decoration:none}
-.ee-portal button.ee-danger{background:#932419}
+.ee-portal:not(.ee-guest-portal) .ee-btn, .ee-portal:not(.ee-guest-portal) a.ee-btn:visited, .ee-portal:not(.ee-guest-portal) a.ee-btn:hover, .ee-portal:not(.ee-guest-portal) a.ee-btn:focus-visible{color:#fff!important;background:#075a51;text-decoration:none}
+.ee-portal:not(.ee-guest-portal) button.ee-danger{background:#932419}
 .ee-portal .ee-btn:focus-visible,.ee-module:focus-visible{outline:3px solid #41928a;outline-offset:3px}
 .ee-module-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
-.ee-portal .ee-module,.ee-portal .ee-module:visited{display:grid;gap:6px;min-height:130px;padding:20px;border:1px solid #b6d0ce;border-radius:18px;background:#fff;color:#0d302c!important;text-decoration:none;align-content:center}
+.ee-portal .ee-module{display:grid;gap:6px;min-height:130px;padding:20px;border:1px solid #b6d0ce;border-radius:18px;background:#fff;text-decoration:none;align-content:center}
+.ee-portal:not(.ee-guest-portal) .ee-module,.ee-portal:not(.ee-guest-portal) .ee-module:visited{color:#0d302c!important}
 .ee-portal .ee-module:hover,.ee-portal .ee-module:focus-visible{border-color:#117b6e;background:#ecf9f6}
 .ee-module strong{font-size:1.2rem;font-weight:800}.ee-module span{color:#365551;font-size:.95rem}
 .ee-module-back{margin:16px 0}
@@ -41,13 +43,26 @@
   {% if userLevel == 1 and activeModule != 'dj-requests' and 'REQUESTS' in modules %}<aside id="ee-dj-notice" class="ee-dj-notice" hidden aria-live="polite"><strong>New DJ song request</strong><a href="{{ eventUrl }}&amp;module=dj-requests" class="ee-btn">Open DJ Requests</a></aside>{% endif %}
   <div id="ee-live-update" class="ee-live" hidden><strong>New karaoke or song-request activity is available.</strong><button type="button" class="ee-btn" id="ee-apply-update">Show updates</button></div>
   {% if activeModule %}<div class="ee-module-back"><a class="ee-btn" href="{{ eventUrl }}">&#8592; All event tools</a></div>{% endif %}
-  {% if not activeModule %}<section class="ee-hero">
-    <small>PRIVATE EVENT AREA</small>
-    <h1>{% if guestView %}Your event{% elseif space.event_name %}Welcome to {{ space.event_name }}&#39;s event{% else %}Event #{{ space.id_order }}{% endif %}</h1>
+  {% if not activeModule %}<section class="{{ guestView ? 'event-guest__welcome' : 'ee-hero' }}">
+    {% if not guestView %}<small>PRIVATE EVENT AREA</small>{% endif %}
+    <h1{% if guestView %} class="event-guest__headline"{% endif %}>{% if guestView %}Your event{% elseif space.event_name %}Welcome to {{ space.event_name }}&#39;s event{% else %}Event #{{ space.id_order }}{% endif %}</h1>
     {% if not guestView %}
       <p>Your private event code</p><div class="ee-code user-select-all" id="ee-access-code">{{ space.access_code }}</div>
-      <div class="ee-actions"><button class="ee-btn" type="button" id="ee-copy-code">Copy Code</button><button class="ee-btn" type="button" id="ee-share-event">Share</button><button class="ee-btn" type="button" id="ee-toggle-qr">Show QR</button></div>
-      <div id="ee-qr-panel" hidden class="mt-3"><img class="ee-qr" src="{{ joinQr }}" alt="QR code to join this event"><p><a href="{{ joinUrl }}" style="color:#9ef6e9">Open guest link</a></p></div>
+      <div class="ee-actions"><button class="ee-btn" type="button" id="ee-copy-code">Copy Code</button><button class="ee-btn" type="button" id="ee-share-event">Share</button><button class="ee-btn" type="button" id="ee-toggle-qr" aria-haspopup="dialog" aria-controls="ee-qr-panel">Show QR</button></div>
+      <dialog id="ee-qr-panel" class="event-qr-display event-invitation" aria-labelledby="ee-qr-title">
+        <div class="event-qr-display__header">
+          <img src="{{ asset_for('assets/images/planner-hub-logo-positive.png') }}" alt="VNV Events" width="800" height="512">
+          <button class="event-guest__action event-guest__action--quiet" id="ee-close-qr" type="button" autofocus>Close</button>
+        </div>
+        <div class="event-qr-display__content">
+          <div>
+            <h2 id="ee-qr-title" class="event-guest__headline">Join your event</h2>
+            <p>Your private event code <strong class="event-qr-display__code">{{ space.access_code }}</strong></p>
+            <a class="event-guest__action event-guest__action--quiet" href="{{ joinUrl }}">Open guest link</a>
+          </div>
+          <div class="event-qr-display__frame"><img class="ee-qr" src="{{ joinQr }}" alt="QR code to join this event" width="480" height="480"></div>
+        </div>
+      </dialog>
       <p>{{ space.event_date|date('M j, Y') }}{% if space.start_time %} &middot; {{ space.start_time|date('g:i A') }}{% endif %}{% if space.address %} &middot; {{ space.address }}{% endif %}</p>
       <span class="ee-status{{ guestAccessOpen ? '' : ' is-readonly' }}">{{ guestAccessOpen ? 'Guest access is open' : 'Guest access is closed' }}</span>
     {% endif %}
@@ -60,7 +75,7 @@
       ['PHOTOS', 'photos', 'Photos', 'Take a photo or add one from your phone.']
     ] %}
     {% for card in cards %}{% if card[0] in modules %}
-      <a class="ee-module" href="{{ eventUrl }}&amp;module={{ card[1] }}"><strong>{{ card[2] }}</strong><span>{{ card[3] }}</span></a>
+      <a class="ee-module"{% if guestView %} data-module="{{ card[1] }}"{% endif %} href="{{ eventUrl }}&amp;module={{ card[1] }}"><strong>{{ card[2] }}</strong><span>{{ card[3] }}</span></a>
     {% endif %}{% endfor %}
   </nav>{% endif %}
   {% if not guestView and not activeModule %}<p><a class="ee-btn" href="eplannerhub://join-event/{{ space.access_code }}">Open this event in the VNV app</a></p>{% endif %}
@@ -112,11 +127,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   const joinUrl = {{ joinUrl|default(null)|json_encode|raw }};
-  document.getElementById('ee-toggle-qr')?.addEventListener('click', (event) => {
-    const panel = document.getElementById('ee-qr-panel');
-    panel.hidden = !panel.hidden;
-    event.currentTarget.textContent = panel.hidden ? 'Show QR' : 'Hide QR';
-  });
+  const qrPanel = document.getElementById('ee-qr-panel');
+  document.getElementById('ee-toggle-qr')?.addEventListener('click', () => qrPanel.showModal());
+  document.getElementById('ee-close-qr')?.addEventListener('click', () => qrPanel.close());
   document.getElementById('ee-share-event')?.addEventListener('click', async () => {
     const payload = {title:'VNV Private Event',text:`Join our private event with code ${document.getElementById('ee-access-code')?.textContent?.trim() || ''}`,url:joinUrl};
     if (navigator.share) { try { await navigator.share(payload); return; } catch (error) { if (error.name === 'AbortError') return; } }

@@ -60,7 +60,7 @@ $router->get(function () use ($join, $resolve, $service, $eventId, $csrf) {
     $modules = $service->modules($space);
     $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $modules);
     $data = $module ? $service->guestDashboard($space, $key) : [];
-    return TemplateResponse::render(dirname(__DIR__, 3).'/panel/shared/event-execution/index.twig', [
+    return TemplateResponse::render(dirname(__DIR__, 3).DIRECTORY_SEPARATOR.'panel/shared/event-execution/index.twig', [
         'space'=>$space, 'guestView'=>true, 'isInteractive'=>true,
         'modules'=>$modules, 'activeModule'=>$module, 'eventCsrf'=>$csrf,
         'eventUrl'=>LocationUtils::pathFor('join-event?event='.$eventId),
