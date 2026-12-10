@@ -60,8 +60,8 @@
     {% if activeModule == 'karaoke' and stage %}
       {% include 'panel/shared/event-execution/karaoke-control.twig' %}
     {% elseif activeModule == 'karaoke' %}<section class="ee-card" id="karaoke"><h1>Karaoke queue</h1>
-      {% if isInteractive %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_music"><input type="hidden" name="request_type" value="KARAOKE"><label for="karaoke-name">Your name</label><input id="karaoke-name" name="participant_name" maxlength="120" autocomplete="name" {{ guestView ? 'required' : '' }}><label for="karaoke-song">Song</label><input id="karaoke-song" name="song_title" required maxlength="180"><label>Artist (optional)</label><input name="artist_name" maxlength="180"><label>YouTube link (optional)</label><input name="youtube_url" type="url"><button class="ee-btn">Join karaoke</button></form><hr>{% endif %}
-      <div class="ee-list">{% for item in karaoke %}<article class="ee-row"><strong>#{{ loop.index }} · {{ item.participant_name }}</strong><br>{{ item.song_title }}{% if item.artist_name %} · {{ item.artist_name }}{% endif %}{% if item.youtube_url %}<br><a href="{{ item.youtube_url }}" target="_blank" rel="noopener">Open YouTube</a>{% endif %}<div class="ee-muted">{{ item.status|replace({'_':' '})|title }}</div>{% if item.staff_reply %}<div class="ee-thread"><strong>Team:</strong> {{ item.staff_reply }}</div>{% endif %}{% for comment in commentsByRequest[item.id]|default([]) %}<div class="ee-thread"><strong>{{ comment.author_name|trim|default('Participant') }}:</strong> {{ comment.message }}{% if comment.youtube_url %} <a href="{{ comment.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}</div>{% endfor %}{% if isInteractive and not guestView and (item.id_user == currentUserId or isMusicManager) %}<form method="post" class="ee-thread"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_request_comment"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="message" maxlength="700" placeholder="Reply"><input name="youtube_url" type="url" placeholder="YouTube URL (optional)"><button class="ee-btn">Reply</button></form>{% endif %}
+      {% if isInteractive %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_music"><input type="hidden" name="request_type" value="KARAOKE"><label for="karaoke-name">Your name</label><input id="karaoke-name" name="participant_name" maxlength="120" autocomplete="name" {{ guestView ? 'required' : '' }}><label for="karaoke-song">Song</label><input id="karaoke-song" name="song_title" required maxlength="180"><label>Artist (optional)</label><input name="artist_name" maxlength="180">{% if not guestView %}<label>YouTube link (optional)</label><input name="youtube_url" type="url">{% endif %}<button class="ee-btn">Join karaoke</button></form><hr>{% endif %}
+      <div class="ee-list">{% for item in karaoke %}<article class="ee-row"><strong>#{{ loop.index }} · {{ item.participant_name }}</strong><br>{{ item.song_title }}{% if item.artist_name %} · {{ item.artist_name }}{% endif %}{% if not guestView and item.youtube_url %}<br><a href="{{ item.youtube_url }}" target="_blank" rel="noopener">Open YouTube</a>{% endif %}<div class="ee-muted">{{ item.status|replace({'_':' '})|title }}</div>{% if item.staff_reply %}<div class="ee-thread"><strong>Team:</strong> {{ item.staff_reply }}</div>{% endif %}{% for comment in commentsByRequest[item.id]|default([]) %}<div class="ee-thread"><strong>{{ comment.author_name|trim|default('Participant') }}:</strong> {{ comment.message }}{% if not guestView and comment.youtube_url %} <a href="{{ comment.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}</div>{% endfor %}{% if isInteractive and not guestView and (item.id_user == currentUserId or isMusicManager) %}<form method="post" class="ee-thread"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_request_comment"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="message" maxlength="700" placeholder="Reply"><input name="youtube_url" type="url" placeholder="YouTube URL (optional)"><button class="ee-btn">Reply</button></form>{% endif %}
         {% if isInteractive and (guestView ? item.is_mine : item.id_user == currentUserId) and item.status not in ['SINGING','PLAYING'] %}
           <details class="ee-manager"><summary>Edit request</summary><form method="post">
             <input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="edit_own_karaoke"><input type="hidden" name="request_id" value="{{ item.id }}">
@@ -76,8 +76,8 @@
       </article>{% else %}<p>No singers yet.</p>{% endfor %}</div>
     </section>{% endif %}
     {% if activeModule == 'dj-requests' %}<section class="ee-card" id="dj-requests"><h1>DJ Requests</h1>
-      {% if isInteractive %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_music"><input type="hidden" name="request_type" value="SONG_REQUEST"><label>Song</label><input name="song_title" required maxlength="180"><label>Artist</label><input name="artist_name" maxlength="180"><label>YouTube link (optional)</label><input name="youtube_url" type="url"><label>Message (optional)</label><textarea name="dedication" maxlength="300"></textarea><button class="ee-btn">Send request</button></form><hr>{% endif %}
-      <div class="ee-list">{% for item in songRequests %}<article class="ee-row"><strong>#{{ loop.index }} · {{ item.song_title }}</strong>{% if item.artist_name %}<br>{{ item.artist_name }}{% endif %}{% if item.youtube_url %}<br><a href="{{ item.youtube_url }}" target="_blank" rel="noopener">Open YouTube</a>{% endif %}{% if item.dedication %}<p>{{ item.dedication }}</p>{% endif %}<div class="ee-muted">{{ item.status|replace({'_':' '})|title }}{% if not guestView and item.tip_amount > 0 %} · Tip ${{ item.tip_amount|number_format(2) }} · {{ item.tip_status }}{% endif %}</div>{% if item.staff_reply %}<div class="ee-thread"><strong>DJ:</strong> {{ item.staff_reply }}</div>{% endif %}{% if item.decline_reason %}<div class="ee-thread"><strong>Reason:</strong> {{ item.decline_reason }}</div>{% endif %}{% for comment in commentsByRequest[item.id]|default([]) %}<div class="ee-thread"><strong>{{ comment.author_name|trim|default('Participant') }}:</strong> {{ comment.message }}{% if comment.youtube_url %} <a href="{{ comment.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}</div>{% endfor %}{% if isInteractive and not guestView and (item.id_user == currentUserId or isMusicManager) %}<form method="post" class="ee-thread"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_request_comment"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="message" maxlength="700" placeholder="Reply"><input name="youtube_url" type="url" placeholder="YouTube URL (optional)"><button class="ee-btn">Reply</button></form>{% endif %}
+      {% if isInteractive %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_music"><input type="hidden" name="request_type" value="SONG_REQUEST"><label>Song</label><input name="song_title" required maxlength="180"><label>Artist</label><input name="artist_name" maxlength="180">{% if not guestView %}<label>YouTube link (optional)</label><input name="youtube_url" type="url">{% endif %}<label>Message (optional)</label><textarea name="dedication" maxlength="300"></textarea><button class="ee-btn">Send request</button></form><hr>{% endif %}
+      <div class="ee-list">{% for item in songRequests %}<article class="ee-row"><strong>#{{ loop.index }} · {{ item.song_title }}</strong>{% if item.artist_name %}<br>{{ item.artist_name }}{% endif %}{% if not guestView and item.youtube_url %}<br><a href="{{ item.youtube_url }}" target="_blank" rel="noopener">Open YouTube</a>{% endif %}{% if item.dedication %}<p>{{ item.dedication }}</p>{% endif %}<div class="ee-muted">{{ item.status|replace({'_':' '})|title }}{% if not guestView and item.tip_amount > 0 %} · Tip ${{ item.tip_amount|number_format(2) }} · {{ item.tip_status }}{% endif %}</div>{% if item.staff_reply %}<div class="ee-thread"><strong>DJ:</strong> {{ item.staff_reply }}</div>{% endif %}{% if item.decline_reason %}<div class="ee-thread"><strong>Reason:</strong> {{ item.decline_reason }}</div>{% endif %}{% for comment in commentsByRequest[item.id]|default([]) %}<div class="ee-thread"><strong>{{ comment.author_name|trim|default('Participant') }}:</strong> {{ comment.message }}{% if not guestView and comment.youtube_url %} <a href="{{ comment.youtube_url }}" target="_blank" rel="noopener">YouTube</a>{% endif %}</div>{% endfor %}{% if isInteractive and not guestView and (item.id_user == currentUserId or isMusicManager) %}<form method="post" class="ee-thread"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="add_request_comment"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="message" maxlength="700" placeholder="Reply"><input name="youtube_url" type="url" placeholder="YouTube URL (optional)"><button class="ee-btn">Reply</button></form>{% endif %}
 
         <div class="ee-actions">{% if isInteractive and (guestView ? item.is_mine : (item.id_user == currentUserId or isMusicManager)) %}<form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="delete_music"><input type="hidden" name="request_id" value="{{ item.id }}"><button class="ee-btn ee-danger">Remove</button></form>{% endif %}</div>
         {% if isMusicManager %}<details class="ee-manager"><summary>DJ controls</summary><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="update_music"><input type="hidden" name="request_id" value="{{ item.id }}"><input name="participant_name" value="{{ item.participant_name }}" required><input name="song_title" value="{{ item.song_title }}" required><input name="artist_name" value="{{ item.artist_name }}"><input name="youtube_url" type="url" value="{{ item.youtube_url }}"><textarea name="dedication">{{ item.dedication }}</textarea><label>DJ reply</label><textarea name="staff_reply">{{ item.staff_reply }}</textarea><label>Decline reason</label><input name="decline_reason" value="{{ item.decline_reason }}"><select name="status">{% for status in ['PENDING','ACCEPTED','PLAYING_SOON','PLAYED','DECLINED','NEED_MORE_INFO','CANCELLED'] %}<option value="{{ status }}"{{ item.status==status?' selected':'' }}>{{ status|replace({'_':' '})|title }}</option>{% endfor %}</select><input type="number" name="sort_order" value="{{ item.sort_order }}"><button class="ee-btn">Save</button></form></details>{% endif %}
@@ -137,6 +137,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let version = {{ stateVersion|json_encode|raw }};
   let dirty = false;
   let busy = false;
+  let queueGeneration = 0;
+  const portal = document.querySelector('main.ee-portal');
+  const karaokeControl = document.getElementById('karaoke-stage-control');
+  const feedback = document.getElementById('karaoke-live-feedback');
   const banner = document.getElementById('ee-live-update');
   const apply = document.getElementById('ee-apply-update');
   const djNotice = document.getElementById('ee-dj-notice');
@@ -154,14 +158,92 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
   updateDjNotice({{ latestDjRequest|default(0)|json_encode|raw }});
-  document.querySelectorAll('main form input:not([type="hidden"]), main form textarea, main form select').forEach((field) => {
-    field.addEventListener('input', () => { dirty = true; });
-    field.addEventListener('change', () => { dirty = true; });
+  const formFields = 'input:not([type="hidden"]),textarea,select';
+  for (const eventName of ['input','change']) {
+    portal.addEventListener(eventName, event => {
+      if (event.target.matches(formFields) && event.target.form) dirty = true;
+    });
+  }
+
+  async function replaceQueue(generation, savedForm = null) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('format','queue');
+    const response = await fetch(url,{credentials:'same-origin',cache:'no-store'});
+    if (!response.ok) throw new Error('Could not refresh the karaoke queue.');
+    const html = await response.text();
+    if (queueGeneration !== generation) return false;
+    const incoming = new DOMParser().parseFromString(html,'text/html').getElementById('karaoke');
+    const current = document.getElementById('karaoke');
+    if (!incoming || !current) throw new Error('Could not refresh the karaoke queue.');
+
+    const active = document.activeElement;
+    const focusedId = current.contains(active) ? active.id : '';
+    const selection = focusedId && typeof active.selectionStart === 'number'
+      ? [active.selectionStart,active.selectionEnd] : null;
+    const focusedButton = current.contains(active) && active.matches('button[name="stage_command"]')
+      ? {formId:active.form?.id, command:active.value} : null;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    const tableOffset = current.querySelector('.ee-table-wrap')?.scrollLeft ?? 0;
+    const addWasOpen = current.querySelector('#karaoke-add-request').open;
+    const draft = new Map();
+    current.querySelectorAll('input[id]').forEach(field => {
+      if (field.form !== savedForm && field.value !== field.defaultValue) draft.set(field.id,field.value);
+    });
+    current.replaceWith(incoming);
+    incoming.querySelector('#karaoke-add-request').open = addWasOpen;
+    incoming.querySelectorAll('input[id]').forEach(field => {
+      if (draft.has(field.id) && !field.readOnly && !field.disabled) field.value = draft.get(field.id);
+    });
+    const table = incoming.querySelector('.ee-table-wrap');
+    if (table) table.scrollLeft = tableOffset;
+    const nextFocus = focusedId ? document.getElementById(focusedId) : focusedButton
+      ? [...incoming.querySelectorAll('button[name="stage_command"]')].find(button =>
+          button.form?.id === focusedButton.formId && button.value === focusedButton.command)
+      : null;
+    nextFocus?.focus({preventScroll:true});
+    if (selection && nextFocus && !nextFocus.readOnly) nextFocus.setSelectionRange(...selection);
+    if (window.scrollY !== scrollY || window.scrollX !== scrollX) window.scrollTo(scrollX,scrollY);
+    return true;
+  }
+
+  portal.addEventListener('submit',async event => {
+    if (event.defaultPrevented) return;
+    const form = event.target;
+    if (!karaokeControl || !form.matches('[data-karaoke-live]')) {
+      busy = true;
+      return;
+    }
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    const generation = ++queueGeneration;
+    const button = event.submitter;
+    const data = new FormData(form);
+    if (button?.name) data.append(button.name,button.value);
+    if (button) button.disabled = true;
+    feedback.hidden = true;
+    try {
+      const response = await fetch(window.location.href,{
+        method:'POST',body:data,credentials:'same-origin',cache:'no-store',
+        headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'The karaoke change could not be saved.');
+      await replaceQueue(generation,form);
+    } catch (error) {
+      feedback.textContent = error instanceof SyntaxError ? 'Refresh the event page and try again.' : error.message;
+      feedback.className = 'alert alert-danger';
+      feedback.hidden = false;
+    } finally {
+      if (button?.isConnected) button.disabled = false;
+      busy = false;
+    }
   });
-  document.querySelectorAll('main form').forEach((form) => form.addEventListener('submit', () => { busy = true; }));
   if (apply) apply.addEventListener('click', () => window.location.reload());
   const check = async () => {
     if (busy || document.hidden) return;
+    const generation = queueGeneration;
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('format', 'state');
@@ -169,9 +251,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch(url.toString(), {headers:{'Accept':'application/json'}, credentials:'same-origin', cache:'no-store'});
       if (!response.ok) return;
       const data = await response.json();
-      if (!data.success) return;
+      if (!data.success || generation !== queueGeneration) return;
       updateDjNotice(data.latestDjRequest);
       if (!data.version || data.version === version) return;
+      if (karaokeControl) {
+        if (await replaceQueue(generation)) version = data.version;
+        return;
+      }
       version = data.version;
       if (dirty || document.activeElement?.matches('input,textarea,select')) {
         if (banner) banner.hidden = false;

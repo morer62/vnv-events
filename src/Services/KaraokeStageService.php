@@ -137,14 +137,14 @@ final class KaraokeStageService
         }
     }
 
-    public function reportPlaybackEnd(int $spaceId, int $revision, bool $unavailable): void
+    public function reportPlaybackEnd(int $spaceId, int $revision): void
     {
         $this->db->beginTransaction();
         try {
             $stage = $this->getForSpace($spaceId, true);
             if ($stage && $stage->playback === 'PLAYING' && (int)$stage->revision === $revision) {
-                $this->setRequestStatus($spaceId, (int)$stage->active_request_id, $unavailable ? 'WAITING' : 'COMPLETED');
-                $this->writePlayback($spaceId, $unavailable ? 'UNAVAILABLE' : 'IDLE', null, null);
+                $this->setRequestStatus($spaceId, (int)$stage->active_request_id, 'COMPLETED');
+                $this->writePlayback($spaceId, 'IDLE', null, null);
             }
             $this->db->commit();
         } catch (\Throwable $error) {
@@ -153,9 +153,30 @@ final class KaraokeStageService
         }
     }
 
+    public function reportPlayerError(int $spaceId, int $revision, ?int $errorCode): void
+    {
+        $this->db->query("UPDATE event_execution_karaoke_stage SET player_error=:error
+            WHERE id_space=:space AND revision=:revision AND playback='PLAYING'");
+        $this->db->bind(':error', $errorCode);
+        $this->db->bind(':space', $spaceId);
+        $this->db->bind(':revision', $revision);
+        $this->db->execute();
+    }
+
+    public static function playerErrorMessage(int $code): string
+    {
+        return match ($code) {
+            2 => 'YouTube rejected this video link.',
+            100 => 'This YouTube video is private or unavailable.',
+            101, 150 => 'YouTube does not allow this video to play embedded. Choose another version.',
+            153 => 'YouTube could not verify the display. Reload the display or try another link.',
+            default => 'The karaoke display could not play this video. Try restarting it or choose another link.',
+        };
+    }
+
     private function writePlayback(int $spaceId, string $state, ?int $requestId, ?string $video): void
     {
-        $this->db->query('UPDATE event_execution_karaoke_stage SET playback=:state,active_request_id=:request,video_id=:video,revision=revision+1 WHERE id_space=:space');
+        $this->db->query('UPDATE event_execution_karaoke_stage SET playback=:state,active_request_id=:request,video_id=:video,player_error=NULL,revision=revision+1 WHERE id_space=:space');
         foreach (['space'=>$spaceId,'state'=>$state,'request'=>$requestId,'video'=>$video] as $param=>$value) {
             $this->db->bind(':'.$param, $value);
         }

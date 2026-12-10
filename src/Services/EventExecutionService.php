@@ -151,7 +151,7 @@ final class EventExecutionService
 
     public function guestDashboard(object $space, string $key): array
     {
-        $this->db->query("SELECT id, request_type, participant_name, song_title, artist_name, youtube_url, status,
+        $this->db->query("SELECT id, request_type, participant_name, song_title, artist_name, status,
             COALESCE(guest_key=:mine,0) is_mine, CASE WHEN guest_key=:for_reply THEN staff_reply END staff_reply
             FROM event_execution_music_requests WHERE id_space=:space AND status<>'CANCELLED'
             AND ((request_type='KARAOKE' AND status<>'COMPLETED') OR (request_type='SONG_REQUEST' AND guest_key=:for_request))
@@ -212,14 +212,19 @@ final class EventExecutionService
 
     public function karaokeVersion(int $spaceId): string
     {
-        $this->db->query("SELECT id, status, participant_name, song_title, artist_name, youtube_url, staff_reply
+        $songs = $this->activeKaraokeRequests($spaceId);
+        $this->db->query('SELECT revision, playback, player_error FROM event_execution_karaoke_stage WHERE id_space=:space');
+        $this->db->bind(':space', $spaceId);
+        return hash('sha256',json_encode([$songs,$this->db->fetchOne()]));
+    }
+
+    public function activeKaraokeRequests(int $spaceId): array
+    {
+        $this->db->query("SELECT id, status, participant_name, song_title, artist_name, youtube_url, staff_reply, created_at
             FROM event_execution_music_requests WHERE id_space=:space AND request_type='KARAOKE'
             AND status NOT IN ('CANCELLED','COMPLETED') ORDER BY created_at,id");
         $this->db->bind(':space', $spaceId);
-        $songs = $this->db->fetchAll();
-        $this->db->query('SELECT revision, playback FROM event_execution_karaoke_stage WHERE id_space=:space');
-        $this->db->bind(':space', $spaceId);
-        return hash('sha256',json_encode([$songs,$this->db->fetchOne()]));
+        return $this->db->fetchAll();
     }
 
     public function latestDjRequest(int $spaceId): int

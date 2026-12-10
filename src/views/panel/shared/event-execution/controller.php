@@ -42,8 +42,9 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
     $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $modules);
     $administrator = (int)$user->getLevel() === 1;
     $karaokeControl = $administrator && $module === 'karaoke';
+    $format = $_GET['format'] ?? '';
 
-    if (($_GET['format'] ?? '') === 'state') {
+    if ($format === 'state') {
         header('Content-Type: application/json; charset=utf-8');
         if (!$space) http_response_code(404);
         $state = ['success'=>false];
@@ -56,6 +57,21 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         }
         echo json_encode($state);
         exit;
+    }
+
+    if ($format === 'queue') {
+        if (!$space || !$karaokeControl) {
+            http_response_code(404);
+            return 'Karaoke control is unavailable.';
+        }
+        $spaceId = (int)$space->id;
+        $stage = (new KaraokeStageService())->ensure($spaceId);
+        return TemplateResponse::render(__DIR__.'/karaoke-queue.twig', [
+            'eventCsrf'=>$csrf,
+            'karaoke'=>$service->activeKaraokeRequests($spaceId),
+            'stage'=>$stage,
+            'playerError'=>$stage->player_error === null ? null : KaraokeStageService::playerErrorMessage((int)$stage->player_error),
+        ]);
     }
 
     if ($space) $service->join($space, $user);
@@ -87,6 +103,7 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
         'isClientOwner'=>$space && (int)$space->id_client === (int)$user->getId(),
         'isMusicManager'=>$space && $service->isMusicManager((int)$space->id,$user),
         'stateVersion'=>$version, 'stage'=>$stage,
+        'playerError'=>isset($stage->player_error) ? KaraokeStageService::playerErrorMessage((int)$stage->player_error) : null,
         'stageUrl'=>$stage ? LocationUtils::pathFor('karaoke-stage?screen='.$stage->stage_token) : null,
         'stageQrLink'=>$stageQrLink, 'stageQrProblem'=>$stageQrProblem,
         'latestDjRequest'=>$space && $administrator ? $service->latestDjRequest((int)$space->id) : null,
@@ -100,13 +117,17 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
 });
 
 $router->post(function () use ($service, $resolveSpace, $user, $orderId, $base, $csrf) {
+    $action = (string)($_POST['action'] ?? 'join');
+    $ajax = strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
+        && ($_GET['module'] ?? '') === 'karaoke' && in_array($action,['karaoke_control','add_music'],true);
+    if ($ajax) header('Content-Type: application/json; charset=utf-8');
+
     $token = $_POST['event_csrf'] ?? null;
     if (!is_string($token) || !hash_equals($csrf, $token)) {
         http_response_code(403);
-        return 'Refresh the event page and try again.';
+        return $ajax ? json_encode(['success'=>false,'message'=>'Refresh the event page and try again.']) : 'Refresh the event page and try again.';
     }
     $space = $resolveSpace();
-    $action = (string)($_POST['action'] ?? 'join');
     $target = $base;
 
     try {
@@ -157,8 +178,15 @@ $router->post(function () use ($service, $resolveSpace, $user, $orderId, $base, 
             'delete_all_photos' => $service->deleteAllPhotos($spaceId,$user,$clientOwner),
             default => throw new RuntimeException('That event action is unavailable.'),
         };
+        if ($ajax) return json_encode(['success'=>true]);
         MessageUtil::setMessage('Event area updated.');
     } catch (Throwable $error) {
+        if ($ajax) {
+            http_response_code($error instanceof PDOException ? 500 : 422);
+            $message = $error instanceof RuntimeException && !$error instanceof PDOException
+                ? $error->getMessage() : 'The karaoke change could not be saved. Try again.';
+            return json_encode(['success'=>false,'message'=>$message]);
+        }
         MessageUtil::setMessage($error->getMessage(),'Event area','error');
     }
     LocationUtils::redirectInternal($target);

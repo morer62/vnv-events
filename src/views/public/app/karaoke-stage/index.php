@@ -37,6 +37,7 @@ $router->get(function () use ($stage, $screenUrl, $token, $qrLink) {
             'revision'=>(int)$stage->revision,
             'playback'=>$stage->playback,
             'videoId'=>$stage->video_id,
+            'playerError'=>$stage->player_error === null ? null : (int)$stage->player_error,
             'song'=>$stage->song_title,
             'message'=>$stage->announcement,
             'qr'=>$qrLink ? $screenUrl.'&format=qr&v='.substr(hash('sha256',$qrLink),0,12) : null,
@@ -63,11 +64,18 @@ $router->post(function () use ($service,$stage,$token) {
     $sessionToken = $_SESSION['karaoke_display_csrf'][$token] ?? null;
     $state = $_POST['playback'] ?? null;
     if (!is_string($csrf) || !is_string($sessionToken) || !hash_equals($sessionToken,$csrf)
-        || !in_array($state,['ended','unavailable'],true)) {
+        || !in_array($state,['ended','unavailable','playing'],true)) {
         http_response_code(403);
         return;
     }
-    $service->reportPlaybackEnd((int)$stage->id_space,(int)($_POST['revision']??-1),$state==='unavailable');
+    $spaceId = (int)$stage->id_space;
+    $revision = (int)($_POST['revision']??-1);
+    if ($state === 'ended') {
+        $service->reportPlaybackEnd($spaceId,$revision);
+    } else {
+        $code = $state === 'playing' ? null : max(0,min(65535,(int)($_POST['error_code']??0)));
+        $service->reportPlayerError($spaceId,$revision,$code);
+    }
     http_response_code(204);
 });
 $router->run();
