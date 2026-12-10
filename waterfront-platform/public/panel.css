@@ -266,3 +266,17 @@
 .wf-benefit-code{display:grid;gap:.2rem;padding:.8rem;border:1px dashed #32736b;border-radius:.6rem;background:#eef5ed}
 .wf-benefit-code strong{font-size:1.2rem;letter-spacing:.08em}
 @media(max-width:660px){.wf-partner-editor form{grid-template-columns:1fr}.wf-partner-nav a{flex:1 1 auto;justify-content:center}.wf-code-search button{min-height:44px}}
+
+/* Waterfront CRM uses the same restrained panel language as its people desk. */
+.wf-crm-filter,.wf-crm-editor form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:end}
+.wf-crm-filter{margin:1rem 0 1.5rem;padding:1rem;border:1px solid #d6dfd5;border-radius:.85rem;background:#fffdf8}
+.wf-crm-filter label,.wf-crm-editor form label{display:grid;gap:.35rem;min-width:0}
+.wf-crm-filter input,.wf-crm-filter select,.wf-crm-editor input,.wf-crm-editor select,.wf-crm-editor textarea{width:100%;min-width:0;min-height:44px;font-weight:400}
+.wf-crm-filter button,.wf-crm-editor button,.wf-crm-actions button{min-height:44px}
+.wf-crm-editor{margin:1rem 0;padding:1.2rem;border:1px solid #d6dfd5;border-radius:.85rem;background:#fffdf8}
+.wf-crm-editor form{margin-top:1rem}
+.wf-crm-editor .wf-crm-wide{grid-column:1/-1}
+.wf-crm-editor textarea{min-height:6rem}
+.wf-crm-actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+.wf-crm-actions a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:700px){.wf-crm-filter,.wf-crm-editor form{grid-template-columns:1fr}.wf-crm-actions>*{flex:1 1 100%}.wf-crm-actions button{width:100%}}

@@ -460,6 +460,47 @@ $deny(fn()=>$partners->saveCategory($admin,['category'=>'dining-social','descrip
 $partners->savePartner($admin,['partner'=>$draftPartner,'category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','status'=>'draft','sort_order'=>1]);
 $assert($partners->publicDirectory($iris)[0]['partners']===[],'unpublishing removes partner from member directory');
 
+$crm=$club->crm();
+$deny(fn()=>$crm->options($iris),403,'members cannot browse private Waterfront CRM configuration');
+$assert($crm->options($admin)===['category'=>[],'stage'=>[],'status'=>[]],
+    'Waterfront CRM starts empty and does not import VNV Events contacts or taxonomies');
+$category=$crm->saveOption($admin,['type'=>'category','name'=>'Preferred partner']);
+$stage=$crm->saveOption($staff,['type'=>'stage','name'=>'Initial outreach','sort_order'=>'10']);
+$status=$crm->saveOption($admin,['type'=>'status','name'=>'To Be Contacted']);
+$assert(count($crm->options($staff)['category'])===1 && count($crm->options($staff)['stage'])===1,
+    'Levels 1 and 4 can create CRM categories, stages and statuses');
+$deny(fn()=>$crm->saveOption($iris,['type'=>'category','name'=>'Unauthorized']),403,
+    'members cannot change CRM configuration');
+$deny(fn()=>$crm->saveOption($admin,['type'=>'category','name'=>'Preferred partner']),409,
+    'CRM taxonomy rejects duplicate names');
+$crmLead=$crm->saveLead($staff,['name'=>'QA Waterfront Contact','email'=>'waterfront-crm@example.test','phone'=>'+13055550111',
+    'address'=>'Broward','language'=>'english','comments'=>'Disposable local-only CRM test',
+    'category'=>$category,'stage'=>$stage,'status'=>$status]);
+$assert($crm->lead($admin,$crmLead)['name']==='QA Waterfront Contact' && count($crm->leads($staff))===1,
+    'Level 4 creates an isolated lead visible to Level 1');
+$deny(fn()=>$crm->saveLead($admin,['name'=>'Duplicate','email'=>'waterfront-crm@example.test','phone'=>'+13055550112',
+    'category'=>$category,'stage'=>$stage,'status'=>$status]),409,
+    'CRM prevents duplicate lead email addresses');
+$deny(fn()=>$crm->lead($iris,$crmLead),403,'member cannot read lead contact data');
+$deny(fn()=>$crm->saveLead($admin,['name'=>'Invalid','email'=>'bad','phone'=>'1','category'=>$category,'stage'=>$stage,'status'=>$status]),422,
+    'lead creation validates contact fields on the server');
+$assert(count($crm->leads($admin,['search'=>'waterfront-crm@example.test','category'=>$category,'stage'=>$stage,'status'=>$status]))===1,
+    'CRM lead filters work across contact, category, stage and status');
+$secondStage=$crm->saveOption($admin,['type'=>'stage','name'=>'Proposal','sort_order'=>'20']);
+$secondStatus=$crm->saveOption($admin,['type'=>'status','name'=>'In Progress']);
+$crm->saveLead($staff,['lead'=>$crmLead,'name'=>'QA Waterfront Contact','email'=>'waterfront-crm@example.test','phone'=>'+13055550111',
+    'address'=>'Broward','language'=>'english','comments'=>'Follow-up needed','change_note'=>'Client requested details',
+    'category'=>$category,'stage'=>$secondStage,'status'=>$secondStatus]);
+$history=$crm->history($admin,$crmLead);
+$assert(count($history)===2 && $history[0]['old_status']==='To Be Contacted' && $history[0]['new_status']==='In Progress'
+    && $history[0]['old_stage']==='Initial outreach' && $history[0]['new_stage']==='Proposal',
+    'stage and status changes retain a dated audit trail with prior values');
+$crm->archive($admin,$crmLead,true);
+$assert($crm->leads($admin)===[] && count($crm->leads($staff,['archived'=>'1']))===1,
+    'archived leads leave the active table and remain searchable');
+$crm->archive($staff,$crmLead,false);
+$assert(count($crm->leads($admin))===1,'Level 4 can restore an archived lead');
+
 $_ENV['WATERFRONT_ENV']='production';
 $_ENV['WATERFRONT_COMMUNITY_ENABLED']='0';
 $deny(fn()=>$community->galleries($iris),404,'private media endpoints fail closed when disabled in production');

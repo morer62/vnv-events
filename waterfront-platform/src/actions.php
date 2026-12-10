@@ -174,6 +174,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'partner-code-redeem':
             $club->partners()->redeemCode($u,inputText($data,'code'));
             return ['message'=>'Benefit code marked as used.'];
+        case 'crm-option-save':
+            $club->crm()->saveOption($u,$data);
+            return ['message'=>'CRM '.inputText($data,'type').' saved.'];
+        case 'crm-lead-save':
+            return ['lead'=>$club->crm()->saveLead($u,$data),'message'=>'CRM lead saved.'];
+        case 'crm-lead-archive':
+            $club->crm()->archive($u,inputText($data,'lead'),isChecked($data,'archived'));
+            return ['message'=>isChecked($data,'archived')?'Lead archived.':'Lead restored.'];
         case 'connection-visibility':
             $club->community()->setConnectionVisibility($u,isChecked($data,'enabled'));
             return ['message'=>'Connection preference saved.'];
