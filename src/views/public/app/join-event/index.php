@@ -28,8 +28,7 @@ $join = static function (string $code) use ($service): void {
         'key' => $previous['key'] ?? hash('sha256', random_bytes(32)),
         'code' => (string)$space->access_code,
     ];
-    $recipient = max(0, (int)($_GET['recipient'] ?? 0));
-    LocationUtils::redirectInternal('join-event?event='.$id.($recipient ? '&module=tips&recipient='.$recipient : ''));
+    LocationUtils::redirectInternal('join-event?event='.$id);
 };
 
 $resolve = static function () use ($service, $eventId): array {
@@ -44,11 +43,12 @@ $resolve = static function () use ($service, $eventId): array {
 $router->get(function () use ($join, $resolve, $service, $eventId, $csrf) {
     if (isset($_GET['code'])) $join(is_string($_GET['code']) ? $_GET['code'] : '');
     [$space, $key] = $resolve();
+    $version = $space ? hash('sha256', $service->stateVersion($eventId)."\0".($space->guest_display_name ?? $space->event_name ?? '')) : null;
     if (($_GET['format'] ?? '') === 'state') {
         header('Content-Type: application/json; charset=utf-8');
         if (!$space) http_response_code(404);
         echo json_encode($space
-            ? ['success'=>true, 'version'=>$service->stateVersion($eventId)]
+            ? ['success'=>true, 'version'=>$version]
             : ['success'=>false]);
         exit;
     }
@@ -57,7 +57,7 @@ $router->get(function () use ($join, $resolve, $service, $eventId, $csrf) {
         return TemplateResponse::render(__DIR__.'/index.twig', ['message'=>MessageUtil::getMessage(), 'eventCsrf'=>$csrf]);
     }
 
-    $modules = $service->modules($space);
+    $modules = $service->modules($space, guestAccess: true);
     $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $modules);
     $data = $module ? $service->guestDashboard($space, $key) : [];
     return TemplateResponse::render(dirname(__DIR__, 3).DIRECTORY_SEPARATOR.'panel/shared/event-execution/index.twig', [
@@ -66,7 +66,7 @@ $router->get(function () use ($join, $resolve, $service, $eventId, $csrf) {
         'eventUrl'=>LocationUtils::pathFor('join-event?event='.$eventId),
         'karaoke'=>$data['karaoke']??[], 'songRequests'=>$data['song_requests']??[],
         'photoFolders'=>$data['photo_folders']??[], 'myPhotoCount'=>count($data['photos']??[]),
-        'photoLimit'=>(int)$space->max_guest_photos, 'stateVersion'=>$service->stateVersion($eventId),
+        'photoLimit'=>(int)$space->max_guest_photos, 'stateVersion'=>$version,
         'message'=>MessageUtil::getMessage(),
     ]);
 });
@@ -83,7 +83,7 @@ $router->post(function () use ($join, $resolve, $service, $eventId, $csrf) {
 
     [$space, $key] = $resolve();
     if (!$space) LocationUtils::redirectInternal('join-event');
-    $modules = $service->modules($space);
+    $modules = $service->modules($space, guestAccess: true);
     $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $modules);
     $target = 'join-event?event='.$eventId.($module ? '&module='.$module : '');
     try {

@@ -1,6 +1,6 @@
 {% extends guestView|default(false) ? 'public/app/join-event/layout.twig' : 'templates/base.admin.twig' %}
 {% block body %}
-{% if not guestView and space and not activeModule %}<link rel="stylesheet" href="{{ asset_for('assets/css/event-guest.css') }}?v=1">{% endif %}
+{% if not guestView and space and not activeModule %}<link rel="stylesheet" href="{{ asset_for('assets/css/event-guest.css') }}?v=2">{% endif %}
 <main class="container py-4 ee-portal{{ guestView ? ' ee-guest-portal' : '' }}" style="max-width:1200px">
 {% if message %}<div class="{{ guestView ? 'event-guest__alert' : 'alert alert-' ~ (message.type == 'error' ? 'danger' : message.type) }}" role="{{ message.type == 'error' ? 'alert' : 'status' }}"><strong>{{ message.title }}</strong> {{ message.message }}</div>{% endif %}
 <style>
@@ -40,12 +40,13 @@
 {% if not space %}
   <section class="ee-hero"><h1>Event Guest Portal</h1><p>Enter the private event code.</p><form method="post"><input type="hidden" name="event_csrf" value="{{ eventCsrf }}"><input type="hidden" name="action" value="join"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{5,6}" minlength="5" maxlength="6" required style="padding:12px;border-radius:10px;border:0"><button class="ee-btn">Enter event</button></form></section>
 {% else %}
+  {% set guestTitle = space.guest_display_name|default(space.event_name|default('Event')) %}
   {% if userLevel == 1 and activeModule != 'dj-requests' and 'REQUESTS' in modules %}<aside id="ee-dj-notice" class="ee-dj-notice" hidden aria-live="polite"><strong>New DJ song request</strong><a href="{{ eventUrl }}&amp;module=dj-requests" class="ee-btn">Open DJ Requests</a></aside>{% endif %}
   <div id="ee-live-update" class="ee-live" hidden><strong>New karaoke or song-request activity is available.</strong><button type="button" class="ee-btn" id="ee-apply-update">Show updates</button></div>
   {% if activeModule %}<div class="ee-module-back"><a class="ee-btn" href="{{ eventUrl }}">&#8592; All event tools</a></div>{% endif %}
   {% if not activeModule %}<section class="{{ guestView ? 'event-guest__welcome' : 'ee-hero' }}">
     {% if not guestView %}<small>PRIVATE EVENT AREA</small>{% endif %}
-    <h1{% if guestView %} class="event-guest__headline"{% endif %}>{% if guestView %}Your event{% elseif space.event_name %}Welcome to {{ space.event_name }}&#39;s event{% else %}Event #{{ space.id_order }}{% endif %}</h1>
+    <h1{% if guestView %} class="event-guest__headline"{% endif %}>{% if guestView %}{{ guestTitle }}{% elseif space.event_name %}Welcome to {{ space.event_name }}&#39;s event{% else %}Event #{{ space.id_order }}{% endif %}</h1>
     {% if not guestView %}
       <p>Your private event code</p><div class="ee-code user-select-all" id="ee-access-code">{{ space.access_code }}</div>
       <div class="ee-actions"><button class="ee-btn" type="button" id="ee-copy-code">Copy Code</button><button class="ee-btn" type="button" id="ee-share-event">Share</button><button class="ee-btn" type="button" id="ee-toggle-qr" aria-haspopup="dialog" aria-controls="ee-qr-panel">Show QR</button></div>
@@ -56,13 +57,26 @@
         </div>
         <div class="event-qr-display__content">
           <div>
-            <h2 id="ee-qr-title" class="event-guest__headline">Join your event</h2>
+            <h2 id="ee-qr-title" class="event-guest__headline">{{ guestTitle }}</h2>
             <p>Your private event code <strong class="event-qr-display__code">{{ space.access_code }}</strong></p>
             <a class="event-guest__action event-guest__action--quiet" href="{{ joinUrl }}">Open guest link</a>
           </div>
           <div class="event-qr-display__frame"><img class="ee-qr" src="{{ joinQr }}" alt="QR code to join this event" width="480" height="480"></div>
         </div>
       </dialog>
+      {% if userLevel == 1 %}
+        <details class="ee-manager ee-guest-name-settings"{% if message.type == 'error' %} open{% endif %}>
+          <summary>Edit guest display name</summary>
+          <form method="post">
+            <input type="hidden" name="event_csrf" value="{{ eventCsrf }}">
+            <input type="hidden" name="action" value="save_guest_display_name">
+            <label for="ee-guest-display-name">Name guests see</label>
+            <input id="ee-guest-display-name" name="guest_display_name" maxlength="120" value="{{ space.guest_display_name|default('') }}" placeholder="{{ space.event_name|default('') }}" aria-describedby="ee-guest-display-name-help">
+            <small id="ee-guest-display-name-help">Leave blank to use the name on the order.</small>
+            <button class="ee-btn" type="submit">Save name</button>
+          </form>
+        </details>
+      {% endif %}
       <p>{{ space.event_date|date('M j, Y') }}{% if space.start_time %} &middot; {{ space.start_time|date('g:i A') }}{% endif %}{% if space.address %} &middot; {{ space.address }}{% endif %}</p>
       <span class="ee-status{{ guestAccessOpen ? '' : ' is-readonly' }}">{{ guestAccessOpen ? 'Guest access is open' : 'Guest access is closed' }}</span>
     {% endif %}

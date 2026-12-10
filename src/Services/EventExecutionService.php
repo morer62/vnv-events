@@ -136,11 +136,28 @@ final class EventExecutionService
         return null;
     }
 
-    public function modules(object $space): array
+    public function modules(object $space, bool $guestAccess = false): array
     {
-        $default = ['KARAOKE','REQUESTS','TIPS','PHOTOS'];
+        $default = $guestAccess ? ['KARAOKE','REQUESTS','PHOTOS'] : ['KARAOKE','REQUESTS','TIPS','PHOTOS'];
         $configured = json_decode((string)($space->modules_json ?? ''), true);
         return is_array($configured) && $configured ? array_values(array_intersect($default, $configured)) : $default;
+    }
+
+    public function saveGuestDisplayName(int $spaceId, object $user, mixed $value): void
+    {
+        if ((int)$user->getLevel() !== 1) {
+            throw new RuntimeException('Only an administrator can change the guest display name.');
+        }
+        $name = is_string($value) ? trim($value) : null;
+        if ($name === null || !mb_check_encoding($name, 'UTF-8')
+            || mb_strlen($name, 'UTF-8') > 120 || preg_match('/[\x00-\x1F\x7F]/', $name)) {
+            throw new RuntimeException('Enter a name of up to 120 characters.');
+        }
+
+        $this->db->query('UPDATE event_execution_spaces SET guest_display_name=:name WHERE id=:space');
+        $this->db->bind(':name', $name === '' ? null : $name);
+        $this->db->bind(':space', $spaceId);
+        $this->db->execute();
     }
 
     public static function visibleModule(mixed $value, array $modules): string

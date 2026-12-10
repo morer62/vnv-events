@@ -178,6 +178,7 @@ $router->post(function () use ($service, $resolveSpace, $user, $orderId, $base, 
             'update_music' => $service->updateMusic($spaceId,$requestId,$user,$_POST),
             'add_request_comment' => $service->addRequestComment($spaceId,$requestId,$user,$_POST),
             'set_member_role' => $service->setMemberRole($spaceId,(int)($_POST['member_id']??0),(string)($_POST['role']??''),$user),
+            'save_guest_display_name' => $service->saveGuestDisplayName($spaceId,$user,$_POST['guest_display_name']??null),
             'karaoke_announcement' => (new KaraokeStageService())->saveAnnouncement(
                 $spaceId,
                 (string)($_POST['announcement']??''),
