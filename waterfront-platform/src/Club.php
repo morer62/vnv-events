@@ -424,24 +424,85 @@ final class Club
         }
     }
 
-    public function applicants(array $u, string $search = ''): array
+    public function applicants(array $u, string $search = '', bool $includeSuspended = true): array
     {
         $this->staffOnly($u, true);
         $term = strtolower(trim($search));
         $term = '%' . strtr(substr($term, 0, 120), ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
         return $this->query("SELECT u.id,u.name,u.email,u.status,u.verified_at,COALESCE(r.county,'') AS county
             FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
-            WHERE u.role='member' AND u.verified_at IS NOT NULL
-            AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!') ORDER BY u.created_at DESC LIMIT 100", [$term,$term])->fetchAll();
+            WHERE u.role='member' AND u.verified_at IS NOT NULL AND (?=1 OR u.status<>'suspended')
+            AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!') ORDER BY u.created_at DESC LIMIT 100", [$includeSuspended?1:0,$term,$term])->fetchAll();
     }
 
-    public function operators(array $u, string $search = ''): array
+    public function operators(array $u, string $search = '', bool $includeSuspended = true): array
     {
         $this->staffOnly($u, true);
         $term = '%' . strtr(substr(strtolower(trim($search)), 0, 120), ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
         return $this->query("SELECT id,name,email,role,status,verified_at,created_at FROM club_users
-            WHERE role IN ('admin','staff') AND (LOWER(name) LIKE ? ESCAPE '!' OR LOWER(email) LIKE ? ESCAPE '!')
-            ORDER BY created_at DESC,id LIMIT 100", [$term,$term])->fetchAll();
+            WHERE role IN ('admin','staff') AND (?=1 OR status<>'suspended') AND (LOWER(name) LIKE ? ESCAPE '!' OR LOWER(email) LIKE ? ESCAPE '!')
+            ORDER BY created_at DESC,id LIMIT 100", [$includeSuspended?1:0,$term,$term])->fetchAll();
+    }
+
+    public function suspendedUsers(array $u, string $search = ''): array
+    {
+        $this->staffOnly($u, true);
+        $term = '%' . strtr(substr(strtolower(trim($search)), 0, 120), ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
+        return $this->query("SELECT u.id,u.name,u.email,u.role,u.status,u.verified_at,COALESCE(r.county,'') AS county
+            FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
+            WHERE u.status='suspended' AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!')
+            ORDER BY u.created_at DESC,u.id LIMIT 100", [$term,$term])->fetchAll();
+    }
+
+    public function renameUser(array $u, string $id, string $name): void
+    {
+        $this->staffOnly($u, true);
+        $name = self::name($name);
+        $this->transaction(function () use ($u,$id,$name) {
+            if (!$this->query('SELECT 1 FROM club_users WHERE id=?',[$id])->fetchColumn()) {
+                throw new ClubError('User not found.',404);
+            }
+            $this->query('UPDATE club_users SET name=? WHERE id=?',[$name,$id]);
+            $this->audit($u['id'],'user_renamed',$id);
+        });
+    }
+
+    public function setOperatorStatus(array $u, string $id, string $status): void
+    {
+        $this->staffOnly($u, true);
+        if (!in_array($status,['active','suspended'],true)) throw new ClubError('Choose a valid status.');
+        $this->transaction(function () use ($u,$id,$status) {
+            $operator = $this->query("SELECT role,status,verified_at FROM club_users WHERE id=? AND role IN ('admin','staff')",[$id])->fetch();
+            if (!$operator || $operator['status']===$status) throw new ClubError('No eligible team member was updated.',404);
+            if ($id===$u['id']) throw new ClubError('You cannot change your own administrator access here.',403);
+            if ($status==='suspended' && $operator['role']==='admin'
+                && (int)$this->query("SELECT COUNT(*) FROM club_users WHERE role='admin' AND status='active' AND verified_at IS NOT NULL")->fetchColumn()<=1) {
+                throw new ClubError('The last active administrator cannot be suspended.',409);
+            }
+            $next = $status==='active' && $operator['verified_at']===null ? 'pending' : $status;
+            $this->query('UPDATE club_users SET status=? WHERE id=?',[$next,$id]);
+            $this->query('DELETE FROM club_tokens WHERE user_id=?',[$id]);
+            if ($status==='suspended' && $operator['role']==='staff') {
+                $this->query('DELETE FROM club_staff_assignments WHERE user_id=?',[$id]);
+            }
+            $this->audit($u['id'],'operator_'.$next,$id);
+        });
+    }
+
+    public function restoreSuspendedMember(array $u, string $id): void
+    {
+        $this->staffOnly($u, true);
+        $this->transaction(function () use ($u,$id) {
+            $member=$this->query("SELECT u.status,COALESCE(r.county,'') AS county FROM club_users u
+                LEFT JOIN club_member_regions r ON r.user_id=u.id WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL",[$id])->fetch();
+            if (!$member || $member['status']!=='suspended') throw new ClubError('No suspended member was updated.',404);
+            $term=$this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?',[$id])->fetchColumn();
+            $next = MembershipRequests::enabled() && ($term===null || (int)$term<=time()) ? 'pending' : 'active';
+            if ($next==='active') $this->capacityGuard($member['county'],$id);
+            $this->query("UPDATE club_users SET status=? WHERE id=? AND role='member' AND status='suspended'",[$next,$id]);
+            $this->audit($u['id'],'member_restored_'.$next,$id);
+            if ($next==='active') $this->notify($id,'access_approved','Your Waterfront club access is restored.');
+        });
     }
 
     public function overview(array $u): array

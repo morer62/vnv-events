@@ -214,3 +214,34 @@
 @media(max-width:850px){.wf-panel .wf-dashboard-hero{grid-template-columns:1fr}.wf-dashboard-scene{height:225px;min-height:225px}.wf-panel .wf-next-block{grid-template-columns:1fr}.wf-next-heading{grid-row:auto}.wf-panel #content .wf-next-heading h2{max-width:none}}
 @media(max-width:570px){.wf-panel .wf-dashboard-hero{padding:0}.wf-dashboard-copy{padding:1.5rem 1.25rem}.wf-panel .wf-dashboard-copy .wf-hero-action{width:100%}.wf-dashboard-scene{height:190px;min-height:190px}.wf-panel .wf-stats .card:hover{transform:none}.wf-next-event{align-items:flex-start}.wf-next-links a{width:100%}}
 @media(prefers-reduced-motion:reduce){.wf-panel .wf-stats .card{transition:none}.wf-panel .wf-stats .card:hover{transform:none}}
+
+/* Directory actions and a dedicated suspended view use the same VNV-style table. */
+.wf-user-badge.is-suspended{background:#f8e3df;color:#8a3028}
+.wf-user-actions{display:flex;align-items:flex-start;gap:.5rem;flex-wrap:wrap}
+.wf-user-actions>form{margin:0}
+.wf-user-actions>form button,.wf-user-edit>summary{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:.45rem .8rem;border:1px solid #b8cfc4;border-radius:.45rem;background:#fffdf8;color:#24584e;font:700 .85rem var(--sans,"DM Sans",Arial,sans-serif);white-space:nowrap;cursor:pointer}
+.wf-user-actions>form button:hover,.wf-user-edit>summary:hover{background:#eaf2e9}
+.wf-user-actions>form:has(input[name="status"][value="suspended"]) button{border-color:#d6a9a2;color:#8a3028}
+.wf-user-edit{min-width:0;margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+.wf-user-edit>summary{list-style:none}.wf-user-edit>summary::-webkit-details-marker{display:none}
+.wf-user-edit[open]{flex-basis:100%;padding:.7rem!important;border:1px solid #d8dcd1!important;border-radius:.6rem!important;background:#fffdf8!important}
+.wf-user-edit[open]>summary{margin-bottom:.65rem}
+.wf-user-table td .wf-user-edit form{display:grid;gap:.5rem;min-width:min(100%,250px);margin:0}
+.wf-user-edit input{min-width:0;width:100%;font-weight:400}
+
+/* Experience actions stay together and secondary controls recede into a tidy grid. */
+.wf-panel #content article.wf-experience-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1rem;margin:1rem 0;padding:clamp(1rem,2vw,1.5rem);border:1px solid #d8dcd1;border-radius:.95rem;background:#fffdf8;box-shadow:0 7px 22px #142f3a09}
+.wf-experience-head{display:flex;align-items:start;justify-content:space-between;gap:1rem;grid-column:1/-1}
+.wf-experience-head .kicker{margin:0 0 .3rem;color:#547267}.wf-panel #content .wf-experience-head h3{margin:0;font:400 clamp(1.4rem,2vw,1.9rem)/1.18 var(--serif,"Baskervville",Georgia,serif)}
+.wf-experience-mark{display:grid;place-items:center;flex:none;width:2.65rem;height:2.65rem;border:1px solid #d5c39a;border-radius:50%;color:#55766a;font:italic 1.45rem var(--serif,"Baskervville",Georgia,serif)}
+.wf-experience-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;grid-column:1/-1;padding:.7rem 0 1rem;border-bottom:1px solid #e0e4db}
+.wf-experience-actions form{display:inline-flex;margin:0}
+.wf-experience-actions a,.wf-experience-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:44px;padding:.55rem .85rem;border:1px solid #c1d3c6;border-radius:999px!important;background:#edf3ea;color:#24584e;font:700 .87rem var(--sans,"DM Sans",Arial,sans-serif);text-decoration:none;white-space:nowrap}
+.wf-experience-actions a:hover,.wf-experience-actions button:hover{background:#dcebe0}
+.wf-experience-actions form:has(input[name="action"][value="cancel-experience"]) button{border-color:#e0c3be;background:#fff7f4;color:#8a3028}
+.wf-panel #content .wf-experience-card details{min-width:0;margin:0;padding:.85rem 1rem;border:1px solid #dce3da;border-radius:.7rem;background:#f9faf5}
+.wf-panel #content .wf-experience-card details[open]{grid-column:1/-1;background:#fffdf8}
+.wf-experience-card details summary{min-height:44px;display:flex;align-items:center;color:#254941;font-weight:700}
+.wf-experience-card details form{max-width:680px}
+@media(max-width:720px){.wf-panel #content article.wf-experience-card{grid-template-columns:1fr}.wf-experience-actions{align-items:stretch}.wf-experience-actions a,.wf-experience-actions form{flex:1 1 calc(50% - .5rem)}.wf-experience-actions button{width:100%;white-space:normal;text-align:center}.wf-panel #content .wf-experience-card details[open]{grid-column:auto}}
+@media(max-width:420px){.wf-experience-actions a,.wf-experience-actions form{flex-basis:100%}}

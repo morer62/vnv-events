@@ -93,6 +93,17 @@ $assert(count($club->operators($admin,'new-team@example.test'))===1,'Level 1 can
 $deny(fn()=>$club->operators($staff),403,'Level 4 cannot list operator accounts');
 $deny(fn() => $club->applicants($staff),403,'staff cannot access the admin directory');
 $deny(fn() => $club->overview($staff),403,'summary is only available to Level 1');
+$deny(fn()=>$club->renameUser($staff,$alba['id'],'Changed'),403,'Level 4 cannot edit user names');
+$deny(fn()=>$club->renameUser($admin,$alba['id'],''),422,'user name edit requires a nonempty name');
+$assert(clubAction($club,'user-rename',['user'=>$alba['id'],'name'=>'Alba Updated'],$adminSession['token'])['message']==='User name updated.',
+    'Level 1 can edit a member name through the panel action');
+$assert($club->applicants($admin,'Alba Updated')[0]['email']===$a['email'],
+    'name edit preserves the member email and identity');
+$club->renameUser($admin,$alba['id'],'Alba');
+$deny(fn()=>$club->setOperatorStatus($admin,$admin['id'],'suspended'),403,'administrator cannot suspend their own account');
+$deny(fn()=>$club->setOperatorStatus($admin,$staff['id'],'unknown'),422,'team status rejects unexpected values');
+$deny(fn()=>$club->setOperatorStatus($staff,$admin['id'],'suspended'),403,'Level 4 cannot suspend administrators');
+$deny(fn()=>$club->suspendedUsers($staff),403,'Level 4 cannot browse suspended accounts');
 $time = new DateTimeImmutable('now', new DateTimeZone('America/New_York'));
 $club->newExperience($admin, [
     'title'=>'QA zero-priced brunch','category'=>'family','description'=>'Local-only fixture.',
@@ -133,6 +144,30 @@ $deny(fn() => $club->checkIn($alba,$event,$ref),403,'member cannot use staff che
 $club->checkIn($staff,$event,$ref);
 $deny(fn() => $club->checkIn($staff,$event,$ref),409,'duplicate check-in rejected');
 $assert((int)$db->query("SELECT COUNT(*) FROM club_audit WHERE action='free_rsvp_checkin'")->fetchColumn()===1,'check-in audited once');
+$assert((int)$db->query("SELECT COUNT(*) FROM club_reservations WHERE id='$ref' AND checked_in_at IS NOT NULL")->fetchColumn()===1,
+    'local registration-to-attendance journey stores the actual arrival');
+$newTeam = $club->login(['email'=>'new-team@example.test','password'=>$goodPassword]);
+$newTeamId = $newTeam['user']['id'];
+$club->assignStaff($admin,$event,$newTeamId,true);
+$assert((int)$db->query("SELECT COUNT(*) FROM club_staff_assignments WHERE user_id='$newTeamId'")->fetchColumn()===1,
+    'team account can be assigned to an experience before suspension');
+$assert(clubAction($club,'operator-status',['operator'=>$newTeamId,'status'=>'suspended'],$adminSession['token'])['message']==='Team access updated. Event assignments must be reviewed after a suspension.',
+    'Level 1 suspends a team member through the panel action');
+$assert(!$club->user($newTeam['token']) && count($club->operators($admin,'new-team@example.test',false))===0,
+    'suspended team access and sessions are revoked and hidden from active directory');
+$assert((int)$db->query("SELECT COUNT(*) FROM club_staff_assignments WHERE user_id='$newTeamId'")->fetchColumn()===0,
+    'suspending team member removes event assignments');
+$assert(count($club->suspendedUsers($admin,'new-team@example.test'))===1,
+    'suspended team account appears in dedicated directory');
+$deny(fn()=>$club->login(['email'=>'new-team@example.test','password'=>$goodPassword]),401,
+    'suspended team member cannot sign in');
+clubAction($club,'operator-status',['operator'=>$newTeamId,'status'=>'active'],$adminSession['token']);
+$assert((int)$db->query("SELECT COUNT(*) FROM club_staff_assignments WHERE user_id='$newTeamId'")->fetchColumn()===0,
+    'restoring team access does not silently restore event assignments');
+$assert($club->login(['email'=>'new-team@example.test','password'=>$goodPassword])['user']['status']==='active',
+    'restored verified team member can sign in again');
+$deny(fn()=>$club->setOperatorStatus($admin,$admin['id'],'suspended'),403,
+    'last current administrator still cannot be suspended');
 $assert($club->myExperiences($alba)[0]['id'] !== $ref, 'reservation views scoped to the signed-in member');
 $assert(in_array('waitlist_promoted', array_column($club->notices($bea),'kind'),true),'waiting list promotion creates a private update');
 $deny(fn() => $club->invite($staff,$alba['id'],$event),403,'only club admin can issue complimentary invitations');
@@ -192,6 +227,14 @@ $club->deleteAccount($alba,$updated['password']);
 $assert(!$club->user($newToken) && !$club->myExperiences($alba) && !$club->marks($alba),'deletion clears session, reservations and preferences');
 $club->setMember($admin,$bea['id'],'suspended');
 $assert(!$club->user($bSession['token']), 'suspension revokes active sessions');
+$assert(count($club->applicants($admin,$bea['email'],false))===0 && count($club->suspendedUsers($admin,$bea['email']))===1,
+    'suspended member is visible only in the suspended directory');
+$deny(fn()=>$club->login($account('beatriz')),401,'suspended member cannot sign in');
+clubAction($club,'member-restore',['member'=>$bea['id']],$adminSession['token']);
+$assert(count($club->suspendedUsers($admin,$bea['email']))===0 && $club->login($account('beatriz'))['user']['status']==='active',
+    'verified member can be restored without changing credentials');
+$assert((int)$db->query("SELECT COUNT(*) FROM club_reservations WHERE user_id='".$bea['id']."' AND checked_in_at IS NOT NULL")->fetchColumn()===1,
+    'suspension and restoration preserve historical attendance records');
 $club->rate('test','fixture',1,60);
 $deny(fn() => $club->rate('test','fixture',1,60),429,'database rate limiter enforces quota');
 

@@ -248,6 +248,15 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'member-status':
             $club->setMember($u, inputText($data, 'member'), inputText($data, 'status'));
             return ['message'=>'Member status updated.'];
+        case 'member-restore':
+            $club->restoreSuspendedMember($u,inputText($data,'member'));
+            return ['message'=>'Member restored. A new membership review may be required before event access.'];
+        case 'operator-status':
+            $club->setOperatorStatus($u,inputText($data,'operator'),inputText($data,'status'));
+            return ['message'=>'Team access updated. Event assignments must be reviewed after a suspension.'];
+        case 'user-rename':
+            $club->renameUser($u,inputText($data,'user'),inputText($data,'name'));
+            return ['message'=>'User name updated.'];
         case 'membership-renewal-request':
             $club->membership()->requestRenewal($u);
             return ['message'=>'Your renewal request is ready for the club team to review. No payment has been taken.'];
