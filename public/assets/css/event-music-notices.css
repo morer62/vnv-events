@@ -31,8 +31,8 @@
 .ee-music-notice__content { min-width: 0; display: grid; gap: .17rem; }
 .ee-music-notice__content strong { font-size: .95rem; }
 .ee-music-notice [data-notice-song] { color: #e2d5ed; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ee-music-notice a { width: fit-content; margin-top: .3rem; color: #a8eee9; font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
-.ee-music-notice a:hover, .ee-music-notice a:focus-visible { color: #fff9ff; }
+.ee-music-notice a { width: fit-content; margin-top: .3rem; color: #a8eee9 !important; font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+.ee-music-notice a:hover, .ee-music-notice a:focus-visible { color: #fff9ff !important; }
 .ee-music-notice button { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: 0; border: 0; border-radius: .5rem; background: transparent; color: #fff9ff; font-size: 1.35rem; line-height: 1; cursor: pointer; }
 .ee-music-notice button:hover { background: #ffffff18; }
 .ee-music-notice :focus-visible { outline: 2px solid #a8eee9; outline-offset: 2px; }
