@@ -5,14 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Karaoke | VNV Events</title>
-  <link rel="stylesheet" href="{{ asset_for('assets/css/karaoke-stage.css') }}">
-  <script defer src="{{ asset_for('assets/js/karaoke-stage.js') }}?v=3"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap">
+  <link rel="stylesheet" href="{{ asset_for('assets/css/karaoke-stage.css') }}?v=2">
+  <script defer src="{{ asset_for('assets/js/karaoke-stage.js') }}?v=4"></script>
 </head>
 <body class="karaoke-stage">
   <main id="karaoke-stage" data-endpoint="{{ screenUrl }}" data-csrf="{{ csrf }}">
+    <div class="stage-backdrop" aria-hidden="true"></div>
+    <header class="stage-brand">
+      <img src="{{ asset_for('assets/images/planner-hub-logo-positive.png') }}" alt="VNV Events" width="800" height="512">
+    </header>
     <section id="stage-announcement" aria-label="Karaoke announcement">
-      <div><p class="stage-eyebrow">VNV EVENTS</p><h1>Karaoke</h1><p id="stage-message"></p></div>
-      <img id="stage-qr" alt="Scan this QR code for karaoke" hidden>
+      <div class="stage-copy">
+        <h1>Karaoke</h1>
+        <p id="stage-message"></p>
+      </div>
+      <div id="stage-invitation" hidden>
+        <img id="stage-qr" alt="Scan this QR code for karaoke" width="480" height="480">
+      </div>
     </section>
     <div id="stage-player" hidden>
       <p id="stage-song" aria-live="polite"></p>

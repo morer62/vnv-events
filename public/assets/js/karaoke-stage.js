@@ -7,6 +7,7 @@
     stateUrl.searchParams.set('format', 'state');
 
     const message = document.getElementById('stage-message');
+    const invitation = document.getElementById('stage-invitation');
     const qr = document.getElementById('stage-qr');
     const box = document.getElementById('stage-player');
     const video = document.getElementById('stage-video');
@@ -178,8 +179,8 @@
             const wasPlaying = state?.playback === 'PLAYING';
             state = await response.json();
             message.textContent = state.message || '';
-            qr.hidden = !state.qr;
             if (state.qr && qr.getAttribute('src') !== state.qr) qr.src = state.qr;
+            invitation.hidden = !state.qr;
             if (state.playback !== 'PLAYING' && (wasPlaying || didLoadScript)) {
                 notice.textContent = state.playback === 'UNAVAILABLE' ? 'The host can choose another video.' : '';
             }
