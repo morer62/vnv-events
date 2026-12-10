@@ -1,6 +1,6 @@
 {% extends guestView|default(false) ? 'public/app/join-event/layout.twig' : 'templates/base.admin.twig' %}
 {% block body %}
-{% if not guestView and space and not activeModule %}<link rel="stylesheet" href="{{ asset_for('assets/css/event-guest.css') }}?v=2">{% endif %}
+{% if not guestView and space and not activeModule %}<link rel="stylesheet" href="{{ asset_for('assets/css/event-guest.css') }}?v=3">{% endif %}
 <main class="container py-4 ee-portal{{ guestView ? ' ee-guest-portal' : '' }}" style="max-width:1200px">
 {% if message %}<div class="{{ guestView ? 'event-guest__alert' : 'alert alert-' ~ (message.type == 'error' ? 'danger' : message.type) }}" role="{{ message.type == 'error' ? 'alert' : 'status' }}"><strong>{{ message.title }}</strong> {{ message.message }}</div>{% endif %}
 <style>
@@ -22,7 +22,7 @@
 .ee-module-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
 .ee-portal .ee-module{display:grid;gap:6px;min-height:130px;padding:20px;border:1px solid #b6d0ce;border-radius:18px;background:#fff;text-decoration:none;align-content:center}
 .ee-portal:not(.ee-guest-portal) .ee-module,.ee-portal:not(.ee-guest-portal) .ee-module:visited{color:#0d302c!important}
-.ee-portal .ee-module:hover,.ee-portal .ee-module:focus-visible{border-color:#117b6e;background:#ecf9f6}
+.ee-portal:not(.ee-guest-portal) .ee-module:hover,.ee-portal:not(.ee-guest-portal) .ee-module:focus-visible{border-color:#117b6e;background:#ecf9f6}
 .ee-module strong{font-size:1.2rem;font-weight:800}.ee-module span{color:#365551;font-size:.95rem}
 .ee-module-back{margin:16px 0}
 .ee-guest-portal{box-sizing:border-box;width:min(100%,1200px);margin-inline:auto;padding-inline:clamp(14px,4vw,24px);min-width:0;overflow-wrap:anywhere}

@@ -196,7 +196,19 @@
     background: linear-gradient(140deg, #5e2c6b, #23132f 78%);
 }
 
-.event-guest .ee-guest-portal .ee-module:hover { border-color: var(--event-accent); }
+.event-guest .ee-guest-portal .ee-module:is(:hover, :focus-visible) {
+    border-color: var(--event-accent);
+    background: linear-gradient(145deg, #3b2551, #21152f);
+}
+
+.event-guest .ee-guest-portal .ee-module[data-module="karaoke"]:is(:hover, :focus-visible) {
+    background: linear-gradient(140deg, #623471, #2b193d 78%);
+}
+
+.event-guest .ee-guest-portal .ee-module:focus-visible {
+    outline: 3px solid var(--event-accent);
+    outline-offset: 4px;
+}
 
 .event-guest .ee-module::after {
     position: absolute;
