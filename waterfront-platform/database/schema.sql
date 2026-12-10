@@ -168,6 +168,22 @@ CREATE TABLE IF NOT EXISTS club_partners (
     updated_at BIGINT NOT NULL,
     FOREIGN KEY (category_slug) REFERENCES club_partner_categories(slug)
 );
+CREATE TABLE IF NOT EXISTS club_partner_logos (
+    partner_id CHAR(32) PRIMARY KEY,
+    jpeg MEDIUMBLOB NOT NULL,
+    FOREIGN KEY (partner_id) REFERENCES club_partners(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_partner_codes (
+    code VARCHAR(16) PRIMARY KEY,
+    partner_id CHAR(32) NOT NULL,
+    member_id CHAR(32) NOT NULL,
+    created_at BIGINT NOT NULL,
+    redeemed_at BIGINT DEFAULT NULL,
+    redeemed_by CHAR(32) DEFAULT NULL,
+    FOREIGN KEY (partner_id) REFERENCES club_partners(id),
+    FOREIGN KEY (member_id) REFERENCES club_users(id),
+    FOREIGN KEY (redeemed_by) REFERENCES club_users(id)
+);
 CREATE TABLE IF NOT EXISTS club_tokens (
     digest CHAR(64) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,
