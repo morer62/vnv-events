@@ -411,6 +411,7 @@ final class Club
                 $event = $this->lockEvent($eventId);
                 $this->release($u['id'], $event);
             }
+            $this->query('DELETE FROM club_partner_codes WHERE member_id=?', [$u['id']]);
             $this->query('DELETE FROM club_audit WHERE subject=?', [$u['id']]);
             $this->query("DELETE FROM club_users WHERE id=? AND role='member'", [$u['id']]);
             $this->audit(null, 'member_deleted', null);

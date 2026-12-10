@@ -449,6 +449,9 @@ $publicPartners=$partners->publicDirectory($iris);
 $dining=array_values(array_filter($publicPartners,fn($c)=>$c['slug']==='dining-social'))[0];
 $assert(count($dining['partners'])===1 && $dining['partners'][0]['name']==='QA Local Partner' && !isset($dining['partners'][0]['email']),
     'published partner appears in correct member category without private contact data');
+$club->deleteAccount($referredUser,$referred['password']);
+$assert($partners->codes($admin,$newCode)===[] && $club->user($referredSession['token'])===null,
+    'member account deletion also removes issued benefit codes');
 $partners->saveCategory($admin,['category'=>'dining-social','description'=>'Curated local restaurants.','sort_order'=>0,'image_url'=>'']);
 $assert($partners->publicDirectory($iris)[0]['slug']==='dining-social' && $partners->publicDirectory($iris)[0]['description']==='Curated local restaurants.',
     'Level 1 can reorder and edit approved category copy');
