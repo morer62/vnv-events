@@ -1,0 +1,102 @@
+<?php
+declare(strict_types=1);
+
+/** Level 1 fulfillment of an already signed offer, independent of Stripe. */
+final class ManualMembershipGrants
+{
+    public function __construct(private readonly PDO $db, private readonly Club $club) {}
+
+    private function query(string $sql, array $args = []): PDOStatement
+    {
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($args);
+        return $stmt;
+    }
+
+    public function grant(array $operator, string $offerId, string $type, string $reference, string $reason, string $expiryDate): array
+    {
+        if (!MembershipRequests::enabled()) throw new ClubError('Membership workflow is closed.', 404);
+        $this->club->staffOnly($operator, true);
+        if (!in_array($type, ['external_payment', 'complimentary'], true)) throw new ClubError('Choose a valid fulfillment type.');
+        $reference = trim($reference);
+        $reason = trim($reason);
+        if (strlen($reason) < 10 || strlen($reason) > 500 || str_contains($reason, "\0")) throw new ClubError('Record a reason (10–500 characters).');
+        if ($type === 'external_payment' && ($reference === '' || strlen($reference) > 160 || str_contains($reference, "\0"))) {
+            throw new ClubError('Record the external payment reference (up to 160 characters).');
+        }
+        if ($type === 'complimentary' && $reference !== '') throw new ClubError('A complimentary term must not include a payment reference.');
+        if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $expiryDate)) throw new ClubError('Choose a valid expiry date.');
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $expiryDate, new DateTimeZone('America/New_York'));
+        if (!$date || $date->format('Y-m-d') !== $expiryDate) throw new ClubError('Choose a valid expiry date.');
+        // End is exclusive: the member has access throughout the selected date.
+        $end = $date->modify('+1 day')->getTimestamp();
+
+        $this->db->beginTransaction();
+        try {
+            $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
+            $offer = $this->query("SELECT o.*,r.kind,r.state AS request_state,u.role,u.status AS member_status,u.verified_at,
+                COALESCE(g.county,'') AS county FROM club_membership_offers o
+                JOIN club_membership_requests r ON r.id=o.request_id JOIN club_users u ON u.id=o.user_id
+                LEFT JOIN club_member_regions g ON g.user_id=o.user_id WHERE o.id=?", [$offerId])->fetch();
+            if (!$offer || $offer['state'] !== 'signed' || !$offer['signed_pdf'] || !$offer['verified_at']
+                || $offer['role'] !== 'member' || $offer['request_state'] !== 'offer_pending'
+                || !hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))) {
+                throw new ClubError('A reviewed, signed agreement is required.', 409);
+            }
+            if ($this->query('SELECT id FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetchColumn()
+                || $this->query('SELECT offer_id FROM club_membership_checkouts WHERE offer_id=?', [$offerId])->fetchColumn()) {
+                throw new ClubError('This offer already has a term or checkout. Reconcile it before manual fulfillment.', 409);
+            }
+            if (!isset(Club::COUNTIES[$offer['county']]) || !in_array($offer['kind'], ['initial', 'renewal'], true)
+                || ($offer['kind'] === 'initial' && $offer['member_status'] !== 'pending')
+                || ($offer['kind'] === 'renewal' && $offer['member_status'] !== 'active')) {
+                throw new ClubError('Member status or county needs review.', 409);
+            }
+            $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+            $insert = $driver === 'mysql' ? 'INSERT IGNORE INTO club_capacities (scope,max_members) VALUES (?,?)'
+                : 'INSERT OR IGNORE INTO club_capacities (scope,max_members) VALUES (?,?)';
+            $this->query($insert, ['total',600]);
+            $this->query($insert, [$offer['county'],200]);
+            $this->query("UPDATE club_capacities SET max_members=max_members WHERE scope IN ('total',?)", [$offer['county']]);
+            $now = time();
+            if ($offer['kind'] === 'initial') {
+                $activeTerm = " AND (NOT EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.user_id=u.id)
+                    OR EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.user_id=u.id AND t.starts_at<=? AND t.ends_at>?))";
+                foreach (['total', $offer['county']] as $scope) {
+                    $limit = (int)$this->query('SELECT max_members FROM club_capacities WHERE scope=?', [$scope])->fetchColumn();
+                    $count = $scope === 'total'
+                        ? (int)$this->query("SELECT COUNT(*) FROM club_users u WHERE u.role='member' AND u.status='active'" . $activeTerm, [$now,$now])->fetchColumn()
+                        : (int)$this->query("SELECT COUNT(*) FROM club_users u JOIN club_member_regions g ON g.user_id=u.id
+                            WHERE u.role='member' AND u.status='active' AND g.county=?" . $activeTerm, [$scope,$now,$now])->fetchColumn();
+                    if ($limit < 1 || $count >= $limit) throw new ClubError('Club capacity has been reached.', 409);
+                }
+            }
+            $prior = $this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?', [$offer['user_id']])->fetchColumn();
+            $start = max($now, $prior === null ? 0 : (int)$prior);
+            $latestAllowed = (new DateTimeImmutable('@'.$start))->modify('+2 years')->getTimestamp();
+            if ($end <= $start || $end > $latestAllowed) throw new ClubError('Expiry must be after the term starts and within two years.', 409);
+            $grantId = Club::issueId();
+            $termId = Club::issueId();
+            $this->query('INSERT INTO club_membership_terms
+                (id,offer_id,user_id,provider_session,provider_payment,amount_cents,currency,paid_at,starts_at,ends_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?)', [
+                    $termId,$offerId,$offer['user_id'],'manual_'.$grantId,'manual_'.$grantId,
+                    $type === 'external_payment' ? (int)$offer['amount_cents'] : 0,'USD',$now,$start,$end,
+                ]);
+            $this->query('INSERT INTO club_manual_membership_grants
+                (id,offer_id,term_id,grant_type,external_reference,reason,recorded_by,recorded_at)
+                VALUES (?,?,?,?,?,?,?,?)', [
+                    $grantId,$offerId,$termId,$type,$type === 'external_payment' ? $reference : null,$reason,$operator['id'],$now,
+                ]);
+            $this->query("UPDATE club_membership_requests SET state='fulfilled' WHERE id=? AND state='offer_pending'", [$offer['request_id']]);
+            $this->query("UPDATE club_users SET status='active' WHERE id=? AND role='member' AND status<>'suspended'", [$offer['user_id']]);
+            $this->club->audit($operator['id'], 'membership_manual_'.$type, $offerId);
+            $term = $this->query('SELECT * FROM club_membership_terms WHERE id=?', [$termId])->fetch();
+            $this->db->commit();
+            return $term;
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $error;
+        }
+    }
+}

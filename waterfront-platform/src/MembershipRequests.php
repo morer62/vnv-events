@@ -121,7 +121,8 @@ final class MembershipRequests
     {
         $this->requireEnabled();
         if (($user['role'] ?? '') !== 'member') throw new ClubError('Member access is required.', 403);
-        return $this->query('SELECT paid_at,starts_at,ends_at FROM club_membership_terms WHERE user_id=? ORDER BY ends_at DESC LIMIT 1',[$user['id']])->fetch() ?: null;
+        return $this->query('SELECT t.paid_at,t.starts_at,t.ends_at,g.grant_type FROM club_membership_terms t
+            LEFT JOIN club_manual_membership_grants g ON g.term_id=t.id WHERE t.user_id=? ORDER BY t.ends_at DESC LIMIT 1',[$user['id']])->fetch() ?: null;
     }
 
     /** Calendar arithmetic only; never creates entitlement without a verified payment. */

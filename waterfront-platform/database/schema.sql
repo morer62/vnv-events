@@ -67,8 +67,8 @@ CREATE TABLE IF NOT EXISTS club_membership_checkouts (
     created_at BIGINT NOT NULL,
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
 );
--- One immutable annual term per signed offer, inserted only after the provider
--- session has been retrieved and its captured payment verified.
+-- One immutable term per signed offer. Stripe terms require captured-payment
+-- verification; Level 1 manual terms have a separate, auditable grant record.
 CREATE TABLE IF NOT EXISTS club_membership_terms (
     id CHAR(32) PRIMARY KEY,
     offer_id CHAR(32) NOT NULL UNIQUE,
@@ -82,6 +82,21 @@ CREATE TABLE IF NOT EXISTS club_membership_terms (
     ends_at BIGINT NOT NULL,
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id),
     FOREIGN KEY (user_id) REFERENCES club_users(id)
+);
+-- Level 1 manual fulfillment is never represented as a verified Stripe payment.
+-- The linked term uses a clearly marked internal reference, not a provider ID.
+CREATE TABLE IF NOT EXISTS club_manual_membership_grants (
+    id CHAR(32) PRIMARY KEY,
+    offer_id CHAR(32) NOT NULL UNIQUE,
+    term_id CHAR(32) NOT NULL UNIQUE,
+    grant_type VARCHAR(20) NOT NULL,
+    external_reference VARCHAR(160),
+    reason VARCHAR(500) NOT NULL,
+    recorded_by CHAR(32) NOT NULL,
+    recorded_at BIGINT NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id),
+    FOREIGN KEY (term_id) REFERENCES club_membership_terms(id),
+    FOREIGN KEY (recorded_by) REFERENCES club_users(id)
 );
 -- Only Level 1 may choose the destination account. API/webhook secrets stay in
 -- the server environment and are never stored in this database.

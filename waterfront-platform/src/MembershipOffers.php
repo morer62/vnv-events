@@ -105,7 +105,9 @@ final class MembershipOffers
         $this->enabled();
         $this->club->staffOnly($operator);
         return $this->query('SELECT o.id,o.request_id,o.user_id,o.concept,o.amount_cents,o.agreement_text,o.state,o.created_at,o.offered_at,o.signed_at,o.pdf_sha256,
-            t.paid_at,t.starts_at,t.ends_at,c.checkout_url FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            (SELECT MAX(previous.ends_at) FROM club_membership_terms previous WHERE previous.user_id=o.user_id) AS current_expiry,
+            t.paid_at,t.starts_at,t.ends_at,g.grant_type,c.checkout_url FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
             LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id WHERE o.request_id=?', [$requestId])->fetch() ?: null;
     }
 
@@ -114,7 +116,8 @@ final class MembershipOffers
         $this->enabled();
         if (($member['role'] ?? '') !== 'member') throw new ClubError('Member access is required.',403);
         $offers = $this->query("SELECT o.id,o.request_id,o.concept,o.amount_cents,o.agreement_text,o.state,o.offered_at,o.signed_at,o.pdf_sha256,
-            t.paid_at,t.starts_at,t.ends_at,c.checkout_url FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            t.paid_at,t.starts_at,t.ends_at,g.grant_type,c.checkout_url FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
             LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id
             WHERE o.user_id=? AND o.state IN ('offered','signed') ORDER BY o.created_at DESC LIMIT 10", [$member['id']])->fetchAll();
         if (!$this->club->membershipCheckoutReady() || ($member['status'] ?? '') === 'suspended') {

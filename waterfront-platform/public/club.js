@@ -89,3 +89,25 @@ if (shell) {
     });
     sync();
 }
+
+const providerDialog = document.getElementById('provider-form');
+if (providerDialog instanceof HTMLDialogElement) {
+    const openButton = document.querySelector('[data-open-payment-provider]');
+    let returnFocus = openButton;
+    const openProvider = (trigger) => {
+        returnFocus = trigger || openButton;
+        if (!providerDialog.open) providerDialog.showModal();
+        providerDialog.querySelector('select[name="provider_type"]')?.focus();
+    };
+    openButton?.addEventListener('click', () => openProvider(openButton));
+    providerDialog.querySelectorAll('[data-close-payment-provider]').forEach(button =>
+        button.addEventListener('click', () => providerDialog.close()));
+    providerDialog.addEventListener('click', event => {
+        const bounds = providerDialog.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+            providerDialog.close();
+        }
+    });
+    providerDialog.addEventListener('close', () => returnFocus?.focus());
+    if (providerDialog.dataset.openOnLoad === '1') openProvider(openButton);
+}

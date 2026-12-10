@@ -260,6 +260,10 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'membership-offer-sign':
             $club->membershipOffers()->sign($u,inputText($data,'offer'),inputText($data,'signature_name'),isChecked($data,'esign_consent'),postedSignature($files));
             return ['message'=>'Your signed agreement is saved. Payment and membership activation are still pending.'];
+        case 'membership-manual-grant':
+            $club->manualMemberships()->grant($u,inputText($data,'offer'),inputText($data,'grant_type'),
+                inputText($data,'external_reference'),inputText($data,'reason'),inputText($data,'expiry_date'));
+            return ['message'=>'Manual membership term recorded. The signed agreement and audit record remain available.'];
         case 'payment-settings-save':
             $club->paymentSettings()->save($u,inputText($data,'stripe_account'),isChecked($data,'test_checkout_enabled'));
             return ['message'=>'Test payment destination saved. Live payments remain disabled.'];

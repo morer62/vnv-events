@@ -59,11 +59,11 @@ function partnerForm(?array $partner=null): void
     button($partner ? 'Save partner' : 'Create partner draft');
 }
 
-function membershipOfferForm(Club $club, string $requestId, ?array $offer): void
+function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool $admin): void
 {
     if ($offer && $offer['state'] !== 'draft') {
         echo '<p>Agreement: ' . h($offer['state']) . ' · $' . h(number_format((int)$offer['amount_cents']/100,2)) . ' USD</p>';
-        if ($offer['paid_at']) echo '<p>Payment verified. Club term ends ' . h(eastern($offer['ends_at'])) . '.</p>';
+        if ($offer['paid_at']) echo '<p>' . h($offer['grant_type'] ? ($offer['grant_type']==='complimentary'?'Complimentary term':'External payment recorded by Level 1') : 'Stripe payment verified') . '. Club term ends ' . h(eastern($offer['ends_at'])) . '.</p>';
         if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
         else echo '<p>Member sign-in link: <a href="' . h(storefrontUrl() . '/index.php?view=login') . '">Open member sign-in</a>. The agreement appears in their profile.</p>';
         if ($offer['state'] === 'signed' && !$offer['paid_at'] && $club->membershipCheckoutReady()) {
@@ -74,6 +74,19 @@ function membershipOfferForm(Club $club, string $requestId, ?array $offer): void
                 startForm('membership-payment-link',['offer'=>$offer['id']]);
                 button('Create private ' . $mode . ' link');
             }
+        }
+        if ($admin && $offer['state'] === 'signed' && !$offer['paid_at'] && !$offer['checkout_url']) {
+            echo '<details class="wf-manual-grant"><summary>Level 1 · Activate without Stripe checkout</summary>';
+            echo '<p>Use only after confirming an external payment or approving a complimentary term. The signed agreement stays on file. This action cannot be undone through this form.</p>';
+            startForm('membership-manual-grant',['offer'=>$offer['id']]);
+            echo '<label>Fulfillment <select name="grant_type" required><option value="external_payment">Paid outside Waterfront</option><option value="complimentary">Complimentary</option></select></label>';
+            echo '<label>External payment reference (required when paid) <input name="external_reference" maxlength="160" autocomplete="off"></label>';
+            $base = max(time(), (int)($offer['current_expiry'] ?? 0));
+            $defaultEnd = (new DateTimeImmutable('@'.$base))->setTimezone(new DateTimeZone('America/New_York'))->modify('+1 year')->modify('-1 day')->format('Y-m-d');
+            echo '<label>Membership valid through <input name="expiry_date" type="date" required value="' . h($defaultEnd) . '"></label>';
+            echo '<label>Reason and verification note <textarea name="reason" required minlength="10" maxlength="500"></textarea></label>';
+            button('Record and activate membership');
+            echo '</details>';
         }
         return;
     }
@@ -132,7 +145,7 @@ try {
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
                 'operator-invite' => '?view=operations&section=users&tab=team',
-                'membership-review','membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link' => '?view=operations&section=membership',
+                'membership-review','membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link','membership-manual-grant' => '?view=operations&section=membership',
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
@@ -317,12 +330,12 @@ if ($home['member_region']): ?><h2>Your club area</h2><p>County: <?= h($home['me
 if ($membershipEnabled && $u['role']==='member'): ?>
 <h2>Membership request</h2>
 <p>Your club team reviews membership and renewal requests. This step does not charge you or extend your membership.</p>
-<?php if ($home['membership_term']): ?><p>Membership: <?= h($u['status']==='expired'?'Expired':'Active') ?> · <?= h($u['status']==='expired'?'Ended':'Paid through') ?> <?= h(eastern($home['membership_term']['ends_at'])) ?>.</p><?php endif; ?>
+<?php if ($home['membership_term']): ?><p>Membership: <?= h($u['status']==='expired'?'Expired':'Active') ?> · <?= h($u['status']==='expired'?'Ended':'Valid through') ?> <?= h(eastern($home['membership_term']['ends_at'])) ?><?= $home['membership_term']['grant_type']==='complimentary'?' · Complimentary':'' ?>.</p><?php endif; ?>
 <?php if ($home['membership_requests']): ?><p>Latest review: <?= h(str_replace('_',' ', $home['membership_requests'][0]['state'])) ?>.</p><?php endif; ?>
 <?php if (in_array($u['status'],['active','expired'],true) && !in_array($home['membership_requests'][0]['state'] ?? '', ['requested','offer_pending'], true)):
 startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
 <?php foreach ($home['membership_offers'] as $offer): ?><article class="wf-block"><h3><?= h($offer['concept']) ?></h3>
-<p>Annual membership offer · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['paid_at']?'Payment verified':($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature')) ?></p>
+<p>Annual membership offer · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['paid_at'] ? ($offer['grant_type']==='complimentary'?'Complimentary membership active':($offer['grant_type']==='external_payment'?'Membership active · payment recorded by club':'Payment verified')) : ($offer['state']==='signed'?'Signed, awaiting fulfillment':'Ready for your signature')) ?></p>
 <details><summary>Read the exact agreement</summary><div><?= nl2br(h($offer['agreement_text'])) ?></div></details>
 <?php if ($offer['state']==='offered'): startForm('membership-offer-sign',['offer'=>$offer['id']],true); ?>
 <label>Type your full signature name <input name="signature_name" required maxlength="120" autocomplete="name"></label>
@@ -470,6 +483,7 @@ else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details
 <p>Initialize private encrypted storage before entering provider credentials. Back up the generated key with Waterfront's database; losing it makes saved credentials unreadable.</p>
 <?php startForm('payment-provider-key-init'); button('Initialize private payment storage'); ?>
 <?php else: ?>
+<p><?php if ($editing): ?><a href="?view=operations&amp;section=payment-settings">Add Payment Provider</a><?php else: ?><button type="button" class="wf-provider-open" data-open-payment-provider>Add Payment Provider</button><?php endif; ?></p>
 <div class="wf-table-wrap" tabindex="0" role="region" aria-label="Waterfront payment providers">
 <table class="wf-user-table"><thead><tr><th>Provider</th><th>Name</th><th>Environment</th><th>Currency</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead><tbody>
 <?php foreach ($providerRows as $p): ?>
@@ -487,7 +501,8 @@ else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':'Test
 <?php endforeach; ?>
 <?php if (!$providerRows): ?><tr><td colspan="7">No Waterfront payment provider configured yet.</td></tr><?php endif; ?>
 </tbody></table></div>
-<h3 id="provider-form"><?= $editing?'Edit '.h($editing['provider_name']):'Add payment provider' ?></h3>
+<dialog class="wf-provider-dialog" id="provider-form" aria-labelledby="wf-provider-title"<?= $editing?' data-open-on-load="1"':'' ?>>
+<div class="wf-provider-dialog-head"><h3 id="wf-provider-title"><?= $editing?'Edit '.h($editing['provider_name']):'Add payment provider' ?></h3><button type="button" data-close-payment-provider aria-label="Close payment provider form">×</button></div>
 <?php startForm('payment-provider-save',$editing?['provider_id'=>$editing['id']]:[]); ?>
 <label>Provider <select name="provider_type" required><option value="stripe"<?= ($editing['provider_type']??'stripe')==='stripe'?' selected':'' ?>>Stripe</option><option value="square"<?= ($editing['provider_type']??'')==='square'?' selected':'' ?>>Square</option></select></label>
 <label>Name <input name="provider_name" required maxlength="100" value="<?= h($editing['provider_name']??'') ?>"></label>
@@ -499,6 +514,8 @@ else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':'Test
 <p class="wf-provider-help">You can save and test a provider now. Before activating Stripe, create a separate webhook endpoint in the matching Stripe test or live environment for <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Subscribe to <code>checkout.session.completed</code> and <code>checkout.session.async_payment_succeeded</code>, then edit this provider and paste that endpoint's <code>whsec_...</code> signing secret. This is not your Stripe API secret key. Saved secrets are never displayed again.</p>
 <p>Square credentials can be stored and tested here, but Square membership checkout is not connected yet and cannot be activated. Do not send members to Square from this screen.</p>
 <?php button($editing?'Save provider changes':'Add provider'); ?>
+<button type="button" class="wf-provider-cancel" data-close-payment-provider>Cancel</button>
+</dialog>
 <?php endif; ?></section>
 <?php endif; ?>
 <?php if ($section === 'smtp-settings' && $admin): $smtpSettings=$club->smtpSettings()->current($u); ?>
@@ -528,7 +545,7 @@ startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','dec
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');
 elseif ($applicant['review_state']==='offer_pending' && $applicant['request_id']):
 $offer=$club->membershipOffers()->forRequest($u,$applicant['request_id']);
-membershipOfferForm($club,$applicant['request_id'],$offer); endif; ?>
+membershipOfferForm($club,$applicant['request_id'],$offer,$admin); endif; ?>
 </article><?php endforeach; ?>
 <h2>Renewal requests</h2>
 <?php if (!$membershipQueue['renewals']): ?><p>No renewal requests yet.</p><?php endif; ?>
@@ -538,7 +555,7 @@ startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','
 startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'declined']); button('Decline renewal');
 elseif ($renewal['state']==='offer_pending'):
 $offer=$club->membershipOffers()->forRequest($u,$renewal['id']);
-membershipOfferForm($club,$renewal['id'],$offer); endif; ?>
+membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 </article><?php endforeach; ?>
 <?php endif; ?>
 <?php if ($section === 'partners' && $admin): ?>

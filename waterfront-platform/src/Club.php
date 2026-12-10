@@ -29,6 +29,7 @@ final class Club
     public function partners(): Partners { return new Partners($this->db, $this); }
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
+    public function manualMemberships(): ManualMembershipGrants { return new ManualMembershipGrants($this->db, $this); }
     public function paymentSettings(): PaymentSettings { return new PaymentSettings($this->db, $this); }
     public function paymentProviders(): PaymentProviders { return new PaymentProviders($this->db, $this); }
     public function membershipCheckoutReady(): bool
