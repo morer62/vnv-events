@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\EventExecutionService;
+use App\Utils\EventMusicQueueResponse;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
@@ -43,6 +44,23 @@ $resolve = static function () use ($service, $eventId): array {
 $router->get(function () use ($join, $resolve, $service, $eventId, $csrf) {
     if (isset($_GET['code'])) $join(is_string($_GET['code']) ? $_GET['code'] : '');
     [$space, $key] = $resolve();
+    if (($_GET['format'] ?? '') === 'queue') {
+        if (!$space) {
+            http_response_code(404);
+            return 'The music queue is unavailable.';
+        }
+        $module = EventExecutionService::visibleModule($_GET['module'] ?? '', $service->modules($space, guestAccess: true));
+        $requestType = EventExecutionService::musicRequestType($module);
+        if ($requestType === null) {
+            http_response_code(404);
+            return 'The music queue is unavailable.';
+        }
+        $music = $service->musicQueue($eventId, $requestType, $key);
+        return EventMusicQueueResponse::render(dirname(__DIR__, 3).'/panel/shared/event-execution/music-request-list.twig', [
+            'activeModule'=>$module, 'eventCsrf'=>$csrf, 'guestView'=>true, 'isInteractive'=>true,
+            'karaoke'=>$music['karaoke'], 'songRequests'=>$music['song_requests'],
+        ], $_GET['version'] ?? '');
+    }
     $version = $space ? hash('sha256', $service->stateVersion($eventId)."\0".($space->guest_display_name ?? $space->event_name ?? '')) : null;
     if (($_GET['format'] ?? '') === 'state') {
         header('Content-Type: application/json; charset=utf-8');
@@ -89,7 +107,7 @@ $router->post(function () use ($join, $resolve, $service, $eventId, $csrf) {
     try {
         switch ($action) {
             case 'add_music':
-                $type = $module === 'karaoke' ? 'KARAOKE' : ($module === 'dj-requests' ? 'SONG_REQUEST' : null);
+                $type = EventExecutionService::musicRequestType($module);
                 if (!$type) throw new RuntimeException('Open the music module to submit a song.');
                 $service->addMusic($eventId, null, ['request_type'=>$type] + $_POST, $key);
                 break;

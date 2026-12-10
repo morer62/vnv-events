@@ -22,11 +22,16 @@ final class EventExecutionService
         return $this->db->fetchOne() ?: null;
     }
 
+    public function findByOrderId(int $orderId): ?object
+    {
+        $this->db->query("SELECT s.*, o.id_client, o.main_manager_id, o.event_date, o.start_time, o.end_time, o.address, o.is_archived AS order_archived, TRIM(CONCAT(COALESCE(c.name,''),' ',COALESCE(c.lastname,''))) event_name FROM event_execution_spaces s JOIN orders o ON o.id=s.id_order LEFT JOIN users c ON c.id=o.id_client WHERE s.id_order=:order LIMIT 1");
+        $this->db->bind(':order', $orderId);
+        return $this->db->fetchOne() ?: null;
+    }
+
     public function getOrCreateForOrder(int $orderId, int $actorId, int $ownerId): object
     {
-        $this->db->query("SELECT s.*, o.id_client, o.main_manager_id, o.event_date, o.start_time, o.end_time, o.address, TRIM(CONCAT(COALESCE(c.name,''),' ',COALESCE(c.lastname,''))) event_name FROM event_execution_spaces s JOIN orders o ON o.id=s.id_order LEFT JOIN users c ON c.id=o.id_client WHERE s.id_order=:order LIMIT 1");
-        $this->db->bind(':order', $orderId);
-        $space = $this->db->fetchOne();
+        $space = $this->findByOrderId($orderId);
         if ($space) { $this->syncAssignedMembers($space); return $space; }
 
         for ($attempt=0; $attempt<20; $attempt++) {
@@ -166,24 +171,62 @@ final class EventExecutionService
         return is_string($value) && isset($key[$value]) && in_array($key[$value], $modules, true) ? $value : '';
     }
 
-    public function guestDashboard(object $space, string $key): array
+    public static function musicRequestType(string $module): ?string
     {
-        $this->db->query("SELECT id, request_type, participant_name, song_title, artist_name, status,
-            COALESCE(guest_key=:mine,0) is_mine, CASE WHEN guest_key=:for_reply THEN staff_reply END staff_reply
-            FROM event_execution_music_requests WHERE id_space=:space AND status<>'CANCELLED'
-            AND ((request_type='KARAOKE' AND status<>'COMPLETED') OR (request_type='SONG_REQUEST' AND guest_key=:for_request))
-            ORDER BY CASE WHEN request_type='KARAOKE' THEN 0 ELSE sort_order END,created_at,id");
-        foreach (['mine','for_reply','for_request'] as $param) $this->db->bind(':'.$param, $key);
-        $this->db->bind(':space', (int)$space->id);
+        return match ($module) {
+            'karaoke' => 'KARAOKE',
+            'dj-requests' => 'SONG_REQUEST',
+            default => null,
+        };
+    }
+
+    public function musicQueue(int $spaceId, ?string $requestType = null, ?string $guestKey = null): array
+    {
+        $typeFilter = $requestType === null ? '' : ' AND r.request_type=:type';
+        $active = " AND r.status<>'CANCELLED' AND (r.request_type<>'KARAOKE' OR r.status<>'COMPLETED')";
+        if ($guestKey === null) {
+            $this->db->query("SELECT r.*, CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) user_name
+                FROM event_execution_music_requests r LEFT JOIN users u ON u.id=r.id_user
+                WHERE r.id_space=:space".$active.$typeFilter.
+                " ORDER BY r.request_type,CASE WHEN r.request_type='KARAOKE' THEN 0 ELSE r.sort_order END,r.created_at,r.id");
+        } else {
+            $this->db->query("SELECT r.id, r.request_type, r.participant_name, r.song_title, r.artist_name, r.status,
+                COALESCE(r.guest_key=:mine,0) is_mine, CASE WHEN r.guest_key=:for_reply THEN r.staff_reply END staff_reply
+                FROM event_execution_music_requests r WHERE r.id_space=:space".$active.$typeFilter.
+                " AND (r.request_type='KARAOKE' OR r.guest_key=:for_request)
+                ORDER BY CASE WHEN r.request_type='KARAOKE' THEN 0 ELSE r.sort_order END,r.created_at,r.id");
+            foreach (['mine','for_reply','for_request'] as $param) $this->db->bind(':'.$param, $guestKey);
+        }
+        $this->db->bind(':space', $spaceId);
+        if ($requestType !== null) $this->db->bind(':type', $requestType);
         $music = $this->db->fetchAll();
 
+        $commentsByRequest = [];
+        if ($guestKey === null && $music) {
+            $this->db->query("SELECT c.*,CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) author_name
+                FROM event_execution_request_comments c LEFT JOIN users u ON u.id=c.id_user
+                JOIN event_execution_music_requests r ON r.id=c.id_music_request
+                WHERE r.id_space=:space".$active.$typeFilter.' ORDER BY c.created_at,c.id');
+            $this->db->bind(':space', $spaceId);
+            if ($requestType !== null) $this->db->bind(':type', $requestType);
+            foreach ($this->db->fetchAll() as $comment) $commentsByRequest[(int)$comment->id_music_request][] = $comment;
+        }
+
+        return [
+            'karaoke'=>array_values(array_filter($music, fn($item) => $item->request_type === 'KARAOKE')),
+            'song_requests'=>array_values(array_filter($music, fn($item) => $item->request_type === 'SONG_REQUEST')),
+            'comments_by_request'=>$commentsByRequest,
+        ];
+    }
+
+    public function guestDashboard(object $space, string $key): array
+    {
+        $music = $this->musicQueue((int)$space->id, guestKey: $key);
         $this->db->query('SELECT id,photo_url,caption,uploaded_at,1 is_mine FROM event_execution_photos WHERE id_space=:space AND guest_key=:guest AND deleted_at IS NULL ORDER BY uploaded_at DESC');
         $this->db->bind(':space', (int)$space->id);
         $this->db->bind(':guest', $key);
         $photos = $this->db->fetchAll();
-        return [
-            'karaoke' => array_values(array_filter($music, fn($item) => $item->request_type === 'KARAOKE')),
-            'song_requests' => array_values(array_filter($music, fn($item) => $item->request_type === 'SONG_REQUEST')),
+        return $music + [
             'photos' => $photos,
             'photo_folders' => $photos ? [['name' => 'Your photos', 'photos' => $photos]] : [],
         ];
@@ -192,24 +235,18 @@ final class EventExecutionService
     public function dashboard(object $space): array
     {
         $this->syncAssignedMembers($space);
-        $this->db->query("SELECT r.*, CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) user_name
-            FROM event_execution_music_requests r LEFT JOIN users u ON u.id=r.id_user
-            WHERE r.id_space=:space AND r.status<>'CANCELLED' AND (r.request_type<>'KARAOKE' OR r.status<>'COMPLETED')
-            ORDER BY r.request_type,CASE WHEN r.request_type='KARAOKE' THEN 0 ELSE r.sort_order END,r.created_at,r.id");
-        $this->db->bind(':space',(int)$space->id); $music=$this->db->fetchAll();
+        $music = $this->musicQueue((int)$space->id);
         $this->db->query("SELECT p.*, CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) uploader_name FROM event_execution_photos p LEFT JOIN users u ON u.id=p.id_user WHERE p.id_space=:space AND p.deleted_at IS NULL ORDER BY p.id_user,p.uploaded_at DESC");
         $this->db->bind(':space',(int)$space->id); $photos=$this->db->fetchAll();
         $this->db->query("SELECT m.*, CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) member_name FROM event_execution_members m LEFT JOIN users u ON u.id=m.id_user WHERE m.id_space=:space ORDER BY FIELD(m.role,'ADMIN','DJ','TEAM','CLIENT','PARTICIPANT'),m.joined_at");
         $this->db->bind(':space',(int)$space->id); $members=$this->db->fetchAll();
         $this->db->query("SELECT t.*,CONCAT(COALESCE(sender.name,''),' ',COALESCE(sender.lastname,'')) sender_name,CONCAT(COALESCE(recipient.name,''),' ',COALESCE(recipient.lastname,'')) recipient_name FROM event_execution_tip_payments t LEFT JOIN users sender ON sender.id=t.id_user LEFT JOIN users recipient ON recipient.id=t.recipient_user_id WHERE t.id_space=:space ORDER BY t.created_at DESC");
         $this->db->bind(':space',(int)$space->id);$tips=$this->db->fetchAll();
-        $this->db->query("SELECT c.*,CONCAT(COALESCE(u.name,''),' ',COALESCE(u.lastname,'')) author_name FROM event_execution_request_comments c LEFT JOIN users u ON u.id=c.id_user JOIN event_execution_music_requests r ON r.id=c.id_music_request WHERE r.id_space=:space ORDER BY c.created_at");
-        $this->db->bind(':space',(int)$space->id);$comments=$this->db->fetchAll();$commentsByRequest=[];foreach($comments as $comment)$commentsByRequest[(int)$comment->id_music_request][]=$comment;
         $folders=[];
         foreach($photos as $photo){$key=(int)$photo->id_user;if(!isset($folders[$key]))$folders[$key]=['id_user'=>$key,'name'=>trim((string)$photo->uploader_name)?:'Guest uploads','photos'=>[]];$folders[$key]['photos'][]=$photo;}
         $teamMembers=array_values(array_filter($members,fn($m)=>in_array($m->role,['TEAM','DJ'],true)));
         $tipTotal=0.0;$tipsByRecipient=[];foreach($tips as $tip){if($tip->status!=='PAID')continue;$tipTotal+=(float)$tip->amount;$key=(int)($tip->recipient_user_id??0);if($key){if(!isset($tipsByRecipient[$key]))$tipsByRecipient[$key]=['name'=>trim((string)$tip->recipient_name)?:'Team member','amount'=>0.0];$tipsByRecipient[$key]['amount']+=(float)$tip->amount;}}
-        return ['karaoke'=>array_values(array_filter($music,fn($r)=>$r->request_type==='KARAOKE')),'song_requests'=>array_values(array_filter($music,fn($r)=>$r->request_type==='SONG_REQUEST')),'photos'=>$photos,'photo_folders'=>array_values($folders),'members'=>$members,'team_members'=>$teamMembers,'tips'=>$tips,'tip_total'=>$tipTotal,'tips_by_recipient'=>array_values($tipsByRecipient),'comments_by_request'=>$commentsByRequest,'modules'=>json_decode((string)($space->modules_json??'[]'),true)?:['PHOTOS','TIPS','REQUESTS','KARAOKE']];
+        return $music + ['photos'=>$photos,'photo_folders'=>array_values($folders),'members'=>$members,'team_members'=>$teamMembers,'tips'=>$tips,'tip_total'=>$tipTotal,'tips_by_recipient'=>array_values($tipsByRecipient),'modules'=>json_decode((string)($space->modules_json??'[]'),true)?:['PHOTOS','TIPS','REQUESTS','KARAOKE']];
     }
 
     public function stateVersion(int $spaceId): string

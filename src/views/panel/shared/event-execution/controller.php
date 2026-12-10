@@ -4,6 +4,7 @@ use App\Repositories\OrdersRepository;
 use App\Services\EventExecutionService;
 use App\Services\KaraokeStageService;
 use App\Services\LoginService;
+use App\Utils\EventMusicQueueResponse;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
@@ -27,6 +28,10 @@ $base = 'panel/event-execution';
 $orderId = (int)($_GET['order_id'] ?? 0);
 $resolveSpace = static function () use ($service, $user, $orderId) {
     if ($orderId > 0) {
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($_GET['format'] ?? '', ['state','queue'], true)) {
+            $space = $service->findByOrderId($orderId);
+            return empty($space?->order_archived) ? $space : null;
+        }
         $row = (new OrdersRepository())->getByIdWithoutOwnershipCheck($orderId);
         if (!$row || !empty(((object)$row)->is_archived) || !$service->canAccessOrder((object)$row, $user)) return null;
         return $service->getOrCreateForOrder($orderId, (int)$user->getId(), (int)((object)$row)->id_owner);
@@ -75,18 +80,30 @@ $router->get(function () use ($service, $resolveSpace, $user, $base, $orderId, $
     }
 
     if ($format === 'queue') {
-        if (!$space || !$karaokeControl) {
+        $requestType = EventExecutionService::musicRequestType($module);
+        if (!$space || $requestType === null) {
             http_response_code(404);
-            return 'Karaoke control is unavailable.';
+            return 'The music queue is unavailable.';
         }
         $spaceId = (int)$space->id;
-        $stage = (new KaraokeStageService())->ensure($spaceId);
-        return TemplateResponse::render(__DIR__.'/karaoke-queue.twig', [
-            'eventCsrf'=>$csrf,
-            'karaoke'=>$service->activeKaraokeRequests($spaceId),
-            'stage'=>$stage,
-            'playerError'=>$stage->player_error === null ? null : KaraokeStageService::playerErrorMessage((int)$stage->player_error),
-        ]);
+        $latestDj = $administrator ? $service->latestDjRequest($spaceId) : null;
+        if ($karaokeControl) {
+            $stage = (new KaraokeStageService())->ensure($spaceId);
+            return EventMusicQueueResponse::render(__DIR__.'/karaoke-queue.twig', [
+                'eventCsrf'=>$csrf,
+                'karaoke'=>$service->activeKaraokeRequests($spaceId),
+                'stage'=>['playback'=>$stage->playback, 'active_request_id'=>$stage->active_request_id],
+                'playerError'=>$stage->player_error === null ? null : KaraokeStageService::playerErrorMessage((int)$stage->player_error),
+            ], $_GET['version'] ?? null, $latestDj);
+        }
+
+        $music = $service->musicQueue($spaceId, $requestType);
+        return EventMusicQueueResponse::render(__DIR__.'/music-request-list.twig', [
+            'activeModule'=>$module, 'eventCsrf'=>$csrf, 'currentUserId'=>(int)$user->getId(),
+            'karaoke'=>$music['karaoke'], 'songRequests'=>$music['song_requests'], 'commentsByRequest'=>$music['comments_by_request'],
+            'isInteractive'=>$administrator || $service->isInteractionOpen($space),
+            'isMusicManager'=>$service->isMusicManager($spaceId, $user),
+        ], $_GET['version'] ?? null, $latestDj);
     }
 
     if ($space) $service->join($space, $user);
