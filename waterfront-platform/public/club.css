@@ -28,3 +28,21 @@ body{font-family:var(--sans);line-height:1.65}
 button,.button{font-family:var(--sans)}
 @media(max-width:800px){.wf-auth{grid-template-columns:1fr;max-width:36rem}.wf-auth-scene{min-height:225px}.wf-auth-scene>div{inset:auto 1.25rem 1rem}.wf-auth-scene div>p:not(.kicker){font-size:2rem;max-width:none}.wf-member-hero{grid-template-columns:1fr}.wf-member-scene{min-height:220px;max-height:290px}}
 @media(max-width:570px){.header{min-height:72px;padding:.8rem 1rem;gap:.35rem}.header .brand{font-size:1.22rem}.header .brand small{font-size:.52rem}.header nav{gap:.3rem}.header nav a{font-size:.75rem}.header nav a:first-child{display:none}.header nav .nav-cta{padding:.52rem .65rem}.wf-auth{margin-block:0 2rem;min-height:0}.wf-auth-card{padding:1.5rem}.wf-auth-scene{min-height:185px}.wf-auth-scene div>p:not(.kicker){font-size:1.75rem}.wf-public-footer{display:block}.wf-public-footer nav{margin-top:1rem}}
+
+/* A warmer, quieter entrance to the established club login flow. */
+body:not(.wf-private){background:radial-gradient(circle at 85% 12%,#dcebe33d 0,transparent 28rem),var(--cream)}
+.wf-auth{position:relative;isolation:isolate;overflow:hidden;min-height:620px;border:1px solid #d4d9ca;border-radius:1.25rem;box-shadow:0 28px 65px #142f3a18}
+.wf-auth-scene{background:#315a52}.wf-auth-scene img{object-position:center 42%;filter:saturate(.88) brightness(1.06)}
+.wf-auth-scene::after{inset:0;background:linear-gradient(180deg,#142f3a10 18%,#142f3a28 48%,#142f3ad9 100%)}
+.wf-auth-scene>div{inset:auto 2.5rem 2.5rem}.wf-auth-scene .kicker{color:#e8d6ac}
+.wf-auth-scene div>p:not(.kicker){max-width:12ch;font-size:clamp(2.5rem,4.5vw,4.4rem);text-wrap:balance}
+.wf-auth-card{position:relative;background:radial-gradient(circle at 100% 0,#e4efe766 0,transparent 16rem),#fffdf8}
+.wf-auth-card:before{content:"";display:block;width:58px;height:2px;margin-bottom:1.35rem;background:#b4995d}
+.wf-auth-card h1{max-width:none;font-size:clamp(2.5rem,4vw,4rem)}
+.wf-auth-card input:not([type=checkbox]),.wf-auth-card select{border-radius:.55rem;border-color:#b6c7bc;background:#fff;color:#142f3a;box-shadow:0 1px 2px #142f3a08;font-weight:400}
+.wf-auth-card input:not([type=checkbox]):hover,.wf-auth-card select:hover{border-color:#527f72}
+.wf-auth-card form button{border-radius:999px;min-height:50px;background:#285b53;box-shadow:0 8px 18px #285b5326}
+.wf-auth-card form button:hover{background:#19443e}
+.wf-auth-card>p:not(.kicker){color:#53675f}.wf-auth-card a{color:#285b53;text-underline-offset:.2em}
+@media(max-width:800px){.wf-auth{min-height:0}.wf-auth-scene{min-height:245px}.wf-auth-scene>div{inset:auto 1.5rem 1.2rem}.wf-auth-scene div>p:not(.kicker){font-size:2.3rem}}
+@media(max-width:570px){.wf-auth{margin:0 auto 2rem;border-radius:0;border-inline:0;box-shadow:none}.wf-auth-scene{min-height:200px}.wf-auth-card{padding:1.6rem 1.35rem 2rem}.wf-auth-card h1{font-size:2.75rem}.wf-auth-scene div>p:not(.kicker){font-size:2rem}}

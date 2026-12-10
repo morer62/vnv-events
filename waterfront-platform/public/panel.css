@@ -153,3 +153,37 @@
 .wf-provider-open{min-height:44px}
 .wf-provider-dialog :focus-visible,.wf-provider-open:focus-visible{outline:3px solid #b4995d;outline-offset:2px}
 @media(max-width:600px){.wf-provider-dialog{width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem)}.wf-provider-dialog form{padding:1rem}.wf-provider-dialog-head{padding:.75rem 1rem}}
+
+/* Editorial dashboard finish: shared by Levels 1, 4 and 5 without changing the VNV shell. */
+.wf-panel .main{background:radial-gradient(circle at 88% 6%,#dfece523 0,transparent 31rem),#f7f4ec}
+.wf-panel #content>.wf-panel-page{position:relative}
+.wf-panel .wf-dashboard-hero{position:relative;isolation:isolate;overflow:hidden;align-items:center;min-height:260px;border:1px solid #d6dacb;border-radius:1.15rem;background:linear-gradient(115deg,#fffdf8 0%,#f8f5eb 55%,#e7efe7 100%);color:#142f3a;box-shadow:0 18px 44px #142f3a0b}
+.wf-panel .wf-dashboard-hero:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:linear-gradient(#aa8f54,#e5d4ad)}
+.wf-panel .wf-dashboard-hero:after{content:"WM";position:absolute;z-index:-1;right:4%;top:50%;transform:translateY(-50%);font:400 clamp(9rem,18vw,18rem)/1 var(--serif,"Baskervville",Georgia,serif);letter-spacing:-.11em;color:#b3c8bc32;pointer-events:none}
+.wf-panel .wf-dashboard-hero .kicker{color:#547267;letter-spacing:.18em}
+.wf-panel #content .wf-dashboard-hero h1{max-width:21ch;color:#142f3a;font-size:clamp(2.35rem,4vw,4.2rem);line-height:1.08}
+.wf-panel .wf-dashboard-hero p:not(.kicker){color:#46635b;font-size:1.03rem}
+.wf-panel .wf-dashboard-hero .wf-hero-action,.wf-panel .wf-dashboard-hero a.wf-hero-action{position:relative;z-index:1;min-height:50px;padding:.78rem 1.25rem;border:1px solid #285b53;border-radius:999px;background:#285b53;color:#fff;box-shadow:0 8px 18px #285b5326;white-space:nowrap}
+.wf-panel .wf-dashboard-hero .wf-hero-action:hover,.wf-panel .wf-dashboard-hero a.wf-hero-action:hover{background:#19443e;color:#fff;transform:translateY(-2px)}
+.wf-panel .wf-stats{gap:1rem;margin:1.15rem 0 1.7rem}
+.wf-panel .wf-stats .card{position:relative;min-height:134px;padding:1.15rem 1.35rem;border:1px solid #dddccf;border-radius:.9rem;background:#fffdf8;box-shadow:0 8px 24px #142f3a08}
+.wf-panel .wf-stats .card:before{content:"";position:absolute;top:1.1rem;right:1.1rem;width:9px;height:9px;border:1px solid #ba9e62;border-radius:50%;background:#f6eedb}
+.wf-panel .wf-stats dt{font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;color:#596f65}
+.wf-panel .wf-stats dd{margin-bottom:.2rem;font:400 clamp(2.1rem,3vw,2.65rem)/1 var(--serif,"Baskervville",Georgia,serif);color:#173e3a}
+.wf-panel .wf-panel-page>.wf-block{border:1px solid #dddccf;border-radius:.9rem;box-shadow:0 8px 24px #142f3a07}
+.wf-panel .wf-panel-page>.wf-block h2{margin-top:0}
+.wf-panel .wf-panel-page>.wf-block p{color:#4d655d}
+.wf-panel .wf-panel-page .wf-actions .button{min-height:46px;border-radius:999px}
+.wf-panel .wf-panel-page .wf-actions .wf-secondary{border:1px solid #bfd0c4;background:#eff4eb;color:#21544c}
+.wf-panel .wf-member-hero{overflow:hidden;border-radius:1.15rem;background:linear-gradient(125deg,#fffdf8,#f3f4e9);box-shadow:0 18px 44px #142f3a0b}
+.wf-panel .wf-member-hero>div{position:relative;z-index:1}
+.wf-panel .wf-member-hero>div:before{content:"";display:block;width:56px;height:2px;margin-bottom:1.25rem;background:#b4995d}
+.wf-panel .wf-member-hero h1{font-size:clamp(2.5rem,4.5vw,4.4rem)}
+.wf-panel .wf-member-hero .button{border-radius:999px;min-height:48px;padding-inline:1.4rem}
+.wf-panel .wf-member-scene{min-height:350px}.wf-panel .wf-member-scene:after{content:"";position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,#f5f4ea,transparent);pointer-events:none}
+.wf-panel .wf-member-scene img{object-position:center 42%}
+.wf-panel #content>.wf-block{border-radius:.9rem;box-shadow:0 8px 24px #142f3a07}
+.wf-panel #content>.wf-block .activity-grid article{background:#f9f8f1;border-radius:.75rem}
+@media(max-width:800px){.wf-panel .wf-dashboard-hero{min-height:0}.wf-panel .wf-dashboard-hero:after{right:0;font-size:10rem;opacity:.6}.wf-panel .wf-member-scene:after{display:none}}
+@media(max-width:570px){.wf-panel .wf-dashboard-hero{padding:1.4rem 1.25rem}.wf-panel #content .wf-dashboard-hero h1{font-size:2.6rem}.wf-panel .wf-dashboard-hero .wf-hero-action{width:100%}.wf-panel .wf-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.wf-panel .wf-stats .card{min-height:112px;padding:1rem}.wf-panel .wf-stats dd{font-size:2rem}.wf-panel .wf-member-hero h1{font-size:2.8rem}.wf-panel .wf-member-scene{min-height:230px;max-height:250px}}
+@media(prefers-reduced-motion:reduce){.wf-panel .wf-dashboard-hero .wf-hero-action{transform:none!important}}
