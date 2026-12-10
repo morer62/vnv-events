@@ -214,6 +214,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'invite':
             $club->invite($u, inputText($data, 'member'), inputText($data, 'experience'));
             return ['message' => 'Complimentary invitation issued.'];
+        case 'complimentary-ticket':
+            $club->grantComplimentaryTicket($u, inputText($data, 'member'), inputText($data, 'experience'));
+            return ['message' => 'Complimentary ticket confirmed and recorded for the member.'];
         case 'read-notices':
             $club->readNotices($u);
             return ['message' => 'Notifications marked as read.'];

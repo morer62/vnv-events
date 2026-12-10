@@ -154,6 +154,20 @@ $assert(!in_array(null,array_column($club->notices($alba),'read_at'),true) && in
 $club->publishExperience($admin,$inviteEvent,false);
 $assert($club->myExperiences($alba)[0]['status']==='cancelled' && in_array('experience_cancelled',array_column($club->notices($bea),'kind'),true),'event cancellation updates reservations and inbox');
 
+$club->newExperience($admin, [
+    'title'=>'QA manual ticket experience','category'=>'family','description'=>'Local-only fixture.',
+    'location'=>'South Florida','capacity'=>1,'starts'=>$time->modify('+3 days')->format('Y-m-d\TH:i'),
+    'ends'=>$time->modify('+3 days +2 hours')->format('Y-m-d\TH:i'),'deadline'=>$time->modify('+2 days')->format('Y-m-d\TH:i'),
+]);
+$ticketEvent=$club->staffEvents($admin)[0]['id'];
+$club->publishExperience($admin,$ticketEvent,true);
+$deny(fn()=>$club->grantComplimentaryTicket($staff,$alba['id'],$ticketEvent),403,'only Level 1 can confirm a complimentary ticket');
+$club->grantComplimentaryTicket($admin,$alba['id'],$ticketEvent);
+$club->grantComplimentaryTicket($admin,$alba['id'],$ticketEvent);
+$assert(count($club->roster($admin,$ticketEvent))===1,'manual complimentary ticket confirms exactly one place');
+$assert((int)$db->query("SELECT COUNT(*) FROM club_audit WHERE action='complimentary_ticket_granted'")->fetchColumn()===1,'manual ticket has one audit record');
+$deny(fn()=>$club->grantComplimentaryTicket($admin,$bea['id'],$ticketEvent),409,'manual ticket cannot exceed capacity');
+
 $tip = Editorial::today(new DateTimeImmutable('2026-12-04T04:59:00Z'));
 $assert($tip['date'] === '2026-12-03','daily tip uses Eastern date, not UTC');
 $key = Editorial::today()['id'];

@@ -572,6 +572,34 @@ final class Club
         });
     }
 
+    public function grantComplimentaryTicket(array $actor, string $member, string $id): void
+    {
+        $this->staffOnly($actor, true);
+        $this->transaction(function () use ($actor, $member, $id) {
+            $this->query('UPDATE club_users SET status=status WHERE id=?', [$member]);
+            if (!$this->query("SELECT 1 FROM club_users WHERE id=? AND status='active' AND role='member'", [$member])->fetchColumn()) {
+                throw new ClubError('Choose an approved member.', 404);
+            }
+            $event = $this->lockEvent($id);
+            if ($event['status'] !== 'published' || $event['method'] !== 'free' || time() >= (int)$event['starts_at']) {
+                throw new ClubError('Only an upcoming free experience can receive a complimentary ticket.', 409);
+            }
+            $old = $this->query('SELECT id,status FROM club_reservations WHERE user_id=? AND experience_id=?', [$member, $id])->fetch();
+            if (($old['status'] ?? '') === 'confirmed') return;
+            if (($old['status'] ?? '') !== 'invited' && $this->reservedCount($id) >= (int)$event['capacity']) {
+                throw new ClubError('There are no remaining spots for complimentary tickets.', 409);
+            }
+            if ($old) {
+                $this->query("UPDATE club_reservations SET status='confirmed',created_at=? WHERE id=?", [time(), $old['id']]);
+            } else {
+                $this->query("INSERT INTO club_reservations (id,user_id,experience_id,status,created_at) VALUES (?,?,?,'confirmed',?)",
+                    [self::issueId(), $member, $id, time()]);
+            }
+            $this->notify($member, 'rsvp_confirmed', $event['title']);
+            $this->audit($actor['id'], 'complimentary_ticket_granted', $id . ':' . $member);
+        });
+    }
+
     private function release(string $userId, array $event): void
     {
         if ($event['status'] !== 'published' || time() >= (int) $event['starts_at']) return;

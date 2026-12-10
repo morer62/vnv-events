@@ -638,6 +638,12 @@ startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_
 <label>Approved member<select name="member" required><option value="">Choose member</option>
 <?php foreach ($members as $m): if ($m['status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
 </select></label><?php button('Invite'); ?></details><?php endif; ?>
+<?php if ($u['role']==='admin' && $e['status']==='published' && $e['method']==='free' && time() < (int)$e['starts_at']): ?>
+<details><summary>Confirm a complimentary ticket</summary><p>Level 1 can reserve one available place for an approved member. This does not record a payment.</p>
+<?php startForm('complimentary-ticket',['experience'=>$e['id']]); ?>
+<label>Approved member<select name="member" required><option value="">Choose member</option>
+<?php foreach ($members as $m): if ($m['status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
+</select></label><?php button('Confirm complimentary ticket'); ?></details><?php endif; ?>
 <?php if ($admin && $e['status']!=='cancelled'): ?><details><summary>Event staff</summary>
 <?php if (!$eventStaff): ?><p>No active staff accounts are available.</p><?php endif; foreach ($eventStaff as $person):
 $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experience_id']===$e['id'] && $row['user_id']===$person['id']); ?>
