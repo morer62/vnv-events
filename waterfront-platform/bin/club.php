@@ -9,6 +9,8 @@ try {
     switch ($command) {
         case 'migrate':
             $sql = file_get_contents(dirname(__DIR__) . '/database/schema.sql');
+            // Remove whole-line comments before splitting: a comment may contain a semicolon.
+            $sql = preg_replace('/^[ \t]*--[^\r\n]*\r?$/m', '', $sql);
             foreach (explode(';', $sql) as $i => $statement) {
                 if (!trim($statement)) continue;
                 $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
