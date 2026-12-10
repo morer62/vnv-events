@@ -150,8 +150,8 @@ final class PaymentProviders
         if ($webhook !== '' && ($type === 'stripe' && !preg_match('/\Awhsec_[A-Za-z0-9]+\z/D', $webhook))) {
             throw new ClubError('Use the webhook signing secret for this Waterfront endpoint.');
         }
-        if (!$existing && ($secret === '' || $webhook === '')) {
-            throw new ClubError('A new provider needs its secret key and dedicated Waterfront webhook secret.');
+        if (!$existing && $secret === '') {
+            throw new ClubError('A new provider needs its secret key.');
         }
         $secretCipher = $secret !== '' ? self::seal($secret) : ($existing['secret_cipher'] ?? '');
         $webhookCipher = $webhook !== '' ? self::seal($webhook) : ($existing['webhook_cipher'] ?? '');

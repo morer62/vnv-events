@@ -53,7 +53,7 @@ if (DIRECTORY_SEPARATOR !== '\\') {
 $sandbox=[
     'provider_type'=>'stripe','provider_name'=>'Stripe Sandbox','environment'=>'sandbox',
     'public_key'=>'pk_test_Example123','secret_key'=>'sk_test_Example123',
-    'webhook_secret'=>'whsec_Example123',
+    'webhook_secret'=>'',
 ];
 $deny(fn()=>$registry->save($staff,$sandbox),403,'Level 4 cannot save provider');
 $deny(fn()=>$registry->save($admin,array_replace($sandbox,['provider_type'=>'unsupported'])),422,'invalid provider data is rejected');
@@ -64,6 +64,9 @@ $listing=$registry->list($admin);
 $assert(count($listing)===1 && !array_key_exists('secret_cipher',$listing[0]),'list never exposes secret ciphertext or plaintext');
 $deny(fn()=>$registry->activate($staff,$id),403,'Level 4 cannot activate provider');
 $deny(fn()=>$registry->activate($admin,$id),409,'unverified provider cannot activate');
+$registry->verify($admin,$id);
+$deny(fn()=>$registry->activate($admin,$id),409,'provider without webhook secret cannot activate');
+$registry->save($admin,array_replace($sandbox,['provider_id'=>$id,'webhook_secret'=>'whsec_Example123']));
 $registry->verify($admin,$id);
 $registry->activate($admin,$id);
 $assert($registry->checkoutReady() && $registry->activeCredentials()['secret_key']==='sk_test_Example123',

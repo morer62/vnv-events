@@ -86,6 +86,8 @@
 .wf-panel .wf-nav-group.is-open .wf-nav-panel{grid-template-rows:1fr;opacity:1}
 .wf-panel .wf-nav-panel ul{min-height:0;overflow:hidden;margin:.25rem 0 .75rem .75rem;padding:0 0 0 .45rem;border-left:1px solid #49f2c224}
 .wf-panel .wf-nav-panel .sidebar-link{min-height:42px;border-radius:.8rem;color:#c0ceca;font-weight:650;transition:transform .16s ease,background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+.wf-panel #content input:not([type=checkbox]),.wf-panel #content textarea,.wf-panel #content select{font-weight:400}
+.wf-provider-help{max-width:72ch;line-height:1.55;color:#405b59}.wf-provider-help code{overflow-wrap:anywhere;font-size:.9em}
 .wf-panel .wf-nav-panel .sidebar-link:hover,.wf-panel .wf-nav-panel .sidebar-item.active>.sidebar-link{color:#fff;background:linear-gradient(135deg,#49f2c229,#ffffff11);border-color:#49f2c233;box-shadow:inset 0 1px #ffffff14,0 12px 26px #0003;transform:translateX(2px)}
 .wf-panel .wf-nav-panel .sidebar-item.active>.sidebar-link{box-shadow:inset 3px 0 #d5b872,0 12px 26px #0003}
 .wf-panel.sidebar-collapsed{grid-template-columns:0 minmax(0,1fr)}
