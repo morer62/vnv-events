@@ -100,6 +100,7 @@ require_once __DIR__ . '/Club.php';
 require_once __DIR__ . '/MembershipRequests.php';
 require_once __DIR__ . '/MembershipOffers.php';
 require_once __DIR__ . '/MembershipPayments.php';
+require_once __DIR__ . '/TicketReservations.php';
 require_once __DIR__ . '/ManualMembershipGrants.php';
 require_once __DIR__ . '/StripeMembershipGateway.php';
 require_once __DIR__ . '/PaymentSettings.php';

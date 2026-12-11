@@ -666,7 +666,7 @@ final class Club
 
     private function release(string $userId, array $event): void
     {
-        if ($event['status'] !== 'published' || time() >= (int) $event['starts_at']) return;
+        if ($event['method'] !== 'free' || $event['status'] !== 'published' || time() >= (int) $event['starts_at']) return;
         $released = $this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status IN ('confirmed','invited') AND checked_in_at IS NULL", [$userId, $event['id']])->rowCount();
         $this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status='waitlist'", [$userId, $event['id']]);
         if (!$released) return;
@@ -682,6 +682,7 @@ final class Club
     {
         $this->transaction(function () use ($u, $eventId) {
             $event = $this->lockEvent($eventId);
+            if ($event['method'] !== 'free') throw new ClubError('Contact the club for ticket changes.', 409);
             if (time() >= (int) $event['starts_at']) throw new ClubError('Reservations cannot be cancelled here after the experience starts.', 409);
             $this->release($u['id'], $event);
         });
@@ -862,6 +863,7 @@ final class Club
         $this->staffOnly($u, true);
         $this->transaction(function () use ($u, $id, $publish) {
             $e = $this->lockEvent($id);
+            if ($e['method'] !== 'free') throw new ClubError('Ticketed events require the ticket operations workflow.', 409);
             if ($this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?', [$id])->fetchColumn()) {
                 throw new ClubError('Restore the experience before changing its publication status.', 409);
             }
