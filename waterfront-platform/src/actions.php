@@ -261,6 +261,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'new-experience':
             $club->newExperience($u, array_filter($data, 'is_scalar'));
             return ['message'=>'Draft created.'];
+        case 'ticket-draft-configure':
+            $club->saveTicketConfiguration($u,inputText($data,'experience'),inputText($data,'kind'),$data);
+            return ['message'=>'Ticket draft saved. Paid sales are not available yet.'];
         case 'update-experience':
             $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'));
             return ['message'=>'Draft updated.'];

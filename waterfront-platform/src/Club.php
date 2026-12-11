@@ -778,6 +778,48 @@ final class Club
         });
     }
 
+    /** Configuration only: paid ticket sales remain disabled. */
+    public function ticketConfiguration(array $u, string $eventId): array
+    {
+        $this->staffOnly($u, true);
+        return [
+            'types'=>$this->query('SELECT * FROM club_event_ticket_types WHERE experience_id=? ORDER BY name', [$eventId])->fetchAll(),
+            'stages'=>$this->query('SELECT * FROM club_event_ticket_stages WHERE experience_id=? ORDER BY starts_at', [$eventId])->fetchAll(),
+            'inventory'=>$this->query('SELECT i.* FROM club_event_ticket_inventory i JOIN club_event_ticket_types t ON t.id=i.ticket_type_id WHERE t.experience_id=?', [$eventId])->fetchAll(),
+        ];
+    }
+
+    public function saveTicketConfiguration(array $u, string $eventId, string $kind, array $data): void
+    {
+        $this->staffOnly($u, true);
+        $this->transaction(function () use ($u,$eventId,$kind,$data) {
+            $event = $this->lockEvent($eventId);
+            if ($event['status'] !== 'draft') throw new ClubError('Ticket configuration is available only on event drafts.', 409);
+            if ($kind === 'type') {
+                $name = trim((string)($data['name'] ?? ''));
+                $description = trim((string)($data['description'] ?? ''));
+                $price = (string)($data['price'] ?? '');
+                if ($name === '' || mb_strlen($name) > 120 || mb_strlen($description) > 500 || !preg_match('/\A([0-9]{1,6})(?:\.([0-9]{1,2}))?\z/', $price, $m)) throw new ClubError('Provide a ticket name, description and valid price.');
+                $cents = (int)$m[1]*100 + (int)str_pad($m[2] ?? '',2,'0');
+                $this->query('INSERT INTO club_event_ticket_types (id,experience_id,name,description,price_cents) VALUES (?,?,?,?,?)', [self::issueId(),$eventId,$name,$description,$cents]);
+            } elseif ($kind === 'stage') {
+                $name = trim((string)($data['name'] ?? ''));
+                $start = self::localTime($data['starts'] ?? '');
+                $end = self::localTime($data['ends'] ?? '');
+                $discount = filter_var($data['discount'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>0,'max_range'=>100]]);
+                if ($name === '' || mb_strlen($name)>120 || $end <= $start || $end > (int)$event['starts_at'] || $discount === false) throw new ClubError('Check the stage name, dates and discount.');
+                $this->query('INSERT INTO club_event_ticket_stages (id,experience_id,name,starts_at,ends_at,discount_percent) VALUES (?,?,?,?,?,?)', [self::issueId(),$eventId,$name,$start,$end,$discount]);
+            } elseif ($kind === 'inventory') {
+                $type = (string)($data['ticket_type'] ?? ''); $stage = (string)($data['stage'] ?? '');
+                $quantity = filter_var($data['quantity'] ?? '', FILTER_VALIDATE_INT, ['options'=>['min_range'=>0,'max_range'=>100000]]);
+                if ($quantity === false || !$this->query('SELECT 1 FROM club_event_ticket_types WHERE id=? AND experience_id=?',[$type,$eventId])->fetchColumn() || !$this->query('SELECT 1 FROM club_event_ticket_stages WHERE id=? AND experience_id=?',[$stage,$eventId])->fetchColumn()) throw new ClubError('Choose a valid ticket, stage and quantity.');
+                $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'ON DUPLICATE KEY UPDATE quantity=VALUES(quantity)' : 'ON CONFLICT(ticket_type_id,stage_id) DO UPDATE SET quantity=excluded.quantity';
+                $this->query('INSERT INTO club_event_ticket_inventory (ticket_type_id,stage_id,quantity) VALUES (?,?,?) '.$upsert,[$type,$stage,$quantity]);
+            } else throw new ClubError('Unknown ticket configuration.');
+            $this->audit($u['id'],'ticket_draft_configured',$eventId);
+        });
+    }
+
     public function updateExperience(array $u, string $id, array $data): void
     {
         $this->staffOnly($u, true);
@@ -824,6 +866,7 @@ final class Club
                 throw new ClubError('Restore the experience before changing its publication status.', 409);
             }
             if ($publish && ($e['status'] !== 'draft' || time() >= (int) $e['deadline'])) throw new ClubError('Only upcoming drafts can be published.', 409);
+            if ($publish && $this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn()) throw new ClubError('Paid ticket sales are not available yet. This draft cannot be published.',409);
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
             $this->query('UPDATE club_experiences SET status=? WHERE id=?', [$publish ? 'published' : 'cancelled', $id]);
             if (!$publish) {

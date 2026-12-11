@@ -312,6 +312,33 @@ CREATE TABLE IF NOT EXISTS club_archived_experiences (
     FOREIGN KEY (experience_id) REFERENCES club_experiences(id),
     FOREIGN KEY (actor_id) REFERENCES club_users(id)
 );
+-- Draft ticket configuration follows VNV's ticket types, sales stages and inventory.
+-- This configuration does not enable paid checkout.
+CREATE TABLE IF NOT EXISTS club_event_ticket_types (
+    id CHAR(32) PRIMARY KEY,
+    experience_id CHAR(32) NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    price_cents INT NOT NULL,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id)
+);
+CREATE TABLE IF NOT EXISTS club_event_ticket_stages (
+    id CHAR(32) PRIMARY KEY,
+    experience_id CHAR(32) NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    starts_at BIGINT NOT NULL,
+    ends_at BIGINT NOT NULL,
+    discount_percent INT NOT NULL,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id)
+);
+CREATE TABLE IF NOT EXISTS club_event_ticket_inventory (
+    ticket_type_id CHAR(32) NOT NULL,
+    stage_id CHAR(32) NOT NULL,
+    quantity INT NOT NULL,
+    PRIMARY KEY (ticket_type_id,stage_id),
+    FOREIGN KEY (ticket_type_id) REFERENCES club_event_ticket_types(id),
+    FOREIGN KEY (stage_id) REFERENCES club_event_ticket_stages(id)
+);
 CREATE TABLE IF NOT EXISTS club_reservations (
     id CHAR(32) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,

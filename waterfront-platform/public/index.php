@@ -155,7 +155,7 @@ try {
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
-                'new-experience','update-experience','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
+                'new-experience','update-experience','ticket-draft-configure','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
@@ -734,6 +734,14 @@ field('Start (Eastern)','starts','datetime-local','',easternInput($e['starts_at'
 field('End (Eastern)','ends','datetime-local','',easternInput($e['ends_at']));
 field('Registration deadline (Eastern)','deadline','datetime-local','',easternInput($e['deadline'])); button('Save draft'); ?>
 </details><?php endif; ?>
+<?php if ($admin && $e['status']==='draft'): $ticketConfig=$club->ticketConfiguration($u,$e['id']); ?>
+<details><summary>Ticket configuration (draft only)</summary><p>Define custom ticket types, sales stages and quantities. Paid sales are not yet available; drafts with tickets cannot be published.</p>
+<h3>Ticket types</h3><?php foreach ($ticketConfig['types'] as $type): ?><p><?= h($type['name']) ?> · $<?= h(number_format($type['price_cents']/100,2)) ?> — <?= h($type['description']) ?></p><?php endforeach; ?>
+<?php startForm('ticket-draft-configure',['experience'=>$e['id'],'kind'=>'type']); field('Ticket name','name'); field('Description','description'); field('Price in USD','price'); button('Add ticket type'); ?>
+<h3>Sales stages</h3><?php foreach ($ticketConfig['stages'] as $stage): ?><p><?= h($stage['name']) ?> · <?= h($stage['discount_percent']) ?>% · <?= h(eastern($stage['starts_at'])) ?> – <?= h(eastern($stage['ends_at'])) ?></p><?php endforeach; ?>
+<?php startForm('ticket-draft-configure',['experience'=>$e['id'],'kind'=>'stage']); field('Stage name','name'); field('Starts (Eastern)','starts','datetime-local'); field('Ends (Eastern)','ends','datetime-local'); field('Discount percent','discount','number','','0'); button('Add sales stage'); ?>
+<?php if ($ticketConfig['types'] && $ticketConfig['stages']): ?><h3>Inventory by ticket and stage</h3><?php startForm('ticket-draft-configure',['experience'=>$e['id'],'kind'=>'inventory']); ?><label>Ticket<select name="ticket_type" required><?php foreach ($ticketConfig['types'] as $type): ?><option value="<?= h($type['id']) ?>"><?= h($type['name']) ?></option><?php endforeach; ?></select></label><label>Stage<select name="stage" required><?php foreach ($ticketConfig['stages'] as $stage): ?><option value="<?= h($stage['id']) ?>"><?= h($stage['name']) ?></option><?php endforeach; ?></select></label><?php field('Quantity','quantity','number'); button('Save inventory'); ?><?php endif; ?></details>
+<?php endif; ?>
 <?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
 startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_enabled'])?1:0]); button(empty($e['gallery_enabled'])?'Open private album':'Close private album'); endif; ?>
 <?php if ($u['role']==='admin' && $e['status']==='published' && time() < (int)$e['deadline']): ?>
