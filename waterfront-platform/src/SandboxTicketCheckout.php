@@ -7,6 +7,8 @@ interface SandboxTicketGateway
     public function retrieve(string $session, array $options): object;
     public function expire(string $session, array $options): object;
     public function refunds(string $charge, array $options): object;
+    public function sessionsForPayment(string $intent, array $options): object;
+    public function payment(string $intent, array $options): object;
 }
 
 /** Reuses the Stripe SDK and hosted Checkout approach of VNV membership. */
@@ -41,9 +43,19 @@ final class StripeSandboxTicketGateway implements SandboxTicketGateway
     {
         return $this->client->refunds->all(['charge'=>$charge,'limit'=>100],$options);
     }
+
+    public function sessionsForPayment(string $intent, array $options): object
+    {
+        return $this->client->checkout->sessions->all(['payment_intent'=>$intent,'limit'=>10],$options);
+    }
+
+    public function payment(string $intent, array $options): object
+    {
+        return $this->client->paymentIntents->retrieve($intent, [], $options);
+    }
 }
 
-/** Server-side sandbox only. Not wired to any member route, webhook or live key. */
+/** Server-side sandbox only. Not wired to any member route or live key. */
 final class SandboxTicketCheckout
 {
     public function __construct(private readonly TicketReservations $tickets, private readonly SandboxTicketGateway $gateway) {}
@@ -85,14 +97,50 @@ final class SandboxTicketCheckout
         return $url;
     }
 
-    public function reconcile(string $holdId, string $sessionRef): array
+    public function reconcile(string $holdId, string $sessionRef, ?string $eventAccount = null): array
     {
         $hold=$this->tickets->checkoutClaim($holdId);
+        if ($eventAccount !== null && $hold['checkout_account'] !== $eventAccount) {
+            throw new ClubError('Event and reservation use different Stripe accounts.',409);
+        }
         $ref=self::reference($sessionRef);
         if ($hold['checkout_ref'] !== null && $hold['checkout_ref'] !== $ref) {
             throw new ClubError('This reservation belongs to a different checkout.',409);
         }
         return $this->observe($hold,$ref,$this->gateway->retrieve($ref,self::accountOptions($hold)));
+    }
+
+    /** Canonical provider lookup also handles a refund arriving before Checkout completion. */
+    public function reconcileRefund(string $intent, string $account): ?array
+    {
+        if (!preg_match('/\Api_[A-Za-z0-9_]{8,180}\z/D',$intent)
+            || ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D',$account))) {
+            throw new ClubError('Invalid provider payment reference.',422);
+        }
+        $options=$account==='platform'?[]:['stripe_account'=>$account];
+        $list=$this->gateway->sessionsForPayment($intent,$options);
+        if (($list->has_more ?? null) !== false || !is_array($list->data ?? null)) throw new ClubError('Checkout lookup needs review.',409);
+        $matches=array_values(array_filter($list->data,static fn($session)=>
+            ($session->metadata->waterfront_program ?? '')==='event_ticket'));
+        if (!$matches) {
+            $payment=$this->gateway->payment($intent,$options);
+            if (($payment->id ?? '')!==$intent || ($payment->livemode ?? null)!==false
+                || ($payment->metadata->waterfront_program ?? '')==='event_ticket') {
+                throw new ClubError('Ticket checkout not yet available for refund reconciliation.',409);
+            }
+            return null; // The account can also be used for non-ticket activity.
+        }
+        if (count($matches)!==1) throw new ClubError('Multiple checkouts match a payment. Keep inventory for review.',409);
+        $holdId=(string)($matches[0]->metadata->hold_id ?? '');
+        if (!preg_match('/\A[a-f0-9]{32}\z/D',$holdId)) throw new ClubError('Refund has no valid reservation reference.',409);
+        $hold=$this->tickets->checkoutClaim($holdId);
+        $ref=self::reference((string)($matches[0]->id ?? ''));
+        if ($hold['checkout_account']!==$account || ($hold['checkout_ref']!==null && $hold['checkout_ref']!==$ref)) {
+            throw new ClubError('Refund does not belong to the expected checkout account and session.',409);
+        }
+        $session=$this->gateway->retrieve($ref,$options);
+        if (($session->payment_intent->id ?? '')!==$intent) throw new ClubError('Refund does not match the checkout payment.',409);
+        return $this->observe($hold,$ref,$session);
     }
 
     public function closeUnpaid(string $holdId): array

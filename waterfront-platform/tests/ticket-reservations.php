@@ -116,6 +116,8 @@ $fake = new class implements SandboxTicketGateway {
     public bool $loseFirstResponse = false;
     public bool $completeDuringClose = false;
     public bool $refundPending = false;
+    public bool $delaySessionLookup = false;
+    public bool $unrelatedPayment = false;
     public ?object $session = null;
     public array $requests = [];
     public array $readOptions = [];
@@ -166,6 +168,17 @@ $fake = new class implements SandboxTicketGateway {
             'id'=>'re_test_Refund123','charge'=>$charge,'payment_intent'=>$pi->id,'currency'=>'usd','amount'=>$amount,
             'status'=>$this->refundPending?'pending':'succeeded',
         ]]];
+    }
+    public function sessionsForPayment(string $intent,array $options): object
+    {
+        if ($this->delaySessionLookup || $this->unrelatedPayment) return (object)['has_more'=>false,'data'=>[]];
+        return (object)['has_more'=>false,'data'=>[$this->session]];
+    }
+    public function payment(string $intent,array $options): object
+    {
+        return (object)['id'=>$intent,'livemode'=>false,'metadata'=>(object)[
+            'waterfront_program'=>$this->unrelatedPayment?'membership':'event_ticket',
+        ]];
     }
 };
 $adapter=new SandboxTicketCheckout($tickets,$fake);
@@ -239,6 +252,104 @@ $assert($usedRefund['state']==='confirmed' && (int)$usedRefund['refunded_cents']
     'a full refund after check-in preserves the attendance record and does not release its seat');
 try { new StripeSandboxTicketGateway('sk_live_NotARealKey'); $assert(false,'reject live keys'); }
 catch (InvalidArgumentException) { $assert(true,'sandbox adapter refuses live keys before making requests'); }
+
+$whEvent=$event(1);
+[$wt,$ws]=$tier($whEvent,1);
+$whHold=$tickets->hold($a,$whEvent,$wt,$ws);
+$fake->session=null;
+$adapter->start($a,$whHold['id'],'platform');
+$fake->paid(3200);
+$checkoutRef=$fake->session->id;
+$intentRef=$fake->session->payment_intent->id;
+$inbox=new TicketWebhookInbox($db,'platform');
+$secret='whsec_LocalTicketWebhookFixture';
+$signed=static function (string $id,string $type,array $object,array $override=[],?int $when=null) use ($secret): array {
+    $time=$when??time();
+    $raw=json_encode(array_replace([
+        'id'=>$id,'object'=>'event','livemode'=>false,'type'=>$type,'data'=>['object'=>$object],
+    ],$override),JSON_THROW_ON_ERROR);
+    return [$raw,'t='.$time.',v1='.hash_hmac('sha256',$time.'.'.$raw,$secret)];
+};
+$envelope=['object'=>'checkout.session','id'=>$checkoutRef,
+    'customer_details'=>['email'=>'qa-private@example.test'],
+    'payment_status'=>'paid','amount_total'=>1,
+    'metadata'=>['waterfront_program'=>'event_ticket','hold_id'=>$whHold['id']]];
+[$raw,$sig]=$signed('evt_QaCompleted00','checkout.session.completed',$envelope);
+$deny(fn()=>TicketWebhookInbox::notice($raw.' ',$sig,$secret,'platform'),400,'a modified Stripe webhook body fails signature verification');
+[$oldBody,$oldSig]=$signed('evt_QaExpiredSig0','checkout.session.completed',$envelope,[],time()-600);
+$deny(fn()=>TicketWebhookInbox::notice($oldBody,$oldSig,$secret,'platform'),400,'a stale Stripe webhook signature fails verification');
+[$liveBody,$liveSig]=$signed('evt_QaLiveIgnored','checkout.session.completed',$envelope,['livemode'=>true]);
+$assert(TicketWebhookInbox::notice($liveBody,$liveSig,$secret,'platform')===null,'signed live-mode webhook is ignored by the sandbox');
+[$otherBody,$otherSig]=$signed('evt_QaWrongAccount','checkout.session.completed',$envelope,['account'=>'acct_NotThisAccount']);
+$assert(TicketWebhookInbox::notice($otherBody,$otherSig,$secret,'platform')===null,'a signed event for another account is ignored');
+[$membershipBody,$membershipSig]=$signed('evt_QaNonTicket00','checkout.session.completed',array_replace($envelope,[
+    'metadata'=>['waterfront_program'=>'membership','hold_id'=>$whHold['id']],
+]));
+$assert(TicketWebhookInbox::notice($membershipBody,$membershipSig,$secret,'platform')===null,'membership checkout stays outside the ticket inbox');
+
+[$refundRaw,$refundSig]=$signed('evt_QaRefundFirst','refund.created',['object'=>'refund','payment_intent'=>$intentRef]);
+$notice=TicketWebhookInbox::notice($refundRaw,$refundSig,$secret,'platform');
+$inbox->enqueue($notice); $inbox->enqueue($notice);
+$assert((int)$db->query('SELECT COUNT(*) FROM club_event_ticket_notifications')->fetchColumn()===1
+    && $tickets->checkoutClaim($whHold['id'])['state']==='checkout_pending','duplicate signed notification queues once without issuing or releasing a seat');
+$fake->delaySessionLookup=true;
+$assert($inbox->process($adapter)['retry']===1 && $tickets->checkoutClaim($whHold['id'])['state']==='checkout_pending','refund lookup delay backs off and retains the seat');
+$fake->delaySessionLookup=false;
+$sql('UPDATE club_event_ticket_notifications SET next_at=? WHERE event_id=?',[time()-1,$notice['id']]);
+$assert($inbox->process($adapter)['done']===1 && $tickets->checkoutClaim($whHold['id'])['state']==='refunded'
+    && $club->roster($admin,$whEvent)===[],'signed full refund before completion releases without issuing admission');
+$completed=TicketWebhookInbox::notice($raw,$sig,$secret,'platform');
+$inbox->enqueue($completed);
+$stored=$sql('SELECT * FROM club_event_ticket_notifications WHERE event_id=?',[$completed['id']])->fetch();
+$assert(!str_contains(json_encode($stored,JSON_THROW_ON_ERROR),'qa-private@example.test')
+    && !in_array('amount_total',array_keys($stored),true),'durable notification stores no payload, amounts or customer data');
+$assert($inbox->process($adapter)['done']===1 && $tickets->checkoutClaim($whHold['id'])['state']==='refunded','out-of-order signed completion does not reopen a fully refunded ticket');
+
+[$retryRaw,$retrySig]=$signed('evt_QaNeedsReview','refund.updated',['object'=>'refund','payment_intent'=>$intentRef]);
+$retryNotice=TicketWebhookInbox::notice($retryRaw,$retrySig,$secret,'platform');
+$inbox->enqueue($retryNotice);
+$sql('UPDATE club_event_ticket_notifications SET lease_until=?,lease_token=? WHERE event_id=?',[time()+120,Club::issueId(),$retryNotice['id']]);
+$assert($inbox->process($adapter)['done']===0,'processing respects a current worker lease');
+$sql('UPDATE club_event_ticket_notifications SET attempts=7,lease_until=? WHERE event_id=?',[time()-1,$retryNotice['id']]);
+$fake->delaySessionLookup=true;
+$assert($inbox->process($adapter)['review']===1 && $inbox->reviewQueue()[0]['event_id']===$retryNotice['id'],'a stuck event is leased again and eventually moved to operator review');
+$fake->delaySessionLookup=false;
+$assert($inbox->retryReviewed($retryNotice['id']) && $inbox->process($adapter)['done']===1,'operator can replay a reviewed event without reviving a refunded seat');
+$fake->unrelatedPayment=true;
+[$unrelatedRaw,$unrelatedSig]=$signed('evt_QaOtherRefund','refund.updated',['object'=>'refund','payment_intent'=>$intentRef]);
+$inbox->enqueue(TicketWebhookInbox::notice($unrelatedRaw,$unrelatedSig,$secret,'platform'));
+$assert($inbox->process($adapter)['ignored']===1,'refund confirmed as non-ticket activity is ignored');
+$fake->unrelatedPayment=false;
+
+$paidViaWebhook=$tickets->hold($b,$whEvent,$wt,$ws);
+$fake->session=null;
+$adapter->start($b,$paidViaWebhook['id'],'platform');
+$noticeFor=static function (string $id,string $type,array $hold) use ($signed,$fake,$secret,$inbox): array {
+    [$raw,$signature]=$signed($id,$type,[
+        'object'=>'checkout.session','id'=>$fake->session->id,'payment_status'=>'paid','amount_total'=>1,
+        'metadata'=>['waterfront_program'=>'event_ticket','hold_id'=>$hold['id']],
+    ]);
+    $notice=TicketWebhookInbox::notice($raw,$signature,$secret,'platform');
+    $inbox->enqueue($notice);
+    return $notice;
+};
+$paidNotice=$noticeFor('evt_QaPaidSecond0','checkout.session.completed',$paidViaWebhook);
+$assert($inbox->process($adapter)['retry']===1 && $club->roster($admin,$whEvent)===[],'webhook snapshot alone cannot fulfill while Stripe says unpaid');
+$fake->paid();
+$sql('UPDATE club_event_ticket_notifications SET next_at=? WHERE event_key=?',[time()-1,hash('sha256',$paidNotice['id'])]);
+$assert($inbox->process($adapter)['done']===1 && count($club->roster($admin,$whEvent))===1,'worker issues exactly one admission from canonical Stripe payment');
+$inbox->enqueue($paidNotice);
+$assert($inbox->process($adapter)['done']===0 && count($club->roster($admin,$whEvent))===1,'post-fulfillment Stripe replay is a no-op');
+
+$expiringEvent=$event(1); [$expType,$expStage]=$tier($expiringEvent,1);
+$expiring=$tickets->hold($b,$expiringEvent,$expType,$expStage);
+$fake->session=null;
+$adapter->start($b,$expiring['id'],'platform');
+$expiredNotice=$noticeFor('evt_QaExpirySecond','checkout.session.expired',$expiring);
+$assert($inbox->process($adapter)['retry']===1,'an expiry notification cannot release a checkout that is still open');
+$fake->session->status='expired';
+$sql('UPDATE club_event_ticket_notifications SET next_at=? WHERE event_key=?',[time()-1,hash('sha256',$expiredNotice['id'])]);
+$assert($inbox->process($adapter)['done']===1 && $tickets->hold($c,$expiringEvent,$expType,$expStage)['state']==='held','canonical expiry makes the tier seat available again');
 
 $realSandbox = getenv('WATERFRONT_RUN_STRIPE_TICKET_SMOKE') === '1';
 if ($realSandbox) {

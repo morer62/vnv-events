@@ -371,6 +371,22 @@ CREATE TABLE IF NOT EXISTS club_event_ticket_holds (
     FOREIGN KEY (ticket_type_id,stage_id) REFERENCES club_event_ticket_inventory(ticket_type_id,stage_id),
     FOREIGN KEY (reservation_id) REFERENCES club_reservations(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS club_event_ticket_notifications (
+    event_key CHAR(64) PRIMARY KEY,
+    event_id VARCHAR(191) NOT NULL,
+    account_key CHAR(64) NOT NULL,
+    provider_account VARCHAR(100) NOT NULL,
+    event_type VARCHAR(45) NOT NULL,
+    hold_id CHAR(32),
+    reference_id VARCHAR(191) NOT NULL,
+    received_at BIGINT NOT NULL,
+    next_at BIGINT NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    status VARCHAR(12) NOT NULL DEFAULT 'queued',
+    lease_token CHAR(32),
+    lease_until BIGINT,
+    finished_at BIGINT
+);
 CREATE TABLE IF NOT EXISTS club_staff_assignments (
     experience_id CHAR(32) NOT NULL,
     user_id CHAR(32) NOT NULL,

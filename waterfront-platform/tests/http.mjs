@@ -4,6 +4,7 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
+import { createHmac } from 'node:crypto';
 
 const socket = createServer();
 await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
@@ -12,9 +13,12 @@ await new Promise(resolve => socket.close(resolve));
 const dir = await mkdtemp(join(tmpdir(), 'waterfront-http-'));
 const origin = 'http://127.0.0.1:' + port;
 const mounted = process.argv.includes('--mounted');
+const ticketWebhook = process.argv.includes('--ticket-webhook');
 const base = origin + (mounted ? '/club' : '');
 const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir,
-    WATERFRONT_STRIPE_KEY:'sk_test_HttpChecksOnly', WATERFRONT_STRIPE_WEBHOOK_SECRET:'whsec_HttpChecksOnly', WATERFRONT_TEST_CHECKOUT_ENABLED:'0' };
+    WATERFRONT_STRIPE_KEY:'sk_test_HttpChecksOnly', WATERFRONT_STRIPE_WEBHOOK_SECRET:'whsec_HttpChecksOnly', WATERFRONT_TEST_CHECKOUT_ENABLED:'0',
+    WATERFRONT_TICKET_SANDBOX_WEBHOOK_ENABLED:ticketWebhook ? '1' : '0', WATERFRONT_TICKET_SANDBOX_ACCOUNT:'platform',
+    WATERFRONT_TICKET_SANDBOX_WEBHOOK_SECRET:'whsec_HttpTicketFixtureOnly' };
 execFileSync('php', ['bin/club.php','migrate'], { env, windowsHide:true });
 const server = spawn('php',['-S','127.0.0.1:' + port,'-t',mounted ? resolve('../public/waterfront') : 'public'],{ env, windowsHide:true, stdio:'ignore' });
 const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true, county:'Broward' };
@@ -75,6 +79,24 @@ try {
     assert.equal((await fetch(base + '/assets.php?file=.env')).status,404);
     assert.equal((await fetch(base + '/membership-webhook.php')).status,405,'webhook accepts POST only');
     assert.equal((await fetch(base + '/membership-webhook.php',{method:'POST',body:'{}'})).status,400,'unsigned webhook is rejected');
+    const ticketWebhookUrl=base+'/ticket-sandbox-webhook.php';
+    assert.equal((await fetch(ticketWebhookUrl)).status,ticketWebhook?405:404,'ticket webhook is off by default and accepts POST only when enabled');
+    assert.equal((await fetch(ticketWebhookUrl,{method:'POST',body:'{}'})).status,ticketWebhook?400:404,'ticket webhook does not accept unsigned payloads');
+    if (ticketWebhook) {
+        const body=JSON.stringify({object:'event',id:'evt_HttpTicketFixture',type:'checkout.session.expired',livemode:false,
+            data:{object:{object:'checkout.session',id:'cs_test_HttpTicketFixture',
+                metadata:{waterfront_program:'event_ticket',hold_id:'ab'.repeat(16)},customer_details:{email:'not-in-queue@example.test'}}}});
+        const time=Math.floor(Date.now()/1000);
+        const digest=createHmac('sha256',env.WATERFRONT_TICKET_SANDBOX_WEBHOOK_SECRET).update(time+'.'+body).digest('hex');
+        const signature='t='+time+',v1='+digest;
+        for (let i=0;i<2;i++) {
+            assert.equal((await fetch(ticketWebhookUrl,{method:'POST',headers:{'Stripe-Signature':signature},body})).status,204);
+        }
+        const row=JSON.parse(cli(['-r','require "src/bootstrap.php"; echo json_encode(connectClub()->query("SELECT * FROM club_event_ticket_notifications")->fetchAll());']));
+        assert.equal(row.length,1,'two signed HTTP deliveries store just one notification');
+        assert.equal(row[0].status,'queued','HTTP acknowledgement does not fulfill a ticket');
+        assert.ok(!JSON.stringify(row[0]).includes('not-in-queue'),'the provider payload is not stored');
+    }
     if (mounted) {
         for (const path of ['/login/', '/dashboard/']) {
             const redirect = await fetch(origin + path, {redirect:'manual'});
