@@ -7,6 +7,9 @@ declare(strict_types=1);
  */
 final class TicketReservations
 {
+    private const CHECKOUT_SECONDS = 35 * 60;
+    private const MIN_CHECKOUT_SECONDS = 31 * 60;
+
     public function __construct(private readonly PDO $db) {}
 
     private function query(string $sql, array $data = []): PDOStatement
@@ -105,9 +108,12 @@ final class TicketReservations
     }
 
     /** Claim before calling the provider; use the hold ID as the provider idempotency key. */
-    public function beginCheckout(array $member, string $id): array
+    public function beginCheckout(array $member, string $id, string $account): array
     {
-        return $this->transaction(function () use ($member,$id): array {
+        if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D',$account)) {
+            throw new ClubError('Invalid ticket payment account.', 422);
+        }
+        return $this->transaction(function () use ($member,$id,$account): array {
             $this->lockMember($member['id'], true);
             $initial = $this->byId($id);
             if ($initial['user_id'] !== $member['id']) throw new ClubError('Ticket reservation not found.', 404);
@@ -117,33 +123,72 @@ final class TicketReservations
                 || time() >= min((int)$event['starts_at'],(int)$event['deadline'])) {
                 throw new ClubError('This event is not accepting checkouts.', 409);
             }
-            if ($hold['state'] === 'checkout_pending') return $hold;
-            if ($hold['state'] !== 'held' || (int)$hold['expires_at'] <= time()) throw new ClubError('Ticket reservation expired.', 409);
-            $this->query("UPDATE club_event_ticket_holds SET state='checkout_pending' WHERE id=?", [$id]);
+            if ($hold['state'] === 'checkout_pending') {
+                if ($hold['checkout_account'] !== $account) throw new ClubError('The checkout account cannot change.', 409);
+                return $hold;
+            }
+            $now = time();
+            if ($hold['state'] !== 'held' || (int)$hold['expires_at'] <= $now) throw new ClubError('Ticket reservation expired.', 409);
+            $stageEnd = $this->query('SELECT ends_at FROM club_event_ticket_stages WHERE id=? AND experience_id=?',
+                [$hold['stage_id'],$hold['experience_id']])->fetchColumn();
+            $deadline = min((int)$stageEnd,(int)$event['starts_at'],(int)$event['deadline'],$now+self::CHECKOUT_SECONDS);
+            if ($deadline - $now < self::MIN_CHECKOUT_SECONDS) throw new ClubError('Not enough time remains to start checkout.', 409);
+            $this->query("UPDATE club_event_ticket_holds SET state='checkout_pending',checkout_account=?,checkout_deadline=? WHERE id=?", [$account,$deadline,$id]);
             return $this->byId($id);
         });
     }
 
+    /** Internal lookup for provider reconciliation, not a member-facing endpoint. */
+    public function checkoutClaim(string $id): array
+    {
+        $hold = $this->byId($id);
+        if ($hold['checkout_account'] === null) throw new ClubError('No checkout was started for this reservation.', 409);
+        return $hold;
+    }
+
     /**
      * Internal only. Accepts canonical provider evidence, never client fields or
-     * a redirect. The future adapter must verify provider account and session,
-     * bind metadata to the hold, and verify a captured, unrefunded payment.
+     * a redirect. The adapter verifies the provider account, session metadata,
+     * capture, and canonical refund totals before calling this method.
      */
     public function recordVerifiedCheckout(
-        string $id, string $checkoutRef, string $state, int $amount, string $currency, ?string $paymentRef = null
+        string $id, string $checkoutRef, string $state, int $amount, string $currency, ?string $paymentRef = null,
+        int $refunded = 0
     ): array {
         if (!preg_match('/\A[A-Za-z0-9_-]{8,190}\z/D',$checkoutRef) || !in_array($state,['open','expired','paid'],true)
+            || $refunded < 0 || $refunded > $amount || ($state !== 'paid' && $refunded !== 0)
             || ($state === 'paid' && !preg_match('/\A[A-Za-z0-9_-]{8,190}\z/D',$paymentRef ?? ''))) {
             throw new ClubError('Invalid checkout evidence.', 422);
         }
-        return $this->transaction(function () use ($id,$checkoutRef,$state,$amount,$currency,$paymentRef): array {
+        return $this->transaction(function () use ($id,$checkoutRef,$state,$amount,$currency,$paymentRef,$refunded): array {
             $initial = $this->byId($id);
             if ($initial['user_id'] !== null) $this->lockMember($initial['user_id'], false);
             $event = $this->lockEvent($initial['experience_id']);
             $hold = $this->byId($id);
             if ((int)$hold['amount_cents'] !== $amount || $currency !== 'usd'
-                || ($hold['checkout_ref'] !== null && $hold['checkout_ref'] !== $checkoutRef)) {
+                || ($hold['checkout_ref'] !== null && $hold['checkout_ref'] !== $checkoutRef)
+                || ($state === 'paid' && $hold['payment_ref'] !== null && $hold['payment_ref'] !== $paymentRef)) {
                 throw new ClubError('Checkout evidence does not match this ticket.', 409);
+            }
+            if ($state === 'paid' && in_array($hold['state'],['checkout_pending','confirmed','refunded'],true)
+                && ($refunded > 0 || (int)$hold['refunded_cents'] > 0)) {
+                // Ignore older observations: a webhook replay must not revive an
+                // already refunded seat or fulfill a partially refunded payment.
+                if ($refunded <= (int)$hold['refunded_cents']) return $hold;
+                $next = $hold['state'];
+                if ($refunded === $amount) {
+                    $checkedIn = $hold['reservation_id'] !== null
+                        && $this->query('SELECT 1 FROM club_reservations WHERE id=? AND checked_in_at IS NOT NULL', [$hold['reservation_id']])->fetchColumn();
+                    if (!$checkedIn) {
+                        if ($hold['reservation_id'] !== null) {
+                            $this->query("UPDATE club_reservations SET status='cancelled' WHERE id=? AND checked_in_at IS NULL", [$hold['reservation_id']]);
+                        }
+                        $next = 'refunded';
+                    }
+                }
+                $this->query('UPDATE club_event_ticket_holds SET checkout_ref=?,payment_ref=?,refunded_cents=?,state=? WHERE id=?',
+                    [$checkoutRef,$paymentRef,$refunded,$next,$id]);
+                return $this->byId($id);
             }
             if ($hold['state'] === 'confirmed' && $state === 'paid' && $hold['payment_ref'] === $paymentRef) return $hold;
             if ($hold['state'] === 'released' && $state === 'expired' && $hold['checkout_ref'] === $checkoutRef) return $hold;
