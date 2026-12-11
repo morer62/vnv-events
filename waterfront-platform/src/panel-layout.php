@@ -33,6 +33,7 @@ function panelNavigation(array $u, array $home): array
             ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
+            ['Sponsor profiles', '?view=operations&section=sponsors', 'users', 'sponsors'],
             ['CRM', '?view=operations&section=crm', 'users', 'crm'],
             ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],
             ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
@@ -56,7 +57,8 @@ function panelNavigation(array $u, array $home): array
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
         ['My Events', '?view=mine', 'ticket', 'mine'],
         ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
-        ...($home['member_profile'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
+        ...($u['status'] === 'active' ? [['Club sponsors', '?view=sponsors', 'users', 'sponsors']] : []),
+        ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
     ], 'Account'=>[
         ['Profile & Settings', '?view=profile', 'user', 'profile'],
         ...($u['status'] === 'active' && $u['role'] === 'member' ? [['Notifications', '?view=notices', 'bell', 'notices']] : []),

@@ -13,6 +13,11 @@ final class Community
         return setting('WATERFRONT_ENV') === 'local' || setting('WATERFRONT_COMMUNITY_ENABLED') === '1';
     }
 
+    public static function connectionsEnabled(): bool
+    {
+        return setting('WATERFRONT_CONNECTIONS_ENABLED', '1') === '1';
+    }
+
     private function statement(string $sql, array $args = []): PDOStatement
     {
         $query = $this->db->prepare($sql);
@@ -20,9 +25,9 @@ final class Community
         return $query;
     }
 
-    private function member(array $u): void
+    private function member(array $u, bool $requiresPhotos = true): void
     {
-        if (!self::enabled()) throw new ClubError('Memories is not available.', 404);
+        if ($requiresPhotos && !self::enabled()) throw new ClubError('Memories is not available.', 404);
         if ($u['status'] !== 'active' || $u['role'] !== 'member') throw new ClubError('Approved club membership is required.', 403);
     }
 
@@ -34,14 +39,15 @@ final class Community
 
     public function profile(array $u): array
     {
-        $this->member($u);
+        $this->member($u, false);
         $profile = $this->statement('SELECT bio,area,tag_opt_in FROM club_profiles WHERE user_id=?', [$u['id']])->fetch();
         return $profile ?: ['bio'=>'', 'area'=>'', 'tag_opt_in'=>0];
     }
 
     public function saveProfile(array $u, string $bio, string $area, bool $optIn): void
     {
-        $this->member($u);
+        $this->member($u, false);
+        if (!self::enabled()) $optIn = false;
         $bio = trim($bio);
         $area = trim($area);
         if (strlen($bio) > 400 || strlen($area) > 80) throw new ClubError('Use a shorter bio or area.');
@@ -54,21 +60,22 @@ final class Community
 
     public function blockedMembers(array $u): array
     {
-        $this->member($u);
+        $this->member($u, false);
         return $this->statement('SELECT u.id,u.name FROM club_blocks b JOIN club_users u ON u.id=b.blocked_id
             WHERE b.actor_id=? ORDER BY u.name LIMIT 100',[$u['id']])->fetchAll();
     }
 
     public function unblock(array $u, string $other): void
     {
-        $this->member($u);
+        $this->member($u, false);
         $this->statement('DELETE FROM club_blocks WHERE actor_id=? AND blocked_id=?',[$u['id'],$other]);
     }
 
     /** Connections are an opt-in exchange between checked-in members, never a public directory. */
     public function setConnectionVisibility(array $u, bool $enabled): void
     {
-        $this->member($u);
+        if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
+        $this->member($u, false);
         $this->db->beginTransaction();
         try {
             $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
@@ -113,7 +120,8 @@ final class Community
 
     public function connections(array $u): array
     {
-        $this->member($u);
+        if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
+        $this->member($u, false);
         $result = ['enabled'=>$this->connectionVisible($u['id']), 'suggestions'=>[], 'incoming'=>[], 'outgoing'=>[], 'accepted'=>[]];
         if (!$result['enabled']) return $result;
         $rows = $this->statement("SELECT c.member_a,c.member_b,c.requester_id,c.state,u.id,u.name
@@ -144,7 +152,8 @@ final class Community
 
     public function requestConnection(array $u, string $other): void
     {
-        $this->member($u);
+        if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
+        $this->member($u, false);
         $this->club->rate('connection-request',$u['id'],12,3600);
         if (!$this->connectionEligible($u['id'],$other)) throw new ClubError('This attendee is not available for connections.',404);
         [$a,$b] = self::connectionPair($u['id'],$other);
@@ -166,7 +175,8 @@ final class Community
 
     public function respondConnection(array $u, string $other, bool $accept): void
     {
-        $this->member($u);
+        if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
+        $this->member($u, false);
         [$a,$b] = self::connectionPair($u['id'],$other);
         $this->db->beginTransaction();
         try {
@@ -190,7 +200,8 @@ final class Community
 
     public function removeConnection(array $u, string $other): void
     {
-        $this->member($u);
+        if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
+        $this->member($u, false);
         [$a,$b] = self::connectionPair($u['id'],$other);
         if (!$this->statement('DELETE FROM club_connections WHERE member_a=? AND member_b=?',[$a,$b])->rowCount())
             throw new ClubError('Connection not found.',404);
@@ -199,7 +210,8 @@ final class Community
 
     public function blockMember(array $u, string $other): void
     {
-        $this->member($u);
+        if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
+        $this->member($u, false);
         if (!$this->connectionVisible($u['id']) || !$this->connectionEligible($u['id'],$other))
             throw new ClubError('This attendee is not available.',404);
         $this->club->rate('connection-block',$u['id'],20,3600);

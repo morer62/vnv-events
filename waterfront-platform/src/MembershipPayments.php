@@ -8,7 +8,7 @@ interface MembershipPaymentGateway
     public function retrieve(string $sessionId, string $account): object;
 }
 
-/** Durable, idempotent payment-to-term reconciliation for signed offers. */
+/** Durable, idempotent payment verification for signed offers. Activation is Level 1 only. */
 final class MembershipPayments
 {
     public function __construct(
@@ -44,7 +44,8 @@ final class MembershipPayments
             if (!hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))) {
                 throw new RuntimeException('Signed agreement integrity check failed.');
             }
-            if ($this->query('SELECT id FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetchColumn()) {
+            if ($this->query('SELECT id FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetchColumn()
+                || $this->query('SELECT offer_id FROM club_membership_verified_payments WHERE offer_id=?', [$offerId])->fetchColumn()) {
                 throw new ClubError('This membership has already been paid.', 409);
             }
             $prior = $this->query('SELECT provider_account,provider_session,checkout_url FROM club_membership_checkouts WHERE offer_id=?', [$offerId])->fetch();
@@ -75,6 +76,14 @@ final class MembershipPayments
         }
     }
 
+    public function verifyOffer(array $operator, string $offerId): array
+    {
+        $this->club->staffOnly($operator, true);
+        $checkout = $this->query('SELECT provider_session,provider_account FROM club_membership_checkouts WHERE offer_id=?', [$offerId])->fetch();
+        if (!$checkout) throw new ClubError('There is no checkout for this offer.', 404);
+        return $this->reconcile($checkout['provider_session'], $checkout['provider_account']);
+    }
+
     /** Called only after a signed webhook or an authenticated provider lookup. */
     public function reconcile(string $sessionId, string $account): array
     {
@@ -89,9 +98,18 @@ final class MembershipPayments
             if (!$checkout) throw new ClubError('Checkout does not belong to this club.', 404);
             $offerId = $checkout['offer_id'];
             $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
-            $existing = $this->query('SELECT * FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetch();
+            $existing = $this->query('SELECT * FROM club_membership_verified_payments WHERE offer_id=?', [$offerId])->fetch();
             if ($existing) {
                 if ($existing['provider_session'] !== $sessionId) throw new ClubError('Payment reference conflict.', 409);
+                $intent = $session->payment_intent ?? null;
+                $charge = is_object($intent) ? ($intent->latest_charge ?? null) : null;
+                if (($session->status ?? null) !== 'complete' || ($session->payment_status ?? null) !== 'paid'
+                    || !is_object($intent) || ($intent->status ?? null) !== 'succeeded'
+                    || ($intent->id ?? null) !== $existing['provider_payment'] || !is_object($charge)
+                    || (int)($charge->amount_captured ?? -1) !== (int)$existing['amount_cents']
+                    || (int)($charge->amount_refunded ?? -1) !== 0) {
+                    throw new ClubError('Payment needs manual review; it may have been refunded.', 409);
+                }
                 $this->db->commit();
                 return $existing;
             }
@@ -118,45 +136,13 @@ final class MembershipPayments
                 || (int)($charge->amount_refunded ?? -1) !== 0) {
                 throw new ClubError('Payment needs manual review; no membership was activated.', 409);
             }
-            if (!in_array($offer['county'], ['Broward','Miami-Dade','Palm Beach'], true)) {
-                throw new ClubError('Assign the member county before activating a paid term.', 409);
-            }
-            if (!in_array($offer['kind'],['initial','renewal'],true)
-                || ($offer['kind'] === 'initial' && $offer['member_status'] !== 'pending')
-                || ($offer['kind'] === 'renewal' && $offer['member_status'] !== 'active')) {
-                throw new ClubError('Member status needs manual review before activation.', 409);
-            }
-            // Lock capacity rows before counting active members. Paid renewals retain their seat.
-            $insert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
-                ? 'INSERT IGNORE INTO club_capacities (scope,max_members) VALUES (?,?)'
-                : 'INSERT OR IGNORE INTO club_capacities (scope,max_members) VALUES (?,?)';
-            $this->query($insert,['total',600]);
-            $this->query($insert,[$offer['county'],200]);
-            $this->query("UPDATE club_capacities SET max_members=max_members WHERE scope IN ('total',?)",[$offer['county']]);
-            if ($offer['kind'] === 'initial') {
-                $now = time();
-                $activeTerm = " AND (NOT EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.user_id=u.id)
-                    OR EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.user_id=u.id AND t.starts_at<=? AND t.ends_at>?))";
-                foreach (['total',$offer['county']] as $scope) {
-                    $limit = (int)$this->query('SELECT max_members FROM club_capacities WHERE scope=?',[$scope])->fetchColumn();
-                    $count = $scope === 'total'
-                        ? (int)$this->query("SELECT COUNT(*) FROM club_users u WHERE u.role='member' AND u.status='active'".$activeTerm,[$now,$now])->fetchColumn()
-                        : (int)$this->query("SELECT COUNT(*) FROM club_users u JOIN club_member_regions g ON g.user_id=u.id WHERE u.role='member' AND u.status='active' AND g.county=?".$activeTerm,[$scope,$now,$now])->fetchColumn();
-                    if ($limit < 1 || $count >= $limit) throw new ClubError('Club capacity needs manual review; payment is recorded by the provider.', 409);
-                }
-            }
-            $currentExpiry = $this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?',[$offer['user_id']])->fetchColumn();
-            $paidAt = time();
-            [$start,$end] = MembershipRequests::renewalDates($paidAt,$currentExpiry === null ? null : (int)$currentExpiry);
-            $id = Club::issueId();
-            $this->query('INSERT INTO club_membership_terms (id,offer_id,user_id,provider_session,provider_payment,amount_cents,currency,paid_at,starts_at,ends_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-                [$id,$offerId,$offer['user_id'],$sessionId,$intent->id,$offer['amount_cents'],'USD',$paidAt,$start,$end]);
-            $this->query("UPDATE club_membership_requests SET state='paid' WHERE id=? AND state='offer_pending'",[$offer['request_id']]);
-            $this->query("UPDATE club_users SET status='active' WHERE id=? AND role='member' AND status<>'suspended'",[$offer['user_id']]);
+            $this->query('INSERT INTO club_membership_verified_payments
+                (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at) VALUES (?,?,?,?,?,?)',
+                [$offerId,$sessionId,$intent->id,(int)$offer['amount_cents'],'USD',time()]);
             $this->club->audit(null,'membership_payment_verified',$offerId);
-            $term = $this->query('SELECT * FROM club_membership_terms WHERE id=?',[$id])->fetch();
+            $payment = $this->query('SELECT * FROM club_membership_verified_payments WHERE offer_id=?',[$offerId])->fetch();
             $this->db->commit();
-            return $term;
+            return $payment;
         } catch (Throwable $error) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             throw $error;

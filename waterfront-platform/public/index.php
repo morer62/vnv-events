@@ -72,10 +72,11 @@ function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool 
 {
     if ($offer && $offer['state'] !== 'draft') {
         echo '<p>Agreement: ' . h($offer['state']) . ' · $' . h(number_format((int)$offer['amount_cents']/100,2)) . ' USD</p>';
-        if ($offer['paid_at']) echo '<p>' . h($offer['grant_type'] ? ($offer['grant_type']==='complimentary'?'Complimentary term':'External payment recorded by Level 1') : 'Stripe payment verified') . '. Club term ends ' . h(eastern($offer['ends_at'])) . '.</p>';
+        if ($offer['paid_at']) echo '<p>Level 1 activated this ' . h($offer['program'] === 'sponsor' ? 'sponsor' : 'member') . ' term. It ends ' . h(eastern($offer['ends_at'])) . '.</p>';
+        elseif ($offer['verified_at']) echo '<p>Provider payment verified. Membership is not active until Level 1 reviews and activates it.</p>';
         if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
         else echo '<p>Member sign-in link: <a href="' . h(storefrontUrl() . '/index.php?view=login') . '">Open member sign-in</a>. The agreement appears in their profile.</p>';
-        if ($offer['state'] === 'signed' && !$offer['paid_at'] && $club->membershipCheckoutReady()) {
+        if ($offer['state'] === 'signed' && !$offer['paid_at'] && !$offer['verified_at'] && $club->membershipCheckoutReady()) {
             $mode = $club->membershipPaymentEnvironment() === 'production' ? 'payment' : 'TEST payment';
             if ($offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')) {
                 echo '<label>Private ' . h($mode) . ' link <input readonly value="' . h($offer['checkout_url']) . '"></label>';
@@ -84,11 +85,15 @@ function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool 
                 button('Create private ' . $mode . ' link');
             }
         }
-        if ($admin && $offer['state'] === 'signed' && !$offer['paid_at'] && !$offer['checkout_url']) {
-            echo '<details class="wf-manual-grant"><summary>Level 1 · Activate without Stripe checkout</summary>';
-            echo '<p>Use only after confirming an external payment or approving a complimentary term. The signed agreement stays on file. This action cannot be undone through this form.</p>';
+        if ($admin && $offer['state'] === 'signed' && !$offer['paid_at'] && $offer['checkout_url'] && !$offer['verified_at']) {
+            startForm('membership-payment-verify',['offer'=>$offer['id']]); button('Verify provider payment');
+        }
+        if ($admin && $offer['state'] === 'signed' && !$offer['paid_at'] && (!$offer['checkout_url'] || $offer['verified_at'])) {
+            echo '<details class="wf-manual-grant"><summary>Level 1 · Activate annual membership</summary>';
+            echo '<p>Verify payment and signed agreement before activation. Provider payment never activates access on its own.</p>';
             startForm('membership-manual-grant',['offer'=>$offer['id']]);
-            echo '<label>Fulfillment <select name="grant_type" required><option value="external_payment">Paid outside Waterfront</option><option value="complimentary">Complimentary</option></select></label>';
+            if ($offer['verified_at']) echo '<input type="hidden" name="grant_type" value="verified_checkout"><p>Stripe checkout verified.</p>';
+            else echo '<label>Fulfillment <select name="grant_type" required><option value="external_payment">Paid outside Waterfront</option><option value="complimentary">Complimentary</option></select></label>';
             echo '<label>External payment reference (required when paid) <input name="external_reference" maxlength="160" autocomplete="off"></label>';
             $base = max(time(), (int)($offer['current_expiry'] ?? 0));
             $defaultEnd = (new DateTimeImmutable('@'.$base))->setTimezone(new DateTimeZone('America/New_York'))->modify('+1 year')->modify('-1 day')->format('Y-m-d');
@@ -100,6 +105,7 @@ function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool 
         return;
     }
     startForm('membership-offer-save',['request'=>$requestId]);
+    echo '<label>Program <select name="program" required><option value="member"' . (($offer['program'] ?? 'member')==='member'?' selected':'') . '>Club member</option><option value="sponsor"' . (($offer['program'] ?? '')==='sponsor'?' selected':'') . '>Annual sponsor (approved profile required)</option></select></label>';
     echo '<label>Concept <input name="concept" required maxlength="160" value="' . h($offer['concept'] ?? '') . '"></label>';
     echo '<label>Membership total (USD) <input name="amount" type="number" inputmode="decimal" min="0.01" max="999999.99" step="0.01" required value="'
         . h($offer ? number_format((int)$offer['amount_cents']/100,2,'.','') : '') . '"></label>';
@@ -155,11 +161,13 @@ try {
                 'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
                 'member-restore','operator-status','user-rename' => '?view=operations&section=users&tab=' . (in_array(inputText($_POST,'return_tab'),['team','members','suspended'],true) ? inputText($_POST,'return_tab') : 'team'),
                 'operator-invite' => '?view=operations&section=users&tab=team',
-                'membership-review','membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link','membership-manual-grant' => '?view=operations&section=membership',
+                'membership-review','membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant' => '?view=operations&section=membership',
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
+                'sponsor-profile-save' => '?view=profile',
+                'sponsor-profile-review' => '?view=operations&section=sponsors',
                 'partner-category-save' => '?view=operations&section=partner-categories',
                 'partner-save' => '?view=operations&section=partners',
                 'partner-code-issue' => '?view=partners',
@@ -191,7 +199,7 @@ try {
     $admin = $staff && $u['role'] === 'admin';
     $membershipEnabled = MembershipRequests::enabled();
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
-    $allowedSections = $admin ? ['events','roster','users','moderation','partners','partner-categories','partner-codes','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
+    $allowedSections = $admin ? ['events','roster','users','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
     if ($membershipEnabled && $staff) $allowedSections[] = 'membership';
     if (!in_array($section, $allowedSections, true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
     if ($staff && $view==='operations' && in_array($section,['crm-lead','crm-history'],true)) {
@@ -363,7 +371,7 @@ if ($membershipEnabled && $u['role']==='member'): ?>
 <?php if (in_array($u['status'],['active','expired'],true) && !in_array($home['membership_requests'][0]['state'] ?? '', ['requested','offer_pending'], true)):
 startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
 <?php foreach ($home['membership_offers'] as $offer): ?><article class="wf-block"><h3><?= h($offer['concept']) ?></h3>
-<p>Annual membership offer · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['paid_at'] ? ($offer['grant_type']==='complimentary'?'Complimentary membership active':($offer['grant_type']==='external_payment'?'Membership active · payment recorded by club':'Payment verified')) : ($offer['state']==='signed'?'Signed, awaiting fulfillment':'Ready for your signature')) ?></p>
+<p><?= h($offer['program']==='sponsor'?'Annual sponsor offer':'Annual club membership offer') ?> · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['paid_at'] ? 'Activated by the club' : ($offer['verified_at'] ? 'Payment verified; awaiting Level 1 activation' : ($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature'))) ?></p>
 <details><summary>Read the exact agreement</summary><div><?= nl2br(h($offer['agreement_text'])) ?></div></details>
 <?php if ($offer['state']==='offered'): startForm('membership-offer-sign',['offer'=>$offer['id']],true); ?>
 <label>Type your full signature name <input name="signature_name" required maxlength="120" autocomplete="name"></label>
@@ -371,16 +379,27 @@ startForm('membership-renewal-request'); button('Request renewal review'); endif
 <label class="choice"><input type="checkbox" name="esign_consent" value="1" required> I have read this exact agreement and agree to sign it electronically.</label>
 <?php button('Sign membership agreement'); ?>
 <?php else: ?><p><a href="?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p>
-<?php if (!$offer['paid_at'] && $club->membershipCheckoutReady() && $offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')): ?>
-<p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open TEST checkout</a></p>
+<?php if (!$offer['paid_at'] && !$offer['verified_at'] && $club->membershipCheckoutReady() && $offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')): ?>
+<p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open <?= $club->membershipPaymentEnvironment()==='production'?'private':'TEST' ?> checkout</a></p>
 <?php endif; endif; ?></article><?php endforeach; ?>
+<?php endif;
+if ($u['role']==='member' && !empty($u['verified_at'])): $sponsorProfile=$home['sponsor_profile']; ?>
+<section class="wf-block"><h2>Sponsor profile</h2>
+<p><?= $home['sponsor_active'] ? 'Annual sponsor access is active.' : 'Submit your organization for review. A separate sponsor agreement and annual term are required before sponsor access begins.' ?></p>
+<p>When active, your organization name, description and website are visible only to approved club members. Your personal contact details stay private.</p>
+<?php if ($sponsorProfile): ?><p>Review: <?= h(ucfirst($sponsorProfile['state'])) ?>.</p><?php endif; ?>
+<?php startForm('sponsor-profile-save'); ?>
+<label>Organization <input name="organization" required maxlength="140" value="<?= h($sponsorProfile['organization'] ?? '') ?>"></label>
+<label>Short description <textarea name="description" required maxlength="500"><?= h($sponsorProfile['description'] ?? '') ?></textarea></label>
+<label>HTTPS website (optional) <input name="website" type="url" maxlength="300" value="<?= h($sponsorProfile['website'] ?? '') ?>"></label>
+<?php button($sponsorProfile?'Send updated profile for review':'Send sponsor profile for review'); ?></section>
 <?php endif;
 if ($home['member_profile']): $memberProfile=$home['member_profile']; ?>
 <h2>My private profile</h2>
 <?php startForm('member-profile'); ?>
 <label>Short bio <textarea name="bio" maxlength="400"><?= h($memberProfile['bio']) ?></textarea></label>
 <label>General area <input name="area" maxlength="80" value="<?= h($memberProfile['area']) ?>" autocomplete="address-level2"></label>
-<label class="choice"><input name="tag_opt_in" value="1" type="checkbox" <?= $memberProfile['tag_opt_in']?'checked':'' ?>> Allow tag requests from attendees of my events.</label>
+<?php if ($home['community_enabled']): ?><label class="choice"><input name="tag_opt_in" value="1" type="checkbox" <?= $memberProfile['tag_opt_in']?'checked':'' ?>> Allow tag requests from attendees of my events.</label><?php endif; ?>
 <p>Only your display name is used for tag requests. No public profile or follower list is created.</p>
 <?php button('Save private profile');
 if ($home['blocked_members']): ?><h3>Blocked members</h3>
@@ -407,6 +426,11 @@ startForm('logout'); button('Sign out'); ?>
 <label class="choice"><input required name="confirm" value="1" type="checkbox"> I understand this cannot be undone.</label>
 <?php button('Permanently delete my account'); endif; ?>
 </section>
+<?php elseif ($view === 'sponsors' && $u['role'] === 'member'): ?>
+<section><p class="kicker">The Waterfront Mom Club</p><h1>Club sponsors</h1>
+<?php if ($u['status'] !== 'active'): ?><p>Club access is pending.</p>
+<?php elseif (!$home['sponsor_directory']): ?><p>No active sponsors are listed yet.</p>
+<?php else: ?><div class="activity-grid"><?php foreach ($home['sponsor_directory'] as $sponsor): ?><article class="wf-block"><h2><?= h($sponsor['organization']) ?></h2><p><?= h($sponsor['description']) ?></p><?php if ($sponsor['website']): ?><a href="<?= h($sponsor['website']) ?>" target="_blank" rel="nofollow noopener noreferrer">Visit website ↗</a><?php endif; ?></article><?php endforeach; ?></div><?php endif; ?></section>
 <?php elseif ($view === 'partners' && $u['role'] === 'member'): ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1>Preferred Partners</h1>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending. The partner guide is available after approval.</p>
@@ -587,6 +611,13 @@ elseif ($renewal['state']==='offer_pending'):
 $offer=$club->membershipOffers()->forRequest($u,$renewal['id']);
 membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 </article><?php endforeach; ?>
+<?php endif; ?>
+<?php if ($section === 'sponsors' && $admin): ?>
+<p>Sponsors remain Level 5 members. Profile approval alone does not grant sponsor access. Issue a separate annual sponsor agreement in Membership requests; only its fulfilled term activates sponsor access.</p>
+<?php $sponsorQueue=$club->sponsors()->queue($u); if (!$sponsorQueue): ?><p>No sponsor profiles submitted yet.</p><?php endif; ?>
+<?php foreach ($sponsorQueue as $sponsor): ?><article class="wf-block"><h2><?= h($sponsor['organization']) ?></h2><p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?> · <?= h(ucfirst($sponsor['state'])) ?></p>
+<p><?= h($sponsor['description']) ?></p><?php if ($sponsor['website']): ?><p><a href="<?= h($sponsor['website']) ?>" rel="nofollow noopener noreferrer" target="_blank">Organization website</a></p><?php endif; ?>
+<?php if ($sponsor['state']==='pending'): startForm('sponsor-profile-review',['member'=>$sponsor['user_id'],'approve'=>'1']); button('Approve profile'); startForm('sponsor-profile-review',['member'=>$sponsor['user_id']]); button('Decline profile'); endif; ?></article><?php endforeach; ?>
 <?php endif; ?>
 <?php if ($section === 'partners' && $admin): ?>
 <p>Add the logo, description and confirmed member offer here. Published partners appear in the private member guide; benefit codes are issued by members when needed.</p>

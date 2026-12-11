@@ -17,14 +17,14 @@ final class ManualMembershipGrants
     {
         if (!MembershipRequests::enabled()) throw new ClubError('Membership workflow is closed.', 404);
         $this->club->staffOnly($operator, true);
-        if (!in_array($type, ['external_payment', 'complimentary'], true)) throw new ClubError('Choose a valid fulfillment type.');
+        if (!in_array($type, ['verified_checkout', 'external_payment', 'complimentary'], true)) throw new ClubError('Choose a valid fulfillment type.');
         $reference = trim($reference);
         $reason = trim($reason);
         if (strlen($reason) < 10 || strlen($reason) > 500 || str_contains($reason, "\0")) throw new ClubError('Record a reason (10–500 characters).');
         if ($type === 'external_payment' && ($reference === '' || strlen($reference) > 160 || str_contains($reference, "\0"))) {
             throw new ClubError('Record the external payment reference (up to 160 characters).');
         }
-        if ($type === 'complimentary' && $reference !== '') throw new ClubError('A complimentary term must not include a payment reference.');
+        if ($type !== 'external_payment' && $reference !== '') throw new ClubError('Only an external payment needs a manually entered payment reference.');
         if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $expiryDate)) throw new ClubError('Choose a valid expiry date.');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $expiryDate, new DateTimeZone('America/New_York'));
         if (!$date || $date->format('Y-m-d') !== $expiryDate) throw new ClubError('Choose a valid expiry date.');
@@ -43,9 +43,14 @@ final class ManualMembershipGrants
                 || !hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))) {
                 throw new ClubError('A reviewed, signed agreement is required.', 409);
             }
-            if ($this->query('SELECT id FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetchColumn()
-                || $this->query('SELECT offer_id FROM club_membership_checkouts WHERE offer_id=?', [$offerId])->fetchColumn()) {
-                throw new ClubError('This offer already has a term or checkout. Reconcile it before manual fulfillment.', 409);
+            if ($this->query('SELECT id FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetchColumn()) {
+                throw new ClubError('This offer already has an active term.', 409);
+            }
+            $receipt = $this->query('SELECT * FROM club_membership_verified_payments WHERE offer_id=?', [$offerId])->fetch();
+            $checkout = $this->query('SELECT offer_id FROM club_membership_checkouts WHERE offer_id=?', [$offerId])->fetchColumn();
+            if (($type === 'verified_checkout' && (!$receipt || !$checkout))
+                || ($type !== 'verified_checkout' && ($receipt || $checkout))) {
+                throw new ClubError('Match the verified provider payment to this offer, or choose an offer with no checkout.', 409);
             }
             if (!isset(Club::COUNTIES[$offer['county']]) || !in_array($offer['kind'], ['initial', 'renewal'], true)
                 || ($offer['kind'] === 'initial' && $offer['member_status'] !== 'pending')
@@ -77,17 +82,28 @@ final class ManualMembershipGrants
             if ($end <= $start || $end > $latestAllowed) throw new ClubError('Expiry must be after the term starts and within two years.', 409);
             $grantId = Club::issueId();
             $termId = Club::issueId();
+            $providerSession = $type === 'verified_checkout' ? $receipt['provider_session'] : 'manual_'.$grantId;
+            $providerPayment = $type === 'verified_checkout' ? $receipt['provider_payment'] : 'manual_'.$grantId;
             $this->query('INSERT INTO club_membership_terms
                 (id,offer_id,user_id,provider_session,provider_payment,amount_cents,currency,paid_at,starts_at,ends_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?)', [
-                    $termId,$offerId,$offer['user_id'],'manual_'.$grantId,'manual_'.$grantId,
-                    $type === 'external_payment' ? (int)$offer['amount_cents'] : 0,'USD',$now,$start,$end,
+                    $termId,$offerId,$offer['user_id'],$providerSession,$providerPayment,
+                    $type === 'complimentary' ? 0 : (int)$offer['amount_cents'],'USD',
+                    $type === 'verified_checkout' ? (int)$receipt['verified_at'] : $now,$start,$end,
                 ]);
             $this->query('INSERT INTO club_manual_membership_grants
                 (id,offer_id,term_id,grant_type,external_reference,reason,recorded_by,recorded_at)
                 VALUES (?,?,?,?,?,?,?,?)', [
                     $grantId,$offerId,$termId,$type,$type === 'external_payment' ? $reference : null,$reason,$operator['id'],$now,
                 ]);
+            if ($this->query('SELECT program FROM club_membership_offer_programs WHERE offer_id=?', [$offerId])->fetchColumn() === 'sponsor') {
+                $profileState = $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?', [$offer['user_id']])->fetchColumn();
+                if ($profileState !== 'approved') throw new ClubError('The sponsor profile must be approved at activation.', 409);
+                $priorSponsorEnd = $this->query('SELECT MAX(ends_at) FROM club_sponsor_terms WHERE user_id=?', [$offer['user_id']])->fetchColumn();
+                [$sponsorStart,$sponsorEnd] = MembershipRequests::renewalDates($now,$priorSponsorEnd === null ? null : (int)$priorSponsorEnd);
+                $this->query('INSERT INTO club_sponsor_terms (offer_id,user_id,starts_at,ends_at) VALUES (?,?,?,?)',
+                    [$offerId,$offer['user_id'],$sponsorStart,$sponsorEnd]);
+            }
             $this->query("UPDATE club_membership_requests SET state='fulfilled' WHERE id=? AND state='offer_pending'", [$offer['request_id']]);
             $this->query("UPDATE club_users SET status='active' WHERE id=? AND role='member' AND status<>'suspended'", [$offer['user_id']]);
             $this->club->audit($operator['id'], 'membership_manual_'.$type, $offerId);

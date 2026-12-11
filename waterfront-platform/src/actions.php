@@ -76,7 +76,7 @@ function clubHome(Club $club, ?array $u): array
     $enabled = Editorial::enabled();
     $active = ($u['status'] ?? null) === 'active';
     $member = $active && $u['role'] === 'member';
-    $community = $member && Community::enabled() ? $club->community() : null;
+    $community = $member ? $club->community() : null;
     return [
         'user' => $u ? Club::profile($u) : null,
         'categories' => Club::CATEGORIES,
@@ -88,9 +88,12 @@ function clubHome(Club $club, ?array $u): array
         'notices' => $member ? $club->notices($u) : [],
         'community_enabled' => Community::enabled(),
         'member_profile' => $community ? $community->profile($u) : null,
-        'galleries' => $community ? $community->galleries($u) : [],
+        'galleries' => $community && Community::enabled() ? $community->galleries($u) : [],
         'blocked_members' => $community ? $community->blockedMembers($u) : [],
-        'connections' => $community ? $community->connections($u) : null,
+        'connections' => $community && Community::connectionsEnabled() ? $community->connections($u) : null,
+        'sponsor_profile' => ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) ? $club->sponsors()->profile($u) : null,
+        'sponsor_active' => $member ? $club->sponsors()->active($u) : false,
+        'sponsor_directory' => $member ? $club->sponsors()->directory($u) : [],
         'member_region' => $member ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
         'membership_requests' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
@@ -146,6 +149,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'member-profile':
             $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
             return ['message'=>'Private profile saved.'];
+        case 'sponsor-profile-save':
+            $club->sponsors()->save($u,$data);
+            return ['message'=>'Sponsor profile sent for Level 1 review. No sponsor access or payment was activated.'];
+        case 'sponsor-profile-review':
+            $club->sponsors()->review($u,inputText($data,'member'),isChecked($data,'approve'));
+            return ['message'=>'Sponsor profile review saved. A paid or manually fulfilled sponsor agreement is still required for sponsor access.'];
         case 'member-county':
             $club->setCounty($u,inputText($data,'member'),inputText($data,'county'));
             return ['message'=>'Member county saved.'];
@@ -289,7 +298,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->membership()->review($u,inputText($data,'member'),inputText($data,'kind'),inputText($data,'decision'));
             return ['message'=>'Review saved. No access or payment link was issued.'];
         case 'membership-offer-save':
-            $club->membershipOffers()->saveDraft($u,inputText($data,'request'),inputText($data,'concept'),inputText($data,'amount'),inputText($data,'agreement'));
+            $club->membershipOffers()->saveDraft($u,inputText($data,'request'),inputText($data,'concept'),inputText($data,'amount'),inputText($data,'agreement'),inputText($data,'program') ?: 'member');
             return ['message'=>'Agreement draft saved. The member cannot see it yet.'];
         case 'membership-offer-issue':
             $club->membershipOffers()->issue($u,inputText($data,'request'));
@@ -298,9 +307,17 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->membershipOffers()->sign($u,inputText($data,'offer'),inputText($data,'signature_name'),isChecked($data,'esign_consent'),postedSignature($files));
             return ['message'=>'Your signed agreement is saved. Payment and membership activation are still pending.'];
         case 'membership-manual-grant':
+            if (inputText($data,'grant_type') === 'verified_checkout') {
+                $provider = $club->paymentProviders()->activeCredentials();
+                $club->membershipPayments($provider)->verifyOffer($u,inputText($data,'offer'));
+            }
             $club->manualMemberships()->grant($u,inputText($data,'offer'),inputText($data,'grant_type'),
                 inputText($data,'external_reference'),inputText($data,'reason'),inputText($data,'expiry_date'));
-            return ['message'=>'Manual membership term recorded. The signed agreement and audit record remain available.'];
+            return ['message'=>'Level 1 activated the annual membership. The signed agreement, payment evidence and audit record remain available.'];
+        case 'membership-payment-verify':
+            $provider = $club->paymentProviders()->activeCredentials();
+            $club->membershipPayments($provider)->verifyOffer($u,inputText($data,'offer'));
+            return ['message'=>'Provider payment verified. Level 1 must still activate the annual membership.'];
         case 'payment-settings-save':
             $club->paymentSettings()->save($u,inputText($data,'stripe_account'),isChecked($data,'test_checkout_enabled'));
             return ['message'=>'Test payment destination saved. Live payments remain disabled.'];

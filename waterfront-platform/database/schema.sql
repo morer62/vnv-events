@@ -57,6 +57,35 @@ CREATE TABLE IF NOT EXISTS club_membership_offers (
     FOREIGN KEY (user_id) REFERENCES club_users(id),
     FOREIGN KEY (created_by) REFERENCES club_users(id)
 );
+-- Additive program marker: an ordinary membership payment can never grant
+-- sponsor privileges. Existing offers have no row and remain member offers.
+CREATE TABLE IF NOT EXISTS club_membership_offer_programs (
+    offer_id CHAR(32) PRIMARY KEY,
+    program VARCHAR(12) NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_sponsor_profiles (
+    user_id CHAR(32) PRIMARY KEY,
+    organization VARCHAR(140) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    website VARCHAR(300) NOT NULL DEFAULT '',
+    state VARCHAR(12) NOT NULL DEFAULT 'pending',
+    updated_at BIGINT NOT NULL,
+    reviewed_at BIGINT,
+    reviewed_by CHAR(32),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (reviewed_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
+-- Sponsor coverage is independent from an existing member renewal schedule.
+-- It is added only by Level 1 after a signed sponsor agreement is fulfilled.
+CREATE TABLE IF NOT EXISTS club_sponsor_terms (
+    offer_id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32) NOT NULL,
+    starts_at BIGINT NOT NULL,
+    ends_at BIGINT NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id),
+    FOREIGN KEY (user_id) REFERENCES club_users(id)
+);
 -- A checkout reference is issued only for a signed agreement. This table never
 -- contains card data. A return URL cannot mark it paid.
 CREATE TABLE IF NOT EXISTS club_membership_checkouts (
@@ -65,6 +94,17 @@ CREATE TABLE IF NOT EXISTS club_membership_checkouts (
     provider_session VARCHAR(190) NOT NULL UNIQUE,
     checkout_url VARCHAR(1000) NOT NULL,
     created_at BIGINT NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
+);
+-- Provider confirmation is recorded separately. Payment alone never grants
+-- member or sponsor access; Level 1 explicitly fulfills the signed offer.
+CREATE TABLE IF NOT EXISTS club_membership_verified_payments (
+    offer_id CHAR(32) PRIMARY KEY,
+    provider_session VARCHAR(190) NOT NULL UNIQUE,
+    provider_payment VARCHAR(190) NOT NULL UNIQUE,
+    amount_cents INT NOT NULL,
+    currency CHAR(3) NOT NULL,
+    verified_at BIGINT NOT NULL,
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
 );
 -- One immutable term per signed offer. Stripe terms require captured-payment

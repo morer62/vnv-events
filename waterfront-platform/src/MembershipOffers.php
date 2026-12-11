@@ -41,13 +41,14 @@ final class MembershipOffers
         return $cents;
     }
 
-    public function saveDraft(array $operator, string $requestId, string $concept, string $amount, string $agreement): string
+    public function saveDraft(array $operator, string $requestId, string $concept, string $amount, string $agreement, string $program = 'member'): string
     {
         $this->enabled();
         $this->club->staffOnly($operator);
         $concept = self::text($concept, 160, 'a membership concept');
         $agreement = self::text($agreement, 20000, 'the approved agreement text');
         $cents = self::cents($amount);
+        if (!in_array($program, ['member','sponsor'], true)) throw new ClubError('Choose a valid membership program.');
         $this->db->beginTransaction();
         try {
             $this->query('UPDATE club_membership_requests SET state=state WHERE id=?', [$requestId]);
@@ -56,6 +57,9 @@ final class MembershipOffers
             if (!$request || $request['state'] !== 'offer_pending' || $request['role'] !== 'member' || !$request['verified_at']
                 || !in_array($request['status'], ['pending','active'], true)) {
                 throw new ClubError('This reviewed membership request is not available.', 409);
+            }
+            if ($program === 'sponsor' && $this->query("SELECT state FROM club_sponsor_profiles WHERE user_id=?", [$request['user_id']])->fetchColumn() !== 'approved') {
+                throw new ClubError('Approve the sponsor profile before preparing a sponsor agreement.', 409);
             }
             $old = $this->query('SELECT id,state FROM club_membership_offers WHERE request_id=?', [$requestId])->fetch();
             if ($old && $old['state'] !== 'draft') throw new ClubError('An issued agreement cannot be edited.', 409);
@@ -69,6 +73,8 @@ final class MembershipOffers
                     VALUES (?,?,?,?,?,?,'draft',?,?)",
                     [$id,$requestId,$request['user_id'],$concept,$cents,$agreement,$operator['id'],time()]);
             }
+            if ($old) $this->query('DELETE FROM club_membership_offer_programs WHERE offer_id=?', [$id]);
+            $this->query('INSERT INTO club_membership_offer_programs (offer_id,program) VALUES (?,?)', [$id,$program]);
             $this->club->audit($operator['id'], 'membership_agreement_draft_saved', $id);
             $this->db->commit();
             return $id;
@@ -106,9 +112,11 @@ final class MembershipOffers
         $this->club->staffOnly($operator);
         return $this->query('SELECT o.id,o.request_id,o.user_id,o.concept,o.amount_cents,o.agreement_text,o.state,o.created_at,o.offered_at,o.signed_at,o.pdf_sha256,
             (SELECT MAX(previous.ends_at) FROM club_membership_terms previous WHERE previous.user_id=o.user_id) AS current_expiry,
-            t.paid_at,t.starts_at,t.ends_at,g.grant_type,c.checkout_url FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            COALESCE(program.program,\'member\') AS program,t.paid_at,t.starts_at,t.ends_at,g.grant_type,c.checkout_url,v.verified_at FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            LEFT JOIN club_membership_offer_programs program ON program.offer_id=o.id
             LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
-            LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id WHERE o.request_id=?', [$requestId])->fetch() ?: null;
+            LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id
+            LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id WHERE o.request_id=?', [$requestId])->fetch() ?: null;
     }
 
     public function forMember(array $member): array
@@ -116,14 +124,18 @@ final class MembershipOffers
         $this->enabled();
         if (($member['role'] ?? '') !== 'member') throw new ClubError('Member access is required.',403);
         $offers = $this->query("SELECT o.id,o.request_id,o.concept,o.amount_cents,o.agreement_text,o.state,o.offered_at,o.signed_at,o.pdf_sha256,
-            t.paid_at,t.starts_at,t.ends_at,g.grant_type,c.checkout_url FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            COALESCE(program.program,'member') AS program,t.paid_at,t.starts_at,t.ends_at,g.grant_type,c.checkout_url,v.verified_at FROM club_membership_offers o LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            LEFT JOIN club_membership_offer_programs program ON program.offer_id=o.id
             LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
             LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id
+            LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
             WHERE o.user_id=? AND o.state IN ('offered','signed') ORDER BY o.created_at DESC LIMIT 10", [$member['id']])->fetchAll();
         if (!$this->club->membershipCheckoutReady() || ($member['status'] ?? '') === 'suspended') {
             foreach ($offers as &$offer) $offer['checkout_url'] = null;
             unset($offer);
         }
+        foreach ($offers as &$offer) if ($offer['verified_at']) $offer['checkout_url'] = null;
+        unset($offer);
         return $offers;
     }
 
