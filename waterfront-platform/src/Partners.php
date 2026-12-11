@@ -220,8 +220,9 @@ final class Partners
         $this->club->staffOnly($user);
         $search=strtoupper(trim($search));
         if ($search!=='' && !preg_match('/\AWM-[A-F0-9]{10}\z/',$search)) return [];
-        return $this->query('SELECT c.code,c.created_at,c.redeemed_at,p.name AS partner,p.benefit,u.name AS member,u.email AS member_email,u.status AS member_status,p.status AS partner_status,
-            (SELECT MAX(t.ends_at) FROM club_membership_terms t WHERE t.user_id=u.id) AS membership_ends_at
+        $active=MemberAccess::activeSql('u',time());
+        return $this->query('SELECT c.code,c.created_at,c.redeemed_at,p.name AS partner,p.benefit,u.name AS member,u.email AS member_email,p.status AS partner_status,
+            CASE WHEN '.$active.' THEN 1 ELSE 0 END AS member_active
             FROM club_partner_codes c JOIN club_partners p ON p.id=c.partner_id JOIN club_users u ON u.id=c.member_id
             WHERE (?=\'\' OR c.code=?) ORDER BY c.created_at DESC LIMIT 100',[$search,$search])->fetchAll();
     }
@@ -231,13 +232,11 @@ final class Partners
         $this->club->staffOnly($user);
         $code=strtoupper(trim($code));
         if (!preg_match('/\AWM-[A-F0-9]{10}\z/',$code)) throw new ClubError('Enter a valid benefit code.');
-        $record=$this->query('SELECT c.redeemed_at,u.status AS member_status,p.status AS partner_status,
-            (SELECT MAX(t.ends_at) FROM club_membership_terms t WHERE t.user_id=u.id) AS membership_ends_at FROM club_partner_codes c
+        $record=$this->query('SELECT c.redeemed_at,u.id AS member_id,p.status AS partner_status FROM club_partner_codes c
             JOIN club_users u ON u.id=c.member_id JOIN club_partners p ON p.id=c.partner_id WHERE c.code=?',[$code])->fetch();
         if (!$record) throw new ClubError('Code not found.',404);
         if ($record['redeemed_at']!==null) throw new ClubError('This code has already been used.',409);
-        if ($record['member_status']!=='active' || $record['partner_status']!=='published'
-            || (MembershipRequests::enabled() && $record['membership_ends_at']!==null && (int)$record['membership_ends_at']<=time()))
+        if ($record['partner_status']!=='published' || !$this->club->memberAccess()->active($record['member_id']))
             throw new ClubError('This code is not currently valid.',409);
         if (!$this->query('UPDATE club_partner_codes SET redeemed_at=?,redeemed_by=? WHERE code=? AND redeemed_at IS NULL',
             [time(),$user['id'],$code])->rowCount()) throw new ClubError('This code has already been used.',409);

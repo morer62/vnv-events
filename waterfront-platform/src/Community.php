@@ -104,10 +104,12 @@ final class Community
     private function connectionEligible(string $first, string $second): bool
     {
         if ($first === $second || !preg_match('/\A[a-f0-9]{32}\z/', $second)) return false;
+        $activeA=MemberAccess::activeSql('a',time());
+        $activeB=MemberAccess::activeSql('b',time());
         return (bool)$this->statement("SELECT 1 FROM club_users a JOIN club_users b ON b.id=?
             JOIN club_connection_visibility va ON va.user_id=a.id AND va.enabled=1
             JOIN club_connection_visibility vb ON vb.user_id=b.id AND vb.enabled=1
-            WHERE a.id=? AND a.role='member' AND b.role='member' AND a.status='active' AND b.status='active'
+            WHERE a.id=? AND $activeA AND $activeB
               AND NOT EXISTS(SELECT 1 FROM club_blocks k WHERE (k.actor_id=a.id AND k.blocked_id=b.id)
                 OR (k.actor_id=b.id AND k.blocked_id=a.id))
               AND EXISTS(SELECT 1 FROM club_reservations ra JOIN club_reservations rb

@@ -19,6 +19,7 @@ const emptyOperations = { overview: null, experiences: [], archived_experiences:
 const counties = ['Broward','Miami-Dade','Palm Beach'];
 const partnerTypes = {'beauty-wellness':'Beauty & Wellness','fitness-lifestyle':'Fitness & Lifestyle','dining-social':'Dining & Social','shopping-lifestyle':'Shopping & Lifestyle'};
 const emptyPartner = {category:'beauty-wellness',name:'',summary:'',area:'',benefit:'',website:'',logo_url:'',status:'draft',sort_order:'0'};
+const emptySponsor = {organization:'',description:'',website:''};
 const emptyDraft = { title:'', description:'', category:'mom-kids', location:'', capacity:'', starts:'', ends:'', deadline:'' };
 const sessionOptions = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const Stack = createNativeStackNavigator();
@@ -190,6 +191,7 @@ function ClubApp() {
   const [deleteMode, setDeleteMode] = useState(false);
   const [selected, setSelected] = useState(Object.keys(categories));
   const [memberProfile, setMemberProfile] = useState({ bio:'',area:'',tag_opt_in:0 });
+  const [sponsorProfile, setSponsorProfile] = useState(emptySponsor);
   const requests = useRef(0);
   const mutations = useRef(false);
   const scroll = useRef(null);
@@ -321,7 +323,7 @@ function ClubApp() {
   const admin = active && data.user?.role === 'admin';
   const staff = active && data.user?.role === 'staff';
   const displayedExperiences = admin && showArchived ? operations.archived_experiences || [] : operations.experiences;
-  const hasMemories = !!data.member_profile;
+  const hasMemories = !!data.member_profile && data.community_enabled === true;
   const tabs = tabsForRole(data.user?.role, hasMemories);
   async function openRoster(eventId) {
     setSelectedEvent(eventId);
@@ -337,8 +339,12 @@ function ClubApp() {
   const featuredPartner = data.partner_categories?.flatMap(item => item.partners || [])[0];
   useEffect(() => {
     if (data.member_profile) setMemberProfile(data.member_profile);
-    if (!data.member_profile && activeTab === 'Memories') setTab('Home');
-  }, [data.member_profile]);
+    if (!hasMemories && activeTab === 'Memories') setTab('Home');
+  }, [data.member_profile, hasMemories, activeTab]);
+  useEffect(() => {
+    const profile = data.sponsor_profile;
+    setSponsorProfile(profile ? {organization:profile.organization,description:profile.description,website:profile.website} : emptySponsor);
+  }, [data.sponsor_profile, data.user?.id]);
 
   function renderScreen(tab, page) { return <SafeAreaView style={s.safe}>
     {authenticated && <View style={s.header}>
@@ -603,7 +609,7 @@ function ClubApp() {
         {!data.reservations.length && <Text style={s.copy}>Your confirmed RSVPs and waiting list entries will appear here.</Text>}
         {data.reservations.map(item => <View style={s.panel} key={item.id}><Text style={s.kicker}>{item.status === 'waitlist' ? 'Waiting list' : item.status === 'invited' ? 'Complimentary invitation' : item.status}</Text>
           <Text style={s.heading}>{item.title}</Text><Text style={s.copy}>{experienceDate(item.starts_at)} · {item.location}</Text>
-          {item.status === 'confirmed' && <Text style={s.copy} selectable>Reservation reference: {item.id}</Text>}
+          {item.status === 'confirmed' && <Text style={s.copy} selectable>{Number(item.complimentary) ? 'Complimentary ticket' : 'Reservation reference'}: {item.id}{item.ticket_type ? ' · '+item.ticket_type : ''}</Text>}
           {item.status === 'invited' && Date.now() / 1000 < item.starts_at
             && <Button disabled={busy} onPress={() => submit('reserve', { experience: item.experience_id })}>Accept invitation</Button>}
           {item.checked_in_at ? <Text style={s.copy}>Arrival recorded</Text> : null}
@@ -630,21 +636,37 @@ function ClubApp() {
         <Text style={s.copy}>{data.user.email}</Text>
         <Input label="Your name" value={name || data.user.name} change={setName} />
         <Button disabled={busy} onPress={updateName}>Save profile</Button>
+        {data.user.role === 'member' && <View style={s.panel}>
+          <Text style={s.heading}>Club access</Text>
+          <Text style={s.copy}>{data.access_term
+            ? `${data.access_term.state === 'expired' ? 'Expired' : data.access_term.state === 'scheduled' ? 'Scheduled' : 'Active'}${data.access_term.complimentary ? ' · Complimentary' : ''}. Valid through ${experienceDate(data.access_term.ends_at - 1)}.`
+            : activeMember ? 'Your club access is approved.' : 'Your club application is pending review.'}</Text>
+        </View>}
+        {data.user.role === 'member' && <View style={s.panel}>
+          <Text style={s.heading}>Sponsor profile</Text>
+          <Text style={s.copy}>{data.sponsor_active ? 'Your sponsor access is active.' : 'Submit your organization for review. Profile approval does not activate sponsor access.'}</Text>
+          {!!data.sponsor_profile && <Text style={s.copy}>Review: {data.sponsor_profile.state}.</Text>}
+          {!!data.sponsor_term && <Text style={s.copy}>Sponsor term: {data.sponsor_term.state}{data.sponsor_term.complimentary ? ' · Complimentary' : ''}.</Text>}
+          <Input label="Organization" value={sponsorProfile.organization} maxLength={140} change={organization => setSponsorProfile(current=>({...current,organization}))}/>
+          <Input label="Short description" multiline value={sponsorProfile.description} maxLength={500} change={description => setSponsorProfile(current=>({...current,description}))}/>
+          <Input label="HTTPS website (optional)" value={sponsorProfile.website} maxLength={300} change={website => setSponsorProfile(current=>({...current,website}))}/>
+          <Button disabled={busy} onPress={() => submit('sponsor-profile-save',sponsorProfile)}>Send sponsor profile for review</Button>
+        </View>}
         {data.member_region && <View style={s.panel}>
           <Text style={s.heading}>Your club area</Text>
           <Text style={s.copy}>County: {data.member_region.county || 'Not assigned yet'}</Text>
           {!!data.member_region.referral_code && <Text style={s.copy}>Your referral code: {data.member_region.referral_code}</Text>}
           <Text style={s.copy}>Verified referrals: {data.member_region.referrals}. Referrals do not bypass review or guarantee event access.</Text>
         </View>}
-        {hasMemories && <View style={s.panel}>
+        {!!data.member_profile && <View style={s.panel}>
           <Text style={s.heading}>My private profile</Text>
           <Input label="Short bio" multiline maxLength={400} value={memberProfile.bio} autoComplete="off"
             change={bio => setMemberProfile(current=>({...current,bio}))} />
           <Input label="General area" value={memberProfile.area} maxLength={80} autoComplete="off"
             change={area => setMemberProfile(current=>({...current,area}))} />
-          <Check checked={!!Number(memberProfile.tag_opt_in)} onPress={() => setMemberProfile(current=>({...current,tag_opt_in:Number(current.tag_opt_in)?0:1}))}>
+          {hasMemories && <Check checked={!!Number(memberProfile.tag_opt_in)} onPress={() => setMemberProfile(current=>({...current,tag_opt_in:Number(current.tag_opt_in)?0:1}))}>
             Allow tag requests from attendees of my events.
-          </Check>
+          </Check>}
           <Text style={s.copy}>Only your display name is used for tag requests. Your bio and area stay private.</Text>
           <Button disabled={busy} onPress={() => submit('member-profile',{ ...memberProfile, tag_opt_in:!!Number(memberProfile.tag_opt_in) })}>Save private profile</Button>
           {data.blocked_members?.length > 0 && <Text style={s.label}>Blocked members</Text>}

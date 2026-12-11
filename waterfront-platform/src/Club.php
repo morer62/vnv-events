@@ -30,6 +30,7 @@ final class Club
     public function partners(): Partners { return new Partners($this->db, $this); }
     public function crm(): Crm { return new Crm($this->db, $this); }
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
+    public function memberAccess(): MemberAccess { return new MemberAccess($this->db); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
     public function manualMemberships(): ManualMembershipGrants { return new ManualMembershipGrants($this->db, $this); }
     public function paymentSettings(): PaymentSettings { return new PaymentSettings($this->db, $this); }
@@ -152,8 +153,9 @@ final class Club
                 $id = self::issueId();
                 $referrer = null;
                 if ($referral !== '') {
+                    $active = MemberAccess::activeSql('u', time());
                     $referrer = $this->query("SELECT u.id FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
-                        WHERE r.referral_code=? AND u.role='member' AND u.status='active'",[$referral])->fetchColumn();
+                        WHERE r.referral_code=? AND $active",[$referral])->fetchColumn();
                     if (!$referrer) throw new ClubError('This referral code is not available.');
                 }
                 $this->query('INSERT INTO club_users (id,email,name,password_hash,created_at,terms_version,terms_at) VALUES (?,?,?,?,?,?,?)',
@@ -292,10 +294,9 @@ final class Club
 
     private function effectiveMembership(array $user): array
     {
-        if (MembershipRequests::enabled() && ($user['role'] ?? '') === 'member' && ($user['status'] ?? '') === 'active') {
-            $expiry = $this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?',[$user['id']])->fetchColumn();
-            // Existing accounts without a paid term remain unchanged until migrated deliberately.
-            if ($expiry !== null && (int)$expiry <= time()) $user['status'] = 'expired';
+        if (($user['role'] ?? '') === 'member' && ($user['status'] ?? '') === 'active'
+            && !$this->memberAccess()->active($user['id'])) {
+            $user['status']='expired';
         }
         return $user;
     }
@@ -344,9 +345,10 @@ final class Club
         if (!isset(self::COUNTIES[$county])) throw new ClubError('Assign a South Florida county before approving access.',409);
         $totalLimit = $this->capacityRow('total');
         $countyLimit = $this->capacityRow($county);
-        $total = (int)$this->query("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='active' AND id<>?",[$memberId])->fetchColumn();
+        $active=MemberAccess::activeSql('u',time());
+        $total = (int)$this->query("SELECT COUNT(*) FROM club_users u WHERE $active AND u.id<>?",[$memberId])->fetchColumn();
         $inCounty = (int)$this->query("SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
-            WHERE r.county=? AND u.role='member' AND u.status='active' AND u.id<>?",[$county,$memberId])->fetchColumn();
+            WHERE r.county=? AND $active AND u.id<>?",[$county,$memberId])->fetchColumn();
         if ($total >= $totalLimit || $inCounty >= $countyLimit)
             throw new ClubError('This county or the club has reached its current capacity.',409);
     }
@@ -354,9 +356,10 @@ final class Club
     public function capacities(array $u): array
     {
         $this->staffOnly($u,true);
-        $counts = ['total'=>(int)$this->query("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='active'")->fetchColumn()];
+        $active=MemberAccess::activeSql('u',time());
+        $counts = ['total'=>(int)$this->query("SELECT COUNT(*) FROM club_users u WHERE $active")->fetchColumn()];
         foreach (self::COUNTIES as $county) $counts[$county] = (int)$this->query("SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
-            WHERE r.county=? AND u.role='member' AND u.status='active'",[$county])->fetchColumn();
+            WHERE r.county=? AND $active",[$county])->fetchColumn();
         $limits = ['total'=>600,'Broward'=>200,'Miami-Dade'=>200,'Palm Beach'=>200];
         foreach ($this->query('SELECT scope,max_members FROM club_capacities')->fetchAll() as $row)
             if (array_key_exists($row['scope'],$limits)) $limits[$row['scope']] = (int)$row['max_members'];
@@ -384,7 +387,7 @@ final class Club
         $this->transaction(function () use ($u,$id,$county) {
             $person = $this->query("SELECT status FROM club_users WHERE id=? AND role='member'",[$id])->fetch();
             if (!$person) throw new ClubError('Member not found.',404);
-            if ($person['status'] === 'active') $this->capacityGuard($county,$id);
+            if ($this->memberAccess()->active($id)) $this->capacityGuard($county,$id);
             $row = $this->query('SELECT user_id FROM club_member_regions WHERE user_id=?',[$id])->fetch();
             if ($row) $this->query('UPDATE club_member_regions SET county=? WHERE user_id=?',[$county,$id]);
             else $this->query('INSERT INTO club_member_regions (user_id,county,referral_code) VALUES (?,?,?)',
@@ -432,7 +435,9 @@ final class Club
         $this->staffOnly($u, true);
         $term = strtolower(trim($search));
         $term = '%' . strtr(substr($term, 0, 120), ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
-        return $this->query("SELECT u.id,u.name,u.email,u.status,u.verified_at,COALESCE(r.county,'') AS county
+        $active=MemberAccess::activeSql('u',time());
+        return $this->query("SELECT u.id,u.name,u.email,u.status,u.verified_at,COALESCE(r.county,'') AS county,
+            CASE WHEN u.status='active' AND NOT $active THEN 'expired' ELSE u.status END AS access_status
             FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
             WHERE u.role='member' AND u.verified_at IS NOT NULL AND (?=1 OR u.status<>'suspended')
             AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!') ORDER BY u.created_at DESC LIMIT 100", [$includeSuspended?1:0,$term,$term])->fetchAll();
@@ -499,12 +504,53 @@ final class Club
             $member=$this->query("SELECT u.status,COALESCE(r.county,'') AS county FROM club_users u
                 LEFT JOIN club_member_regions r ON r.user_id=u.id WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL",[$id])->fetch();
             if (!$member || $member['status']!=='suspended') throw new ClubError('No suspended member was updated.',404);
-            $term=$this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?',[$id])->fetchColumn();
-            $next = MembershipRequests::enabled() && ($term===null || (int)$term<=time()) ? 'pending' : 'active';
+            $term=$this->memberAccess()->term($id);
+            $next = ($term !== null ? $term['state'] !== 'active' : MembershipRequests::enabled()) ? 'pending' : 'active';
             if ($next==='active') $this->capacityGuard($member['county'],$id);
             $this->query("UPDATE club_users SET status=? WHERE id=? AND role='member' AND status='suspended'",[$next,$id]);
             $this->audit($u['id'],'member_restored_'.$next,$id);
             if ($next==='active') $this->notify($id,'access_approved','Your Waterfront club access is restored.');
+        });
+    }
+
+    public function grantCourtesyTerm(array $actor, string $memberId, string $program, string $validThrough, string $reason): void
+    {
+        $this->staffOnly($actor,true);
+        if (!in_array($program,['member','sponsor'],true)) throw new ClubError('Choose a valid courtesy program.');
+        $reason=trim($reason);
+        if (mb_strlen($reason)<10 || mb_strlen($reason)>500 || str_contains($reason,"\0")) throw new ClubError('Enter a reason between 10 and 500 characters.');
+        $zone=new DateTimeZone('America/New_York');
+        $date=DateTimeImmutable::createFromFormat('!Y-m-d',$validThrough,$zone);
+        if (!$date || $date->format('Y-m-d')!==$validThrough) throw new ClubError('Choose a valid date.');
+        $end=$date->modify('+1 day')->getTimestamp();
+        $this->transaction(function () use ($actor,$memberId,$program,$end,$reason,$zone) {
+            $this->query('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
+            $member=$this->query("SELECT u.status, r.county FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
+                WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL",[$memberId])->fetch();
+            if (!$member || !in_array($member['status'],['pending','active'],true)) throw new ClubError('Choose a verified, non-suspended Level 5 account.',409);
+            $county=$member['county'] ?? '';
+            if (!isset(self::COUNTIES[$county])) throw new ClubError('Assign a South Florida county before granting access.',409);
+            if ($program==='sponsor') {
+                $this->query('UPDATE club_sponsor_profiles SET state=state WHERE user_id=?',[$memberId]);
+                $profile=$this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$memberId])->fetchColumn();
+                if ($profile!=='approved') throw new ClubError('Approve the organization profile before granting sponsor access.',409);
+            }
+            $duplicate=$this->query('SELECT 1 FROM club_complimentary_terms WHERE user_id=? AND program=? AND ends_at=?',[$memberId,$program,$end])->fetchColumn();
+            if ($duplicate) return;
+            $now=time();
+            if (!$this->memberAccess()->active($memberId)) $this->capacityGuard($county,$memberId);
+            $table=$program==='sponsor'?'club_sponsor_terms':'club_membership_terms';
+            $priorAgreement=(int)$this->query("SELECT MAX(ends_at) FROM $table WHERE user_id=?",[$memberId])->fetchColumn();
+            $priorGift=(int)$this->query('SELECT MAX(ends_at) FROM club_complimentary_terms WHERE user_id=? AND program=?',[$memberId,$program])->fetchColumn();
+            $start=max($now,$priorAgreement,$priorGift);
+            $latest=(new DateTimeImmutable('@'.$start))->setTimezone($zone)->modify('+2 years')->getTimestamp();
+            if ($end<=$start || $end>$latest) throw new ClubError('The end date must be after the current term and within two years of the new start.',409);
+            $grant=self::issueId();
+            $this->query('INSERT INTO club_complimentary_terms (id,user_id,program,starts_at,ends_at,reason,recorded_by,recorded_at)
+                VALUES (?,?,?,?,?,?,?,?)',[$grant,$memberId,$program,$start,$end,$reason,$actor['id'],$now]);
+            $this->query("UPDATE club_users SET status='active' WHERE id=?",[$memberId]);
+            $this->audit($actor['id'],'courtesy_'.$program.'_granted',$grant);
+            $this->notify($memberId,'access_approved','The club granted you complimentary '.$program.' access.');
         });
     }
 
@@ -517,7 +563,7 @@ final class Club
             'Registered members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member'"),
             'Verified members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND verified_at IS NOT NULL"),
             'Pending approval' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='pending' AND verified_at IS NOT NULL"),
-            'Active members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='active'"),
+            'Active members' => $count('SELECT COUNT(*) FROM club_users u WHERE '.MemberAccess::activeSql('u',$now)),
             'Upcoming experiences' => $count("SELECT COUNT(*) FROM club_experiences WHERE status='published' AND starts_at>?", [$now]),
             'Confirmed reservations' => $count("SELECT COUNT(*) FROM club_reservations WHERE status='confirmed'"),
             'Arrivals recorded' => $count('SELECT COUNT(*) FROM club_reservations WHERE checked_in_at IS NOT NULL'),
@@ -566,8 +612,11 @@ final class Club
 
     public function myExperiences(array $u): array
     {
-        return $this->query('SELECT r.id,r.status,r.checked_in_at,e.title,e.location,e.starts_at,e.ends_at,e.id AS experience_id,e.status AS experience_status
-            FROM club_reservations r JOIN club_experiences e ON e.id=r.experience_id WHERE r.user_id=? ORDER BY e.starts_at DESC,r.id LIMIT 100', [$u['id']])->fetchAll();
+        return $this->query('SELECT r.id,r.status,r.checked_in_at,e.title,e.location,e.starts_at,e.ends_at,e.id AS experience_id,e.status AS experience_status,
+            CASE WHEN c.reservation_id IS NOT NULL THEN 1 ELSE 0 END AS complimentary,t.name AS ticket_type
+            FROM club_reservations r JOIN club_experiences e ON e.id=r.experience_id LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id
+            LEFT JOIN club_event_ticket_types t ON t.id=c.ticket_type_id
+            WHERE r.user_id=? ORDER BY e.starts_at DESC,r.id LIMIT 100', [$u['id']])->fetchAll();
     }
 
     private function lockEvent(string $id): array
@@ -582,7 +631,7 @@ final class Club
         if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('Your club access must be approved before reserving.', 403);
         return $this->transaction(function () use ($u, $id) {
             $this->query('UPDATE club_users SET status=status WHERE id=?', [$u['id']]);
-            if ($this->query('SELECT status FROM club_users WHERE id=?', [$u['id']])->fetchColumn() !== 'active') throw new ClubError('Club access is required.', 403);
+            if (!$this->memberAccess()->active($u['id'])) throw new ClubError('Club access is required.', 403);
             $e = $this->lockEvent($id);
             $old = $this->query('SELECT id,status FROM club_reservations WHERE experience_id=? AND user_id=?', [$id, $u['id']])->fetch();
             $deadline = ($old['status'] ?? null) === 'invited' ? (int) $e['starts_at'] : min((int) $e['deadline'], (int) $e['starts_at']);
@@ -618,7 +667,7 @@ final class Club
         $this->staffOnly($actor, true);
         $this->transaction(function () use ($actor, $member, $id) {
             $this->query('UPDATE club_users SET status=status WHERE id=?', [$member]);
-            if (!$this->query("SELECT 1 FROM club_users WHERE id=? AND status='active' AND role='member'", [$member])->fetchColumn()) {
+            if (!$this->memberAccess()->active($member)) {
                 throw new ClubError('Choose an approved member.', 404);
             }
             $e = $this->lockEvent($id);
@@ -636,29 +685,56 @@ final class Club
         });
     }
 
-    public function grantComplimentaryTicket(array $actor, string $member, string $id): void
+    public function grantComplimentaryTicket(array $actor, string $member, string $id, string $allocation=''): void
     {
         $this->staffOnly($actor, true);
-        $this->transaction(function () use ($actor, $member, $id) {
+        $this->transaction(function () use ($actor, $member, $id, $allocation) {
             $this->query('UPDATE club_users SET status=status WHERE id=?', [$member]);
-            if (!$this->query("SELECT 1 FROM club_users WHERE id=? AND status='active' AND role='member'", [$member])->fetchColumn()) {
+            if (!$this->memberAccess()->active($member)) {
                 throw new ClubError('Choose an approved member.', 404);
             }
             $event = $this->lockEvent($id);
-            if ($event['status'] !== 'published' || $event['method'] !== 'free' || time() >= (int)$event['starts_at']) {
-                throw new ClubError('Only an upcoming free experience can receive a complimentary ticket.', 409);
+            if ($event['status'] !== 'published' || !in_array($event['method'],['free','manual'],true) || time() >= (int)$event['starts_at']) {
+                throw new ClubError('Only an upcoming free or manual experience can receive a complimentary ticket.', 409);
+            }
+            $type=$stage=null;
+            if ($event['method']==='manual') {
+                if (!preg_match('/\A([a-f0-9]{32}):([a-f0-9]{32})\z/D',$allocation,$m)) throw new ClubError('Choose a ticket type and stage.');
+                [, $type,$stage]=$m;
+                $qty=$this->query('SELECT a.quantity FROM club_event_ticket_inventory a
+                    JOIN club_event_ticket_types t ON t.id=a.ticket_type_id JOIN club_event_ticket_stages s ON s.id=a.stage_id
+                    WHERE t.experience_id=? AND s.experience_id=? AND a.ticket_type_id=? AND a.stage_id=?',[$id,$id,$type,$stage])->fetchColumn();
+                if ($qty===false) throw new ClubError('The allocation is not part of this experience.',404);
+            } elseif ($allocation!=='') {
+                throw new ClubError('This free event has no tier allocation.');
             }
             $old = $this->query('SELECT id,status FROM club_reservations WHERE user_id=? AND experience_id=?', [$member, $id])->fetch();
-            if (($old['status'] ?? '') === 'confirmed') return;
+            if (($old['status'] ?? '') === 'confirmed') {
+                if ($type===null) return;
+                $current=$this->query('SELECT ticket_type_id,stage_id FROM club_courtesy_tickets WHERE reservation_id=?',[$old['id']])->fetch();
+                if ($current && $current['ticket_type_id']===$type && $current['stage_id']===$stage) return;
+                throw new ClubError('This member already holds an entrance for the event.',409);
+            }
             if (($old['status'] ?? '') !== 'invited' && $this->reservedCount($id) >= (int)$event['capacity']) {
                 throw new ClubError('There are no remaining spots for complimentary tickets.', 409);
             }
+            if ($type!==null) {
+                $used=(int)$this->query("SELECT COUNT(*) FROM club_courtesy_tickets c JOIN club_reservations r ON r.id=c.reservation_id
+                    WHERE r.experience_id=? AND r.status='confirmed' AND c.ticket_type_id=? AND c.stage_id=?",[$id,$type,$stage])->fetchColumn();
+                if ($used >= (int)$qty) throw new ClubError('This ticket allocation is full.',409);
+            }
+            $reservation=$old['id'] ?? self::issueId();
             if ($old) {
                 $this->query("UPDATE club_reservations SET status='confirmed',created_at=? WHERE id=?", [time(), $old['id']]);
             } else {
                 $this->query("INSERT INTO club_reservations (id,user_id,experience_id,status,created_at) VALUES (?,?,?,'confirmed',?)",
-                    [self::issueId(), $member, $id, time()]);
+                    [$reservation, $member, $id, time()]);
             }
+            $upsert=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+                ? 'ON DUPLICATE KEY UPDATE ticket_type_id=VALUES(ticket_type_id),stage_id=VALUES(stage_id),recorded_by=VALUES(recorded_by),recorded_at=VALUES(recorded_at)'
+                : 'ON CONFLICT(reservation_id) DO UPDATE SET ticket_type_id=excluded.ticket_type_id,stage_id=excluded.stage_id,recorded_by=excluded.recorded_by,recorded_at=excluded.recorded_at';
+            $this->query('INSERT INTO club_courtesy_tickets (reservation_id,ticket_type_id,stage_id,recorded_by,recorded_at) VALUES (?,?,?,?,?) '.$upsert,
+                [$reservation,$type,$stage,$actor['id'],time()]);
             $this->notify($member, 'rsvp_confirmed', $event['title']);
             $this->audit($actor['id'], 'complimentary_ticket_granted', $id . ':' . $member);
         });
@@ -669,9 +745,10 @@ final class Club
         if ($event['status'] !== 'published' || time() >= (int) $event['starts_at']) return;
         $released = $this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status IN ('confirmed','invited') AND checked_in_at IS NULL", [$userId, $event['id']])->rowCount();
         $this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status='waitlist'", [$userId, $event['id']]);
-        if (!$released) return;
+        if (!$released || $event['method']!=='free') return;
+        $active=MemberAccess::activeSql('u',time());
         $next = $this->query("SELECT r.id,r.user_id FROM club_reservations r JOIN club_users u ON u.id=r.user_id
-            WHERE r.experience_id=? AND r.status='waitlist' AND u.status='active' ORDER BY r.created_at,r.id LIMIT 1", [$event['id']])->fetch();
+            WHERE r.experience_id=? AND r.status='waitlist' AND $active ORDER BY r.created_at,r.id LIMIT 1", [$event['id']])->fetch();
         if ($next) {
             $this->query("UPDATE club_reservations SET status='confirmed' WHERE id=?", [$next['id']]);
             $this->notify($next['user_id'], 'waitlist_promoted', $event['title']);
@@ -857,18 +934,27 @@ final class Club
         return $date->getTimestamp();
     }
 
-    public function publishExperience(array $u, string $id, bool $publish): void
+    public function publishExperience(array $u, string $id, bool $publish, bool $manualTickets=false): void
     {
         $this->staffOnly($u, true);
-        $this->transaction(function () use ($u, $id, $publish) {
+        $this->transaction(function () use ($u, $id, $publish, $manualTickets) {
             $e = $this->lockEvent($id);
             if ($this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?', [$id])->fetchColumn()) {
                 throw new ClubError('Restore the experience before changing its publication status.', 409);
             }
             if ($publish && ($e['status'] !== 'draft' || time() >= (int) $e['deadline'])) throw new ClubError('Only upcoming drafts can be published.', 409);
-            if ($publish && $this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn()) throw new ClubError('Paid ticket sales are not available yet. This draft cannot be published.',409);
+            if ($publish) {
+                $hasTiers=$this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn();
+                if ($hasTiers && !$manualTickets) throw new ClubError('Use “Publish for manual admissions” for an event with ticket tiers.',409);
+                if ($manualTickets && !$this->query('SELECT 1 FROM club_event_ticket_inventory i
+                    JOIN club_event_ticket_types t ON t.id=i.ticket_type_id JOIN club_event_ticket_stages s ON s.id=i.stage_id
+                    WHERE t.experience_id=? AND s.experience_id=? AND i.quantity>0 LIMIT 1',[$id,$id])->fetchColumn()) {
+                    throw new ClubError('Configure at least one tier with inventory before publishing for manual admissions.',409);
+                }
+            }
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
-            $this->query('UPDATE club_experiences SET status=? WHERE id=?', [$publish ? 'published' : 'cancelled', $id]);
+            if (!in_array($e['method'],['free','manual'],true)) throw new ClubError('Use the ticket operations workflow for this event.',409);
+            $this->query('UPDATE club_experiences SET status=?,method=? WHERE id=?', [$publish ? 'published' : 'cancelled', $publish && $manualTickets ? 'manual' : $e['method'], $id]);
             if (!$publish) {
                 $this->query("INSERT INTO club_notices (id,user_id,kind,title,created_at)
                     SELECT r.id,r.user_id,'experience_cancelled',?,? FROM club_reservations r
@@ -885,7 +971,8 @@ final class Club
         if ($u['role'] !== 'admin' && !$this->query('SELECT 1 FROM club_staff_assignments WHERE experience_id=? AND user_id=?', [$eventId, $u['id']])->fetchColumn()) {
             throw new ClubError('This event is not assigned to you.', 403);
         }
-        return $this->query("SELECT r.id,r.checked_in_at,u.name FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+        return $this->query("SELECT r.id,r.checked_in_at,u.name,t.name AS ticket_type FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+            LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id LEFT JOIN club_event_ticket_types t ON t.id=c.ticket_type_id
             WHERE r.experience_id=? AND r.status='confirmed' ORDER BY u.name,r.id", [$eventId])->fetchAll();
     }
 
@@ -895,9 +982,11 @@ final class Club
         $this->transaction(function () use ($u, $eventId, $reservation) {
             $e = $this->lockEvent($eventId);
             if ($e['status'] !== 'published' || time() < (int) $e['starts_at'] - 7200 || time() > (int) $e['ends_at']) throw new ClubError('Check-in is not open.', 409);
+            $guest=$this->query('SELECT user_id FROM club_reservations WHERE id=? AND experience_id=?',[$reservation,$eventId])->fetchColumn();
+            if (!$guest || !$this->memberAccess()->active($guest)) throw new ClubError('Active club access is required for check-in.',409);
             if (!$this->query("UPDATE club_reservations SET checked_in_at=? WHERE id=? AND experience_id=? AND status='confirmed' AND checked_in_at IS NULL",
                 [time(), $reservation, $eventId])->rowCount()) throw new ClubError('Already checked in or reservation unavailable.', 409);
-            $this->audit($u['id'], 'free_rsvp_checkin', $reservation);
+            $this->audit($u['id'], $e['method']==='manual'?'courtesy_ticket_checkin':'free_rsvp_checkin', $reservation);
         });
     }
 

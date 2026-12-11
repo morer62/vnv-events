@@ -71,6 +71,13 @@ From `waterfront-platform/`, `node tests/http.mjs --mounted` exercises the actua
 
 To enroll a new authorized Waterfront operator from the hosting terminal, run `php bin/club.php invite-admin operator@example.org "Operator Name"`. A pending Level 1 account has no working password or permissions until its holder sets a password with the one-hour activation link. Renewal invalidates the earlier invitation and is allowed only while the same administrator is pending. Do not send passwords or activation links in chat, grant roles from VNV's database, or use the command to overwrite an existing account.
 
+## Complimentary membership and tickets (no payment setup)
+
+- Level 1 can approve a verified applicant in **Users → Members → Grant complimentary membership**. Select the member, a valid-through date, and add an internal reason. The member sees the resulting access and dates in their private profile.
+- For a sponsor, Level 1 first approves their profile in **Sponsors**, then grants complimentary sponsor access. A sponsor profile alone does not grant privileges. Suspended users cannot receive new terms until restored.
+- In **Experiences**, save your custom ticket tiers and allocations on a draft, then select **Publish for manual admissions**. Level 1 assigns a complimentary ticket to an eligible member from the published event. Both the tier and total attendance limits apply. Confirmed tickets appear in **My Events** and in the assigned team's check-in roster.
+- These actions do not create a payment or start checkout. Apply the normal additive database migration before deploying endpoints that use the new tables.
+
 ## Private area architecture
 
 Waterfront reuses VNV Events' AdminKit `template/css/app.css`, `assets/css/vnv-panel.css` and the same wrapper/sidebar/navbar/content/footer ordering. `src/panel-layout.php` is the thin Waterfront adapter: it receives the authenticated Waterfront role and uses only Waterfront links, cookies and data. Do not extend the commercial Twig template directly: its menus, session helpers, tracking and notification endpoints assume the VNV business application. The public landing and media are unchanged. A sparse development checkout needs `public/template/css` and `public/assets/css`, as well as `waterfront-platform`.

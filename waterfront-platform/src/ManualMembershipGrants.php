@@ -34,6 +34,8 @@ final class ManualMembershipGrants
         $this->db->beginTransaction();
         try {
             $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
+            $userId=$this->query('SELECT user_id FROM club_membership_offers WHERE id=?',[$offerId])->fetchColumn();
+            if ($userId) $this->query('UPDATE club_users SET status=status WHERE id=?',[$userId]);
             $offer = $this->query("SELECT o.*,r.kind,r.state AS request_state,u.role,u.status AS member_status,u.verified_at,
                 COALESCE(g.county,'') AS county FROM club_membership_offers o
                 JOIN club_membership_requests r ON r.id=o.request_id JOIN club_users u ON u.id=o.user_id
@@ -64,20 +66,20 @@ final class ManualMembershipGrants
             $this->query($insert, [$offer['county'],200]);
             $this->query("UPDATE club_capacities SET max_members=max_members WHERE scope IN ('total',?)", [$offer['county']]);
             $now = time();
-            if ($offer['kind'] === 'initial') {
-                $activeTerm = " AND (NOT EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.user_id=u.id)
-                    OR EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.user_id=u.id AND t.starts_at<=? AND t.ends_at>?))";
+            if (!$this->club->memberAccess()->active($offer['user_id'])) {
+                $activeTerm = MemberAccess::activeSql('u',$now);
                 foreach (['total', $offer['county']] as $scope) {
                     $limit = (int)$this->query('SELECT max_members FROM club_capacities WHERE scope=?', [$scope])->fetchColumn();
                     $count = $scope === 'total'
-                        ? (int)$this->query("SELECT COUNT(*) FROM club_users u WHERE u.role='member' AND u.status='active'" . $activeTerm, [$now,$now])->fetchColumn()
+                        ? (int)$this->query("SELECT COUNT(*) FROM club_users u WHERE $activeTerm", [])->fetchColumn()
                         : (int)$this->query("SELECT COUNT(*) FROM club_users u JOIN club_member_regions g ON g.user_id=u.id
-                            WHERE u.role='member' AND u.status='active' AND g.county=?" . $activeTerm, [$scope,$now,$now])->fetchColumn();
+                            WHERE $activeTerm AND g.county=?", [$scope])->fetchColumn();
                     if ($limit < 1 || $count >= $limit) throw new ClubError('Club capacity has been reached.', 409);
                 }
             }
             $prior = $this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?', [$offer['user_id']])->fetchColumn();
-            $start = max($now, $prior === null ? 0 : (int)$prior);
+            $priorCourtesy=$this->query("SELECT MAX(ends_at) FROM club_complimentary_terms WHERE user_id=? AND program='member'",[$offer['user_id']])->fetchColumn();
+            $start = max($now, (int)$prior, (int)$priorCourtesy);
             $latestAllowed = (new DateTimeImmutable('@'.$start))->modify('+2 years')->getTimestamp();
             if ($end <= $start || $end > $latestAllowed) throw new ClubError('Expiry must be after the term starts and within two years.', 409);
             $grantId = Club::issueId();
@@ -100,7 +102,8 @@ final class ManualMembershipGrants
                 $profileState = $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?', [$offer['user_id']])->fetchColumn();
                 if ($profileState !== 'approved') throw new ClubError('The sponsor profile must be approved at activation.', 409);
                 $priorSponsorEnd = $this->query('SELECT MAX(ends_at) FROM club_sponsor_terms WHERE user_id=?', [$offer['user_id']])->fetchColumn();
-                [$sponsorStart,$sponsorEnd] = MembershipRequests::renewalDates($now,$priorSponsorEnd === null ? null : (int)$priorSponsorEnd);
+                $priorSponsorCourtesy=$this->query("SELECT MAX(ends_at) FROM club_complimentary_terms WHERE user_id=? AND program='sponsor'",[$offer['user_id']])->fetchColumn();
+                [$sponsorStart,$sponsorEnd] = MembershipRequests::renewalDates($now,max((int)$priorSponsorEnd,(int)$priorSponsorCourtesy));
                 $this->query('INSERT INTO club_sponsor_terms (offer_id,user_id,starts_at,ends_at) VALUES (?,?,?,?)',
                     [$offerId,$offer['user_id'],$sponsorStart,$sponsorEnd]);
             }

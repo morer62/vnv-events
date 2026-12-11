@@ -8,11 +8,11 @@ export function tabsForRole(role, hasMemories = false) {
 }
 export function eventRsvp(event, reservation, now = Date.now() / 1000) {
   if (reservation?.checked_in_at) return { label: 'Arrival recorded' };
-  if (reservation?.status === 'confirmed') return { label: 'RSVP confirmed' };
+  if (reservation?.status === 'confirmed') return { label: Number(reservation.complimentary) ? 'Complimentary ticket confirmed' : 'RSVP confirmed' };
   if (reservation?.status === 'waitlist') return { label: 'On the waiting list' };
   if (reservation?.status === 'invited' && now < event.starts_at) return { label: 'Accept invitation', canReserve: true };
   if (event.method === 'free' && now < event.deadline) return { label: 'RSVP', canReserve: true };
-  return { label: event.method === 'free' ? 'RSVP is closed' : 'Reservation details coming soon' };
+  return { label: event.method === 'free' ? 'RSVP is closed' : event.method === 'manual' ? 'Complimentary tickets are issued by the club team.' : 'Reservation details coming soon' };
 }
 export const experienceDate = seconds => new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',

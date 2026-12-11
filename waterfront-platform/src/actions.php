@@ -93,6 +93,8 @@ function clubHome(Club $club, ?array $u): array
         'connections' => $community && Community::connectionsEnabled() ? $community->connections($u) : null,
         'sponsor_profile' => ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) ? $club->sponsors()->profile($u) : null,
         'sponsor_active' => $member ? $club->sponsors()->active($u) : false,
+        'access_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id']) : null,
+        'sponsor_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id'],true) : null,
         'sponsor_directory' => $member ? $club->sponsors()->directory($u) : [],
         'member_region' => $member ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
@@ -154,7 +156,10 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'Sponsor profile sent for Level 1 review. No sponsor access or payment was activated.'];
         case 'sponsor-profile-review':
             $club->sponsors()->review($u,inputText($data,'member'),isChecked($data,'approve'));
-            return ['message'=>'Sponsor profile review saved. A paid or manually fulfilled sponsor agreement is still required for sponsor access.'];
+            return ['message'=>'Sponsor profile review saved. Level 1 can now grant courtesy access for an approved profile.'];
+        case 'courtesy-term-grant':
+            $club->grantCourtesyTerm($u,inputText($data,'member'),inputText($data,'program'),inputText($data,'valid_through'),inputText($data,'reason'));
+            return ['message'=>'Complimentary access recorded. No payment or agreement was created.'];
         case 'member-county':
             $club->setCounty($u,inputText($data,'member'),inputText($data,'county'));
             return ['message'=>'Member county saved.'];
@@ -249,7 +254,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->invite($u, inputText($data, 'member'), inputText($data, 'experience'));
             return ['message' => 'Complimentary invitation issued.'];
         case 'complimentary-ticket':
-            $club->grantComplimentaryTicket($u, inputText($data, 'member'), inputText($data, 'experience'));
+            $club->grantComplimentaryTicket($u, inputText($data, 'member'), inputText($data, 'experience'), inputText($data,'allocation'));
             return ['message' => 'Complimentary ticket confirmed and recorded for the member.'];
         case 'read-notices':
             $club->readNotices($u);
@@ -279,9 +284,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->assignStaff($u, inputText($data, 'experience'), inputText($data, 'staff'), isChecked($data, 'assigned'));
             return ['message' => isChecked($data, 'assigned') ? 'Staff member assigned.' : 'Staff member unassigned.'];
         case 'publish-experience':
+        case 'publish-manual-experience':
         case 'cancel-experience':
-            $club->publishExperience($u, inputText($data, 'experience'), $action === 'publish-experience');
-            return ['message'=>$action === 'publish-experience' ? 'Experience published.' : 'Experience cancelled.'];
+            $club->publishExperience($u, inputText($data, 'experience'), $action !== 'cancel-experience', $action === 'publish-manual-experience');
+            return ['message'=>match($action) {
+                'publish-manual-experience'=>'Experience published for complimentary admissions only.',
+                'publish-experience'=>'Experience published.',
+                default=>'Experience cancelled.',
+            }];
         case 'member-status':
             $club->setMember($u, inputText($data, 'member'), inputText($data, 'status'));
             return ['message'=>'Member status updated.'];

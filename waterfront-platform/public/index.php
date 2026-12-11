@@ -34,6 +34,22 @@ function startForm(string $action, array $state = [], bool $upload = false): voi
     foreach ($state as $k => $v) echo '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
 }
 function button(string $label): void { echo '<button>' . h($label) . '</button></form>'; }
+function courtesyTermForm(string|array $target, string $program): void
+{
+    $label=$program==='sponsor'?'sponsor access':'membership';
+    echo '<details class="wf-invite-panel"><summary>Grant complimentary '.h($label).'</summary>';
+    startForm('courtesy-term-grant',is_string($target)?['member'=>$target,'program'=>$program]:['program'=>$program]);
+    if (is_array($target)) {
+        echo '<label>Verified member <select name="member" required><option value="">Choose a member</option>';
+        foreach ($target as $member) echo '<option value="'.h($member['id']).'">'.h($member['name'].' · '.$member['email']).'</option>';
+        echo '</select></label>';
+    }
+    echo '<p class="wf-form-help">No payment or agreement is created. To extend an existing term, choose a date after it ends.</p>';
+    field('Valid through (Eastern)', 'valid_through', 'date');
+    echo '<label>Internal reason <textarea name="reason" required minlength="10" maxlength="500"></textarea></label>';
+    button('Grant complimentary '.h($label));
+    echo '</details>';
+}
 function managedUserEdit(array $user, string $tab): void
 {
     echo '<details class="wf-user-edit"><summary>Edit</summary>';
@@ -155,7 +171,7 @@ try {
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
-                'new-experience','update-experience','ticket-draft-configure','restore-experience','publish-experience','cancel-experience','invite','gallery-toggle','staff-assignment' => '?view=operations&section=events',
+                'new-experience','update-experience','ticket-draft-configure','restore-experience','publish-experience','publish-manual-experience','cancel-experience','invite','complimentary-ticket','gallery-toggle','staff-assignment' => '?view=operations&section=events',
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
@@ -168,6 +184,7 @@ try {
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
                 'sponsor-profile-save' => '?view=profile',
                 'sponsor-profile-review' => '?view=operations&section=sponsors',
+                'courtesy-term-grant' => inputText($_POST,'program')==='sponsor' ? '?view=operations&section=sponsors' : '?view=operations&section=users&tab=members',
                 'partner-category-save' => '?view=operations&section=partner-categories',
                 'partner-save' => '?view=operations&section=partners',
                 'partner-code-issue' => '?view=partners',
@@ -363,10 +380,15 @@ if ($home['member_region']): ?><h2>Your club area</h2><p>County: <?= h($home['me
 <?php if ($home['member_region']['referral_code']): ?><p>Your referral code: <strong><?= h($home['member_region']['referral_code']) ?></strong></p>
 <p>Verified referrals: <?= h($home['member_region']['referrals']) ?>. Referrals do not bypass review or guarantee a place at an event.</p><?php endif; ?>
 <?php endif;
+if ($u['role']==='member'): $term=$home['access_term']; ?>
+<section class="wf-block"><h2>Club access</h2>
+<?php if ($term): ?><p><?= h(ucfirst($u['status']==='suspended'?'suspended':$term['state'])) ?><?= $term['complimentary']?' · Complimentary':'' ?>.
+<?= $term['state']==='scheduled'?'Starts '.h(eastern($term['starts_at'])).'. ':'' ?>Valid through <?= h((new DateTimeImmutable('@'.($term['ends_at']-1)))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y')) ?>.</p>
+<?php else: ?><p><?= $u['status']==='active'?'Your club access is approved.':'Your club application is pending review.' ?></p><?php endif; ?></section>
+<?php endif;
 if ($membershipEnabled && $u['role']==='member'): ?>
 <h2>Membership request</h2>
 <p>Your club team reviews membership and renewal requests. This step does not charge you or extend your membership.</p>
-<?php if ($home['membership_term']): ?><p>Membership: <?= h($u['status']==='expired'?'Expired':'Active') ?> · <?= h($u['status']==='expired'?'Ended':'Valid through') ?> <?= h(eastern($home['membership_term']['ends_at'])) ?><?= $home['membership_term']['grant_type']==='complimentary'?' · Complimentary':'' ?>.</p><?php endif; ?>
 <?php if ($home['membership_requests']): ?><p>Latest review: <?= h(str_replace('_',' ', $home['membership_requests'][0]['state'])) ?>.</p><?php endif; ?>
 <?php if (in_array($u['status'],['active','expired'],true) && !in_array($home['membership_requests'][0]['state'] ?? '', ['requested','offer_pending'], true)):
 startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
@@ -385,7 +407,8 @@ startForm('membership-renewal-request'); button('Request renewal review'); endif
 <?php endif;
 if ($u['role']==='member' && !empty($u['verified_at'])): $sponsorProfile=$home['sponsor_profile']; ?>
 <section class="wf-block"><h2>Sponsor profile</h2>
-<p><?= $home['sponsor_active'] ? 'Annual sponsor access is active.' : 'Submit your organization for review. A separate sponsor agreement and annual term are required before sponsor access begins.' ?></p>
+<p><?= $home['sponsor_active'] ? 'Your sponsor access is active.' : 'Submit your organization for review. Profile approval does not activate sponsor access.' ?></p>
+<?php if ($home['sponsor_term']): $sponsorTerm=$home['sponsor_term']; ?><p><?= h(ucfirst($sponsorTerm['state'])) ?> term<?= $sponsorTerm['complimentary']?' · Complimentary':'' ?>. Valid through <?= h((new DateTimeImmutable('@'.($sponsorTerm['ends_at']-1)))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y')) ?>.</p><?php endif; ?>
 <p>When active, your organization name, description and website are visible only to approved club members. Your personal contact details stay private.</p>
 <?php if ($sponsorProfile): ?><p>Review: <?= h(ucfirst($sponsorProfile['state'])) ?>.</p><?php endif; ?>
 <?php startForm('sponsor-profile-save'); ?>
@@ -461,18 +484,18 @@ $reservationsPerEvent = array_column($home['reservations'], null, 'experience_id
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';
 if (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>
-<?php elseif ($rsvpStatus === 'confirmed'): ?><p>RSVP confirmed</p>
+<?php elseif ($rsvpStatus === 'confirmed'): ?><p><?= !empty($reservation['complimentary'])?'Complimentary ticket confirmed':'RSVP confirmed' ?></p>
 <?php elseif ($rsvpStatus === 'waitlist'): ?><p>On the waiting list</p>
 <?php elseif ($rsvpStatus === 'invited' && time() < (int) $e['starts_at']): startForm('reserve',['experience'=>$e['id']]); button('Accept invitation');
 elseif ($e['method'] === 'free' && time() < (int) $e['deadline']): startForm('reserve',['experience'=>$e['id']]); button('RSVP');
-else: ?><p><?= $e['method'] === 'free' ? 'RSVP is closed' : 'Reservation details coming soon' ?></p><?php endif; endif; ?>
+else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complimentary tickets are issued by the club team.',default=>'Reservation details coming soon'} ?></p><?php endif; endif; ?>
 </article><?php endforeach; ?></div>
 <?php else: ?>
 <?php if (!$home['reservations']): ?><p>Your reservations and waiting list entries will appear here.</p><?php endif; ?>
 <?php foreach ($home['reservations'] as $r): ?><article>
 <p class="kicker"><?= h(ucfirst($r['status'])) ?></p><h2><?= h($r['title']) ?></h2>
 <p><?= h(eastern($r['starts_at'])) ?> · <?= h($r['location']) ?></p>
-<?php if ($r['status'] === 'confirmed'): ?><p>Reservation reference: <code><?= h($r['id']) ?></code></p><?php endif; ?>
+<?php if ($r['status'] === 'confirmed'): ?><p><?= !empty($r['complimentary'])?'Complimentary ticket':'Reservation reference' ?>: <code><?= h($r['id']) ?></code><?= $r['ticket_type']?' · '.h($r['ticket_type']):'' ?></p><?php endif; ?>
 <?php if ($r['status'] === 'invited' && time() < (int) $r['starts_at']): startForm('reserve',['experience'=>$r['experience_id']]); button('Accept invitation'); endif; ?>
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php endif; ?>
 <?php if ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
@@ -613,11 +636,12 @@ membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 </article><?php endforeach; ?>
 <?php endif; ?>
 <?php if ($section === 'sponsors' && $admin): ?>
-<p>Sponsors remain Level 5 members. Profile approval alone does not grant sponsor access. Issue a separate annual sponsor agreement in Membership requests; only its fulfilled term activates sponsor access.</p>
+<p>Sponsors remain Level 5 members. Profile approval alone does not grant access. An administrator can grant an approved organization a complimentary term without issuing or charging an agreement.</p>
 <?php $sponsorQueue=$club->sponsors()->queue($u); if (!$sponsorQueue): ?><p>No sponsor profiles submitted yet.</p><?php endif; ?>
 <?php foreach ($sponsorQueue as $sponsor): ?><article class="wf-block"><h2><?= h($sponsor['organization']) ?></h2><p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?> · <?= h(ucfirst($sponsor['state'])) ?></p>
 <p><?= h($sponsor['description']) ?></p><?php if ($sponsor['website']): ?><p><a href="<?= h($sponsor['website']) ?>" rel="nofollow noopener noreferrer" target="_blank">Organization website</a></p><?php endif; ?>
-<?php if ($sponsor['state']==='pending'): startForm('sponsor-profile-review',['member'=>$sponsor['user_id'],'approve'=>'1']); button('Approve profile'); startForm('sponsor-profile-review',['member'=>$sponsor['user_id']]); button('Decline profile'); endif; ?></article><?php endforeach; ?>
+<?php if ($sponsor['state']==='pending' && $sponsor['status']!=='suspended'): startForm('sponsor-profile-review',['member'=>$sponsor['user_id'],'approve'=>'1']); button('Approve profile'); startForm('sponsor-profile-review',['member'=>$sponsor['user_id']]); button('Decline profile'); endif;
+if ($sponsor['state']==='approved' && $sponsor['status']!=='suspended') courtesyTermForm($sponsor['user_id'],'sponsor'); ?></article><?php endforeach; ?>
 <?php endif; ?>
 <?php if ($section === 'partners' && $admin): ?>
 <p>Add the logo, description and confirmed member offer here. Published partners appear in the private member guide; benefit codes are issued by members when needed.</p>
@@ -643,7 +667,7 @@ membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 <?php if ($admin): ?><nav class="wf-partner-nav" aria-label="Partner management"><a href="?view=operations&amp;section=partners">Partners</a><a href="?view=operations&amp;section=partner-categories">Categories</a><a aria-current="page" href="?view=operations&amp;section=partner-codes">Benefit codes</a></nav><?php endif; ?>
 <form method="get" class="wf-code-search"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="partner-codes"><label>Benefit code <input name="code" maxlength="13" value="<?= h($codeSearch) ?>" placeholder="WM-XXXXXXXXXX"></label><button>Find code</button></form>
 <div class="wf-table-wrap" role="region" aria-label="Issued benefit codes" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Code</th><th scope="col">Partner and offer</th><th scope="col">Member</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
-<?php foreach ($codes as $code): $valid=$code['redeemed_at']===null && $code['member_status']==='active' && $code['partner_status']==='published' && (!MembershipRequests::enabled() || $code['membership_ends_at']===null || (int)$code['membership_ends_at']>time()); ?><tr><td><code><?= h($code['code']) ?></code></td><td><strong><?= h($code['partner']) ?></strong><br><?= h($code['benefit']) ?></td><td><?= h($code['member']) ?><br><?= h($code['member_email']) ?></td><td><?= $code['redeemed_at']!==null?'Used':($valid?'Valid':'Inactive') ?></td><td><?php if ($valid): startForm('partner-code-redeem',['code'=>$code['code']]); button('Mark used'); endif; ?></td></tr><?php endforeach; if (!$codes): ?><tr><td colspan="5">No benefit codes found.</td></tr><?php endif; ?></tbody></table></div><?php endif; ?>
+<?php foreach ($codes as $code): $valid=$code['redeemed_at']===null && (bool)$code['member_active'] && $code['partner_status']==='published'; ?><tr><td><code><?= h($code['code']) ?></code></td><td><strong><?= h($code['partner']) ?></strong><br><?= h($code['benefit']) ?></td><td><?= h($code['member']) ?><br><?= h($code['member_email']) ?></td><td><?= $code['redeemed_at']!==null?'Used':($valid?'Valid':'Inactive') ?></td><td><?php if ($valid): startForm('partner-code-redeem',['code'=>$code['code']]); button('Mark used'); endif; ?></td></tr><?php endforeach; if (!$codes): ?><tr><td colspan="5">No benefit codes found.</td></tr><?php endif; ?></tbody></table></div><?php endif; ?>
 <?php if (in_array($section,['crm','crm-settings','crm-lead','crm-history'],true)): $crm=$club->crm(); $crmOptions=$crm->options($u); ?>
 <nav class="wf-partner-nav" aria-label="CRM navigation"><a href="?view=operations&amp;section=crm"<?= $section==='crm'?' aria-current="page"':'' ?>>Leads</a><a href="?view=operations&amp;section=crm-lead"<?= $section==='crm-lead'?' aria-current="page"':'' ?>>Add lead</a><a href="?view=operations&amp;section=crm-settings"<?= $section==='crm-settings'?' aria-current="page"':'' ?>>Categories, stages &amp; statuses</a></nav>
 <?php if ($section==='crm'): $crmFilters=['search'=>inputText($_GET,'search'),'category'=>inputText($_GET,'category'),'stage'=>inputText($_GET,'stage'),'status'=>inputText($_GET,'status'),'archived'=>inputText($_GET,'archived')]; $crmLeads=$crm->leads($u,$crmFilters); ?>
@@ -686,7 +710,7 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <?php foreach ($staffEvents as $e): ?><option value="<?= h($e['id']) ?>"<?= ($event ?? '') === $e['id'] ? ' selected' : '' ?>><?= h($e['title']) ?></option><?php endforeach; ?>
 </select><button>Open roster</button></form>
 <?php if (!empty($event) && !$error): ?><h2>Check-in roster</h2><p><?= count($roster) ?> confirmed · <?= count(array_filter($roster, static fn($r) => !empty($r['checked_in_at']))) ?> checked in</p>
-<?php foreach ($roster as $r): ?><article><h3><?= h($r['name']) ?></h3>
+<?php foreach ($roster as $r): ?><article><h3><?= h($r['name']) ?></h3><?php if ($r['ticket_type']): ?><p><?= h($r['ticket_type']) ?> · Complimentary</p><?php endif; ?>
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php else: startForm('check-in',['experience'=>$event,'reservation'=>$r['id']]); button('Check in'); endif; ?>
 </article><?php endforeach; endif; endif; ?>
 <?php if ($section === 'users' && $admin): ?>
@@ -700,9 +724,10 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
 <?php elseif ($userTab==='members'): ?><p class="wf-users-note">Members create their own password and accept the club terms during <a href="?view=signup">registration</a>. Level 1 reviews their access and membership here.</p>
 <?php else: ?><p class="wf-users-note">Suspended accounts cannot sign in. Staff assignments are removed when a team member is suspended; restoring an account does not recreate them.</p><?php endif; ?>
 <form method="get" class="wf-user-search"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="users"><input type="hidden" name="tab" value="<?= h($userTab) ?>"><label for="wf-user-search">Search by name or email</label><div><input id="wf-user-search" name="q" type="search" maxlength="120" placeholder="Name or email" value="<?= h($userSearch) ?>"><button>Filter <?= h(match($userTab) {'team'=>'Team Members','members'=>'Members',default=>'Suspended'}) ?></button></div></form>
+<?php if ($userTab==='members' && ($giftCandidates=$club->applicants($u,$userSearch,false))): courtesyTermForm($giftCandidates,'member'); endif; ?>
 <div class="wf-table-wrap" role="region" aria-label="<?= h(match($userTab) {'team'=>'Team members','members'=>'Club members',default=>'Suspended users'}) ?>" tabindex="0"><table class="wf-user-table"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col"><?= $userTab==='members'?'County':'Role' ?></th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
 <?php if ($userTab==='team'): $operators=$club->operators($u,$userSearch,false); foreach ($operators as $operator): ?><tr><td data-label="Name"><strong><?= h($operator['name']) ?></strong></td><td data-label="Email"><?= h($operator['email']) ?></td><td data-label="Role"><?= $operator['role']==='admin'?'Level 1 · Administrator':'Level 4 · Event staff' ?></td><td data-label="Status"><span class="wf-user-badge <?= $operator['status']==='active'?'is-active':'is-pending' ?>"><?= h($operator['status']==='pending'?'Invitation pending':ucfirst($operator['status'])) ?></span></td><td data-label="Actions"><div class="wf-user-actions"><?php managedUserEdit($operator,$userTab); if ($operator['status']==='pending' && !$operator['verified_at']): startForm('operator-invite',['email'=>$operator['email'],'name'=>$operator['name'],'role'=>$operator['role']]); button('Resend invitation'); endif; if ($operator['id']!==$u['id']): startForm('operator-status',['operator'=>$operator['id'],'status'=>'suspended','return_tab'=>$userTab]); button('Suspend'); endif; ?></div></td></tr><?php endforeach; if (!$operators): ?><tr><td colspan="5">No team members found.</td></tr><?php endif;
-elseif ($userTab==='members'): $members=$club->applicants($u,$userSearch,false); foreach ($members as $m): ?><tr><td data-label="Name"><strong><?= h($m['name']) ?></strong></td><td data-label="Email"><?= h($m['email']) ?></td><td data-label="County"><?php startForm('member-county',['member'=>$m['id']]); ?><label class="wf-visually-hidden" for="county-<?= h($m['id']) ?>">County for <?= h($m['name']) ?></label><select id="county-<?= h($m['id']) ?>" name="county" required><option value="">Choose county</option><?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"<?= $m['county']===$county?' selected':'' ?>><?= h($county) ?></option><?php endforeach; ?></select><?php button('Save'); ?></td><td data-label="Status"><span class="wf-user-badge <?= $m['status']==='active'?'is-active':'is-pending' ?>"><?= h(ucfirst($m['status'])) ?></span></td><td data-label="Actions"><div class="wf-user-actions"><?php managedUserEdit($m,$userTab); if ($m['status']==='active' || !$membershipEnabled): startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':'Approve access'); else: ?><a href="?view=operations&amp;section=membership">Review membership</a><?php endif; ?></div></td></tr><?php endforeach; if (!$members): ?><tr><td colspan="5">No verified members found.</td></tr><?php endif;
+elseif ($userTab==='members'): $members=$club->applicants($u,$userSearch,false); foreach ($members as $m): ?><tr><td data-label="Name"><strong><?= h($m['name']) ?></strong></td><td data-label="Email"><?= h($m['email']) ?></td><td data-label="County"><?php startForm('member-county',['member'=>$m['id']]); ?><label class="wf-visually-hidden" for="county-<?= h($m['id']) ?>">County for <?= h($m['name']) ?></label><select id="county-<?= h($m['id']) ?>" name="county" required><option value="">Choose county</option><?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"<?= $m['county']===$county?' selected':'' ?>><?= h($county) ?></option><?php endforeach; ?></select><?php button('Save'); ?></td><td data-label="Status"><span class="wf-user-badge <?= $m['access_status']==='active'?'is-active':'is-pending' ?>"><?= h(ucfirst($m['access_status'])) ?></span></td><td data-label="Actions"><div class="wf-user-actions"><?php managedUserEdit($m,$userTab); if ($m['status']==='active' || !$membershipEnabled): startForm('member-status',['member'=>$m['id'],'status'=>$m['status']==='active'?'suspended':'active']); button($m['status']==='active'?'Suspend':'Approve access'); else: ?><a href="?view=operations&amp;section=membership">Review membership</a><?php endif; ?></div></td></tr><?php endforeach; if (!$members): ?><tr><td colspan="5">No verified members found.</td></tr><?php endif;
 else: $suspendedUsers=$club->suspendedUsers($u,$userSearch); foreach ($suspendedUsers as $person): ?><tr><td data-label="Name"><strong><?= h($person['name']) ?></strong></td><td data-label="Email"><?= h($person['email']) ?></td><td data-label="Role"><?= h(match($person['role']) {'admin'=>'Level 1 · Administrator','staff'=>'Level 4 · Event staff',default=>'Level 5 · Member'}) ?></td><td data-label="Status"><span class="wf-user-badge is-suspended">Suspended</span></td><td data-label="Actions"><div class="wf-user-actions"><?php managedUserEdit($person,$userTab); if ($person['role']==='member'): startForm('member-restore',['member'=>$person['id'],'return_tab'=>$userTab]); button('Restore access'); else: startForm('operator-status',['operator'=>$person['id'],'status'=>'active','return_tab'=>$userTab]); button('Restore access'); endif; ?></div></td></tr><?php endforeach; if (!$suspendedUsers): ?><tr><td colspan="5">No suspended accounts found.</td></tr><?php endif; endif; ?>
 </tbody></table></div>
 <?php if ($userTab==='members'): $capacity=$club->capacities($u); ?><details class="wf-capacity-panel"><summary>Club capacity by county</summary><p>Active members without a county count toward the total.</p><div class="wf-capacity-grid"><?php foreach ($capacity['limits'] as $scope=>$limit): ?><div><strong><?= h($scope==='total'?'Entire club':$scope) ?></strong><span><?= h($capacity['active'][$scope]) ?> / <?= h($limit) ?></span><?php startForm('capacity-update',['scope'=>$scope]); ?><label>Capacity <input name="limit" type="number" min="1" max="10000" required value="<?= h($limit) ?>"></label><?php button('Save'); ?></div><?php endforeach; ?></div></details><?php endif; endif; ?>
@@ -721,7 +746,11 @@ else: $suspendedUsers=$club->suspendedUsers($u,$userSearch); foreach ($suspended
 <?php if ($admin && !$showArchive): startForm('duplicate-experience',['experience'=>$e['id']]); button('Duplicate as draft'); endif; ?>
 <?php if ($admin && !$showArchive && ($e['status']!=='published' || (int)$e['ends_at']<=time())): startForm('archive-experience',['experience'=>$e['id']]); button('Archive experience'); endif; ?>
 <?php if (!$showArchive): ?>
-<?php if ($u['role']==='admin' && $e['status']==='draft'): startForm('publish-experience',['experience'=>$e['id']]); button('Publish'); endif; ?>
+<?php if ($u['role']==='admin' && $e['status']==='draft'): $draftTickets=$club->ticketConfiguration($u,$e['id']);
+if (!$draftTickets['types']) { startForm('publish-experience',['experience'=>$e['id']]); button('Publish free RSVP'); }
+elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quantity']>0)) {
+    startForm('publish-manual-experience',['experience'=>$e['id']]); button('Publish for manual admissions');
+} endif; ?>
 <?php if ($u['role']==='admin' && $e['status']==='published'): startForm('cancel-experience',['experience'=>$e['id']]); button('Cancel experience'); endif; ?>
 <?php endif; ?></div>
 <?php if (!$showArchive): ?>
@@ -735,7 +764,7 @@ field('End (Eastern)','ends','datetime-local','',easternInput($e['ends_at']));
 field('Registration deadline (Eastern)','deadline','datetime-local','',easternInput($e['deadline'])); button('Save draft'); ?>
 </details><?php endif; ?>
 <?php if ($admin && $e['status']==='draft'): $ticketConfig=$club->ticketConfiguration($u,$e['id']); ?>
-<details><summary>Ticket configuration (draft only)</summary><p>Define custom ticket types, sales stages and quantities. Paid sales are not yet available; drafts with tickets cannot be published.</p>
+<details><summary>Ticket configuration (draft only)</summary><p>Define custom ticket types, sales stages and quantities. An event with assigned inventory can be published for complimentary admissions only.</p>
 <h3>Ticket types</h3><?php foreach ($ticketConfig['types'] as $type): ?><p><?= h($type['name']) ?> · $<?= h(number_format($type['price_cents']/100,2)) ?> — <?= h($type['description']) ?></p><?php endforeach; ?>
 <?php startForm('ticket-draft-configure',['experience'=>$e['id'],'kind'=>'type']); field('Ticket name','name'); field('Description','description'); field('Price in USD','price'); button('Add ticket type'); ?>
 <h3>Sales stages</h3><?php foreach ($ticketConfig['stages'] as $stage): ?><p><?= h($stage['name']) ?> · <?= h($stage['discount_percent']) ?>% · <?= h(eastern($stage['starts_at'])) ?> – <?= h(eastern($stage['ends_at'])) ?></p><?php endforeach; ?>
@@ -744,17 +773,23 @@ field('Registration deadline (Eastern)','deadline','datetime-local','',easternIn
 <?php endif; ?>
 <?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
 startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_enabled'])?1:0]); button(empty($e['gallery_enabled'])?'Open private album':'Close private album'); endif; ?>
-<?php if ($u['role']==='admin' && $e['status']==='published' && time() < (int)$e['deadline']): ?>
+<?php if ($u['role']==='admin' && $e['status']==='published' && $e['method']==='free' && time() < (int)$e['deadline']): ?>
 <details><summary>Issue complimentary invitation</summary><?php startForm('invite',['experience'=>$e['id']]); ?>
 <label>Approved member<select name="member" required><option value="">Choose member</option>
-<?php foreach ($members as $m): if ($m['status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
+<?php foreach ($members as $m): if ($m['access_status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
 </select></label><?php button('Invite'); ?></details><?php endif; ?>
-<?php if ($u['role']==='admin' && $e['status']==='published' && $e['method']==='free' && time() < (int)$e['starts_at']): ?>
+<?php if ($u['role']==='admin' && $e['status']==='published' && in_array($e['method'],['free','manual'],true) && time() < (int)$e['starts_at']): ?>
 <details><summary>Confirm a complimentary ticket</summary><p>Level 1 can reserve one available place for an approved member. This does not record a payment.</p>
 <?php startForm('complimentary-ticket',['experience'=>$e['id']]); ?>
 <label>Approved member<select name="member" required><option value="">Choose member</option>
-<?php foreach ($members as $m): if ($m['status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
-</select></label><?php button('Confirm complimentary ticket'); ?></details><?php endif; ?>
+<?php foreach ($members as $m): if ($m['access_status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
+</select></label>
+<?php if ($e['method']==='manual'): $config=$club->ticketConfiguration($u,$e['id']); $names=array_column($config['types'],'name','id'); $stages=array_column($config['stages'],'name','id'); ?>
+<label>Ticket type and stage<select name="allocation" required><option value="">Choose allocation</option>
+<?php foreach ($config['inventory'] as $i): if ((int)$i['quantity']>0): ?>
+<option value="<?= h($i['ticket_type_id'].':'.$i['stage_id']) ?>"><?= h($names[$i['ticket_type_id']].' · '.$stages[$i['stage_id']].' ('.(int)$i['quantity'].' allocated)') ?></option>
+<?php endif; endforeach; ?></select></label><?php endif; ?>
+<?php button('Confirm complimentary ticket'); ?></details><?php endif; ?>
 <?php if ($admin && $e['status']!=='cancelled'): ?><details><summary>Event staff</summary>
 <?php if (!$eventStaff): ?><p>No active staff accounts are available.</p><?php endif; foreach ($eventStaff as $person):
 $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experience_id']===$e['id'] && $row['user_id']===$person['id']); ?>

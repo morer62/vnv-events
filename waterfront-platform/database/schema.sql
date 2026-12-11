@@ -138,6 +138,20 @@ CREATE TABLE IF NOT EXISTS club_manual_membership_grants (
     FOREIGN KEY (term_id) REFERENCES club_membership_terms(id),
     FOREIGN KEY (recorded_by) REFERENCES club_users(id)
 );
+-- Direct courtesy access, independent of the signed-order and payment ledgers.
+CREATE TABLE IF NOT EXISTS club_complimentary_terms (
+    id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32) NOT NULL,
+    program VARCHAR(10) NOT NULL,
+    starts_at BIGINT NOT NULL,
+    ends_at BIGINT NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    recorded_by CHAR(32),
+    recorded_at BIGINT NOT NULL,
+    UNIQUE (user_id,program,ends_at),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (recorded_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
 -- Only Level 1 may choose the destination account. API/webhook secrets stay in
 -- the server environment and are never stored in this database.
 CREATE TABLE IF NOT EXISTS club_payment_settings (
@@ -349,6 +363,16 @@ CREATE TABLE IF NOT EXISTS club_reservations (
     UNIQUE (experience_id, user_id),
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (experience_id) REFERENCES club_experiences(id)
+);
+CREATE TABLE IF NOT EXISTS club_courtesy_tickets (
+    reservation_id CHAR(32) PRIMARY KEY,
+    ticket_type_id CHAR(32),
+    stage_id CHAR(32),
+    recorded_by CHAR(32),
+    recorded_at BIGINT NOT NULL,
+    FOREIGN KEY (reservation_id) REFERENCES club_reservations(id) ON DELETE CASCADE,
+    FOREIGN KEY (ticket_type_id,stage_id) REFERENCES club_event_ticket_inventory(ticket_type_id,stage_id),
+    FOREIGN KEY (recorded_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS club_staff_assignments (
     experience_id CHAR(32) NOT NULL,

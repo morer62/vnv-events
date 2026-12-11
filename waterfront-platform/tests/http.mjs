@@ -14,7 +14,8 @@ const origin = 'http://127.0.0.1:' + port;
 const mounted = process.argv.includes('--mounted');
 const base = origin + (mounted ? '/club' : '');
 const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir,
-    WATERFRONT_STRIPE_KEY:'sk_test_HttpChecksOnly', WATERFRONT_STRIPE_WEBHOOK_SECRET:'whsec_HttpChecksOnly', WATERFRONT_TEST_CHECKOUT_ENABLED:'0' };
+    WATERFRONT_STRIPE_KEY:'sk_test_HttpChecksOnly', WATERFRONT_STRIPE_WEBHOOK_SECRET:'whsec_HttpChecksOnly', WATERFRONT_TEST_CHECKOUT_ENABLED:'0',
+    WATERFRONT_MEMBERSHIP_WORKFLOW_ENABLED:'0' };
 execFileSync('php', ['bin/club.php','migrate'], { env, windowsHide:true });
 const server = spawn('php',['-S','127.0.0.1:' + port,'-t',mounted ? resolve('../public/waterfront') : 'public'],{ env, windowsHide:true, stdio:'ignore' });
 const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true, county:'Broward' };
@@ -45,6 +46,13 @@ async function webSession(email, password = signup.password) {
     const login = await fetch(base + '/index.php?view=login',{method:'POST',redirect:'manual',headers:{Cookie:cookie},body:new URLSearchParams({action:'login',csrf,email,password})});
     assert.equal(login.status,303);
     return login.headers.get('set-cookie').split(';')[0];
+}
+async function webAction(view, cookie, data) {
+    const page=await fetch(base+'/index.php?'+view,{headers:{Cookie:cookie}});
+    const csrf=(await page.text()).match(/name="csrf" value="([a-f0-9]{64})"/)?.[1];
+    assert.ok(csrf);
+    return fetch(base+'/index.php?'+view,{method:'POST',redirect:'manual',headers:{Cookie:cookie},
+        body:new URLSearchParams({csrf,...data})});
 }
 const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
 function easternLocal(date) {
@@ -130,9 +138,38 @@ try {
     assert.equal((await api('member-county',{member:dashboard.user.id,county:'Palm Beach'},staff.token)).status,403);
     assert.equal((await api('operations',undefined,staff.token)).status,200);
     assert.equal((await api('members',undefined,admin.token)).status,200);
-    for (const id of [dashboard.user.id, guest.user.id]) {
-        assert.equal((await api('member-status',{member:id,status:'active'},admin.token)).status,200);
-    }
+    assert.equal((await api('member-status',{member:guest.user.id,status:'active'},admin.token)).status,200);
+    const validThrough=easternLocal(new Date(Date.now()+360*86400000)).slice(0,10);
+    const gift={member:dashboard.user.id,program:'member',valid_through:validThrough,reason:'Synthetic complimentary membership QA'};
+    assert.equal((await api('courtesy-term-grant',gift,staff.token)).status,403);
+    assert.equal((await api('courtesy-term-grant',gift,token)).status,403);
+    const adminCookie=await webSession('owner@example.test');
+    const usersView='view=operations&section=users&tab=members';
+    assert.match(await (await fetch(base+'/index.php?'+usersView,{headers:{Cookie:adminCookie}})).text(),/Grant complimentary membership/);
+    assert.equal((await webAction(usersView,adminCookie,{action:'courtesy-term-grant',...gift})).status,303);
+    assert.equal((await api('courtesy-term-grant',gift,admin.token)).status,200,'repeat grant is idempotent');
+    const memberAccess=await (await api('home',undefined,token)).json();
+    assert.equal(memberAccess.user.status,'active');
+    assert.equal(memberAccess.access_term.complimentary,true);
+    assert.equal(memberAccess.access_term.state,'active');
+    assert.equal(memberAccess.membership_offers.length,0,'a direct gift creates no financial offer');
+    const memberCookie=await webSession(signup.email);
+    assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/Club access<\/h2>\s*<p>Active[^<]*Complimentary/);
+    const sponsor = await verifiedAccount('courtesy-sponsor@example.test','QA Courtesy Sponsor');
+    const sponsorGift={...gift,member:sponsor.user.id,program:'sponsor'};
+    assert.equal((await api('courtesy-term-grant',sponsorGift,admin.token)).status,409);
+    assert.equal((await api('sponsor-profile-save',{organization:'QA Courtesy Studio',description:'Synthetic sponsor for the manual approval rehearsal.',website:'https://example.test/'},sponsor.token)).status,200);
+    assert.equal((await api('sponsor-profile-review',{member:sponsor.user.id,approve:true},admin.token)).status,200);
+    assert.equal((await (await api('home',undefined,sponsor.token)).json()).sponsor_active,false,'approval does not silently grant a term');
+    const sponsorsView='view=operations&section=sponsors';
+    assert.match(await (await fetch(base+'/index.php?'+sponsorsView,{headers:{Cookie:adminCookie}})).text(),/Grant complimentary sponsor access/);
+    assert.equal((await webAction(sponsorsView,adminCookie,{action:'courtesy-term-grant',...sponsorGift})).status,303);
+    const sponsored=await (await api('home',undefined,sponsor.token)).json();
+    assert.equal(sponsored.user.status,'active');
+    assert.equal(sponsored.sponsor_active,true);
+    assert.equal(sponsored.sponsor_term.complimentary,true);
+    assert.deepEqual(memberAccess.sponsor_directory,[]);
+    assert((await (await api('home',undefined,token)).json()).sponsor_directory.some(p=>p.organization==='QA Courtesy Studio'));
     assert.equal((await (await api('home',undefined,token)).json()).member_region.county,'Broward');
     const partnerFixture = {category:'dining-social',name:'QA Local Partner',summary:'Disposable local-only partner',
       area:'Broward',benefit:'QA benefit',website:'https://example.test/qa',logo_url:'',sort_order:1,status:'draft'};
@@ -215,6 +252,82 @@ try {
     assert.equal((await api('check-in',arrival,staff.token)).status,409);
     assert((await (await api('home',undefined,guest.token)).json()).reservations[0].checked_in_at);
 
+    const manualDraft={...draft,title:'Local courtesy tiers QA',capacity:2};
+    assert.equal((await api('new-experience',manualDraft,admin.token)).status,200);
+    const manualId=(await (await api('operations',undefined,admin.token)).json()).experiences.find(e=>e.title===manualDraft.title).id;
+    for (const name of ['QA Member Seat','QA Sponsor Seat']) {
+        assert.equal((await api('ticket-draft-configure',{experience:manualId,kind:'type',name,price:'25.00'},admin.token)).status,200);
+    }
+    assert.equal((await api('ticket-draft-configure',{experience:manualId,kind:'stage',name:'Manual allocation',
+        starts:easternLocal(new Date(brunchStart.getTime()-48*3600000)),ends:draft.deadline,discount:0},admin.token)).status,200);
+    const tierRows=JSON.parse(cli(['-r','require "src/bootstrap.php"; $d=connectClub(); $q=$d->prepare("SELECT t.id,s.id AS stage,t.name FROM club_event_ticket_types t JOIN club_event_ticket_stages s ON s.experience_id=t.experience_id WHERE t.experience_id=?"); $q->execute([$argv[1]]); echo json_encode($q->fetchAll());',manualId]));
+    assert.equal(tierRows.length,2);
+    for (const tier of tierRows) {
+        assert.equal((await api('ticket-draft-configure',{experience:manualId,kind:'inventory',ticket_type:tier.id,stage:tier.stage,quantity:1},admin.token)).status,200);
+    }
+    assert.equal((await api('publish-experience',{experience:manualId},admin.token)).status,409,'tiered draft cannot be published in free RSVP mode');
+    assert.equal((await api('publish-manual-experience',{experience:manualId},staff.token)).status,403);
+    const eventsView='view=operations&section=events';
+    assert.match(await (await fetch(base+'/index.php?'+eventsView,{headers:{Cookie:adminCookie}})).text(),/Publish for manual admissions/);
+    assert.equal((await webAction(eventsView,adminCookie,{action:'publish-manual-experience',experience:manualId})).status,303);
+    assert.equal((await api('reserve',{experience:manualId},token)).status,409,'manual admissions have no member self-booking');
+    const memberTier=tierRows.find(t=>t.name==='QA Member Seat');
+    const sponsorTier=tierRows.find(t=>t.name==='QA Sponsor Seat');
+    const pass={experience:manualId,member:dashboard.user.id,allocation:memberTier.id+':'+memberTier.stage};
+    assert.equal((await api('complimentary-ticket',pass,staff.token)).status,403);
+    assert.equal((await webAction(eventsView,adminCookie,{action:'complimentary-ticket',...pass})).status,303);
+    assert.equal((await api('complimentary-ticket',pass,admin.token)).status,200,'repeat issue is idempotent');
+    assert.equal((await api('complimentary-ticket',{...pass,member:guest.user.id},admin.token)).status,409,'allocation caps apply');
+    assert.equal((await api('complimentary-ticket',{...pass,member:sponsor.user.id,allocation:sponsorTier.id+':'+sponsorTier.stage},admin.token)).status,200);
+    const courtesyReservation=(await (await api('home',undefined,token)).json()).reservations.find(r=>r.experience_id===manualId);
+    assert.equal(Number(courtesyReservation.complimentary),1);
+    assert.equal(courtesyReservation.ticket_type,'QA Member Seat');
+    const myEvents=await (await fetch(base+'/index.php?view=mine',{headers:{Cookie:memberCookie}})).text();
+    assert.match(myEvents,/Complimentary ticket: <code>[a-f0-9]{32}<\/code>[^<]*QA Member Seat/);
+    if (process.argv.includes('--browser')) {
+        const { chromium } = await import('playwright');
+        const browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
+        const checkPanel = async (cookie, viewport, check) => {
+            const context = await browser.newContext({viewport});
+            try {
+                const separator = cookie.indexOf('=');
+                await context.addCookies([{url:origin,name:cookie.slice(0,separator),value:cookie.slice(separator+1)}]);
+                const page = await context.newPage();
+                const errors = [];
+                page.on('pageerror', error => errors.push(error.message));
+                await check(page);
+                assert.deepEqual(errors,[]);
+            } finally { await context.close(); }
+        };
+        try {
+            for (const viewport of [{width:390,height:844},{width:1440,height:900}]) {
+                await checkPanel(adminCookie,viewport,async page => {
+                    await page.goto(base+'/index.php?'+usersView,{waitUntil:'domcontentloaded'});
+                    await page.locator('summary').filter({hasText:/^Grant complimentary membership$/}).click();
+                    await page.getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
+                    await page.goto(base+'/index.php?'+eventsView,{waitUntil:'domcontentloaded'});
+                    const card = page.locator('#experience-'+manualId);
+                    await card.locator('summary').filter({hasText:/^Confirm a complimentary ticket$/}).click();
+                    await card.locator('select[name="allocation"]').waitFor({timeout:7000});
+                    assert.ok(await card.getByRole('option',{name:/QA Member Seat/}).count());
+                });
+                await checkPanel(memberCookie,viewport,async page => {
+                    await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
+                    await page.getByText(/^Active · Complimentary/).waitFor();
+                    await page.goto(base+'/index.php?view=mine',{waitUntil:'domcontentloaded'});
+                    await page.getByText(/Complimentary ticket:.*QA Member Seat/).waitFor();
+                });
+            }
+        } finally { await browser.close(); }
+        console.log('Browser QA passed at 390 and 1440px: Level 1 term and ticket controls; Level 5 profile and issued ticket.');
+    }
+    assert.equal((await api('staff-assignment',{experience:manualId,staff:staff.user.id,assigned:true},admin.token)).status,200);
+    cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("UPDATE club_experiences SET starts_at=?,ends_at=? WHERE id=?"); $q->execute([time()+60,time()+3600,$argv[1]]);',manualId]);
+    const courtesyArrival={experience:manualId,reservation:courtesyReservation.id};
+    assert.equal((await api('check-in',courtesyArrival,staff.token)).status,200);
+    assert.equal((await api('check-in',courtesyArrival,staff.token)).status,409,'manual courtesy check-in is never duplicated');
+    assert.equal(cli(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_membership_checkouts")->fetchColumn();']),'0','manual flow produces no checkout references');
+
     const event = execFileSync('php',['tests/gallery-fixture.php'],{ env, windowsHide:true, encoding:'utf8' }).trim();
     assert.match(event,/^[a-f0-9]{32}$/);
     assert.equal(cli(['tests/gallery-fixture.php','join-gallery']),event);
@@ -293,6 +406,9 @@ try {
     const albumPage = await fetch(base + '/index.php?' + new URLSearchParams({view:'memories',experience:event}),{headers:{Cookie:loggedCookie}});
     assert.equal(albumPage.status,200);
     assert.match(await albumPage.text(), /Awaiting review/);
+    // Start a new IP quota window for this separate onboarding scenario. All test users
+    // share one loopback IP and the disposable SQLite fixture, unlike real visitors.
+    cli(['-r','require "src/bootstrap.php"; $stmt=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); $stmt->execute([hash("sha256","auth-ip|127.0.0.1|".(intdiv(time(),900)*900))]);']);
     const firstAdmin = 'first-operator@example.test';
     assert.match(cli(['bin/club.php','invite-admin',firstAdmin,'QA First Operator']),/invitation sent/);
     const capture = () => readFile(join(dir,'mail.jsonl'),'utf8');
@@ -310,8 +426,8 @@ try {
     assert.equal((await api('activate-admin',{...firstData,token:originalInvite.searchParams.get('token')})).status,422);
     assert.equal((await api('activate-admin',firstData)).status,200);
     assert.equal((await api('activate-admin',firstData)).status,422);
-    const adminCookie = await webSession(firstAdmin);
-    const adminGet = path => fetch(base + '/index.php?' + path,{headers:{Cookie:adminCookie}});
+    const adminFixtureCookie = await webSession(firstAdmin);
+    const adminGet = path => fetch(base + '/index.php?' + path,{headers:{Cookie:adminFixtureCookie}});
     const adminHome = await (await adminGet('view=home')).text();
     assert.match(adminHome,/Registered members/);
     assert.match(adminHome,/class="wf-nav-group is-open"[^>]*><button[^>]*class="wf-nav-heading"/);
@@ -341,7 +457,7 @@ try {
     assert.match(eventPanel,/Archived \(0\)/);
     const adminCsrf = eventPanel.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
     const webPost = (action, experience) => fetch(base + '/index.php?view=operations&section=events', {
-      method:'POST',redirect:'manual',headers:{Cookie:adminCookie},
+      method:'POST',redirect:'manual',headers:{Cookie:adminFixtureCookie},
       body:new URLSearchParams({action,csrf:adminCsrf,experience})
     });
     const webDuplicate = await webPost('duplicate-experience',eventId);
@@ -361,7 +477,7 @@ try {
     assert.throws(()=>cli(['bin/club.php','invite-admin',guest.user.email,'Do not change existing member']));
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
-    console.log('HTTP smoke passed: registration, CSRF, January Wednesday 10 AM–1 PM launch-brunch fixture, draft/publication, RSVP, waitlist, assigned-staff check-in, private album, admin enrollment and deletion.');
+    console.log('HTTP smoke passed: signup, verification, member and sponsor profiles, courtesy terms, custom tiers, ticket and check-in, free RSVP/waitlist, private connections and album, admin enrollment and deletion.');
 } finally {
     server.kill();
 }

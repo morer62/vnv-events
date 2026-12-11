@@ -16,6 +16,9 @@ test('experience card matches RSVP status and does not offer duplicate booking',
   assert.deepEqual(eventRsvp(event,{status:'confirmed',checked_in_at:190},205), {label:'Arrival recorded'});
   assert.deepEqual(eventRsvp(event,{status:'cancelled'},50), {label:'RSVP',canReserve:true});
   assert.deepEqual(eventRsvp(event,null,100), {label:'RSVP is closed'});
+  const manual = { ...event, method: 'manual' };
+  assert.deepEqual(eventRsvp(manual,null,50), {label:'Complimentary tickets are issued by the club team.'});
+  assert.deepEqual(eventRsvp(manual,{status:'confirmed',complimentary:1},50), {label:'Complimentary ticket confirmed'});
 });
 
 test('activity category filter supports multiple selected categories and none', () => {

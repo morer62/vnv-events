@@ -75,10 +75,8 @@ final class Sponsors
     public function active(array $member): bool
     {
         if (($member['role'] ?? '') !== 'member' || ($member['status'] ?? '') !== 'active') return false;
-        return (bool)$this->query("SELECT 1 FROM club_sponsor_profiles p
-            JOIN club_sponsor_terms t ON t.user_id=p.user_id
-            WHERE p.user_id=? AND p.state='approved' AND t.starts_at<=? AND t.ends_at>? LIMIT 1",
-            [$member['id'],time(),time()])->fetchColumn();
+        return ($this->club->memberAccess()->term($member['id'],true)['state'] ?? '') === 'active'
+            && $this->query("SELECT 1 FROM club_sponsor_profiles WHERE user_id=? AND state='approved'",[$member['id']])->fetchColumn();
     }
 
     /** Only currently entitled sponsors are visible to approved members. */
@@ -87,10 +85,14 @@ final class Sponsors
         if (($viewer['role'] ?? '') !== 'member' || ($viewer['status'] ?? '') !== 'active') {
             throw new ClubError('Approved club membership is required.', 403);
         }
+        $now=time();
+        $active=MemberAccess::activeSql('u',$now);
         return $this->query("SELECT p.organization,p.description,p.website FROM club_sponsor_profiles p
-            JOIN club_users u ON u.id=p.user_id AND u.role='member' AND u.status='active'
-            WHERE p.state='approved' AND EXISTS (SELECT 1 FROM club_sponsor_terms t
+            JOIN club_users u ON u.id=p.user_id
+            WHERE $active AND p.state='approved' AND (EXISTS (SELECT 1 FROM club_sponsor_terms t
                 WHERE t.user_id=p.user_id AND t.starts_at<=? AND t.ends_at>?)
-            ORDER BY p.organization LIMIT 100", [time(),time()])->fetchAll();
+                OR EXISTS (SELECT 1 FROM club_complimentary_terms c
+                WHERE c.user_id=p.user_id AND c.program='sponsor' AND c.starts_at<=? AND c.ends_at>?))
+            ORDER BY p.organization LIMIT 100", [$now,$now,$now,$now])->fetchAll();
     }
 }
