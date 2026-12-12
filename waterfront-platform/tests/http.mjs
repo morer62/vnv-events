@@ -113,6 +113,21 @@ try {
     const dashboard = await home.json();
     assert.equal(dashboard.user.status,'pending');
     assert.equal(dashboard.experiences.length,0);
+    const memberCookie=await webSession(signup.email);
+    const pendingProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
+    assert.match(pendingProfile,/Create private profile/);
+    assert.match(pendingProfile,/Pending review/);
+    const draftBio='Private QA introduction <test>';
+    const profileWrite=await webAction('view=profile',memberCookie,{action:'member-profile',bio:draftBio,area:'Sunrise'});
+    assert.equal(profileWrite.status,303);
+    const savedDraft=await (await api('home',undefined,token)).json();
+    assert.equal(savedDraft.member_profile.bio,draftBio);
+    assert.equal(savedDraft.user.status,'pending');
+    assert.equal(savedDraft.connections,null);
+    assert.deepEqual(savedDraft.partner_categories,[]);
+    const savedProfilePage=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
+    assert.match(savedProfilePage,/Private QA introduction &lt;test&gt;/);
+    assert.doesNotMatch(savedProfilePage,/Private QA introduction <test>/);
     assert.equal((await api('read-notices',{},'unknown')).status,401);
 
     const admin = await verifiedAccount('owner@example.test','QA Event Owner','admin');
@@ -153,8 +168,7 @@ try {
     assert.equal(memberAccess.access_term.complimentary,true);
     assert.equal(memberAccess.access_term.state,'active');
     assert.equal(memberAccess.membership_offers.length,0,'a direct gift creates no financial offer');
-    const memberCookie=await webSession(signup.email);
-    assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/Club access<\/h2>\s*<p>Active[^<]*Complimentary/);
+    assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/class="wf-profile-status"[^>]*>Active[^<]*Complimentary/);
     const sponsor = await verifiedAccount('courtesy-sponsor@example.test','QA Courtesy Sponsor');
     const sponsorGift={...gift,member:sponsor.user.id,program:'sponsor'};
     assert.equal((await api('courtesy-term-grant',sponsorGift,admin.token)).status,409);
@@ -300,7 +314,7 @@ try {
             } finally { await context.close(); }
         };
         try {
-            for (const viewport of [{width:390,height:844},{width:1440,height:900}]) {
+            for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
                 await checkPanel(adminCookie,viewport,async page => {
                     await page.goto(base+'/index.php?'+usersView,{waitUntil:'domcontentloaded'});
                     await page.locator('summary').filter({hasText:/^Grant complimentary membership$/}).click();
@@ -314,12 +328,21 @@ try {
                 await checkPanel(memberCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
                     await page.getByText(/^Active · Complimentary/).waitFor();
+                    assert.equal(await page.locator('textarea[name="bio"]').inputValue(),draftBio);
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    const sponsorEditor=page.locator('.wf-profile-sponsor summary');
+                    await sponsorEditor.focus();
+                    await page.keyboard.press('Enter');
+                    await page.locator('input[name="organization"]').waitFor();
+                    await page.keyboard.press('Enter');
+                    assert.equal(await page.locator('input[name="organization"]').isVisible(),false);
+                    await page.screenshot({path:join(dir,'level5-profile-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                     await page.goto(base+'/index.php?view=mine',{waitUntil:'domcontentloaded'});
                     await page.getByText(/Complimentary ticket:.*QA Member Seat/).waitFor();
                 });
             }
         } finally { await browser.close(); }
-        console.log('Browser QA passed at 390 and 1440px: Level 1 term and ticket controls; Level 5 profile and issued ticket.');
+        console.log('Browser QA passed at 320, 390 and 1440px: Level 1 term and ticket controls; Level 5 profile and issued ticket. Profile screenshots: '+dir);
     }
     assert.equal((await api('staff-assignment',{experience:manualId,staff:staff.user.id,assigned:true},admin.token)).status,200);
     cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("UPDATE club_experiences SET starts_at=?,ends_at=? WHERE id=?"); $q->execute([time()+60,time()+3600,$argv[1]]);',manualId]);

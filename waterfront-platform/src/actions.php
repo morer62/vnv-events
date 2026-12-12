@@ -77,6 +77,7 @@ function clubHome(Club $club, ?array $u): array
     $active = ($u['status'] ?? null) === 'active';
     $member = $active && $u['role'] === 'member';
     $community = $member ? $club->community() : null;
+    $profileOwner = ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && in_array($u['status'], ['pending','active'], true);
     return [
         'user' => $u ? Club::profile($u) : null,
         'categories' => Club::CATEGORIES,
@@ -87,7 +88,7 @@ function clubHome(Club $club, ?array $u): array
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],
         'community_enabled' => Community::enabled(),
-        'member_profile' => $community ? $community->profile($u) : null,
+        'member_profile' => $profileOwner ? $club->community()->profile($u) : null,
         'galleries' => $community && Community::enabled() ? $community->galleries($u) : [],
         'blocked_members' => $community ? $community->blockedMembers($u) : [],
         'connections' => $community && Community::connectionsEnabled() ? $community->connections($u) : null,
@@ -152,8 +153,8 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
             return ['message'=>'Private profile saved.'];
         case 'sponsor-profile-save':
-            $club->sponsors()->save($u,$data);
-            return ['message'=>'Sponsor profile sent for Level 1 review. No sponsor access or payment was activated.'];
+            $updated = $club->sponsors()->save($u,$data);
+            return ['message'=>$updated ? 'Sponsor profile sent for review.' : 'No changes were made to your sponsor profile.'];
         case 'sponsor-profile-review':
             $club->sponsors()->review($u,inputText($data,'member'),isChecked($data,'approve'));
             return ['message'=>'Sponsor profile review saved. Level 1 can now grant courtesy access for an approved profile.'];

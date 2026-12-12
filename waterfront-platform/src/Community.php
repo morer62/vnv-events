@@ -39,23 +39,31 @@ final class Community
 
     public function profile(array $u): array
     {
-        $this->member($u, false);
+        $this->profileOwner($u);
         $profile = $this->statement('SELECT bio,area,tag_opt_in FROM club_profiles WHERE user_id=?', [$u['id']])->fetch();
         return $profile ?: ['bio'=>'', 'area'=>'', 'tag_opt_in'=>0];
     }
 
     public function saveProfile(array $u, string $bio, string $area, bool $optIn): void
     {
-        $this->member($u, false);
-        if (!self::enabled()) $optIn = false;
+        $this->profileOwner($u);
+        if ($u['status'] !== 'active' || !self::enabled()) $optIn = false;
         $bio = trim($bio);
         $area = trim($area);
-        if (strlen($bio) > 400 || strlen($area) > 80) throw new ClubError('Use a shorter bio or area.');
+        if (mb_strlen($bio) > 400 || mb_strlen($area) > 80 || str_contains($bio, "\0") || str_contains($area, "\0"))
+            throw new ClubError('Use a shorter bio or area.');
         $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
             ? 'ON DUPLICATE KEY UPDATE bio=VALUES(bio),area=VALUES(area),tag_opt_in=VALUES(tag_opt_in)'
             : 'ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio,area=excluded.area,tag_opt_in=excluded.tag_opt_in';
         $this->statement('INSERT INTO club_profiles (user_id,bio,area,tag_opt_in) VALUES (?,?,?,?) ' . $upsert, [$u['id'],$bio,$area,(int)$optIn]);
         if (!$optIn) $this->statement("UPDATE club_photo_tags SET state='declined' WHERE recipient_id=? AND state IN ('pending','accepted')",[$u['id']]);
+    }
+
+    private function profileOwner(array $u): void
+    {
+        if (($u['role'] ?? '') !== 'member' || empty($u['verified_at']) || !in_array($u['status'], ['pending','active'], true)) {
+            throw new ClubError('A verified Level 5 account is required.', 403);
+        }
     }
 
     public function blockedMembers(array $u): array

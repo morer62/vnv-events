@@ -17,6 +17,11 @@ export function eventRsvp(event, reservation, now = Date.now() / 1000) {
 export const experienceDate = seconds => new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 }).format(new Date(Number(seconds) * 1000)) + ' ET';
+export const profileDate = seconds => new Intl.DateTimeFormat('en-US', {
+  timeZone:'America/New_York', month:'short', day:'numeric', year:'numeric',
+}).format(new Date(Number(seconds) * 1000));
+export const profileInitials = name => ([...String(name ?? '').matchAll(/(?:^|[\s-])(\p{L})/gu)]
+  .slice(0,2).map(part=>part[1]).join('').toUpperCase() || 'WM');
 export function easternInput(seconds) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
     timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',

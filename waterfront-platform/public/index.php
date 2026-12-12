@@ -12,6 +12,15 @@ header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com");
 
 function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function memberInitials(string $name): string
+{
+    preg_match_all('/(?:^|[\s-])(\p{L})/u',$name,$letters);
+    return mb_strtoupper(implode('',array_slice($letters[1] ?? [],0,2))) ?: 'WM';
+}
+function profileDate(int $seconds): string
+{
+    return (new DateTimeImmutable('@'.$seconds))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y');
+}
 function field(string $label, string $name, string $type = 'text', string $auto = '', string $value = ''): void
 {
     if ($type === 'password') {
@@ -293,6 +302,7 @@ try {
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
 <?php if (!$u): ?><a class="button" href="?view=signup">Get Started</a>
 <?php elseif ($u['status'] === 'pending'): ?><p class="message">Your email is verified. Your club access is awaiting review.</p>
+<a class="button" href="?view=profile">Set up my profile</a>
 <?php else: ?><a class="button" href="?view=experiences">Discover Events</a><?php endif; ?>
 </div><?php if (!$u): ?><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
@@ -372,19 +382,51 @@ button($names[$view]); ?>
 <?php elseif (!$u): ?>
 <section class="narrow"><h1>Sign in to continue</h1><a class="button" href="?view=login">Sign In</a></section>
 <?php elseif ($view === 'profile' || $view === 'delete'): ?>
-<section class="narrow"><p class="kicker">Your account</p>
+<?php $isMemberProfile = $view === 'profile' && $u['role'] === 'member'; ?>
+<section class="<?= $isMemberProfile ? 'wf-member-profile' : 'narrow' ?>">
 <?php if ($view === 'profile'): ?>
+<?php if (!$isMemberProfile): ?><p class="kicker">Your account</p>
 <h1>Profile</h1><p><?= h($u['email']) ?></p>
-<?php startForm('profile'); field('Name', 'name', 'text', 'name', $u['name']); button('Save profile');
-if ($home['member_region']): ?><h2>Your club area</h2><p>County: <?= h($home['member_region']['county'] ?: 'Not assigned yet') ?></p>
-<?php if ($home['member_region']['referral_code']): ?><p>Your referral code: <strong><?= h($home['member_region']['referral_code']) ?></strong></p>
-<p>Verified referrals: <?= h($home['member_region']['referrals']) ?>. Referrals do not bypass review or guarantee a place at an event.</p><?php endif; ?>
-<?php endif;
-if ($u['role']==='member'): $term=$home['access_term']; ?>
-<section class="wf-block"><h2>Club access</h2>
-<?php if ($term): ?><p><?= h(ucfirst($u['status']==='suspended'?'suspended':$term['state'])) ?><?= $term['complimentary']?' · Complimentary':'' ?>.
-<?= $term['state']==='scheduled'?'Starts '.h(eastern($term['starts_at'])).'. ':'' ?>Valid through <?= h((new DateTimeImmutable('@'.($term['ends_at']-1)))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y')) ?>.</p>
-<?php else: ?><p><?= $u['status']==='active'?'Your club access is approved.':'Your club application is pending review.' ?></p><?php endif; ?></section>
+<?php startForm('profile'); field('Name', 'name', 'text', 'name', $u['name']); button('Save profile'); endif; ?>
+<?php if ($isMemberProfile):
+$term = $home['access_term'];
+$accessStatus = $u['status']==='active' ? 'Active' : (($term['state'] ?? '')==='scheduled' ? 'Scheduled' : ($u['status']==='expired' ? 'Expired' : 'Pending review'));
+$profileErrorAction = !empty($error) ? inputText($_POST,'action') : '';
+$memberProfile = $home['member_profile']; ?>
+<header class="wf-profile-hero">
+  <span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($u['name'])) ?></span>
+  <div><p class="kicker">The Waterfront Mom Club</p><h1>Profile</h1><p class="wf-profile-name"><?= h($u['name']) ?></p></div>
+</header>
+<div class="wf-profile-grid">
+  <section class="wf-profile-card wf-profile-access" aria-labelledby="wf-access-title">
+    <h2 id="wf-access-title">Club access</h2>
+    <p class="wf-profile-status" data-status="<?= $accessStatus==='Active' ? 'active' : 'other' ?>"><?= h($accessStatus) ?><?= !empty($term['complimentary']) ? ' · Complimentary' : '' ?></p>
+    <?php if ($term): ?><dl class="wf-profile-facts">
+      <?php if ($term['state']==='scheduled'): ?><div><dt>Starts</dt><dd><?= h(profileDate($term['starts_at'])) ?></dd></div><?php endif; ?>
+      <div><dt><?= $term['state']==='expired' ? 'Ended' : 'Valid through' ?></dt><dd><?= h(profileDate($term['ends_at']-1)) ?></dd></div>
+    </dl><?php elseif ($accessStatus==='Pending review'): ?><p>Your club application is pending review.</p><?php endif; ?>
+    <?php if ($region=$home['member_region']): ?><dl class="wf-profile-facts">
+      <div><dt>County</dt><dd><?= h($region['county'] ?: 'Not assigned yet') ?></dd></div>
+      <?php if ($region['referral_code']): ?><div><dt>Your referral code</dt><dd><code><?= h($region['referral_code']) ?></code></dd></div>
+      <div><dt>Verified referrals</dt><dd><?= h($region['referrals']) ?></dd></div><?php endif; ?>
+    </dl><?php endif; ?>
+  </section>
+  <section class="wf-profile-card wf-profile-personal" aria-labelledby="wf-personal-title">
+    <p class="kicker">Private</p><h2 id="wf-personal-title">My private profile</h2>
+    <?php if ($memberProfile): ?>
+    <p>Your bio and area are only visible to you.</p>
+    <?php startForm('member-profile'); ?>
+    <label><span>Short bio <span class="wf-profile-optional">(optional)</span></span><textarea name="bio" maxlength="400" rows="3"><?= h($profileErrorAction==='member-profile' ? inputText($_POST,'bio') : $memberProfile['bio']) ?></textarea></label>
+    <label><span>General area <span class="wf-profile-optional">(optional)</span></span><input name="area" maxlength="80" value="<?= h($profileErrorAction==='member-profile' ? inputText($_POST,'area') : $memberProfile['area']) ?>" autocomplete="address-level2"></label>
+    <?php if ($u['status']==='active' && $home['community_enabled']): ?><label class="choice"><input name="tag_opt_in" value="1" type="checkbox" <?= $memberProfile['tag_opt_in']?'checked':'' ?>> Allow tag requests from attendees of my events.</label><?php endif; ?>
+    <?php button($memberProfile['bio']!=='' || $memberProfile['area']!=='' ? 'Save private profile' : 'Create private profile'); ?>
+    <?php else: ?><p>Renew your club access to edit your private profile.</p><?php endif; ?>
+    <details class="wf-profile-editor" <?= $profileErrorAction==='profile' ? 'open' : '' ?>><summary>Account details</summary>
+      <p class="wf-profile-email"><?= h($u['email']) ?></p>
+      <?php startForm('profile'); ?><label>Display name <input name="name" maxlength="120" required autocomplete="name" value="<?= h($profileErrorAction==='profile' ? inputText($_POST,'name') : $u['name']) ?>"></label><?php button('Save display name'); ?>
+    </details>
+  </section>
+</div>
 <?php endif;
 if ($membershipEnabled && $u['role']==='member'): ?>
 <h2>Membership request</h2>
@@ -406,25 +448,23 @@ startForm('membership-renewal-request'); button('Request renewal review'); endif
 <?php endif; endif; ?></article><?php endforeach; ?>
 <?php endif;
 if ($u['role']==='member' && !empty($u['verified_at'])): $sponsorProfile=$home['sponsor_profile']; ?>
-<section class="wf-block"><h2>Sponsor profile</h2>
+<section class="wf-profile-card wf-profile-sponsor"><p class="kicker">Organization</p><h2>Sponsor profile</h2>
+<?php if ($sponsorProfile): ?><p class="wf-profile-organization"><?= h($sponsorProfile['organization']) ?></p><?php endif; ?>
 <p><?= $home['sponsor_active'] ? 'Your sponsor access is active.' : 'Submit your organization for review. Profile approval does not activate sponsor access.' ?></p>
 <?php if ($home['sponsor_term']): $sponsorTerm=$home['sponsor_term']; ?><p><?= h(ucfirst($sponsorTerm['state'])) ?> term<?= $sponsorTerm['complimentary']?' · Complimentary':'' ?>. Valid through <?= h((new DateTimeImmutable('@'.($sponsorTerm['ends_at']-1)))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y')) ?>.</p><?php endif; ?>
 <p>When active, your organization name, description and website are visible only to approved club members. Your personal contact details stay private.</p>
 <?php if ($sponsorProfile): ?><p>Review: <?= h(ucfirst($sponsorProfile['state'])) ?>.</p><?php endif; ?>
+<details class="wf-profile-editor" <?= $profileErrorAction==='sponsor-profile-save' ? 'open' : '' ?>>
+<summary><?= $sponsorProfile ? 'Edit sponsor profile' : 'Create sponsor profile' ?></summary>
 <?php startForm('sponsor-profile-save'); ?>
-<label>Organization <input name="organization" required maxlength="140" value="<?= h($sponsorProfile['organization'] ?? '') ?>"></label>
-<label>Short description <textarea name="description" required maxlength="500"><?= h($sponsorProfile['description'] ?? '') ?></textarea></label>
-<label>HTTPS website (optional) <input name="website" type="url" maxlength="300" value="<?= h($sponsorProfile['website'] ?? '') ?>"></label>
-<?php button($sponsorProfile?'Send updated profile for review':'Send sponsor profile for review'); ?></section>
+<label>Organization <input name="organization" required maxlength="140" autocomplete="organization" value="<?= h($profileErrorAction==='sponsor-profile-save' ? inputText($_POST,'organization') : ($sponsorProfile['organization'] ?? '')) ?>"></label>
+<label>Short description <textarea name="description" required maxlength="500" rows="3"><?= h($profileErrorAction==='sponsor-profile-save' ? inputText($_POST,'description') : ($sponsorProfile['description'] ?? '')) ?></textarea></label>
+<label><span>HTTPS website <span class="wf-profile-optional">(optional)</span></span><input name="website" type="url" maxlength="300" autocomplete="url" value="<?= h($profileErrorAction==='sponsor-profile-save' ? inputText($_POST,'website') : ($sponsorProfile['website'] ?? '')) ?>"></label>
+<?php button($sponsorProfile?'Send updated profile for review':'Send sponsor profile for review'); ?></details></section>
 <?php endif;
-if ($home['member_profile']): $memberProfile=$home['member_profile']; ?>
-<h2>My private profile</h2>
-<?php startForm('member-profile'); ?>
-<label>Short bio <textarea name="bio" maxlength="400"><?= h($memberProfile['bio']) ?></textarea></label>
-<label>General area <input name="area" maxlength="80" value="<?= h($memberProfile['area']) ?>" autocomplete="address-level2"></label>
-<?php if ($home['community_enabled']): ?><label class="choice"><input name="tag_opt_in" value="1" type="checkbox" <?= $memberProfile['tag_opt_in']?'checked':'' ?>> Allow tag requests from attendees of my events.</label><?php endif; ?>
-<p>Only your display name is used for tag requests. No public profile or follower list is created.</p>
-<?php button('Save private profile');
+if ($isMemberProfile && ($home['blocked_members'] || $home['connections'])): ?>
+<section class="wf-profile-card wf-profile-privacy"><p class="kicker">Privacy &amp; preferences</p>
+<?php
 if ($home['blocked_members']): ?><h3>Blocked members</h3>
 <?php foreach ($home['blocked_members'] as $blocked): ?><p><?= h($blocked['name']) ?></p>
 <?php startForm('unblock-member',['member'=>$blocked['id']]); button('Unblock'); endforeach; endif;
@@ -440,9 +480,11 @@ startForm('connection-response',['member'=>$person['id']]); button('Decline');
 elseif ($kind==='suggestions'): startForm('connection-request',['member'=>$person['id']]); button('Request connection');
 else: startForm('connection-remove',['member'=>$person['id']]); button($kind==='outgoing'?'Cancel request':'Remove connection'); endif;
 startForm('connection-block',['member'=>$person['id']]); button('Block member'); ?></article>
-<?php endforeach; endif; endforeach; endif; endif; endif;
-startForm('logout'); button('Sign out'); ?>
-<?php if ($u['role'] === 'member'): ?><p><a class="danger" href="?view=delete">Delete account</a></p><?php endif; ?>
+<?php endforeach; endif; endforeach; endif; endif; ?></section><?php endif; ?>
+<div class="<?= $isMemberProfile ? 'wf-profile-actions' : '' ?>">
+<?php startForm('logout'); button('Sign out'); ?>
+<?php if ($isMemberProfile): ?><a href="?view=privacy">Privacy &amp; account help</a><a class="danger" href="?view=delete">Delete account</a><?php endif; ?>
+</div>
 <?php elseif ($u['role'] === 'member'): ?>
 <h1>Delete your account</h1><p>This permanently deletes your Waterfront account and associated club reservations and preferences.</p>
 <?php startForm('delete'); field('Current password','password','password','current-password'); ?>
@@ -500,7 +542,7 @@ else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complime
 <?php if ($r['checked_in_at']): ?><p>Arrival recorded</p><?php endif; ?>
 <?php if ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
 </article><?php endforeach; endif; ?></section>
-<?php elseif ($view === 'memories' && $home['member_profile']): ?>
+<?php elseif ($view === 'memories' && $u['status']==='active' && $home['member_profile']): ?>
 <section><p class="kicker">Private event albums</p><h1>Memories</h1>
 <?php if (!$gallery): ?>
 <p>You can view an album after attending an experience and when the club opens it.</p>

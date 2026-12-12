@@ -9,7 +9,7 @@ import { AccessibilityInfo, Alert, AppState, Image, KeyboardAvoidingView, Linkin
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { activityFilter, baseUrl, categories, easternInput, eventRsvp, experienceDate, request, tabsForRole } from './src/client.mjs';
+import { activityFilter, baseUrl, categories, easternInput, eventRsvp, experienceDate, profileDate, profileInitials, request, tabsForRole } from './src/client.mjs';
 import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
@@ -192,6 +192,7 @@ function ClubApp() {
   const [selected, setSelected] = useState(Object.keys(categories));
   const [memberProfile, setMemberProfile] = useState({ bio:'',area:'',tag_opt_in:0 });
   const [sponsorProfile, setSponsorProfile] = useState(emptySponsor);
+  const [showSponsorEditor, setShowSponsorEditor] = useState(false);
   const requests = useRef(0);
   const mutations = useRef(false);
   const scroll = useRef(null);
@@ -323,7 +324,7 @@ function ClubApp() {
   const admin = active && data.user?.role === 'admin';
   const staff = active && data.user?.role === 'staff';
   const displayedExperiences = admin && showArchived ? operations.archived_experiences || [] : operations.experiences;
-  const hasMemories = !!data.member_profile && data.community_enabled === true;
+  const hasMemories = activeMember && !!data.member_profile && data.community_enabled === true;
   const tabs = tabsForRole(data.user?.role, hasMemories);
   async function openRoster(eventId) {
     setSelectedEvent(eventId);
@@ -345,6 +346,7 @@ function ClubApp() {
     const profile = data.sponsor_profile;
     setSponsorProfile(profile ? {organization:profile.organization,description:profile.description,website:profile.website} : emptySponsor);
   }, [data.sponsor_profile, data.user?.id]);
+  useEffect(() => { setShowSponsorEditor(false); }, [data.user?.id]);
 
   function renderScreen(tab, page) { return <SafeAreaView style={s.safe}>
     {authenticated && <View style={s.header}>
@@ -632,25 +634,40 @@ function ClubApp() {
       {hasMemories && tab === 'Memories' &&
         <Memories galleries={data.galleries} token={token} Button={Button} Check={Check} />}
       {authenticated && tab === 'Profile' ? <>
-        <Text style={s.kicker}>Your account</Text><Text style={s.title}>Profile</Text>
-        <Text style={s.copy}>{data.user.email}</Text>
-        <Input label="Your name" value={name || data.user.name} change={setName} />
-        <Button disabled={busy} onPress={updateName}>Save profile</Button>
-        {data.user.role === 'member' && <View style={s.panel}>
+        {data.user.role === 'member' ? <View style={s.profileHero}>
+          <View style={s.profileMonogram} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={s.profileMonogramText}>{profileInitials(data.user.name)}</Text>
+          </View>
+          <View style={s.profileHeroCopy}>
+            <Text style={s.profileKicker}>THE WATERFRONT MOM CLUB</Text>
+            <Text accessibilityRole="header" style={s.profileTitle}>Profile</Text>
+            <Text style={s.profileName}>{data.user.name}</Text>
+          </View>
+        </View> : <><Text style={s.kicker}>Your account</Text><Text style={s.title}>Profile</Text></>}
+        {data.user.role === 'member' && <View style={[s.profileCard,s.profileAccess]}>
           <Text style={s.heading}>Club access</Text>
-          <Text style={s.copy}>{data.access_term
-            ? `${data.access_term.state === 'expired' ? 'Expired' : data.access_term.state === 'scheduled' ? 'Scheduled' : 'Active'}${data.access_term.complimentary ? ' · Complimentary' : ''}. Valid through ${experienceDate(data.access_term.ends_at - 1)}.`
-            : activeMember ? 'Your club access is approved.' : 'Your club application is pending review.'}</Text>
+          <Text style={[s.profileBadge, activeMember && s.profileBadgeActive]}>{activeMember ? 'Active' : data.access_term?.state === 'scheduled' ? 'Scheduled' : data.user.status === 'expired' ? 'Expired' : 'Pending review'}
+            {data.access_term?.complimentary ? ' · Complimentary' : ''}</Text>
+          {data.access_term?.state === 'scheduled' && <Text style={s.copy}>Starts {profileDate(data.access_term.starts_at)}</Text>}
+          {!!data.access_term && <Text style={s.copy}>{data.access_term.state === 'expired' ? 'Ended' : 'Valid through'} {profileDate(data.access_term.ends_at - 1)}</Text>}
         </View>}
-        {data.user.role === 'member' && <View style={s.panel}>
+        {data.user.role === 'member' && <View style={s.profileCard}>
+          <Text style={s.profileKicker}>ORGANIZATION</Text>
           <Text style={s.heading}>Sponsor profile</Text>
+          {!!data.sponsor_profile && <Text style={s.label}>{data.sponsor_profile.organization}</Text>}
           <Text style={s.copy}>{data.sponsor_active ? 'Your sponsor access is active.' : 'Submit your organization for review. Profile approval does not activate sponsor access.'}</Text>
           {!!data.sponsor_profile && <Text style={s.copy}>Review: {data.sponsor_profile.state}.</Text>}
           {!!data.sponsor_term && <Text style={s.copy}>Sponsor term: {data.sponsor_term.state}{data.sponsor_term.complimentary ? ' · Complimentary' : ''}.</Text>}
+          <Pressable accessibilityRole="button" accessibilityState={{expanded:showSponsorEditor}} onPress={() => setShowSponsorEditor(value=>!value)} style={s.profileDisclosure}>
+            <Text style={s.label}>{showSponsorEditor ? 'Close sponsor editor' : data.sponsor_profile ? 'Edit sponsor profile' : 'Create sponsor profile'}</Text>
+            <Ionicons name={showSponsorEditor ? 'chevron-up' : 'chevron-down'} size={17} color={palette.sage} />
+          </Pressable>
+          {showSponsorEditor && <>
           <Input label="Organization" value={sponsorProfile.organization} maxLength={140} change={organization => setSponsorProfile(current=>({...current,organization}))}/>
           <Input label="Short description" multiline value={sponsorProfile.description} maxLength={500} change={description => setSponsorProfile(current=>({...current,description}))}/>
           <Input label="HTTPS website (optional)" value={sponsorProfile.website} maxLength={300} change={website => setSponsorProfile(current=>({...current,website}))}/>
-          <Button disabled={busy} onPress={() => submit('sponsor-profile-save',sponsorProfile)}>Send sponsor profile for review</Button>
+          <Button disabled={busy} onPress={() => submit('sponsor-profile-save',sponsorProfile)}>{data.sponsor_profile ? 'Send updated profile for review' : 'Send sponsor profile for review'}</Button>
+          </>}
         </View>}
         {data.member_region && <View style={s.panel}>
           <Text style={s.heading}>Your club area</Text>
@@ -658,23 +675,31 @@ function ClubApp() {
           {!!data.member_region.referral_code && <Text style={s.copy}>Your referral code: {data.member_region.referral_code}</Text>}
           <Text style={s.copy}>Verified referrals: {data.member_region.referrals}. Referrals do not bypass review or guarantee event access.</Text>
         </View>}
-        {!!data.member_profile && <View style={s.panel}>
+        {!!data.member_profile && <View style={s.profileCard}>
+          <Text style={s.profileKicker}>PRIVATE</Text>
           <Text style={s.heading}>My private profile</Text>
-          <Input label="Short bio" multiline maxLength={400} value={memberProfile.bio} autoComplete="off"
+          <Text style={s.profileMuted}>Your bio and area are only visible to you.</Text>
+          <Input label="Short bio (optional)" multiline maxLength={400} value={memberProfile.bio} autoComplete="off"
             change={bio => setMemberProfile(current=>({...current,bio}))} />
-          <Input label="General area" value={memberProfile.area} maxLength={80} autoComplete="off"
+          <Input label="General area (optional)" value={memberProfile.area} maxLength={80} autoComplete="off"
             change={area => setMemberProfile(current=>({...current,area}))} />
           {hasMemories && <Check checked={!!Number(memberProfile.tag_opt_in)} onPress={() => setMemberProfile(current=>({...current,tag_opt_in:Number(current.tag_opt_in)?0:1}))}>
             Allow tag requests from attendees of my events.
           </Check>}
-          <Text style={s.copy}>Only your display name is used for tag requests. Your bio and area stay private.</Text>
-          <Button disabled={busy} onPress={() => submit('member-profile',{ ...memberProfile, tag_opt_in:!!Number(memberProfile.tag_opt_in) })}>Save private profile</Button>
+          <Button disabled={busy} onPress={() => submit('member-profile',{ ...memberProfile, tag_opt_in:!!Number(memberProfile.tag_opt_in) })}>
+            {data.member_profile.bio || data.member_profile.area ? 'Save private profile' : 'Create private profile'}
+          </Button>
           {data.blocked_members?.length > 0 && <Text style={s.label}>Blocked members</Text>}
           {data.blocked_members?.map(person => <View key={person.id}>
             <Text style={s.copy}>{person.name}</Text>
             <Button secondary disabled={busy} onPress={() => submit('unblock-member',{member:person.id})}>Unblock</Button>
           </View>)}
         </View>}
+        <View style={s.profileCard}>
+          <Text style={s.heading}>Account details</Text><Text style={s.profileMuted}>{data.user.email}</Text>
+          <Input label="Display name" value={name || data.user.name} change={setName} maxLength={120} />
+          <Button secondary disabled={busy} onPress={updateName}>Save display name</Button>
+        </View>
         {activeMember && data.connections && <View style={s.panel}>
           <Text style={s.heading}>Private connections</Text>
           <Text style={s.copy}>Connect only with checked-in adult attendees of the same completed event. Both people must opt in. No public directory or chat.</Text>
@@ -798,6 +823,18 @@ const s = StyleSheet.create({
   homeHeroCopy:{ color:'#e1ece5', fontSize:15, lineHeight:22 },
   memberHero:{ paddingBottom:16, borderBottomWidth:1, borderColor:palette.line, gap:5, marginBottom:4 },
   memberHeroTitle:{ fontFamily:'serif', color:palette.ink, fontSize:36, lineHeight:40 },
+  profileHero:{ flexDirection:'row', alignItems:'center', padding:21, gap:14, borderRadius:19, backgroundColor:'#f3efe2', borderWidth:1, borderColor:'#dfd7c4' },
+  profileMonogram:{ width:63, height:63, borderRadius:32, borderWidth:1, borderColor:'#a9884f', backgroundColor:palette.paper, alignItems:'center', justifyContent:'center' },
+  profileMonogramText:{ fontFamily:'serif', fontSize:25, color:palette.sage },
+  profileHeroCopy:{ flex:1, gap:3 }, profileTitle:{ fontFamily:'serif', fontSize:32, color:palette.ink },
+  profileKicker:{ color:palette.sage, fontWeight:'700', fontSize:10, letterSpacing:1.15 },
+  profileName:{ color:palette.sage, fontSize:16 },
+  profileCard:{ backgroundColor:palette.paper, borderRadius:17, borderWidth:1, borderColor:'#dcded2', padding:18, gap:9 },
+  profileAccess:{ backgroundColor:'#edf3e9', borderTopWidth:3, borderTopColor:'#b4995d' },
+  profileBadge:{ alignSelf:'flex-start', backgroundColor:'#f3e7d0', color:'#604617', paddingVertical:5, paddingHorizontal:11, borderRadius:30, fontSize:13, fontWeight:'700' },
+  profileBadgeActive:{ backgroundColor:'#dcebdd', color:'#174a36' },
+  profileMuted:{ color:'#415e52', fontSize:14, lineHeight:21 },
+  profileDisclosure:{ minHeight:44, flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:9, borderTopWidth:1, borderColor:'#dcded2' },
   kicker:{ color:palette.sage, fontSize:13, letterSpacing:1.4, fontWeight:'700', textTransform:'uppercase' },
   title:{ fontFamily:'serif', fontSize:30, lineHeight:35, color:palette.ink }, heading:{ fontFamily:'serif', fontSize:23, lineHeight:28, color:palette.ink },
   copy:{ color:palette.ink, lineHeight:24, fontSize:16 }, label:{ color:palette.ink, fontWeight:'600', fontSize:15 },

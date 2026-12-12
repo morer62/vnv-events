@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activityFilter, apiUrl, easternInput, eventRsvp, experienceDate, request, tabsForRole } from '../src/client.mjs';
+import { activityFilter, apiUrl, easternInput, eventRsvp, experienceDate, profileDate, profileInitials, request, tabsForRole } from '../src/client.mjs';
+
+test('profile monograms and membership dates respect Unicode and Eastern time', () => {
+  assert.equal(profileInitials('Ágata Díaz'),'ÁD');
+  assert.equal(profileInitials(''),'WM');
+  assert.equal(profileDate(Date.parse('2027-01-02T04:59:59Z') / 1000),'Jan 1, 2027');
+});
 test('native navigation is scoped to Level 1, Level 4 and Level 5', () => {
   assert.deepEqual(tabsForRole('admin'), ['Home','Experiences','Partners','Members','Check-in','Profile']);
   assert.deepEqual(tabsForRole('staff'), ['Home','Experiences','Check-in','Profile']);

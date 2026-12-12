@@ -19,7 +19,7 @@ final class Sponsors
         return $this->query('SELECT organization,description,website,state,updated_at,reviewed_at FROM club_sponsor_profiles WHERE user_id=?', [$member['id']])->fetch() ?: null;
     }
 
-    public function save(array $member, array $data): void
+    public function save(array $member, array $data): bool
     {
         if (($member['role'] ?? '') !== 'member' || empty($member['verified_at']) || ($member['status'] ?? '') === 'suspended') {
             throw new ClubError('A verified Level 5 account is required.', 403);
@@ -36,12 +36,15 @@ final class Sponsors
             || !in_array(parse_url($website, PHP_URL_SCHEME), ['https'], true))) {
             throw new ClubError('Use an HTTPS website URL or leave it blank.');
         }
+        $saved = $this->profile($member);
+        if ($saved && $saved['organization'] === $organization && $saved['description'] === $description && $saved['website'] === $website) return false;
         $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
             ? 'ON DUPLICATE KEY UPDATE organization=VALUES(organization),description=VALUES(description),website=VALUES(website),state=VALUES(state),updated_at=VALUES(updated_at),reviewed_at=NULL,reviewed_by=NULL'
             : 'ON CONFLICT(user_id) DO UPDATE SET organization=excluded.organization,description=excluded.description,website=excluded.website,state=excluded.state,updated_at=excluded.updated_at,reviewed_at=NULL,reviewed_by=NULL';
         $this->query("INSERT INTO club_sponsor_profiles (user_id,organization,description,website,state,updated_at) VALUES (?,?,?,?,'pending',?) $upsert",
             [$member['id'],$organization,$description,$website,time()]);
         $this->club->audit($member['id'], 'sponsor_profile_submitted', $member['id']);
+        return true;
     }
 
     public function queue(array $operator): array

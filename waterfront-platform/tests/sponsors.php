@@ -64,10 +64,17 @@ $assert(!$sponsors->active($member),'editing sponsor profile suspends sponsor pr
 $assert($sponsors->directory($member)===[],'pending edited profile disappears from sponsor directory');
 $sponsors->review($admin,$member['id'],true);
 $assert($sponsors->active($member),'approved edit restores existing current sponsor term');
+$assert(!$sponsors->save($member,['organization'=>'QA Studio','description'=>'Edited, requires another review']) && $sponsors->active($member),
+    'resubmitting the same information does not undo sponsor approval');
 $club->setMember($admin,$member['id'],'suspended');
 $assert(!$sponsors->active($club->user($memberToken) ?? ['role'=>'member','status'=>'suspended','id'=>$member['id']]),'suspension revokes sponsor access');
-$assert(clubHome($club,$other)['member_profile']===null,'pending account has no private member profile');
-$deny(fn()=>$club->community()->profile($other),403,'pending account cannot edit member profile');
+$club->community()->saveProfile($other,'Mi presentación privada','Sunrise',true);
+$pendingProfile = clubHome($club,$other);
+$assert($pendingProfile['member_profile']['bio']==='Mi presentación privada' && !(int)$pendingProfile['member_profile']['tag_opt_in'],
+    'verified applicants can set up a private profile before approval, without photo-tag eligibility');
+$assert($pendingProfile['user']['status']==='pending' && $pendingProfile['connections']===null && $pendingProfile['sponsor_directory']===[],
+    'creating a profile never grants membership, connections or directory access');
+$deny(fn()=>$club->community()->profile($admin),403,'operator has no access to another person’s private profile');
 $assert((int)$db->query("SELECT COUNT(*) FROM club_sponsor_profiles")->fetchColumn()===1,'sponsor record remains auditable after suspension');
 $gateway=new class implements MembershipPaymentGateway {
     public ?object $session=null;
