@@ -30,7 +30,7 @@ function panelNavigation(array $u, array $home): array
         return ['Club management'=>[
             ['Overview', '?view=home', 'home', 'home'],
             ['Users', '?view=operations&section=users', 'users', 'users'],
-            ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
+            ['Membership requests', '?view=operations&section=membership', 'ticket', 'membership'],
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
             ['Sponsor profiles', '?view=operations&section=sponsors', 'users', 'sponsors'],
@@ -46,7 +46,7 @@ function panelNavigation(array $u, array $home): array
     if ($u['role'] === 'staff' && $u['status'] === 'active') {
         return ['Event operations'=>[
             ['Overview', '?view=home', 'home', 'home'],
-            ...(MembershipRequests::enabled() ? [['Membership requests', '?view=operations&section=membership', 'ticket', 'membership']] : []),
+            ['Membership requests', '?view=operations&section=membership', 'ticket', 'membership'],
             ['Assigned Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['CRM', '?view=operations&section=crm', 'users', 'crm'],
             ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],

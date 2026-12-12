@@ -29,6 +29,17 @@ final class MemberAccess
         return (bool)$this->query('SELECT 1 FROM club_users u WHERE u.id=? AND '.self::activeSql('u',time()),[$id])->fetchColumn();
     }
 
+    /** Show a confirmed extension without presenting it as today's term. */
+    public function nextExpiry(string $id, int $currentExpiry): ?int
+    {
+        $value=$this->query("SELECT MAX(ends_at) FROM (
+            SELECT ends_at FROM club_membership_terms WHERE user_id=? AND starts_at=?
+            UNION ALL
+            SELECT ends_at FROM club_complimentary_terms WHERE user_id=? AND starts_at=?
+        ) next_term", [$id,$currentExpiry,$id,$currentExpiry])->fetchColumn();
+        return $value===null || $value===false ? null : (int)$value;
+    }
+
     public function term(string $id, bool $sponsor=false): ?array
     {
         $paid=$sponsor

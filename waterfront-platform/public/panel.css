@@ -319,3 +319,8 @@
 .wf-member-profile :is(a,button,input,textarea,summary):focus-visible{outline:2px solid #376954;outline-offset:3px}
 @media(min-width:900px){.wf-profile-grid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);column-gap:1.3rem}.wf-profile-access{grid-column:2;grid-row:1}.wf-profile-personal{grid-column:1;grid-row:1}}
 @media(max-width:480px){.wf-profile-card form>button{width:100%}.wf-profile-hero .kicker{letter-spacing:.09em}}
+.wf-profile-card>.wf-profile-renewal{margin:.85rem 0 0}
+.wf-membership-queue{display:grid;gap:.85rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));margin-bottom:1.5rem}
+.wf-panel #content .wf-membership-entry{min-width:0;margin:0;border-radius:.9rem;overflow-wrap:anywhere}
+.wf-membership-entry h3{margin-top:0}.wf-membership-entry p{margin-bottom:.7rem}
+.wf-membership-entry input,.wf-membership-entry textarea{min-height:44px}.wf-membership-entry button{min-height:44px}

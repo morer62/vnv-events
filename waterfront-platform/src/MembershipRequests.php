@@ -31,7 +31,6 @@ final class MembershipRequests
     /** A member may ask for renewal, but not obtain an extension or payment link. */
     public function requestRenewal(array $user): string
     {
-        $this->requireEnabled();
         if (($user['role'] ?? '') !== 'member' || !in_array($user['status'] ?? '', ['active','expired'], true) || empty($user['verified_at'])) {
             throw new ClubError('A verified membership is required to request renewal.', 403);
         }
@@ -62,11 +61,11 @@ final class MembershipRequests
     /** Review creates an offer queue entry, never an active membership. */
     public function review(array $operator, string $memberId, string $kind, string $decision): void
     {
-        $this->requireEnabled();
         $this->operator($operator);
         if (!in_array($kind, ['initial','renewal'], true) || !in_array($decision, ['offer_pending','declined'], true)) {
             throw new ClubError('Choose a valid membership decision.');
         }
+        if ($decision === 'offer_pending') $this->requireEnabled();
         $this->db->beginTransaction();
         try {
             $this->query('UPDATE club_users SET status=status WHERE id=?', [$memberId]);
@@ -94,7 +93,6 @@ final class MembershipRequests
 
     public function queue(array $operator): array
     {
-        $this->requireEnabled();
         $this->operator($operator);
         return [
             'applicants'=>$this->query("SELECT u.id,u.name,u.email,u.created_at,COALESCE(r.county,'') AS county,
@@ -106,13 +104,12 @@ final class MembershipRequests
             'renewals'=>$this->query("SELECT m.id,m.user_id,m.state,m.created_at,u.name,u.email
                 FROM club_membership_requests m JOIN club_users u ON u.id=m.user_id
                 WHERE m.kind='renewal' AND u.role='member' AND u.status='active'
-                ORDER BY m.created_at DESC LIMIT 100")->fetchAll(),
+                ORDER BY CASE WHEN m.state IN ('requested','offer_pending') THEN 0 ELSE 1 END, m.created_at DESC LIMIT 100")->fetchAll(),
         ];
     }
 
     public function memberRequests(array $user): array
     {
-        $this->requireEnabled();
         if (($user['role'] ?? '') !== 'member') throw new ClubError('Membership requests are for members.',403);
         return $this->query('SELECT kind,state,created_at,decided_at FROM club_membership_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 10', [$user['id']])->fetchAll();
     }

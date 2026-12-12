@@ -549,6 +549,11 @@ final class Club
             $this->query('INSERT INTO club_complimentary_terms (id,user_id,program,starts_at,ends_at,reason,recorded_by,recorded_at)
                 VALUES (?,?,?,?,?,?,?,?)',[$grant,$memberId,$program,$start,$end,$reason,$actor['id'],$now]);
             $this->query("UPDATE club_users SET status='active' WHERE id=?",[$memberId]);
+            if ($program==='member') {
+                $kind=$member['status']==='pending'?'initial':'renewal';
+                $this->query("UPDATE club_membership_requests SET state='fulfilled',decided_at=?,decided_by=?
+                    WHERE user_id=? AND kind=? AND state='requested'",[$now,$actor['id'],$memberId,$kind]);
+            }
             $this->audit($actor['id'],'courtesy_'.$program.'_granted',$grant);
             $this->notify($memberId,'access_approved','The club granted you complimentary '.$program.' access.');
         });

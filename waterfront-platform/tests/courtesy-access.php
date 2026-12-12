@@ -55,6 +55,8 @@ $assert($profile['access_term']['state']==='active' && $profile['access_term']['
 $club->grantCourtesyTerm($owner,$member['id'],'member',$date('+14 days'),$reason);
 $extension=$db->query("SELECT * FROM club_complimentary_terms WHERE program='member' ORDER BY ends_at DESC")->fetch();
 $assert((int)$extension['starts_at']===(int)$first['ends_at'],'renewal starts at the exact previous expiry');
+$assert($club->memberAccess()->nextExpiry($member['id'],(int)$first['ends_at'])===(int)$extension['ends_at'],
+    'web renewal summary can show the next term without replacing the current term');
 $club->sponsors()->save($sponsor,['organization'=>'QA studio','description'=>'A synthetic test organization.']);
 $club->sponsors()->review($owner,$sponsor['id'],true);
 $deny(fn()=>$club->grantCourtesyTerm($owner,$sponsor['id'],'sponsor',$date('+7 days'),$reason),409,'sponsor courtesy respects county capacity');

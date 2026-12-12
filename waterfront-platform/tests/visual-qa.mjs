@@ -31,7 +31,7 @@ async function account(role) {
   assert.equal((await api('signup', { email, name:`Visual ${role}`, password, adult_terms:true, county:'Broward' })).status, 200);
   const mail = JSON.parse((await readFile(join(output, 'mail.jsonl'), 'utf8')).trim().split('\n').at(-1));
   assert.equal((await api('verify', { token:new URL(mail.url).searchParams.get('token') })).status, 200);
-  if (role === 'admin') execFileSync('php', ['bin/club.php', 'grant', 'admin', email], { env, windowsHide:true });
+  if (role !== 'member') execFileSync('php', ['bin/club.php', 'grant', role, email], { env, windowsHide:true });
   return email;
 }
 async function signIn(page, email) {
@@ -51,6 +51,7 @@ try {
     try { if ((await fetch(base)).ok) break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); }
   }
   const admin = await account('admin');
+  const staff = await account('staff');
   const member = await account('member');
   const adminSession = await (await api('login', { email:admin, password })).json();
   const memberId = (await (await api('login', { email:member, password })).json()).user.id;
@@ -71,12 +72,14 @@ try {
   await page.setViewportSize({width:1440,height:900});
   await signIn(page, admin);
   await page.getByRole('heading', { name:'Your club, at a glance.' }).waitFor();
-  assert.equal(await page.locator('.wf-dashboard-hero h1').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+  assert.equal(await page.locator('.wf-dashboard-hero h1').evaluate(el => getComputedStyle(el).color), 'rgb(20, 47, 58)', 'the light dashboard uses dark ink');
+  assert.equal(await page.locator('.wf-dashboard-hero').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 253, 248)');
   await noOverflow(page);
   await page.screenshot({ path:join(output,'admin-desktop.png'), fullPage:true });
   assert.equal(await page.locator('#wf-sidebar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(247, 244, 236)', 'Waterfront sidebar uses the light club palette');
   assert.equal(await page.locator('.wf-topbar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 253, 248)', 'Waterfront header uses the paper palette');
   assert.notEqual(await page.locator('.wf-panel.wrapper').evaluate(el => getComputedStyle(el).transitionDuration), '0s', 'desktop sidebar must animate');
+  if (!process.argv.includes('--web-only')) {
   await page.goto(`${base}/index.php?view=operations&section=payment-settings`);
   await page.getByRole('heading', { name:'Payment Providers', exact:true, level:1 }).waitFor();
   assert.match(await page.locator('.wf-header-title small').innerText(), /Level 1/i);
@@ -99,6 +102,7 @@ try {
   await page.getByText('QA Stripe Sandbox').waitFor();
   await noOverflow(page);
   await page.screenshot({ path:join(output,'payment-provider-list-mobile.png'), fullPage:true });
+  }
   await page.setViewportSize({width:1440,height:900});
   await page.goto(`${base}/index.php?view=operations&section=users&tab=team`);
   await page.getByRole('heading', { name:'My Users' }).waitFor();
@@ -127,10 +131,28 @@ try {
   const memberPage = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:1 });
   await signIn(memberPage, member);
   await memberPage.getByRole('heading', { name:/Welcome, Visual member/ }).waitFor();
-  assert.equal(await memberPage.locator('.tip h2').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
-  assert.equal(await memberPage.locator('.wf-member-hero a.button').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+  const memberCta = memberPage.getByRole('link',{name:'Discover Events'});
+  assert.equal(await memberCta.evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
   await noOverflow(memberPage);
   await memberPage.screenshot({ path:join(output,'member-mobile.png'), fullPage:true });
+  await memberCta.click();
+  await memberPage.getByRole('heading',{name:'Discover',exact:true}).waitFor();
+  await noOverflow(memberPage);
+  const staffPage = await browser.newPage({ viewport:{width:390,height:844} });
+  staffPage.on('pageerror', error=>errors.push(error.message));
+  await signIn(staffPage,staff);
+  await staffPage.getByRole('heading',{name:'The moments you help make.'}).waitFor();
+  await staffPage.getByRole('button',{name:'Toggle navigation'}).click();
+  const staffNav=staffPage.locator('#wf-sidebar');
+  await staffNav.getByRole('link',{name:'Assigned Experiences'}).waitFor();
+  assert.equal(await staffNav.getByRole('link',{name:'Payment Providers'}).count(),0);
+  assert.equal(await staffNav.getByRole('link',{name:'Users',exact:true}).count(),0);
+  await staffPage.keyboard.press('Escape');
+  await staffPage.getByRole('link',{name:'Membership requests',exact:true}).last().click();
+  await staffPage.getByRole('heading',{name:'Renewal requests'}).waitFor();
+  assert.equal(await staffPage.getByText('Grant complimentary membership',{exact:true}).count(),0);
+  await noOverflow(staffPage);
+  await staffPage.screenshot({path:join(output,'staff-membership-mobile.png'),fullPage:true});
   assert.deepEqual(errors, []);
   console.log('Waterfront visual QA passed. Screenshots: ' + output);
 } finally {

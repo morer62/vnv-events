@@ -161,6 +161,10 @@ try {
     const adminCookie=await webSession('owner@example.test');
     const usersView='view=operations&section=users&tab=members';
     assert.match(await (await fetch(base+'/index.php?'+usersView,{headers:{Cookie:adminCookie}})).text(),/Grant complimentary membership/);
+    const membershipView='view=operations&section=membership';
+    const applicationPage=(await (await fetch(base+'/index.php?'+membershipView,{headers:{Cookie:adminCookie}})).text()).split('<main id="main"')[1];
+    assert.match(applicationPage, /New applicants[\s\S]*QA Member/);
+    assert.doesNotMatch(applicationPage,/Approve for contract/);
     assert.equal((await webAction(usersView,adminCookie,{action:'courtesy-term-grant',...gift})).status,303);
     assert.equal((await api('courtesy-term-grant',gift,admin.token)).status,200,'repeat grant is idempotent');
     const memberAccess=await (await api('home',undefined,token)).json();
@@ -169,6 +173,22 @@ try {
     assert.equal(memberAccess.access_term.state,'active');
     assert.equal(memberAccess.membership_offers.length,0,'a direct gift creates no financial offer');
     assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/class="wf-profile-status"[^>]*>Active[^<]*Complimentary/);
+    assert.equal((await webAction('view=profile',memberCookie,{action:'membership-renewal-request'})).status,303);
+    assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/Renewal: Request received/);
+    const requested=await (await api('home',undefined,token)).json();
+    assert.equal(requested.access_term.ends_at,memberAccess.access_term.ends_at,'request alone cannot extend access');
+    assert.equal((await api('membership-renewal-request',{},token)).status,200,'duplicate renewal is idempotent');
+    const staffRenewals=(await (await api('operations',undefined,staff.token)).json()).membership_queue.renewals;
+    assert.equal(staffRenewals.filter(row=>row.user_id===dashboard.user.id).length,1);
+    assert.equal((await api('membership-review',{member:dashboard.user.id,kind:'renewal',decision:'offer_pending'},admin.token)).status,404,'manual review does not unlock contracts');
+    const renewal={...gift,valid_through:easternLocal(new Date(Date.now()+720*86400000)).slice(0,10),from_queue:'1'};
+    assert.equal((await api('courtesy-term-grant',renewal,staff.token)).status,403);
+    const manualRenewal=await webAction(membershipView,adminCookie,{action:'courtesy-term-grant',...renewal});
+    assert.equal(manualRenewal.status,303);
+    assert.match(manualRenewal.headers.get('location'),/section=membership/);
+    const renewedProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
+    assert.match(renewedProfile,/Renewal: Completed/);
+    assert.match(renewedProfile,/Next term valid through/);
     const sponsor = await verifiedAccount('courtesy-sponsor@example.test','QA Courtesy Sponsor');
     const sponsorGift={...gift,member:sponsor.user.id,program:'sponsor'};
     assert.equal((await api('courtesy-term-grant',sponsorGift,admin.token)).status,409);
@@ -324,6 +344,9 @@ try {
                     await card.locator('summary').filter({hasText:/^Confirm a complimentary ticket$/}).click();
                     await card.locator('select[name="allocation"]').waitFor({timeout:7000});
                     assert.ok(await card.getByRole('option',{name:/QA Member Seat/}).count());
+                    await page.goto(base+'/index.php?'+membershipView,{waitUntil:'domcontentloaded'});
+                    await page.getByRole('heading',{name:'Renewal requests'}).waitFor();
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                 });
                 await checkPanel(memberCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
@@ -342,7 +365,7 @@ try {
                 });
             }
         } finally { await browser.close(); }
-        console.log('Browser QA passed at 320, 390 and 1440px: Level 1 term and ticket controls; Level 5 profile and issued ticket. Profile screenshots: '+dir);
+        console.log('Browser QA passed at 320, 390 and 1440px: Level 1 term, renewal and ticket controls; Level 5 profile and issued ticket. Profile screenshots: '+dir);
     }
     assert.equal((await api('staff-assignment',{experience:manualId,staff:staff.user.id,assigned:true},admin.token)).status,200);
     cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("UPDATE club_experiences SET starts_at=?,ends_at=? WHERE id=?"); $q->execute([time()+60,time()+3600,$argv[1]]);',manualId]);
@@ -500,7 +523,7 @@ try {
     assert.throws(()=>cli(['bin/club.php','invite-admin',guest.user.email,'Do not change existing member']));
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
-    console.log('HTTP smoke passed: signup, verification, member and sponsor profiles, courtesy terms, custom tiers, ticket and check-in, free RSVP/waitlist, private connections and album, admin enrollment and deletion.');
+    console.log('HTTP smoke passed: signup, verification, member and sponsor profiles, courtesy terms and renewal, custom tiers, ticket and check-in, free RSVP/waitlist, private connections and album, admin enrollment and deletion.');
 } finally {
     server.kill();
 }

@@ -74,6 +74,7 @@ To enroll a new authorized Waterfront operator from the hosting terminal, run `p
 ## Complimentary membership and tickets (no payment setup)
 
 - Level 1 can approve a verified applicant in **Users → Members → Grant complimentary membership**. Select the member, a valid-through date, and add an internal reason. The member sees the resulting access and dates in their private profile.
+- On the web, **Membership requests** also lists verified applicants and renewal requests. Level 5 can request renewal in **Profile → Club access** without checkout; Level 4 can review the queue, but Level 1 grants access. Granting a valid member renewal preserves the current term, starts the next term at its expiry, and marks the open request completed.
 - For a sponsor, Level 1 first approves their profile in **Sponsors**, then grants complimentary sponsor access. A sponsor profile alone does not grant privileges. Suspended users cannot receive new terms until restored.
 - In **Experiences**, save your custom ticket tiers and allocations on a draft, then select **Publish for manual admissions**. Level 1 assigns a complimentary ticket to an eligible member from the published event. Both the tier and total attendance limits apply. Confirmed tickets appear in **My Events** and in the assigned team's check-in roster.
 - These actions do not create a payment or start checkout. Apply the normal additive database migration before deploying endpoints that use the new tables.

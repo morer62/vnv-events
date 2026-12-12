@@ -1,4 +1,4 @@
-// Read-only production smoke. Never prints credentials, session cookies, tokens or page bodies.
+// Read-only production web smoke. Never prints credentials, session cookies, tokens or page bodies.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -31,7 +31,11 @@ for (const email of emails) {
   try {
     for (const [view, marker] of [
       ['?view=dashboard', 'Your club, at a glance.'],
-      ['?view=operations&section=users', 'Search verified members'],
+      ['?view=operations&section=users', 'Search by name or email'],
+      ['?view=operations&section=membership', 'Renewal requests'],
+      ['?view=operations&section=sponsors', 'Sponsor profiles'],
+      ['?view=operations&section=partners', 'Preferred Partners'],
+      ['?view=operations&section=crm', 'CRM Leads'],
       ['?view=operations&section=events', 'New free experience'],
       ['?view=operations&section=roster', 'Open roster'],
     ]) {
@@ -51,6 +55,10 @@ for (const email of emails) {
       body: new URLSearchParams({ csrf: freshCsrf, action: 'logout' }),
     });
     assert.equal(logout.status, 303, 'Unable to close the web QA session');
+  }
+  if (process.argv.includes('--web-only')) {
+    console.log('Web Level 1 sign-in, private views, and sign-out OK');
+    continue;
   }
   const apiLogin = await fetch(origin + '/club/api.php?action=login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -84,10 +92,17 @@ for (const email of emails) {
     });
     assert.equal(apiLogout.status, 200, 'Unable to close the native QA session');
   }
-  console.log(`${email}: web and native API sign-in, private Level 1 views and sign-out OK`);
+  console.log('Level 1 web and API smoke passed');
 }
-for (const path of ['/', '/login/', '/club/api.php?action=home']) {
+const publicPages = ['/', '/login/', '/dashboard/', '/club/index.php?view=signup','/club/index.php?view=forgot',
+  '/club/index.php?view=privacy','/club/index.php?view=terms','/club/index.php?view=guidelines'];
+if (!process.argv.includes('--web-only')) publicPages.push('/club/api.php?action=home');
+for (const path of publicPages) {
   const response = await fetch(origin + path, { redirect: 'follow' });
   assert.equal(response.status, 200, `Public route ${path} unavailable`);
   console.log(`${path}: 200`);
+}
+for (const path of ['/club/.env','/club/src/bootstrap.php']) {
+  const response = await fetch(origin + path, {redirect:'manual'});
+  assert.equal(response.status,404,`Private path ${path} must not be served`);
 }

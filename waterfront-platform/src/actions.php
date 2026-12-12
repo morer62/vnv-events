@@ -99,7 +99,7 @@ function clubHome(Club $club, ?array $u): array
         'sponsor_directory' => $member ? $club->sponsors()->directory($u) : [],
         'member_region' => $member ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
-        'membership_requests' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
+        'membership_requests' => ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
         'membership_offers' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membershipOffers()->forMember($u) : [],
         'membership_term' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membership()->latestTerm($u) : null,
     ];
@@ -116,7 +116,7 @@ function clubOperations(Club $club, array $user): array
         'assignments' => $user['role'] === 'admin' ? $club->staffAssignments($user) : [],
         'capacities' => $user['role'] === 'admin' ? $club->capacities($user) : null,
         'partners' => $user['role'] === 'admin' ? $club->partners()->adminDirectory($user) : [],
-        'membership_queue' => MembershipRequests::enabled() ? $club->membership()->queue($user) : null,
+        'membership_queue' => $club->membership()->queue($user),
     ];
 }
 
