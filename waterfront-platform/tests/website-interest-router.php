@@ -56,6 +56,10 @@ namespace {
         require $project . '/public/waterfront/club/index.php';
         return;
     }
+    if ($path === '/club/assets.php') {
+        require $project . '/public/waterfront/club/assets.php';
+        return;
+    }
     if ($path === '/') {
         session_start();
         $waterfront_front_door = true;

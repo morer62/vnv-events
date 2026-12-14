@@ -81,7 +81,7 @@ The public home offers a join invitation once per tab, followed by the Express i
 
 For the initial inbox deployment, run the additive `php waterfront-platform/bin/club.php migrate`. Confirm the public VNV reCAPTCHA key accepts Waterfront and the configured server Maps key supports Geocoding and Places autocomplete. The built-in city options work without Google. The map shows the area or a known city center, not a visitor's address. Roll back code via Git if needed; keep the request table so no submissions are lost.
 
-Run `node tests/website-interest.mjs` from `waterfront-platform/` for the real public wizard, router and SQLite persistence on loopback, with a fixture CAPTCHA service. Use `node tests/http.mjs --mounted --browser` for the authenticated queue, status transitions, and role restrictions.
+Run `node tests/website-interest.mjs` from `waterfront-platform/` for the public wizard and both private onboarding paths in a disposable SQLite database. It exercises email confirmation from the local mail capture, profile submission, Level 1 approval, and the Eastern checkout schedule while payments remain closed. CAPTCHA and maps responses are test fixtures; no email or payment is sent. Use `node tests/http.mjs --mounted --browser` for the authenticated website-request queue, status transitions, and role restrictions.
 
 ### Founding memberships and annual billing
 

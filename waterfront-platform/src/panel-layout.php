@@ -55,8 +55,7 @@ function panelNavigation(array $u, array $home): array
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
     if (($u['role'] ?? '')==='member' && ($u['status'] ?? '')==='pending') {
-        return ['My club'=>[['Home','?view=home','home','home']],
-            'Account'=>[['Profile & Membership','?view=profile','user','profile']]];
+        return ['My club'=>[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile']]];
     }
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
@@ -73,7 +72,8 @@ function panelNavigation(array $u, array $home): array
 function openPanel(array $u, array $home, string $view, string $section): void
 {
     $key = $view === 'operations' ? ($section === 'partner-categories' ? 'partners' : (in_array($section,['crm-settings','crm-lead','crm-history'],true) ? 'crm' : $section)) : ($view === 'delete' ? 'profile' : $view);
-    $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff', default=>'Member Area' };
+    $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
+        default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);
     $label = $role;
     foreach ($groups as $links) foreach ($links as [$title, , , $linkKey]) if ($key === $linkKey) $label = $title;

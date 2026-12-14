@@ -116,7 +116,8 @@ try {
     const memberCookie=await webSession(signup.email);
     const pendingProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
     assert.match(pendingProfile,/Create private profile/);
-    assert.match(pendingProfile,/Pending review/);
+    assert.match(pendingProfile,/Choose your profile type/);
+    assert.doesNotMatch(pendingProfile,/The Waterfront team is reviewing your application/);
     const draftBio='Private QA introduction <test>';
     const profileWrite=await webAction('view=profile',memberCookie,{action:'member-profile',bio:draftBio,area:'Sunrise'});
     assert.equal(profileWrite.status,303);
@@ -173,13 +174,13 @@ try {
     assert.equal((await webAction(accountView,annualCookie,{action:'membership-path-save',program:'member'})).status,303);
     const annualProfile = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
     assert.match(annualProfile,/Founding price reserved: \$101\.50/);
-    assert.match(annualProfile,/Request membership/);
+    assert.match(annualProfile,/Send application for review/);
     assert.equal((await webAction(accountView,annualCookie,{action:'annual-membership-request'})).status,303);
     const membershipRequest=cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("SELECT id FROM club_membership_requests WHERE user_id=?"); $q->execute([$argv[1]]); echo $q->fetchColumn();',annualQA.user.id]);
     assert.equal((await webAction('view=operations&section=membership',adminCookie,{action:'annual-membership-approve',request:membershipRequest})).status,303);
     const approvedAnnual = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
     assert.match(approvedAnnual,/Membership statements/);
-    assert.match(approvedAnnual,/Awaiting payment/);
+    assert.match(approvedAnnual,/Waiting for checkout/);
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
     // Separate the synthetic signup/authorization scenario from the large
     // operations suite that also uses the exact same loopback IP.

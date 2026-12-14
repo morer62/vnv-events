@@ -84,12 +84,12 @@ if (shell) {
         mainContent.inert = drawer;
         document.body.style.overflow = drawer ? 'hidden' : '';
     };
-    const close = () => { shell.classList.remove('sidebar-open'); sync(); toggle.focus(); };
+    const close = () => { shell.classList.remove('sidebar-open'); sync(); toggle.focus({preventScroll:true}); };
     shell.dataset.navReady = '';
     toggle.addEventListener('click', () => {
         if (mobile.matches) {
             if (shell.classList.contains('sidebar-open')) close();
-            else { shell.classList.add('sidebar-open'); sync(); navigation.querySelector('a')?.focus(); }
+            else { shell.classList.add('sidebar-open'); sync(); navigation.querySelector('a[aria-current="page"], a.sidebar-link')?.focus({preventScroll:true}); }
         } else { shell.classList.toggle('sidebar-collapsed'); sync(); }
     });
     closeButtons.forEach(button => button.addEventListener('click', close));

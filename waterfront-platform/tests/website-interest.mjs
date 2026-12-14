@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
@@ -12,11 +12,21 @@ const port = socket.address().port;
 await new Promise(resolve => socket.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
 const dir = await mkdtemp(join(tmpdir(), 'waterfront-interest-'));
-const env = {...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:origin+'/club', WATERFRONT_DSN:'sqlite:'+join(dir,'club.sqlite')};
+const env = {...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:origin+'/club', WATERFRONT_DSN:'sqlite:'+join(dir,'club.sqlite'),
+    WATERFRONT_CAPTURE_DIR:dir, WATERFRONT_TEST_CHECKOUT_ENABLED:'0', WATERFRONT_LIVE_CHECKOUT_ENABLED:'0'};
 const php = (args) => execFileSync('php', args, {env, encoding:'utf8', windowsHide:true}).trim();
 php(['bin/club.php','migrate']);
-const server = spawn('php',['-S',`127.0.0.1:${port}`,'-t','../public/waterfront','tests/website-interest-router.php'],{env, windowsHide:true, stdio:'inherit'});
+php(['-r',`require 'src/bootstrap.php'; $db=connectClub(); $club=new Club($db,sendClubLink(...));
+    $club->signup(['email'=>'onboarding-admin@example.test','name'=>'Onboarding QA','password'=>'Disposable-QA-323','adult_terms'=>true]);
+    $db->exec("UPDATE club_users SET role='admin',status='active',verified_at=1 WHERE email='onboarding-admin@example.test'");
+    $db->exec("UPDATE club_membership_billing SET sponsor_cents=40000,payments_enabled=1,opens_at=2051875800 WHERE id=1");`]);
+const server = spawn('php',['-S',`127.0.0.1:${port}`,'-t','../public/waterfront','tests/website-interest-router.php'],{env, windowsHide:true, stdio:['ignore','ignore','pipe']});
+const serverErrors=[];
+server.stderr.setEncoding('utf8').on('data', chunk=>{
+    serverErrors.push(...chunk.split(/\r?\n/).filter(line=>/fatal|warning|failed|unavailable|error/i.test(line)));
+});
 let browser;
+const profiles = [];
 try {
     let response;
     for (let attempt = 0; attempt < 20 && !response; attempt++) {
@@ -31,9 +41,10 @@ try {
         'the home includes the original club film and all six experience videos');
     assert.doesNotMatch(home,/wf-founding-price|Standard annual membership:|\$\d/);
     browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
-    for (const [width,height,city,county] of [
+    for (const [width,height,city,county,program] of [
         [320,740,'Fort Lauderdale','Broward'],
-        [390,844,'Miami','Miami-Dade'],
+        [390,844,'Miami','Miami-Dade','member'],
+        [412,850,'West Palm Beach','Palm Beach','sponsor'],
         [1440,900,'West Palm Beach','Palm Beach'],
     ]) {
         const context = await browser.newContext({viewport:{width,height}});
@@ -44,6 +55,7 @@ try {
         await context.route('https://www.openstreetmap.org/**', route => route.fulfill({contentType:'text/html',body:'<!doctype html>Map fixture'}));
         await context.route('https://**', route => route.request().url().includes('recaptcha/api.js?') || route.request().url().includes('openstreetmap.org/') ? route.fallback() : route.abort());
         const page = await context.newPage();
+        page.setDefaultTimeout(10000);
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin,{waitUntil:'domcontentloaded'});
@@ -110,9 +122,81 @@ try {
             await dialog.getByRole('button',{name:/wait to be contacted/}).click();
             assert.ok(!(await dialog.isVisible()));
         } else {
-            await dialog.getByRole('button',{name:width === 390 ? 'Send & sign up' : 'Send & sign in'}).click();
-            await page.waitForURL(url=>url.pathname==='/club/index.php' && url.searchParams.get('view')===(width===390?'signup':'login'));
-            await page.getByRole('heading',{name:width===390?'Create your free account':'Sign in'}).waitFor();
+            await dialog.getByRole('button',{name:program ? 'Send & sign up' : 'Send & sign in'}).click();
+            await page.waitForURL(url=>url.pathname==='/club/index.php' && url.searchParams.get('view')===(program?'signup':'login'));
+            await page.getByRole('heading',{name:program?'Create your free account':'Sign in'}).waitFor();
+        }
+        if (program) {
+            const email = `waterfront-${width}@example.test`;
+            assert.equal(await page.getByLabel('Your name').inputValue(),'Website QA '+width);
+            assert.equal(await page.getByLabel('Email address').inputValue(),email);
+            assert.equal(await page.getByLabel('County').inputValue(),county);
+            assert.ok(!page.url().includes(email));
+            await page.locator(`input[name=program][value=${program}]`).check();
+            await page.getByLabel(/Password \(at least/).fill('Disposable-QA-323');
+            await page.getByRole('checkbox',{name:/I am 18 or older/}).check();
+            await page.getByRole('button',{name:'Create your free account'}).click();
+            await page.getByRole('heading',{name:'Check your email'}).waitFor();
+            await page.getByRole('link',{name:'Sign in',exact:true}).last().click();
+            await page.getByLabel('Email address').fill(email);
+            await page.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
+            await page.getByRole('button',{name:'Sign in'}).click();
+            await page.getByText('Verify your email before signing in.').waitFor();
+            const captured = (await readFile(join(dir,'mail.jsonl'),'utf8')).trim().split(/\r?\n/).map(JSON.parse).find(mail=>mail.to===email);
+            assert.ok(captured,'Signup generated a verification email to the fixture inbox');
+            await page.goto(captured.url);
+            await page.getByRole('button',{name:'Verify your email'}).click();
+            await page.getByText('Email verified. You can now sign in.').waitFor();
+            await page.getByLabel('Email address').fill(email);
+            await page.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
+            await page.getByRole('button',{name:'Sign in'}).click();
+            await page.getByRole('heading',{name:'Welcome, Website QA '+width}).waitFor();
+            await page.locator('.wf-onboarding-home time').waitFor();
+            assert.match(await page.locator('.wf-onboarding-home time').innerText(), /\d+ Jan 2035 · \d+:\d+ [AP]M EST/);
+            const toggle = page.getByRole('button',{name:'Toggle navigation'});
+            await toggle.click();
+            await page.waitForFunction(() => {
+                const drawer = document.getElementById('wf-sidebar');
+                return drawer && Math.abs(drawer.getBoundingClientRect().left) < 1 && drawer.closest('.sidebar-open');
+            },undefined,{timeout:4000});
+            await page.screenshot({path:join(dir,`${program}-navigation-mobile.png`),animations:'disabled'});
+            await page.locator('#wf-sidebar').getByRole('link',{name:'Profile & Membership'}).click({timeout:5000});
+            await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
+            const annual = page.locator('#membership-billing');
+            await annual.getByText('Membership payments: Closed').waitFor();
+            assert.equal(await page.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
+            assert.equal(await page.locator('.wf-profile-facts').getByText(county,{exact:true}).count(),1);
+            if (program === 'member') {
+                await annual.getByRole('link',{name:'Edit your private profile'}).click();
+                await page.getByLabel(/Short bio/).fill('A fictional member for the browser test.');
+                await page.getByLabel(/General area/).fill('Miami');
+                await page.getByRole('button',{name:'Create private profile'}).click();
+                await page.waitForURL(/#membership-billing$/);
+                assert.equal(await page.getByLabel(/Short bio/).inputValue(),'A fictional member for the browser test.');
+                assert.equal(await annual.getByLabel('Organization').count(),0);
+            } else {
+                await annual.getByLabel('Organization').fill('QA Waterfront Vendor');
+                await annual.getByLabel('About your business').fill('Fictional organization for a test.');
+                await annual.getByLabel('First experience title').waitFor({state:'hidden'});
+                await annual.getByRole('radio',{name:/No, I/}).check();
+                await annual.getByLabel('First experience title').waitFor({state:'hidden'});
+                await annual.getByRole('radio',{name:/Yes, I/}).check();
+                await annual.getByLabel('First experience title').fill('QA January brunch');
+                await annual.getByLabel('Experience plan').fill('A fictional monthly waterfront group brunch.');
+                await annual.getByLabel('Preferred pricing for members').fill('Example: $15 for members.');
+                await annual.getByRole('checkbox',{name:/one experience each month/}).check();
+            }
+            await page.screenshot({path:join(dir,`${program}-profile-mobile.png`),animations:'disabled'});
+            await annual.getByRole('button',{name:'Send application for review'}).click();
+            await annual.getByText('In review',{exact:true}).waitFor();
+            assert.equal(await annual.locator('[aria-current=step] strong').innerText(),'Review');
+            assert.equal(await annual.getByRole('button',{name:/Send application|Pay annual|Run Stripe/}).count(),0);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            await page.setViewportSize({width:1440,height:900});
+            await page.screenshot({path:join(dir,`${program}-review-desktop.png`),animations:'disabled'});
+            profiles.push({context,page,email,program});
+            assert.deepEqual(errors,[]);
+            continue;
         }
         await page.goto(origin+'/?join=1#interest',{waitUntil:'domcontentloaded'});
         await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
@@ -121,12 +205,54 @@ try {
         await context.close();
     }
     const rows = JSON.parse(php(['-r','require "src/bootstrap.php"; echo json_encode(connectClub()->query("SELECT county,phone,interests,status FROM club_website_requests ORDER BY name")->fetchAll());']));
-    assert.deepEqual(rows.map(row => row.county),['Palm Beach','Broward','Miami-Dade']);
+    assert.deepEqual(rows.map(row => row.county),['Palm Beach','Broward','Miami-Dade','Palm Beach']);
     assert.ok(rows.every(row => row.status==='new' && row.phone==='+1 (954) 555-0110'));
     assert.deepEqual(JSON.parse(rows[1].interests),[]);
     assert.deepEqual(JSON.parse(rows[0].interests),['waterfront-brunch','move-together','fresh-air','with-the-kids','time-for-me','night-out']);
-    assert.equal(php(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_users")->fetchColumn();']),'0');
-    console.log('Interest wizard → SQLite passed at 320, 390 and 1440px. Screenshots: '+dir);
+    const adminContext = await browser.newContext();
+    const admin = await adminContext.newPage();
+    admin.setDefaultTimeout(10000);
+    await admin.goto(origin+'/club/index.php?view=login');
+    await admin.getByLabel('Email address').fill('onboarding-admin@example.test');
+    await admin.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
+    await admin.getByRole('button',{name:'Sign in'}).click();
+    await admin.getByRole('heading',{name:'Your club, at a glance.'}).waitFor();
+    await admin.goto(origin+'/club/index.php?view=operations&section=sponsors');
+    await admin.locator('article').filter({has:admin.getByRole('heading',{name:'QA Waterfront Vendor'})}).getByRole('button',{name:'Approve profile'}).click();
+    await admin.getByText(/Sponsor profile review saved/).waitFor();
+    for (const {context,page,email,program} of profiles) {
+        await admin.goto(origin+'/club/index.php?view=operations&section=membership');
+        const review = admin.locator('article').filter({hasText:email});
+        if (program === 'sponsor') await review.getByRole('checkbox',{name:/First experience and preferred pricing verified/}).check();
+        await review.locator('form').filter({has:admin.locator('input[value=annual-membership-approve]')}).getByRole('button').click();
+        await admin.getByText('Annual amount reserved in the account. No charge was made.').waitFor();
+        await page.setViewportSize({width:390,height:844});
+        await page.goto(origin+'/club/index.php?view=dashboard');
+        await page.getByRole('link',{name:'View payment schedule'}).click();
+        const annual = page.locator('#membership-billing');
+        await annual.getByText('Approved · Waiting for payment to open',{exact:true}).waitFor();
+        await annual.locator('time').waitFor();
+        assert.equal(await annual.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
+        assert.match(await annual.locator('.wf-annual-statement').innerText(),program==='sponsor' ? /sponsor membership/ : /founding membership|Waterfront annual membership/i);
+        await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
+        await page.locator('.wf-topbar .wf-avatar').waitFor();
+        await page.getByLabel('Account menu').click();
+        await page.locator('.wf-account-menu').getByRole('button',{name:'Sign out'}).waitFor();
+        await page.keyboard.press('Escape');
+        await page.screenshot({path:join(dir,`${program}-approved-mobile.png`),animations:'disabled'});
+        await page.goto(origin+'/club/index.php?view=experiences');
+        await page.waitForURL(/view=profile#membership-billing$/);
+        assert.equal(await page.getByRole('link',{name:'My Events'}).count(),0,'There is no private event access before activation');
+        await context.close();
+    }
+    await adminContext.close();
+    const database = JSON.parse(php(['-r','require "src/bootstrap.php"; $db=connectClub(); echo json_encode($db->query("SELECT (SELECT COUNT(*) FROM club_users) AS accounts, (SELECT COUNT(*) FROM club_membership_offers) AS statements, (SELECT COUNT(*) FROM club_membership_terms) AS terms, (SELECT COUNT(*) FROM club_membership_checkouts) AS checkouts")->fetch());']));
+    assert.deepEqual(database,{accounts:3,statements:2,terms:0,checkouts:0});
+    console.log('Public interest → verification → Member and Vendor / Sponsor profiles → review → payment schedule passed; no checkout or activation. Screenshots: '+dir);
+} catch (error) {
+    if (serverErrors.length) console.error(serverErrors.join('\n'));
+    console.error('Browser fixture screenshots: '+dir);
+    throw error;
 } finally {
     await browser?.close();
     server.kill();

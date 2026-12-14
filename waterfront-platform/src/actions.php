@@ -97,7 +97,7 @@ function clubHome(Club $club, ?array $u): array
         'access_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id']) : null,
         'sponsor_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id'],true) : null,
         'sponsor_directory' => $member ? $club->sponsors()->directory($u) : [],
-        'member_region' => $member ? $club->memberRegion($u) : null,
+        'member_region' => $profileOwner ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
         'membership_requests' => ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
         'membership_offers' => MembershipRequests::enabled() && ($u['role'] ?? '') === 'member' ? $club->membershipOffers()->forMember($u) : [],

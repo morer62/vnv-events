@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+
+$annualBilling = $club->billing();
+$annualPath = $annualBilling->path($u);
+$annualGate = $annualBilling->gate(null, $u['email']);
+$annualStatements = $annualBilling->statements($u);
+$initialRequest = null;
+foreach ($home['membership_requests'] as $request) {
+    if ($request['kind'] === 'initial') { $initialRequest = $request; break; }
+}
+$annualStatus = $initialRequest['state'] ?? '';
+$annualDirect = null;
+foreach ($annualStatements as $statement) {
+    if ($statement['state'] === 'direct' && $statement['request_state'] === 'offer_pending') {
+        $annualDirect = $statement;
+        break;
+    }
+}
+$program = $annualPath['program'] ?? '';
+$state = match (true) {
+    $u['status'] === 'active' => ['Membership active','Your club access is active.','View membership', 4],
+    $annualStatus === 'declined' => ['Application reviewed','Contact the Waterfront team if you have questions about your application.','View application', 3],
+    !empty($annualDirect['verified_at']) || $annualStatus === 'fulfilled' => ['Awaiting activation','The Waterfront team will confirm when your access begins.','View membership', 4],
+    $annualDirect !== null && $annualGate['open'] => ['Ready to pay','Your application was approved. The payment button is available in your account.','View payment', 4],
+    $annualDirect !== null => ['Approved · Waiting for payment to open','The payment button will appear here when checkout opens.','View payment schedule', 4],
+    $annualStatus !== '' => ['In review','The Waterfront team is reviewing your application. No payment is due yet.','View application status', 3],
+    $program === '' => ['Choose your profile type','Select Member or Vendor / Sponsor to continue.','Choose profile type', 2],
+    $program === 'sponsor' => ['Sponsor application not submitted','Add your organization details and send your application for review.','Complete sponsor profile', 2],
+    default => ['Membership application not submitted','Complete your profile and send your application for review.','Complete member profile', 2],
+};
+$onboarding = ['program'=>$program, 'label'=>$state[0], 'next'=>$state[1], 'cta'=>$state[2], 'step'=>$state[3]];

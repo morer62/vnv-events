@@ -184,6 +184,7 @@ try {
                 $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
                 session_regenerate_id(true);
             }
+            if ($action === 'signup') setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
                 'new-experience','update-experience','ticket-draft-configure','restore-experience','publish-experience','publish-manual-experience','cancel-experience','invite','complimentary-ticket','gallery-toggle','staff-assignment' => '?view=operations&section=events',
@@ -213,12 +214,14 @@ try {
                 'crm-lead-save' => '?view=operations&section=crm-lead&lead=' . rawurlencode((string)($result['lead'] ?? '')),
                 'crm-lead-archive' => '?view=operations&section=crm&group=' . rawurlencode(inputText($_POST,'group')) . '&archived=' . (inputText($_POST,'archived')==='1'?'0':'1'),
                 'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')),
+                'signup' => '?view=signup-sent',
                 'verify','reset','activate-admin','activate-staff' => '?view=login',
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp' => '?view=mine',
                 'read-notices' => '?view=notices',
-                'member-profile','unblock-member','connection-visibility','connection-request','connection-response','connection-remove','connection-block' => '?view=profile',
+                'member-profile' => ($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile',
+                'unblock-member','connection-visibility','connection-request','connection-response','connection-remove','connection-block' => '?view=profile',
                 'photo-moderate' => '?view=operations&section=moderation',
                 'photo-upload','photo-remove','photo-report','member-report','photo-block','photo-tag','tag-response'
                     => '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
@@ -232,6 +235,19 @@ try {
         }
     }
     $home = clubHome($club, $u);
+    $onboarding = null;
+    if (($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && $club->billing()->configuration()) {
+        require dirname(__DIR__) . '/src/onboarding-state.php';
+        $home['onboarding_program'] = $onboarding['program'];
+    }
+    $signupDraft = [];
+    if ($view === 'signup' && !$u) {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            foreach (['name','email','county','program','referral_code'] as $key) $signupDraft[$key] = inputText($_POST,$key);
+        } elseif (is_string($_COOKIE[WebsiteRequests::SIGNUP_COOKIE] ?? null)) {
+            $signupDraft = $club->websiteRequests()->signupPrefill($_COOKIE[WebsiteRequests::SIGNUP_COOKIE]);
+        }
+    }
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
     $admin = $staff && $u['role'] === 'admin';
     $membershipEnabled = MembershipRequests::enabled();
@@ -329,8 +345,10 @@ try {
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
 <?php if (!$u): ?><a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Open interest form <span aria-hidden="true">↗</span></a>
 <p>Interested in joining? Send an interest request. No account needed.</p>
-<?php elseif ($u['status'] === 'pending'): ?><p class="message">Finish your membership profile or check the status of your request.</p>
-<a class="button" href="?view=profile#membership-billing">Profile &amp; membership</a>
+<?php elseif ($u['status'] === 'pending'): ?>
+<?php if ($onboarding): ?><div class="wf-onboarding-home"><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
+<?php require dirname(__DIR__) . '/src/annual-payment-status.php'; ?></div><?php endif; ?>
+<a class="button" href="?view=profile<?= $onboarding ? '#membership-billing' : '' ?>"><?= h($onboarding['cta'] ?? 'Profile & membership') ?></a>
 <?php else: ?><a class="button" href="?view=experiences">Discover Events</a><?php endif; ?>
 </div><?php if (!$u): ?><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
@@ -373,25 +391,30 @@ try {
 <label class="choice"><input type="checkbox" value="1" name="checked" <?= in_array($item['id'], $home['marks'], true) ? 'checked' : '' ?>> Save for later</label>
 <?php button('Save'); endif; ?></article><?php endforeach; ?>
 </div></section><?php endif; ?>
-<?php elseif (in_array($view, ['login','signup','forgot','resend','verify','reset','activate-admin','activate-staff'], true)): ?>
+<?php elseif (in_array($view, ['login','signup','signup-sent','forgot','resend','verify','reset','activate-admin','activate-staff'], true)): ?>
 <section class="wf-auth"><div class="wf-auth-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative club brunch concept on the water"><div><p class="kicker">The Waterfront Mom Club</p><p>A seat for every side of you.</p><small>Club concept imagery</small></div></div><div class="wf-auth-card"><p class="kicker">Your club access</p>
+<?php if ($view === 'signup-sent'): ?>
+<h1>Check your email</h1><p>Use the verification link to confirm your email. Then sign in to finish your profile and request membership.</p>
+<p><a href="?view=resend">Resend verification</a> · <a href="?view=login">Sign in</a></p>
+<?php else: ?>
 <?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access','activate-staff'=>'Activate team access']; ?>
 <h1><?= h($names[$view]) ?></h1>
 <?php startForm($view, in_array($view, ['verify','reset','activate-admin','activate-staff'], true) ? ['token'=>inputText($_GET,'token')] : []);
-if ($view === 'signup') field('Your name', 'name', 'text', 'name');
-if (!in_array($view, ['verify','reset','activate-admin','activate-staff'], true)) field('Email address', 'email', 'email', 'email');
+if ($view === 'signup') field('Your name', 'name', 'text', 'name', $signupDraft['name'] ?? '');
+if (!in_array($view, ['verify','reset','activate-admin','activate-staff'], true)) field('Email address', 'email', 'email', 'email', $signupDraft['email'] ?? '');
 if ($view === 'signup'): ?><label>County <select name="county" required><option value="">Choose your county</option>
-<?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"><?= h($county) ?></option><?php endforeach; ?></select></label>
+<?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"<?= ($signupDraft['county'] ?? '')===$county ? ' selected' : '' ?>><?= h($county) ?></option><?php endforeach; ?></select></label>
 <fieldset class="wf-signup-path"><legend>How would you like to join?</legend>
-<?php foreach (MembershipBilling::PROGRAMS as $value=>$label): ?><label class="choice"><input type="radio" name="program" value="<?= h($value) ?>" required<?= inputText($_POST,'program')===$value?' checked':'' ?>> <strong><?= h($label) ?></strong></label><?php endforeach; ?>
+<?php foreach (MembershipBilling::PROGRAMS as $value=>$label): ?><label class="choice"><input type="radio" name="program" value="<?= h($value) ?>" required<?= ($signupDraft['program'] ?? '')===$value?' checked':'' ?>> <strong><?= h($label) ?></strong></label><?php endforeach; ?>
 </fieldset><p class="wf-form-help">Registration reserves applicable member pricing. It does not take payment or activate access.</p>
-<label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off"></label><?php endif;
+<label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off" value="<?= h($signupDraft['referral_code'] ?? '') ?>"></label><?php endif;
 if (in_array($view, ['login','signup','reset','activate-admin','activate-staff'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>
 <?php if ($view === 'login'): ?>
 <p><a href="?view=forgot">Forgot password?</a> · <a href="?view=resend">Resend verification</a></p>
 <p>Already a Waterfront member through VNV Events? <a href="https://vnvevents.com/panel/waterfront">Use your existing VNV account</a>.</p>
+<?php endif; ?>
 <?php endif; ?>
 <p class="wf-auth-back"><a href="https://waterfront.vnvevents.com/">← Return to the club</a></p></div></section>
 <?php elseif (in_array($view,['terms','privacy','guidelines'],true)): ?>
@@ -428,7 +451,7 @@ foreach ($home['membership_requests'] as $request) {
     if ($request['kind'] === 'initial') $latestApplication ??= $request;
 }
 $accessStatus = $u['status']==='active' ? 'Active' : (($term['state'] ?? '')==='scheduled' ? 'Scheduled'
-    : ($u['status']==='expired' ? 'Expired' : (($latestApplication['state'] ?? '')==='declined' ? 'Application declined' : 'Pending review')));
+    : ($u['status']==='expired' ? 'Expired' : ($onboarding['label'] ?? (($latestApplication['state'] ?? '')==='declined' ? 'Application declined' : 'Pending review'))));
 $profileErrorAction = !empty($error) ? inputText($_POST,'action') : '';
 $memberProfile = $home['member_profile']; ?>
 <header class="wf-profile-hero">
@@ -446,7 +469,7 @@ $memberProfile = $home['member_profile']; ?>
       <?php if ($term['state']==='active' && ($latestRenewal['state'] ?? '')==='fulfilled' && ($nextExpiry=$club->memberAccess()->nextExpiry($u['id'],$term['ends_at']))): ?>
         <div><dt>Next term valid through</dt><dd><?= h(profileDate($nextExpiry-1)) ?></dd></div>
       <?php endif; ?>
-    </dl><?php elseif ($accessStatus==='Pending review'): ?><p>See Membership &amp; billing for your next step.</p><?php endif; ?>
+    </dl><?php elseif ($u['status']==='pending'): ?><p>Club access starts after the Waterfront team activates your membership.</p><?php endif; ?>
     <?php if ($region=$home['member_region']): ?><dl class="wf-profile-facts">
       <div><dt>County</dt><dd><?= h($region['county'] ?: 'Not assigned yet') ?></dd></div>
       <?php if ($region['referral_code']): ?><div><dt>Your referral code</dt><dd><code><?= h($region['referral_code']) ?></code></dd></div>
@@ -460,7 +483,7 @@ $memberProfile = $home['member_profile']; ?>
           startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
     <?php endif; ?>
   </section>
-  <section class="wf-profile-card wf-profile-personal" aria-labelledby="wf-personal-title">
+  <section class="wf-profile-card wf-profile-personal" id="private-profile" aria-labelledby="wf-personal-title">
     <p class="kicker">Private</p><h2 id="wf-personal-title">My private profile</h2>
     <?php if ($memberProfile): ?>
     <p>Your bio and area are only visible to you.</p>
@@ -492,7 +515,7 @@ if ($membershipEnabled && $isMemberProfile && $home['membership_offers']): ?>
 <p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open <?= $club->membershipPaymentEnvironment()==='production'?'private':'TEST' ?> checkout</a></p>
 <?php endif; endif; ?></article><?php endforeach; ?>
 <?php endif;
-if ($u['role']==='member' && !empty($u['verified_at']) && ($u['status']!=='pending' || !$club->billing()->configuration())): $sponsorProfile=$home['sponsor_profile']; ?>
+if ($u['role']==='member' && !empty($u['verified_at']) && ($u['status']!=='pending' || !$onboarding)): $sponsorProfile=$home['sponsor_profile']; ?>
 <section class="wf-profile-card wf-profile-sponsor"><p class="kicker">Organization</p><h2>Sponsor profile</h2>
 <?php if ($sponsorProfile): ?><p class="wf-profile-organization"><?= h($sponsorProfile['organization']) ?></p><?php endif; ?>
 <p><?= $home['sponsor_active'] ? 'Your sponsor access is active.' : 'Submit your organization for review. Profile approval does not activate sponsor access.' ?></p>

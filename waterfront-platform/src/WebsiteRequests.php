@@ -12,6 +12,8 @@ final class WebsiteRequests
         'night-out' => ['A night out', 'A dress-up dinner or an evening with your partner.'],
     ];
     public const TABS = ['new' => 'Pending review', 'reviewed' => 'Pending follow-up', 'archived' => 'Archived'];
+    public const SIGNUP_COOKIE = 'wf_interest_signup';
+    private const SIGNUP_WINDOW = 1800;
 
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
 
@@ -56,6 +58,21 @@ final class WebsiteRequests
             VALUES (?,?,?,?,?,?,?,'new',?,?) $duplicate")
             ->execute([$id,$contact['name'],$contact['email'],$contact['phone'],$location['city'],$location['county'],
                 json_encode($contact['interests'], JSON_THROW_ON_ERROR),time(),time()]);
+    }
+
+    public static function signupCookieOptions(bool $secure, bool $clear = false): array
+    {
+        return ['expires'=>time() + ($clear ? -3600 : self::SIGNUP_WINDOW), 'path'=>'/club/index.php',
+            'secure'=>$secure, 'httponly'=>true, 'samesite'=>'Lax'];
+    }
+
+    /** This short-lived handoff only fills editable fields; it never verifies identity or grants access. */
+    public function signupPrefill(string $id): array
+    {
+        if (!preg_match('/^[a-f0-9]{32}$/D', $id)) return [];
+        $query = $this->db->prepare('SELECT name,email,county FROM club_website_requests WHERE id=? AND received_at>=?');
+        $query->execute([$id,time()-self::SIGNUP_WINDOW]);
+        return $query->fetch() ?: [];
     }
 
     public function board(array $user, string $tab, int $page): array

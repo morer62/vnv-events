@@ -326,8 +326,9 @@ final class Club
 
     public function memberRegion(array $u): array
     {
-        if ($u['role'] !== 'member' || $u['status'] !== 'active') return ['county'=>'','referral_code'=>'','referrals'=>0];
+        if ($u['role'] !== 'member' || !in_array($u['status'], ['pending','active'], true)) return ['county'=>'','referral_code'=>'','referrals'=>0];
         $row = $this->query('SELECT county,referral_code FROM club_member_regions WHERE user_id=?',[$u['id']])->fetch();
+        if ($u['status'] === 'pending') return ['county'=>$row['county'] ?? '','referral_code'=>'','referrals'=>0];
         return [
             'county'=>$row['county'] ?? '',
             'referral_code'=>$row['referral_code'] ?? '',

@@ -49,6 +49,12 @@ for (const email of emails) {
       assert.equal(response.status, 200, `Private page ${view} unavailable`);
       const page = await response.text();
       assert.ok(page.includes(marker) && !page.includes('The club is temporarily unavailable.'), `Private page ${view} is incomplete`);
+      if (process.argv.includes('--opening') && view.includes('section=annual-billing') && email === emails[0]) {
+        const status = page.match(/id="annual-gateway"[\s\S]*?<p role="status"><strong>(Open|Closed)<\/strong>/)?.[1];
+        const opens = page.match(/name="opens_at"[^>]*value="([0-9T:-]*)"/)?.[1];
+        assert.ok(status && opens !== undefined, 'Membership opening settings unavailable');
+        console.log(`Live annual checkout: ${status}; Eastern opening ${opens || 'not configured'}.`);
+      }
       if (process.argv.includes('--interest') && view === '?view=dashboard') {
         assert.ok(page.includes('id="website-requests"') && page.includes('Pending follow-up')
           && !page.includes('Website requests are temporarily unavailable.'), 'Website request queue or migration is not ready');

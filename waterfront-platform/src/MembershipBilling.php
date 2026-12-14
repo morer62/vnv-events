@@ -160,6 +160,7 @@ final class MembershipBilling
             if (!isset(Club::COUNTIES[$this->q('SELECT county FROM club_member_regions WHERE user_id=?',[$member['id']])->fetchColumn()]))
                 throw new ClubError('Contact the club team to set your county first.');
             if ($path['program'] === 'sponsor') {
+                if (!in_array($input['vendor'] ?? null, ['0','1'], true)) throw new ClubError('Choose vendor or sponsor only.');
                 $this->club->sponsors()->save($member,array_filter(array_intersect_key($input,array_flip(['organization','description','website'])), 'is_string'));
                 if (($input['vendor'] ?? '') === '1') {
                     $values = [];

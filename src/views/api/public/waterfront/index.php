@@ -60,6 +60,9 @@ if (in_array($action, ['suggest_location', 'verify_location', 'express_interest'
             'signup' => '/club/index.php?view=signup',
             default => null,
         };
+        if (($_POST['continue_to'] ?? '') !== 'login') {
+            setcookie(WebsiteRequests::SIGNUP_COOKIE, $id, WebsiteRequests::signupCookieOptions(str_starts_with(storefrontUrl(), 'https://')));
+        }
         if ($destination) {
             header('Location: ' . $destination, true, 303);
             return;

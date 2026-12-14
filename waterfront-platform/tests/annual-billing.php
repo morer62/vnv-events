@@ -86,6 +86,10 @@ $check((int)$statement['amount_cents']===10150 && $statement['state']==='direct'
 $check(!$billing->statements($other),'Statements are scoped to account');
 $vendor=['organization'=>'Fixture Vendor','description'=>'Fixture business','vendor'=>'1','vendor_title'=>'Waterfront morning',
     'vendor_plan'=>'Monthly small-group wellness experience','vendor_price'=>'$15 for members; $25 regular'];
+$deny(fn()=>$billing->request($sponsor,array_diff_key($vendor,['vendor'=>true])),422);
+$sponsorOnly=$user('sponsor-only','sponsor');
+$billing->request($sponsorOnly,['organization'=>'Fixture Sponsor','description'=>'Sponsor without vendor commitments.','vendor'=>'0']);
+$check($billing->path($sponsorOnly)['vendor_title']===null,'Sponsors can submit without a vendor experience');
 $deny(fn()=>$billing->request($sponsor,$vendor),422);
 $billing->request($sponsor,$vendor+['monthly_commitment'=>'1']);
 $deny(fn()=>$billing->approve($admin,$find($sponsor),true),422);
