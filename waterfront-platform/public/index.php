@@ -296,7 +296,7 @@ try {
 <?php if ($u): openPanel($u, $home, $view, $section); else: ?>
 <header class="header"><a class="brand" href="https://waterfront.vnvevents.com/" aria-label="The Waterfront Mom Club home"><span>The Waterfront</span><small>Mom Club</small></a>
 <nav aria-label="Club"><a href="https://waterfront.vnvevents.com/">The club</a>
-<a href="?view=login">Member sign-in</a><a class="nav-cta" href="?view=signup">Join the club <span aria-hidden="true">↗</span></a>
+<a href="?view=login">Member sign-in</a><a class="nav-cta" href="https://waterfront.vnvevents.com/?join=1#interest">Request to join <span aria-hidden="true">↗</span></a>
 </nav></header>
 <main id="main">
 <?php endif; ?>
@@ -315,7 +315,8 @@ try {
 <section class="hero<?= $u ? ' wf-member-hero' : '' ?>"><div><p class="kicker">A South Florida social club</p>
 <h1><?= $u ? 'Welcome, ' . h($u['name']) : 'Make some time for yourself.' ?></h1>
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
-<?php if (!$u): ?><a class="button" href="?view=signup">Get Started</a>
+<?php if (!$u): ?><a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Open interest form <span aria-hidden="true">↗</span></a>
+<p>Interested in joining? Send an interest request. No account needed.</p>
 <?php elseif ($u['status'] === 'pending'): ?><p class="message">Your email is verified. Your club access is awaiting review.</p>
 <a class="button" href="?view=profile">Set up my profile</a>
 <?php else: ?><a class="button" href="?view=experiences">Discover Events</a><?php endif; ?>

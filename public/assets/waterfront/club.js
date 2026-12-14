@@ -222,5 +222,16 @@
   }
   addEventListener("hashchange", synchronize);
   synchronize();
-  if (wizard?.dataset.open === "1") openInterest(null);
+  const incoming = new URL(location.href);
+  const joinFromPortal = incoming.searchParams.get("join") === "1" && !incoming.searchParams.has("verify");
+  if (wizard?.dataset.open === "1" || joinFromPortal) {
+    if (joinFromPortal) {
+      incoming.searchParams.delete("join");
+      // The fragment points no-script visitors to the interest section.
+      if (incoming.hash === "#interest") incoming.hash = "";
+      history.replaceState(history.state, "", incoming);
+      window.scrollTo({top:0,behavior:"instant"});
+    }
+    openInterest(null);
+  }
 })();

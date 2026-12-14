@@ -42,7 +42,12 @@ try {
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin,{waitUntil:'domcontentloaded'});
         assert.equal(await page.locator('form#waterfront-form').count(),0);
-        const launch = page.locator('#interest').getByRole('button',{name:/Express interest/});
+        const launch = page.locator('.hero').getByRole('link',{name:/Open interest form/});
+        const headerLaunch = page.locator('.mast').getByRole('link',{name:'Request to join'});
+        assert.ok(await headerLaunch.isVisible());
+        const heroBounds = await launch.boundingBox();
+        assert.ok(heroBounds && heroBounds.y + heroBounds.height <= height,'hero interest link is above the fold');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
         await launch.click();
         const dialog = page.getByRole('dialog');
         await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
@@ -79,6 +84,9 @@ try {
         assert.equal(await dialog.getByRole('link',{name:/Create an account/}).getAttribute('href'),'/club/index.php?view=signup');
         await dialog.getByRole('button',{name:/wait to be contacted/}).click();
         assert.ok(!(await dialog.isVisible()));
+        await page.goto(origin+'/?join=1#interest',{waitUntil:'domcontentloaded'});
+        await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
+        assert.equal(new URL(page.url()).searchParams.has('join'),false);
         assert.deepEqual(errors,[]);
         await context.close();
     }

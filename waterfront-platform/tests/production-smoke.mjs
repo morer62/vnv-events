@@ -106,6 +106,10 @@ if (process.argv.includes('--interest')) {
   assert.equal(landing.status, 200);
   const html = await landing.text();
   assert.ok(html.includes('id="wfInterestWizard"') && !html.includes('id="waterfront-form"'), 'Public interest wizard is not deployed');
+  assert.ok(html.includes('class="wf-hero-interest"'), 'Public home does not announce the interest form');
+  const portal = await fetch(origin + '/club/');
+  assert.equal(portal.status, 200);
+  assert.ok((await portal.text()).includes('/?join=1#interest'), 'Public portal still bypasses the interest form');
   const cookie = landing.headers.get('set-cookie')?.split(';')[0];
   const csrf = html.match(/name="_token" value="([a-f0-9]+)"/)?.[1];
   assert.ok(cookie && csrf, 'Missing public wizard CSRF');

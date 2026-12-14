@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'interest-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'interest-2'}) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -29,7 +29,7 @@
 <a href="#experiences">The experiences</a>
 <a href="#membership">The club</a>
 <a href="{{ club_url }}/login/">Member sign-in</a>
-<a class="button small" href="#interest" data-wf-interest-open>Express interest</a>
+<a class="button small wf-nav-interest" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Request to join</a>
 </nav>
 </header>
 <main id="main">
@@ -39,8 +39,10 @@
 <h1>We saved<br>you a <em>seat.</em>
 </h1>
 <p>A private social club for mothers in South Florida. Meet friends over brunch on the water, spend an afternoon with your child, or dress up for a night with your partner.</p>
-<a class="button" href="#interest" data-wf-interest-open>Express interest in joining <span aria-hidden="true">↗</span>
-</a>
+<div class="wf-hero-interest">
+<a class="button" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Open interest form <span aria-hidden="true">↗</span></a>
+<p>Interested in joining? Tell us a little about yourself. No account needed.</p>
+</div>
 <a class="quiet" href="#film">{{ film_ready ? 'Watch the club film' : 'Discover the club we’re creating' }}</a>
 </div>
 <div class="hero-scene">
@@ -139,7 +141,7 @@
 <button class="button" type="submit">{{ application.verified_at ? 'Update my interests' : 'Confirm my email and application' }}</button>
 </form>
 {% else %}
-<button class="button" type="button" data-wf-interest-open>Express interest ↗</button>
+<button class="button" type="button" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Open interest form ↗</button>
 <noscript><p>Enable JavaScript to express interest, or <a href="/club/index.php?view=signup">create an account</a>.</p></noscript>
 {% endif %}
 </div>
@@ -179,7 +181,7 @@
 {% endfor %}
 
 {% include 'templates/components/waterfrontInterestWizard.twig' %}
-<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'interest-1'}) }}">
+<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'interest-2'}) }}">
 </script>
 </body>
 </html>
