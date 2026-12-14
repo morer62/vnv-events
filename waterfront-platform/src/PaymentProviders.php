@@ -300,7 +300,7 @@ final class PaymentProviders
     /** Keep inactive provider webhook keys available for late, already-issued payment events. */
     public function webhookCandidates(): array
     {
-        $rows = $this->query("SELECT * FROM club_payment_providers WHERE provider_type='stripe'")->fetchAll();
+        $rows = $this->query("SELECT * FROM club_payment_providers WHERE provider_type='stripe' AND webhook_cipher<>''")->fetchAll();
         $candidates = [];
         foreach ($rows as $row) {
             $row['secret_key'] = self::unseal($row['secret_cipher']);

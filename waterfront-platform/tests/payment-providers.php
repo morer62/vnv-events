@@ -66,6 +66,7 @@ $deny(fn()=>$registry->activate($staff,$id),403,'Level 4 cannot activate provide
 $deny(fn()=>$registry->activate($admin,$id),409,'unverified provider cannot activate');
 $registry->verify($admin,$id);
 $deny(fn()=>$registry->activate($admin,$id),409,'provider without webhook secret cannot activate');
+$assert($registry->webhookCandidates()===[],'an incomplete provider cannot interrupt other webhook verification');
 $registry->save($admin,array_replace($sandbox,['provider_id'=>$id,'webhook_secret'=>'whsec_Example123']));
 $registry->verify($admin,$id);
 $registry->activate($admin,$id);
@@ -83,6 +84,8 @@ $registry->activate($admin,$liveId);
 $assert(!$registry->checkoutReady() && $registry->activeCredentials()['environment']==='production',
     'production provider is closed until server live gate is explicitly enabled');
 $assert(count($registry->webhookCandidates())===2,'inactive signing secret remains for late webhooks');
+$registry->save($admin,array_replace($sandbox,['provider_name'=>'Incomplete sandbox fixture']));
+$assert(count($registry->webhookCandidates())===2,'an incomplete provider does not hide configured webhook secrets');
 try {
     new StripeMembershipGateway('sk_test_wrong','production');
     $assert(false,'checkout gateway rejects an environment mismatch');
