@@ -24,10 +24,66 @@ final class WaterfrontInterestLocation
     public static function query(mixed $input): string
     {
         $value = is_string($input) ? trim($input) : '';
-        if (!preg_match('/^(?:[0-9]{5}|[\p{L}][\p{L} .,’\x27-]{1,79})$/uD', $value)) {
-            throw new DomainException('Enter a Florida city or a five-digit ZIP code, not a street address.');
+        if (!preg_match('/^(?:[0-9]{5}|[\p{L}][\p{L} .,’\x27-]{1,119}|[0-9]{1,7}[A-Za-z]?(?:-\d+)?\s+[\p{L}\p{N} .,\x27#\/-]{2,108})$/uD', $value)
+            || (preg_match('/^\d+\D/', $value) && !preg_match('/\p{L}/u', $value))) {
+            throw new DomainException('Enter a South Florida address, city or five-digit ZIP code.');
         }
         return $value;
+    }
+
+    private static function mapsKey(): string
+    {
+        return trim((string)($_ENV['GOOGLE_MAPS_API_KEY'] ?? $_ENV['GOOGLE_KEY'] ?? ''));
+    }
+
+    public static function suggest(mixed $input): array
+    {
+        $value = is_string($input) ? trim($input) : '';
+        if (!preg_match('/^[\p{L}\p{N}][\p{L}\p{N} .,’\x27#\/-]{1,119}$/uD', $value)) return [];
+        if (!preg_match('/^\d/', $value)) {
+            $cities = [];
+            foreach (self::CITIES as $city => [$county]) {
+                if (stripos($city, $value) !== false) $cities[] = ['value'=>$city,'label'=>$city . ', ' . $county . ' County'];
+            }
+            if ($cities || mb_strlen($value) < 4) return array_slice($cities, 0, 5);
+        } elseif (!preg_match('/^\d+\s+.{3,}$/uD', $value)) {
+            return [];
+        }
+        $key = self::mapsKey();
+        if ($key === '' || preg_match('/[\r\n]/', $key)) return [];
+        $content = json_encode([
+            'input'=>$value,'includedRegionCodes'=>['us'],'languageCode'=>'en',
+            'locationRestriction'=>['rectangle'=>['low'=>['latitude'=>25.1,'longitude'=>-81.05],'high'=>['latitude'=>27.24,'longitude'=>-79.95]]],
+        ], JSON_THROW_ON_ERROR);
+        $context = stream_context_create(['http'=>[
+            'method'=>'POST','header'=>"Content-Type: application/json\r\nX-Goog-Api-Key: $key\r\nX-Goog-FieldMask: suggestions.placePrediction.text.text",
+            'content'=>$content,'timeout'=>2.5,'follow_location'=>0,
+        ]]);
+        $raw = @file_get_contents('https://places.googleapis.com/v1/places:autocomplete', false, $context);
+        if (is_string($raw)) {
+            $result = json_decode($raw, true);
+            return self::suggestionLabels(array_map(static fn ($row) => $row['placePrediction']['text']['text'] ?? '',
+                (array)($result['suggestions'] ?? [])));
+        }
+        // Existing VNV Maps projects may have legacy Places enabled instead.
+        $legacy = @file_get_contents('https://maps.googleapis.com/maps/api/place/autocomplete/json?' . http_build_query([
+            'input'=>$value,'components'=>'country:us','location'=>'26.15,-80.24','radius'=>105000,
+            'strictbounds'=>'true','language'=>'en','key'=>$key,
+        ], '', '&', PHP_QUERY_RFC3986), false, stream_context_create(['http'=>['timeout'=>2.5,'follow_location'=>0]]));
+        $result = is_string($legacy) ? json_decode($legacy, true) : null;
+        return self::suggestionLabels(array_column((array)($result['predictions'] ?? []), 'description'));
+    }
+
+    private static function suggestionLabels(array $values): array
+    {
+        $suggestions = [];
+        foreach ($values as $label) {
+            if (!is_string($label)) continue;
+            $value = trim((string)preg_replace('/,\s*(?:United States|USA)$/i', '', $label));
+            try { self::query($value); } catch (DomainException) { continue; }
+            $suggestions[$value] = ['value'=>$value,'label'=>$value,'google'=>true];
+        }
+        return array_slice(array_values($suggestions), 0, 5);
     }
 
     public static function verify(string $value): array
@@ -36,8 +92,8 @@ final class WaterfrontInterestLocation
         foreach (self::CITIES as $name => [$county,$lat,$lng]) {
             if (strcasecmp($city, $name) === 0) return ['city'=>$name,'county'=>$county,'lat'=>$lat,'lng'=>$lng];
         }
-        $key = $_ENV['GOOGLE_MAPS_API_KEY'] ?? $_ENV['GOOGLE_KEY'] ?? '';
-        if (!is_string($key) || trim($key) === '') throw new DomainException('ZIP lookup is unavailable right now. Try entering your Florida city instead.');
+        $key = self::mapsKey();
+        if ($key === '') throw new DomainException('Address and ZIP lookup are unavailable right now. Try entering your Florida city instead.');
         $url = 'https://maps.googleapis.com/maps/api/geocode/json?' . http_build_query([
             'address'=>$value,'components'=>'country:US|administrative_area:FL','key'=>$key,
         ], '', '&', PHP_QUERY_RFC3986);
@@ -68,12 +124,17 @@ final class WaterfrontInterestLocation
         if ($city === '' && ctype_digit($query)) $city = 'ZIP ' . $query;
         $lat = $result['geometry']['location']['lat'] ?? null;
         $lng = $result['geometry']['location']['lng'] ?? null;
+        $isStreet = preg_match('/^(\d+[A-Za-z]?(?:-\d+)?)\s+/', $query, $street);
         $matches = ctype_digit($query) ? ($c['postal_code']['short_name'] ?? '') === $query
-            : (bool)array_intersect($result['types'] ?? [], ['locality','sublocality','neighborhood','administrative_area_level_3']);
+            : ($isStreet ? strcasecmp($c['street_number']['long_name'] ?? '', $street[1]) === 0 && !empty($c['route'])
+                : (bool)array_intersect($result['types'] ?? [], ['locality','sublocality','neighborhood','administrative_area_level_3']));
         if (!$matches || $county === null || ($c['country']['short_name'] ?? '') !== 'US'
             || ($c['administrative_area_level_1']['short_name'] ?? '') !== 'FL' || !is_string($city)
             || $city === '' || mb_strlen($city) > 120 || !is_numeric($lat) || !is_numeric($lng)
             || $lat < 25 || $lat > 27.2 || $lng < -81.2 || $lng > -79.8) return null;
-        return ['city'=>$city,'county'=>$county,'lat'=>(float)$lat,'lng'=>(float)$lng];
+        // Do not store, return, or show a marker at a house or a provider's coordinates.
+        // Use our own city labels/centroids when available; otherwise keep the regional map.
+        $center = self::CITIES[$city] ?? null;
+        return ['city'=>$city,'county'=>$county,'lat'=>$center[1] ?? null,'lng'=>$center[2] ?? null,'google'=>true];
     }
 }

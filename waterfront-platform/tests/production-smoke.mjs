@@ -106,6 +106,8 @@ if (process.argv.includes('--interest')) {
   assert.equal(landing.status, 200);
   const html = await landing.text();
   assert.ok(html.includes('id="wfInterestWizard"') && !html.includes('id="waterfront-form"'), 'Public interest wizard is not deployed');
+  assert.ok(html.includes('id="wfInterestInvitation"') && html.includes('data-wf-continue-to="signup"')
+    && html.includes('data-wf-continue-to="login"'), 'Invitation or direct account actions are missing');
   assert.ok(html.includes('class="wf-hero-interest"'), 'Public home does not announce the interest form');
   const portal = await fetch(origin + '/club/');
   assert.equal(portal.status, 200);
@@ -113,13 +115,23 @@ if (process.argv.includes('--interest')) {
   const cookie = landing.headers.get('set-cookie')?.split(';')[0];
   const csrf = html.match(/name="_token" value="([a-f0-9]+)"/)?.[1];
   assert.ok(cookie && csrf, 'Missing public wizard CSRF');
-  const result = await fetch(origin + '/?action=apply', {
+  const lookup = (action, location) => fetch(origin + '/?action=apply', {
     method: 'POST', headers: {Cookie:cookie},
-    body: new URLSearchParams({action:'verify_location',_token:csrf,location:'West Palm Beach'}),
+    body: new URLSearchParams({action,_token:csrf,location}),
   });
+  const result = await lookup('verify_location','West Palm Beach');
   assert.equal(result.status, 200, 'Public coverage lookup failed');
   assert.equal((await result.json()).location?.county, 'Palm Beach');
-  console.log('Public interest modal, coverage lookup and private Level 1 queue are available.');
+  const suggestions = await lookup('suggest_location','100 N Andrews Ave Fort Lauderdale');
+  assert.equal(suggestions.status, 200, 'Production address autocomplete endpoint is unavailable');
+  const address = (await suggestions.json()).suggestions?.find(entry=>/^100 .*Andrews/i.test(entry.value));
+  assert.ok(address, 'Maps did not return a street address suggestion');
+  const verified = await lookup('verify_location',address.value);
+  assert.equal(verified.status, 200, 'Suggested street address could not be verified');
+  const location = (await verified.json()).location;
+  assert.equal(location?.county, 'Broward');
+  assert.equal(location?.city, 'Fort Lauderdale');
+  console.log('Invitation, street autocomplete, county coverage and Level 1 queue verified.');
 }
 for (const path of publicPages) {
   const response = await fetch(origin + path, { redirect: 'follow' });

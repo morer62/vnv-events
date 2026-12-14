@@ -32,7 +32,7 @@ final class WebsiteRequests
             if (!preg_match('/^[2-9][0-9]{2}[2-9][0-9]{6}$/D', $digits)) throw new ClubError('Enter a valid US phone number or leave it blank.');
             $phone = '+1 (' . substr($digits, 0, 3) . ') ' . substr($digits, 3, 3) . '-' . substr($digits, 6);
         }
-        if (!is_array($interests) || count($interests) > 3) throw new ClubError('Choose up to three interests.');
+        if (!is_array($interests) || count($interests) > count(self::INTERESTS)) throw new ClubError('Choose interests from the list.');
         foreach ($interests as $interest) {
             if (!is_string($interest) || !isset(self::INTERESTS[$interest])) throw new ClubError('Choose interests from the list.');
         }

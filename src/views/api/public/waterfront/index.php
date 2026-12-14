@@ -17,12 +17,12 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
     return;
 }
 $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
-if (in_array($action, ['verify_location', 'express_interest'], true)) {
+if (in_array($action, ['suggest_location', 'verify_location', 'express_interest'], true)) {
     if (!($waterfront_front_door ?? false)) {
         http_response_code(404);
         return;
     }
-    $lookup = $action === 'verify_location';
+    $lookup = $action !== 'express_interest';
     $status = 422;
     try {
         BreakClubService::requireCsrf($_POST['_token'] ?? null);
@@ -30,6 +30,13 @@ if (in_array($action, ['verify_location', 'express_interest'], true)) {
         require_once dirname(__DIR__, 5) . '/waterfront-platform/src/bootstrap.php';
         $club = new Club(connectClub(), sendClubLink(...));
         $ip = GourmetLeadRateLimiter::resolveClientIp($_SERVER);
+        if ($action === 'suggest_location') {
+            $club->rate('public-interest-suggest', $ip, 65, 300);
+            session_write_close();
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['suggestions'=>WaterfrontInterestLocation::suggest($_POST['location'] ?? null)], JSON_THROW_ON_ERROR);
+            return;
+        }
         if ($lookup) {
             $club->rate('public-interest-location', $ip, 25, 300);
             $location = WaterfrontInterestLocation::verify(WaterfrontInterestLocation::query($_POST['location'] ?? null));
@@ -42,12 +49,21 @@ if (in_array($action, ['verify_location', 'express_interest'], true)) {
         }
         $id = is_string($_POST['location_proof'] ?? null) ? $_POST['location_proof'] : '';
         $proof = $_SESSION['wf_interest_locations'][$id] ?? null;
-        if (!$proof || $proof['expires'] < time()) throw new DomainException('Confirm your city or ZIP code again.');
+        if (!$proof || $proof['expires'] < time()) throw new DomainException('Confirm your location again.');
         $club->rate('public-interest-submit', $ip, 10, 600);
         $contact = WebsiteRequests::contact($_POST);
         VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::WATERFRONT, $_POST['recaptcha_token'] ?? null);
         $club->websiteRequests()->submit($id, $proof['location'], $contact);
         unset($_SESSION['wf_interest_locations'][$id]);
+        $destination = match ($_POST['continue_to'] ?? '') {
+            'login' => '/club/index.php?view=login',
+            'signup' => '/club/index.php?view=signup',
+            default => null,
+        };
+        if ($destination) {
+            header('Location: ' . $destination, true, 303);
+            return;
+        }
         $_SESSION['wf_interest_flash'] = ['success'=>true];
         header('Location: /#interest', true, 303);
         return;
@@ -68,7 +84,8 @@ if (in_array($action, ['verify_location', 'express_interest'], true)) {
         foreach (['name','email','phone','location_proof'] as $key) {
             $draft[$key] = is_string($_POST[$key] ?? null) ? mb_substr($_POST[$key], 0, 190) : '';
         }
-        $draft['interests'] = is_array($_POST['interests'] ?? null) ? array_slice(array_filter($_POST['interests'], 'is_string'), 0, 3) : [];
+        $draft['interests'] = is_array($_POST['interests'] ?? null)
+            ? array_slice(array_values(array_intersect(array_filter($_POST['interests'], 'is_string'), array_keys(WebsiteRequests::INTERESTS))), 0, count(WebsiteRequests::INTERESTS)) : [];
         $draft['consent'] = ($_POST['consent'] ?? '') === '1';
         $_SESSION['wf_interest_flash'] = ['error'=>$error,'draft'=>$draft];
         header('Location: /#interest', true, 303);

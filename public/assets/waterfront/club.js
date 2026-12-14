@@ -2,6 +2,7 @@
   const dialogs = [...document.querySelectorAll("dialog[data-slug]")];
   let origin = null;
   const wizard = document.querySelector("#wfInterestWizard");
+  const invitation = document.querySelector("#wfInterestInvitation");
   const form = wizard?.querySelector("form");
   const lookup = form?.querySelector("#wfInterestLocation");
   const check = form?.querySelector("[data-wf-check-location]");
@@ -13,6 +14,13 @@
   let launcher = null;
   let lookupSequence = 0;
   let pendingLookup = null;
+  let suggestionTimer;
+  let pendingSuggestions;
+  let suggestions = [];
+  let suggestionIndex = -1;
+  const suggestionBox = form?.querySelector("[data-wf-suggestions]");
+  const suggestionList = suggestionBox?.querySelector("[role=listbox]");
+  const invitationKey = "waterfront-invitation-seen-v1";
   const experienceInterests = {
     "mimosa-cruise": "waterfront-brunch",
     "mother-daughter-spa": "with-the-kids",
@@ -56,15 +64,19 @@
     link.hidden = false;
   }
 
-  function limitChoices() {
-    const full = choices.filter((choice) => choice.checked).length >= 3;
-    choices.forEach((choice) => choice.disabled = full && !choice.checked);
+  function updateChoices() {
     const next = steps[1]?.querySelector("[data-vnv-next]");
     if (next) next.textContent = choices.some((choice) => choice.checked) ? "Continue →" : "Skip for now →";
   }
 
+  function rememberInvitation() {
+    try { sessionStorage.setItem(invitationKey, "1"); } catch {}
+  }
+
   function openInterest(source) {
-    if (!wizard || wizard.open) return;
+    if (!wizard?.showModal || wizard.open) return;
+    rememberInvitation();
+    if (invitation?.open) invitation.close();
     const activeExperience = source?.closest("dialog[data-slug]");
     launcher = activeExperience ? origin : source;
     if (activeExperience) {
@@ -72,10 +84,9 @@
       synchronize();
     }
     const suggested = experienceInterests[source?.dataset.interest];
-    if (suggested && choices.filter((choice) => choice.checked).length < 3) {
-      choices.find((choice) => choice.value === suggested).checked = true;
-    }
-    limitChoices();
+    const choice = choices.find((item) => item.value === suggested);
+    if (choice) choice.checked = true;
+    updateChoices();
     wizard.showModal();
     const result = form?.querySelector("[data-wf-location-result]");
     if (form) {
@@ -85,9 +96,65 @@
     wizard.querySelector("[data-wf-interest-close]").focus();
   }
 
+  function clearSuggestions() {
+    if (!suggestionBox) return;
+    clearTimeout(suggestionTimer);
+    pendingSuggestions?.abort();
+    suggestions = [];
+    suggestionIndex = -1;
+    suggestionBox.hidden = true;
+    suggestionList.replaceChildren();
+    lookup.setAttribute("aria-expanded", "false");
+    lookup.removeAttribute("aria-activedescendant");
+  }
+
+  async function fetchSuggestions(value) {
+    const request = new AbortController();
+    pendingSuggestions = request;
+    try {
+      const response = await fetch(form.getAttribute("action"), {
+        method: "POST", credentials: "same-origin", signal: request.signal,
+        body: new URLSearchParams({action: "suggest_location", _token: form.elements._token.value, location: value}),
+      });
+      const data = response.ok ? await response.json() : {};
+      if (request.signal.aborted || !wizard.open || document.activeElement !== lookup || lookup.value.trim() !== value
+        || !Array.isArray(data.suggestions) || !data.suggestions.length) return;
+      suggestions = data.suggestions.slice(0, 5);
+      suggestionIndex = -1;
+      suggestionList.replaceChildren(...suggestions.map((entry, index) => {
+        const option = document.createElement("li");
+        option.id = `wf-location-option-${index}`;
+        option.dataset.option = String(index);
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", "false");
+        option.textContent = entry.label;
+        return option;
+      }));
+      suggestionBox.querySelector("[data-wf-suggestions-attribution]").hidden = !suggestions.some(entry => entry.google);
+      suggestionBox.hidden = false;
+      lookup.setAttribute("aria-expanded", "true");
+    } catch { /* Manual verification is always available. */ }
+  }
+
+  function selectSuggestion(index) {
+    const selected = suggestions[index];
+    if (!selected) return;
+    lookup.value = selected.value;
+    verifyLocation();
+  }
+
+  function highlightSuggestion(delta) {
+    if (!suggestions.length) return;
+    suggestionIndex = suggestionIndex < 0 && delta < 0 ? suggestions.length - 1
+      : (suggestionIndex + delta + suggestions.length) % suggestions.length;
+    [...suggestionList.children].forEach((item, index) => item.setAttribute("aria-selected", String(index === suggestionIndex)));
+    lookup.setAttribute("aria-activedescendant", suggestionList.children[suggestionIndex].id);
+  }
+
   async function verifyLocation() {
+    clearSuggestions();
     if (!lookup.value.trim()) {
-      showError("Enter your Florida city or ZIP code.");
+      showError("Enter your South Florida address, city or ZIP code.");
       lookup.focus();
       return;
     }
@@ -115,10 +182,12 @@
         showError(data.error || "We couldn’t verify your location. Try again.");
         return;
       }
-      const {city, county, lat, lng} = data.location;
+      const {city, county, lat, lng, google} = data.location;
       proof.value = data.proof;
+      lookup.value = city;
       form.querySelector("[data-wf-location-label]").textContent = `${city} · ${county} County`;
       form.querySelector("[data-wf-location-caption]").textContent = "You’re in the club’s area.";
+      form.querySelector("[data-wf-location-attribution]").hidden = !google;
       showMap(lat, lng);
       steps[0].querySelector("[data-vnv-next]").disabled = false;
     } catch {
@@ -172,7 +241,15 @@
     }
   });
   wizard?.addEventListener("close", () => {
-    (launcher || document.querySelector("[data-wf-interest-open]"))?.focus({preventScroll: true});
+    clearSuggestions();
+    (launcher || document.querySelector(".hero [data-wf-interest-open]"))?.focus({preventScroll: true});
+  });
+  invitation?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-wf-invitation-start]")) openInterest(null);
+    if (event.target.closest("[data-wf-invitation-close]")) invitation.close();
+  });
+  invitation?.addEventListener("close", () => {
+    if (!wizard?.open) document.querySelector(".hero [data-wf-interest-open]")?.focus({preventScroll:true});
   });
   if (form) {
     check.addEventListener("click", verifyLocation);
@@ -185,16 +262,33 @@
       steps[0].querySelector("[data-vnv-next]").disabled = true;
       form.querySelector("[data-wf-location-label]").textContent = "South Florida";
       form.querySelector("[data-wf-location-caption]").textContent = "Broward, Miami-Dade and Palm Beach County.";
+      form.querySelector("[data-wf-location-attribution]").hidden = true;
       showMap(NaN, NaN);
       showError("");
+      clearSuggestions();
+      const value = lookup.value.trim();
+      if (value.length >= 2) suggestionTimer = setTimeout(() => fetchSuggestions(value), 300);
     });
     lookup.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
+      if (!suggestionBox.hidden && ["ArrowDown", "ArrowUp"].includes(event.key)) {
         event.preventDefault();
-        if (!check.disabled) verifyLocation();
+        highlightSuggestion(event.key === "ArrowDown" ? 1 : -1);
+      } else if (event.key === "Escape" && !suggestionBox.hidden) {
+        event.preventDefault();
+        clearSuggestions();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (suggestionIndex >= 0) selectSuggestion(suggestionIndex);
+        else if (!check.disabled) verifyLocation();
       }
     });
-    choices.forEach((choice) => choice.addEventListener("change", limitChoices));
+    suggestionList.addEventListener("pointerdown", (event) => event.preventDefault());
+    suggestionList.addEventListener("click", (event) => {
+      const option = event.target.closest("[data-option]");
+      if (option) selectSuggestion(Number(option.dataset.option));
+    });
+    lookup.addEventListener("blur", clearSuggestions);
+    choices.forEach((choice) => choice.addEventListener("change", updateChoices));
     form.addEventListener("click", (event) => {
       if (event.target.closest("[data-vnv-back]")) {
         showError("");
@@ -210,12 +304,15 @@
       }
     });
     form.addEventListener("submit", (event) => {
-      if (step === 3 && proof.value && form.reportValidity()) return;
+      if (step === 3 && proof.value && form.reportValidity()) {
+        form.elements.continue_to.value = event.submitter?.dataset.wfContinueTo || "";
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       if (step === 3 && !proof.value) {
         showStep(1);
-        showError("Confirm your city or ZIP code again.");
+        showError("Confirm your location again.");
       }
     });
     if (proof.value && error && !error.hidden) step = 3;
@@ -233,5 +330,13 @@
       window.scrollTo({top:0,behavior:"instant"});
     }
     openInterest(null);
+  } else if (invitation?.showModal && !location.hash && location.pathname === "/") {
+    let offered = false;
+    try { offered = sessionStorage.getItem(invitationKey) === "1"; } catch {}
+    if (!offered) {
+      rememberInvitation();
+      invitation.showModal();
+      invitation.querySelector("[data-wf-invitation-start]").focus();
+    }
   }
 })();

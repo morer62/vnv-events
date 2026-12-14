@@ -2,6 +2,25 @@
 declare(strict_types=1);
 
 namespace App\Services {
+    function file_get_contents($url, $includePath = false, $context = null) {
+        if ($url === 'https://places.googleapis.com/v1/places:autocomplete') {
+            return json_encode(['suggestions'=>[['placePrediction'=>['text'=>['text'=>'100 N Andrews Ave, Fort Lauderdale, FL, USA']]]]], JSON_THROW_ON_ERROR);
+        }
+        if (str_starts_with($url, 'https://maps.googleapis.com/maps/api/geocode/json?')) {
+            $components = [];
+            foreach ([
+                'street_number'=>['100','100'], 'route'=>['North Andrews Avenue','N Andrews Ave'],
+                'locality'=>['Fort Lauderdale','Fort Lauderdale'], 'administrative_area_level_2'=>['Broward County','Broward'],
+                'administrative_area_level_1'=>['Florida','FL'], 'country'=>['United States','US'],
+            ] as $type => [$long,$short]) $components[] = ['types'=>[$type], 'long_name'=>$long,'short_name'=>$short];
+            return json_encode(['status'=>'OK','results'=>[[
+                'address_components'=>$components,'types'=>['street_address'],
+                'geometry'=>['location'=>['lat'=>26.1237,'lng'=>-80.1441]],
+            ]]], JSON_THROW_ON_ERROR);
+        }
+        return \file_get_contents($url,$includePath,$context);
+    }
+
     // Loopback-only test double for the external Google CAPTCHA service.
     final class VnvProductionsFormGuard
     {
@@ -31,7 +50,12 @@ namespace {
     }, true, true);
     $_ENV['APP_URL'] = 'http://' . $_SERVER['HTTP_HOST'];
     $_ENV['RECAPTCHA_SITE_KEY'] = 'local-fixture-site-key';
+    $_ENV['GOOGLE_MAPS_API_KEY'] = 'local-fixture-google-key';
     $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+    if ($path === '/club/index.php') {
+        require $project . '/public/waterfront/club/index.php';
+        return;
+    }
     if ($path === '/') {
         session_start();
         $waterfront_front_door = true;

@@ -44,25 +44,42 @@ try {
         assert.equal(await page.locator('form#waterfront-form').count(),0);
         const launch = page.locator('.hero').getByRole('link',{name:/Open interest form/});
         const headerLaunch = page.locator('.mast').getByRole('link',{name:'Request to join'});
-        assert.ok(await headerLaunch.isVisible());
+        const invitation = page.getByRole('dialog',{name:'Would you like to join the club?'});
+        await invitation.waitFor();
+        if (width === 320) {
+            await invitation.getByRole('button',{name:'Maybe later'}).click();
+            await page.reload({waitUntil:'domcontentloaded'});
+            assert.ok(!(await invitation.isVisible()),'not prompted again in the same tab');
+            await launch.click();
+        } else {
+            await invitation.getByRole('button',{name:/Yes, I’m interested/}).click();
+        }
         const heroBounds = await launch.boundingBox();
         assert.ok(heroBounds && heroBounds.y + heroBounds.height <= height,'hero interest link is above the fold');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-        await launch.click();
-        const dialog = page.getByRole('dialog');
+        const dialog = page.locator('#wfInterestWizard');
         await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
         assert.ok(await dialog.locator('iframe').isVisible());
         assert.ok(await dialog.getByRole('button',{name:/Continue/}).isDisabled());
         await page.keyboard.press('Escape');
-        assert.ok(await launch.evaluate(el => el === document.activeElement));
+        await page.waitForFunction(() => document.activeElement?.matches('.hero [data-wf-interest-open]'));
         await launch.click();
         // The public endpoint rejects a forged CSRF token and never accepts county claims from the browser.
         assert.equal((await page.request.post(origin+'/?action=apply',{form:{action:'verify_location',_token:'forged',location:city,county:'Palm Beach'}})).status(),422);
-        await dialog.getByLabel('City or ZIP code').fill('55 Unneeded Street');
+        const address = dialog.getByRole('combobox',{name:'Address, city or ZIP code'});
+        await address.fill('! Invalid input');
         await dialog.getByRole('button',{name:'Check my area'}).click();
-        await dialog.getByText(/not a street address/).waitFor();
-        await dialog.getByLabel('City or ZIP code').fill(city);
-        await dialog.getByRole('button',{name:'Check my area'}).click();
+        await dialog.getByText(/Enter a South Florida address/).waitFor();
+        if (width === 320) {
+            await address.fill('100 N And');
+            await dialog.getByRole('option',{name:/100 N Andrews Ave/}).waitFor();
+            assert.ok(!(await dialog.locator('iframe').isVisible()),'map does not cover address suggestions');
+            await address.press('ArrowDown');
+            await address.press('Enter');
+        } else {
+            await address.fill(city);
+            await dialog.getByRole('button',{name:'Check my area'}).click();
+        }
         await dialog.getByText(city+' · '+county+' County',{exact:true}).waitFor();
         await dialog.getByRole('button',{name:/Continue/}).click();
         await dialog.getByRole('heading',{name:'What sounds like your kind of day?'}).waitFor();
@@ -71,19 +88,26 @@ try {
         if (width === 320) {
             await dialog.getByRole('button',{name:/Skip for now/}).click();
         } else {
-            for (const name of [/Brunch on the water/,/Move together/,/With the kids/]) await dialog.getByRole('checkbox',{name}).check();
-            assert.ok(await dialog.getByRole('checkbox',{name:/A night out/}).isDisabled());
+            for (const choice of await dialog.getByRole('checkbox').all()) await choice.check();
+            assert.equal(await dialog.locator('input[name="interests[]"]:checked').count(),6);
             await dialog.getByRole('button',{name:/Continue/}).click();
         }
         await dialog.getByLabel('Full name').fill('Website QA '+width);
         await dialog.getByLabel('Email').fill(`waterfront-${width}@example.test`);
         await dialog.getByLabel('Phone').fill('(954) 555-0110');
         await dialog.getByRole('checkbox',{name:/Waterfront may contact me/}).check();
-        await dialog.getByRole('button',{name:/Send my interest/}).click();
-        await dialog.getByRole('heading',{name:'We received your request.'}).waitFor();
-        assert.equal(await dialog.getByRole('link',{name:/Create an account/}).getAttribute('href'),'/club/index.php?view=signup');
-        await dialog.getByRole('button',{name:/wait to be contacted/}).click();
-        assert.ok(!(await dialog.isVisible()));
+        if (width === 320) {
+            await dialog.getByRole('button',{name:/Send my interest/}).click();
+            await dialog.getByRole('heading',{name:'We received your request.'}).waitFor();
+            assert.equal(await dialog.getByRole('link',{name:/Create an account/}).getAttribute('href'),'/club/index.php?view=signup');
+            assert.equal(await dialog.getByRole('link',{name:'Sign in'}).getAttribute('href'),'/club/index.php?view=login');
+            await dialog.getByRole('button',{name:/wait to be contacted/}).click();
+            assert.ok(!(await dialog.isVisible()));
+        } else {
+            await dialog.getByRole('button',{name:width === 390 ? 'Send & sign up' : 'Send & sign in'}).click();
+            await page.waitForURL(url=>url.pathname==='/club/index.php' && url.searchParams.get('view')===(width===390?'signup':'login'));
+            await page.getByRole('heading',{name:width===390?'Create your free account':'Sign in'}).waitFor();
+        }
         await page.goto(origin+'/?join=1#interest',{waitUntil:'domcontentloaded'});
         await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
         assert.equal(new URL(page.url()).searchParams.has('join'),false);
@@ -94,7 +118,7 @@ try {
     assert.deepEqual(rows.map(row => row.county),['Palm Beach','Broward','Miami-Dade']);
     assert.ok(rows.every(row => row.status==='new' && row.phone==='+1 (954) 555-0110'));
     assert.deepEqual(JSON.parse(rows[1].interests),[]);
-    assert.deepEqual(JSON.parse(rows[0].interests),['waterfront-brunch','move-together','with-the-kids']);
+    assert.deepEqual(JSON.parse(rows[0].interests),['waterfront-brunch','move-together','fresh-air','with-the-kids','time-for-me','night-out']);
     assert.equal(php(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_users")->fetchColumn();']),'0');
     console.log('Interest wizard → SQLite passed at 320, 390 and 1440px. Screenshots: '+dir);
 } finally {
