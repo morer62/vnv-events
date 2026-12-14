@@ -23,7 +23,13 @@ try {
         try { response = await fetch(origin); } catch { await new Promise(resolve => setTimeout(resolve,100)); }
     }
     assert.equal(response?.status,200);
-    assert.match(await response.text(), /id="wfInterestWizard"/);
+    const home = await response.text();
+    assert.match(home, /id="wfInterestWizard"/);
+    assert.match(home, /<div class="hero-scene">\s*<img[^>]+\/media\/mimosa-cruise\.webp/);
+    assert.match(home, /<source[^>]+\/media\/club-film\.mp4/);
+    assert.equal((home.match(/<source[^>]+\/media\/[\w-]+\.mp4/g) || []).length,7,
+        'the home includes the original club film and all six experience videos');
+    assert.doesNotMatch(home,/wf-founding-price|Standard annual membership:|\$\d/);
     browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
     for (const [width,height,city,county] of [
         [320,740,'Fort Lauderdale','Broward'],

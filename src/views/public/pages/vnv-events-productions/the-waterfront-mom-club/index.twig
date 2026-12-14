@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'founding-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'home-media-1'}) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -58,27 +58,6 @@
 {% endif %}
 <span class="scene-label">A new circle, taking shape.</span>
 </div>
-</section>
-<section class="wrap wf-founding" aria-labelledby="wf-founding-title">
-<div class="wf-founding-overview">
-<div><p class="eyebrow">Founding membership</p>
-<h2 id="wf-founding-title">{{ founding_available ? 'Reserve your founding rate' : 'How to join Waterfront' }}</h2>
-{% if founding_available %}
-{% set percent = (100 * (founding_rates.member_cents - founding_rates.founder_cents) / founding_rates.member_cents)|round(0) %}
-<p>Register through January 15, 2027 to reserve {{ percent }}% off your first year. No payment at signup.</p>
-{% else %}
-<p>Create your profile and request club access. Signing up does not take a payment.</p>
-{% endif %}</div>
-{% if founding_available %}<div class="wf-founding-price"><small>Founding rate · first year</small>
-<strong>${{ (founding_rates.founder_cents / 100)|number_format(2) }}</strong>
-<span>Standard annual membership: ${{ (founding_rates.member_cents / 100)|number_format(2) }} USD.</span></div>{% endif %}
-</div>
-<ol class="wf-founding-steps">
-<li><span>01</span><h3>Create your profile</h3><p>Join as a Member or Vendor / Sponsor.</p></li>
-<li><span>02</span><h3>Request access</h3><p>Tell us about yourself or your business. We’ll review your request.</p></li>
-<li><span>03</span><h3>Pay when it opens</h3><p>Starting in January 2027, approved applicants pay in their private account. The club verifies payment before access begins.</p></li>
-</ol>
-<a class="button" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Request to join ↗</a>
 </section>
 <section class="welcome wrap">
 <p class="eyebrow">A familiar face at every table</p>

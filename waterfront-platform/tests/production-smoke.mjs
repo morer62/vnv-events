@@ -103,10 +103,21 @@ const publicPages = ['/', '/login/', '/dashboard/', '/club/index.php?view=signup
   '/club/index.php?view=privacy','/club/index.php?view=terms','/club/index.php?view=guidelines'];
 if (!process.argv.includes('--web-only')) publicPages.push('/club/api.php?action=home');
 if (process.argv.includes('--annual')) {
-  const pricing = await fetch(origin + '/');
-  assert.equal(pricing.status,200);
-  const html = await pricing.text();
-  assert.ok(html.includes('wf-founding-title') && html.includes('January 15, 2027'),'Founding enrollment is missing from the public home');
+  const landing = await fetch(origin + '/');
+  assert.equal(landing.status,200);
+  const html = await landing.text();
+  assert.doesNotMatch(html,/wf-founding-price|Standard annual membership:|\$\d/,'Annual prices belong in the private portal');
+  assert.match(html,/<div class="hero-scene">\s*<img[^>]+\/media\/mimosa-cruise\.webp/);
+  const mediaUrls = Array.from(html.matchAll(/<source[^>]+src="([^"]+\/media\/[\w-]+\.mp4)"/g),match=>match[1]);
+  assert.equal(new Set(mediaUrls).size,7,'Home must render the club film and all six experience videos');
+  for (const url of mediaUrls) {
+    const clip = await fetch(new URL(url,origin),{headers:{Range:'bytes=0-63'}});
+    try {
+      assert.equal(clip.status,206,'An original clip is missing or cannot be streamed');
+      assert.match(clip.headers.get('content-type') ?? '',/^video\/mp4/);
+    } finally { await clip.body?.cancel(); }
+  }
+  console.log('Waterfront home includes the original hero image and seven streamable videos, without public pricing.');
   const signup = await fetch(origin + '/club/index.php?view=signup');
   assert.equal(signup.status,200);
   const profileTypes = await signup.text();

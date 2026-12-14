@@ -34,16 +34,9 @@ if ($verify !== "") {
         ];
     }
 }
-$root = dirname(__DIR__, 6);
-require_once $root . '/waterfront-platform/src/WebsiteRequests.php';
-$foundingRates = null;
-try {
-    require_once $root . '/waterfront-platform/src/bootstrap.php';
-    $db = connectClub();
-    $foundingRates = (new Club($db, sendClubLink(...)))->billing()->configuration();
-} catch (Throwable $e) {
-    error_log('Waterfront public membership rates unavailable: ' . get_class($e));
-}
+$projectRoot = dirname(__DIR__, 6);
+require_once $projectRoot . '/waterfront-platform/src/WebsiteRequests.php';
+$homeMediaDirectory = $projectRoot . '/public/waterfront/media/';
 $interestFlash = $_SESSION['wf_interest_flash'] ?? [];
 unset($_SESSION['wf_interest_flash']);
 $interestDraft = $interestFlash['draft'] ?? [];
@@ -56,17 +49,17 @@ $media = [];
 foreach (array_keys(WaterfrontExperiences::all()) as $slug) {
     $media[$slug] = [
         "poster" => is_file(
-            $root . "/public/waterfront/media/" . $slug . ".webp",
+            $homeMediaDirectory . $slug . ".webp",
         ),
         "video" => is_file(
-            $root . "/public/waterfront/media/" . $slug . ".mp4",
+            $homeMediaDirectory . $slug . ".mp4",
         ),
     ];
 }
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "experiences" => WaterfrontExperiences::all(),
     "media" => $media,
-    "film_ready" => is_file($root . "/public/waterfront/media/club-film.mp4"),
+    "film_ready" => is_file($homeMediaDirectory . "club-film.mp4"),
     "media_url" => ($waterfront_front_door ?? false)
         ? WaterfrontClub::url() . "/media"
         : SiteContext::publicBaseUrl() . "/waterfront/media",
@@ -76,8 +69,6 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "application" => $application,
     "private_link" => $verify !== '',
     "club_url" => WaterfrontClub::url(),
-    "founding_rates" => $foundingRates,
-    "founding_available" => $foundingRates && time() < MembershipBilling::cutoff(),
     "submit_url" =>
         $waterfront_front_door ?? false
             ? "/?action=apply"
