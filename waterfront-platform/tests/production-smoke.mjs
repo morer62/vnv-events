@@ -43,6 +43,10 @@ for (const email of emails) {
       assert.equal(response.status, 200, `Private page ${view} unavailable`);
       const page = await response.text();
       assert.ok(page.includes(marker) && !page.includes('The club is temporarily unavailable.'), `Private page ${view} is incomplete`);
+      if (process.argv.includes('--interest') && view === '?view=dashboard') {
+        assert.ok(page.includes('id="website-requests"') && page.includes('Pending follow-up')
+          && !page.includes('Website requests are temporarily unavailable.'), 'Website request queue or migration is not ready');
+      }
       if (view.includes('section=events')) assert.ok(page.includes('Archived ('), 'Experience archive is not deployed');
     }
   } finally {
@@ -97,6 +101,22 @@ for (const email of emails) {
 const publicPages = ['/', '/login/', '/dashboard/', '/club/index.php?view=signup','/club/index.php?view=forgot',
   '/club/index.php?view=privacy','/club/index.php?view=terms','/club/index.php?view=guidelines'];
 if (!process.argv.includes('--web-only')) publicPages.push('/club/api.php?action=home');
+if (process.argv.includes('--interest')) {
+  const landing = await fetch(origin + '/');
+  assert.equal(landing.status, 200);
+  const html = await landing.text();
+  assert.ok(html.includes('id="wfInterestWizard"') && !html.includes('id="waterfront-form"'), 'Public interest wizard is not deployed');
+  const cookie = landing.headers.get('set-cookie')?.split(';')[0];
+  const csrf = html.match(/name="_token" value="([a-f0-9]+)"/)?.[1];
+  assert.ok(cookie && csrf, 'Missing public wizard CSRF');
+  const result = await fetch(origin + '/?action=apply', {
+    method: 'POST', headers: {Cookie:cookie},
+    body: new URLSearchParams({action:'verify_location',_token:csrf,location:'West Palm Beach'}),
+  });
+  assert.equal(result.status, 200, 'Public coverage lookup failed');
+  assert.equal((await result.json()).location?.county, 'Palm Beach');
+  console.log('Public interest modal, coverage lookup and private Level 1 queue are available.');
+}
 for (const path of publicPages) {
   const response = await fetch(origin + path, { redirect: 'follow' });
   assert.equal(response.status, 200, `Public route ${path} unavailable`);

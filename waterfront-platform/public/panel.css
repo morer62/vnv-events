@@ -324,3 +324,43 @@
 .wf-panel #content .wf-membership-entry{min-width:0;margin:0;border-radius:.9rem;overflow-wrap:anywhere}
 .wf-membership-entry h3{margin-top:0}.wf-membership-entry p{margin-bottom:.7rem}
 .wf-membership-entry input,.wf-membership-entry textarea{min-height:44px}.wf-membership-entry button{min-height:44px}
+.wf-block.wf-request-board { scroll-margin-top: 85px; }
+.wf-request-board h2 { margin-bottom: .3em; }
+.wf-request-tabs {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-block: 14px;
+}
+.wf-request-tabs a {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 12px;
+    border: 1px solid #adc2b6; background: #fff; color: #173e3a; border-radius: 999px;
+    text-decoration: none; font-weight: 600;
+}
+.wf-request-tabs a[aria-current=page] { background: #255c55; color: #fff; border-color: #255c55; }
+.wf-request-tabs span { font-size: .85em; }
+.wf-request-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wf-request-row {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) auto; align-items: center; gap: 10px;
+    padding: 10px 12px; border: 1px solid #d6e1da; background: #fff;
+    color: #173e3a; border-radius: 12px; overflow-wrap: anywhere;
+}
+.wf-request-row small, .wf-request-details dt { display: block; font-size: .8em; color: #526c65; font-weight: 600; }
+.wf-request-row .button, .wf-request-details button { min-height: 44px; }
+.wf-request-details {
+    width: min(660px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overscroll-behavior: contain;
+    border: 1px solid #c7d9d0; border-radius: 18px; padding: 18px;
+    color: #142f3a; background: #fffcf6; box-shadow: 0 15px 50px #142f3a50;
+}
+.wf-request-details::backdrop { background: #142f3ab5; }
+.wf-request-details header { display: flex; gap: 12px; align-items: start; justify-content: space-between; }
+.wf-request-details header button { min-width: 44px; }
+.wf-request-details h3 { margin: 0; }
+.wf-request-details dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-block: 12px; }
+.wf-request-details dl div { padding: 10px; border: 1px solid #d6e1da; border-radius: 10px; }
+.wf-request-details dd { margin: 2px 0 0; }
+.wf-request-details .wf-actions form { margin: 0; }
+@media (max-width: 760px) {
+    .wf-request-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .wf-request-row .button { justify-self: start; }
+}
+@media (max-width: 440px) {
+    .wf-request-details dl { grid-template-columns: 1fr; }
+}

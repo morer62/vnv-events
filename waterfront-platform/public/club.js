@@ -10,6 +10,15 @@ function renderActivities() {
 for (const filter of filters) filter.addEventListener('change', renderActivities);
 if (filters.length) renderActivities();
 
+for (const trigger of document.querySelectorAll('[data-wf-request-open]')) {
+    const dialog = document.getElementById(trigger.dataset.wfRequestOpen);
+    if (!dialog) continue;
+    const close = dialog.querySelector('[data-wf-request-close]');
+    trigger.addEventListener('click', () => { dialog.showModal(); close.focus(); });
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => trigger.focus({preventScroll:true}));
+}
+
 for (const toggle of document.querySelectorAll('[data-password-toggle]')) {
     const input = document.getElementById(toggle.getAttribute('aria-controls'));
     if (!input) continue;

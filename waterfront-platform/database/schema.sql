@@ -21,6 +21,20 @@ CREATE TABLE IF NOT EXISTS club_member_regions (
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (referred_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
+-- Public interest is independent of registration and paid membership.
+CREATE TABLE IF NOT EXISTS club_website_requests (
+    id CHAR(32) PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(190) NOT NULL,
+    phone VARCHAR(32) NOT NULL,
+    city VARCHAR(120) NOT NULL,
+    county VARCHAR(24) NOT NULL,
+    interests TEXT NOT NULL,
+    status VARCHAR(12) NOT NULL,
+    received_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    updated_by CHAR(32) NULL
+);
 -- An operator approval prepares an offer and never grants club access.
 -- A signed agreement does not grant a term or imply payment.
 CREATE TABLE IF NOT EXISTS club_membership_requests (

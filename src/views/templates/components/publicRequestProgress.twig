@@ -1,0 +1,5 @@
+<div class="vnv-request-progress" aria-hidden="true">
+    {% for step in 1..step_count %}
+        <span{% if step == 1 %} class="is-active"{% endif %} data-vnv-step-dot="{{ step }}"></span>
+    {% endfor %}
+</div>

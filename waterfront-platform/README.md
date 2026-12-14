@@ -69,6 +69,14 @@ Level 1 can initialize SMTP encryption storage from **Settings → SMTP Provider
 
 From `waterfront-platform/`, `node tests/http.mjs --mounted` exercises the actual cPanel entry files, access aliases before cutover, namespaced cookies, web sign-in through dashboard, email link paths and bearer-protected API requests. The test uses only a disposable SQLite database on loopback.
 
+### Public website interest inbox
+
+The public Express interest dialog uses VNV's shared request progress and reCAPTCHA integration. It confirms city/ZIP coverage in Broward, Miami-Dade, or Palm Beach County and never requests a street address. It records a separate request in `club_website_requests` (no account, membership or order is created). Only Waterfront Level 1 can see or manage the inbox. Existing verified-link applications and membership requests remain where they were.
+
+Run the regular additive `php waterfront-platform/bin/club.php migrate` immediately after the Git deployment. Before verification, confirm the public VNV reCAPTCHA site key accepts Waterfront and the configured Google Geocoding key supports server-side requests; the built-in city list works without Google. The map shows the verified city/ZIP area, not a visitor's location. Roll back code via Git if needed; keep the request table so no submissions are lost.
+
+Run `node tests/website-interest.mjs` from `waterfront-platform/` for the real public wizard, router and SQLite persistence on loopback, with a fixture CAPTCHA service. Use `node tests/http.mjs --mounted --browser` for the authenticated queue, status transitions, and role restrictions.
+
 To enroll a new authorized Waterfront operator from the hosting terminal, run `php bin/club.php invite-admin operator@example.org "Operator Name"`. A pending Level 1 account has no working password or permissions until its holder sets a password with the one-hour activation link. Renewal invalidates the earlier invitation and is allowed only while the same administrator is pending. Do not send passwords or activation links in chat, grant roles from VNV's database, or use the command to overwrite an existing account.
 
 ## Complimentary membership and tickets (no payment setup)

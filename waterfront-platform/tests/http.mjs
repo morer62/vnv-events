@@ -159,6 +159,22 @@ try {
     assert.equal((await api('courtesy-term-grant',gift,staff.token)).status,403);
     assert.equal((await api('courtesy-term-grant',gift,token)).status,403);
     const adminCookie=await webSession('owner@example.test');
+    const websiteRequest = cli(['-r','require "src/bootstrap.php"; $db=connectClub(); $id=Club::issueId(); $contact=WebsiteRequests::contact(["name"=>"Local Interest QA","email"=>"interest@example.test","consent"=>"1","interests"=>["waterfront-brunch"]]); $queue=(new Club($db, sendClubLink(...)))->websiteRequests(); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); echo $id;']);
+    const requestView = 'view=home';
+    const adminRequests = await (await fetch(base+'/index.php?'+requestView,{headers:{Cookie:adminCookie}})).text();
+    assert.match(adminRequests,/Website requests/);
+    assert.equal((adminRequests.match(/name="request" value="[^"]+"/g) || []).length,2,'duplicate source submissions create one row with two actions');
+    assert.match(adminRequests,/Local Interest QA/);
+    assert.match(adminRequests,/West Palm Beach · Palm Beach/);
+    assert.match(adminRequests,/Brunch on the water/);
+    assert.doesNotMatch(await (await fetch(base+'/index.php?'+requestView,{headers:{Cookie:memberCookie}})).text(),/interest@example\.test/);
+    const requestAction = (cookie, transition) => webAction(requestView,cookie,{action:'website-interest-transition',request:websiteRequest,transition});
+    assert.equal((await requestAction(memberCookie,'review')).status,403);
+    assert.equal((await requestAction(adminCookie,'review')).headers.get('location'),'index.php?view=home&requests=reviewed#website-requests');
+    assert.equal((await requestAction(adminCookie,'review')).status,409);
+    assert.equal((await requestAction(adminCookie,'archive')).headers.get('location'),'index.php?view=home&requests=archived#website-requests');
+    assert.match(await (await fetch(base+'/index.php?'+requestView+'&requests=archived',{headers:{Cookie:adminCookie}})).text(),/Local Interest QA/);
+    assert.equal((await requestAction(adminCookie,'restore')).headers.get('location'),'index.php?view=home&requests=reviewed#website-requests');
     const usersView='view=operations&section=users&tab=members';
     assert.match(await (await fetch(base+'/index.php?'+usersView,{headers:{Cookie:adminCookie}})).text(),/Grant complimentary membership/);
     const membershipView='view=operations&section=membership';
@@ -336,6 +352,16 @@ try {
         try {
             for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
                 await checkPanel(adminCookie,viewport,async page => {
+                    await page.goto(base+'/index.php?view=home&requests=reviewed',{waitUntil:'domcontentloaded'});
+                    const requestButton = page.getByRole('button',{name:'View details',exact:true});
+                    await requestButton.click();
+                    const requestDetails = page.getByRole('dialog',{name:'Local Interest QA'});
+                    await requestDetails.waitFor();
+                    assert.match(await requestDetails.innerText(),/interest@example\.test/);
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.keyboard.press('Escape');
+                    assert.equal(await requestDetails.isVisible(),false);
+                    assert.ok(await requestButton.evaluate(button => button === document.activeElement));
                     await page.goto(base+'/index.php?'+usersView,{waitUntil:'domcontentloaded'});
                     await page.locator('summary').filter({hasText:/^Grant complimentary membership$/}).click();
                     await page.getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
@@ -516,6 +542,8 @@ try {
     assert.equal((await webPost('restore-experience',webCopyId)).status,303);
     assert.match(await (await adminGet('view=operations&section=events')).text(),/Archived \(0\)/);
     const staffCookie = await webSession('staff@example.test');
+    assert.doesNotMatch(await (await fetch(base+'/index.php?view=home&requests=reviewed',{headers:{Cookie:staffCookie}})).text(),/interest@example\.test|Website requests/);
+    assert.equal((await requestAction(staffCookie,'archive')).status,403);
     const staffPanel = await (await fetch(base + '/index.php?view=operations&section=users',{headers:{Cookie:staffCookie}})).text();
     assert.match(staffPanel,/Assigned Experiences/);
     assert.doesNotMatch(staffPanel,/Search verified members|Create draft/);

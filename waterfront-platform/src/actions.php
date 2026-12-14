@@ -144,6 +144,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
     }
     $u = clubAccess($club, $token);
     switch ($action) {
+        case 'website-interest-transition':
+            $tab = $club->websiteRequests()->transition($u, inputText($data,'request'), inputText($data,'transition'));
+            return ['message'=>'Website request updated.', 'request_tab'=>$tab];
         case 'operator-invite':
             $club->inviteOperator($u, inputText($data, 'email'), inputText($data, 'name'), inputText($data, 'role'));
             return ['message'=>'Invitation sent. The recipient sets their own password.'];

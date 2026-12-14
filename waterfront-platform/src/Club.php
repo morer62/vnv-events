@@ -30,6 +30,7 @@ final class Club
     public function partners(): Partners { return new Partners($this->db, $this); }
     public function crm(): Crm { return new Crm($this->db, $this); }
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
+    public function websiteRequests(): WebsiteRequests { return new WebsiteRequests($this->db, $this); }
     public function memberAccess(): MemberAccess { return new MemberAccess($this->db); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
     public function manualMemberships(): ManualMembershipGrants { return new ManualMembershipGrants($this->db, $this); }

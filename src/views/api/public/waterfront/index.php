@@ -3,6 +3,7 @@ use App\Services\BreakClubService;
 use App\Services\GourmetLeadRateLimiter;
 use App\Services\VnvProductionsFormGuard;
 use App\Services\WaterfrontClub;
+use App\Services\WaterfrontInterestLocation;
 use App\Utils\SiteContext;
 
 header("Cache-Control: private, no-store");
@@ -13,6 +14,65 @@ if (SiteContext::siteKey() !== "vnvevents") {
 if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
     header("Allow: POST");
     http_response_code(405);
+    return;
+}
+$action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
+if (in_array($action, ['verify_location', 'express_interest'], true)) {
+    if (!($waterfront_front_door ?? false)) {
+        http_response_code(404);
+        return;
+    }
+    $lookup = $action === 'verify_location';
+    $status = 422;
+    try {
+        BreakClubService::requireCsrf($_POST['_token'] ?? null);
+        if (!empty($_POST['website_confirm'])) throw new DomainException('Please refresh and try again.');
+        require_once dirname(__DIR__, 5) . '/waterfront-platform/src/bootstrap.php';
+        $club = new Club(connectClub(), sendClubLink(...));
+        $ip = GourmetLeadRateLimiter::resolveClientIp($_SERVER);
+        if ($lookup) {
+            $club->rate('public-interest-location', $ip, 25, 300);
+            $location = WaterfrontInterestLocation::verify(WaterfrontInterestLocation::query($_POST['location'] ?? null));
+            $id = Club::issueId();
+            $proofs = array_filter($_SESSION['wf_interest_locations'] ?? [], static fn (array $proof) => $proof['expires'] >= time());
+            $_SESSION['wf_interest_locations'] = array_slice($proofs, -4, null, true) + [$id => ['location'=>$location,'expires'=>time() + 1800]];
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['location'=>$location,'proof'=>$id], JSON_THROW_ON_ERROR);
+            return;
+        }
+        $id = is_string($_POST['location_proof'] ?? null) ? $_POST['location_proof'] : '';
+        $proof = $_SESSION['wf_interest_locations'][$id] ?? null;
+        if (!$proof || $proof['expires'] < time()) throw new DomainException('Confirm your city or ZIP code again.');
+        $club->rate('public-interest-submit', $ip, 10, 600);
+        $contact = WebsiteRequests::contact($_POST);
+        VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::WATERFRONT, $_POST['recaptcha_token'] ?? null);
+        $club->websiteRequests()->submit($id, $proof['location'], $contact);
+        unset($_SESSION['wf_interest_locations'][$id]);
+        $_SESSION['wf_interest_flash'] = ['success'=>true];
+        header('Location: /#interest', true, 303);
+        return;
+    } catch (DomainException|ClubError $e) {
+        $error = $e->getMessage();
+        $status = $e instanceof ClubError ? $e->status : 422;
+    } catch (Throwable $e) {
+        error_log('Waterfront website interest: ' . get_class($e));
+        $error = 'We couldn’t complete that step right now. Please try again shortly.';
+        $status = 503;
+    }
+    if ($lookup) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error'=>$error], JSON_THROW_ON_ERROR);
+    } else {
+        $draft = [];
+        foreach (['name','email','phone','location_proof'] as $key) {
+            $draft[$key] = is_string($_POST[$key] ?? null) ? mb_substr($_POST[$key], 0, 190) : '';
+        }
+        $draft['interests'] = is_array($_POST['interests'] ?? null) ? array_slice(array_filter($_POST['interests'], 'is_string'), 0, 3) : [];
+        $draft['consent'] = ($_POST['consent'] ?? '') === '1';
+        $_SESSION['wf_interest_flash'] = ['error'=>$error,'draft'=>$draft];
+        header('Location: /#interest', true, 303);
+    }
     return;
 }
 $suffix = "#interest";
@@ -26,15 +86,11 @@ try {
             "Please wait a few seconds before trying again.",
         );
     }
-    $action = $_POST["action"] ?? "";
-    if (in_array($action, ["confirm", "update_interest"], true)) {
-        $rate = (new GourmetLeadRateLimiter())->consume(SiteContext::businessOwnerId(), "waterfront_application");
-        if (!$rate["allowed"]) {
-            throw new DomainException("Please try again later.");
-        }
-    } else {
-        VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::WATERFRONT, $_POST['recaptcha_token'] ?? null);
+    if (!in_array($action, ["confirm", "update_interest"], true)) {
+        throw new DomainException("Use Express interest on the club website to start a request.");
     }
+    $rate = (new GourmetLeadRateLimiter())->consume(SiteContext::businessOwnerId(), "waterfront_application");
+    if (!$rate["allowed"]) throw new DomainException("Please try again later.");
     $_SESSION["waterfront_next_submit"] = time() + 10;
     $service = new WaterfrontClub();
     if ($action === "confirm") {
@@ -51,12 +107,6 @@ try {
         $suffix = "?verify=" . rawurlencode($verification) . "#interest";
         $_SESSION["waterfront_notice"] = [
             "text" => "Your interests have been updated.",
-        ];
-    } else {
-        $service->apply($_POST);
-        $_SESSION["waterfront_notice"] = [
-            "text" =>
-                "Thanks for writing to us. Check your email to confirm your application. Our team will be in touch as we prepare to open founding membership.",
         ];
     }
 } catch (DomainException $e) {

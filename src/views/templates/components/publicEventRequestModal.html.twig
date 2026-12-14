@@ -28,12 +28,7 @@
                 <h2 id="vnvRequestModalTitle">Plan your event in seconds</h2> 
             </div>
 
-            <div class="vnv-request-progress">
-                <span class="is-active" data-vnv-step-dot="1"></span>
-                <span data-vnv-step-dot="2"></span>
-                <span data-vnv-step-dot="3"></span>
-                <span data-vnv-step-dot="4"></span>
-            </div>
+            {% include 'templates/components/publicRequestProgress.twig' with {step_count: 4} only %}
 
             {# STEP 1 #}
             <section class="vnv-request-step is-active" data-vnv-step="1">

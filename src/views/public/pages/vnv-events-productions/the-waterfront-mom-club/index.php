@@ -35,6 +35,15 @@ if ($verify !== "") {
     }
 }
 $root = dirname(__DIR__, 6);
+require_once $root . '/waterfront-platform/src/WebsiteRequests.php';
+$interestFlash = $_SESSION['wf_interest_flash'] ?? [];
+unset($_SESSION['wf_interest_flash']);
+$interestDraft = $interestFlash['draft'] ?? [];
+$interestProof = $_SESSION['wf_interest_locations'][$interestDraft['location_proof'] ?? ''] ?? null;
+if (!$interestProof || $interestProof['expires'] < time()) {
+    $interestProof = null;
+    unset($interestDraft['location_proof']);
+}
 $media = [];
 foreach (array_keys(WaterfrontExperiences::all()) as $slug) {
     $media[$slug] = [
@@ -64,4 +73,8 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
             ? "/?action=apply"
             : SiteContext::publicBaseUrl() . "/api/public/waterfront",
     "vnv_url" => SiteContext::publicBaseUrl(),
+    "interest_choices" => WebsiteRequests::INTERESTS,
+    "interest_flash" => $interestFlash,
+    "interest_draft" => $interestDraft,
+    "interest_location" => $interestProof['location'] ?? null,
 ]);

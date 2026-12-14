@@ -379,6 +379,69 @@ h2 {
   position: absolute;
   left: -10000px;
 }
+.wf-interest-dialog {
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(20px, 4vw, 38px);
+  border: 1px solid #cfc4a9;
+  border-radius: 24px;
+  background: #fffcf6;
+  box-shadow: 0 28px 95px #10262b60;
+  overscroll-behavior: contain;
+}
+html:has(.wf-interest-dialog[open]) { overflow: hidden; }
+.wf-interest-dialog .eyebrow { margin: 0 40px 6px 0; }
+.wf-interest-dialog h2 { margin: 0 32px 8px 0; font-size: clamp(29px, 5vw, 46px); }
+.wf-interest-dialog h3 { margin: 0; font: 500 clamp(22px, 4vw, 29px)/1.2 var(--serif); }
+.wf-interest-dialog p { margin: 8px 0 14px; }
+.wf-interest-dialog .wf-interest-close {
+  position: absolute; top: 10px; right: 10px; min-width: 44px; min-height: 44px;
+  border: 0; border-radius: 50%; color: var(--ink); background: #eaf0e9;
+  font-size: 24px; cursor: pointer;
+}
+.wf-interest-dialog .wf-interest-progress-note { margin: 12px 0 6px; color: #42605d; font-size: 13px; }
+.wf-interest-dialog .vnv-request-progress { display: flex; gap: 6px; margin-bottom: 20px; }
+.wf-interest-dialog .vnv-request-progress span { flex: 1; height: 4px; border-radius: 8px; background: #dce5dc; }
+.wf-interest-dialog .vnv-request-progress .is-active { background: #a8762b; }
+.wf-interest-dialog .notice { padding: 10px 12px; border-radius: 10px; }
+.wf-interest-dialog label:not(.wf-interest-choice, .wf-interest-consent) { display: block; font-weight: 600; font-size: 14px; }
+.wf-interest-dialog input:not([type=checkbox], [type=hidden]) {
+  display: block; width: 100%; min-height: 44px; margin: 4px 0 12px; padding: 8px 11px;
+  border: 1px solid #819e93; border-radius: 10px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 400;
+}
+.wf-interest-dialog input:focus-visible { outline: 2px solid #996519; outline-offset: 3px; }
+.wf-interest-dialog .button { min-height: 44px; padding: 10px 18px; border-radius: 999px; text-align: center; }
+.wf-interest-dialog .button:disabled { cursor: not-allowed; opacity: .55; }
+.wf-interest-location-input { display: flex; align-items: start; gap: 10px; }
+.wf-interest-location-input .button { flex: 0 0 auto; margin-top: 4px; }
+.wf-interest-dialog .vnv-request-map-preview {
+  font-size: 14px; padding: 11px; border-radius: 12px; background: #eef3eb; border: 1px solid #d4dfd5;
+}
+.wf-interest-dialog .vnv-request-map-preview p { margin: 1px 0 4px; }
+.wf-interest-dialog iframe { width: 100%; height: clamp(115px, 22vh, 175px); border: 0; border-radius: 8px; background: #dce5da; }
+.wf-interest-dialog fieldset { margin: 6px 0 0; padding: 0; border: 0; min-width: 0; }
+.wf-interest-dialog legend { margin-bottom: 12px; padding: 0; font-size: 14px; }
+.wf-interest-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.wf-interest-choice {
+  display: flex; gap: 9px; align-items: start; min-height: 54px; padding: 9px 10px;
+  border: 1px solid #c8d7cd; border-radius: 12px; background: white; cursor: pointer;
+  font-size: 14px; line-height: 1.35;
+}
+.wf-interest-choice:has(:checked) { border-color: var(--sea); background: #e7f1ea; }
+.wf-interest-choice:has(:disabled) { color: #546760; cursor: not-allowed; }
+.wf-interest-dialog input[type=checkbox] { accent-color: var(--sea); width: 18px; height: 18px; margin: 0; flex: 0 0 18px; }
+.wf-interest-choice small { display: block; margin-top: 3px; font-size: 12px; }
+.wf-interest-consent { display: flex; align-items: start; gap: 9px; font-size: 13px; }
+.wf-interest-actions { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 8px; }
+.wf-interest-quiet { min-height: 44px; padding-inline: 12px; border: 0; color: var(--ink); background: transparent; cursor: pointer; }
+@media (max-width: 499px) {
+  .wf-interest-dialog .form-pair, .wf-interest-choices { grid-template-columns: 1fr; gap: 6px; }
+  .wf-interest-dialog .form-pair label { min-width: 0; }
+  .wf-interest-location-input { flex-wrap: wrap; gap: 0; margin-bottom: 10px; }
+  .wf-interest-location-input input:not([type=hidden]) { margin-bottom: 2px; }
+  .wf-interest-location-input .button { margin-top: 4px; }
+}
 .partners {
   border-top: 1px solid var(--line);
   padding-block: 60px;

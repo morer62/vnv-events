@@ -189,6 +189,7 @@ try {
                 'member-restore','operator-status','user-rename' => '?view=operations&section=users&tab=' . (in_array(inputText($_POST,'return_tab'),['team','members','suspended'],true) ? inputText($_POST,'return_tab') : 'team'),
                 'operator-invite' => '?view=operations&section=users&tab=team',
                 'membership-review','membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant' => '?view=operations&section=membership',
+                'website-interest-transition' => '?view=home&requests=' . rawurlencode((string)($result['request_tab'] ?? 'new')) . '#website-requests',
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
@@ -241,6 +242,15 @@ try {
     $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
     $archivedEvents = $admin && $view === 'operations' && $section === 'events' ? $club->archivedEvents($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
+    $websiteRequests = null;
+    if ($admin && $view === 'home') {
+        try {
+            $websiteRequests = $club->websiteRequests()->board($u, inputText($_GET,'requests'), (int)inputText($_GET,'request_page'));
+        } catch (PDOException $e) {
+            // Do not take down the existing dashboard if the additive migration is pending.
+            error_log('Waterfront website request queue unavailable: ' . $e->getCode());
+        }
+    }
     $gallery = null;
     $galleryId = inputText($_GET,'experience');
     try {
@@ -295,6 +305,7 @@ try {
 <?php if ($view === 'home' && $staff): ?>
 <section class="wf-panel-page"><div class="wf-dashboard-hero"><div class="wf-dashboard-copy"><p class="kicker">The Waterfront Mom Club · <?= $admin ? 'Administration' : 'Event team' ?></p><h1><?= $admin ? 'Your club, at a glance.' : 'The moments you help make.' ?></h1><p>Welcome back, <?= h($u['name']) ?>. <?= $admin ? 'Manage members and experiences from one calm workspace.' : 'Find your assigned experiences and guest check-in in one place.' ?></p><a class="button wf-hero-action" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assignments' ?> <span aria-hidden="true">↗</span></a></div><figure class="wf-dashboard-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative Waterfront Mom Club brunch concept"><figcaption>Club concept imagery</figcaption></figure></div>
 <?php if ($admin): ?><dl class="wf-stats"><?php foreach ($metrics as $label=>$value): ?><div class="card"><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl><?php endif; ?>
+<?php if ($admin) require dirname(__DIR__) . '/src/website-request-board.php'; ?>
 <section class="wf-block"><h2><?= $admin ? 'Event workspace' : 'Assigned experiences' ?></h2>
 <?php if (!$staffEvents): ?><p><?= $admin ? 'No experiences yet. Create your first draft when the event details are ready.' : 'No experiences have been assigned to you yet.' ?></p><?php endif; ?>
 <div class="wf-actions"><a class="button" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assigned experiences' ?></a>

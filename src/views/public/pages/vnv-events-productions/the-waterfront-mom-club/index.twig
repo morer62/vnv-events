@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Waterfront Mom Club | A Private Social Club for Moms in South Florida</title>
-<meta name="description" content="Explore a private social club for mothers in Broward and the Palm Beaches. Discover yacht brunches, family afternoons and black-tie evenings by VNV Events.">
+<meta name="description" content="Explore a private social club for mothers in Broward, Miami-Dade and Palm Beach County. Discover yacht brunches, family afternoons and black-tie evenings by VNV Events.">
 <meta name="robots" content="{{ private_link ? 'noindex,nofollow' : 'index,follow' }}">
 <link rel="canonical" href="{{ club_url }}">
 <meta property="og:title" content="The Waterfront Mom Club — We saved you a seat.">
@@ -12,11 +12,11 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="{{ media_url }}/mimosa-cruise.webp">
 <meta name="twitter:card" content="summary_large_image">
-<meta property="og:description" content="A private social club for mothers in Broward and the Palm Beaches.">
+<meta property="og:description" content="A private social club for mothers in Broward, Miami-Dade and Palm Beach County.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css') }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'interest-1'}) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -29,17 +29,17 @@
 <a href="#experiences">The experiences</a>
 <a href="#membership">The club</a>
 <a href="{{ club_url }}/login/">Member sign-in</a>
-<a class="button small" href="#interest">Express interest</a>
+<a class="button small" href="#interest" data-wf-interest-open>Express interest</a>
 </nav>
 </header>
 <main id="main">
 <section class="hero">
 <div class="hero-copy">
-<p class="eyebrow">Broward &amp; The Palm Beaches</p>
+<p class="eyebrow">Broward · Miami-Dade · Palm Beach</p>
 <h1>We saved<br>you a <em>seat.</em>
 </h1>
-<p>A private social club for mothers in Broward and the Palm Beaches. Meet friends over brunch on the water, spend an afternoon with your child, or dress up for a night with your partner.</p>
-<a class="button" href="#interest">Express interest in joining <span aria-hidden="true">↗</span>
+<p>A private social club for mothers in South Florida. Meet friends over brunch on the water, spend an afternoon with your child, or dress up for a night with your partner.</p>
+<a class="button" href="#interest" data-wf-interest-open>Express interest in joining <span aria-hidden="true">↗</span>
 </a>
 <a class="quiet" href="#film">{{ film_ready ? 'Watch the club film' : 'Discover the club we’re creating' }}</a>
 </div>
@@ -104,9 +104,9 @@
 </div>
 <div>
 <p>We’re building a community for moms who want to meet and keep in touch throughout the year. Members will have personal introductions, priority booking and a private space to connect between gatherings.</p>
-<p>Founding membership starts free, after your application is approved. Each experience will show its admission price, who can join you and what is included before you reserve.</p>
+<p>Membership requires approval. Each experience will show its admission price, who can join you and what is included before you reserve.</p>
 <p class="future">In development for members — an optional private directory, conversations, member-led meetups and membership renewal. Official club events are organized by our team.</p>
-<a class="button light" href="#interest">Tell us you’re interested <span aria-hidden="true">↗</span>
+<a class="button light" href="#interest" data-wf-interest-open>Tell us you’re interested <span aria-hidden="true">↗</span>
 </a>
 </div>
 </div>
@@ -117,8 +117,8 @@
 <h2>Interested in joining<br>
 <em>from the start?</em>
 </h2>
-<p>Tell us a little about yourself, what drew you to the club, or which experience you’d love to try first. We’d love to hear from you before founding membership opens.</p>
-<p class="fine">Your application and contact details are visible to the club team. A future member directory will be optional.</p>
+<p>Check your area, choose a few experiences you’d enjoy and let us know how to reach you.</p>
+<p class="fine">No account is needed to express interest.</p>
 </div>
 <div>
 {% if notice %}<div class="notice{{ notice.error|default(false) ? ' error' : '' }}" role="{{ notice.error|default(false) ? 'alert' : 'status' }}">{{ notice.text }}</div>
@@ -139,52 +139,8 @@
 <button class="button" type="submit">{{ application.verified_at ? 'Update my interests' : 'Confirm my email and application' }}</button>
 </form>
 {% else %}
-
-<form method="post" action="{{ submit_url }}" id="waterfront-form">
-{% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_waterfront_apply'} %}
-<input type="hidden" name="_token" value="{{ token }}">
-<input type="hidden" name="utm_source" value="">
-<input type="hidden" name="utm_campaign" value="">
-<div class="honey" aria-hidden="true">
-<label>Leave this field empty<input name="website_confirm" tabindex="-1" autocomplete="off">
-</label>
-</div>
-<div class="form-pair">
-<label>Full name<input name="name" autocomplete="name" maxlength="150" required>
-</label>
-<label>Email<input name="email" type="email" autocomplete="email" maxlength="190" required>
-</label>
-</div>
-<label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="32" required>
-</label>
-<div class="form-pair">
-<label>County<select name="county" required>
-<option value="">Choose your county</option>
-<option>Broward</option>
-<option value="Palm Beach">Palm Beach County</option>
-</select>
-</label>
-<label>City<input name="city" autocomplete="address-level2" maxlength="120" required>
-</label>
-</div>
-<label>Social media profile link<input name="social_url" type="url" placeholder="https://www.instagram.com/yourprofile" maxlength="500" required>
-<small>Instagram, Facebook, LinkedIn, TikTok or Threads.</small>
-</label>
-<label>Which experience interests you?<select name="experience" id="experience-interest" required>
-<option value="">Choose an experience</option>{% for slug, experience in experiences %}<option value="{{ slug }}">{{ experience.name }}</option>
-{% endfor %}
-</select>
-</label>
-<label>Tell us what drew you to the club<textarea name="message" rows="4" maxlength="3000">
-</textarea>
-</label>
-<label class="consent">
-<input name="consent" type="checkbox" value="1" required>
-<span>I agree to be contacted about my application and club invitations. I have read the <a href="{{ vnv_url }}/community-privacy" target="_blank" rel="noopener">application privacy notice</a>.</span>
-</label>
-<button type="submit" class="button">Send my message <span aria-hidden="true">↗</span>
-</button>
-</form>
+<button class="button" type="button" data-wf-interest-open>Express interest ↗</button>
+<noscript><p>Enable JavaScript to express interest, or <a href="/club/index.php?view=signup">create an account</a>.</p></noscript>
 {% endif %}
 </div>
 </section>
@@ -215,14 +171,15 @@
 <h2 id="title-{{ slug }}">{{ experience.name }}</h2>
 <p>{{ experience.text }}</p>
 <p>{{ experience.includes }}</p>
-<a class="button" href="#interest" data-interest="{{ slug }}">I’m interested in this experience</a>
+<a class="button" href="#interest" data-wf-interest-open data-interest="{{ slug }}">I’m interested in this experience</a>
 <p class="fine">Proposed club experience. Dates, locations and details will be shared as the club takes shape.</p>
 </div>
 </div>
 </dialog>
 {% endfor %}
 
-<script defer src="{{ asset_for('assets/waterfront/club.js') }}">
+{% include 'templates/components/waterfrontInterestWizard.twig' %}
+<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'interest-1'}) }}">
 </script>
 </body>
 </html>
