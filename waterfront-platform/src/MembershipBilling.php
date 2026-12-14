@@ -81,15 +81,16 @@ final class MembershipBilling
         $this->club->audit($admin['id'],'membership_billing_settings','annual');
     }
 
-    public function gate(?int $now = null): array
+    public function gate(?int $now = null, ?string $memberEmail = null): array
     {
         $settings = $this->configuration();
         $now ??= time();
         $opens = !empty($settings['opens_at']) ? (int)$settings['opens_at'] : null;
         $scheduled = !empty($settings['payments_enabled']) && $opens !== null;
         $provider = $scheduled ? $this->club->paymentProviders()->annualReady() : false;
+        $sandbox = $memberEmail !== null && $this->club->paymentProviders()->annualSandboxReady($memberEmail);
         return ['open'=>$scheduled && $provider && $opens <= $now,'opens_at'=>$opens,
-            'scheduled'=>$scheduled,'provider_ready'=>$provider];
+            'scheduled'=>$scheduled,'provider_ready'=>$provider,'sandbox'=>$sandbox];
     }
 
     public function toggle(array $admin, bool $enabled): void
@@ -223,12 +224,14 @@ final class MembershipBilling
     {
         $this->member($member);
         return $this->q("SELECT o.id,o.concept,o.state,o.amount_cents,COALESCE(p.program,'member') AS program,
-            v.verified_at,t.paid_at,t.starts_at,t.ends_at,g.grant_type,r.state AS request_state
+            v.verified_at,t.paid_at,t.starts_at,t.ends_at,g.grant_type,r.state AS request_state,
+            CASE WHEN SUBSTR(c.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment
             FROM club_membership_offers o JOIN club_membership_requests r ON r.id=o.request_id
             LEFT JOIN club_membership_offer_programs p ON p.offer_id=o.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
             LEFT JOIN club_membership_terms t ON t.offer_id=o.id
             LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
+            LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id
             WHERE o.user_id=? AND (o.state='direct' OR v.offer_id IS NOT NULL OR t.offer_id IS NOT NULL)
             ORDER BY o.created_at DESC LIMIT 100",[$member['id']])->fetchAll();
     }

@@ -106,7 +106,16 @@ $check(!$billing->gate($opening-1)['open'] && $billing->gate($opening)['open'],'
 $db->exec('UPDATE club_membership_billing SET opens_at=1'); // Simulate a reached date in an isolated fixture.
 $gateway=new AnnualFixtureGateway();
 $payments=new MembershipPayments($db,$club,$gateway);
+$billing->toggle($admin,false);
+$_ENV['WATERFRONT_ENV']='production';
+$_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']=$member['email'];
+$check(!$billing->gate()['open'] && $billing->gate(null,$member['email'])['sandbox']
+    && !$billing->gate(null,$sponsor['email'])['sandbox'],'Hosted Sandbox is limited to the dedicated account and leaves public checkout closed');
+$_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='1';
+$deny(fn()=>$payments->createForMember($member,$offer,'platform'),409);
+$_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
 $deny(fn()=>$payments->createForMember($other,$offer,'platform'),409);
+$deny(fn()=>$payments->createForMember($sponsor,$sponsorOffer['id'],'platform'),409);
 $link=$payments->createForMember($member,$offer,'platform');
 $check($payments->createForMember($member,$offer,'platform')===$link && count($gateway->rows)===1,'Opening checkout twice reuses the current provider session');
 $session=array_key_first($gateway->rows);
@@ -115,6 +124,8 @@ $replacement=$payments->createForMember($member,$offer,'platform');
 $check($link!==$replacement && count($gateway->rows)===2,'An unpaid expired checkout can be replaced');
 $session=array_key_last($gateway->rows);
 $gateway->paid($session);
+unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']);
+$_ENV['WATERFRONT_ENV']='local';
 $billing->toggle($admin,false);
 $deny(fn()=>$payments->createForMember($sponsor,$sponsorOffer['id'],'platform'),409);
 $gateway->rows[$session]->amount_total--;

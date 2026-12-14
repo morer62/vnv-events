@@ -279,6 +279,24 @@ final class PaymentProviders
         }
     }
 
+    /** A hosted QA checkout is independent of the public sale schedule. */
+    public function annualSandboxReady(?string $email): bool
+    {
+        $allowed = strtolower(trim(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL')));
+        if (setting('WATERFRONT_ENV') !== 'production'
+            || setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0') !== '0'
+            || filter_var($allowed,FILTER_VALIDATE_EMAIL) === false
+            || strtolower(trim($email ?? '')) !== $allowed) return false;
+        try {
+            $provider = $this->activeCredentials();
+            return $provider && $provider['provider_type'] === 'stripe' && $provider['environment'] === 'sandbox'
+                && str_starts_with($provider['secret_key'],'sk_test_')
+                && str_starts_with($provider['webhook_secret'],'whsec_');
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /** Keep inactive provider webhook keys available for late, already-issued payment events. */
     public function webhookCandidates(): array
     {

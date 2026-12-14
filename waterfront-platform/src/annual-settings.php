@@ -8,6 +8,7 @@ $amount = static fn (?int $cents): string => $cents===null?'':number_format($cen
     <h2>Membership payment gateway</h2>
     <p role="status"><strong><?= $gate['open'] ? 'Open' : 'Closed' ?></strong><?= $gate['opens_at'] ? ' · Scheduled for '.h(MembershipBilling::date($gate['opens_at'])) : ' · Exact opening time not announced' ?></p>
     <p>Opens only when the switch is enabled, the scheduled Eastern date and time has arrived, and Waterfront has an active live Stripe provider and webhook.</p>
+    <p class="wf-form-help">Hosted Sandbox QA is separate. It requires a verified active Stripe Sandbox provider with a signing secret, live payments disabled, and a dedicated test email set in the private server configuration.</p>
     <?php if ($gate['scheduled'] && !$gate['provider_ready']): ?><p class="wf-payment-notice">The provider or private live gate is not ready. No member can start checkout.</p><?php endif; ?>
     <?php if ($rates): ?>
         <?php startForm('membership-billing-toggle',['enabled'=>empty($rates['payments_enabled'])?'1':'0']); ?>

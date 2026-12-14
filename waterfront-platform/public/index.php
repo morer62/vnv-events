@@ -658,12 +658,12 @@ else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complime
 <td data-label="Mode"><?= h($p['environment']==='production'?'Production':'Sandbox') ?></td>
 <td data-label="Currency"><?= h($p['currency']) ?></td>
 <td data-label="Status"><span class="wf-user-badge<?= $p['is_active']?' is-active':'' ?>"><?= $p['is_active']?'Active':'Inactive' ?></span></td>
-<td data-label="Verified"><?= $p['is_verified']?'Verified':'Not verified' ?><?= $p['last_verified_at']?' · '.h(eastern($p['last_verified_at'])):'' ?></td>
+<td data-label="Verified"><?= $p['is_verified']?'API key verified':'API key not verified' ?><?= $p['last_verified_at']?' · '.h(eastern($p['last_verified_at'])):'' ?><?php if ($p['provider_type']==='stripe'): ?><br><small><?= $p['has_webhook']?'Webhook secret saved':'Webhook secret missing' ?></small><?php endif; ?></td>
 <td data-label="Actions"><?php if (!$p['is_active']): ?><a href="?view=operations&amp;section=payment-settings&amp;edit=<?= h($p['id']) ?>#provider-form">Edit</a><?php else: ?>Active provider<?php endif; ?>
 <?php startForm('payment-provider-verify',['provider_id'=>$p['id']]); button('Test'); ?>
 <?php if ($p['is_active']): startForm('payment-provider-deactivate',['provider_id'=>$p['id']]); button('Deactivate');
-elseif ($p['is_verified'] && $p['provider_type']==='stripe'): startForm('payment-provider-activate',['provider_id'=>$p['id']]); button('Activate');
-else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':'Test before activating' ?><?php endif; ?></td></tr>
+elseif ($p['is_verified'] && $p['provider_type']==='stripe' && $p['has_webhook']): startForm('payment-provider-activate',['provider_id'=>$p['id']]); button('Activate');
+else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':($p['is_verified']?'Add the webhook secret in Edit to activate':'Test before activating') ?><?php endif; ?></td></tr>
 <?php endforeach; ?>
 <?php if (!$providerRows): ?><tr><td colspan="7">No Waterfront payment provider configured yet.</td></tr><?php endif; ?>
 </tbody></table></div>

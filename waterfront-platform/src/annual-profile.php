@@ -4,7 +4,7 @@ $billing = $club->billing();
 $annualRates = $billing->configuration();
 if (!$annualRates || empty($u['verified_at'])) return;
 $annualPath = $billing->path($u);
-$annualGate = $billing->gate();
+$annualGate = $billing->gate(null,$u['email'] ?? null);
 $statements = $billing->statements($u);
 $currentProgram = $annualPath['program'] ?? '';
 $reservedFounder = $annualPath['founder_cents'] ?? null;
@@ -16,6 +16,7 @@ $annualStatus = $latestApplication['state'] ?? '';
         <?php if ($annualGate['opens_at']): ?> · Scheduled opening: <?= h(MembershipBilling::date($annualGate['opens_at'])) ?>
         <?php else: ?> · Payment opens in January 2027. Exact day and time will be announced here.<?php endif; ?>
     </p>
+    <?php if ($annualGate['sandbox']): ?><p class="wf-payment-notice">Stripe Sandbox · Test account only. Use a Stripe test card. No real charge is made.</p><?php endif; ?>
     <?php if (!$annualGate['open'] && !$annualGate['scheduled'] && $annualGate['opens_at']): ?><p>Checkout is paused. Check this page for updates.</p><?php endif; ?>
     <?php if (!$currentProgram || ($u['status']==='pending' && !$annualStatus)): ?>
     <?php startForm('membership-path-save'); ?>
@@ -63,12 +64,13 @@ $annualStatus = $latestApplication['state'] ?? '';
         <?php foreach ($statements as $statement): $paid = $statement['paid_at'] ?? $statement['verified_at']; ?>
             <article class="wf-annual-statement">
                 <strong><?= h($statement['concept']) ?></strong>
+                <?php if ($statement['sandbox_payment']): ?><p>Stripe Sandbox · Test transaction</p><?php endif; ?>
                 <p><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:(int)$statement['amount_cents'])) ?> USD
                     · <?= h($statement['grant_type']==='complimentary'?'Complimentary':($statement['paid_at']?'Term activated':($paid?'Payment verified · Awaiting activation':'Awaiting payment'))) ?></p>
                 <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><p>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></p><?php endif; ?>
                 <?php if ($statement['ends_at']): ?><p>Term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></p><?php endif; ?>
                 <?php if (!$paid && $statement['state']==='direct' && $statement['request_state']==='offer_pending'): ?>
-                    <?php if ($annualGate['open']): startForm('annual-membership-checkout',['offer'=>$statement['id']]); button('Pay annual membership');
+                    <?php if ($annualGate['open'] || $annualGate['sandbox']): startForm('annual-membership-checkout',['offer'=>$statement['id']]); button($annualGate['sandbox']?'Run Stripe test payment':'Pay annual membership');
                     else: ?><p>Payment is not available yet.</p><?php endif; ?>
                 <?php endif; ?>
             </article>

@@ -321,9 +321,13 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
             return ['message'=>'Annual amount reserved in the account. No charge was made.'];
         case 'annual-membership-checkout':
-            if (!$club->billing()->gate()['open']) throw new ClubError('Membership checkout is closed.',409);
+            $gate = $club->billing()->gate(null,$u['email'] ?? null);
+            if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Membership checkout is closed.',409);
             $provider = $club->paymentProviders()->activeCredentials();
-            if (!$provider || !$club->paymentProviders()->annualReady()) throw new ClubError('Membership payments are temporarily unavailable.',409);
+            if (!$provider || ($gate['sandbox'] && $provider['environment']!=='sandbox')
+                || (!$gate['sandbox'] && !$club->paymentProviders()->annualReady())) {
+                throw new ClubError('Membership payments are temporarily unavailable.',409);
+            }
             return ['checkout_url'=>$club->membershipPayments($provider)->createForMember($u,inputText($data,'offer'),'platform')];
         case 'annual-membership-activate':
             $club->staffOnly($u,true);

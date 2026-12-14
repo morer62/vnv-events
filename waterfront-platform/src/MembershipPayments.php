@@ -59,7 +59,8 @@ final class MembershipPayments
             }
             if ($direct) {
                 $this->query('UPDATE club_membership_billing SET payments_enabled=payments_enabled WHERE id=1');
-                if (!$this->club->billing()->gate()['open']) throw new ClubError('Membership checkout is closed.',409);
+                $gate = $this->club->billing()->gate(null,$offer['member_email']);
+                if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Membership checkout is closed.',409);
                 if ($this->query('SELECT program FROM club_membership_offer_programs WHERE offer_id=?',[$offerId])->fetchColumn()==='sponsor'
                     && $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$offer['user_id']])->fetchColumn()!=='approved') {
                     throw new ClubError('The sponsor profile is not approved for payment.',409);
