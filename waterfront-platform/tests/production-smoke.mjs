@@ -36,6 +36,11 @@ for (const email of emails) {
       ['?view=operations&section=sponsors', 'Sponsor profiles'],
       ['?view=operations&section=partners', 'Preferred Partners'],
       ['?view=operations&section=crm', 'CRM Leads'],
+      ...(process.argv.includes('--crm') ? [
+        ['?view=operations&section=crm&group=partners', 'Sponsors &amp; Media'],
+        ['?view=operations&section=crm-lead&group=members', 'Founding Mom Prospects'],
+        ['?view=operations&section=crm-settings&type=status', 'To Be Contacted'],
+      ] : []),
       ['?view=operations&section=events', 'New free experience'],
       ['?view=operations&section=roster', 'Open roster'],
       ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing', 'Membership Pricing &amp; Payments']] : []),

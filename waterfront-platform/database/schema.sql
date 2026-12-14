@@ -328,6 +328,19 @@ CREATE TABLE IF NOT EXISTS club_crm_history (
     FOREIGN KEY (actor_id) REFERENCES club_users(id),
     UNIQUE (lead_id, revision)
 );
+CREATE TABLE IF NOT EXISTS club_crm_category_profiles (
+    category_id CHAR(32) PRIMARY KEY,
+    profile VARCHAR(12) NOT NULL,
+    FOREIGN KEY (category_id) REFERENCES club_crm_categories(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_crm_lead_details (
+    lead_id CHAR(32) PRIMARY KEY,
+    fields TEXT NOT NULL,
+    FOREIGN KEY (lead_id) REFERENCES club_crm_leads(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_crm_defaults (
+    default_id CHAR(32) PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS club_tokens (
     digest CHAR(64) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,

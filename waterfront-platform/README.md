@@ -2,6 +2,12 @@
 
 This branch contains a runnable club and private event gallery, **not** a cutover or a store release. The existing public Waterfront landing, existing applicant records, VNV customer login, payments and live ticket sales are unchanged. This service does not import their tables or read their credentials.
 
+## Club CRM
+
+**Club management → CRM** separates **Sponsors & Media** and **Members**. Each subcategory chooses a Sponsor, Media, or Member form. **CRM Settings** manages subcategories, stages and outreach statuses. Changes to outreach status or stage preserve the prior values, author, date and change note. A prospect's CRM membership status is informational; it never changes membership access or billing.
+
+Run `php bin/club.php migrate` from this directory to add the form fields and groups. Existing leads, IDs, history and archives are preserved. Legacy subcategories can be assigned a form in CRM Settings; their leads remain in **All leads** until then. No contacts are imported. The browser workflow test is `node tests/crm-browser.mjs` (a disposable local SQLite database; set `WATERFRONT_QA_CHROME` if needed).
+
 ## Implemented
 
 - Standalone PHP 8.2 service, PDO schema and API. Separate site cookie, hashed revocable mobile tokens, adult/terms acceptance, verified registration, password recovery, approved member access, name editing and account deletion. Local email capture is enabled only with `WATERFRONT_ENV=local`.

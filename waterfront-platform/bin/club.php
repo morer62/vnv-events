@@ -18,6 +18,7 @@ try {
             }
             WaterfrontIdentityRepository::install($db);
             MembershipBilling::install($db);
+            Crm::install($db);
             echo "Waterfront schema available.\n";
             break;
         case 'grant':

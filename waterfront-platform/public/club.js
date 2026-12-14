@@ -111,6 +111,19 @@ if (shell) {
 }
 
 const providerDialog = document.getElementById('provider-form');
+const crmCategory = document.querySelector('[data-wf-crm-category]');
+if (crmCategory instanceof HTMLSelectElement) {
+    const fields = crmCategory.form.querySelectorAll('[data-wf-crm-profile]');
+    const showProfile = () => {
+        const profile = crmCategory.selectedOptions[0]?.dataset.profile;
+        for (const fieldset of fields) {
+            fieldset.hidden = fieldset.dataset.wfCrmProfile !== profile;
+            fieldset.disabled = fieldset.hidden;
+        }
+    };
+    crmCategory.addEventListener('change', showProfile);
+    showProfile();
+}
 if (providerDialog instanceof HTMLDialogElement) {
     const openButton = document.querySelector('[data-open-payment-provider]');
     let returnFocus = openButton;

@@ -279,6 +279,13 @@
 .wf-crm-editor textarea{min-height:6rem}
 .wf-crm-actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:1rem 0}
 .wf-crm-actions a{display:inline-flex;align-items:center;min-height:44px}
+.wf-crm-group-nav{display:flex;flex-wrap:wrap;gap:.5rem;border-bottom:1px solid #c8d8cd}
+.wf-crm-group-nav a{display:inline-flex;align-items:center;min-height:44px;padding:.55rem .9rem;border-bottom:3px solid transparent;color:#24584e;font-weight:700;text-decoration:none}
+.wf-crm-group-nav a[aria-current="page"]{border-bottom-color:#2d6b61;background:#edf4ee}
+.wf-crm-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;padding:1rem;border:1px solid #d6dfd5;border-radius:.6rem;min-width:0}
+.wf-crm-fields[hidden]{display:none}
+.wf-crm-fields legend{float:none;width:auto;margin:0;padding:0 .35rem;font-size:1rem;font-weight:700}
+@media(max-width:700px){.wf-crm-fields{grid-template-columns:1fr}}
 @media(max-width:700px){.wf-crm-filter,.wf-crm-editor form{grid-template-columns:1fr}.wf-crm-actions>*{flex:1 1 100%}.wf-crm-actions button{width:100%}}
 
 /* Level 5 only: private profile, with Waterfront's paper, sage and gold palette. */
