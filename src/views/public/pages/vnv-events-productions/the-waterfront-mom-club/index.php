@@ -36,6 +36,14 @@ if ($verify !== "") {
 }
 $root = dirname(__DIR__, 6);
 require_once $root . '/waterfront-platform/src/WebsiteRequests.php';
+$foundingRates = null;
+try {
+    require_once $root . '/waterfront-platform/src/bootstrap.php';
+    $db = connectClub();
+    $foundingRates = (new Club($db, sendClubLink(...)))->billing()->configuration();
+} catch (Throwable $e) {
+    error_log('Waterfront public membership rates unavailable: ' . get_class($e));
+}
 $interestFlash = $_SESSION['wf_interest_flash'] ?? [];
 unset($_SESSION['wf_interest_flash']);
 $interestDraft = $interestFlash['draft'] ?? [];
@@ -68,6 +76,8 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "application" => $application,
     "private_link" => $verify !== '',
     "club_url" => WaterfrontClub::url(),
+    "founding_rates" => $foundingRates,
+    "founding_available" => $foundingRates && time() < MembershipBilling::cutoff(),
     "submit_url" =>
         $waterfront_front_door ?? false
             ? "/?action=apply"

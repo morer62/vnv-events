@@ -161,6 +161,17 @@ h2 em {
   font-size: 13px;
   line-height: 1.45;
 }
+.wf-founding { padding-block: clamp(30px, 6vw, 78px); }
+.wf-founding-overview { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,330px),1fr)); gap: 14px; align-items: center; }
+.wf-founding-overview h2 { margin-block: 6px; }
+.wf-founding-price { display: grid; gap: 4px; padding: 14px 17px; border: 1px solid #d7c7a4; border-radius: 14px; background: #fcf9f0; }
+.wf-founding-price strong { font: clamp(30px,5vw,48px)/1.08 var(--serif); }
+.wf-founding-price small, .wf-founding-price span { font-size: 13px; }
+.wf-founding-steps { list-style: none; margin: 18px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 10px; }
+.wf-founding-steps li { border-left: 2px solid #a8762b; background: #eef1e7; padding: 12px 14px; border-radius: 0 12px 12px 0; }
+.wf-founding-steps li span { color: #71521e; font-weight: 600; font-size: 12px; }
+.wf-founding-steps li h3 { font-size: 25px; margin: 2px 0; }
+.wf-founding-steps li p { font-size: 14px; margin: 4px 0 0; }
 .quiet {
   display: block;
   margin-top: 20px;

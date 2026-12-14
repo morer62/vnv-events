@@ -267,6 +267,18 @@ final class PaymentProviders
         return $this->activeCredentials();
     }
 
+    public function annualReady(): bool
+    {
+        try {
+            $provider = $this->activeCredentials();
+            if (!$provider || $provider['provider_type'] !== 'stripe' || !str_starts_with($provider['webhook_secret'],'whsec_')) return false;
+            if ($provider['environment'] === 'production') return setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0') === '1';
+            return setting('WATERFRONT_ENV') === 'local' && setting('WATERFRONT_TEST_CHECKOUT_ENABLED','0') === '1';
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /** Keep inactive provider webhook keys available for late, already-issued payment events. */
     public function webhookCandidates(): array
     {

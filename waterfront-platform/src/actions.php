@@ -311,6 +311,37 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'membership-renewal-request':
             $club->membership()->requestRenewal($u);
             return ['message'=>'Your renewal request is ready for the club team to review. No payment has been taken.'];
+        case 'membership-path-save':
+            $club->billing()->profile($u,inputText($data,'program'));
+            return ['message'=>'Your profile type has been saved.'];
+        case 'annual-membership-request':
+            $club->billing()->request($u,$data);
+            return ['message'=>'Membership request received. No payment was taken.'];
+        case 'annual-membership-approve':
+            $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
+            return ['message'=>'Annual amount reserved in the account. No charge was made.'];
+        case 'annual-membership-checkout':
+            if (!$club->billing()->gate()['open']) throw new ClubError('Membership checkout is closed.',409);
+            $provider = $club->paymentProviders()->activeCredentials();
+            if (!$provider || !$club->paymentProviders()->annualReady()) throw new ClubError('Membership payments are temporarily unavailable.',409);
+            return ['checkout_url'=>$club->membershipPayments($provider)->createForMember($u,inputText($data,'offer'),'platform')];
+        case 'annual-membership-activate':
+            $club->staffOnly($u,true);
+            $provider = $club->paymentProviders()->activeCredentials();
+            $club->membershipPayments($provider)->verifyOffer($u,inputText($data,'offer'));
+            $club->manualMemberships()->grant($u,inputText($data,'offer'),'verified_checkout','','Annual payment reviewed and activated.','');
+            return ['message'=>'Payment verified and annual access activated.'];
+        case 'annual-membership-email':
+            $club->billing()->notify($u,inputText($data,'offer'));
+            return ['message'=>'The email service accepted the private membership notice. No payment was initiated.'];
+        case 'membership-billing-save':
+            $result = $club->billing()->configuration();
+            $club->billing()->save($u,inputText($data,'member_price'),inputText($data,'founder_price'),
+                inputText($data,'sponsor_price'),inputText($data,'opens_at'),!empty($result['payments_enabled']));
+            return ['message'=>'Annual prices and Eastern opening time saved.'];
+        case 'membership-billing-toggle':
+            $club->billing()->toggle($u,isChecked($data,'enabled'));
+            return ['message'=>'Membership checkout switch updated.'];
         case 'membership-review':
             $club->membership()->review($u,inputText($data,'member'),inputText($data,'kind'),inputText($data,'decision'));
             return ['message'=>'Review saved. No access or payment link was issued.'];

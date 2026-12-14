@@ -29,6 +29,7 @@ final class StripeMembershipGateway implements MembershipPaymentGateway
             'user_id' => $offer['user_id'],
         ];
         $base = storefrontUrl();
+        $idempotency = 'waterfront-membership-' . $offer['id'] . '-' . ($offer['checkout_attempt'] ?? '1');
         return $this->client->checkout->sessions->create([
             'mode' => 'payment',
             'payment_method_types' => ['card'],
@@ -49,8 +50,8 @@ final class StripeMembershipGateway implements MembershipPaymentGateway
             'success_url' => $base . '/index.php?view=profile&checkout_return=1',
             'cancel_url' => $base . '/index.php?view=profile&checkout_return=cancelled',
         ], $account === 'platform'
-            ? ['idempotency_key' => 'waterfront-membership-' . $offer['id'] . '-1']
-            : ['stripe_account' => $account, 'idempotency_key' => 'waterfront-membership-' . $offer['id'] . '-1']);
+            ? ['idempotency_key' => $idempotency]
+            : ['stripe_account' => $account, 'idempotency_key' => $idempotency]);
     }
 
     public function retrieve(string $sessionId, string $account): object

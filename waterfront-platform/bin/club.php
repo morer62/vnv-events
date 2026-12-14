@@ -17,6 +17,7 @@ try {
                 $db->exec($statement . ($mysql ? ' ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci' : ''));
             }
             WaterfrontIdentityRepository::install($db);
+            MembershipBilling::install($db);
             echo "Waterfront schema available.\n";
             break;
         case 'grant':

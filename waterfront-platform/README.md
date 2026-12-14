@@ -77,6 +77,14 @@ For the initial inbox deployment, run the additive `php waterfront-platform/bin/
 
 Run `node tests/website-interest.mjs` from `waterfront-platform/` for the real public wizard, router and SQLite persistence on loopback, with a fixture CAPTCHA service. Use `node tests/http.mjs --mounted --browser` for the authenticated queue, status transitions, and role restrictions.
 
+### Founding memberships and annual billing
+
+Deploy with Git and run `php waterfront-platform/bin/club.php migrate` to add the pricing and onboarding tables. The migration seeds $290 annual member pricing and the $101.50 first-year founding rate. It preserves registrations created through January 15, 2027 Eastern and leaves the online gate closed, the precise opening time unset and sponsor pricing blank. Registered founding prices are snapshotted; changing settings affects new eligible registrations, not previous registrations or authorized amounts.
+
+Level 1 configures prices and the Eastern opening time under **Settings → Membership Pricing & Payments**. Approve the application to put a fixed annual charge in its owner's account; no order estimate or document is required for this flow. Approve organizations in Sponsor profiles first and review a vendor's first experience, monthly commitment and preferred pricing. Payment remains unavailable until the Level 1 switch, the scheduled time and the already-existing live Stripe provider, webhook and private server gate are all ready. The member starts hosted checkout from their own account. The existing payment ledger records verification and Level 1 separately activates the term. No public checkout, automatic renewal or card storage is introduced. Closing checkout stops new redirects; a checkout already open at Stripe can still complete.
+
+Test with `php tests/annual-billing.php` and the mounted HTTP suite. After deploy, run the production smoke with `--web-only --annual` to confirm the Level 1 settings, public founding offer and signup choices without creating a real applicant or charge.
+
 To enroll a new authorized Waterfront operator from the hosting terminal, run `php bin/club.php invite-admin operator@example.org "Operator Name"`. A pending Level 1 account has no working password or permissions until its holder sets a password with the one-hour activation link. Renewal invalidates the earlier invitation and is allowed only while the same administrator is pending. Do not send passwords or activation links in chat, grant roles from VNV's database, or use the command to overwrite an existing account.
 
 ## Complimentary membership and tickets (no payment setup)

@@ -1,6 +1,17 @@
 const filters = [...document.querySelectorAll('[data-category]')];
 const activities = [...document.querySelectorAll('[data-activity]')];
 const empty = document.getElementById('filter-empty');
+const vendorChoices = [...document.querySelectorAll('[data-wf-vendor-choice]')];
+const vendorFields = document.querySelector('[data-wf-vendor-fields]');
+if (vendorFields && vendorChoices.length) {
+    const syncVendorForm = () => {
+        const active = vendorChoices.some(item => item.checked && item.value === '1');
+        vendorFields.hidden = !active;
+        vendorFields.querySelectorAll('input, textarea').forEach(item => { item.disabled = !active; item.required = active; });
+    };
+    vendorChoices.forEach(item => item.addEventListener('change', syncVendorForm));
+    syncVendorForm();
+}
 
 function renderActivities() {
     const selected = new Set(filters.filter(input => input.checked).map(input => input.dataset.category));

@@ -159,6 +159,31 @@ try {
     assert.equal((await api('courtesy-term-grant',gift,staff.token)).status,403);
     assert.equal((await api('courtesy-term-grant',gift,token)).status,403);
     const adminCookie=await webSession('owner@example.test');
+    const billingView='view=operations&section=annual-billing';
+    const billingPage=await (await fetch(base+'/index.php?'+billingView,{headers:{Cookie:adminCookie}})).text();
+    assert.match(billingPage,/Membership Pricing &amp; Payments/);
+    assert.match(billingPage,/value="290.00"/);
+    assert.match(billingPage,/value="101.50"/);
+    assert.match(billingPage,/>Closed<\/strong>/);
+    assert.equal((await webAction(billingView,adminCookie,{action:'membership-billing-toggle',enabled:'1'})).status,422,'do not enable without an opening time');
+    assert.equal((await api('membership-billing-toggle',{enabled:true},staff.token)).status,403,'Level 4 cannot open online membership checkout');
+    const annualQA = await verifiedAccount('annual-qa@example.test','Annual Profile QA');
+    const annualCookie = await webSession('annual-qa@example.test');
+    const accountView='view=profile';
+    assert.equal((await webAction(accountView,annualCookie,{action:'membership-path-save',program:'member'})).status,303);
+    const annualProfile = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
+    assert.match(annualProfile,/Founding price reserved: \$101\.50/);
+    assert.match(annualProfile,/Request membership/);
+    assert.equal((await webAction(accountView,annualCookie,{action:'annual-membership-request'})).status,303);
+    const membershipRequest=cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("SELECT id FROM club_membership_requests WHERE user_id=?"); $q->execute([$argv[1]]); echo $q->fetchColumn();',annualQA.user.id]);
+    assert.equal((await webAction('view=operations&section=membership',adminCookie,{action:'annual-membership-approve',request:membershipRequest})).status,303);
+    const approvedAnnual = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
+    assert.match(approvedAnnual,/Membership statements/);
+    assert.match(approvedAnnual,/Awaiting payment/);
+    assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
+    // Separate the synthetic signup/authorization scenario from the large
+    // operations suite that also uses the exact same loopback IP.
+    cli(['-r','require "src/bootstrap.php"; $stmt=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); $stmt->execute([hash("sha256","write-ip|127.0.0.1|".(intdiv(time(),300)*300))]);']);
     const websiteRequest = cli(['-r','require "src/bootstrap.php"; $db=connectClub(); $id=Club::issueId(); $contact=WebsiteRequests::contact(["name"=>"Local Interest QA","email"=>"interest@example.test","consent"=>"1","interests"=>["waterfront-brunch"]]); $queue=(new Club($db, sendClubLink(...)))->websiteRequests(); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); echo $id;']);
     const requestView = 'view=home';
     const adminRequests = await (await fetch(base+'/index.php?'+requestView,{headers:{Cookie:adminCookie}})).text();
@@ -511,7 +536,7 @@ try {
     assert.match(paymentPage,/Payment providers/);
     assert.match(paymentPage,/Initialize private payment storage|Add payment provider/);
     assert.match(paymentPage,/Level 1 \/ Administrator/);
-    assert.match(paymentPage,/Membership checkout: Closed/);
+    assert.match(paymentPage,/Legacy agreement checkout: Closed/);
     const memberDirectory = await (await adminGet('view=operations&section=users&tab=members&q=QA%20Member')).text();
     assert.match(memberDirectory,/test-local@example.test/);
     assert.match(memberDirectory,/Club capacity by county/);

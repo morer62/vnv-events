@@ -78,6 +78,28 @@ CREATE TABLE IF NOT EXISTS club_membership_offer_programs (
     program VARCHAR(12) NOT NULL,
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id) ON DELETE CASCADE
 );
+-- Annual prices and the independent customer-facing checkout schedule.
+CREATE TABLE IF NOT EXISTS club_membership_billing (
+    id INT PRIMARY KEY,
+    member_cents INT NOT NULL,
+    founder_cents INT NOT NULL,
+    sponsor_cents INT NULL,
+    payments_enabled INT NOT NULL DEFAULT 0,
+    opens_at BIGINT NULL,
+    updated_at BIGINT NOT NULL,
+    updated_by CHAR(32) NULL
+);
+-- Level 5 uses the existing identity. The track is not an access grant.
+CREATE TABLE IF NOT EXISTS club_membership_paths (
+    user_id CHAR(32) PRIMARY KEY,
+    program VARCHAR(12) NULL,
+    founder_cents INT NULL,
+    vendor_title VARCHAR(140) NULL,
+    vendor_plan VARCHAR(600) NULL,
+    vendor_price VARCHAR(250) NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS club_sponsor_profiles (
     user_id CHAR(32) PRIMARY KEY,
     organization VARCHAR(140) NOT NULL,
@@ -100,8 +122,8 @@ CREATE TABLE IF NOT EXISTS club_sponsor_terms (
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id),
     FOREIGN KEY (user_id) REFERENCES club_users(id)
 );
--- A checkout reference is issued only for a signed agreement. This table never
--- contains card data. A return URL cannot mark it paid.
+-- A checkout reference belongs to a signed legacy agreement or authorized
+-- annual membership charge. No card data is stored; return URLs cannot mark it paid.
 CREATE TABLE IF NOT EXISTS club_membership_checkouts (
     offer_id CHAR(32) PRIMARY KEY,
     provider_account VARCHAR(100) NOT NULL,
@@ -111,7 +133,7 @@ CREATE TABLE IF NOT EXISTS club_membership_checkouts (
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
 );
 -- Provider confirmation is recorded separately. Payment alone never grants
--- member or sponsor access; Level 1 explicitly fulfills the signed offer.
+-- member or sponsor access; Level 1 explicitly activates the term.
 CREATE TABLE IF NOT EXISTS club_membership_verified_payments (
     offer_id CHAR(32) PRIMARY KEY,
     provider_session VARCHAR(190) NOT NULL UNIQUE,

@@ -30,6 +30,7 @@ final class Club
     public function partners(): Partners { return new Partners($this->db, $this); }
     public function crm(): Crm { return new Crm($this->db, $this); }
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
+    public function billing(): MembershipBilling { return new MembershipBilling($this->db, $this); }
     public function websiteRequests(): WebsiteRequests { return new WebsiteRequests($this->db, $this); }
     public function memberAccess(): MemberAccess { return new MemberAccess($this->db); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
@@ -145,12 +146,14 @@ final class Club
         // before approval. New web/native forms require the selection.
         $county = trim((string)($data['county'] ?? ''));
         if ($county !== '' && !isset(self::COUNTIES[$county])) throw new ClubError('Choose a South Florida county.');
+        $program = is_string($data['program'] ?? null) ? $data['program'] : '';
+        if ($program !== '' && !isset(MembershipBilling::PROGRAMS[$program])) throw new ClubError('Choose a valid profile type.');
         $referral = strtoupper(trim((string)($data['referral_code'] ?? '')));
         if ($referral !== '' && !preg_match('/\A[A-F0-9]{10}\z/', $referral)) throw new ClubError('Enter a valid referral code.');
         $hash = WaterfrontIdentityRepository::hash(self::password($data['password'] ?? ''));
         $this->rate('signup-email', $email, 3, 3600);
         try {
-            $link = $this->transaction(function () use ($email, $name, $hash, $county, $referral) {
+            $link = $this->transaction(function () use ($email, $name, $hash, $county, $referral, $program) {
                 $id = self::issueId();
                 $referrer = null;
                 if ($referral !== '') {
@@ -159,10 +162,12 @@ final class Club
                         WHERE r.referral_code=? AND $active",[$referral])->fetchColumn();
                     if (!$referrer) throw new ClubError('This referral code is not available.');
                 }
+                $now = time();
                 $this->query('INSERT INTO club_users (id,email,name,password_hash,created_at,terms_version,terms_at) VALUES (?,?,?,?,?,?,?)',
-                    [$id, $email, $name, $hash, time(), self::TERMS, time()]);
+                    [$id, $email, $name, $hash, $now, self::TERMS, $now]);
                 $this->query('INSERT INTO club_member_regions (user_id,county,referral_code,referred_by) VALUES (?,?,?,?)',
                     [$id,$county,strtoupper(substr(self::issueId(),0,10)),$referrer]);
+                $this->billing()->enroll($id, $now, $program ?: null);
                 return $this->token($id, 'verify', 86400);
             });
         } catch (PDOException $e) {
@@ -352,6 +357,12 @@ final class Club
             WHERE r.county=? AND $active AND u.id<>?",[$county,$memberId])->fetchColumn();
         if ($total >= $totalLimit || $inCounty >= $countyLimit)
             throw new ClubError('This county or the club has reached its current capacity.',409);
+    }
+
+    public function guardAnnualCapacity(string $county, string $memberId): void
+    {
+        if (!$this->db->inTransaction()) throw new LogicException('Annual capacity must be checked under a transaction.');
+        if (!$this->memberAccess()->active($memberId)) $this->capacityGuard($county,$memberId);
     }
 
     public function capacities(array $u): array

@@ -172,6 +172,10 @@ try {
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
             $result = clubAction($club, $action, $_POST, $token, $_FILES);
+            if ($action === 'annual-membership-checkout' && str_starts_with((string)($result['checkout_url'] ?? ''),'https://checkout.stripe.com/')) {
+                header('Location: ' . $result['checkout_url'], true, 303);
+                exit;
+            }
             if ($action === 'login') {
                 session_regenerate_id(true);
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -189,6 +193,9 @@ try {
                 'member-restore','operator-status','user-rename' => '?view=operations&section=users&tab=' . (in_array(inputText($_POST,'return_tab'),['team','members','suspended'],true) ? inputText($_POST,'return_tab') : 'team'),
                 'operator-invite' => '?view=operations&section=users&tab=team',
                 'membership-review','membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant' => '?view=operations&section=membership',
+                'annual-membership-approve','annual-membership-activate','annual-membership-email' => '?view=operations&section=membership',
+                'membership-billing-save','membership-billing-toggle' => '?view=operations&section=annual-billing',
+                'membership-path-save','annual-membership-request' => '?view=profile#membership-billing',
                 'website-interest-transition' => '?view=home&requests=' . rawurlencode((string)($result['request_tab'] ?? 'new')) . '#website-requests',
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
@@ -229,7 +236,12 @@ try {
     $admin = $staff && $u['role'] === 'admin';
     $membershipEnabled = MembershipRequests::enabled();
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
-    $allowedSections = $admin ? ['events','roster','users','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
+    if ($u && ($u['role'] ?? '')==='member' && $u['status']==='pending'
+        && in_array($view,['experiences','mine','partners','sponsors','memories','notices'],true)) {
+        header('Location: index.php?view=profile#membership-billing',true,303);
+        exit;
+    }
+    $allowedSections = $admin ? ['events','roster','users','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings','annual-billing'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
     if ($staff) $allowedSections[] = 'membership';
     if (!in_array($section, $allowedSections, true) || ($section === 'moderation' && !$home['community_enabled'])) $section = 'events';
     if ($staff && $view==='operations' && in_array($section,['crm-lead','crm-history'],true)) {
@@ -317,8 +329,8 @@ try {
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
 <?php if (!$u): ?><a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Open interest form <span aria-hidden="true">↗</span></a>
 <p>Interested in joining? Send an interest request. No account needed.</p>
-<?php elseif ($u['status'] === 'pending'): ?><p class="message">Your email is verified. Your club access is awaiting review.</p>
-<a class="button" href="?view=profile">Set up my profile</a>
+<?php elseif ($u['status'] === 'pending'): ?><p class="message">Finish your membership profile or check the status of your request.</p>
+<a class="button" href="?view=profile#membership-billing">Profile &amp; membership</a>
 <?php else: ?><a class="button" href="?view=experiences">Discover Events</a><?php endif; ?>
 </div><?php if (!$u): ?><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
@@ -370,6 +382,9 @@ if ($view === 'signup') field('Your name', 'name', 'text', 'name');
 if (!in_array($view, ['verify','reset','activate-admin','activate-staff'], true)) field('Email address', 'email', 'email', 'email');
 if ($view === 'signup'): ?><label>County <select name="county" required><option value="">Choose your county</option>
 <?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"><?= h($county) ?></option><?php endforeach; ?></select></label>
+<fieldset class="wf-signup-path"><legend>How would you like to join?</legend>
+<?php foreach (MembershipBilling::PROGRAMS as $value=>$label): ?><label class="choice"><input type="radio" name="program" value="<?= h($value) ?>" required<?= inputText($_POST,'program')===$value?' checked':'' ?>> <strong><?= h($label) ?></strong></label><?php endforeach; ?>
+</fieldset><p class="wf-form-help">Registration reserves applicable member pricing. It does not take payment or activate access.</p>
 <label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off"></label><?php endif;
 if (in_array($view, ['login','signup','reset','activate-admin','activate-staff'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
@@ -420,6 +435,7 @@ $memberProfile = $home['member_profile']; ?>
   <span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($u['name'])) ?></span>
   <div><p class="kicker">The Waterfront Mom Club</p><h1>Profile</h1><p class="wf-profile-name"><?= h($u['name']) ?></p></div>
 </header>
+<?php require dirname(__DIR__) . '/src/annual-profile.php'; ?>
 <div class="wf-profile-grid">
   <section class="wf-profile-card wf-profile-access" aria-labelledby="wf-access-title">
     <h2 id="wf-access-title">Club access</h2>
@@ -430,7 +446,7 @@ $memberProfile = $home['member_profile']; ?>
       <?php if ($term['state']==='active' && ($latestRenewal['state'] ?? '')==='fulfilled' && ($nextExpiry=$club->memberAccess()->nextExpiry($u['id'],$term['ends_at']))): ?>
         <div><dt>Next term valid through</dt><dd><?= h(profileDate($nextExpiry-1)) ?></dd></div>
       <?php endif; ?>
-    </dl><?php elseif ($accessStatus==='Pending review'): ?><p>Your club application is pending review.</p><?php endif; ?>
+    </dl><?php elseif ($accessStatus==='Pending review'): ?><p>See Membership &amp; billing for your next step.</p><?php endif; ?>
     <?php if ($region=$home['member_region']): ?><dl class="wf-profile-facts">
       <div><dt>County</dt><dd><?= h($region['county'] ?: 'Not assigned yet') ?></dd></div>
       <?php if ($region['referral_code']): ?><div><dt>Your referral code</dt><dd><code><?= h($region['referral_code']) ?></code></dd></div>
@@ -476,7 +492,7 @@ if ($membershipEnabled && $isMemberProfile && $home['membership_offers']): ?>
 <p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open <?= $club->membershipPaymentEnvironment()==='production'?'private':'TEST' ?> checkout</a></p>
 <?php endif; endif; ?></article><?php endforeach; ?>
 <?php endif;
-if ($u['role']==='member' && !empty($u['verified_at'])): $sponsorProfile=$home['sponsor_profile']; ?>
+if ($u['role']==='member' && !empty($u['verified_at']) && ($u['status']!=='pending' || !$club->billing()->configuration())): $sponsorProfile=$home['sponsor_profile']; ?>
 <section class="wf-profile-card wf-profile-sponsor"><p class="kicker">Organization</p><h2>Sponsor profile</h2>
 <?php if ($sponsorProfile): ?><p class="wf-profile-organization"><?= h($sponsorProfile['organization']) ?></p><?php endif; ?>
 <p><?= $home['sponsor_active'] ? 'Your sponsor access is active.' : 'Submit your organization for review. Profile approval does not activate sponsor access.' ?></p>
@@ -615,7 +631,8 @@ else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complime
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'annual-billing'=>'Membership Pricing & Payments', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<?php if ($section==='annual-billing' && $admin) require dirname(__DIR__) . '/src/annual-settings.php'; ?>
 <?php if ($section === 'payment-settings' && $admin):
     $providerRegistry=$club->paymentProviders();
     $providerRows=$providerRegistry->list($u);
@@ -626,7 +643,8 @@ else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complime
 ?>
 <section class="wf-block"><h2>Payment providers</h2>
 <p>Manage Waterfront's own payment accounts. Credentials are kept in its private vault, separate from VNV Events. Only Level 1 can configure and activate a provider.</p>
-<p class="wf-payment-notice" role="status">Membership checkout: <?= $club->membershipCheckoutReady() ? h($club->membershipPaymentEnvironment()==='production'?'Production provider ready':'Sandbox provider ready') : 'Closed' ?>. A signed agreement is required before a private payment link can be created.</p>
+<p class="wf-payment-notice" role="status">Legacy agreement checkout: <?= $club->membershipCheckoutReady() ? h($club->membershipPaymentEnvironment()==='production'?'Production provider ready':'Sandbox provider ready') : 'Closed' ?>.</p>
+<p>For annual member and sponsor payments without an estimate, manage the prices and opening schedule in <a href="?view=operations&amp;section=annual-billing">Membership Pricing &amp; Payments</a>.</p>
 <?php if (!PaymentProviders::keyReady()): ?>
 <p>Initialize private encrypted storage before entering provider credentials. Back up the generated key with Waterfront's database; losing it makes saved credentials unreadable.</p>
 <?php startForm('payment-provider-key-init'); button('Initialize private payment storage'); ?>
@@ -682,17 +700,30 @@ else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':'Test
 <p>Set up private encryption storage to add your SMTP provider here. This creates a key outside the public website; keep it in your secure server backup. If an older SMTP provider already exists, restore its original key instead.</p>
 <?php startForm('smtp-key-init'); button('Initialize private SMTP storage'); endif; ?></section>
 <?php endif; ?>
-<?php if ($section === 'membership'): $membershipQueue=$club->membership()->queue($u); ?>
-<p><?= $membershipEnabled ? 'Review prepares an agreement. Level 1 can also grant complimentary access.' : 'Review new applications and renewals. Level 1 can grant complimentary access without sending a payment link.' ?></p>
+<?php if ($section === 'membership'): $membershipQueue=$club->membership()->queue($u); $annualBillingReady=$club->billing()->configuration(); ?>
+<p>Review new applications and renewals. Level 1 can authorize annual payment or grant complimentary access.</p>
 <h2>New applicants</h2>
 <?php if (!$membershipQueue['applicants']): ?><p>No verified applications to review.</p><?php endif; ?>
 <div class="wf-membership-queue">
-<?php foreach ($membershipQueue['applicants'] as $applicant): ?><article class="wf-membership-entry" id="applicant-<?= h($applicant['id']) ?>"><h3><?= h($applicant['name']) ?></h3>
+<?php foreach ($membershipQueue['applicants'] as $applicant):
+$annualPath = $annualBillingReady ? $club->billing()->reviewPath($u,$applicant['id']) : null;
+$annualOffer = $annualBillingReady && $applicant['request_id'] ? $club->billing()->offerForRequest($applicant['request_id']) : null;
+?><article class="wf-membership-entry" id="applicant-<?= h($applicant['id']) ?>"><h3><?= h($applicant['name']) ?></h3>
 <p><?= h($applicant['email']) ?> · <?= h($applicant['county'] ?: 'County not assigned') ?> · <?= h(str_replace('_',' ', $applicant['review_state'] ?: 'Awaiting review')) ?></p>
-<?php if (!$applicant['review_state'] || $applicant['review_state']==='requested'):
+<?php if (!empty($annualPath['program'])): ?><p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?><?= $annualPath['program']==='member' && $annualPath['founder_cents']!==null ? ' · Founding rate reserved' : '' ?></p><?php endif; ?>
+<?php if ($annualOffer): require dirname(__DIR__) . '/src/annual-approval.php';
+elseif (!$applicant['review_state'] || $applicant['review_state']==='requested'):
 if ($admin && $applicant['county']): courtesyTermForm($applicant['id'],'member',true);
 elseif ($admin): ?><p><a href="?view=operations&amp;section=users&amp;tab=members&amp;q=<?= rawurlencode($applicant['email']) ?>">Assign county in Users</a></p><?php endif;
-if ($membershipEnabled): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
+if (!empty($annualPath['program'])):
+    if (!$applicant['request_id']): ?><p>Registered. Membership request not yet submitted.</p><?php
+    elseif ($admin): startForm('annual-membership-approve',['request'=>$applicant['request_id']]);
+        if ($annualPath['vendor_title']): ?><p><strong>First experience: <?= h($annualPath['vendor_title']) ?></strong><br><?= h($annualPath['vendor_plan']) ?><br>Preferred member price: <?= h($annualPath['vendor_price']) ?></p>
+        <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
+        if ($annualPath['program']==='sponsor'): ?><p><a href="?view=operations&amp;section=sponsors">Review the organization in Sponsor profiles</a></p><?php endif;
+        button('Authorize annual payment');
+    endif;
+elseif ($membershipEnabled): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');
 elseif ($membershipEnabled && $applicant['review_state']==='offer_pending' && $applicant['request_id']):
 $offer=$club->membershipOffers()->forRequest($u,$applicant['request_id']);
@@ -701,10 +732,19 @@ membershipOfferForm($club,$applicant['request_id'],$offer,$admin); endif; ?>
 <h2>Renewal requests</h2>
 <?php if (!$membershipQueue['renewals']): ?><p>No renewal requests yet.</p><?php endif; ?>
 <div class="wf-membership-queue">
-<?php foreach ($membershipQueue['renewals'] as $renewal): ?><article class="wf-membership-entry"><h3><?= h($renewal['name']) ?></h3><p><?= h($renewal['email']) ?> · <?= h(eastern($renewal['created_at'])) ?> · <?= h(str_replace('_',' ', $renewal['state'])) ?></p>
-<?php if ($renewal['state']==='requested'):
+<?php foreach ($membershipQueue['renewals'] as $renewal):
+$annualPath = $annualBillingReady ? $club->billing()->reviewPath($u,$renewal['user_id']) : null;
+$annualOffer = $annualBillingReady ? $club->billing()->offerForRequest($renewal['id']) : null;
+?><article class="wf-membership-entry"><h3><?= h($renewal['name']) ?></h3><p><?= h($renewal['email']) ?> · <?= h(eastern($renewal['created_at'])) ?> · <?= h(str_replace('_',' ', $renewal['state'])) ?></p>
+<?php if ($annualOffer): require dirname(__DIR__) . '/src/annual-approval.php';
+elseif ($renewal['state']==='requested'):
 if ($admin) courtesyTermForm($renewal['user_id'],'member',true);
-if ($membershipEnabled): startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'offer_pending']); button('Approve for contract'); endif;
+if (!empty($annualPath['program'])):
+    if ($admin): startForm('annual-membership-approve',['request'=>$renewal['id']]);
+        if ($annualPath['vendor_title']): ?><label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> Vendor participation and preferential pricing reviewed.</label><?php endif;
+        button('Authorize annual renewal payment');
+    endif;
+elseif ($membershipEnabled): startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'offer_pending']); button('Approve for contract'); endif;
 startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'declined']); button('Decline renewal');
 elseif ($membershipEnabled && $renewal['state']==='offer_pending'):
 $offer=$club->membershipOffers()->forRequest($u,$renewal['id']);

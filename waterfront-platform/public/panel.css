@@ -364,3 +364,12 @@
 @media (max-width: 440px) {
     .wf-request-details dl { grid-template-columns: 1fr; }
 }
+.wf-annual-profile { margin-block: 1rem; scroll-margin-top: 6rem; }
+.wf-annual-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:12px; }
+.wf-annual-statements { display:grid; gap:10px; }
+.wf-annual-statement {
+    border:1px solid #c9d9ce; border-radius:12px; background:#fff;
+    padding:12px 14px; overflow-wrap:anywhere;
+}
+.wf-annual-statement p { margin:.35rem 0; }
+.wf-signup-path, .wf-annual-profile fieldset { border:1px solid #c9d9ce; border-radius:12px; padding:10px 14px; }

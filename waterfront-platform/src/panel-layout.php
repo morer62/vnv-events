@@ -41,6 +41,7 @@ function panelNavigation(array $u, array $home): array
         ], 'Settings'=>[
             ['Payment Providers', '?view=operations&section=payment-settings', 'card', 'payment-settings'],
             ['SMTP Providers', '?view=operations&section=smtp-settings', 'mail', 'smtp-settings'],
+            ['Membership Pricing & Payments', '?view=operations&section=annual-billing', 'card', 'annual-billing'],
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
     if ($u['role'] === 'staff' && $u['status'] === 'active') {
@@ -52,6 +53,10 @@ function panelNavigation(array $u, array $home): array
             ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],
             ['Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
+    }
+    if (($u['role'] ?? '')==='member' && ($u['status'] ?? '')==='pending') {
+        return ['My club'=>[['Home','?view=home','home','home']],
+            'Account'=>[['Profile & Membership','?view=profile','user','profile']]];
     }
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],

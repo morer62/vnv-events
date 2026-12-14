@@ -38,6 +38,7 @@ for (const email of emails) {
       ['?view=operations&section=crm', 'CRM Leads'],
       ['?view=operations&section=events', 'New free experience'],
       ['?view=operations&section=roster', 'Open roster'],
+      ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing', 'Membership Pricing &amp; Payments']] : []),
     ]) {
       const response = await fetch(base + view, { headers: { Cookie: cookie }, redirect: 'manual' });
       assert.equal(response.status, 200, `Private page ${view} unavailable`);
@@ -101,6 +102,16 @@ for (const email of emails) {
 const publicPages = ['/', '/login/', '/dashboard/', '/club/index.php?view=signup','/club/index.php?view=forgot',
   '/club/index.php?view=privacy','/club/index.php?view=terms','/club/index.php?view=guidelines'];
 if (!process.argv.includes('--web-only')) publicPages.push('/club/api.php?action=home');
+if (process.argv.includes('--annual')) {
+  const pricing = await fetch(origin + '/');
+  assert.equal(pricing.status,200);
+  const html = await pricing.text();
+  assert.ok(html.includes('wf-founding-title') && html.includes('January 15, 2027'),'Founding enrollment is missing from the public home');
+  const signup = await fetch(origin + '/club/index.php?view=signup');
+  assert.equal(signup.status,200);
+  const profileTypes = await signup.text();
+  assert.ok(profileTypes.includes('name="program" value="member"') && profileTypes.includes('name="program" value="sponsor"'),'Signup profile types are missing');
+}
 if (process.argv.includes('--interest')) {
   const landing = await fetch(origin + '/');
   assert.equal(landing.status, 200);

@@ -28,20 +28,44 @@ final class MembershipPayments
     {
         if (!MembershipRequests::enabled()) throw new ClubError('Membership payments are not open yet.', 404);
         $this->club->staffOnly($operator);
+        return $this->checkout($operator, $offerId, $account, false);
+    }
+
+    public function createForMember(array $member, string $offerId, string $account): string
+    {
+        if (($member['role'] ?? '') !== 'member' || empty($member['verified_at']) || ($member['status'] ?? '') === 'suspended')
+            throw new ClubError('Verified club access is required.',403);
+        $this->club->rate('annual-checkout',$member['id'],8,300);
+        return $this->checkout($member, $offerId, $account, true);
+    }
+
+    private function checkout(array $actor, string $offerId, string $account, bool $direct): string
+    {
         if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) {
             throw new ClubError('Configure a valid payment account first.', 409);
         }
         $this->db->beginTransaction();
         try {
             $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
-            $offer = $this->query("SELECT o.*,u.email AS member_email,u.status AS member_status,r.state AS request_state
+            $offer = $this->query("SELECT o.*,u.email AS member_email,u.status AS member_status,r.state AS request_state,
+                COALESCE(g.county,'') AS county
                 FROM club_membership_offers o JOIN club_users u ON u.id=o.user_id
-                JOIN club_membership_requests r ON r.id=o.request_id WHERE o.id=?", [$offerId])->fetch();
-            if (!$offer || $offer['state'] !== 'signed' || !$offer['signed_pdf'] || $offer['member_status'] === 'suspended'
-                || $offer['request_state'] !== 'offer_pending') {
-                throw new ClubError('A signed, approved agreement is required before payment.', 409);
+                JOIN club_membership_requests r ON r.id=o.request_id
+                LEFT JOIN club_member_regions g ON g.user_id=o.user_id WHERE o.id=?", [$offerId])->fetch();
+            if (!$offer || $offer['request_state'] !== 'offer_pending' || $offer['member_status'] === 'suspended'
+                || ($direct ? $offer['state']!=='direct' || $offer['user_id']!==$actor['id']
+                    : $offer['state']!=='signed' || !$offer['signed_pdf'])) {
+                throw new ClubError('An approved membership payment is not available.', 409);
             }
-            if (!hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))) {
+            if ($direct) {
+                $this->query('UPDATE club_membership_billing SET payments_enabled=payments_enabled WHERE id=1');
+                if (!$this->club->billing()->gate()['open']) throw new ClubError('Membership checkout is closed.',409);
+                if ($this->query('SELECT program FROM club_membership_offer_programs WHERE offer_id=?',[$offerId])->fetchColumn()==='sponsor'
+                    && $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$offer['user_id']])->fetchColumn()!=='approved') {
+                    throw new ClubError('The sponsor profile is not approved for payment.',409);
+                }
+                $this->club->guardAnnualCapacity($offer['county'],$offer['user_id']);
+            } elseif (!hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))) {
                 throw new RuntimeException('Signed agreement integrity check failed.');
             }
             if ($this->query('SELECT id FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetchColumn()
@@ -56,8 +80,12 @@ final class MembershipPayments
                     $this->db->commit();
                     return $prior['checkout_url'];
                 }
-                // A completed or expired checkout needs reconciliation or an operator review.
-                throw new ClubError('This checkout needs payment reconciliation before another link can be issued.', 409);
+                if (!$direct || ($session->status ?? '')!=='expired' || ($session->payment_status ?? '')!=='unpaid') {
+                    throw new ClubError('This checkout needs payment reconciliation before another link can be issued.', 409);
+                }
+                // An expired, unpaid hosted checkout cannot capture later. The previous
+                // session gives its replacement a stable provider idempotency key.
+                $offer['checkout_attempt'] = hash('sha256',$prior['provider_session']);
             }
             $session = $this->gateway->create($offer, $account);
             if (!preg_match('/\Acs_[A-Za-z0-9_]{8,185}\z/D', (string)($session->id ?? ''))
@@ -65,9 +93,14 @@ final class MembershipPayments
                 || !str_starts_with((string)($session->url ?? ''), 'https://checkout.stripe.com/')) {
                 throw new RuntimeException('The payment provider did not return a valid hosted checkout.');
             }
-            $this->query('INSERT INTO club_membership_checkouts (offer_id,provider_account,provider_session,checkout_url,created_at) VALUES (?,?,?,?,?)',
-                [$offerId,$account,$session->id,$session->url,time()]);
-            $this->club->audit($operator['id'], 'membership_checkout_created', $offerId);
+            if ($prior) {
+                $this->query('UPDATE club_membership_checkouts SET provider_session=?,checkout_url=?,created_at=? WHERE offer_id=?',
+                    [$session->id,$session->url,time(),$offerId]);
+            } else {
+                $this->query('INSERT INTO club_membership_checkouts (offer_id,provider_account,provider_session,checkout_url,created_at) VALUES (?,?,?,?,?)',
+                    [$offerId,$account,$session->id,$session->url,time()]);
+            }
+            $this->club->audit($actor['id'], 'membership_checkout_created', $offerId);
             $this->db->commit();
             return $session->url;
         } catch (Throwable $error) {
@@ -120,9 +153,10 @@ final class MembershipPayments
             $intent = $session->payment_intent ?? null;
             $charge = is_object($intent) ? ($intent->latest_charge ?? null) : null;
             $metadata = $session->metadata ?? null;
-            if (!$offer || $offer['state'] !== 'signed' || !$offer['signed_pdf'] || !$offer['verified_at']
+            $payable = $offer && ($offer['state']==='direct' || ($offer['state']==='signed' && $offer['signed_pdf']
+                && hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))));
+            if (!$payable || !$offer['verified_at']
                 || $offer['request_state'] !== 'offer_pending' || $offer['member_status'] === 'suspended'
-                || !hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))
                 || ($session->id ?? null) !== $sessionId || ($session->status ?? null) !== 'complete'
                 || ($session->payment_status ?? null) !== 'paid' || ($session->mode ?? null) !== 'payment'
                 || strtolower((string)($session->currency ?? '')) !== 'usd'

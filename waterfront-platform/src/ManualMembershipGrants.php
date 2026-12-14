@@ -15,7 +15,6 @@ final class ManualMembershipGrants
 
     public function grant(array $operator, string $offerId, string $type, string $reference, string $reason, string $expiryDate): array
     {
-        if (!MembershipRequests::enabled()) throw new ClubError('Membership workflow is closed.', 404);
         $this->club->staffOnly($operator, true);
         if (!in_array($type, ['verified_checkout', 'external_payment', 'complimentary'], true)) throw new ClubError('Choose a valid fulfillment type.');
         $reference = trim($reference);
@@ -25,11 +24,6 @@ final class ManualMembershipGrants
             throw new ClubError('Record the external payment reference (up to 160 characters).');
         }
         if ($type !== 'external_payment' && $reference !== '') throw new ClubError('Only an external payment needs a manually entered payment reference.');
-        if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $expiryDate)) throw new ClubError('Choose a valid expiry date.');
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $expiryDate, new DateTimeZone('America/New_York'));
-        if (!$date || $date->format('Y-m-d') !== $expiryDate) throw new ClubError('Choose a valid expiry date.');
-        // End is exclusive: the member has access throughout the selected date.
-        $end = $date->modify('+1 day')->getTimestamp();
 
         $this->db->beginTransaction();
         try {
@@ -40,10 +34,13 @@ final class ManualMembershipGrants
                 COALESCE(g.county,'') AS county FROM club_membership_offers o
                 JOIN club_membership_requests r ON r.id=o.request_id JOIN club_users u ON u.id=o.user_id
                 LEFT JOIN club_member_regions g ON g.user_id=o.user_id WHERE o.id=?", [$offerId])->fetch();
-            if (!$offer || $offer['state'] !== 'signed' || !$offer['signed_pdf'] || !$offer['verified_at']
+            $direct = ($offer['state'] ?? '') === 'direct';
+            $payable = $offer && ($direct || (MembershipRequests::enabled() && $offer['state']==='signed' && $offer['signed_pdf']
+                && hash_equals((string)$offer['pdf_sha256'],hash('sha256',$offer['signed_pdf']))));
+            if (!$payable || !$offer['verified_at']
                 || $offer['role'] !== 'member' || $offer['request_state'] !== 'offer_pending'
-                || !hash_equals((string)$offer['pdf_sha256'], hash('sha256', $offer['signed_pdf']))) {
-                throw new ClubError('A reviewed, signed agreement is required.', 409);
+                || ($direct && $type !== 'verified_checkout')) {
+                throw new ClubError('An approved payment with matching evidence is required.', 409);
             }
             if ($this->query('SELECT id FROM club_membership_terms WHERE offer_id=?', [$offerId])->fetchColumn()) {
                 throw new ClubError('This offer already has an active term.', 409);
@@ -80,6 +77,14 @@ final class ManualMembershipGrants
             $prior = $this->query('SELECT MAX(ends_at) FROM club_membership_terms WHERE user_id=?', [$offer['user_id']])->fetchColumn();
             $priorCourtesy=$this->query("SELECT MAX(ends_at) FROM club_complimentary_terms WHERE user_id=? AND program='member'",[$offer['user_id']])->fetchColumn();
             $start = max($now, (int)$prior, (int)$priorCourtesy);
+            $tz = new DateTimeZone('America/New_York');
+            if ($direct) {
+                $end = (new DateTimeImmutable('@'.$start))->setTimezone($tz)->modify('+1 year')->getTimestamp();
+            } else {
+                $date = DateTimeImmutable::createFromFormat('!Y-m-d',$expiryDate,$tz);
+                if (!$date || $date->format('Y-m-d') !== $expiryDate) throw new ClubError('Choose a valid expiry date.');
+                $end = $date->modify('+1 day')->getTimestamp();
+            }
             $latestAllowed = (new DateTimeImmutable('@'.$start))->modify('+2 years')->getTimestamp();
             if ($end <= $start || $end > $latestAllowed) throw new ClubError('Expiry must be after the term starts and within two years.', 409);
             $grantId = Club::issueId();

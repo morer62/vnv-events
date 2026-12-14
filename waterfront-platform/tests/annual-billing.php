@@ -1,0 +1,137 @@
+<?php
+declare(strict_types=1);
+
+$_ENV['WATERFRONT_ENV']='local';
+$_ENV['WATERFRONT_MEMBERSHIP_WORKFLOW_ENABLED']='0';
+$_ENV['WATERFRONT_TEST_CHECKOUT_ENABLED']='1';
+$_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
+$_ENV['WATERFRONT_PAYMENT_SETTINGS_KEY']=base64_encode(random_bytes(32));
+require dirname(__DIR__).'/src/bootstrap.php';
+
+final class AnnualFixtureGateway implements MembershipPaymentGateway
+{
+    public array $rows = [];
+    public function create(array $offer, string $account): object
+    {
+        $sid='cs_test_'.bin2hex(random_bytes(12));
+        return $this->rows[$sid]=(object)[
+            'id'=>$sid,'url'=>'https://checkout.stripe.com/c/pay/'.$sid,'status'=>'open','mode'=>'payment',
+            'payment_status'=>'unpaid','currency'=>'usd','amount_total'=>(int)$offer['amount_cents'],
+            'metadata'=>(object)['waterfront_program'=>'membership','offer_id'=>$offer['id'],'user_id'=>$offer['user_id']],
+        ];
+    }
+    public function retrieve(string $sessionId, string $account): object { return $this->rows[$sessionId]; }
+    public function paid(string $sessionId): void
+    {
+        $s=$this->rows[$sessionId];
+        $s->status='complete'; $s->payment_status='paid';
+        $s->payment_intent=(object)['id'=>'pi_test_'.bin2hex(random_bytes(12)), 'status'=>'succeeded',
+            'latest_charge'=>(object)['amount_captured'=>$s->amount_total,'amount_refunded'=>0]];
+    }
+}
+
+$db=new PDO('sqlite::memory:',options:[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+$db->exec('PRAGMA foreign_keys=ON');
+$db->exec(file_get_contents(dirname(__DIR__).'/database/schema.sql'));
+$mail=[];
+$club=new Club($db,static function($email,$purpose,$token)use(&$mail){$mail[$email]=$token;});
+$billing=$club->billing();
+$check=static function(bool $condition,string $label):void {
+    if (!$condition) throw new RuntimeException("FAIL: $label");
+    echo "PASS $label\n";
+};
+$deny=static function(Closure $run,int $status)use($check):void {
+    try { $run(); } catch (ClubError $e) { $check($e->status===$status,$e->getMessage()); return; }
+    throw new RuntimeException("Expected rejection: $status");
+};
+$user=static function(string $tag,string $program='',string $role='member')use($db,$club,&$mail):array{
+    $email=$tag.'@example.test';
+    $club->signup(['email'=>$email,'name'=>ucfirst($tag),'password'=>'Annual-Presale-Check-654','county'=>'Broward','adult_terms'=>true,'program'=>$program]);
+    $club->confirm(['token'=>$mail[$email]],true);
+    if ($role!=='member') $db->prepare("UPDATE club_users SET role=?,status='active' WHERE email=?")->execute([$role,$email]);
+    return $club->user($club->login(['email'=>$email,'password'=>'Annual-Presale-Check-654'])['token']);
+};
+$legacy=$user('registered-before-launch');
+$admin=$user('owner','','admin');
+$staff=$user('manager','','staff');
+MembershipBilling::install($db);
+$check((int)$billing->path($legacy)['founder_cents']===10150,'Previously registered applicant keeps founding price');
+$check((int)$billing->configuration()['member_cents']===29000 && !$billing->gate()['open'],'USD annual rates installed; gateway starts closed');
+$deny(fn()=>$billing->toggle($staff,true),403);
+$deny(fn()=>$billing->toggle($admin,true),422);
+$deny(fn()=>$billing->save($admin,'290','101.50','','2026-12-31T23:59',true),422);
+$member=$user('member','member');
+$other=$user('other','member');
+$sponsor=$user('vendor','sponsor');
+$billing->save($admin,'300','110','','2027-01-08T09:30',false);
+MembershipBilling::install($db);
+$check((int)$billing->path($member)['founder_cents']===10150,'Settings and repeat migration do not reprice reservations');
+$check(MembershipBilling::date($billing->gate()['opens_at'])==='8 Jan 2027 · 9:30 AM EST','Schedule uses day month year and Eastern time');
+$billing->toggle($admin,true);
+$check(!$billing->gate(strtotime('2027-01-08T15:00:00Z'))['open'],'Scheduled date does not open without a ready provider');
+$deny(fn()=>$billing->request($legacy,[]),422);
+$billing->profile($legacy,'member');
+$billing->request($member,[]);
+$deny(fn()=>$billing->request($member,[]),409);
+$deny(fn()=>$billing->profile($member,'sponsor'),409);
+$find=static function(array $who) use($db): string {
+    $q=$db->prepare("SELECT id FROM club_membership_requests WHERE user_id=? AND kind='initial'"); $q->execute([$who['id']]);
+    return (string)$q->fetchColumn();
+};
+$deny(fn()=>$billing->approve($staff,$find($member),false),403);
+$billing->approve($admin,$find($member),false);
+$statement=$billing->statements($member)[0];
+$offer=$statement['id'];
+$check((int)$statement['amount_cents']===10150 && $statement['state']==='direct','Authorization uses locked annual price without estimate or signed offer');
+$check(!$billing->statements($other),'Statements are scoped to account');
+$vendor=['organization'=>'Fixture Vendor','description'=>'Fixture business','vendor'=>'1','vendor_title'=>'Waterfront morning',
+    'vendor_plan'=>'Monthly small-group wellness experience','vendor_price'=>'$15 for members; $25 regular'];
+$deny(fn()=>$billing->request($sponsor,$vendor),422);
+$billing->request($sponsor,$vendor+['monthly_commitment'=>'1']);
+$deny(fn()=>$billing->approve($admin,$find($sponsor),true),422);
+$billing->save($admin,'300','110','400','2027-01-08T09:30',true);
+$deny(fn()=>$billing->approve($admin,$find($sponsor),false),422);
+$deny(fn()=>$billing->approve($admin,$find($sponsor),true),422);
+$club->sponsors()->review($admin,$sponsor['id'],true);
+$billing->approve($admin,$find($sponsor),true);
+$sponsorOffer=$billing->statements($sponsor)[0];
+$check((int)$sponsorOffer['amount_cents']===40000,'Vendor / sponsor price is separate; no founding discount applied');
+
+$providers=new PaymentProviders($db,$club,static fn()=>null);
+$providerId=$providers->save($admin,['provider_type'=>'stripe','provider_name'=>'Sandbox fixture',
+    'environment'=>'sandbox','public_key'=>'pk_test_fixture123','secret_key'=>'sk_test_fixture123','webhook_secret'=>'whsec_fixture123']);
+$providers->verify($admin,$providerId); $providers->activate($admin,$providerId);
+$opening=$billing->gate()['opens_at'];
+$check(!$billing->gate($opening-1)['open'] && $billing->gate($opening)['open'],'No early payment; sandbox opens only at scheduled instant in local test mode');
+$db->exec('UPDATE club_membership_billing SET opens_at=1'); // Simulate a reached date in an isolated fixture.
+$gateway=new AnnualFixtureGateway();
+$payments=new MembershipPayments($db,$club,$gateway);
+$deny(fn()=>$payments->createForMember($other,$offer,'platform'),409);
+$link=$payments->createForMember($member,$offer,'platform');
+$check($payments->createForMember($member,$offer,'platform')===$link && count($gateway->rows)===1,'Opening checkout twice reuses the current provider session');
+$session=array_key_first($gateway->rows);
+$gateway->rows[$session]->status='expired';
+$replacement=$payments->createForMember($member,$offer,'platform');
+$check($link!==$replacement && count($gateway->rows)===2,'An unpaid expired checkout can be replaced');
+$session=array_key_last($gateway->rows);
+$gateway->paid($session);
+$billing->toggle($admin,false);
+$deny(fn()=>$payments->createForMember($sponsor,$sponsorOffer['id'],'platform'),409);
+$gateway->rows[$session]->amount_total--;
+$deny(fn()=>$payments->reconcile($session,'platform'),409);
+$gateway->rows[$session]->amount_total++;
+$payments->reconcile($session,'platform');
+$payments->reconcile($session,'platform');
+$check(!$club->memberAccess()->active($member['id']) && $billing->statements($member)[0]['verified_at']!==null
+    && (int)$db->query('SELECT COUNT(*) FROM club_membership_verified_payments')->fetchColumn()===1,
+    'Payment appears on statement but never activates access; webhook replay is idempotent');
+$deny(fn()=>$club->manualMemberships()->grant($staff,$offer,'verified_checkout','','Fixture verification',''),403);
+$term=$club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Fixture verification','');
+$check($club->memberAccess()->active($member['id']) && (int)$term['ends_at']>(int)$term['starts_at']
+    && $billing->statements($member)[0]['paid_at']!==null,'Level 1 activates the verified annual term and statement');
+$member=$club->user($club->login(['email'=>$member['email'],'password'=>'Annual-Presale-Check-654'])['token']);
+$renewal=$club->membership()->requestRenewal($member);
+$billing->approve($admin,$renewal,false);
+$charges=$billing->statements($member);
+$check(count($charges)===2 && array_sum(array_column($charges,'amount_cents'))===40150,'Renewal uses the standard rate; the paid founding statement is unchanged');
+echo "Annual billing checks passed. No real payments or emails.\n";
