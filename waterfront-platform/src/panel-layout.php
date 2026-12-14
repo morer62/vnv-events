@@ -54,17 +54,20 @@ function panelNavigation(array $u, array $home): array
             ['Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
-    if (($u['role'] ?? '')==='member' && ($u['status'] ?? '')==='pending') {
+    if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
         return ['My club'=>[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile']]];
     }
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
         ['My Events', '?view=mine', 'ticket', 'mine'],
         ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
+        ...($u['status'] === 'active' ? [['My Benefit Codes', '?view=my-benefits', 'ticket', 'my-benefits']] : []),
         ...($u['status'] === 'active' ? [['Club sponsors', '?view=sponsors', 'users', 'sponsors']] : []),
         ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
     ], 'Account'=>[
         ['Profile & Settings', '?view=profile', 'user', 'profile'],
+        ...($u['status']==='active' && (($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']))
+            ? [['My Organization', '?view=organization', 'users', 'organization']] : []),
         ...($u['status'] === 'active' && $u['role'] === 'member' ? [['Notifications', '?view=notices', 'bell', 'notices']] : []),
     ]];
 }

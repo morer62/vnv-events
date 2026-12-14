@@ -983,12 +983,42 @@ final class Club
         });
     }
 
-    public function roster(array $u, string $eventId): array
+    private function rosterEvent(array $u, string $eventId): array
     {
         $this->staffOnly($u);
         if ($u['role'] !== 'admin' && !$this->query('SELECT 1 FROM club_staff_assignments WHERE experience_id=? AND user_id=?', [$eventId, $u['id']])->fetchColumn()) {
             throw new ClubError('This event is not assigned to you.', 403);
         }
+        return $this->query('SELECT id,title,location,starts_at,ends_at,status FROM club_experiences WHERE id=?',[$eventId])->fetch()
+            ?: throw new ClubError('Experience not found.',404);
+    }
+
+    public static function checkInState(array $event, ?int $now = null): string
+    {
+        $now ??= time();
+        return match (true) {
+            $event['status']!=='published'=>'unavailable',
+            $now < (int)$event['starts_at']-7200=>'scheduled',
+            $now > (int)$event['ends_at']=>'closed',
+            default=>'open',
+        };
+    }
+
+    public function rosterContext(array $u, string $eventId): array
+    {
+        $event=$this->rosterEvent($u,$eventId);
+        return ['event'=>$event,'state'=>self::checkInState($event),'opens_at'=>(int)$event['starts_at']-7200,
+            'arrivals'=>$this->confirmedRoster($eventId)];
+    }
+
+    public function roster(array $u, string $eventId): array
+    {
+        $this->rosterEvent($u,$eventId);
+        return $this->confirmedRoster($eventId);
+    }
+
+    private function confirmedRoster(string $eventId): array
+    {
         return $this->query("SELECT r.id,r.checked_in_at,u.name,t.name AS ticket_type FROM club_reservations r JOIN club_users u ON u.id=r.user_id
             LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id LEFT JOIN club_event_ticket_types t ON t.id=c.ticket_type_id
             WHERE r.experience_id=? AND r.status='confirmed' ORDER BY u.name,r.id", [$eventId])->fetchAll();
@@ -996,10 +1026,10 @@ final class Club
 
     public function checkIn(array $u, string $eventId, string $reservation): void
     {
-        $this->roster($u, $eventId);
+        $this->rosterEvent($u, $eventId);
         $this->transaction(function () use ($u, $eventId, $reservation) {
             $e = $this->lockEvent($eventId);
-            if ($e['status'] !== 'published' || time() < (int) $e['starts_at'] - 7200 || time() > (int) $e['ends_at']) throw new ClubError('Check-in is not open.', 409);
+            if (self::checkInState($e)!=='open') throw new ClubError('Check-in is not open.', 409);
             $guest=$this->query('SELECT user_id FROM club_reservations WHERE id=? AND experience_id=?',[$reservation,$eventId])->fetchColumn();
             if (!$guest || !$this->memberAccess()->active($guest)) throw new ClubError('Active club access is required for check-in.',409);
             if (!$this->query("UPDATE club_reservations SET checked_in_at=? WHERE id=? AND experience_id=? AND status='confirmed' AND checked_in_at IS NULL",

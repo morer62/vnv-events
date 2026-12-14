@@ -37,7 +37,7 @@ $deny(fn()=>$sponsors->directory($member),403,'pending member cannot browse spon
 $deny(fn()=>$sponsors->review($member,$member['id'],true),403,'member cannot approve own sponsor profile');
 $request=$club->membership(); $offers=$club->membershipOffers();
 $request->review($admin,$member['id'],'initial','offer_pending');
-$requestId=$request->queue($admin)['applicants'][0]['request_id'];
+$requestId=array_values(array_filter($request->queue($admin)['applicants'],static fn($row)=>$row['id']===$member['id']))[0]['request_id'];
 $deny(fn()=>$offers->saveDraft($admin,$requestId,'Sponsor 2027','125.00','Disposable signed agreement.','sponsor'),409,'unapproved sponsor profile cannot receive sponsor offer');
 $sponsors->review($admin,$member['id'],true);
 $assert($sponsors->profile($member)['state']==='approved' && !$sponsors->active($member),'profile approval alone does not activate sponsor');

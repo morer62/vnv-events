@@ -42,7 +42,16 @@ for (const email of emails) {
         ['?view=operations&section=crm-settings&type=status', 'To Be Contacted'],
       ] : []),
       ['?view=operations&section=events', 'New free experience'],
-      ['?view=operations&section=roster', 'Open roster'],
+      ['?view=operations&section=roster', process.argv.includes('--portal-audit') ? 'record their arrival during the check-in window' : 'Open roster'],
+      ...(process.argv.includes('--portal-audit') ? [
+        ['?view=operations&section=sponsors&tab=pending', '<h1>Sponsor Profiles</h1>'],
+        ['?view=operations&section=users&tab=suspended', 'Suspended accounts cannot sign in'],
+        ['?view=operations&section=events&archived=1', 'Archived ('],
+        ['?view=operations&section=partner-categories', 'Partner Categories'],
+        ['?view=operations&section=partner-codes', 'Find code'],
+        ['?view=operations&section=payment-settings', 'Payment Providers'],
+        ['?view=operations&section=smtp-settings', 'SMTP Providers'],
+      ] : []),
       ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing', 'Membership Pricing &amp; Payments']] : []),
     ]) {
       const response = await fetch(base + view, { headers: { Cookie: cookie }, redirect: 'manual' });
@@ -60,6 +69,11 @@ for (const email of emails) {
           && !page.includes('Website requests are temporarily unavailable.'), 'Website request queue or migration is not ready');
       }
       if (view.includes('section=events')) assert.ok(page.includes('Archived ('), 'Experience archive is not deployed');
+    }
+    if (process.argv.includes('--portal-audit')) {
+      const missing=await fetch(base+'?view=operations&section=does-not-exist',{headers:{Cookie:cookie},redirect:'manual'});
+      assert.equal(missing.status,404,'Unknown modules must not render Experiences');
+      assert.match(await missing.text(),/This section is unavailable/);
     }
   } finally {
     const current = await fetch(base + '?view=profile', { headers: { Cookie: cookie } });

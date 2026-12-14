@@ -54,6 +54,7 @@ async function webAction(view, cookie, data) {
     return fetch(base+'/index.php?'+view,{method:'POST',redirect:'manual',headers:{Cookie:cookie},
         body:new URLSearchParams({csrf,...data})});
 }
+const webRead = (view,cookie) => fetch(base+'/index.php?'+view,{headers:{Cookie:cookie},redirect:'manual'});
 const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
 function easternLocal(date) {
     const p = Object.fromEntries(easternFields.formatToParts(date).map(x=>[x.type,x.value]));
@@ -118,6 +119,10 @@ try {
     assert.match(pendingProfile,/Create private profile/);
     assert.match(pendingProfile,/Choose your profile type/);
     assert.doesNotMatch(pendingProfile,/The Waterfront team is reviewing your application/);
+    const pendingWallet=await webRead('view=my-benefits',memberCookie);
+    assert.equal(pendingWallet.status,303);
+    assert.match(pendingWallet.headers.get('location'),/view=profile/);
+    assert.equal((await webRead('view=operations&section=sponsors',memberCookie)).status,403);
     const draftBio='Private QA introduction <test>';
     const profileWrite=await webAction('view=profile',memberCookie,{action:'member-profile',bio:draftBio,area:'Sunrise'});
     assert.equal(profileWrite.status,303);
@@ -235,15 +240,23 @@ try {
     const sponsorGift={...gift,member:sponsor.user.id,program:'sponsor'};
     assert.equal((await api('courtesy-term-grant',sponsorGift,admin.token)).status,409);
     assert.equal((await api('sponsor-profile-save',{organization:'QA Courtesy Studio',description:'Synthetic sponsor for the manual approval rehearsal.',website:'https://example.test/'},sponsor.token)).status,200);
+    const sponsorsView='view=operations&section=sponsors';
+    const pendingSponsor=await webRead(sponsorsView+'&tab=pending&q=Courtesy%20Studio',adminCookie);
+    assert.equal(pendingSponsor.status,200);
+    assert.match(await pendingSponsor.text(),/<h1>Sponsor Profiles<\/h1>[\s\S]*QA Courtesy Studio/);
     assert.equal((await api('sponsor-profile-review',{member:sponsor.user.id,approve:true},admin.token)).status,200);
     assert.equal((await (await api('home',undefined,sponsor.token)).json()).sponsor_active,false,'approval does not silently grant a term');
-    const sponsorsView='view=operations&section=sponsors';
+    assert.match(await (await webRead(sponsorsView+'&tab=pending',adminCookie)).text(),/No matching sponsor profiles/);
+    assert.match(await (await webRead(sponsorsView+'&tab=approved',adminCookie)).text(),/QA Courtesy Studio/);
+    assert.equal((await webRead('view=operations&section=does-not-exist',adminCookie)).status,404);
     assert.match(await (await fetch(base+'/index.php?'+sponsorsView,{headers:{Cookie:adminCookie}})).text(),/Grant complimentary sponsor access/);
     assert.equal((await webAction(sponsorsView,adminCookie,{action:'courtesy-term-grant',...sponsorGift})).status,303);
     const sponsored=await (await api('home',undefined,sponsor.token)).json();
     assert.equal(sponsored.user.status,'active');
     assert.equal(sponsored.sponsor_active,true);
     assert.equal(sponsored.sponsor_term.complimentary,true);
+    const sponsorCookie=await webSession('courtesy-sponsor@example.test');
+    assert.match(await (await webRead('view=organization',sponsorCookie)).text(),/<h1>My Organization<\/h1>[\s\S]*QA Courtesy Studio/);
     assert.deepEqual(memberAccess.sponsor_directory,[]);
     assert((await (await api('home',undefined,token)).json()).sponsor_directory.some(p=>p.organization==='QA Courtesy Studio'));
     assert.equal((await (await api('home',undefined,token)).json()).member_region.county,'Broward');
@@ -255,8 +268,22 @@ try {
     const partnerId = (await savedPartner.json()).partner;
     assert.match(partnerId,/^[a-f0-9]{32}$/);
     assert.equal((await (await api('home',undefined,token)).json()).partner_categories.find(c=>c.slug==='dining-social').partners.length,0);
+    assert.match(await (await webRead('view=partners',memberCookie)).text(),/No partners listed yet/);
     assert.equal((await api('partner-save',{...partnerFixture,partner:partnerId,status:'published'},admin.token)).status,200);
     assert.equal((await (await api('home',undefined,token)).json()).partner_categories.find(c=>c.slug==='dining-social').partners[0].name,'QA Local Partner');
+    const claim=await webAction('view=partners',memberCookie,{action:'partner-code-issue',partner:partnerId});
+    assert.equal(claim.status,303);
+    assert.match(claim.headers.get('location'),/view=my-benefits/);
+    const wallet=await (await webRead('view=my-benefits',memberCookie)).text();
+    const benefitCode=wallet.match(/WM-[A-F0-9]{10}/)?.[0];
+    assert.ok(benefitCode);
+    assert.match(wallet,/Ready to use/);
+    const otherWallet=await (await webRead('view=my-benefits',sponsorCookie)).text();
+    assert.match(otherWallet,/No codes claimed yet/);
+    assert.ok(!otherWallet.includes(benefitCode),'Another member may not see this code');
+    assert.equal((await webAction('view=operations&section=partner-codes',adminCookie,{action:'partner-code-redeem',code:benefitCode})).status,303);
+    assert.match(await (await webRead('view=my-benefits',memberCookie)).text(),/Used on/);
+    assert.equal((await api('partner-code-redeem',{code:benefitCode},admin.token)).status,409);
     // Disposable local fixture only: no confirmed venue, ticket price, sale or production publication.
     const brunchStart = nextJanuaryWednesdayBrunch();
     const brunchEnd = new Date(brunchStart.getTime()+3*3600000);
@@ -305,6 +332,11 @@ try {
     assert.equal((await api('cancel-rsvp',{experience:eventId},token)).status,200);
     const guestHome = await (await api('home',undefined,guest.token)).json();
     assert.equal(guestHome.reservations[0].status,'confirmed');
+    const rosterPage='view=operations&section=roster&event='+eventId;
+    const scheduledRoster=await (await webRead(rosterPage,adminCookie)).text();
+    assert.match(scheduledRoster,/Check-in opens/);
+    assert.doesNotMatch(scheduledRoster,/name="action" value="check-in"/);
+    assert.equal((await webRead('view=operations&section=roster&event=missing',adminCookie)).status,404);
     assert(guestHome.notices.some(n=>n.kind==='waitlist_promoted'));
     const arrival = {experience:eventId,reservation:guestHome.reservations[0].id};
     assert.equal((await api('check-in',arrival,guest.token)).status,403);
@@ -326,6 +358,7 @@ try {
     cli(['tests/gallery-fixture.php','open-check-in']);
     assert.equal((await api('check-in',arrival,staff.token)).status,200);
     assert.equal((await api('check-in',arrival,staff.token)).status,409);
+    assert.match(await (await webRead(rosterPage,adminCookie)).text(),/Arrival recorded/);
     assert((await (await api('home',undefined,guest.token)).json()).reservations[0].checked_in_at);
 
     const manualDraft={...draft,title:'Local courtesy tiers QA',capacity:2};
@@ -399,6 +432,9 @@ try {
                     await page.goto(base+'/index.php?'+membershipView,{waitUntil:'domcontentloaded'});
                     await page.getByRole('heading',{name:'Renewal requests'}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.goto(base+'/index.php?'+rosterPage,{waitUntil:'domcontentloaded'});
+                    await page.getByText('Arrival recorded',{exact:true}).waitFor();
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                 });
                 await checkPanel(memberCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
@@ -414,10 +450,17 @@ try {
                     await page.screenshot({path:join(dir,'level5-profile-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                     await page.goto(base+'/index.php?view=mine',{waitUntil:'domcontentloaded'});
                     await page.getByText(/Complimentary ticket:.*QA Member Seat/).waitFor();
+                    await page.getByRole('link',{name:'History',exact:true}).click();
+                    await page.getByRole('heading',{name:'My Events'}).waitFor();
+                    assert.equal(await page.getByRole('link',{name:'History',exact:true}).getAttribute('aria-current'),'page');
+                    await page.goto(base+'/index.php?view=my-benefits',{waitUntil:'domcontentloaded'});
+                    await page.getByRole('heading',{name:'My Benefit Codes'}).waitFor();
+                    await page.getByText('Used',{exact:true}).waitFor();
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                 });
             }
         } finally { await browser.close(); }
-        console.log('Browser QA passed at 320, 390 and 1440px: Level 1 term, renewal and ticket controls; Level 5 profile and issued ticket. Profile screenshots: '+dir);
+        console.log('Browser QA passed at 320, 390 and 1440px: Level 1 roster, renewal and ticket controls; Level 5 profile, benefit codes and event history. Profile screenshots: '+dir);
     }
     assert.equal((await api('staff-assignment',{experience:manualId,staff:staff.user.id,assigned:true},admin.token)).status,200);
     cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("UPDATE club_experiences SET starts_at=?,ends_at=? WHERE id=?"); $q->execute([time()+60,time()+3600,$argv[1]]);',manualId]);
@@ -462,6 +505,9 @@ try {
     assert.equal(image.headers.get('content-type'),'image/jpeg');
     assert.match(image.headers.get('cache-control'),/no-store/);
     assert.equal((await fetch(base + '/index.php?view=photo&photo_id=' + photo)).status,401);
+    // The lifecycle and manual-admission scenarios above share one loopback IP.
+    // Start the independent sign-in smoke with fresh IP buckets in this temporary database only.
+    cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); foreach (["write-ip"=>300,"auth-ip"=>900] as $scope=>$window) $q->execute([hash("sha256",$scope."|127.0.0.1|".(intdiv(time(),$window)*$window))]);']);
     const signIn = await fetch(base + '/index.php?view=dashboard');
     assert.match(signIn.headers.get('set-cookie'), new RegExp('path=' + (mounted ? '/club/' : '/'), 'i'));
     const sessionCookie = signIn.headers.get('set-cookie').split(';')[0];

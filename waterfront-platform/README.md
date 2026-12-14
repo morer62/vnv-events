@@ -95,6 +95,13 @@ To enroll a new authorized Waterfront operator from the hosting terminal, run `p
 
 ## Complimentary membership and tickets (no payment setup)
 
+### Web navigation audit (Levels 1 and 5)
+
+- Level 1: Overview and website requests; active/suspended users; applications and renewals; drafts, published and archived experiences; attendance roster; Preferred Partners and categories; benefit verification; organization review; CRM leads, categories, stages and statuses; payment/SMTP providers and annual membership settings. A module with no records still shows its next action; an unrecognized module URL is not an alias for Experiences.
+- Level 5: applicants can complete their profile and follow their application; lapsed members can request renewal. Active members can discover experiences, view upcoming or past reservations, browse approved partners, find their own claimed/used benefit codes and view club sponsors. Active sponsors can manage their organization without confusing organization approval with membership status.
+- Roster actions use the same window as the server: from two hours before the start until the end of a published experience. Time labels display Eastern Time. An operator's assignments and a member's ownership of benefit codes are enforced in the service, not just navigation.
+- Do not populate empty lists with sample contacts, partners or experiences on the live site. Live membership checkout requires the configured schedule/provider and Level 1 enablement; paid event admissions still require their separate integration. Editor and moderation flags remain independent of the web audit.
+
 - Level 1 can approve a verified applicant in **Users → Members → Grant complimentary membership**. Select the member, a valid-through date, and add an internal reason. The member sees the resulting access and dates in their private profile.
 - On the web, **Membership requests** also lists verified applicants and renewal requests. Level 5 can request renewal in **Profile → Club access** without checkout; Level 4 can review the queue, but Level 1 grants access. Granting a valid member renewal preserves the current term, starts the next term at its expiry, and marks the open request completed.
 - For a sponsor, Level 1 first approves their profile in **Sponsors**, then grants complimentary sponsor access. A sponsor profile alone does not grant privileges. Suspended users cannot receive new terms until restored.

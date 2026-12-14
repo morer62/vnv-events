@@ -47,12 +47,21 @@ final class Sponsors
         return true;
     }
 
-    public function queue(array $operator): array
+    public function queue(array $operator, string $state='', string $search=''): array
     {
         $this->club->staffOnly($operator, true);
+        $conditions=['u.role=\'member\''];
+        $args=[];
+        if (in_array($state,['pending','approved','declined'],true)) { $conditions[]='p.state=?'; $args[]=$state; }
+        if ($search!=='') {
+            if (mb_strlen($search)>120) throw new ClubError('Search is too long.');
+            $contains='%'.str_replace(['!','%','_'],['!!','!%','!_'],$search).'%';
+            $conditions[]="(p.organization LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!')";
+            array_push($args,$contains,$contains,$contains);
+        }
         return $this->query("SELECT p.user_id,p.organization,p.description,p.website,p.state,p.updated_at,u.name,u.email,u.status
-            FROM club_sponsor_profiles p JOIN club_users u ON u.id=p.user_id WHERE u.role='member'
-            ORDER BY CASE p.state WHEN 'pending' THEN 0 ELSE 1 END,p.updated_at DESC LIMIT 100")->fetchAll();
+            FROM club_sponsor_profiles p JOIN club_users u ON u.id=p.user_id WHERE ".implode(' AND ',$conditions)."
+            ORDER BY CASE p.state WHEN 'pending' THEN 0 ELSE 1 END,p.updated_at DESC LIMIT 100",$args)->fetchAll();
     }
 
     public function review(array $operator, string $memberId, bool $approve): void

@@ -227,16 +227,26 @@ final class Partners
             WHERE (?=\'\' OR c.code=?) ORDER BY c.created_at DESC LIMIT 100',[$search,$search])->fetchAll();
     }
 
+    public function myCodes(array $member): array
+    {
+        if (($member['role'] ?? '')!=='member' || ($member['status'] ?? '')!=='active'
+            || !$this->club->memberAccess()->active($member['id'])) throw new ClubError('Active membership is required.',403);
+        return $this->query("SELECT c.code,c.created_at,c.redeemed_at,p.name AS partner,p.benefit,p.status AS partner_status
+            FROM club_partner_codes c JOIN club_partners p ON p.id=c.partner_id WHERE c.member_id=?
+            ORDER BY CASE WHEN c.redeemed_at IS NULL AND p.status='published' AND TRIM(p.benefit)<>'' THEN 0 ELSE 1 END,c.created_at DESC,c.code LIMIT 100",
+            [$member['id']])->fetchAll();
+    }
+
     public function redeemCode(array $user, string $code): void
     {
         $this->club->staffOnly($user);
         $code=strtoupper(trim($code));
         if (!preg_match('/\AWM-[A-F0-9]{10}\z/',$code)) throw new ClubError('Enter a valid benefit code.');
-        $record=$this->query('SELECT c.redeemed_at,u.id AS member_id,p.status AS partner_status FROM club_partner_codes c
+        $record=$this->query('SELECT c.redeemed_at,u.id AS member_id,p.status AS partner_status,p.benefit FROM club_partner_codes c
             JOIN club_users u ON u.id=c.member_id JOIN club_partners p ON p.id=c.partner_id WHERE c.code=?',[$code])->fetch();
         if (!$record) throw new ClubError('Code not found.',404);
         if ($record['redeemed_at']!==null) throw new ClubError('This code has already been used.',409);
-        if ($record['partner_status']!=='published' || !$this->club->memberAccess()->active($record['member_id']))
+        if ($record['partner_status']!=='published' || trim($record['benefit'])==='' || !$this->club->memberAccess()->active($record['member_id']))
             throw new ClubError('This code is not currently valid.',409);
         if (!$this->query('UPDATE club_partner_codes SET redeemed_at=?,redeemed_by=? WHERE code=? AND redeemed_at IS NULL',
             [time(),$user['id'],$code])->rowCount()) throw new ClubError('This code has already been used.',409);
