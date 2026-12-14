@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Host an Experience | Waterfront Mom Club Partnerships</title>
+<meta name="description" content="Partner with The Waterfront Mom Club to host monthly experiences for South Florida moms and families. Send your first idea for review.">
+<link rel="canonical" href="{{ club_url }}/partners/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Host an experience with The Waterfront Mom Club">
+<meta property="og:description" content="Bring your business and your best ideas to our South Florida community.">
+<meta property="og:url" content="{{ club_url }}/partners/">
+<meta property="og:image" content="{{ club_url }}/media/morning-terrace.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'partners-1'}) }}">
+</head>
+<body class="wf-partners-page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+    <a class="wordmark" href="/" aria-label="The Waterfront Mom Club home"><span>The Waterfront</span><small>MOM CLUB</small></a>
+    <nav class="wf-partner-mast-nav" aria-label="Main"><a href="/#experiences">Club experiences</a><a href="/club/index.php?view=login">Sign in</a><a class="button small" href="#propose">Propose an experience</a></nav>
+</header>
+<main id="main">
+    <section class="wf-partner-hero wrap">
+        <div>
+            <p class="eyebrow">For South Florida businesses</p>
+            <h1>Host an experience<br><em>worth sharing.</em></h1>
+            <p>Bring what you do best to The Waterfront Mom Club. Propose an experience for local moms and families, and offer it to members at a preferred rate.</p>
+            <a class="button" href="#propose">Propose an experience <span aria-hidden="true">↗</span></a>
+        </div>
+        <figure>
+            <img src="/media/morning-terrace.webp" alt="An imagined outdoor wellness gathering by the water" width="700" height="840" fetchpriority="high">
+            <figcaption>Concept imagery</figcaption>
+        </figure>
+    </section>
+    <section class="wf-partner-rhythm wrap" aria-labelledby="wf-partner-rhythm-title">
+        <p class="eyebrow">How the partnership works</p>
+        <h2 id="wf-partner-rhythm-title">From your first idea to a monthly gathering.</h2>
+        <ol>
+            <li><span aria-hidden="true">01</span><h3>Propose your first experience</h3><p>Tell us what you’d host, where, and who it’s for. Our team reviews each proposal and follows up with you directly.</p></li>
+            <li><span aria-hidden="true">02</span><h3>Host at least once a month</h3><p>Experience partners commit to at least one club experience a month, from a small workshop to a group outing.</p></li>
+            <li><span aria-hidden="true">03</span><h3>Offer a member rate</h3><p>You can sell tickets to our community or host a complimentary experience. Paid experiences must include a preferred price for club members.</p></li>
+        </ol>
+    </section>
+    <section class="wf-partner-intake wrap" id="propose" aria-labelledby="wf-partner-intake-title">
+        <div>
+            <p class="eyebrow">Partner proposals</p>
+            <h2 id="wf-partner-intake-title">What would you host?</h2>
+            <p>A yoga class, a chef-led workshop, or something we haven’t thought of yet. Tell us about your business and your first idea.</p>
+            <p>No account or payment is needed to submit a proposal.</p>
+        </div>
+        <div class="wf-partner-form-panel">
+            {% if flash.success|default(false) %}
+            <div class="notice" role="status"><h3>We received your proposal.</h3><p>Our team will review it and contact you about the next steps.</p></div>
+            <a class="button" href="/club/index.php?view=signup">Create a Vendor / Sponsor account <span aria-hidden="true">↗</span></a>
+            <p class="fine">Optional. You can also wait to hear from us.</p>
+            {% else %}
+            {% if flash.error|default(false) %}<p class="notice error" role="alert">{{ flash.error }}</p>{% endif %}
+            <form method="post" action="/partners/?action=apply" id="waterfront-partner-form">
+                {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_waterfront_apply'} %}
+                <input type="hidden" name="action" value="partner_proposal">
+                <input type="hidden" name="_token" value="{{ token }}">
+                <input type="hidden" name="request_id" value="{{ request_id }}">
+                <div class="honey" aria-hidden="true"><label>Leave this field empty <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
+                <div class="wf-partner-fields">
+                    <label>Business or organization <input name="organization" required maxlength="140" autocomplete="organization" value="{{ draft.organization|default('') }}"></label>
+                    <label>Contact name <input name="name" required maxlength="120" autocomplete="name" value="{{ draft.name|default('') }}"></label>
+                    <label>Email <input name="email" type="email" required maxlength="190" autocomplete="email" value="{{ draft.email|default('') }}"></label>
+                    <label>Phone <input name="phone" type="tel" required maxlength="32" autocomplete="tel" value="{{ draft.phone|default('') }}"></label>
+                    <label>City <input name="city" required maxlength="120" autocomplete="address-level2" value="{{ draft.city|default('') }}"></label>
+                    <label>County <select name="county" required><option value="">Choose your county</option>{% for county in counties %}<option value="{{ county }}" {{ county == draft.county|default('') ? 'selected' : '' }}>{{ county }}</option>{% endfor %}</select></label>
+                </div>
+                <fieldset class="wf-partner-choices">
+                    <legend>What kind of experience? <small>Choose one or more.</small></legend>
+                    <div>
+                        {% for key, title in partner_choices %}
+                        <label><input type="checkbox" name="partner_interests[]" value="{{ key }}" {{ key in draft.interests|default([]) ? 'checked' : '' }}> {{ title }}</label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <label>How would guests attend? <select name="format" required><option value="">Choose an option</option>{% for key, title in formats %}<option value="{{ key }}" {{ key == draft.format|default('') ? 'selected' : '' }}>{{ title }}</option>{% endfor %}</select></label>
+                <label>Your first experience <textarea name="proposal" rows="4" required minlength="15" maxlength="1600" placeholder="What would guests do? Where could you host it? What would the member price be, if known?">{{ draft.proposal|default('') }}</textarea></label>
+                <label class="wf-partner-check"><input type="checkbox" name="commitment" value="1" required {{ draft.commitment|default(false) ? 'checked' : '' }}> If selected, I can host at least one club experience a month and offer preferred pricing on paid experiences.</label>
+                <label class="wf-partner-check"><input type="checkbox" name="consent" value="1" required {{ draft.consent|default(false) ? 'checked' : '' }}> The Waterfront team may contact me about this proposal.</label>
+                <button class="button" type="submit">Send my proposal <span aria-hidden="true">↗</span></button>
+                <p class="fine"><a href="{{ vnv_url }}/community-privacy">Privacy notice</a></p>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+</main>
+<footer class="wrap">
+    <a class="wordmark" href="/"><span>The Waterfront</span><small>MOM CLUB</small></a>
+    <p>Produced by VNV Events.</p><a href="{{ vnv_url }}/community-privacy">Privacy</a>
+</footer>
+</body>
+</html>

@@ -6,7 +6,7 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
 ?>
 <section class="wf-block wf-request-board" id="website-requests" aria-labelledby="website-requests-title">
     <h2 id="website-requests-title">Website requests</h2>
-    <p>Public interest requests from the Waterfront website. These requests do not create accounts or activate memberships.</p>
+    <p>Member interest and partner proposals from the Waterfront website. These requests do not create accounts or activate memberships.</p>
     <?php if ($websiteRequests === null): ?>
         <p role="status">Website requests are temporarily unavailable. Your other club tools are still available.</p>
     <?php else: ?>
@@ -21,6 +21,8 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
         <ul class="wf-request-list">
             <?php foreach ($websiteRequests['items'] as $request):
                 $interests = json_decode($request['interests'], true) ?: [];
+                $proposal = WebsiteRequests::partnerProposal($interests);
+                if ($proposal) $interests = [];
                 $interestLabels = array_map(static fn ($key) => WebsiteRequests::INTERESTS[$key][0],
                     array_filter($interests, static fn ($key) => is_string($key) && isset(WebsiteRequests::INTERESTS[$key])));
                 $labels = ['review'=>'Mark reviewed', 'archive'=>'Archive', 'restore'=>'Restore to follow-up'];
@@ -29,21 +31,27 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
                 };
             ?>
                 <li class="wf-request-row">
-                    <div><small>Name</small><strong><?= h($request['name']) ?></strong></div>
+                    <div><small><?= $proposal ? 'Partner proposal' : 'Name' ?></small><strong><?= h($proposal['organization'] ?? $request['name']) ?></strong><?php if ($proposal): ?><br><?= h($request['name']) ?><?php endif; ?></div>
                     <div><small>Location</small><?= h($request['city'] . ' · ' . $request['county']) ?></div>
                     <div><small>Received (Eastern)</small><?= h(eastern($request['received_at'])) ?></div>
                     <button type="button" class="button" data-wf-request-open="request-<?= h($request['id']) ?>">View details</button>
                     <dialog id="request-<?= h($request['id']) ?>" class="wf-request-details" aria-labelledby="title-<?= h($request['id']) ?>">
                         <header>
-                            <div><p class="kicker">Waterfront website · Express interest</p><h3 id="title-<?= h($request['id']) ?>"><?= h($request['name']) ?></h3></div>
+                            <div><p class="kicker">Waterfront website · <?= $proposal ? 'Partner proposal' : 'Express interest' ?></p><h3 id="title-<?= h($request['id']) ?>"><?= h($proposal['organization'] ?? $request['name']) ?></h3></div>
                             <button class="wf-secondary" type="button" data-wf-request-close aria-label="Close request details">×</button>
                         </header>
                         <dl>
+                            <?php if ($proposal): ?><div><dt>Contact</dt><dd><?= h($request['name']) ?></dd></div><?php endif; ?>
                             <div><dt>Email</dt><dd><a href="mailto:<?= h($request['email']) ?>"><?= h($request['email']) ?></a></dd></div>
                             <div><dt>Phone</dt><dd><?php if ($request['phone']): ?><a href="tel:+<?= h(preg_replace('/\D+/', '', $request['phone'])) ?>"><?= h($request['phone']) ?></a><?php else: ?>Not provided<?php endif; ?></dd></div>
                             <div><dt>Location</dt><dd><?= h($request['city'] . ' · ' . $request['county'] . ' County') ?></dd></div>
                             <div><dt>Received (Eastern)</dt><dd><?= h(eastern($request['received_at'])) ?></dd></div>
-                            <div><dt>Interests</dt><dd><?= h($interestLabels ? implode(' · ', $interestLabels) : 'None selected') ?></dd></div>
+                            <?php if ($proposal): ?>
+                            <div><dt>Categories</dt><dd><?= h(implode(' · ', array_map(static fn($category) => WebsiteRequests::PARTNER_INTERESTS[$category] ?? '', $proposal['categories']))) ?></dd></div>
+                            <div><dt>Admission</dt><dd><?= h(WebsiteRequests::PARTNER_FORMATS[$proposal['format']] ?? 'Not provided') ?></dd></div>
+                            <div><dt>Proposed experience</dt><dd><?= nl2br(h($proposal['proposal'])) ?></dd></div>
+                            <div><dt>Monthly commitment</dt><dd>Confirmed, including preferred pricing for paid member experiences.</dd></div>
+                            <?php else: ?><div><dt>Interests</dt><dd><?= h($interestLabels ? implode(' · ', $interestLabels) : 'None selected') ?></dd></div><?php endif; ?>
                         </dl>
                         <div class="wf-actions">
                             <?php foreach ($actions as $action) {

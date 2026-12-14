@@ -26,6 +26,8 @@ session_start();
 $waterfront_front_door = true;
 if (($_GET["action"] ?? "") === "apply") {
     require dirname(__DIR__, 2) . "/src/views/api/public/waterfront/index.php";
+} elseif ($waterfront_partners_page ?? false) {
+    require dirname(__DIR__, 2) . "/src/views/public/pages/vnv-events-productions/the-waterfront-mom-club/partners.php";
 } else {
     require dirname(__DIR__, 2) .
         "/src/views/public/pages/vnv-events-productions/the-waterfront-mom-club/index.php";

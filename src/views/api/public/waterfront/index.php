@@ -17,6 +17,35 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
     return;
 }
 $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
+if (($waterfront_partners_page ?? false) || $action==='partner_proposal') {
+    if (!($waterfront_front_door ?? false) || !($waterfront_partners_page ?? false) || $action!=='partner_proposal') {
+        http_response_code(404);
+        return;
+    }
+    require_once dirname(__DIR__, 5) . '/waterfront-platform/src/bootstrap.php';
+    try {
+        BreakClubService::requireCsrf($_POST['_token'] ?? null);
+        if (!empty($_POST['website_confirm'])) throw new DomainException('Please refresh and try again.');
+        $id = $_SESSION['wf_partner_request'] ?? '';
+        if ($id==='' || !is_string($_POST['request_id'] ?? null) || !hash_equals($id,$_POST['request_id'])) {
+            throw new DomainException('Please refresh the form before submitting.');
+        }
+        $club = new Club(connectClub(), sendClubLink(...));
+        $club->rate('website-partner-proposal', GourmetLeadRateLimiter::resolveClientIp($_SERVER), 8, 600);
+        VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::WATERFRONT, $_POST['recaptcha_token'] ?? null);
+        $club->websiteRequests()->submitPartner($id,$_POST);
+        unset($_SESSION['wf_partner_request']);
+        $_SESSION['wf_partner_flash'] = ['success'=>true];
+        setcookie(WebsiteRequests::SIGNUP_COOKIE, $id, WebsiteRequests::signupCookieOptions(str_starts_with(storefrontUrl(), 'https://')));
+    } catch (DomainException|ClubError $e) {
+        $_SESSION['wf_partner_flash'] = ['error'=>$e->getMessage(),'draft'=>WebsiteRequests::partnerDraft($_POST)];
+    } catch (Throwable $e) {
+        error_log('Waterfront partner proposal: ' . get_class($e));
+        $_SESSION['wf_partner_flash'] = ['error'=>'We couldn’t send your proposal right now. Please try again shortly.','draft'=>WebsiteRequests::partnerDraft($_POST)];
+    }
+    header('Location: /partners/#propose',true,303);
+    return;
+}
 if (in_array($action, ['suggest_location', 'verify_location', 'express_interest'], true)) {
     if (!($waterfront_front_door ?? false)) {
         http_response_code(404);

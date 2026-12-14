@@ -62,15 +62,21 @@ try {
         assert.equal(await page.locator('form#waterfront-form').count(),0);
         const launch = page.locator('.hero').getByRole('link',{name:/Open interest form/});
         const headerLaunch = page.locator('.mast').getByRole('link',{name:'Request to join'});
-        const invitation = page.getByRole('dialog',{name:'Would you like to join the club?'});
+        const invitation = page.getByRole('dialog',{name:/Come for brunch.*Stay for the friends/});
         await invitation.waitFor();
+        assert.equal(await invitation.getByRole('listitem').count(),3);
+        await page.waitForFunction(()=>document.querySelector('#wfInterestInvitation img')?.naturalWidth>0);
+        assert.ok(await invitation.evaluate(el=>el.getBoundingClientRect().width<=720 && el.scrollWidth<=el.clientWidth+1
+            && el.getBoundingClientRect().height<=el.querySelector('.wf-invitation-layout').getBoundingClientRect().height+3),
+        'The invitation must fit its content without a blank lower area');
+        if ([390,1440].includes(width)) await page.screenshot({path:join(dir,`invitation-${width}.png`),animations:'disabled'});
         if (width === 320) {
-            await invitation.getByRole('button',{name:'Maybe later'}).click();
+            await invitation.getByRole('button',{name:'Not now'}).click();
             await page.reload({waitUntil:'domcontentloaded'});
             assert.ok(!(await invitation.isVisible()),'not prompted again in the same tab');
             await launch.click();
         } else {
-            await invitation.getByRole('button',{name:/Yes, I’m interested/}).click();
+            await invitation.getByRole('button',{name:/Save my seat/}).click();
         }
         const heroBounds = await launch.boundingBox();
         assert.ok(heroBounds && heroBounds.y + heroBounds.height <= height,'hero interest link is above the fold');
@@ -209,6 +215,63 @@ try {
     assert.ok(rows.every(row => row.status==='new' && row.phone==='+1 (954) 555-0110'));
     assert.deepEqual(JSON.parse(rows[1].interests),[]);
     assert.deepEqual(JSON.parse(rows[0].interests),['waterfront-brunch','move-together','fresh-air','with-the-kids','time-for-me','night-out']);
+    const partnerContext=await browser.newContext({viewport:{width:390,height:844}});
+    await partnerContext.route('https://www.google.com/recaptcha/api.js?**',route=>route.fulfill({
+        contentType:'application/javascript',
+        body:"window.grecaptcha={ready:fn=>fn(),execute:()=>Promise.resolve('local-fixture-token')};",
+    }));
+    const partner=await partnerContext.newPage();
+    partner.setDefaultTimeout(10000);
+    await partner.goto(origin+'/#experiences',{waitUntil:'domcontentloaded'});
+    for (const slug of ['mimosa-cruise','mother-daughter-spa','mother-son-chefs-table','morning-terrace','valentine-supper','waterfront-gala']) {
+        await partner.locator('.experience-image[data-experience="'+slug+'"]').click();
+        const reel=partner.locator('dialog[data-slug="'+slug+'"] video');
+        await reel.waitFor();
+        await reel.evaluate(video=>video.load());
+        await partner.waitForFunction(key=>document.querySelector('dialog[data-slug="'+key+'"] video').videoWidth===720,slug);
+        assert.equal(await reel.evaluate(video=>new URL(video.currentSrc).pathname),'/media/'+slug+'.mp4');
+        assert.equal(await reel.evaluate(video=>getComputedStyle(video).objectFit),'contain');
+        await partner.keyboard.press('Escape');
+        assert.ok(await reel.isHidden());
+    }
+    await partner.getByRole('link',{name:/Explore partnerships/}).click();
+    await partner.waitForURL(/\/partners\/$/);
+    assert.equal(await partner.locator('#wfInterestInvitation,#wfInterestWizard').count(),0);
+    await partner.getByRole('heading',{name:/Host an experience/}).waitFor();
+    assert.ok(await partner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await partner.screenshot({path:join(dir,'partners-mobile.png'),animations:'disabled',fullPage:true});
+    await partner.setViewportSize({width:1440,height:900});
+    await partner.screenshot({path:join(dir,'partners-desktop.png'),animations:'disabled',fullPage:true});
+    const partnerForm=partner.locator('#waterfront-partner-form');
+    await partnerForm.getByLabel('Business or organization').fill('QA Wellness Studio');
+    await partnerForm.getByLabel('Contact name').fill('Local Partner QA');
+    await partnerForm.getByLabel('Email',{exact:true}).fill('partner-proposal@example.test');
+    await partnerForm.getByLabel('Phone').fill('(954) 555-0118');
+    await partnerForm.getByLabel('City').fill('Fort Lauderdale');
+    await partnerForm.getByLabel('County').selectOption('Broward');
+    await partnerForm.getByLabel('Wellness & movement').check();
+    await partnerForm.getByLabel('Family experiences').check();
+    await partnerForm.getByLabel('How would guests attend?').selectOption('paid');
+    await partnerForm.getByLabel('Your first experience').fill('A local QA workshop for moms and their kids.');
+    await partnerForm.getByLabel(/I can host at least one/).check();
+    await partnerForm.getByLabel(/may contact me/).check();
+    const partnerPayload=await partnerForm.evaluate(form=>Object.fromEntries(new FormData(form)));
+    const currentTotal=()=>php(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_website_requests")->fetchColumn();']);
+    await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,_token:'forged',recaptcha_token:'local-fixture-token'},maxRedirects:0});
+    assert.equal(currentTotal(),'4','Wrong CSRF never writes a proposal');
+    await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,recaptcha_token:'invalid'},maxRedirects:0});
+    assert.equal(currentTotal(),'4','Invalid CAPTCHA never writes a proposal');
+    assert.equal((await partner.request.post(origin+'/?action=apply',{form:{...partnerPayload,recaptcha_token:'local-fixture-token'},maxRedirects:0})).status(),404);
+    await partnerForm.getByRole('button',{name:/Send my proposal/}).click();
+    await partner.getByRole('heading',{name:'We received your proposal.'}).waitFor();
+    await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,recaptcha_token:'local-fixture-token'},maxRedirects:0});
+    assert.equal(currentTotal(),'5','One public submission created one record; replay created none');
+    await partner.getByRole('link',{name:/Create a Vendor \/ Sponsor account/}).click();
+    await partner.getByRole('heading',{name:'Create your free account'}).waitFor();
+    assert.equal(await partner.getByLabel('Your name').inputValue(),'Local Partner QA');
+    assert.equal(await partner.getByLabel('Email address').inputValue(),'partner-proposal@example.test');
+    assert.ok(await partner.locator('input[name=program][value=sponsor]').isChecked());
+    await partnerContext.close();
     const adminContext = await browser.newContext();
     const admin = await adminContext.newPage();
     admin.setDefaultTimeout(10000);
@@ -217,6 +280,13 @@ try {
     await admin.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
     await admin.getByRole('button',{name:'Sign in'}).click();
     await admin.getByRole('heading',{name:'Your club, at a glance.'}).waitFor();
+    const requestRow=admin.locator('.wf-request-row').filter({hasText:'QA Wellness Studio'});
+    await requestRow.getByRole('button',{name:'View details'}).click();
+    const requestDetails=requestRow.getByRole('dialog',{name:'QA Wellness Studio'});
+    await requestDetails.getByText('A local QA workshop for moms and their kids.',{exact:true}).waitFor();
+    await requestDetails.getByText('Wellness & movement · Family experiences',{exact:true}).waitFor();
+    assert.equal(await requestDetails.getByRole('link',{name:'+1 (954) 555-0118'}).getAttribute('href'),'tel:+19545550118');
+    await admin.keyboard.press('Escape');
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors');
     await admin.locator('article').filter({has:admin.getByRole('heading',{name:'QA Waterfront Vendor'})}).getByRole('button',{name:'Approve profile'}).click();
     await admin.getByText(/Sponsor profile review saved/).waitFor();
@@ -248,7 +318,7 @@ try {
     await adminContext.close();
     const database = JSON.parse(php(['-r','require "src/bootstrap.php"; $db=connectClub(); echo json_encode($db->query("SELECT (SELECT COUNT(*) FROM club_users) AS accounts, (SELECT COUNT(*) FROM club_membership_offers) AS statements, (SELECT COUNT(*) FROM club_membership_terms) AS terms, (SELECT COUNT(*) FROM club_membership_checkouts) AS checkouts")->fetch());']));
     assert.deepEqual(database,{accounts:3,statements:2,terms:0,checkouts:0});
-    console.log('Public interest → verification → Member and Vendor / Sponsor profiles → review → payment schedule passed; no checkout or activation. Screenshots: '+dir);
+    console.log('Invitation, six experience reels, separate partner form and Level 1 follow-up, member/sponsor onboarding and schedule passed. No real email, checkout or activation. Screenshots: '+dir);
 } catch (error) {
     if (serverErrors.length) console.error(serverErrors.join('\n'));
     console.error('Browser fixture screenshots: '+dir);

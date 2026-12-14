@@ -1,14 +1,28 @@
 {% if not private_link %}
 <dialog class="wf-interest-dialog wf-invitation-dialog" id="wfInterestInvitation" aria-labelledby="wfInvitationTitle">
     <button type="button" class="wf-interest-close" data-wf-invitation-close aria-label="Close invitation">×</button>
-    <p class="eyebrow">The Waterfront Mom Club</p>
-    <h2 id="wfInvitationTitle">Would you like to join the club?</h2>
-    <p>Meet South Florida moms over waterfront brunches, family outings and a little time for yourself.</p>
-    <div class="wf-interest-actions">
-        <button type="button" class="button" data-wf-invitation-start>Yes, I’m interested →</button>
-        <button type="button" class="wf-interest-quiet" data-wf-invitation-close>Maybe later</button>
+    <div class="wf-invitation-layout">
+        <div class="wf-invitation-scene">
+            <img src="{{ media_url }}/mimosa-cruise.webp" alt="" width="1400" height="1100">
+            <p class="eyebrow">FOUNDING CIRCLE · NOW FORMING</p>
+            <div><p>A new circle, taking shape.</p><small>Broward · Miami-Dade · Palm Beach</small></div>
+        </div>
+        <div class="wf-invitation-copy">
+            <h2 id="wfInvitationTitle">Come for brunch.<br><em>Stay for the friends.</em></h2>
+            <p>A private circle for South Florida moms, with yacht brunches, spa afternoons with your daughter and nights that are just yours.</p>
+            <ul class="wf-invitation-benefits" role="list">
+                <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h14l-3 3H6l-3-3Zm3-2 5-9v9H6Zm7 0V7l3 5h-3Z"/></svg>Waterfront brunches and morning yoga</li>
+                <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 16-5.7-5.5C.7 7 5 2.8 8.4 5.9L10 7.4l1.6-1.5c3.4-3.1 7.7 1.1 4.1 4.6L10 16Z"/></svg>Mother and daughter, mother and son days</li>
+                <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2.8 2.2 4.6 5 .7-3.6 3.5.8 5-4.4-2.3-4.4 2.3.8-5-3.6-3.5 5-.7L10 2.8Z"/></svg>Founding members book first</li>
+            </ul>
+            <div class="wf-interest-actions">
+                <button type="button" class="button" data-wf-invitation-start>Save my seat →</button>
+                <button type="button" class="wf-interest-quiet" data-wf-invitation-close>Not now</button>
+            </div>
+            <p class="fine">3 quick questions · under a minute · no account needed</p>
+            <p class="fine">Already a member? <a href="/club/index.php?view=login">Sign in</a></p>
+        </div>
     </div>
-    <p class="fine">Already a member? <a href="/club/index.php?view=login">Sign in</a></p>
 </dialog>
 {% endif %}
 <dialog class="wf-interest-dialog" id="wfInterestWizard" aria-labelledby="wfInterestTitle"

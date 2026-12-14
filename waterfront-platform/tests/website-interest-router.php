@@ -49,6 +49,7 @@ namespace {
         if (is_file($path)) require $path;
     }, true, true);
     $_ENV['APP_URL'] = 'http://' . $_SERVER['HTTP_HOST'];
+    $_ENV['WATERFRONT_PUBLIC_URL'] = $_ENV['APP_URL'];
     $_ENV['RECAPTCHA_SITE_KEY'] = 'local-fixture-site-key';
     $_ENV['GOOGLE_MAPS_API_KEY'] = 'local-fixture-google-key';
     $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -60,14 +61,16 @@ namespace {
         require $project . '/public/waterfront/club/assets.php';
         return;
     }
-    if ($path === '/') {
+    if ($path === '/' || $path === '/partners/') {
         session_start();
         $waterfront_front_door = true;
+        $waterfront_partners_page = $path === '/partners/';
         require $project . (($_GET['action'] ?? '') === 'apply'
             ? '/src/views/api/public/waterfront/index.php'
-            : '/src/views/public/pages/vnv-events-productions/the-waterfront-mom-club/index.php');
+            : '/src/views/public/pages/vnv-events-productions/the-waterfront-mom-club/' . ($waterfront_partners_page ? 'partners.php' : 'index.php'));
         return;
     }
+    if (preg_match('#^/media/[a-z-]+\.(?:mp4|webp|vtt)$#D',$path) && is_file($project.'/public/waterfront'.$path)) return false;
     if (in_array($path, ['/assets/waterfront/club.css','/assets/waterfront/club.js','/assets/js/vnvProductionsFormSecurity.js'], true)) {
         header('Content-Type: ' . (str_ends_with($path, '.css') ? 'text/css' : 'application/javascript'));
         readfile($project . '/public' . $path);

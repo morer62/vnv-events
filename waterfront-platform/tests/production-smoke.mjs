@@ -180,6 +180,23 @@ if (process.argv.includes('--interest')) {
   assert.equal(location?.city, 'Fort Lauderdale');
   console.log('Invitation, street autocomplete, county coverage and Level 1 queue verified.');
 }
+if (process.argv.includes('--partner-landing')) {
+  const homeResponse=await fetch(origin+'/');
+  assert.equal(homeResponse.status,200);
+  const home=await homeResponse.text();
+  assert.match(home,/href="\/partners\/"[^>]*>Explore partnerships/);
+  assert.match(home,/Come for brunch\.[\s\S]*Stay for the friends\.[\s\S]*Save my seat/);
+  assert.equal((home.match(/class="wf-experience-reel"/g) ?? []).length,6);
+  const partnerResponse=await fetch(origin+'/partners/');
+  assert.equal(partnerResponse.status,200);
+  const partner=await partnerResponse.text();
+  assert.match(partner,/<link rel="canonical" href="https:\/\/waterfront\.vnvevents\.com\/partners\/">/);
+  assert.match(partner,/id="waterfront-partner-form"[\s\S]*name="organization"[\s\S]*name="proposal"/);
+  assert.match(partner,/name="recaptcha_token"[^>]*data-site-key="[^"]+"/);
+  assert.doesNotMatch(partner,/wfInterestWizard|wfInterestInvitation/);
+  assert.match(await (await fetch(origin+'/sitemap.xml')).text(),/https:\/\/waterfront\.vnvevents\.com\/partners\//);
+  console.log('Partner landing, separate form, redesigned invitation and six experience reels verified in production.');
+}
 for (const path of publicPages) {
   const response = await fetch(origin + path, { redirect: 'follow' });
   assert.equal(response.status, 200, `Public route ${path} unavailable`);

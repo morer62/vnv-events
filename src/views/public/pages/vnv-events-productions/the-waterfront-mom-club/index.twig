@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'home-media-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'partners-1'}) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -30,6 +30,7 @@
 <a href="#membership">The club</a>
 <a href="{{ club_url }}/login/">Member sign-in</a>
 <a class="button small wf-nav-interest" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Request to join</a>
+<a href="/partners/" class="wf-nav-partners">For partners</a>
 </nav>
 </header>
 <main id="main">
@@ -96,6 +97,11 @@
 {% endfor %}
 </div>
 </section>
+<section class="partners wrap" id="partners" aria-labelledby="wf-home-partner-title">
+<div><p class="eyebrow">For local businesses</p><h2 id="wf-home-partner-title">Bring your expertise<br><em>to the club.</em></h2></div>
+<div><p>Host at least one experience a month for our South Florida community. You can charge for the experience and offer members a preferred rate.</p>
+<a class="button" href="/partners/">Explore partnerships <span aria-hidden="true">↗</span></a></div>
+</section>
 <section class="membership" id="membership">
 <div class="wrap membership-inner">
 <div>
@@ -107,7 +113,7 @@
 <div>
 <p>We’re building a community for moms who want to meet and keep in touch throughout the year. Members will have personal introductions, priority booking and a private space to connect between gatherings.</p>
 <p>Members can discover participating vendors, club experiences and preferred pricing. Individual experiences may charge admission.</p>
-<p class="future">In development for members — an optional private directory, conversations, member-led meetups and membership renewal. Official club events are organized by our team.</p>
+<p class="future">In development for members — an optional private directory, conversations, member-led meetups and membership renewal. Our team reviews club experiences proposed by local hosts.</p>
 <a class="button light" href="#interest" data-wf-interest-open>Tell us you’re interested <span aria-hidden="true">↗</span>
 </a>
 </div>
@@ -146,13 +152,6 @@
 {% endif %}
 </div>
 </section>
-<section class="partners wrap">
-<p class="eyebrow">For our hospitality partners</p>
-<h2>Host a Waterfront<br>Mom Club gathering.</h2>
-<p>Vendor members commit to at least one club experience each month, with preferred pricing for our members. You can charge for your experience and be featured through our club and its promotional channels.</p>
-<p>When creating your profile, choose Vendor / Sponsor and submit your first experience for review.</p>
-<a class="button" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Explore vendor or sponsor access ↗</a>
-</section>
 </main>
 <footer class="wrap">
 <a class="wordmark" href="{{ club_url }}">
@@ -160,12 +159,13 @@
 <small>MOM CLUB</small>
 </a>
 <p>Produced by VNV Events.</p>
+<a href="/partners/">For partners</a>
 <a href="{{ vnv_url }}/community-privacy">Privacy</a>
 <span>Experiences in development · Experiences subject to confirmation</span>
 </footer>
 {% for slug, experience in experiences %}<dialog id="detail-{{ slug }}" aria-labelledby="title-{{ slug }}" data-slug="{{ slug }}">
 <button type="button" class="dialog-close" aria-label="Close experience">Close ×</button>
-<div class="dialog-grid">{% if media[slug].video %}<video controls playsinline preload="none" poster="{{ media_url ~ '/' ~ slug ~ '.webp' }}">
+<div class="dialog-grid">{% if media[slug].video %}<video class="wf-experience-reel" controls playsinline preload="none" width="720" height="1280" aria-label="{{ experience.name }} concept reel" poster="{{ media_url ~ '/' ~ slug ~ '.webp' }}">
 <source type="video/mp4" src="{{ media_url ~ '/' ~ slug ~ '.mp4' }}">
 </video>{% elseif media[slug].poster %}<img src="{{ media_url ~ '/' ~ slug ~ '.webp' }}" alt="{{ experience.line }} Concept imagery.">
 {% endif %}
@@ -175,7 +175,7 @@
 <p>{{ experience.text }}</p>
 <p>{{ experience.includes }}</p>
 <a class="button" href="#interest" data-wf-interest-open data-interest="{{ slug }}">I’m interested in this experience</a>
-<p class="fine">Proposed club experience. Dates, locations and details will be shared as the club takes shape.</p>
+<p class="fine">{{ media[slug].video ? 'AI-generated concept reel. ' : '' }}Proposed club experience. Dates, locations and details will be shared as the club takes shape.</p>
 </div>
 </div>
 </dialog>
