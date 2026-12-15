@@ -75,6 +75,14 @@ for (const email of emails) {
       assert.equal(missing.status,404,'Unknown modules must not render Experiences');
       assert.match(await missing.text(),/This section is unavailable/);
     }
+    if (process.argv.includes('--signup-guard')) {
+      for (const view of ['signup','signup-sent','login']) {
+        const authPage=await fetch(base+'?view='+view,{headers:{Cookie:cookie},redirect:'manual'});
+        assert.equal(authPage.status,303,'A signed-in visitor must not see '+view);
+        assert.equal(authPage.headers.get('location'),'index.php?view=dashboard');
+      }
+      console.log('Signed-in visitors return to their dashboard from public auth pages.');
+    }
   } finally {
     const current = await fetch(base + '?view=profile', { headers: { Cookie: cookie } });
     const profile = await current.text();

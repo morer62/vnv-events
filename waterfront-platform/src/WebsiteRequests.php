@@ -124,13 +124,14 @@ final class WebsiteRequests
     public function signupPrefill(string $id): array
     {
         if (!preg_match('/^[a-f0-9]{32}$/D', $id)) return [];
-        $query = $this->db->prepare('SELECT name,email,county,interests FROM club_website_requests WHERE id=? AND received_at>=?');
+        $query = $this->db->prepare("SELECT name,email,county,interests,CASE WHEN phone<>'' THEN 1 ELSE 0 END AS phone_provided
+            FROM club_website_requests WHERE id=? AND received_at>=?");
         $query->execute([$id,time()-self::SIGNUP_WINDOW]);
         $row = $query->fetch();
         if (!$row) return [];
         $partner = self::partnerProposal(json_decode($row['interests'],true) ?: []);
         unset($row['interests']);
-        return $partner ? $row+['program'=>'sponsor'] : $row;
+        return $row + ['program'=>$partner ? 'sponsor' : 'member'];
     }
 
     public function board(array $user, string $tab, int $page): array

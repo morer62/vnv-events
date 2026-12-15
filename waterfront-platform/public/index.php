@@ -164,6 +164,11 @@ try {
     $u = $club->user($token);
     $view = inputText($_GET, 'view') ?: 'home';
     if ($view === 'dashboard') $view = $u ? 'home' : 'login';
+    if ($u && in_array($view,['signup','signup-sent','login'],true)) {
+        setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
+        header('Location: index.php?view=dashboard',true,303);
+        exit;
+    }
     $notice = $_SESSION['notice'] ?? '';
     unset($_SESSION['notice']);
     $error = '';
@@ -184,7 +189,9 @@ try {
                 $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
                 session_regenerate_id(true);
             }
-            if ($action === 'signup') setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
+            if (in_array($action,['signup','login','logout','delete','reset'],true)) {
+                setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
+            }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
                 'new-experience','update-experience','ticket-draft-configure','restore-experience','publish-experience','publish-manual-experience','cancel-experience','invite','complimentary-ticket','gallery-toggle','staff-assignment' => '?view=operations&section=events',
@@ -241,11 +248,14 @@ try {
         $home['onboarding_program'] = $onboarding['program'];
     }
     $signupDraft = [];
+    $signupFromRequest = false;
     if ($view === 'signup' && !$u) {
+        if (is_string($_COOKIE[WebsiteRequests::SIGNUP_COOKIE] ?? null)) {
+            $signupDraft = $club->websiteRequests()->signupPrefill($_COOKIE[WebsiteRequests::SIGNUP_COOKIE]);
+            $signupFromRequest = (bool)$signupDraft;
+        }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach (['name','email','county','program','referral_code'] as $key) $signupDraft[$key] = inputText($_POST,$key);
-        } elseif (is_string($_COOKIE[WebsiteRequests::SIGNUP_COOKIE] ?? null)) {
-            $signupDraft = $club->websiteRequests()->signupPrefill($_COOKIE[WebsiteRequests::SIGNUP_COOKIE]);
         }
     }
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
@@ -410,15 +420,25 @@ try {
 <?php else: ?>
 <?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access','activate-staff'=>'Activate team access']; ?>
 <h1><?= h($names[$view]) ?></h1>
-<?php startForm($view, in_array($view, ['verify','reset','activate-admin','activate-staff'], true) ? ['token'=>inputText($_GET,'token')] : []);
-if ($view === 'signup') field('Your name', 'name', 'text', 'name', $signupDraft['name'] ?? '');
-if (!in_array($view, ['verify','reset','activate-admin','activate-staff'], true)) field('Email address', 'email', 'email', 'email', $signupDraft['email'] ?? '');
-if ($view === 'signup'): ?><label>County <select name="county" required><option value="">Choose your county</option>
+<?php startForm($view, in_array($view, ['verify','reset','activate-admin','activate-staff'], true) ? ['token'=>inputText($_GET,'token')] : []); ?>
+<?php if ($view === 'signup'): ?>
+<?php if ($signupFromRequest): ?>
+<div class="wf-signup-prefill"><p><strong>Details from your request</strong><br><?= h($signupDraft['name']) ?> · <?= h($signupDraft['email']) ?> · <?= h($signupDraft['county']) ?></p>
+<?php if ((bool)$signupDraft['phone_provided']): ?><p class="wf-form-help">Your phone number is already with your request.</p><?php endif; ?>
+<details<?= $error!=='' ? ' open' : '' ?>><summary>Edit contact details</summary>
+<?php endif; ?>
+<?php field('Your name', 'name', 'text', 'name', $signupDraft['name'] ?? '');
+field('Email address', 'email', 'email', 'email', $signupDraft['email'] ?? ''); ?>
+<label>County <select name="county" required><option value="">Choose your county</option>
 <?php foreach (Club::COUNTIES as $county): ?><option value="<?= h($county) ?>"<?= ($signupDraft['county'] ?? '')===$county ? ' selected' : '' ?>><?= h($county) ?></option><?php endforeach; ?></select></label>
+<?php if ($signupFromRequest): ?></details></div><?php endif; ?>
 <fieldset class="wf-signup-path"><legend>How would you like to join?</legend>
 <?php foreach (MembershipBilling::PROGRAMS as $value=>$label): ?><label class="choice"><input type="radio" name="program" value="<?= h($value) ?>" required<?= ($signupDraft['program'] ?? '')===$value?' checked':'' ?>> <strong><?= h($label) ?></strong></label><?php endforeach; ?>
 </fieldset><p class="wf-form-help">Registration reserves applicable member pricing. It does not take payment or activate access.</p>
-<label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off" value="<?= h($signupDraft['referral_code'] ?? '') ?>"></label><?php endif;
+<label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off" value="<?= h($signupDraft['referral_code'] ?? '') ?>"></label>
+<?php elseif (!in_array($view, ['verify','reset','activate-admin','activate-staff'], true)):
+    field('Email address', 'email', 'email', 'email');
+endif;
 if (in_array($view, ['login','signup','reset','activate-admin','activate-staff'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
 if ($view === 'signup'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>

@@ -122,6 +122,9 @@ function clubOperations(Club $club, array $user): array
 
 function clubAction(Club $club, string $action, array $data, string $token, array $files = []): array
 {
+    if ($action==='signup' && $club->user($token)) {
+        throw new ClubError('You’re already signed in. Sign out before creating another account.',409);
+    }
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'local';
     $club->rate('write-ip', $ip, 120, 300);
     $mailMessage = 'If eligible, you will receive an email with the next step.';

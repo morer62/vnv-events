@@ -152,6 +152,16 @@ try {
             assert.equal(await page.getByLabel('Email address').inputValue(),email);
             assert.equal(await page.getByLabel('County').inputValue(),county);
             assert.ok(!page.url().includes(email));
+            const saved=page.locator('.wf-signup-prefill');
+            await saved.getByText('Your phone number is already with your request.',{exact:true}).waitFor();
+            assert.ok(await saved.getByLabel('Your name').isHidden());
+            assert.equal(await page.locator('input[name=phone]').count(),0);
+            assert.ok(await page.locator('input[name=program][value=member]').isChecked());
+            if (width===390) {
+                await saved.getByText('Edit contact details',{exact:true}).click();
+                await saved.getByLabel('Your name').waitFor();
+                await saved.getByText('Edit contact details',{exact:true}).click();
+            }
             await page.locator(`input[name=program][value=${program}]`).check();
             await page.getByLabel(/Password \(at least/).fill('Disposable-QA-323');
             await page.getByRole('checkbox',{name:/I am 18 or older/}).check();
@@ -171,6 +181,9 @@ try {
             await page.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
             await page.getByRole('button',{name:'Sign in'}).click();
             await page.getByRole('heading',{name:'Welcome, Website QA '+width}).waitFor();
+            const signedInSignup=await page.request.get(origin+'/club/index.php?view=signup',{maxRedirects:0});
+            assert.equal(signedInSignup.status(),303);
+            assert.equal(signedInSignup.headers().location,'index.php?view=dashboard');
             await page.locator('.wf-onboarding-home time').waitFor();
             assert.match(await page.locator('.wf-onboarding-home time').innerText(), /\d+ Jan 2035 · \d+:\d+ [AP]M EST/);
             const toggle = page.getByRole('button',{name:'Toggle navigation'});
@@ -288,6 +301,8 @@ try {
     await partner.getByRole('heading',{name:'Create your free account'}).waitFor();
     assert.equal(await partner.getByLabel('Your name').inputValue(),'Local Partner QA');
     assert.equal(await partner.getByLabel('Email address').inputValue(),'partner-proposal@example.test');
+    await partner.getByText('Your phone number is already with your request.',{exact:true}).waitFor();
+    assert.equal(await partner.locator('input[name=phone]').count(),0);
     assert.ok(await partner.locator('input[name=program][value=sponsor]').isChecked());
     await partnerContext.close();
     const adminContext = await browser.newContext();
@@ -298,6 +313,18 @@ try {
     await admin.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
     await admin.getByRole('button',{name:'Sign in'}).click();
     await admin.getByRole('heading',{name:'Your club, at a glance.'}).waitFor();
+    const adminSignup=await admin.request.get(origin+'/club/index.php?view=signup',{maxRedirects:0});
+    assert.equal(adminSignup.status(),303);
+    assert.equal(adminSignup.headers().location,'index.php?view=dashboard');
+    const csrf=await admin.locator('input[name=csrf]').first().inputValue();
+    const blockedData={action:'signup',csrf,email:'blocked-signup@example.test',name:'Do not create',
+        county:'Broward',program:'member',password:'Disposable-QA-323',adult_terms:'1'};
+    const protectedRoute=await admin.request.post(origin+'/club/index.php?view=signup',{form:blockedData,maxRedirects:0});
+    assert.equal(protectedRoute.status(),303);
+    assert.equal(protectedRoute.headers().location,'index.php?view=dashboard');
+    const otherRoute=await admin.request.post(origin+'/club/index.php?view=home',{form:blockedData,maxRedirects:0});
+    assert.equal(otherRoute.status(),409);
+    assert.doesNotMatch((await readFile(join(dir,'mail.jsonl'),'utf8')),/blocked-signup@example\.test/);
     const requestRow=admin.locator('.wf-request-row').filter({hasText:'QA Wellness Studio'});
     await requestRow.getByRole('button',{name:'View details'}).click();
     const requestDetails=requestRow.getByRole('dialog',{name:'QA Wellness Studio'});
