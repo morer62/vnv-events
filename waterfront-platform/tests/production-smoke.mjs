@@ -165,6 +165,7 @@ if (process.argv.includes('--interest')) {
   assert.equal(landing.status, 200);
   const html = await landing.text();
   assert.ok(html.includes('id="wfInterestWizard"') && !html.includes('id="waterfront-form"'), 'Public interest wizard is not deployed');
+  assert.match(html,/<input name="phone"[^>]*\brequired\b/,'Member interest must require a phone number');
   assert.ok(html.includes('id="wfInterestInvitation"') && html.includes('data-wf-continue-to="signup"')
     && html.includes('data-wf-continue-to="login"'), 'Invitation or direct account actions are missing');
   assert.ok(html.includes('class="wf-hero-interest"'), 'Public home does not announce the interest form');
@@ -204,6 +205,7 @@ if (process.argv.includes('--partner-landing')) {
   const partner=await partnerResponse.text();
   assert.match(partner,/<link rel="canonical" href="https:\/\/waterfront\.vnvevents\.com\/partners\/">/);
   assert.match(partner,/id="waterfront-partner-form"[\s\S]*name="proposal"[\s\S]*name="organization"/);
+  assert.match(partner,/<input name="phone"[^>]*\brequired\b/,'Partner proposals must require a phone number');
   assert.match(partner,/name="recaptcha_token"[^>]*data-site-key="[^"]+"/);
   assert.doesNotMatch(partner,/wfInterestWizard|wfInterestInvitation/);
   assert.match(await (await fetch(origin+'/sitemap.xml')).text(),/https:\/\/waterfront\.vnvevents\.com\/partners\//);

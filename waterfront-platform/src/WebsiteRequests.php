@@ -36,13 +36,13 @@ final class WebsiteRequests
             throw new ClubError('Enter your full name (2 to 120 characters).');
         }
         if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new ClubError('Enter a valid email address.');
-        if ($phone !== '') {
-            if (strlen($phone) > 32 || !preg_match('/^[0-9+(). \-]+$/D', $phone)) throw new ClubError('Enter a valid phone number or leave it blank.');
-            $digits = preg_replace('/\D+/', '', $phone);
-            if (strlen($digits) === 11 && str_starts_with($digits, '1')) $digits = substr($digits, 1);
-            if (!preg_match('/^[2-9][0-9]{2}[2-9][0-9]{6}$/D', $digits)) throw new ClubError('Enter a valid US phone number or leave it blank.');
-            $phone = '+1 (' . substr($digits, 0, 3) . ') ' . substr($digits, 3, 3) . '-' . substr($digits, 6);
-        }
+        if ($phone === '') throw new ClubError('Enter your phone number so the club team can call you.');
+        $invalidPhone = 'Enter a valid 10-digit US phone number.';
+        if (strlen($phone) > 32 || !preg_match('/^(?:\+1)?[0-9(). \-]+$/D', $phone)) throw new ClubError($invalidPhone);
+        $digits = preg_replace('/\D+/', '', $phone);
+        if (strlen($digits) === 11 && str_starts_with($digits, '1')) $digits = substr($digits, 1);
+        if (!preg_match('/^[2-9][0-9]{2}[2-9][0-9]{6}$/D', $digits)) throw new ClubError($invalidPhone);
+        $phone = '+1 (' . substr($digits, 0, 3) . ') ' . substr($digits, 3, 3) . '-' . substr($digits, 6);
         if (!is_array($interests) || count($interests) > count(self::INTERESTS)) throw new ClubError('Choose interests from the list.');
         foreach ($interests as $interest) {
             if (!is_string($interest) || !isset(self::INTERESTS[$interest])) throw new ClubError('Choose interests from the list.');
@@ -79,7 +79,6 @@ final class WebsiteRequests
     public function submitPartner(string $id, array $location, array $data): void
     {
         $contact = self::contact(array_replace($data,['interests'=>[]]));
-        if ($contact['phone']==='') throw new ClubError('Enter a phone number so our team can follow up.');
         $organization = self::field($data,'organization');
         $proposal = self::field($data,'proposal');
         $format = self::field($data,'format');

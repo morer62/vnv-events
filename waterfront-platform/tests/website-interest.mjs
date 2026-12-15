@@ -119,8 +119,18 @@ try {
         await dialog.getByLabel('Full name').fill('Website QA '+width);
         await dialog.getByLabel('Email').fill(`waterfront-${width}@example.test`);
         const memberPhone=dialog.getByLabel('Phone');
-        assert.equal(await memberPhone.getAttribute('required'),null);
-        assert.ok(await memberPhone.evaluate(input=>input.checkValidity()));
+        assert.notEqual(await memberPhone.getAttribute('required'),null);
+        assert.ok(!(await memberPhone.evaluate(input=>input.checkValidity())));
+        if (width===320) {
+            const form=dialog.locator('form');
+            const incomplete=await form.evaluate(form=>Object.fromEntries(new FormData(form)));
+            const blank=await page.request.post(origin+'/?action=apply',{
+                form:{...incomplete,consent:'1',recaptcha_token:'local-fixture-token'},maxRedirects:0,
+            });
+            assert.equal(blank.status(),303);
+            assert.equal(blank.headers().location,'/#interest');
+            assert.equal(php(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_website_requests")->fetchColumn();']),'0');
+        }
         if (width===390) {
             await memberPhone.pressSequentially('9545550110');
             assert.equal(await memberPhone.inputValue(),'(954) 555-01 10');
@@ -312,6 +322,10 @@ try {
     assert.equal(currentTotal(),'4','Wrong CSRF never writes a proposal');
     await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,recaptcha_token:'invalid'},maxRedirects:0});
     assert.equal(currentTotal(),'4','Invalid CAPTCHA never writes a proposal');
+    for (const phone of ['', '12345']) {
+        await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,phone,recaptcha_token:'local-fixture-token'},maxRedirects:0});
+        assert.equal(currentTotal(),'4','A missing or invalid phone never writes a proposal');
+    }
     await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,location_proof:'forged',city:'Tampa',county:'Broward',recaptcha_token:'local-fixture-token'},maxRedirects:0});
     assert.equal(currentTotal(),'4','Unverified or client-asserted counties never create a proposal');
     assert.equal((await partner.request.post(origin+'/?action=apply',{form:{...partnerPayload,recaptcha_token:'local-fixture-token'},maxRedirects:0})).status(),404);

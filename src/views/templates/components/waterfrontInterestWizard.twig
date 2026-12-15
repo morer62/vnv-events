@@ -79,7 +79,7 @@
                     <label>Full name<input name="name" autocomplete="name" minlength="2" maxlength="120" value="{{ interest_draft.name|default('') }}" required></label>
                     <div class="form-pair">
                         <label>Email<input name="email" type="email" autocomplete="email" maxlength="190" value="{{ interest_draft.email|default('') }}" required></label>
-                        <label>Phone <span class="fine">(optional)</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" data-wf-us-phone placeholder="(954) 555-01 18" value="{{ interest_draft.phone|default('') }}"></label>
+                        <label>Phone number <span class="fine">(required)</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" data-wf-us-phone placeholder="(954) 555-01 18" value="{{ interest_draft.phone|default('') }}" required></label>
                     </div>
                     <label class="wf-interest-consent">
                         <input type="checkbox" name="consent" value="1" {{ interest_draft.consent|default(false) ? 'checked' : '' }} required>

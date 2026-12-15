@@ -190,7 +190,7 @@ try {
     // Separate the synthetic signup/authorization scenario from the large
     // operations suite that also uses the exact same loopback IP.
     cli(['-r','require "src/bootstrap.php"; $stmt=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); $stmt->execute([hash("sha256","write-ip|127.0.0.1|".(intdiv(time(),300)*300))]);']);
-    const websiteRequest = cli(['-r','require "src/bootstrap.php"; $db=connectClub(); $id=Club::issueId(); $contact=WebsiteRequests::contact(["name"=>"Local Interest QA","email"=>"interest@example.test","consent"=>"1","interests"=>["waterfront-brunch"]]); $queue=(new Club($db, sendClubLink(...)))->websiteRequests(); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); echo $id;']);
+    const websiteRequest = cli(['-r','require "src/bootstrap.php"; $db=connectClub(); $id=Club::issueId(); $contact=WebsiteRequests::contact(["name"=>"Local Interest QA","email"=>"interest@example.test","phone"=>"9545550118","consent"=>"1","interests"=>["waterfront-brunch"]]); $queue=(new Club($db, sendClubLink(...)))->websiteRequests(); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); $queue->submit($id,["county"=>"Palm Beach","city"=>"West Palm Beach"],$contact); echo $id;']);
     const requestView = 'view=home';
     const adminRequests = await (await fetch(base+'/index.php?'+requestView,{headers:{Cookie:adminCookie}})).text();
     assert.match(adminRequests,/Website requests/);
