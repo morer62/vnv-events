@@ -167,3 +167,44 @@ if (providerDialog instanceof HTMLDialogElement) {
     providerDialog.addEventListener('close', () => returnFocus?.focus());
     if (providerDialog.dataset.openOnLoad === '1') openProvider(openButton);
 }
+
+document.querySelectorAll('.wf-panel .wf-table-wrap').forEach((region, index) => {
+    const table = region.querySelector('table');
+    if (!table) return;
+    region.id ||= `wf-scroll-table-${index + 1}`;
+    const controls = document.createElement('div');
+    controls.className = 'wf-table-hint';
+    controls.hidden = true;
+    const label = document.createElement('span');
+    label.textContent = 'Scroll for more columns';
+    controls.append(label);
+    const buttons = [-1, 1].map(direction => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = direction < 0 ? '←' : '→';
+        button.setAttribute('aria-label', direction < 0 ? 'Scroll table left' : 'Scroll table right');
+        button.setAttribute('aria-controls', region.id);
+        button.addEventListener('click', () => region.scrollBy({
+            left: direction * Math.max(160, Math.floor(region.clientWidth * .7)),
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        }));
+        controls.append(button);
+        return button;
+    });
+    const update = () => {
+        const limit = region.scrollWidth - region.clientWidth;
+        controls.hidden = limit < 2;
+        buttons[0].disabled = region.scrollLeft < 1;
+        buttons[1].disabled = region.scrollLeft >= limit - 1;
+    };
+    region.before(controls);
+    region.addEventListener('scroll', update, { passive: true });
+    if (typeof ResizeObserver === 'function') {
+        const observer = new ResizeObserver(update);
+        observer.observe(region);
+        observer.observe(table);
+    } else {
+        window.addEventListener('resize', update);
+    }
+    update();
+});

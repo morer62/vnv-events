@@ -78,21 +78,24 @@ $mayCompleteProfile = $currentProgram==='member' && $u['status']==='pending'
     <?php endif; ?>
     <?php if ($statements): ?>
         <h3>Membership statements</h3>
-        <div class="wf-annual-statements">
+        <div class="wf-table-wrap" role="region" aria-label="Membership statements" tabindex="0">
+        <table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Statement</th><th scope="col">Amount</th>
+        <th scope="col">Status</th><th scope="col">Membership term</th><th scope="col">Actions</th></tr></thead><tbody>
         <?php foreach ($statements as $statement): $paid = $statement['paid_at'] ?? $statement['verified_at']; ?>
-            <article class="wf-annual-statement">
+            <tr><td>
                 <strong><?= h($statement['concept']) ?></strong>
-                <?php if ($statement['sandbox_payment']): ?><p>Stripe Sandbox · Test transaction</p><?php endif; ?>
-                <p><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:(int)$statement['amount_cents'])) ?> USD
-                    · <?= h($statement['grant_type']==='complimentary'?'Complimentary':($statement['paid_at']?'Term activated':($paid?'Payment verified · Awaiting activation':(($annualGate['open'] || $annualGate['sandbox'])?'Awaiting payment':'Waiting for checkout')))) ?></p>
-                <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><p>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></p><?php endif; ?>
-                <?php if ($statement['ends_at']): ?><p>Term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></p><?php endif; ?>
+                <?php if ($statement['sandbox_payment']): ?><br><small>Stripe Sandbox · Test transaction</small><?php endif; ?>
+                </td><td><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:(int)$statement['amount_cents'])) ?> USD</td>
+                <td><strong><?= h($statement['grant_type']==='complimentary'?'Complimentary':($statement['paid_at']?'Term activated':($paid?'Payment verified · Awaiting activation':(($annualGate['open'] || $annualGate['sandbox'])?'Awaiting payment':'Waiting for checkout')))) ?></strong>
+                <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><br><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?></td>
+                <td><?php if ($statement['ends_at']): ?><?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?><?php else: ?>—<?php endif; ?></td>
+                <td>
                 <?php if (!$paid && $statement['state']==='direct' && $statement['request_state']==='offer_pending'): ?>
                     <?php if ($annualGate['open'] || $annualGate['sandbox']): startForm('annual-membership-checkout',['offer'=>$statement['id']]); button($annualGate['sandbox']?'Run Stripe test payment':'Pay annual membership');
-                    else: ?><p>Payment is not available yet.</p><?php endif; ?>
-                <?php endif; ?>
-            </article>
+                    else: ?>Payment is not available yet.<?php endif; ?>
+                <?php else: ?>—<?php endif; ?>
+                </td></tr>
         <?php endforeach; ?>
-        </div>
+        </tbody></table></div>
     <?php elseif ($u['status']!=='pending'): ?><p>No membership payments recorded yet.</p><?php endif; ?>
 </section>

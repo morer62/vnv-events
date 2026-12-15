@@ -56,7 +56,14 @@ for (const email of emails) {
         ['?view=operations&section=payment-settings', 'Payment Providers'],
         ['?view=operations&section=smtp-settings', 'SMTP Providers'],
       ] : []),
-      ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing', 'Membership Pricing &amp; Payments']] : []),
+      ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing'+(process.argv.includes('--opening')?'&edit=1':''), 'Membership Pricing &amp; Payments']] : []),
+      ...(process.argv.includes('--dashboard-tables') ? [
+        ['?view=operations&section=events', 'id="experiences-table"'],
+        ['?view=operations&section=users&tab=members', 'id="users-table"'],
+        ['?view=operations&section=crm', 'aria-label="CRM leads"'],
+        ['?view=operations&section=smtp-settings', 'aria-label="SMTP provider status"'],
+        ['?view=operations&section=annual-billing', 'aria-label="Membership rates and schedule"'],
+      ] : []),
       ...(process.argv.includes('--users') ? [['?view=operations&section=users&tab=members', 'Add Member or Partner']] : []),
       ...(process.argv.includes('--service-area') ? [['?view=operations&section=service-area', 'Accepted Florida counties']] : []),
     ]) {

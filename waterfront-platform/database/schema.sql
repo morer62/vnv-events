@@ -21,6 +21,14 @@ CREATE TABLE IF NOT EXISTS club_member_regions (
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (referred_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
+-- Operational contact corrections do not replace the submitted application or login.
+CREATE TABLE IF NOT EXISTS club_user_contacts (
+    user_id CHAR(32) PRIMARY KEY,
+    phone VARCHAR(32) NOT NULL,
+    contact_email VARCHAR(190) NOT NULL DEFAULT '',
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS club_service_counties (
     county VARCHAR(24) PRIMARY KEY,
     enabled SMALLINT NOT NULL,

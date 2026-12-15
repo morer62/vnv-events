@@ -491,15 +491,22 @@ final class Club
         $this->staffOnly($u,true);
         if (!in_array($county, $this->serviceArea()->enabled(), true)) throw new ClubError('Choose a county in the club’s service area.');
         $this->transaction(function () use ($u,$id,$county) {
-            $person = $this->query("SELECT status FROM club_users WHERE id=? AND role='member'",[$id])->fetch();
-            if (!$person) throw new ClubError('Member not found.',404);
-            if ($this->memberAccess()->active($id)) $this->capacityGuard($county,$id);
-            $row = $this->query('SELECT user_id FROM club_member_regions WHERE user_id=?',[$id])->fetch();
-            if ($row) $this->query('UPDATE club_member_regions SET county=? WHERE user_id=?',[$county,$id]);
-            else $this->query('INSERT INTO club_member_regions (user_id,county,referral_code) VALUES (?,?,?)',
-                [$id,$county,strtoupper(substr(self::issueId(),0,10))]);
-            $this->audit($u['id'],'member_county_updated',$id);
+            $this->query("UPDATE club_users SET status=status WHERE id=? AND role='member'",[$id]);
+            $this->updateCounty($u,$id,$county);
         });
+    }
+
+    private function updateCounty(array $u, string $id, string $county): void
+    {
+        if (!$this->query("SELECT 1 FROM club_users WHERE id=? AND role='member'",[$id])->fetchColumn()) throw new ClubError('Member not found.',404);
+        if ($this->memberAccess()->active($id)) $this->capacityGuard($county,$id);
+        if ($this->query('SELECT 1 FROM club_member_regions WHERE user_id=?',[$id])->fetchColumn()) {
+            $this->query('UPDATE club_member_regions SET county=? WHERE user_id=?',[$county,$id]);
+        } else {
+            $this->query('INSERT INTO club_member_regions (user_id,county,referral_code) VALUES (?,?,?)',
+                [$id,$county,strtoupper(substr(self::issueId(),0,10))]);
+        }
+        $this->audit($u['id'],'member_county_updated',$id);
     }
 
     public function deleteAccount(array $u, mixed $password): void
@@ -558,9 +565,9 @@ final class Club
         return $this->query("SELECT u.id,u.name,u.email,u.status,u.verified_at,COALESCE(r.county,'') AS county,
             CASE WHEN u.status='active' AND NOT $active THEN 'expired' ELSE u.status END AS access_status,
             COALESCE(p.program,i.program) AS program, COALESCE(org.organization,i.organization) AS organization,
-            org.state AS organization_state,i.invited_at, pa.partner_id,
-            COALESCE(a.phone,i.phone,(SELECT w.phone FROM club_website_requests w
-                WHERE w.email=u.email AND w.phone<>'' ORDER BY w.received_at DESC,w.id DESC LIMIT 1)) AS phone,
+            org.state AS organization_state,i.invited_at, pa.partner_id, COALESCE(NULLIF(c.contact_email,''),u.email) AS contact_email,
+            COALESCE(c.phone,a.phone,i.phone,(SELECT w.phone FROM club_website_requests w
+                WHERE w.email=u.email AND u.verified_at IS NOT NULL AND w.phone<>'' ORDER BY w.received_at DESC,w.id DESC LIMIT 1)) AS phone,
             a.updated_at AS application_profile_at, m.id AS request_id,m.kind AS request_kind,m.state AS review_state,
             o.id AS offer_id,o.state AS offer_state,v.verified_at AS payment_at,
             CASE WHEN SUBSTR(v.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment,
@@ -568,6 +575,7 @@ final class Club
             FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
             LEFT JOIN club_membership_paths p ON p.user_id=u.id
             LEFT JOIN club_member_invites i ON i.user_id=u.id
+            LEFT JOIN club_user_contacts c ON c.user_id=u.id
             LEFT JOIN club_partner_accounts pa ON pa.user_id=u.id
             LEFT JOIN club_sponsor_profiles org ON org.user_id=u.id
             LEFT JOIN club_application_profiles a ON a.user_id=u.id
@@ -578,8 +586,9 @@ final class Club
             LEFT JOIN club_membership_terms t ON t.offer_id=o.id
             LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
             WHERE u.role='member' AND u.status<>'suspended' AND (?='' OR COALESCE(p.program,i.program)=?)
-            AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!' OR LOWER(COALESCE(org.organization,i.organization)) LIKE ? ESCAPE '!')
-            ORDER BY u.created_at DESC,u.id DESC LIMIT 100", [$filter,$filter,$term,$term,$term])->fetchAll();
+            AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!' OR LOWER(c.contact_email) LIKE ? ESCAPE '!'
+                OR LOWER(COALESCE(org.organization,i.organization)) LIKE ? ESCAPE '!')
+            ORDER BY u.created_at DESC,u.id DESC LIMIT 100", [$filter,$filter,$term,$term,$term,$term])->fetchAll();
     }
 
     public function operators(array $u, string $search = '', bool $includeSuspended = true): array
@@ -611,6 +620,55 @@ final class Club
             }
             $this->query('UPDATE club_users SET name=? WHERE id=?',[$name,$id]);
             $this->audit($u['id'],'user_renamed',$id);
+        });
+    }
+
+    public function managedAccount(array $admin, string $id): array
+    {
+        $this->staffOnly($admin,true);
+        return $this->query("SELECT u.id,u.role,u.name,u.email,u.verified_at,u.status,COALESCE(r.county,'') AS county,
+            COALESCE(c.phone,a.phone,i.phone,(SELECT w.phone FROM club_website_requests w WHERE w.email=u.email
+                AND u.verified_at IS NOT NULL AND w.phone<>'' ORDER BY w.received_at DESC,w.id DESC LIMIT 1),'') AS phone,
+            COALESCE(c.contact_email,'') AS contact_email,
+            COALESCE(p.program,i.program) AS program, i.invited_at,
+            s.organization,s.description,s.website,s.state AS organization_state
+            FROM club_users u LEFT JOIN club_user_contacts c ON c.user_id=u.id
+            LEFT JOIN club_member_regions r ON r.user_id=u.id LEFT JOIN club_member_invites i ON i.user_id=u.id
+            LEFT JOIN club_membership_paths p ON p.user_id=u.id LEFT JOIN club_application_profiles a ON a.user_id=u.id
+            LEFT JOIN club_sponsor_profiles s ON s.user_id=u.id WHERE u.id=?",[$id])->fetch()
+            ?: throw new ClubError('User not found.',404);
+    }
+
+    public function updateManagedAccount(array $admin, string $id, array $data): void
+    {
+        $this->staffOnly($admin,true);
+        $field=static fn(string $key):string=>is_string($data[$key] ?? null)?trim($data[$key]):'';
+        $name=self::name($field('name'));
+        $phone=$field('phone');
+        $phone=$phone!=='' ? WebsiteRequests::normalizePhone($phone) : '';
+        $contactEmail=$field('contact_email');
+        $contactEmail=$contactEmail!=='' ? self::email($contactEmail) : '';
+        $county=$field('county');
+        $this->transaction(function () use ($admin,$id,$data,$name,$phone,$contactEmail,$county) {
+            $this->query('UPDATE club_users SET status=status WHERE id=?',[$id]);
+            $current=$this->managedAccount($admin,$id);
+            $this->query('UPDATE club_users SET name=? WHERE id=?',[$name,$id]);
+            if ($phone!==$current['phone'] || $contactEmail!==$current['contact_email']) {
+                $upsert=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+                    ? 'ON DUPLICATE KEY UPDATE phone=VALUES(phone),contact_email=VALUES(contact_email),updated_at=VALUES(updated_at)'
+                    : 'ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone,contact_email=excluded.contact_email,updated_at=excluded.updated_at';
+                $this->query("INSERT INTO club_user_contacts (user_id,phone,contact_email,updated_at) VALUES (?,?,?,?) $upsert",[$id,$phone,$contactEmail,time()]);
+            }
+            if ($current['role']==='member' && $county!==$current['county']) {
+                if (!in_array($county,$this->serviceArea()->enabled(),true)) throw new ClubError('Choose an enabled service county.');
+                $this->updateCounty($admin,$id,$county);
+            }
+            if ($current['organization_state']!==null && array_key_exists('organization',$data)) {
+                [$organization,$description,$website]=Sponsors::organizationDetails($data);
+                $this->query('UPDATE club_sponsor_profiles SET organization=?,description=?,website=?,updated_at=? WHERE user_id=?',
+                    [$organization,$description,$website,time(),$id]);
+            }
+            $this->audit($admin['id'],'user_contact_updated',$id);
         });
     }
 

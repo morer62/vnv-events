@@ -55,6 +55,17 @@ async function webAction(view, cookie, data) {
         body:new URLSearchParams({csrf,...data})});
 }
 const webRead = (view,cookie) => fetch(base+'/index.php?'+view,{headers:{Cookie:cookie},redirect:'manual'});
+async function assertContrast(control) {
+    const ratio=await control.evaluate(element=>{
+        const style=getComputedStyle(element);
+        const luminance=value=>value.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number)
+            .map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+            .reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+        const colors=[luminance(style.color),luminance(style.backgroundColor)].sort((a,b)=>b-a);
+        return (colors[0]+.05)/(colors[1]+.05);
+    });
+    assert.ok(ratio>=4.5,`Contrast ratio ${ratio.toFixed(2)} is below 4.5:1`);
+}
 const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
 function easternLocal(date) {
     const p = Object.fromEntries(easternFields.formatToParts(date).map(x=>[x.type,x.value]));
@@ -166,7 +177,7 @@ try {
     assert.equal((await api('courtesy-term-grant',gift,token)).status,403);
     const adminCookie=await webSession('owner@example.test');
     const billingView='view=operations&section=annual-billing';
-    const billingPage=await (await fetch(base+'/index.php?'+billingView,{headers:{Cookie:adminCookie}})).text();
+    const billingPage=await (await fetch(base+'/index.php?'+billingView+'&edit=1',{headers:{Cookie:adminCookie}})).text();
     assert.match(billingPage,/Membership Pricing &amp; Payments/);
     assert.match(billingPage,/value="290.00"/);
     assert.match(billingPage,/value="101.50"/);
@@ -215,7 +226,23 @@ try {
     assert.match(await (await fetch(base+'/index.php?'+requestView+'&requests=archived',{headers:{Cookie:adminCookie}})).text(),/Local Interest QA/);
     assert.equal((await requestAction(adminCookie,'restore')).headers.get('location'),'index.php?view=home&requests=reviewed#website-requests');
     const usersView='view=operations&section=users&tab=members';
-    assert.match(await (await fetch(base+'/index.php?'+usersView,{headers:{Cookie:adminCookie}})).text(),/Grant complimentary membership/);
+    const onboardingRecord = usersView+'&person='+dashboard.user.id;
+    cli(['-r','require "src/bootstrap.php"; $db=connectClub(); $contact=WebsiteRequests::contact(["name"=>"QA Member","email"=>$argv[1],"phone"=>"9545550135","consent"=>"1","interests"=>["move-together","fresh-air"]]); (new Club($db,sendClubLink(...)))->websiteRequests()->submit(Club::issueId(),["city"=>"Sunrise","county"=>"Broward"],$contact);',signup.email]);
+    const editPage=await (await webRead(onboardingRecord,adminCookie)).text();
+    assert.match(editPage,/Grant complimentary membership/);
+    assert.match(editPage,/Move together[\s\S]*Fresh air &amp; water/);
+    assert.doesNotMatch(editPage,/Brunch on the water/);
+    assert.equal((await webRead(onboardingRecord,memberCookie)).status,403);
+    const editData={action:'user-contact-save',user:dashboard.user.id,name:signup.name,phone:'9545550114',county:'Broward',
+        contact_email:'updated-contact@example.test',email:'should-not-change@example.test',role:'admin',return_tab:'members'};
+    assert.equal((await webAction(onboardingRecord,adminCookie,{...editData,phone:'000'})).status,422);
+    assert.equal((await api('user-contact-save',editData,staff.token)).status,403);
+    assert.equal((await webAction(onboardingRecord,adminCookie,editData)).status,303);
+    assert.match(await (await webRead(onboardingRecord,adminCookie)).text(),/\+1 \(954\) 555-0114/);
+    assert.match(await (await webRead(usersView+'&q=updated-contact%40example.test',adminCookie)).text(),/mailto:updated-contact@example.test/);
+    const identityAfter=await (await api('home',undefined,token)).json();
+    assert.equal(identityAfter.user.email,signup.email);
+    assert.equal(identityAfter.user.role,'member');
     const membershipView='view=operations&section=membership';
     const applicationPage=(await (await fetch(base+'/index.php?'+membershipView,{headers:{Cookie:adminCookie}})).text()).split('<main id="main"')[1];
     assert.match(applicationPage, /New applicants[\s\S]*QA Member/);
@@ -257,7 +284,7 @@ try {
     assert.match(await (await webRead(sponsorsView+'&tab=pending',adminCookie)).text(),/No matching sponsor profiles/);
     assert.match(await (await webRead(sponsorsView+'&tab=approved',adminCookie)).text(),/QA Courtesy Studio/);
     assert.equal((await webRead('view=operations&section=does-not-exist',adminCookie)).status,404);
-    assert.match(await (await fetch(base+'/index.php?'+sponsorsView,{headers:{Cookie:adminCookie}})).text(),/Grant complimentary sponsor access/);
+    assert.match(await (await webRead(sponsorsView+'&person='+sponsor.user.id,adminCookie)).text(),/Grant complimentary sponsor access/);
     assert.equal((await webAction(sponsorsView,adminCookie,{action:'courtesy-term-grant',...sponsorGift})).status,303);
     const sponsored=await (await api('home',undefined,sponsor.token)).json();
     assert.equal(sponsored.user.status,'active');
@@ -385,7 +412,7 @@ try {
     assert.equal((await api('publish-experience',{experience:manualId},admin.token)).status,409,'tiered draft cannot be published in free RSVP mode');
     assert.equal((await api('publish-manual-experience',{experience:manualId},staff.token)).status,403);
     const eventsView='view=operations&section=events';
-    assert.match(await (await fetch(base+'/index.php?'+eventsView,{headers:{Cookie:adminCookie}})).text(),/Publish for manual admissions/);
+    assert.match(await (await webRead(eventsView+'&details='+manualId,adminCookie)).text(),/Publish for manual admissions/);
     assert.equal((await webAction(eventsView,adminCookie,{action:'publish-manual-experience',experience:manualId})).status,303);
     assert.equal((await api('reserve',{experience:manualId},token)).status,409,'manual admissions have no member self-booking');
     const memberTier=tierRows.find(t=>t.name==='QA Member Seat');
@@ -428,8 +455,10 @@ try {
     if (process.argv.includes('--browser')) {
         const { chromium } = await import('playwright');
         const browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
+        cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); $q->execute([hash("sha256","auth-ip|127.0.0.1|".(intdiv(time(),900)*900))]);']);
+        const staffDashboardCookie=await webSession('staff@example.test');
         const checkPanel = async (cookie, viewport, check) => {
-            const context = await browser.newContext({viewport});
+            const context = await browser.newContext({viewport,reducedMotion:'reduce'});
             try {
                 const separator = cookie.indexOf('=');
                 await context.addCookies([{url:origin,name:cookie.slice(0,separator),value:cookie.slice(separator+1)}]);
@@ -454,6 +483,8 @@ try {
                 });
                 await checkPanel(adminCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=home&requests=reviewed',{waitUntil:'domcontentloaded'});
+                    await assertContrast(page.locator('.wf-dashboard-copy .wf-hero-action'));
+                    await assertContrast(page.getByRole('link',{name:'Reservations & Check-in',exact:true}).last());
                     const requestButton = page.getByRole('button',{name:'View details',exact:true});
                     await requestButton.click();
                     const requestDetails = page.getByRole('dialog',{name:'Local Interest QA'});
@@ -464,28 +495,54 @@ try {
                     assert.equal(await requestDetails.isVisible(),false);
                     assert.ok(await requestButton.evaluate(button => button === document.activeElement));
                     await page.goto(base+'/index.php?'+usersView,{waitUntil:'domcontentloaded'});
-                    const memberRow=page.getByRole('row').filter({hasText:signup.email});
-                    await memberRow.getByText('Manage access',{exact:true}).click();
-                    await memberRow.locator('summary').filter({hasText:/^Grant complimentary membership$/}).click();
-                    await memberRow.getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
+                    const usersRegion=page.getByRole('region',{name:'Club members'});
+                    assert.ok(await usersRegion.locator('thead').isVisible());
+                    if (viewport.width < 600) {
+                        const nextColumns=page.getByRole('button',{name:'Scroll table right'});
+                        await nextColumns.click();
+                        await usersRegion.evaluate(el=>new Promise(resolve=>requestAnimationFrame(resolve)));
+                        assert.ok(await usersRegion.evaluate(el=>el.scrollLeft>0));
+                    }
+                    await usersRegion.getByRole('link',{name:'Edit '+signup.name,exact:true}).click();
+                    await page.getByText('Move together',{exact:true}).waitFor();
+                    await page.getByText('Manage access',{exact:true}).click();
+                    await page.locator('#account-details summary').filter({hasText:/^Grant complimentary membership$/}).click();
+                    await page.locator('#account-details').getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
                     await page.goto(base+'/index.php?'+eventsView,{waitUntil:'domcontentloaded'});
+                    const experiences=page.getByRole('region',{name:'Experiences',exact:true});
+                    await experiences.locator('a[href*="details='+manualId+'"]').click();
                     const card = page.locator('#experience-'+manualId);
                     await card.locator('summary').filter({hasText:/^Confirm a complimentary ticket$/}).click();
                     await card.locator('select[name="allocation"]').waitFor({timeout:7000});
                     assert.ok(await card.getByRole('option',{name:/QA Member Seat/}).count());
                     await page.getByLabel('Hosted by',{exact:true}).selectOption('sponsors');
                     await page.getByRole('button',{name:'Filter experiences'}).click();
-                    await page.getByRole('heading',{name:hostTitle,exact:true}).waitFor();
+                    await page.getByRole('row').filter({hasText:hostTitle}).waitFor();
                     assert.equal(await page.locator('#experience-'+manualId).count(),0);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?'+membershipView,{waitUntil:'domcontentloaded'});
                     await page.getByRole('heading',{name:'Renewal requests'}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.goto(base+'/index.php?view=operations&section=crm',{waitUntil:'domcontentloaded'});
+                    const leads=page.getByRole('region',{name:'CRM leads',exact:true});
+                    assert.ok(await leads.locator('thead').isVisible());
+                    if(viewport.width<600) assert.ok(await leads.evaluate(el=>el.scrollWidth>el.clientWidth));
+                    await assertContrast(page.getByRole('button',{name:'Filter leads'}));
+                    await page.goto(base+'/index.php?view=operations&section=smtp-settings',{waitUntil:'domcontentloaded'});
+                    await page.getByRole('region',{name:'SMTP provider status'}).waitFor();
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?'+rosterPage,{waitUntil:'domcontentloaded'});
                     await page.getByText('Arrival recorded',{exact:true}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                 });
+                await checkPanel(staffDashboardCookie,viewport,async page => {
+                    await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
+                    await assertContrast(page.getByRole('link',{name:'View assignments',exact:false}).first());
+                });
                 await checkPanel(memberCookie,viewport,async page => {
+                    await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
+                    await assertContrast(page.getByRole('link',{name:'Discover Events',exact:true}));
+                    await assertContrast(page.getByRole('link',{name:'Membership & payments',exact:true}));
                     await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
                     await page.getByText(/^Active · Complimentary/).waitFor();
                     assert.equal(await page.locator('textarea[name="bio"]').inputValue(),draftBio);
@@ -509,7 +566,7 @@ try {
                 });
             }
         } finally { await browser.close(); }
-        console.log('Browser QA passed at 320, 390 and 1440px: Level 1 roster, renewal and ticket controls; Level 5 profile, benefit codes and event history. Profile screenshots: '+dir);
+        console.log('Browser QA passed at 320, 390 and 1440px: horizontal tables, CRM contrast, account details, Level 1 event controls and Level 5 reservations. Profile screenshots: '+dir);
     }
     assert.equal((await api('staff-assignment',{experience:manualId,staff:staff.user.id,assigned:true},admin.token)).status,200);
     cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("UPDATE club_experiences SET starts_at=?,ends_at=? WHERE id=?"); $q->execute([time()+60,time()+3600,$argv[1]]);',manualId]);
@@ -661,7 +718,7 @@ try {
     const webCopyId = new URL(webDuplicate.headers.get('location'),base).searchParams.get('edit');
     assert.match(await (await adminGet('view=operations&section=events&edit=' + webCopyId)).text(),/<details[^>]* open><summary>Edit draft<\/summary>/);
     assert.equal((await webPost('archive-experience',webCopyId)).status,303);
-    assert.match(await (await adminGet('view=operations&section=events&archived=1')).text(),/Restore to active list/);
+    assert.match(await (await adminGet('view=operations&section=events&archived=1&details='+webCopyId)).text(),/Restore to active list/);
     assert.equal((await webPost('restore-experience',webCopyId)).status,303);
     assert.match(await (await adminGet('view=operations&section=events')).text(),/Archived \(0\)/);
     const staffCookie = await webSession('staff@example.test');

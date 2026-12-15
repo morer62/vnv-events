@@ -327,8 +327,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->setOperatorStatus($u,inputText($data,'operator'),inputText($data,'status'));
             return ['message'=>'Team access updated. Event assignments must be reviewed after a suspension.'];
         case 'user-rename':
+            // Legacy mobile callers may still submit a name-only update.
             $club->renameUser($u,inputText($data,'user'),inputText($data,'name'));
             return ['message'=>'User name updated.'];
+        case 'user-contact-save':
+            $club->updateManagedAccount($u,inputText($data,'user'),$data);
+            return ['message'=>'Account details saved.'];
         case 'membership-renewal-request':
             $club->membership()->requestRenewal($u);
             return ['message'=>'Your renewal request is ready for the club team to review. No payment has been taken.'];

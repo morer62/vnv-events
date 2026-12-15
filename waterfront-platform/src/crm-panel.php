@@ -47,7 +47,7 @@ $typeLabels=['category'=>'Subcategories','stage'=>'Stages','status'=>'Statuses']
     <button>Filter leads</button><a href="<?= h($url('crm',['group'=>$group,'archived'=>$archived?'1':'0'])) ?>">Clear filters</a>
 </form>
 <div class="wf-table-wrap" role="region" aria-label="CRM leads" tabindex="0">
-    <table class="wf-user-table">
+    <table class="wf-user-table wf-list-wide">
         <thead><tr><th scope="col">Lead</th><th scope="col">Contact</th><th scope="col">Subcategory</th><th scope="col">Stage</th><th scope="col">Outreach status</th><th scope="col">Follow-up</th><th scope="col">Actions</th></tr></thead>
         <tbody>
         <?php foreach ($leads as $row): ?>
@@ -57,7 +57,7 @@ $typeLabels=['category'=>'Subcategories','stage'=>'Stages','status'=>'Statuses']
             <td><?= h($row['category_name']) ?><?php if (!$row['profile']): ?><br><small>Unclassified</small><?php endif; ?></td>
             <td><?= h($row['stage_name']) ?></td><td><span class="wf-user-badge<?= $row['status_name']==='Interested'?' is-active':'' ?>"><?= h($row['status_name']) ?></span></td>
             <td><?= h($row['fields']['follow_up'] ?? '—') ?></td>
-            <td><a href="<?= h($url('crm-lead',['lead'=>$row['id']])) ?>">Edit</a> · <a href="<?= h($url('crm-history',['lead'=>$row['id']])) ?>">History</a></td></tr>
+            <td><div class="wf-row-actions"><a class="wf-row-action" href="<?= h($url('crm-lead',['lead'=>$row['id']])) ?>">Edit</a><a class="wf-row-action" href="<?= h($url('crm-history',['lead'=>$row['id']])) ?>">History</a></div></td></tr>
         <?php endforeach; if (!$leads): ?><tr><td colspan="7">No leads match these filters.</td></tr><?php endif; ?>
         </tbody>
     </table>

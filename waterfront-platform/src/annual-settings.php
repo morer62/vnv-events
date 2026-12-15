@@ -18,7 +18,15 @@ $amount = static fn (?int $cents): string => $cents===null?'':number_format($cen
 </section>
 <section class="wf-block"><h2>Annual rates and opening time</h2>
 <?php if (!$rates): ?><p>Membership settings are unavailable until the Waterfront migration runs.</p>
-<?php else: startForm('membership-billing-save'); ?>
+<?php else: ?>
+    <div class="wf-table-wrap" role="region" aria-label="Membership rates and schedule" tabindex="0">
+    <table class="wf-user-table"><thead><tr><th scope="col">Standard member</th><th scope="col">Founding member</th><th scope="col">Vendor / Sponsor</th><th scope="col">Opens (ET)</th><th scope="col">Actions</th></tr></thead>
+    <tbody><tr><td><?= h(MembershipBilling::dollars((int)$rates['member_cents'])) ?></td><td><?= h(MembershipBilling::dollars((int)$rates['founder_cents'])) ?></td>
+    <td><?= $rates['sponsor_cents']!==null?h(MembershipBilling::dollars((int)$rates['sponsor_cents'])):'—' ?></td>
+    <td><?= $gate['opens_at']?h(MembershipBilling::date($gate['opens_at'])):'Not scheduled' ?></td>
+    <td><a class="wf-row-action" href="?view=operations&amp;section=annual-billing&amp;edit=1#billing-editor">Edit</a></td></tr></tbody></table></div>
+    <?php if (inputText($_GET,'edit')==='1' || inputText($_POST,'action')==='membership-billing-save'): ?>
+    <div class="wf-list-detail" id="billing-editor"><?php startForm('membership-billing-save'); ?>
     <div class="wf-annual-fields">
         <label>Standard member (USD per year) <input type="number" min="1" max="99999.99" step="0.01" name="member_price" value="<?= h($amount((int)$rates['member_cents'])) ?>" required></label>
         <label>Founding member (USD for the first year) <input type="number" min="1" max="99999.99" step="0.01" name="founder_price" value="<?= h($amount((int)$rates['founder_cents'])) ?>" required></label>
@@ -26,5 +34,5 @@ $amount = static fn (?int $cents): string => $cents===null?'':number_format($cen
         <label>Checkout opens (Eastern) <input type="datetime-local" name="opens_at" min="2027-01-01T00:00" value="<?= h($gate['opens_at']?easternInput($gate['opens_at']):'') ?>"></label>
     </div>
     <p class="wf-form-help">Leaving the sponsor price blank prevents sponsor payment authorization. Changes never reprice a founding reservation or previously authorized charge.</p>
-    <?php button('Save rates and schedule'); ?>
+    <?php button('Save rates and schedule'); ?></div><?php endif; ?>
 <?php endif; ?></section>

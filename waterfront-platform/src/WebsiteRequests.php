@@ -151,6 +151,35 @@ final class WebsiteRequests
         return ['items'=>$query->fetchAll(), 'counts'=>$counts, 'tab'=>$tab, 'page'=>$page, 'pages'=>$pages];
     }
 
+    /** Only staff reviewing a verified account may join its public intake. */
+    public function accountIntake(array $admin, string $id): array
+    {
+        $this->club->staffOnly($admin, true);
+        $query = $this->db->prepare("SELECT w.city,w.county,w.received_at,w.interests
+            FROM club_website_requests w JOIN club_users u ON u.email=w.email
+            WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL
+            ORDER BY w.received_at DESC,w.id DESC LIMIT 20");
+        $query->execute([$id]);
+        $intakes=[];
+        foreach ($query as $row) {
+            $value=json_decode($row['interests'],true);
+            if (!is_array($value)) continue;
+            $partner=self::partnerProposal($value);
+            $program=$partner ? 'sponsor' : 'member';
+            if (isset($intakes[$program])) continue;
+            $choices=$partner ? ($partner['categories'] ?? []) : $value;
+            $labels=[];
+            foreach (is_array($choices)?$choices:[] as $key) {
+                if (!is_string($key)) continue;
+                $label=$partner ? (self::PARTNER_INTERESTS[$key] ?? null) : (self::INTERESTS[$key][0] ?? null);
+                if ($label!==null) $labels[$key]=$label;
+            }
+            unset($row['interests']);
+            $intakes[$program]=$row+['labels'=>array_values($labels),'partner'=>$partner];
+        }
+        return $intakes;
+    }
+
     public function transition(array $user, string $id, string $action): string
     {
         $this->club->staffOnly($user, true);
