@@ -71,7 +71,7 @@ for (const email of emails) {
       assert.equal(response.status, 200, `Private page ${view} unavailable`);
       const page = await response.text();
       assert.ok(page.includes(marker) && !page.includes('The club is temporarily unavailable.'), `Private page ${view} is incomplete`);
-      if (process.argv.includes('--opening') && view.includes('section=annual-billing') && email === emails[0]) {
+      if (process.argv.includes('--opening') && view.includes('section=annual-billing&edit=1') && email === emails[0]) {
         const status = page.match(/id="annual-gateway"[\s\S]*?<p role="status"><strong>(Open|Closed)<\/strong>/)?.[1];
         const opens = page.match(/name="opens_at"[^>]*value="([0-9T:-]*)"/)?.[1];
         assert.ok(status && opens !== undefined, 'Membership opening settings unavailable');
@@ -83,6 +83,16 @@ for (const email of emails) {
       }
       if (view.includes('section=events')) assert.ok(page.includes('Archived ('), 'Experience archive is not deployed');
       if (view.includes('section=users&tab=members')) assert.match(page,/<th scope="col">Payment<\/th>/);
+      if (process.argv.includes('--dashboard-tables') && view.includes('section=users&tab=members')) {
+        const accountId=page.match(/\bperson=([a-f0-9]{32})/)?.[1];
+        if (accountId) {
+          const details=await fetch(base+'?view=operations&section=users&tab=members&person='+accountId,{headers:{Cookie:cookie},redirect:'manual'});
+          assert.equal(details.status,200,'Account details unavailable');
+          const profile=await details.text();
+          assert.match(profile,/Registration interests/);
+          assert.match(profile,/Save account details/);
+        }
+      }
       if (view.includes('section=service-area')) {
         for (const county of ['Broward','Miami-Dade','Palm Beach']) assert.ok(page.includes('Pause '+county));
       }
