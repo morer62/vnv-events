@@ -68,7 +68,7 @@
                     <label>Business or organization <input name="organization" required maxlength="140" autocomplete="organization" value="{{ draft.organization|default('') }}"></label>
                     <label>Contact name <input name="name" required maxlength="120" autocomplete="name" value="{{ draft.name|default('') }}"></label>
                     <label>Email <input name="email" type="email" required maxlength="190" autocomplete="email" value="{{ draft.email|default('') }}"></label>
-                    <label>Phone <input name="phone" type="tel" required maxlength="32" autocomplete="tel" value="{{ draft.phone|default('') }}"></label>
+                    <label>Phone <input name="phone" type="tel" inputmode="tel" required maxlength="32" autocomplete="tel" data-wf-us-phone placeholder="(954) 555-01 18" value="{{ draft.phone|default('') }}"></label>
                     <label>City <input name="city" required maxlength="120" autocomplete="address-level2" value="{{ draft.city|default('') }}"></label>
                     <label>County <select name="county" required><option value="">Choose your county</option>{% for county in counties %}<option value="{{ county }}" {{ county == draft.county|default('') ? 'selected' : '' }}>{{ county }}</option>{% endfor %}</select></label>
                 </div>
@@ -95,5 +95,6 @@
     <a class="wordmark" href="/"><span>The Waterfront</span><small>MOM CLUB</small></a>
     <p>Produced by VNV Events.</p><a href="{{ vnv_url }}/community-privacy">Privacy</a>
 </footer>
+<script defer src="{{ asset_for('assets/waterfront/phone.js', {v: '1'}) }}"></script>
 </body>
 </html>

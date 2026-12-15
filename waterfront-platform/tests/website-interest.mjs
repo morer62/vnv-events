@@ -118,7 +118,21 @@ try {
         }
         await dialog.getByLabel('Full name').fill('Website QA '+width);
         await dialog.getByLabel('Email').fill(`waterfront-${width}@example.test`);
-        await dialog.getByLabel('Phone').fill('(954) 555-0110');
+        const memberPhone=dialog.getByLabel('Phone');
+        assert.equal(await memberPhone.getAttribute('required'),null);
+        assert.ok(await memberPhone.evaluate(input=>input.checkValidity()));
+        if (width===390) {
+            await memberPhone.pressSequentially('9545550110');
+            assert.equal(await memberPhone.inputValue(),'(954) 555-01 10');
+            await memberPhone.press('Backspace');
+            assert.equal(await memberPhone.inputValue(),'(954) 555-01 1');
+            assert.ok(!(await memberPhone.evaluate(input=>input.checkValidity())));
+            await memberPhone.pressSequentially('0');
+            assert.equal(await memberPhone.inputValue(),'(954) 555-01 10');
+        } else {
+            await memberPhone.fill('+1 (954) 555-0110');
+            assert.equal(await memberPhone.inputValue(),'(954) 555-01 10');
+        }
         await dialog.getByRole('checkbox',{name:/Waterfront may contact me/}).check();
         if (width === 320) {
             await dialog.getByRole('button',{name:/Send my interest/}).click();
@@ -246,7 +260,11 @@ try {
     await partnerForm.getByLabel('Business or organization').fill('QA Wellness Studio');
     await partnerForm.getByLabel('Contact name').fill('Local Partner QA');
     await partnerForm.getByLabel('Email',{exact:true}).fill('partner-proposal@example.test');
-    await partnerForm.getByLabel('Phone').fill('(954) 555-0118');
+    const partnerPhone=partnerForm.getByLabel('Phone');
+    assert.ok(!(await partnerPhone.evaluate(input=>input.checkValidity())));
+    await partnerPhone.fill('+1 954 555 0118');
+    assert.equal(await partnerPhone.inputValue(),'(954) 555-01 18');
+    assert.ok(await partnerPhone.evaluate(input=>input.checkValidity()));
     await partnerForm.getByLabel('City').fill('Fort Lauderdale');
     await partnerForm.getByLabel('County').selectOption('Broward');
     await partnerForm.getByLabel('Wellness & movement').check();

@@ -71,7 +71,7 @@ namespace {
         return;
     }
     if (preg_match('#^/media/[a-z-]+\.(?:mp4|webp|vtt)$#D',$path) && is_file($project.'/public/waterfront'.$path)) return false;
-    if (in_array($path, ['/assets/waterfront/club.css','/assets/waterfront/club.js','/assets/js/vnvProductionsFormSecurity.js'], true)) {
+    if (in_array($path, ['/assets/waterfront/club.css','/assets/waterfront/club.js','/assets/waterfront/phone.js','/assets/js/vnvProductionsFormSecurity.js'], true)) {
         header('Content-Type: ' . (str_ends_with($path, '.css') ? 'text/css' : 'application/javascript'));
         readfile($project . '/public' . $path);
         return;
