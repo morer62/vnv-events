@@ -64,7 +64,22 @@ async function assertContrast(control) {
         const colors=[luminance(style.color),luminance(style.backgroundColor)].sort((a,b)=>b-a);
         return (colors[0]+.05)/(colors[1]+.05);
     });
-    assert.ok(ratio>=4.5,`Contrast ratio ${ratio.toFixed(2)} is below 4.5:1`);
+    assert.ok(ratio>=4.5,`Contrast ratio ${ratio.toFixed(2)} is below 4.5:1 for ${await control.innerText()}`);
+}
+async function assertNavContrast(page, name) {
+    const nav=page.getByRole('navigation',{name,exact:true});
+    await nav.waitFor();
+    const active=nav.locator('[aria-current="page"]');
+    assert.equal(await active.count(),1,`Expected an active tab in ${name}`);
+    for (const link of await nav.getByRole('link').all()) {
+        await assertContrast(link);
+        await link.hover();
+        await assertContrast(link);
+    }
+    await active.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    assert.ok(await active.evaluate(el=>getComputedStyle(el).outlineStyle!=='none'));
 }
 const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
 function easternLocal(date) {
@@ -504,6 +519,7 @@ try {
                     await page.goto(base+'/index.php?view=home&requests=reviewed',{waitUntil:'domcontentloaded'});
                     await assertContrast(page.locator('.wf-dashboard-copy .wf-hero-action'));
                     await assertContrast(page.getByRole('link',{name:'Experience list',exact:true}));
+                    await assertNavContrast(page,'Website request status');
                     const requestButton = page.getByRole('button',{name:'View details',exact:true});
                     await requestButton.click();
                     const requestDetails = page.getByRole('dialog',{name:'Local Interest QA'});
@@ -562,7 +578,22 @@ try {
                     const leads=page.getByRole('region',{name:'CRM leads',exact:true});
                     assert.ok(await leads.locator('thead').isVisible());
                     if(viewport.width<600) assert.ok(await leads.evaluate(el=>el.scrollWidth>el.clientWidth));
-                    await assertContrast(page.getByRole('button',{name:'Filter leads'}));
+                    await assertNavContrast(page,'CRM navigation');
+                    await assertNavContrast(page,'Lead archive');
+                    const filterLeads=page.getByRole('button',{name:'Filter leads'});
+                    await assertContrast(filterLeads);
+                    await filterLeads.hover();
+                    await assertContrast(filterLeads);
+                    await page.getByRole('link',{name:'CRM Settings',exact:true}).click();
+                    for (const [tab,button] of [['Subcategories','Add subcategory'],['Stages','Add stage'],['Statuses','Add status']]) {
+                        await page.getByRole('navigation',{name:'CRM setup'}).getByRole('link',{name:tab,exact:true}).click();
+                        await assertNavContrast(page,'CRM navigation');
+                        await assertNavContrast(page,'CRM setup');
+                        const save=page.getByRole('button',{name:button,exact:true});
+                        await assertContrast(save);
+                        await save.hover();
+                        await assertContrast(save);
+                    }
                     await page.goto(base+'/index.php?view=operations&section=smtp-settings',{waitUntil:'domcontentloaded'});
                     await page.getByRole('region',{name:'SMTP provider status'}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
