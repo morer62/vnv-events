@@ -53,6 +53,7 @@ for (const email of emails) {
         ['?view=operations&section=smtp-settings', 'SMTP Providers'],
       ] : []),
       ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing', 'Membership Pricing &amp; Payments']] : []),
+      ...(process.argv.includes('--service-area') ? [['?view=operations&section=service-area', 'Accepted Florida counties']] : []),
     ]) {
       const response = await fetch(base + view, { headers: { Cookie: cookie }, redirect: 'manual' });
       assert.equal(response.status, 200, `Private page ${view} unavailable`);
@@ -69,6 +70,9 @@ for (const email of emails) {
           && !page.includes('Website requests are temporarily unavailable.'), 'Website request queue or migration is not ready');
       }
       if (view.includes('section=events')) assert.ok(page.includes('Archived ('), 'Experience archive is not deployed');
+      if (view.includes('section=service-area')) {
+        for (const county of ['Broward','Miami-Dade','Palm Beach']) assert.ok(page.includes('Pause '+county));
+      }
     }
     if (process.argv.includes('--portal-audit')) {
       const missing=await fetch(base+'?view=operations&section=does-not-exist',{headers:{Cookie:cookie},redirect:'manual'});
@@ -199,11 +203,28 @@ if (process.argv.includes('--partner-landing')) {
   assert.equal(partnerResponse.status,200);
   const partner=await partnerResponse.text();
   assert.match(partner,/<link rel="canonical" href="https:\/\/waterfront\.vnvevents\.com\/partners\/">/);
-  assert.match(partner,/id="waterfront-partner-form"[\s\S]*name="organization"[\s\S]*name="proposal"/);
+  assert.match(partner,/id="waterfront-partner-form"[\s\S]*name="proposal"[\s\S]*name="organization"/);
   assert.match(partner,/name="recaptcha_token"[^>]*data-site-key="[^"]+"/);
   assert.doesNotMatch(partner,/wfInterestWizard|wfInterestInvitation/);
   assert.match(await (await fetch(origin+'/sitemap.xml')).text(),/https:\/\/waterfront\.vnvevents\.com\/partners\//);
   console.log('Partner landing, separate form, redesigned invitation and six experience reels verified in production.');
+}
+if (process.argv.includes('--service-area')) {
+  const response=await fetch(origin+'/partners/');
+  const html=await response.text();
+  assert.equal(response.status,200);
+  assert.match(html,/data-vnv-step="1"[\s\S]*Where will you host\?[\s\S]*data-vnv-step="2"[\s\S]*data-vnv-step="3"/);
+  assert.match(html,/Currently accepting locations in: Broward, Miami-Dade, Palm Beach\./);
+  const csrf=html.match(/name="_token" value="([a-f0-9]+)"/)?.[1];
+  const cookie=response.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(csrf && cookie,'Partner wizard is missing its session or CSRF token.');
+  for (const [city,county] of [['Miami','Miami-Dade'],['Weston','Broward'],['West Palm Beach','Palm Beach']]) {
+    const result=await fetch(origin+'/partners/?action=apply',{method:'POST',headers:{Cookie:cookie},
+      body:new URLSearchParams({action:'verify_location',_token:csrf,location:city})});
+    assert.equal(result.status,200);
+    assert.equal((await result.json()).location?.county,county);
+  }
+  console.log('Partner wizard and the three enabled counties verified without submitting leads.');
 }
 for (const path of publicPages) {
   const response = await fetch(origin + path, { redirect: 'follow' });

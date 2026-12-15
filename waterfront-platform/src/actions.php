@@ -373,6 +373,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $provider = $club->paymentProviders()->activeCredentials();
             $club->membershipPayments($provider)->verifyOffer($u,inputText($data,'offer'));
             return ['message'=>'Provider payment verified. Level 1 must still activate the annual membership.'];
+        case 'service-county-save':
+            $club->serviceArea()->save($u,inputText($data,'county'),isChecked($data,'enabled'));
+            return ['message'=>'Service area updated. Existing requests and memberships were not changed.'];
         case 'payment-settings-save':
             $club->paymentSettings()->save($u,inputText($data,'stripe_account'),isChecked($data,'test_checkout_enabled'));
             return ['message'=>'Test payment destination saved. Live payments remain disabled.'];

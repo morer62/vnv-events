@@ -17,8 +17,11 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
     return;
 }
 $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
-if (($waterfront_partners_page ?? false) || $action==='partner_proposal') {
-    if (!($waterfront_front_door ?? false) || !($waterfront_partners_page ?? false) || $action!=='partner_proposal') {
+$partnerPage = $waterfront_partners_page ?? false;
+$locationLookup = in_array($action, ['suggest_location', 'verify_location'], true);
+$proofBucket = $partnerPage ? 'wf_partner_locations' : 'wf_interest_locations';
+if (($partnerPage && !$locationLookup) || $action==='partner_proposal') {
+    if (!($waterfront_front_door ?? false) || !$partnerPage || $action!=='partner_proposal') {
         http_response_code(404);
         return;
     }
@@ -31,10 +34,16 @@ if (($waterfront_partners_page ?? false) || $action==='partner_proposal') {
             throw new DomainException('Please refresh the form before submitting.');
         }
         $club = new Club(connectClub(), sendClubLink(...));
+        $proofId = is_string($_POST['location_proof'] ?? null) ? $_POST['location_proof'] : '';
+        $proof = $_SESSION[$proofBucket][$proofId] ?? null;
+        if (!$proof || $proof['expires'] < time()
+            || !in_array($proof['location']['county'], $club->serviceArea()->enabled(), true)) {
+            throw new DomainException('Confirm where you plan to host the experience.');
+        }
         $club->rate('website-partner-proposal', GourmetLeadRateLimiter::resolveClientIp($_SERVER), 8, 600);
         VnvProductionsFormGuard::requireVerified(SiteContext::businessOwnerId(), VnvProductionsFormGuard::WATERFRONT, $_POST['recaptcha_token'] ?? null);
-        $club->websiteRequests()->submitPartner($id,$_POST);
-        unset($_SESSION['wf_partner_request']);
+        $club->websiteRequests()->submitPartner($id,$proof['location'],$_POST);
+        unset($_SESSION['wf_partner_request'], $_SESSION[$proofBucket][$proofId]);
         $_SESSION['wf_partner_flash'] = ['success'=>true];
         setcookie(WebsiteRequests::SIGNUP_COOKIE, $id, WebsiteRequests::signupCookieOptions(str_starts_with(storefrontUrl(), 'https://')));
     } catch (DomainException|ClubError $e) {
@@ -61,17 +70,18 @@ if (in_array($action, ['suggest_location', 'verify_location', 'express_interest'
         $ip = GourmetLeadRateLimiter::resolveClientIp($_SERVER);
         if ($action === 'suggest_location') {
             $club->rate('public-interest-suggest', $ip, 65, 300);
+            $counties = $club->serviceArea()->enabled();
             session_write_close();
             header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['suggestions'=>WaterfrontInterestLocation::suggest($_POST['location'] ?? null)], JSON_THROW_ON_ERROR);
+            echo json_encode(['suggestions'=>WaterfrontInterestLocation::suggest($_POST['location'] ?? null, $counties)], JSON_THROW_ON_ERROR);
             return;
         }
         if ($lookup) {
             $club->rate('public-interest-location', $ip, 25, 300);
-            $location = WaterfrontInterestLocation::verify(WaterfrontInterestLocation::query($_POST['location'] ?? null));
+            $location = WaterfrontInterestLocation::verify(WaterfrontInterestLocation::query($_POST['location'] ?? null), $club->serviceArea()->enabled());
             $id = Club::issueId();
-            $proofs = array_filter($_SESSION['wf_interest_locations'] ?? [], static fn (array $proof) => $proof['expires'] >= time());
-            $_SESSION['wf_interest_locations'] = array_slice($proofs, -4, null, true) + [$id => ['location'=>$location,'expires'=>time() + 1800]];
+            $proofs = array_filter($_SESSION[$proofBucket] ?? [], static fn (array $proof) => $proof['expires'] >= time());
+            $_SESSION[$proofBucket] = array_slice($proofs, -4, null, true) + [$id => ['location'=>$location,'expires'=>time() + 1800]];
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode(['location'=>$location,'proof'=>$id], JSON_THROW_ON_ERROR);
             return;

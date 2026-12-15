@@ -374,6 +374,7 @@ $club->setMember($admin,$referredUser['id'],'active');
 $referredUser = $club->user($referredSession['token']);
 $assert($club->memberRegion($iris)['referrals']===1 && $club->memberRegion($referredUser)['county']==='Miami-Dade', 'verified referral is counted without bypassing admin approval');
 $deny(fn()=>$club->setCapacity($staff,'Miami-Dade',1),403,'staff cannot alter county capacity');
+$deny(fn()=>$club->serviceArea()->save($staff,'Hillsborough',true),403,'Level 4 cannot configure service counties');
 $club->setCapacity($admin,'Miami-Dade',1);
 $limitUser = $create('capacitycase');
 $limitMember = $club->user($limitUser['token']);

@@ -14,7 +14,6 @@ final class Club
     public const TERMS = '2026-12-v1';
     public const PASSWORD_MIN_LENGTH = 8;
     public const CATEGORIES = ['mom-kids' => 'Mom & Kids', 'family' => 'With Family', 'solo' => 'Just for Me'];
-    public const COUNTIES = ['Broward'=>'Broward', 'Miami-Dade'=>'Miami-Dade', 'Palm Beach'=>'Palm Beach'];
     private readonly WaterfrontIdentityRepository $identity;
 
     public function __construct(
@@ -32,6 +31,7 @@ final class Club
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
     public function billing(): MembershipBilling { return new MembershipBilling($this->db, $this); }
     public function websiteRequests(): WebsiteRequests { return new WebsiteRequests($this->db, $this); }
+    public function serviceArea(): ServiceArea { return new ServiceArea($this->db, $this); }
     public function memberAccess(): MemberAccess { return new MemberAccess($this->db); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
     public function manualMemberships(): ManualMembershipGrants { return new ManualMembershipGrants($this->db, $this); }
@@ -145,7 +145,7 @@ final class Club
         // Older clients may omit county; the administrator must then assign it
         // before approval. New web/native forms require the selection.
         $county = trim((string)($data['county'] ?? ''));
-        if ($county !== '' && !isset(self::COUNTIES[$county])) throw new ClubError('Choose a South Florida county.');
+        if ($county !== '' && !in_array($county, $this->serviceArea()->enabled(), true)) throw new ClubError('Choose a county in the club’s service area.');
         $program = is_string($data['program'] ?? null) ? $data['program'] : '';
         if ($program !== '' && !isset(MembershipBilling::PROGRAMS[$program])) throw new ClubError('Choose a valid profile type.');
         $referral = strtoupper(trim((string)($data['referral_code'] ?? '')));
@@ -349,7 +349,7 @@ final class Club
 
     private function capacityGuard(string $county, string $memberId): void
     {
-        if (!isset(self::COUNTIES[$county])) throw new ClubError('Assign a South Florida county before approving access.',409);
+        if (!isset($this->serviceArea()->configured()[$county])) throw new ClubError('Assign a service area county before approving access.',409);
         $totalLimit = $this->capacityRow('total');
         $countyLimit = $this->capacityRow($county);
         $active=MemberAccess::activeSql('u',time());
@@ -371,7 +371,7 @@ final class Club
         $this->staffOnly($u,true);
         $active=MemberAccess::activeSql('u',time());
         $counts = ['total'=>(int)$this->query("SELECT COUNT(*) FROM club_users u WHERE $active")->fetchColumn()];
-        foreach (self::COUNTIES as $county) $counts[$county] = (int)$this->query("SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
+        foreach (array_keys($this->serviceArea()->configured()) as $county) $counts[$county] = (int)$this->query("SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
             WHERE r.county=? AND $active",[$county])->fetchColumn();
         $limits = ['total'=>600,'Broward'=>200,'Miami-Dade'=>200,'Palm Beach'=>200];
         foreach ($this->query('SELECT scope,max_members FROM club_capacities')->fetchAll() as $row)
@@ -382,7 +382,7 @@ final class Club
     public function setCapacity(array $u, string $scope, int $limit): void
     {
         $this->staffOnly($u,true);
-        if (($scope !== 'total' && !isset(self::COUNTIES[$scope])) || $limit < 1 || $limit > 10000)
+        if (($scope !== 'total' && !isset($this->serviceArea()->configured()[$scope])) || $limit < 1 || $limit > 10000)
             throw new ClubError('Choose a valid county and capacity.');
         $this->transaction(function () use ($u,$scope,$limit) {
             $this->capacityRow($scope);
@@ -396,7 +396,7 @@ final class Club
     public function setCounty(array $u, string $id, string $county): void
     {
         $this->staffOnly($u,true);
-        if (!isset(self::COUNTIES[$county])) throw new ClubError('Choose a South Florida county.');
+        if (!in_array($county, $this->serviceArea()->enabled(), true)) throw new ClubError('Choose a county in the club’s service area.');
         $this->transaction(function () use ($u,$id,$county) {
             $person = $this->query("SELECT status FROM club_users WHERE id=? AND role='member'",[$id])->fetch();
             if (!$person) throw new ClubError('Member not found.',404);
@@ -542,7 +542,7 @@ final class Club
                 WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL",[$memberId])->fetch();
             if (!$member || !in_array($member['status'],['pending','active'],true)) throw new ClubError('Choose a verified, non-suspended Level 5 account.',409);
             $county=$member['county'] ?? '';
-            if (!isset(self::COUNTIES[$county])) throw new ClubError('Assign a South Florida county before granting access.',409);
+            if (!isset($this->serviceArea()->configured()[$county])) throw new ClubError('Assign a service area county before granting access.',409);
             if ($program==='sponsor') {
                 $this->query('UPDATE club_sponsor_profiles SET state=state WHERE user_id=?',[$memberId]);
                 $profile=$this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$memberId])->fetchColumn();

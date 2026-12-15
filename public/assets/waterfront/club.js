@@ -1,7 +1,8 @@
 (() => {
   const dialogs = [...document.querySelectorAll("dialog[data-slug]")];
   let origin = null;
-  const wizard = document.querySelector("#wfInterestWizard");
+  const partnerWizard = document.querySelector("[data-wf-partner-wizard]");
+  const wizard = partnerWizard || document.querySelector("#wfInterestWizard");
   const invitation = document.querySelector("#wfInterestInvitation");
   const form = wizard?.querySelector("form");
   const lookup = form?.querySelector("#wfInterestLocation");
@@ -34,7 +35,7 @@
     if (!error) return;
     error.textContent = message;
     error.hidden = !message;
-    if (message && wizard?.open) error.scrollIntoView({block: "nearest"});
+    if (message && (partnerWizard || wizard?.open)) error.scrollIntoView({block: "nearest"});
   }
 
   function showStep(next, focus = true) {
@@ -44,7 +45,7 @@
     wizard.querySelectorAll("[data-vnv-step-dot]").forEach((dot) => {
       dot.classList.toggle("is-active", Number(dot.dataset.vnvStepDot) <= next);
     });
-    wizard.querySelector("[data-wf-progress]").textContent = `Step ${next} of 3 · ${["Location", "Interests", "Contact"][next - 1]}`;
+    wizard.querySelector("[data-wf-progress]").textContent = `Step ${next} of 3 · ${["Location", partnerWizard ? "Proposal" : "Interests", "Contact"][next - 1]}`;
     if (focus) steps[next - 1].querySelector("h3").focus();
   }
 
@@ -52,15 +53,18 @@
     const map = form?.querySelector("[data-wf-map]");
     if (!map) return;
     const located = Number.isFinite(lat) && Number.isFinite(lng);
-    const bbox = located ? [lng - .12, lat - .095, lng + .12, lat + .095].join(",") : "-80.77,25.39,-79.86,26.97";
+    const expanded = form.querySelector("[data-wf-location-result]").dataset.expanded === "1";
+    const bbox = located ? [lng - .12, lat - .095, lng + .12, lat + .095].join(",")
+      : expanded ? "-87.7,24.3,-79.8,31.1" : "-80.77,25.39,-79.86,26.97";
     const params = new URLSearchParams({bbox, layer: "mapnik"});
     if (located) params.set("marker", `${lat},${lng}`);
     const src = `https://www.openstreetmap.org/export/embed.html?${params}`;
     if (map.getAttribute("src") !== src) map.src = src;
     map.hidden = false;
-    map.title = located ? "Map of your verified city or ZIP area" : "Map of the club’s South Florida area";
+    map.title = located ? "Map of your verified city or ZIP area" : "Regional reference map";
     const link = form.querySelector("[data-wf-map-link]");
-    link.href = located ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=12/${lat}/${lng}` : "https://www.openstreetmap.org/#map=8/26.2/-80.33";
+    link.href = located ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=12/${lat}/${lng}`
+      : expanded ? "https://www.openstreetmap.org/#map=6/27.7/-83.5" : "https://www.openstreetmap.org/#map=8/26.2/-80.33";
     link.hidden = false;
   }
 
@@ -117,7 +121,7 @@
         body: new URLSearchParams({action: "suggest_location", _token: form.elements._token.value, location: value}),
       });
       const data = response.ok ? await response.json() : {};
-      if (request.signal.aborted || !wizard.open || document.activeElement !== lookup || lookup.value.trim() !== value
+      if (request.signal.aborted || (!partnerWizard && !wizard.open) || step !== 1 || document.activeElement !== lookup || lookup.value.trim() !== value
         || !Array.isArray(data.suggestions) || !data.suggestions.length) return;
       suggestions = data.suggestions.slice(0, 5);
       suggestionIndex = -1;
@@ -154,7 +158,7 @@
   async function verifyLocation() {
     clearSuggestions();
     if (!lookup.value.trim()) {
-      showError("Enter your South Florida address, city or ZIP code.");
+      showError("Enter an address, city or ZIP code.");
       lookup.focus();
       return;
     }
@@ -196,7 +200,7 @@
       clearTimeout(timeout);
       if (sequence === lookupSequence) {
         check.disabled = false;
-        check.textContent = "Check my area";
+        check.textContent = partnerWizard ? "Check location" : "Check my area";
       }
     }
   }
@@ -257,11 +261,12 @@
       lookupSequence++;
       pendingLookup?.abort();
       check.disabled = false;
-      check.textContent = "Check my area";
+      check.textContent = partnerWizard ? "Check location" : "Check my area";
       proof.value = "";
       steps[0].querySelector("[data-vnv-next]").disabled = true;
-      form.querySelector("[data-wf-location-label]").textContent = "South Florida";
-      form.querySelector("[data-wf-location-caption]").textContent = "Broward, Miami-Dade and Palm Beach County.";
+      form.querySelector("[data-wf-location-label]").textContent = "Service area";
+      const result = form.querySelector("[data-wf-location-result]");
+      form.querySelector("[data-wf-location-caption]").textContent = result.dataset.coverage;
       form.querySelector("[data-wf-location-attribution]").hidden = true;
       showMap(NaN, NaN);
       showError("");
@@ -300,12 +305,22 @@
       }
       if (event.target.closest("[data-vnv-next]") && (step !== 1 || proof.value)) {
         showError("");
+        if (partnerWizard && step === 2) {
+          if (!steps[1].querySelector("input[name='partner_interests[]']:checked")) {
+            showError("Choose at least one experience category.");
+            steps[1].querySelector("input[name='partner_interests[]']").focus({preventScroll:true});
+            return;
+          }
+          for (const field of steps[1].querySelectorAll("input, select, textarea")) {
+            if (!field.reportValidity()) return;
+          }
+        }
         showStep(step + 1);
       }
     });
     form.addEventListener("submit", (event) => {
       if (step === 3 && proof.value && form.reportValidity()) {
-        form.elements.continue_to.value = event.submitter?.dataset.wfContinueTo || "";
+        if (form.elements.continue_to) form.elements.continue_to.value = event.submitter?.dataset.wfContinueTo || "";
         return;
       }
       event.preventDefault();
@@ -316,6 +331,7 @@
       }
     });
     if (proof.value && error && !error.hidden) step = 3;
+    if (partnerWizard) showStep(step, false);
   }
   addEventListener("hashchange", synchronize);
   synchronize();

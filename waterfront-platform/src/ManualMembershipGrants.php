@@ -51,7 +51,7 @@ final class ManualMembershipGrants
                 || ($type !== 'verified_checkout' && ($receipt || $checkout))) {
                 throw new ClubError('Match the verified provider payment to this offer, or choose an offer with no checkout.', 409);
             }
-            if (!isset(Club::COUNTIES[$offer['county']]) || !in_array($offer['kind'], ['initial', 'renewal'], true)
+            if (!isset($this->club->serviceArea()->configured()[$offer['county']]) || !in_array($offer['kind'], ['initial', 'renewal'], true)
                 || ($offer['kind'] === 'initial' && $offer['member_status'] !== 'pending')
                 || ($offer['kind'] === 'renewal' && $offer['member_status'] !== 'active')) {
                 throw new ClubError('Member status or county needs review.', 409);

@@ -21,6 +21,12 @@ CREATE TABLE IF NOT EXISTS club_member_regions (
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (referred_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS club_service_counties (
+    county VARCHAR(24) PRIMARY KEY,
+    enabled SMALLINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    updated_by CHAR(32)
+);
 -- Public interest is independent of registration and paid membership.
 CREATE TABLE IF NOT EXISTS club_website_requests (
     id CHAR(32) PRIMARY KEY,

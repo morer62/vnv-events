@@ -35,13 +35,14 @@ if ($verify !== "") {
     }
 }
 $projectRoot = dirname(__DIR__, 6);
-require_once $projectRoot . '/waterfront-platform/src/WebsiteRequests.php';
+require_once $projectRoot . '/waterfront-platform/src/bootstrap.php';
+$counties = ServiceArea::publicCounties();
 $homeMediaDirectory = $projectRoot . '/public/waterfront/media/';
 $interestFlash = $_SESSION['wf_interest_flash'] ?? [];
 unset($_SESSION['wf_interest_flash']);
 $interestDraft = $interestFlash['draft'] ?? [];
 $interestProof = $_SESSION['wf_interest_locations'][$interestDraft['location_proof'] ?? ''] ?? null;
-if (!$interestProof || $interestProof['expires'] < time()) {
+if (!$interestProof || $interestProof['expires'] < time() || !in_array($interestProof['location']['county'], $counties, true)) {
     $interestProof = null;
     unset($interestDraft['location_proof']);
 }
@@ -78,4 +79,6 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "interest_flash" => $interestFlash,
     "interest_draft" => $interestDraft,
     "interest_location" => $interestProof['location'] ?? null,
+    "coverage_label" => ServiceArea::coverageLabel($counties),
+    "coverage_expanded" => (bool)array_diff($counties, ServiceArea::DEFAULTS),
 ]);

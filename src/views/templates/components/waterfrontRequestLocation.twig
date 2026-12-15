@@ -1,0 +1,25 @@
+<section class="vnv-request-step" data-vnv-step="1" aria-labelledby="wfLocationTitle">
+    <div class="vnv-request-panel">
+        <h3 id="wfLocationTitle" tabindex="-1">{{ is_partner ? 'Where will you host?' : 'Where are you based?' }}</h3>
+        <p>{{ is_partner ? 'Enter the address, city or ZIP code for your proposed experience.' : 'Enter an address, city or ZIP code.' }} We save only the city and county.</p>
+        <label for="wfInterestLocation">Address, city or ZIP code</label>
+        <div class="wf-interest-location-input">
+            <input type="text" id="wfInterestLocation" maxlength="120" autocomplete="off" placeholder="e.g., Weston or 33326" value="{{ interest_location.city|default('') }}"
+                role="combobox" aria-autocomplete="list" aria-controls="wfLocationSuggestions" aria-expanded="false">
+            <button class="button" type="button" data-wf-check-location>{{ is_partner ? 'Check location' : 'Check my area' }}</button>
+        </div>
+        <div class="wf-location-suggestions" data-wf-suggestions hidden>
+            <ul id="wfLocationSuggestions" role="listbox" aria-label="Location suggestions"></ul>
+            <small class="wf-google-attribution" data-wf-suggestions-attribution translate="no" hidden>Google Maps</small>
+        </div>
+        <div class="vnv-request-map-preview" data-wf-location-result data-coverage="{{ coverage_label }}" data-expanded="{{ coverage_expanded ? '1' : '0' }}" aria-live="polite"
+            {% if interest_location.lat is defined and interest_location.lat is not null %}data-lat="{{ interest_location.lat }}" data-lng="{{ interest_location.lng }}"{% endif %}>
+            <strong data-wf-location-label>{% if interest_location %}{{ interest_location.city }} · {{ interest_location.county }} County{% else %}Service area{% endif %}</strong>
+            <p data-wf-location-caption>{{ interest_location ? 'You’re in the club’s area.' : coverage_label }}</p>
+            <small class="wf-google-attribution" data-wf-location-attribution translate="no" {{ not interest_location.google|default(false) ? 'hidden' : '' }}>Google Maps</small>
+            <iframe title="Map of the club’s service area" data-wf-map hidden loading="lazy" referrerpolicy="no-referrer"></iframe>
+            <a data-wf-map-link hidden target="_blank" rel="noopener noreferrer">Open location on a map ↗</a>
+        </div>
+        <div class="wf-interest-actions"><button class="button" type="button" data-vnv-next {{ not interest_location ? 'disabled' : '' }}>Continue →</button></div>
+    </div>
+</section>

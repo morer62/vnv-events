@@ -51,31 +51,7 @@
             <input type="hidden" name="location_proof" value="{{ interest_draft.location_proof|default('') }}">
             <div class="honey" aria-hidden="true"><label>Leave this field empty <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
             <p class="notice error" data-wf-error role="alert" {{ not interest_flash.error|default(false) ? 'hidden' : '' }}>{{ interest_flash.error|default('') }}</p>
-            <section class="vnv-request-step" data-vnv-step="1" aria-labelledby="wfLocationTitle">
-                <div class="vnv-request-panel">
-                    <h3 id="wfLocationTitle" tabindex="-1">Where are you based?</h3>
-                    <p>Enter a South Florida address, city or ZIP. We save only your city and county.</p>
-                    <label for="wfInterestLocation">Address, city or ZIP code</label>
-                    <div class="wf-interest-location-input">
-                        <input type="text" id="wfInterestLocation" maxlength="120" autocomplete="off" placeholder="e.g., Weston or 33326" value="{{ interest_location.city|default('') }}"
-                            role="combobox" aria-autocomplete="list" aria-controls="wfLocationSuggestions" aria-expanded="false">
-                        <button class="button" type="button" data-wf-check-location>Check my area</button>
-                    </div>
-                    <div class="wf-location-suggestions" data-wf-suggestions hidden>
-                        <ul id="wfLocationSuggestions" role="listbox" aria-label="Location suggestions"></ul>
-                        <small class="wf-google-attribution" data-wf-suggestions-attribution translate="no" hidden>Google Maps</small>
-                    </div>
-                    <div class="vnv-request-map-preview" data-wf-location-result aria-live="polite"
-                        {% if interest_location.lat is defined and interest_location.lat is not null %}data-lat="{{ interest_location.lat }}" data-lng="{{ interest_location.lng }}"{% endif %}>
-                        <strong data-wf-location-label>{% if interest_location %}{{ interest_location.city }} · {{ interest_location.county }} County{% else %}South Florida{% endif %}</strong>
-                        <p data-wf-location-caption>{{ interest_location ? 'You’re in the club’s area.' : 'Broward, Miami-Dade and Palm Beach County.' }}</p>
-                        <small class="wf-google-attribution" data-wf-location-attribution translate="no" {{ not interest_location.google|default(false) ? 'hidden' : '' }}>Google Maps</small>
-                        <iframe title="Map of the club’s South Florida area" data-wf-map hidden loading="lazy" referrerpolicy="no-referrer"></iframe>
-                        <a data-wf-map-link hidden target="_blank" rel="noopener noreferrer">Open location on a map ↗</a>
-                    </div>
-                    <div class="wf-interest-actions"><button class="button" type="button" data-vnv-next {{ not interest_location ? 'disabled' : '' }}>Continue →</button></div>
-                </div>
-            </section>
+            {% include 'templates/components/waterfrontRequestLocation.twig' with {is_partner: false} %}
             <section class="vnv-request-step" data-vnv-step="2" aria-labelledby="wfInterestsTitle" hidden>
                 <div class="vnv-request-panel">
                     <h3 id="wfInterestsTitle" tabindex="-1">What sounds like your kind of day?</h3>

@@ -42,6 +42,7 @@ function panelNavigation(array $u, array $home): array
             ['Payment Providers', '?view=operations&section=payment-settings', 'card', 'payment-settings'],
             ['SMTP Providers', '?view=operations&section=smtp-settings', 'mail', 'smtp-settings'],
             ['Membership Pricing & Payments', '?view=operations&section=annual-billing', 'card', 'annual-billing'],
+            ['Service Area', '?view=operations&section=service-area', 'home', 'service-area'],
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
     if ($u['role'] === 'staff' && $u['status'] === 'active') {

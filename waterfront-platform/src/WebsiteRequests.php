@@ -59,7 +59,7 @@ final class WebsiteRequests
     public static function partnerDraft(array $data): array
     {
         $summary = [];
-        foreach (['name'=>120,'email'=>190,'phone'=>32,'organization'=>140,'city'=>120,'county'=>24,'proposal'=>1600,'format'=>24] as $field=>$length) {
+        foreach (['name'=>120,'email'=>190,'phone'=>32,'organization'=>140,'proposal'=>1600,'format'=>24,'location_proof'=>32] as $field=>$length) {
             $summary[$field] = mb_substr(self::field($data,$field),0,$length);
         }
         $summary['interests'] = self::partnerInterests($data) ?? [];
@@ -76,24 +76,21 @@ final class WebsiteRequests
         return array_values(array_unique($choices));
     }
 
-    public function submitPartner(string $id, array $data): void
+    public function submitPartner(string $id, array $location, array $data): void
     {
         $contact = self::contact(array_replace($data,['interests'=>[]]));
         if ($contact['phone']==='') throw new ClubError('Enter a phone number so our team can follow up.');
         $organization = self::field($data,'organization');
-        $city = self::field($data,'city');
-        $county = self::field($data,'county');
         $proposal = self::field($data,'proposal');
         $format = self::field($data,'format');
         $interests = self::partnerInterests($data);
         if (mb_strlen($organization)<2 || mb_strlen($organization)>140 || preg_match('/[\\p{C}]/u',$organization)) throw new ClubError('Enter your organization name (2 to 140 characters).');
-        if ($city==='' || mb_strlen($city)>120 || preg_match('/[\\p{C}]/u',$city) || !isset(Club::COUNTIES[$county])) throw new ClubError('Enter a city and choose a South Florida county.');
         if (mb_strlen($proposal)<15 || mb_strlen($proposal)>1600) throw new ClubError('Describe your first experience in 15 to 1,600 characters.');
         if (!$interests) throw new ClubError('Choose at least one experience category from the list.');
         if (!isset(self::PARTNER_FORMATS[$format])) throw new ClubError('Choose how you’d like to offer the experience.');
         if (($data['commitment'] ?? '')!=='1') throw new ClubError('Please confirm the monthly experience and member pricing commitment.');
         $contact['interests'] = ['type'=>'partner_proposal_v1','organization'=>$organization,'proposal'=>$proposal,'format'=>$format,'categories'=>$interests];
-        $this->submit($id,['city'=>$city,'county'=>$county],$contact);
+        $this->submit($id,$location,$contact);
     }
 
     public static function partnerProposal(array $value): ?array
@@ -103,7 +100,7 @@ final class WebsiteRequests
 
     public function submit(string $id, array $location, array $contact): void
     {
-        if (!preg_match('/^[a-f0-9]{32}$/D', $id) || !isset(Club::COUNTIES[$location['county']]) || $location['city'] === '') {
+        if (!preg_match('/^[a-f0-9]{32}$/D', $id) || !in_array($location['county'], $this->club->serviceArea()->enabled(), true) || $location['city'] === '') {
             throw new ClubError('Confirm your city or ZIP code again.');
         }
         $duplicate = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'

@@ -157,7 +157,7 @@ final class MembershipBilling
             if ($this->q("SELECT 1 FROM club_membership_requests WHERE user_id=? AND kind='initial'",[$member['id']])->fetchColumn()) {
                 throw new ClubError('Your application is already on file.',409);
             }
-            if (!isset(Club::COUNTIES[$this->q('SELECT county FROM club_member_regions WHERE user_id=?',[$member['id']])->fetchColumn()]))
+            if (!isset($this->club->serviceArea()->configured()[$this->q('SELECT county FROM club_member_regions WHERE user_id=?',[$member['id']])->fetchColumn()]))
                 throw new ClubError('Contact the club team to set your county first.');
             if ($path['program'] === 'sponsor') {
                 if (!in_array($input['vendor'] ?? null, ['0','1'], true)) throw new ClubError('Choose vendor or sponsor only.');
@@ -194,7 +194,7 @@ final class MembershipBilling
                 LEFT JOIN club_member_regions g ON g.user_id=r.user_id WHERE r.id=? AND r.kind IN ('initial','renewal') AND u.role='member'",[$id])->fetch();
             if (!$request || $request['state']!=='requested'
                 || $request['status']!==($request['kind']==='initial'?'pending':'active')
-                || !$request['verified_at'] || !isset(Club::COUNTIES[$request['county']]))
+                || !$request['verified_at'] || !isset($this->club->serviceArea()->configured()[$request['county']]))
                 throw new ClubError('No eligible annual request was found.',409);
             $this->club->guardAnnualCapacity($request['county'],$request['user_id']);
             $rates = $this->configuration();
