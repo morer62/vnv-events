@@ -111,6 +111,25 @@ final class Partners
         return $this->directory(true);
     }
 
+    public function adminListing(array $user, string $id): ?array
+    {
+        $this->club->staffOnly($user,true);
+        if (!preg_match('/\A[a-f0-9]{32}\z/D',$id)) return null;
+        $item=$this->query("SELECT p.*,a.user_id AS account_id,
+            (SELECT COUNT(*) FROM club_partner_logos l WHERE l.partner_id=p.id) AS uploaded_logo
+            FROM club_partners p LEFT JOIN club_partner_accounts a ON a.partner_id=p.id WHERE p.id=?",[$id])->fetch();
+        if (!$item) return null;
+        if ($item['uploaded_logo']) $item['logo_url']='?view=partner-logo&id='.rawurlencode($id);
+        return $item;
+    }
+
+    public function unlinkedListings(array $user): array
+    {
+        $this->club->staffOnly($user,true);
+        return $this->query('SELECT p.id,p.name,p.status,p.category_slug FROM club_partners p
+            LEFT JOIN club_partner_accounts a ON a.partner_id=p.id WHERE a.user_id IS NULL ORDER BY p.name,p.id')->fetchAll();
+    }
+
     public function selectableAccounts(array $user, string $partnerId = ''): array
     {
         $this->club->staffOnly($user,true);

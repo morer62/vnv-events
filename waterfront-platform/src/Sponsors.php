@@ -70,6 +70,32 @@ final class Sponsors
             ORDER BY CASE p.state WHEN 'pending' THEN 0 ELSE 1 END,p.updated_at DESC LIMIT 100",$args)->fetchAll();
     }
 
+    public function workspace(array $operator, string $state='', string $search='', string $person=''): array
+    {
+        $this->club->staffOnly($operator,true);
+        $where=["u.role='member'","(p.user_id IS NOT NULL OR m.program='sponsor' OR (m.program IS NULL AND i.program='sponsor') OR a.partner_id IS NOT NULL)"];
+        $args=[];
+        if ($person!=='') {
+            $where[]='u.id=?';
+            $args[]=$person;
+        } else {
+            if ($state==='incomplete') $where[]='p.user_id IS NULL';
+            elseif (in_array($state,['pending','approved','declined'],true)) { $where[]='p.state=?'; $args[]=$state; }
+            if ($search!=='') {
+                $term='%'.str_replace(['!','%','_'],['!!','!%','!_'],mb_substr($search,0,120)).'%';
+                $where[]="(COALESCE(p.organization,i.organization,l.name) LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!')";
+                array_push($args,$term,$term,$term);
+            }
+        }
+        return $this->query("SELECT u.id AS user_id,u.name,u.email,u.status,COALESCE(p.organization,i.organization,l.name,u.name) AS organization,
+            COALESCE(p.description,i.description,'') AS description,COALESCE(p.website,i.website,'') AS website,
+            COALESCE(p.state,'incomplete') AS state,l.id AS listing_id,l.status AS listing_status
+            FROM club_users u LEFT JOIN club_sponsor_profiles p ON p.user_id=u.id
+            LEFT JOIN club_membership_paths m ON m.user_id=u.id LEFT JOIN club_member_invites i ON i.user_id=u.id
+            LEFT JOIN club_partner_accounts a ON a.user_id=u.id LEFT JOIN club_partners l ON l.id=a.partner_id
+            WHERE ".implode(' AND ',$where)." ORDER BY CASE WHEN p.state='pending' THEN 0 ELSE 1 END,u.name,u.id LIMIT 100",$args)->fetchAll();
+    }
+
     public function review(array $operator, string $memberId, bool $approve): void
     {
         $this->club->staffOnly($operator, true);

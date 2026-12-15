@@ -131,6 +131,26 @@
 .wf-panel .wf-list-detail form:not(.wf-inline-form){max-width:43rem}
 .wf-panel .wf-list-detail .wf-application-photo{object-fit:cover;border-radius:.6rem}
 .wf-panel .wf-member-shortcuts{margin-top:.8rem}
+.wf-panel .wf-calendar-controls{display:grid;gap:.8rem;margin:1rem 0;padding:1rem;border:1px solid #d8e2da;border-radius:.85rem;background:#fffdf8}
+.wf-panel .wf-calendar-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .85rem}
+.wf-panel #content .wf-calendar-heading h2{margin:0;font-size:clamp(1.3rem,3vw,1.8rem)}
+.wf-panel .wf-calendar-heading span{font-size:.84rem;color:#3b5952}
+.wf-panel .wf-calendar-controls .wf-row-actions{flex-wrap:wrap}
+.wf-panel .wf-calendar-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));align-items:end;gap:.65rem;min-width:0;margin:0}
+.wf-panel .wf-calendar-filter :is(label,input,select){min-width:0}
+.wf-panel .wf-calendar-scroll{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-color:#557970 #e8eee8}
+.wf-panel .wf-calendar-scroll:focus-visible{outline:3px solid #8b6220;outline-offset:2px}
+.wf-panel .wf-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(9rem,1fr));gap:.55rem;min-width:66.3rem;padding-bottom:.45rem}
+.wf-panel .wf-calendar-day{min-width:0;min-height:10rem;margin:0;padding:.65rem;border:1px solid #d8e2da;border-radius:.75rem;background:#fffdf8}
+.wf-panel #content .wf-calendar-day h3{margin:0 0 .7rem;font-size:.85rem}
+.wf-panel .wf-calendar-day time[aria-current]{display:inline-block;padding:.21rem .4rem;margin:-.21rem -.4rem;border-radius:.35rem;background:#e3eee3;color:#204538}
+.wf-panel .wf-calendar-day p{margin:.3rem 0;color:#4d645d;font-size:.79rem}
+.wf-panel .wf-calendar-event{display:grid;gap:.2rem;margin:0 0 .5rem;min-height:44px;padding:.5rem;border:1px solid #cbdcd1;border-left:3px solid #8a692c;border-radius:.55rem;background:#edf4ed;color:#183b33;text-decoration:none;overflow-wrap:anywhere;line-height:1.27;font-size:.85rem}
+.wf-panel .wf-calendar-event:hover{background:#dcebe0;text-decoration:none;color:#142f3a}
+.wf-panel .wf-calendar-event :is(time,small){font-size:.76rem;color:#34594b}
+.wf-panel .wf-calendar-event .wf-user-badge{justify-self:start;white-space:normal}
+.wf-panel .wf-calendar-pagination{margin-top:.65rem}
+.wf-panel #content .wf-event-full{grid-column:1/-1;min-width:0;margin-block:.15rem}
 .wf-panel .wf-highlight-list{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0;padding:0;list-style:none}
 .wf-panel .wf-highlight-list li{padding:.35rem .65rem;background:#edf4ed;color:#244b3e;border-radius:1rem}
 

@@ -168,21 +168,23 @@ if (providerDialog instanceof HTMLDialogElement) {
     if (providerDialog.dataset.openOnLoad === '1') openProvider(openButton);
 }
 
-document.querySelectorAll('.wf-panel .wf-table-wrap').forEach((region, index) => {
-    const table = region.querySelector('table');
+document.querySelectorAll('.wf-panel :is(.wf-table-wrap,[data-wf-horizontal])').forEach((region, index) => {
+    const calendar = region.hasAttribute('data-wf-horizontal');
+    const table = region.querySelector(calendar?'.wf-calendar-grid':'table');
     if (!table) return;
+    const item = calendar ? 'calendar' : 'table';
     region.id ||= `wf-scroll-table-${index + 1}`;
     const controls = document.createElement('div');
     controls.className = 'wf-table-hint';
     controls.hidden = true;
     const label = document.createElement('span');
-    label.textContent = 'Scroll for more columns';
+    label.textContent = calendar ? 'Scroll for more days' : 'Scroll for more columns';
     controls.append(label);
     const buttons = [-1, 1].map(direction => {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = direction < 0 ? '←' : '→';
-        button.setAttribute('aria-label', direction < 0 ? 'Scroll table left' : 'Scroll table right');
+        button.setAttribute('aria-label', 'Scroll '+item+(direction < 0 ? ' left' : ' right'));
         button.setAttribute('aria-controls', region.id);
         button.addEventListener('click', () => region.scrollBy({
             left: direction * Math.max(160, Math.floor(region.clientWidth * .7)),

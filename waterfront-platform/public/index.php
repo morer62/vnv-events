@@ -77,26 +77,51 @@ function easternInput(int|string $time): string
     return (new DateTimeImmutable('@' . $time))->setTimezone(new DateTimeZone('America/New_York'))->format('Y-m-d\TH:i');
 }
 
-function partnerForm(?array $partner, array $accounts, string $account): void
+function experienceUrl(array $override=[], string $anchor=''): string
 {
-    startForm('partner-save',$partner ? ['partner'=>$partner['id']] : [],true);
+    $params=['view'=>'operations','section'=>'events'];
+    foreach (['mode','week','range','status','host','archived','page'] as $key) {
+        $value=inputText($_GET,$key);
+        if ($value!=='' && strlen($value)<=40) $params[$key]=$value;
+    }
+    $params=array_filter(array_replace($params,$override),static fn($value)=>$value!==null && $value!=='');
+    return '?'.http_build_query($params,'','&',PHP_QUERY_RFC3986).$anchor;
+}
+
+function partnerForm(?array $partner, array $accounts, string $account, bool $lockedAccount=false): void
+{
+    $state=$partner ? ['partner'=>$partner['id']] : [];
+    if ($lockedAccount) $state['account']=$account;
+    startForm('partner-save',$state,true);
+    if (!$lockedAccount) {
     echo '<label>Vendor / Sponsor account <select name="account" data-wf-partner-account'.($partner ? '' : ' required').'><option value="">Choose an account</option>';
     foreach ($accounts as $user) {
         echo '<option value="'.h($user['id']).'" data-name="'.h($user['organization'] ?: $user['name']).'" data-summary="'.h($user['description'] ?? '').'" data-website="'.h($user['website'] ?? '').'"'
             .($account===$user['id'] ? ' selected' : '').'>'.h(($user['organization'] ?: $user['name']).' · '.$user['email']).'</option>';
     }
     echo '</select></label>';
-    echo '<label>Name <input name="name" required maxlength="140" value="'.h($partner['name'] ?? '').'"></label>';
-    echo '<label>Short description <textarea name="summary" required maxlength="500">'.h($partner['summary'] ?? '').'</textarea></label>';
+    }
+    $accountData=$lockedAccount ? ($accounts[0] ?? []) : [];
+    echo '<label>Name <input name="name" required maxlength="140" value="'.h($partner['name'] ?? (!empty($accountData['organization'])?$accountData['organization']:($accountData['name'] ?? ''))).'"></label>';
+    echo '<label>Short description <textarea name="summary" required maxlength="500">'.h($partner['summary'] ?? $accountData['description'] ?? '').'</textarea></label>';
     echo '<label>Category <select name="category">';
     foreach (Partners::CATEGORIES as $slug=>[$title]) echo '<option value="'.h($slug).'"'.(($partner['category_slug'] ?? '')===$slug?' selected':'').'>'.h($title).'</option>';
     echo '</select></label>';
     foreach (['area'=>'Area','benefit'=>'Member-only offer and redemption terms','website'=>'HTTPS website'] as $key=>$label)
-        echo '<label>'.h($label).' <input name="'.h($key).'" maxlength="'.($key==='benefit'?'250':($key==='area'?'120':'500')).'" value="'.h($partner[$key] ?? '').'"></label>';
+        echo '<label>'.h($label).' <input name="'.h($key).'" maxlength="'.($key==='benefit'?'250':($key==='area'?'120':'500')).'" value="'.h($partner[$key] ?? $accountData[$key] ?? '').'"></label>';
     if (!empty($partner['logo_url'])) echo '<img class="wf-partner-logo" src="'.h($partner['logo_url']).'" width="160" height="96" alt="'.h($partner['name']).' logo">';
     echo '<label>Partner logo <input name="logo" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="wf-form-help">JPEG, PNG or WebP, up to 2 MB. Upload a new file only when replacing the logo.</p>';
     echo '<label>Status <select name="status"><option value="draft"'.(($partner['status'] ?? 'draft')==='draft'?' selected':'').'>Draft</option><option value="published"'.(($partner['status'] ?? '')==='published'?' selected':'').'>Published</option></select></label>';
     button($partner ? 'Save partner' : 'Create partner draft');
+}
+
+function partnerWorkspaceTarget(?array $listing, string $person=''): string
+{
+    $target=['view'=>'operations','section'=>'sponsors'];
+    if (!empty($listing['account_id']) || $person!=='') $target['person']=$listing['account_id'] ?? $person;
+    elseif ($listing) { $target['directory']='unlinked'; $target['listing']=$listing['id']; }
+    else return '?'.http_build_query($target);
+    return '?'.http_build_query($target+['listing_editor'=>'1']).'#partner-editor';
 }
 
 function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool $admin): void
@@ -198,15 +223,16 @@ try {
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
-                'new-experience','restore-experience' => '?view=operations&section=events',
+                'new-experience' => isset($result['experience']) ? experienceUrl(['details'=>$result['experience']],'#experience-'.$result['experience']) : experienceUrl(),
+                'restore-experience' => experienceUrl(['archived'=>null,'details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'update-experience','ticket-draft-configure','publish-experience','publish-manual-experience','cancel-experience',
-                'invite','complimentary-ticket','gallery-toggle','staff-assignment'
-                    => '?view=operations&section=events&details=' . rawurlencode(inputText($_POST,'experience')) . '#experience-' . rawurlencode(inputText($_POST,'experience')),
+                'gallery-toggle','staff-assignment','host-experience-return'
+                    => experienceUrl(['details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
+                'invite','complimentary-ticket' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
                 'host-experience-save' => '?view=hosted-experiences&edit=' . rawurlencode($result['experience']) . '#host-' . rawurlencode($result['experience']),
                 'host-experience-submit' => '?view=hosted-experiences&details=' . rawurlencode($result['experience']) . '#host-' . rawurlencode($result['experience']),
-                'host-experience-return' => '?view=operations&section=events&host=sponsors&details=' . rawurlencode($result['experience']) . '#experience-' . rawurlencode($result['experience']),
-                'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
-                'archive-experience' => '?view=operations&section=events&archived=1',
+                'duplicate-experience' => experienceUrl(['edit'=>(string)($result['experience'] ?? ''),'archived'=>null],'#experience-'.rawurlencode((string)($result['experience'] ?? ''))),
+                'archive-experience' => experienceUrl(['archived'=>'1','mode'=>'list','range'=>'all','page'=>null,'status'=>null]),
                 'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
                 'member-restore','operator-status','user-rename' => '?view=operations&section=users&tab=' . (in_array(inputText($_POST,'return_tab'),['team','members','suspended'],true) ? inputText($_POST,'return_tab') : 'team'),
                 'user-contact-save' => '?view=operations&section=users&tab='
@@ -230,14 +256,15 @@ try {
                 'courtesy-term-grant' => inputText($_POST,'program')==='sponsor' ? '?view=operations&section=sponsors'
                     : (isChecked($_POST,'from_queue') ? '?view=operations&section=membership' : '?view=operations&section=users&tab=members'),
                 'partner-category-save' => '?view=operations&section=partner-categories',
-                'partner-save' => '?view=operations&section=partners',
+                'partner-save' => partnerWorkspaceTarget($club->partners()->adminListing($u,(string)$result['partner'])),
                 'partner-code-issue' => '?view=my-benefits',
                 'partner-code-redeem' => '?view=operations&section=partner-codes',
                 'crm-option-save' => '?view=operations&section=crm-settings&type=' . rawurlencode(inputText($_POST,'type')),
                 'crm-lead-save' => '?view=operations&section=crm-lead&lead=' . rawurlencode((string)($result['lead'] ?? '')),
                 'crm-lead-archive' => '?view=operations&section=crm&group=' . rawurlencode(inputText($_POST,'group')) . '&archived=' . (inputText($_POST,'archived')==='1'?'0':'1'),
-                'check-in' => ($u['role']==='member' ? '?view=hosted-experiences&event=' : '?view=operations&section=roster&event=')
-                    . rawurlencode(inputText($_POST, 'experience')) . '#roster-results',
+                'check-in' => $u['role']==='member'
+                    ? '?view=hosted-experiences&event='.rawurlencode(inputText($_POST,'experience')).'#roster-results'
+                    : experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
                 'signup' => '?view=signup-sent',
                 'verify','reset','activate-admin','activate-staff','activate-member' => '?view=login',
                 'login' => '?view=dashboard',
@@ -279,6 +306,23 @@ try {
     $admin = $staff && $u['role'] === 'admin';
     $membershipEnabled = MembershipRequests::enabled();
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
+    if ($staff && $view==='operations' && $section==='roster' && $_SERVER['REQUEST_METHOD']==='GET') {
+        $legacyEvent=inputText($_GET,'event');
+        header('Location: index.php'.experienceUrl(['details'=>$legacyEvent,'tab'=>$legacyEvent!==''?'guests':null],
+            $legacyEvent!==''?'#roster-results':''),true,303);
+        exit;
+    }
+    if ($admin && $view==='operations' && $_SERVER['REQUEST_METHOD']==='GET') {
+        if ($section==='partners') {
+            $listing=$club->partners()->adminListing($u,inputText($_GET,'edit'));
+            header('Location: index.php'.partnerWorkspaceTarget($listing,inputText($_GET,'account')),true,303);
+            exit;
+        }
+        if ($section==='partner-codes') {
+            header('Location: index.php?view=operations&section=sponsors',true,303);
+            exit;
+        }
+    }
     if ($u && ($u['role'] ?? '')==='member' && $u['status']!=='active'
         && in_array($view,['experiences','mine','partners','my-benefits','sponsors','organization','memories','notices'],true)) {
         header('Location: index.php?view=profile#membership-billing',true,303);
@@ -306,10 +350,20 @@ try {
             catch (ClubError $e) { $error=$e->getMessage(); $section='crm'; }
         }
     }
-    $adminEventsView = $admin && $view==='operations' && $section==='events';
-    $eventHostFilter = $adminEventsView ? inputText($_GET,'host') : '';
-    $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u,$eventHostFilter) : [];
-    $archivedEvents = $adminEventsView ? $club->archivedEvents($u,$eventHostFilter) : [];
+    $staffEvents = $staff && $view==='home' ? $club->staffEvents($u) : [];
+    $selectedExperience = null;
+    $selectedExperienceTab = inputText($_GET,'tab')==='guests' ? 'guests' : 'details';
+    if ($staff && $view==='operations' && in_array($section,['events','roster'],true)) {
+        $requestedExperience=$section==='roster' ? inputText($_GET,'event') : (inputText($_GET,'details') ?: inputText($_GET,'edit'));
+        if ($section==='roster') {
+            $section='events';
+            $selectedExperienceTab='guests';
+        }
+        if ($requestedExperience!=='') {
+            try { $selectedExperience=$club->workspaceEvent($u,$requestedExperience); }
+            catch (ClubError $e) { http_response_code($e->status); $error=$e->getMessage(); }
+        }
+    }
     $hostEvents = $view==='hosted-experiences' && $home['sponsor_active'] ? $club->hostedExperiences($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
     $websiteRequests = null;
@@ -351,8 +405,9 @@ try {
         $error = $e->getMessage();
     }
     $rosterContext = null;
-    if ((($staff && $view==='operations' && $section==='roster') || ($view==='hosted-experiences' && $home['sponsor_active']))
-        && ($event = inputText($_GET, 'event')) !== '') {
+    $event=$selectedExperience && $selectedExperienceTab==='guests' ? $selectedExperience['id']
+        : ($view==='hosted-experiences' && $home['sponsor_active'] ? inputText($_GET,'event') : '');
+    if ($event!=='') {
         try { $rosterContext = $club->rosterContext($u, $event); }
         catch (ClubError $e) { http_response_code($e->status); $error = $e->getMessage(); }
     }
@@ -386,7 +441,7 @@ try {
 <section class="wf-block"><h2><?= $admin ? 'Event workspace' : 'Assigned experiences' ?></h2>
 <?php if (!$staffEvents): ?><p><?= $admin ? 'No experiences yet. Create your first draft when the event details are ready.' : 'No experiences have been assigned to you yet.' ?></p><?php endif; ?>
 <div class="wf-actions"><a class="button" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assigned experiences' ?></a>
-<a class="button wf-secondary" href="?view=operations&amp;section=roster">Reservations &amp; Check-in</a>
+<a class="button wf-secondary" href="?view=operations&amp;section=events&amp;mode=list">Experience list</a>
 <a class="button wf-secondary" href="?view=operations&amp;section=membership">Membership requests</a></div></section></section>
 <?php elseif ($view === 'home'): ?>
 <section class="hero<?= $u ? ' wf-member-hero' : '' ?>"><div><p class="kicker">A South Florida social club</p>
@@ -738,7 +793,7 @@ $memberEvents=array_filter($home['reservations'],static fn($r)=>((int)$r['ends_a
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'annual-billing'=>'Membership Pricing & Payments', 'service-area'=>'Service Area', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partners'=>'Preferred Partners', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'sponsors'=>'Sponsor Profiles', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'annual-billing'=>'Membership Pricing & Payments', 'service-area'=>'Service Area', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'sponsors'=>'Sponsors & Partners', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
 <?php $settingsTabs=['payment-settings'=>'Payment Providers','smtp-settings'=>'SMTP Providers','annual-billing'=>'Membership Pricing & Payments','service-area'=>'Service Area']; ?>
 <?php if ($admin && isset($settingsTabs[$section])): ?><nav class="wf-user-tabs" aria-label="Club settings">
 <?php foreach ($settingsTabs as $key=>$label): ?><a href="?view=operations&amp;section=<?= h($key) ?>"<?= $section===$key?' aria-current="page"':'' ?>><?= h($label) ?></a><?php endforeach; ?>
@@ -847,7 +902,7 @@ if (!empty($annualPath['program'])):
     elseif ($admin): startForm('annual-membership-approve',['request'=>$applicant['request_id']]);
         if ($annualPath['vendor_title']): ?><p><strong>First experience: <?= h($annualPath['vendor_title']) ?></strong><br><?= h($annualPath['vendor_plan']) ?><br>Preferred member price: <?= h($annualPath['vendor_price']) ?></p>
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
-        if ($annualPath['program']==='sponsor'): ?><p><a href="?view=operations&amp;section=sponsors&amp;q=<?= h(rawurlencode($applicant['email'])) ?>">Find this organization in Sponsor Profiles</a></p><?php endif;
+        if ($annualPath['program']==='sponsor'): ?><p><a href="?view=operations&amp;section=sponsors&amp;person=<?= h($applicant['id']) ?>#sponsor-details">Open sponsor profile</a></p><?php endif;
         button('Authorize annual payment');
     endif;
 elseif ($membershipEnabled): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
@@ -878,44 +933,10 @@ $offer=$club->membershipOffers()->forRequest($u,$renewal['id']);
 membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 </article><?php endforeach; ?></div>
 <?php endif; ?>
-<?php if ($section === 'sponsors' && $admin): ?>
-<p>Sponsors remain Level 5 members. Profile approval alone does not grant access. An administrator can grant an approved organization a complimentary term without issuing or charging an agreement.</p>
-<?php $sponsorFilters=['all'=>'All','pending'=>'Awaiting review','approved'=>'Approved','declined'=>'Declined'];
-$sponsorFilter=inputText($_GET,'tab');
-if (!isset($sponsorFilters[$sponsorFilter])) $sponsorFilter='all';
-$sponsorSearch=mb_substr(trim(inputText($_GET,'q')),0,120);
-$sponsorQueue=$club->sponsors()->queue($u,$sponsorFilter,$sponsorSearch); ?>
-<nav class="wf-user-tabs" aria-label="Sponsor profile status"><?php foreach ($sponsorFilters as $key=>$label): ?><a href="?view=operations&amp;section=sponsors&amp;tab=<?= h($key) ?><?= $sponsorSearch!=='' ? '&amp;q='.h(rawurlencode($sponsorSearch)) : '' ?>"<?= $key===$sponsorFilter?' aria-current="page"':'' ?>><?= h($label) ?></a><?php endforeach; ?></nav>
-<form method="get" class="wf-user-search"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="sponsors"><input type="hidden" name="tab" value="<?= h($sponsorFilter) ?>"><label for="wf-sponsor-search">Search by organization, name or email</label><div><input id="wf-sponsor-search" name="q" type="search" maxlength="120" value="<?= h($sponsorSearch) ?>"><button>Find profiles</button></div></form>
-<?php if (!$sponsorQueue): ?><article class="wf-block"><h2><?= $sponsorSearch!=='' || $sponsorFilter!=='all' ? 'No matching sponsor profiles' : 'No sponsor profiles submitted yet' ?></h2><p>Submitted organization profiles are reviewed here. To work with prospects who haven’t applied, open the <a href="?view=operations&amp;section=crm">CRM</a>.</p></article><?php endif; ?>
-<?php if ($sponsorQueue): ?><div class="wf-table-wrap" role="region" aria-label="Sponsor profile list" tabindex="0"><table class="wf-user-table">
-<thead><tr><th scope="col">Organization</th><th scope="col">Contact</th><th scope="col">Review status</th><th scope="col">Actions</th></tr></thead><tbody>
-<?php foreach ($sponsorQueue as $item): ?><tr><td><strong><?= h($item['organization']) ?></strong></td><td><?= h($item['name']) ?><br><small><?= h($item['email']) ?></small></td>
-<td><?= h($sponsorFilters[$item['state']] ?? ucfirst($item['state'])) ?><?= $item['status']==='suspended'?' · Account suspended':'' ?></td>
-<td><a class="wf-row-action" href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'sponsors','tab'=>$sponsorFilter,'q'=>$sponsorSearch,'person'=>$item['user_id']]).'#sponsor-details') ?>">Open profile</a></td></tr>
-<?php endforeach; ?></tbody></table></div><?php endif; ?>
-<?php $sponsor=array_column($sponsorQueue,null,'user_id')[inputText($_GET,'person')] ?? null;
-if ($sponsor): ?><article class="wf-block wf-list-detail" id="sponsor-details"><h2><?= h($sponsor['organization']) ?></h2><p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?></p>
-<a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($sponsor['user_id']) ?>#account-details">Edit account and view registration interests</a>
-<p><?= h($sponsor['description']) ?></p><?php if ($sponsor['website']): ?><p><a href="<?= h($sponsor['website']) ?>" rel="nofollow noopener noreferrer" target="_blank">Organization website</a></p><?php endif; ?>
-<?php if ($sponsor['state']==='pending' && $sponsor['status']!=='suspended'): startForm('sponsor-profile-review',['member'=>$sponsor['user_id'],'approve'=>'1']); button('Approve profile'); startForm('sponsor-profile-review',['member'=>$sponsor['user_id']]); button('Decline profile'); endif;
-if ($sponsor['state']==='approved' && $sponsor['status']!=='suspended') courtesyTermForm($sponsor['user_id'],'sponsor'); ?></article><?php endif; ?>
-<?php endif; ?>
-<?php if ($section === 'partners' && $admin): ?>
-<p>Manage the benefits shown in the private member guide. Each new listing connects to a Vendor / Sponsor account. <a href="?view=operations&amp;section=users&amp;tab=members&amp;program=sponsor#invite-member">Invite or find a partner in Users</a>.</p>
-<nav class="wf-partner-nav" aria-label="Partner management"><a aria-current="page" href="?view=operations&amp;section=partners">Partners</a><a href="?view=operations&amp;section=partner-categories">Categories</a><a href="?view=operations&amp;section=partner-codes">Benefit codes</a></nav>
-<?php $partnerCategories=$club->partners()->adminDirectory($u); $editPartner=null; foreach ($partnerCategories as $category) foreach ($category['partners'] as $candidate) if ($candidate['id']===inputText($_GET,'edit')) $editPartner=$candidate; ?>
-<?php $partnerAccount = $editPartner['account_id'] ?? (inputText($_POST,'account') ?: inputText($_GET,'account')); $partnerAccounts=$club->partners()->selectableAccounts($u,$editPartner['id'] ?? ''); ?>
-<?php if ($editPartner || $partnerAccounts): ?>
-<details id="partner-editor" class="wf-partner-editor"<?= $editPartner || $partnerAccount ? ' open' : '' ?>><summary><?= $editPartner ? 'Edit '.h($editPartner['name']) : 'Add a member benefit listing' ?></summary><?php partnerForm($editPartner,$partnerAccounts,$partnerAccount); ?></details>
-<?php endif; ?>
-<?php if ($editPartner): ?><p><a href="?view=operations&amp;section=partners#partner-editor">Add a different benefit listing</a></p><?php endif; ?>
-<div class="wf-table-wrap" role="region" aria-label="Preferred partner list" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Partner</th><th scope="col">Category</th><th scope="col">Offer</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
-<?php $partnerCount=0; foreach ($partnerCategories as $category) foreach ($category['partners'] as $partner): $partnerCount++; ?><tr><td><strong><?= h($partner['name']) ?></strong><br><?php if ($partner['account_email']): ?><small><a href="?view=operations&amp;section=users&amp;tab=members&amp;q=<?= rawurlencode($partner['account_email']) ?>">View linked user</a></small><?php else: ?><small>No linked account</small><?php endif; ?></td><td><?= h($category['title']) ?></td><td><?= h($partner['benefit'] ?: 'No offer yet') ?></td><td><?= h($partner['status']==='published' && !$partner['account_available'] ? 'Unavailable · Account needs attention' : ucfirst($partner['status'])) ?></td><td><a href="?view=operations&amp;section=partners&amp;edit=<?= h($partner['id']) ?>#partner-editor">Edit benefit listing</a></td></tr><?php endforeach; if (!$partnerCount): ?><tr><td colspan="5">No benefit listings yet.</td></tr><?php endif; ?></tbody></table></div>
-<?php endif; ?>
+<?php if ($section === 'sponsors' && $admin) require dirname(__DIR__) . '/src/sponsor-workspace.php'; ?>
 <?php if ($section === 'partner-categories' && $admin): $partnerCategories=$club->partners()->adminDirectory($u); $selectedSlug=inputText($_GET,'category') ?: $partnerCategories[0]['slug']; $selectedCategory=null; foreach ($partnerCategories as $category) if ($category['slug']===$selectedSlug) $selectedCategory=$category; ?>
 <p>Choose one category to edit. Categories organize the private member guide; partners are added on the Partners page.</p>
-<nav class="wf-partner-nav" aria-label="Partner management"><a href="?view=operations&amp;section=partners">Partners</a><a aria-current="page" href="?view=operations&amp;section=partner-categories">Categories</a><a href="?view=operations&amp;section=partner-codes">Benefit codes</a></nav>
+<nav class="wf-user-tabs" aria-label="Sponsor and partner management"><a href="?view=operations&amp;section=sponsors">Sponsor directory</a><a aria-current="page" href="?view=operations&amp;section=partner-categories">Listing categories</a></nav>
 <div class="wf-table-wrap" role="region" aria-label="Partner categories" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Partners</th><th scope="col">Action</th></tr></thead><tbody>
 <?php foreach ($partnerCategories as $category): ?><tr><td><strong><?= h($category['title']) ?></strong></td><td><?= h($category['description']) ?></td><td><?= count($category['partners']) ?></td><td><a href="?view=operations&amp;section=partner-categories&amp;category=<?= h($category['slug']) ?>#category-editor">Edit</a></td></tr><?php endforeach; ?></tbody></table></div>
 <?php if ($selectedCategory): ?><section class="wf-block wf-partner-editor" id="category-editor"><h2>Edit <?= h($selectedCategory['title']) ?></h2>
@@ -925,7 +946,6 @@ if ($sponsor['state']==='approved' && $sponsor['status']!=='suspended') courtesy
 <?php button('Save category'); ?></section><?php endif; endif; ?>
 <?php if ($section === 'partner-codes'): $codeSearch=inputText($_GET,'code'); $codes=$club->partners()->codes($u,$codeSearch); ?>
 <p>Search a member's code and mark it used only after the partner honors the offer. Codes belong to active members and published partners.</p>
-<?php if ($admin): ?><nav class="wf-partner-nav" aria-label="Partner management"><a href="?view=operations&amp;section=partners">Partners</a><a href="?view=operations&amp;section=partner-categories">Categories</a><a aria-current="page" href="?view=operations&amp;section=partner-codes">Benefit codes</a></nav><?php endif; ?>
 <form method="get" class="wf-code-search"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="partner-codes"><label>Benefit code <input name="code" maxlength="13" value="<?= h($codeSearch) ?>" placeholder="WM-XXXXXXXXXX"></label><button>Find code</button></form>
 <div class="wf-table-wrap" role="region" aria-label="Issued benefit codes" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Code</th><th scope="col">Partner and offer</th><th scope="col">Member</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
 <?php foreach ($codes as $code): $valid=$code['redeemed_at']===null && (bool)$code['member_active'] && $code['partner_status']==='published' && trim($code['benefit'])!==''; ?><tr><td><code><?= h($code['code']) ?></code></td><td><strong><?= h($code['partner']) ?></strong><br><?= h($code['benefit']) ?></td><td><?= h($code['member']) ?><br><?= h($code['member_email']) ?></td><td><?= $code['redeemed_at']!==null?'Used':($valid?'Valid':'Inactive') ?></td><td><?php if ($valid): startForm('partner-code-redeem',['code'=>$code['code']]); button('Mark used'); endif; ?></td></tr><?php endforeach; if (!$codes): ?><tr><td colspan="5">No benefit codes found.</td></tr><?php endif; ?></tbody></table></div><?php endif; ?>
@@ -941,7 +961,6 @@ if ($sponsor['state']==='approved' && $sponsor['status']!=='suspended') courtesy
 if ($item['state']!=='hidden'): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'hide']); button('Hide photo'); endif;
 if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'resolve']); button('Resolve reports'); endif; ?>
 </article><?php endforeach; ?></div><?php endif; ?>
-<?php if ($section === 'roster') require dirname(__DIR__) . '/src/roster-panel.php'; ?>
 <?php if ($section === 'users' && $admin): ?>
 <?php $userTab=in_array(inputText($_GET,'tab'),['team','members','suspended'],true) ? inputText($_GET,'tab') : 'members'; $userSearch=inputText($_GET,'q'); $userProgram=inputText($_GET,'program'); ?>
 <?php if (inputText($_GET,'person')!==''):
@@ -968,30 +987,7 @@ elseif ($userTab==='members'): require dirname(__DIR__) . '/src/managed-member-r
 else: $suspendedUsers=$club->suspendedUsers($u,$userSearch); foreach ($suspendedUsers as $person): ?><tr><td data-label="Name"><strong><?= h($person['name']) ?></strong></td><td data-label="Email"><?= h($person['email']) ?></td><td data-label="Role"><?= h(match($person['role']) {'admin'=>'Level 1 · Administrator','staff'=>'Level 4 · Event staff',default=>'Level 5 · Member'}) ?></td><td data-label="Status"><span class="wf-user-badge is-suspended">Suspended</span></td><td data-label="Actions"><div class="wf-user-actions"><?php managedUserEdit($person,$userTab); if ($person['role']==='member'): startForm('member-restore',['member'=>$person['id'],'return_tab'=>$userTab]); button('Restore access'); else: startForm('operator-status',['operator'=>$person['id'],'status'=>'active','return_tab'=>$userTab]); button('Restore access'); endif; ?></div></td></tr><?php endforeach; if (!$suspendedUsers): ?><tr><td colspan="5">No suspended accounts found.</td></tr><?php endif; endif; ?>
 </tbody></table></div>
 <?php if ($userTab==='members'): $capacity=$club->capacities($u); ?><details class="wf-capacity-panel"><summary>Club capacity by county</summary><p>Active members without a county count toward the total.</p><div class="wf-capacity-grid"><?php foreach ($capacity['limits'] as $scope=>$limit): ?><div><strong><?= h($scope==='total'?'Entire club':$scope) ?></strong><span><?= h($capacity['active'][$scope]) ?> / <?= h($limit) ?></span><?php startForm('capacity-update',['scope'=>$scope]); ?><label>Capacity <input name="limit" type="number" min="1" max="10000" required value="<?= h($limit) ?>"></label><?php button('Save'); ?></div><?php endforeach; ?></div></details><?php endif; endif; ?>
-<?php if ($section === 'events'): if ($admin): $members=$club->applicants($u); $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?>
-<details class="wf-invite-panel"><summary>New free experience</summary><p>Create a Waterfront-hosted experience.</p>
-<?php startForm('new-experience'); $draftExperience=[]; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Create draft'); ?></details>
-<?php endif; ?>
-<?php $showArchive=$admin && inputText($_GET,'archived')==='1'; $listedEvents=$showArchive ? $archivedEvents : $staffEvents; ?>
-<?php if ($admin):
-$hosts=[''=>'All hosts','waterfront'=>'Waterfront','sponsors'=>'All sponsors'];
-foreach ($club->experienceHosts($u) as $host) $hosts[$host['user_id']]=$host['organization'];
-$hostSuffix=isset($hosts[$eventHostFilter]) && $eventHostFilter!=='' ? '&amp;host='.h(rawurlencode($eventHostFilter)) : '';
-?>
-<form class="wf-toolbar" method="get">
-<input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="events">
-<?php if ($showArchive): ?><input type="hidden" name="archived" value="1"><?php endif; ?>
-<label for="wf-experience-host">Hosted by</label><select name="host" id="wf-experience-host">
-<?php foreach ($hosts as $key=>$label): ?><option value="<?= h($key) ?>"<?= $eventHostFilter===$key?' selected':'' ?>><?= h($label) ?></option><?php endforeach; ?>
-</select><button>Filter experiences</button></form>
-<nav class="wf-actions" aria-label="Experience lists"><a class="button<?= $showArchive?' wf-secondary':'' ?>" href="?view=operations&amp;section=events<?= $hostSuffix ?>">Active (<?= count($staffEvents) ?>)</a><a class="button<?= $showArchive?'':' wf-secondary' ?>" href="?view=operations&amp;section=events&amp;archived=1<?= $hostSuffix ?>">Archived (<?= count($archivedEvents) ?>)</a></nav>
-<?php endif; ?>
-<h2><?= $showArchive ? 'Archived experiences' : ($admin ? 'Event list' : 'Your assignments') ?></h2>
-<?php
-$eventListParams=['view'=>'operations','section'=>'events'];
-if ($showArchive) $eventListParams['archived']='1';
-if ($eventHostFilter!=='') $eventListParams['host']=$eventHostFilter;
-$experienceSelection=inputText($_GET,'details') ?: inputText($_GET,'edit');
+<?php if ($section === 'events'):
 $experienceStatus=static function(array $item):string {
     if ($item['status']==='draft') return match($item['host_review_state'] ?? '') {
         'submitted'=>'Awaiting Waterfront review','changes'=>'Changes requested',default=>'Draft',
@@ -999,31 +995,39 @@ $experienceStatus=static function(array $item):string {
     return $item['status']==='published' && (int)$item['ends_at']<time()?'Completed':ucfirst($item['status']);
 };
 ?>
-<div id="experiences-table" class="wf-table-wrap" role="region" aria-label="Experiences" tabindex="0">
-<table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Experience</th><th scope="col">When (ET)</th>
-<th scope="col">Category</th><?php if ($admin): ?><th scope="col">Hosted by</th><?php endif; ?>
-<th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
-<?php foreach ($listedEvents as $item): $id=$item['id']; ?>
-<tr><td><strong><?= h($item['title']) ?></strong><br><small><?= h($item['location']) ?></small></td><td><?= h(eastern($item['starts_at'])) ?></td>
-<td><?= h(Club::CATEGORIES[$item['category']] ?? '') ?></td><?php if ($admin): ?><td><?= h($item['host_organization'] ?? 'Waterfront') ?></td><?php endif; ?>
-<td><span class="wf-user-badge<?= $item['status']==='published'?' is-active':'' ?>"><?= h($experienceStatus($item)) ?></span></td>
-<td><a class="wf-row-action" href="<?= h('?'.http_build_query($eventListParams+['details'=>$id]).'#experience-'.$id) ?>">Open details</a></td></tr>
-<?php endforeach; if (!$listedEvents): ?><tr><td colspan="<?= $admin?6:5 ?>">No experiences to display.</td></tr><?php endif; ?>
-</tbody></table></div>
-<?php $e=array_column($listedEvents,null,'id')[$experienceSelection] ?? null;
-if ($e): ?><article class="wf-experience-card wf-list-detail" id="experience-<?= h($e['id']) ?>"><div class="wf-experience-head"><div>
-<a href="<?= h('?'.http_build_query($eventListParams).'#experiences-table') ?>">Back to experiences</a>
+<?php if (!$selectedExperience):
+    if ($admin): ?>
+    <details class="wf-invite-panel"><summary>New free experience</summary><p>Create a Waterfront-hosted experience.</p>
+    <?php startForm('new-experience'); $draftExperience=[]; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Create draft'); ?></details>
+    <?php endif;
+    require dirname(__DIR__) . '/src/experience-schedule-panel.php';
+else:
+$e=$selectedExperience;
+$showArchive=!empty($e['archived_at']);
+$guestTab=$selectedExperienceTab==='guests';
+$eventId=$e['id'];
+?>
+<article class="wf-experience-card wf-list-detail" id="experience-<?= h($eventId) ?>"><div class="wf-experience-head"><div>
+<a href="<?= h(experienceUrl()) ?>">Back to experiences</a>
 <p class="kicker"><?= h($experienceStatus($e)) ?> · <?= h(eastern($e['starts_at'])) ?></p><h3><?= h($e['title']) ?></h3></div></div>
+<nav class="wf-user-tabs wf-event-full" aria-label="Experience workspace">
+    <a href="<?= h(experienceUrl(['details'=>$eventId],'#experience-'.$eventId)) ?>"<?= !$guestTab?' aria-current="page"':'' ?>>Details</a>
+    <a href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>'guests'],'#roster-results')) ?>"<?= $guestTab?' aria-current="page"':'' ?>>Reservations &amp; Check-in</a>
+</nav>
+<?php if ($guestTab):
+    if ($rosterContext): $embeddedRoster=true; require dirname(__DIR__) . '/src/roster-panel.php'; endif;
+else: ?>
 <?php $sponsorHosted=isset($e['host_organization']); $submitted=($e['host_review_state'] ?? '')==='submitted'; ?>
 <?php if ($admin): ?><p><strong>Hosted by:</strong> <?= h($e['host_organization'] ?? 'Waterfront') ?>
 <?php if ($sponsorHosted && $e['status']==='draft'): ?> · <?= h(match($e['host_review_state']) {
     'submitted'=>'Awaiting Waterfront review', 'changes'=>'Changes requested', default=>'Not submitted',
 }) ?><?php endif; ?></p>
-<?php if ($sponsorHosted && $e['status']==='draft'): ?><p><?= h($e['location']) ?> · <?= (int)$e['capacity'] ?> places</p>
-<p><?= nl2br(h($e['description'])) ?></p>
+<?php if ($sponsorHosted && $e['status']==='draft'): ?>
 <?php if (!empty($e['host_review_note'])): ?><p><strong>Waterfront feedback:</strong> <?= h($e['host_review_note']) ?></p><?php endif; ?>
 <?php endif; endif; ?>
-<div class="wf-experience-actions"><a href="?view=operations&amp;section=roster&amp;event=<?= h($e['id']) ?>">Open roster <span aria-hidden="true">↗</span></a>
+<p class="wf-event-full"><?= h($e['location']) ?> · <?= h(Club::CATEGORIES[$e['category']] ?? '') ?> · <?= (int)$e['capacity'] ?> places</p>
+<p class="wf-event-full"><?= nl2br(h($e['description'])) ?></p>
+<div class="wf-experience-actions">
 <?php if ($admin && $showArchive): startForm('restore-experience',['experience'=>$e['id']]); button('Restore to active list'); endif; ?>
 <?php if ($admin && !$showArchive): startForm('duplicate-experience',['experience'=>$e['id']]); button($sponsorHosted?'Duplicate as Waterfront draft':'Duplicate as draft'); endif; ?>
 <?php if ($admin && !$showArchive && ($e['status']!=='published' || (int)$e['ends_at']<=time())): startForm('archive-experience',['experience'=>$e['id']]); button('Archive experience'); endif; ?>
@@ -1051,6 +1055,14 @@ elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quan
 <?php endif; ?>
 <?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
 startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_enabled'])?1:0]); button(empty($e['gallery_enabled'])?'Open private album':'Close private album'); endif; ?>
+<?php if ($admin && $e['status']!=='cancelled'): $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?><details><summary>Event staff</summary>
+<?php if (!$eventStaff): ?><p>No active staff accounts are available.</p><?php endif; foreach ($eventStaff as $person):
+$assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experience_id']===$e['id'] && $row['user_id']===$person['id']); ?>
+<p><?= h($person['name']) ?> · <?= h($person['email']) ?></p>
+<?php startForm('staff-assignment',['experience'=>$e['id'],'staff'=>$person['id'],'assigned'=>$assigned?0:1]); button($assigned?'Remove assignment':'Assign to experience'); endforeach; ?>
+</details><?php endif; ?>
+<?php endif; endif; ?>
+<?php if ($guestTab && !$showArchive && $admin && $e['status']==='published' && time()<(int)$e['starts_at']): $members=$club->applicants($u); ?>
 <?php if ($u['role']==='admin' && $e['status']==='published' && $e['method']==='free' && time() < (int)$e['deadline']): ?>
 <details><summary>Issue complimentary invitation</summary><?php startForm('invite',['experience'=>$e['id']]); ?>
 <label>Approved member<select name="member" required><option value="">Choose member</option>
@@ -1068,12 +1080,6 @@ startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_
 <option value="<?= h($i['ticket_type_id'].':'.$i['stage_id']) ?>"><?= h($names[$i['ticket_type_id']].' · '.$stages[$i['stage_id']].' ('.(int)$i['quantity'].' allocated)') ?></option>
 <?php endif; endforeach; ?></select></label><?php endif; ?>
 <?php button('Confirm complimentary ticket'); ?></details><?php endif; ?>
-<?php if ($admin && $e['status']!=='cancelled'): ?><details><summary>Event staff</summary>
-<?php if (!$eventStaff): ?><p>No active staff accounts are available.</p><?php endif; foreach ($eventStaff as $person):
-$assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experience_id']===$e['id'] && $row['user_id']===$person['id']); ?>
-<p><?= h($person['name']) ?> · <?= h($person['email']) ?></p>
-<?php startForm('staff-assignment',['experience'=>$e['id'],'staff'=>$person['id'],'assigned'=>$assigned?0:1]); button($assigned?'Remove assignment':'Assign to experience'); endforeach; ?>
-</details><?php endif; ?>
 <?php endif; ?></article><?php endif; endif; ?></section>
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>

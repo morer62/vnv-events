@@ -1,20 +1,8 @@
-<p>Open an experience to review confirmed guests and record their arrival during the check-in window.</p>
 <?php if (!empty($hostRoster)): ?>
 <p><a href="?view=hosted-experiences">Back to hosted experiences</a></p>
-<?php elseif (!$staffEvents && !$rosterContext): ?>
-<article class="wf-block"><h2>No experiences available for check-in</h2>
-<p><?= $admin?'Create or publish an experience to get started.':'Your assigned experiences will appear here.' ?></p>
-<a class="button wf-secondary" href="?view=operations&amp;section=events"><?= $admin?'Manage experiences':'View assigned experiences' ?></a></article>
-<?php else: ?>
-<form method="get" action="index.php#roster-results" class="wf-toolbar"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="roster">
-<label for="wf-roster">Experience</label><select name="event" id="wf-roster" required><option value="">Choose an experience</option>
-<?php $choices=array_column($staffEvents,null,'id');
-if ($rosterContext) $choices[$rosterContext['event']['id']] ??= $rosterContext['event'];
-foreach ($choices as $choice): ?><option value="<?= h($choice['id']) ?>"<?= ($event??'')===$choice['id']?' selected':'' ?>><?= h($choice['title']) ?></option><?php endforeach; ?>
-</select><button>Open roster</button></form>
 <?php endif; ?>
 <?php if ($rosterContext): $rEvent=$rosterContext['event']; $arrivals=$rosterContext['arrivals']; ?>
-<section class="wf-block" id="roster-results" aria-labelledby="roster-title">
+<section class="<?= !empty($embeddedRoster)?'wf-event-full':'wf-block' ?>" id="roster-results" aria-labelledby="roster-title">
 <p class="kicker">Check-in roster</p><h2 id="roster-title"><?= h($rEvent['title']) ?></h2>
 <p><?= h(eastern($rEvent['starts_at'])) ?> · <?= h($rEvent['location']) ?></p>
 <p><strong><?= count($arrivals) ?> confirmed · <?= count(array_filter($arrivals,static fn($row)=>!empty($row['checked_in_at']))) ?> checked in</strong></p>

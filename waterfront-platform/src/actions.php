@@ -278,8 +278,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->mark($u, inputText($data, 'item'), in_array($data['checked'] ?? null, ['1', true], true));
             return ['message'=>'Saved.'];
         case 'new-experience':
-            $club->newExperience($u, array_filter($data, 'is_scalar'));
-            return ['message'=>'Draft created.'];
+            return ['message'=>'Draft created.','experience'=>$club->newExperience($u,array_filter($data,'is_scalar'))];
         case 'host-experience-save':
             $id = $club->saveHostedExperience($u,array_filter($data,'is_scalar'),inputText($data,'experience'));
             return ['message'=>'Draft saved. Send it to Waterfront when it is ready for review.','experience'=>$id];

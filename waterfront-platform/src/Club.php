@@ -987,11 +987,53 @@ final class Club
         elseif ($host==='sponsors') $filters[] = 'h.experience_id IS NOT NULL';
         elseif (preg_match('/\A[a-f0-9]{32}\z/D',$host)) { $filters[] = 'h.user_id=?'; $args[] = $host; }
         $order = $archived ? 'ar.archived_at DESC' : "CASE WHEN h.review_state='submitted' THEN 0 ELSE 1 END,e.starts_at DESC";
-        return $this->query("SELECT e.*,g.enabled AS gallery_enabled,ar.archived_at,h.organization AS host_organization,h.user_id AS host_user_id,
-            h.review_state AS host_review_state,h.review_note AS host_review_note
-            FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id
-            LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id
-            WHERE ".implode(' AND ',$filters)." ORDER BY $order,e.id LIMIT 100", $args)->fetchAll();
+        return $this->query(self::EXPERIENCE_WORKSPACE_SQL.' WHERE '.implode(' AND ',$filters)." ORDER BY $order,e.id LIMIT 100",$args)->fetchAll();
+    }
+
+    private const EXPERIENCE_WORKSPACE_SQL = "SELECT e.*,g.enabled AS gallery_enabled,ar.archived_at,h.organization AS host_organization,
+        h.user_id AS host_user_id,h.review_state AS host_review_state,h.review_note AS host_review_note
+        FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id
+        LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id";
+
+    /** Scope, dates and status are filtered in SQL before any page cap. */
+    public function workspaceEvents(array $actor, bool $archived, string $host, string $status, ?array $week, int $page): array
+    {
+        $this->staffOnly($actor);
+        $where=[$archived ? 'ar.experience_id IS NOT NULL' : 'ar.experience_id IS NULL'];
+        $args=[];
+        if ($actor['role']!=='admin') {
+            if ($archived) throw new ClubError('This area is restricted.',403);
+            $where[]='EXISTS (SELECT 1 FROM club_staff_assignments a WHERE a.experience_id=e.id AND a.user_id=?)';
+            $args[]=$actor['id'];
+        } elseif ($host==='waterfront') $where[]='h.experience_id IS NULL';
+        elseif ($host==='sponsors') $where[]='h.experience_id IS NOT NULL';
+        elseif (preg_match('/\A[a-f0-9]{32}\z/D',$host)) { $where[]='h.user_id=?'; $args[]=$host; }
+        if ($status==='review') $where[]="e.status='draft' AND h.review_state='submitted'";
+        elseif ($status==='draft') $where[]="e.status='draft' AND (h.review_state IS NULL OR h.review_state<>'submitted')";
+        elseif (in_array($status,['published','cancelled'],true)) { $where[]='e.status=?'; $args[]=$status; }
+        if ($week!==null) {
+            $where[]='e.starts_at>=? AND e.starts_at<?';
+            array_push($args,$week['first'],$week['until']);
+        }
+        $page=max(1,min(10000,$page));
+        $size=30;
+        $limit=$week===null?' LIMIT '.($size+1).' OFFSET '.(($page-1)*$size):'';
+        $items=$this->query(self::EXPERIENCE_WORKSPACE_SQL.' WHERE '.implode(' AND ',$where).' ORDER BY e.starts_at,e.id'.$limit,$args)->fetchAll();
+        return ['items'=>$week===null?array_slice($items,0,$size):$items,'page'=>$page,'more'=>$week===null && count($items)>$size];
+    }
+
+    public function workspaceEvent(array $actor, string $id): array
+    {
+        $this->staffOnly($actor);
+        if (!preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Experience not found.',404);
+        $args=[$id];
+        $where=' WHERE e.id=?';
+        if ($actor['role']!=='admin') {
+            $where.=' AND ar.experience_id IS NULL AND EXISTS (SELECT 1 FROM club_staff_assignments a WHERE a.experience_id=e.id AND a.user_id=?)';
+            $args[]=$actor['id'];
+        }
+        return $this->query(self::EXPERIENCE_WORKSPACE_SQL.$where,$args)->fetch()
+            ?: throw new ClubError('Experience not found.',404);
     }
 
     public function experienceHosts(array $admin): array
@@ -1152,7 +1194,7 @@ final class Club
         });
     }
 
-    public function newExperience(array $u, array $data): void
+    public function newExperience(array $u, array $data): string
     {
         $this->staffOnly($u, true);
         [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity] = self::experienceFields($data);
@@ -1162,6 +1204,7 @@ final class Club
                 VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity]);
             $this->audit($u['id'], 'experience_created', $id);
         });
+        return $id;
     }
 
     /** Configuration only: paid ticket sales remain disabled. */

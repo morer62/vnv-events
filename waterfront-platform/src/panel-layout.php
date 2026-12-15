@@ -32,11 +32,8 @@ function panelNavigation(array $u, array $home): array
             ['Users', '?view=operations&section=users', 'users', 'users'],
             ['Membership requests', '?view=operations&section=membership', 'ticket', 'membership'],
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
-            ['Preferred Partners', '?view=operations&section=partners', 'image', 'partners'],
-            ['Sponsor profiles', '?view=operations&section=sponsors', 'users', 'sponsors'],
+            ['Sponsors & Partners', '?view=operations&section=sponsors', 'users', 'sponsors'],
             ['CRM', '?view=operations&section=crm', 'users', 'crm'],
-            ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],
-            ['Reservations & Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
             ...($home['community_enabled'] ? [['Memories & Moderation', '?view=operations&section=moderation', 'image', 'moderation']] : []),
         ], 'Settings'=>[
             ['Payment Providers', '?view=operations&section=payment-settings', 'card', 'payment-settings'],
@@ -52,7 +49,6 @@ function panelNavigation(array $u, array $home): array
             ['Assigned Experiences', '?view=operations&section=events', 'calendar', 'events'],
             ['CRM', '?view=operations&section=crm', 'users', 'crm'],
             ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],
-            ['Check-in', '?view=operations&section=roster', 'ticket', 'roster'],
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
     if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
@@ -76,7 +72,10 @@ function panelNavigation(array $u, array $home): array
 
 function openPanel(array $u, array $home, string $view, string $section): void
 {
-    $key = $view === 'operations' ? ($section === 'partner-categories' ? 'partners' : (in_array($section,['crm-settings','crm-lead','crm-history'],true) ? 'crm' : $section)) : ($view === 'delete' ? 'profile' : $view);
+    $key = $view === 'operations' ? match ($section) {
+        'partner-categories','partners'=>'sponsors','roster'=>'events',
+        'crm-settings','crm-lead','crm-history'=>'crm',default=>$section,
+    } : ($view === 'delete' ? 'profile' : $view);
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
         default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);

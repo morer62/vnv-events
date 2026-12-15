@@ -33,8 +33,7 @@ for (const email of emails) {
       ['?view=dashboard', 'Your club, at a glance.'],
       ['?view=operations&section=users', 'Search by name or email'],
       ['?view=operations&section=membership', 'Renewal requests'],
-      ['?view=operations&section=sponsors', 'Sponsor profiles'],
-      ['?view=operations&section=partners', 'Preferred Partners'],
+      ['?view=operations&section=sponsors', 'Sponsors &amp; Partners'],
       ['?view=operations&section=crm', 'CRM Leads'],
       ...(process.argv.includes('--crm') ? [
         ['?view=operations&section=crm&group=partners', 'Sponsors &amp; Media'],
@@ -46,19 +45,18 @@ for (const email of emails) {
         ['?view=operations&section=events&host=waterfront', 'Hosted by'],
         ['?view=operations&section=events&host=sponsors&archived=1', 'All sponsors'],
       ] : []),
-      ['?view=operations&section=roster', process.argv.includes('--portal-audit') ? 'record their arrival during the check-in window' : 'Open roster'],
       ...(process.argv.includes('--portal-audit') ? [
-        ['?view=operations&section=sponsors&tab=pending', '<h1>Sponsor Profiles</h1>'],
+        ['?view=operations&section=sponsors&tab=pending', '<h1>Sponsors &amp; Partners</h1>'],
         ['?view=operations&section=users&tab=suspended', 'Suspended accounts cannot sign in'],
-        ['?view=operations&section=events&archived=1', 'Archived ('],
+        ['?view=operations&section=events&archived=1', 'Archived experiences'],
         ['?view=operations&section=partner-categories', 'Partner Categories'],
-        ['?view=operations&section=partner-codes', 'Find code'],
         ['?view=operations&section=payment-settings', 'Payment Providers'],
         ['?view=operations&section=smtp-settings', 'SMTP Providers'],
       ] : []),
       ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing'+(process.argv.includes('--opening')?'&edit=1':''), 'Membership Pricing &amp; Payments']] : []),
       ...(process.argv.includes('--dashboard-tables') ? [
-        ['?view=operations&section=events', 'id="experiences-table"'],
+        ['?view=operations&section=events', 'aria-label="Weekly experience calendar"'],
+        ['?view=operations&section=events&mode=list', 'id="experiences-table"'],
         ['?view=operations&section=users&tab=members', 'id="users-table"'],
         ['?view=operations&section=crm', 'aria-label="CRM leads"'],
         ['?view=operations&section=smtp-settings', 'aria-label="SMTP provider status"'],
@@ -81,7 +79,16 @@ for (const email of emails) {
         assert.ok(page.includes('id="website-requests"') && page.includes('Pending follow-up')
           && !page.includes('Website requests are temporarily unavailable.'), 'Website request queue or migration is not ready');
       }
-      if (view.includes('section=events')) assert.ok(page.includes('Archived ('), 'Experience archive is not deployed');
+      if (view.includes('section=events')) assert.ok(page.includes('>Archived</a>'), 'Experience archive is not deployed');
+      if (view === '?view=operations&section=events&mode=list') {
+        const experience=page.match(/&amp;details=([a-f0-9]{32})/)?.[1];
+        if (experience) {
+          const guests=await fetch(base+'?view=operations&section=events&details='+experience+'&tab=guests',
+            {headers:{Cookie:cookie},redirect:'manual'});
+          assert.equal(guests.status,200,'Experience guest workspace unavailable');
+          assert.match(await guests.text(),/aria-label="Experience workspace"[sS]*id="roster-results"/);
+        }
+      }
       if (view.includes('section=users&tab=members')) assert.match(page,/<th scope="col">Payment<\/th>/);
       if (process.argv.includes('--dashboard-tables') && view.includes('section=users&tab=members')) {
         const accountId=page.match(/\bperson=([a-f0-9]{32})/)?.[1];
@@ -98,6 +105,11 @@ for (const email of emails) {
       }
     }
     if (process.argv.includes('--portal-audit')) {
+      for (const oldSection of ['roster','partners','partner-codes']) {
+        const alias=await fetch(base+'?view=operations&section='+oldSection,{headers:{Cookie:cookie},redirect:'manual'});
+        assert.equal(alias.status,303,'Old section must redirect: '+oldSection);
+        assert.match(alias.headers.get('location'),oldSection==='roster'?/section=events/:/section=sponsors/);
+      }
       const missing=await fetch(base+'?view=operations&section=does-not-exist',{headers:{Cookie:cookie},redirect:'manual'});
       assert.equal(missing.status,404,'Unknown modules must not render Experiences');
       assert.match(await missing.text(),/This section is unavailable/);

@@ -47,8 +47,7 @@ foreach ($members as $m):
         <?php if ($m['review_state']==='requested' || $m['review_state']==='offer_pending'): ?>
             <a href="?view=operations&amp;section=membership#<?= $m['request_kind']==='renewal'?'renewal-'.h($m['request_id']):'applicant-'.h($m['id']) ?>">Open membership review</a>
         <?php endif; ?>
-        <?php if ($isSponsor && $m['organization_state']): ?><a href="?view=operations&amp;section=sponsors&amp;q=<?= rawurlencode($m['email']) ?>&amp;person=<?= h($m['id']) ?>#sponsor-details">Organization profile</a><?php endif; ?>
-        <?php if ($isSponsor): ?><a href="?view=operations&amp;section=partners&amp;<?= $m['partner_id']?'edit='.h($m['partner_id']):'account='.h($m['id']) ?>#partner-editor"><?= $m['partner_id']?'Edit':'Add' ?> member benefit listing</a><?php endif; ?>
+        <?php if ($isSponsor): ?><a href="?view=operations&amp;section=sponsors&amp;person=<?= h($m['id']) ?>#sponsor-details">Sponsor &amp; listing</a><?php endif; ?>
         <?php elseif ($m['invited_at']): startForm('member-invite-resend',['member'=>$m['id']]); button('Resend invitation'); endif; ?>
         <?php managedUserEdit($m,$userTab); ?>
     </div></td>

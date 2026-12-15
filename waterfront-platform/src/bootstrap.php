@@ -100,6 +100,7 @@ function sendClubTestEmail(string $to): void
 require_once dirname(__DIR__, 2) . '/src/Services/HashService.php';
 require_once __DIR__ . '/IdentityRepository.php';
 require_once __DIR__ . '/Club.php';
+require_once __DIR__ . '/ExperienceCalendar.php';
 require_once __DIR__ . '/ServiceArea.php';
 require_once __DIR__ . '/ApplicationProfiles.php';
 require_once __DIR__ . '/MemberAccess.php';
