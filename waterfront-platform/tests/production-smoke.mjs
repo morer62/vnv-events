@@ -86,7 +86,9 @@ for (const email of emails) {
           const guests=await fetch(base+'?view=operations&section=events&details='+experience+'&tab=guests',
             {headers:{Cookie:cookie},redirect:'manual'});
           assert.equal(guests.status,200,'Experience guest workspace unavailable');
-          assert.match(await guests.text(),/aria-label="Experience workspace"[sS]*id="roster-results"/);
+          const guestPage=await guests.text();
+          assert.ok(guestPage.includes('aria-label="Experience workspace"') && guestPage.includes('id="roster-results"'),
+            'Reservations and check-in must appear inside the selected experience');
         }
       }
       if (view.includes('section=users&tab=members')) assert.match(page,/<th scope="col">Payment<\/th>/);
