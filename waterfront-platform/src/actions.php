@@ -280,6 +280,17 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'new-experience':
             $club->newExperience($u, array_filter($data, 'is_scalar'));
             return ['message'=>'Draft created.'];
+        case 'host-experience-save':
+            $id = $club->saveHostedExperience($u,array_filter($data,'is_scalar'),inputText($data,'experience'));
+            return ['message'=>'Draft saved. Send it to Waterfront when it is ready for review.','experience'=>$id];
+        case 'host-experience-submit':
+            $id = inputText($data,'experience');
+            $club->submitHostedExperience($u,$id);
+            return ['message'=>'Proposal sent for review. It is not published yet.','experience'=>$id];
+        case 'host-experience-return':
+            $id = inputText($data,'experience');
+            $club->returnHostedExperience($u,$id,inputText($data,'reason'));
+            return ['message'=>'The host can now make the requested changes and resubmit.','experience'=>$id];
         case 'ticket-draft-configure':
             $club->saveTicketConfiguration($u,inputText($data,'experience'),inputText($data,'kind'),$data);
             return ['message'=>'Ticket draft saved. Paid sales are not available yet.'];

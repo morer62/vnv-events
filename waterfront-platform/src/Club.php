@@ -908,17 +908,124 @@ final class Club
         });
     }
 
-    public function staffEvents(array $u): array
+    public function staffEvents(array $u, string $host = ''): array
     {
         $this->staffOnly($u);
-        if ($u['role'] === 'admin') return $this->query('SELECT e.*,g.enabled AS gallery_enabled FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id WHERE ar.experience_id IS NULL ORDER BY e.starts_at DESC LIMIT 100')->fetchAll();
+        if ($u['role'] === 'admin') return $this->adminExperienceList(false,$host);
         return $this->query('SELECT e.* FROM club_experiences e JOIN club_staff_assignments a ON a.experience_id=e.id LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id WHERE a.user_id=? AND ar.experience_id IS NULL ORDER BY e.starts_at DESC LIMIT 100', [$u['id']])->fetchAll();
     }
 
-    public function archivedEvents(array $u): array
+    public function archivedEvents(array $u, string $host = ''): array
     {
         $this->staffOnly($u, true);
-        return $this->query('SELECT e.*,ar.archived_at,g.enabled AS gallery_enabled FROM club_archived_experiences ar JOIN club_experiences e ON e.id=ar.experience_id LEFT JOIN club_galleries g ON g.experience_id=e.id ORDER BY ar.archived_at DESC LIMIT 100')->fetchAll();
+        return $this->adminExperienceList(true,$host);
+    }
+
+    private function adminExperienceList(bool $archived, string $host): array
+    {
+        $filters = [$archived ? 'ar.experience_id IS NOT NULL' : 'ar.experience_id IS NULL'];
+        $args = [];
+        if ($host==='waterfront') $filters[] = 'h.experience_id IS NULL';
+        elseif ($host==='sponsors') $filters[] = 'h.experience_id IS NOT NULL';
+        elseif (preg_match('/\A[a-f0-9]{32}\z/D',$host)) { $filters[] = 'h.user_id=?'; $args[] = $host; }
+        $order = $archived ? 'ar.archived_at DESC' : "CASE WHEN h.review_state='submitted' THEN 0 ELSE 1 END,e.starts_at DESC";
+        return $this->query("SELECT e.*,g.enabled AS gallery_enabled,ar.archived_at,h.organization AS host_organization,h.user_id AS host_user_id,
+            h.review_state AS host_review_state,h.review_note AS host_review_note
+            FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id
+            LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id
+            WHERE ".implode(' AND ',$filters)." ORDER BY $order,e.id LIMIT 100", $args)->fetchAll();
+    }
+
+    public function experienceHosts(array $admin): array
+    {
+        $this->staffOnly($admin,true);
+        return $this->query('SELECT user_id,MAX(organization) AS organization FROM club_experience_hosts
+            WHERE user_id IS NOT NULL GROUP BY user_id ORDER BY organization,user_id')->fetchAll();
+    }
+
+    private function requireExperienceHost(array $u): void
+    {
+        if (($u['role'] ?? '') !== 'member' || !$this->sponsors()->active($u) || !$this->memberAccess()->active($u['id'])) {
+            throw new ClubError('An active Vendor / Sponsor account is required.',403);
+        }
+    }
+
+    public function hostedExperiences(array $u): array
+    {
+        $this->requireExperienceHost($u);
+        return $this->query("SELECT e.*,h.organization,h.review_state,h.review_note,ar.archived_at
+            FROM club_experience_hosts h JOIN club_experiences e ON e.id=h.experience_id
+            LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
+            WHERE h.user_id=? ORDER BY CASE WHEN ar.archived_at IS NULL THEN 0 ELSE 1 END,
+                CASE WHEN h.review_state IN ('draft','changes','submitted') THEN 0 ELSE 1 END,e.starts_at DESC,e.id LIMIT 100",
+            [$u['id']])->fetchAll();
+    }
+
+    public function saveHostedExperience(array $u, array $data, string $id = ''): string
+    {
+        $this->requireExperienceHost($u);
+        $this->rate('host-event-edit',$u['id'],30,3600);
+        $fields = self::experienceFields($data);
+        return $this->transaction(function () use ($u,$fields,$id): string {
+            $this->requireExperienceHost($u);
+            if ($id==='') {
+                $id = self::issueId();
+                $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
+                    VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id,...$fields]);
+                $organization = $this->sponsors()->profile($u)['organization'];
+                $this->query("INSERT INTO club_experience_hosts (experience_id,user_id,organization,review_state) VALUES (?,?,?,'draft')",
+                    [$id,$u['id'],$organization]);
+                $this->audit($u['id'],'host_experience_draft_created',$id);
+            } else {
+                $this->editableHostedEvent($u,$id);
+                $this->query('UPDATE club_experiences SET title=?,description=?,category=?,location=?,starts_at=?,ends_at=?,deadline=?,capacity=? WHERE id=?',
+                    [...$fields,$id]);
+                $this->audit($u['id'],'host_experience_draft_updated',$id);
+            }
+            return $id;
+        });
+    }
+
+    private function editableHostedEvent(array $u, string $id): array
+    {
+        $owner = $this->query('SELECT user_id FROM club_experience_hosts WHERE experience_id=?',[$id])->fetchColumn();
+        if ($owner !== $u['id']) throw new ClubError('This experience is not assigned to your organization.',403);
+        $event = $this->lockEvent($id);
+        $review = $this->query('SELECT review_state FROM club_experience_hosts WHERE experience_id=?',[$id])->fetchColumn();
+        if ($event['status']!=='draft' || !in_array($review,['draft','changes'],true)
+            || $this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?',[$id])->fetchColumn()) {
+            throw new ClubError('Only an unsubmitted draft or a proposal returned for changes can be edited.',409);
+        }
+        return $event;
+    }
+
+    public function submitHostedExperience(array $u, string $id): void
+    {
+        $this->requireExperienceHost($u);
+        $this->transaction(function () use ($u,$id) {
+            $this->requireExperienceHost($u);
+            $event = $this->editableHostedEvent($u,$id);
+            if ((int)$event['deadline']<=time()) throw new ClubError('Update the registration deadline before submitting.',409);
+            $this->query("UPDATE club_experience_hosts SET review_state='submitted',review_note='',submitted_at=?,reviewed_at=NULL,reviewed_by=NULL WHERE experience_id=?",
+                [time(),$id]);
+            $this->audit($u['id'],'host_experience_submitted',$id);
+        });
+    }
+
+    public function returnHostedExperience(array $admin, string $id, string $reason): void
+    {
+        $this->staffOnly($admin,true);
+        $reason = trim($reason);
+        if (mb_strlen($reason)<5 || mb_strlen($reason)>500 || str_contains($reason,"\0")) throw new ClubError('Explain the requested changes in 5 to 500 characters.');
+        $this->transaction(function () use ($admin,$id,$reason) {
+            $event = $this->lockEvent($id);
+            if ($event['status']!=='draft' || $this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?',[$id])->fetchColumn()
+                || $this->query("UPDATE club_experience_hosts SET review_state='changes',review_note=?,reviewed_at=?,reviewed_by=?
+                    WHERE experience_id=? AND review_state='submitted'",[$reason,time(),$admin['id'],$id])->rowCount()!==1) {
+                throw new ClubError('This proposal is not awaiting review.',409);
+            }
+            $this->audit($admin['id'],'host_experience_changes_requested',$id);
+        });
     }
 
     public function archiveExperience(array $u, string $id, bool $archive): void
@@ -1088,6 +1195,12 @@ final class Club
             }
             if ($publish && ($e['status'] !== 'draft' || time() >= (int) $e['deadline'])) throw new ClubError('Only upcoming drafts can be published.', 409);
             if ($publish) {
+                $host = $this->query('SELECT h.review_state,u.id,u.role,u.status,u.verified_at FROM club_experience_hosts h
+                    LEFT JOIN club_users u ON u.id=h.user_id WHERE h.experience_id=?',[$id])->fetch();
+                if ($host && ($host['review_state']!=='submitted' || empty($host['verified_at'])
+                    || !$this->sponsors()->active($host) || !$this->memberAccess()->active($host['id']))) {
+                    throw new ClubError('The proposal must be submitted by an active sponsor before publication.',409);
+                }
                 $hasTiers=$this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn();
                 if ($hasTiers && !$manualTickets) throw new ClubError('Use “Publish for manual admissions” for an event with ticket tiers.',409);
                 if ($manualTickets && !$this->query('SELECT 1 FROM club_event_ticket_inventory i
@@ -1095,6 +1208,8 @@ final class Club
                     WHERE t.experience_id=? AND s.experience_id=? AND i.quantity>0 LIMIT 1',[$id,$id])->fetchColumn()) {
                     throw new ClubError('Configure at least one tier with inventory before publishing for manual admissions.',409);
                 }
+                if ($host) $this->query("UPDATE club_experience_hosts SET review_state='approved',review_note='',reviewed_at=?,reviewed_by=? WHERE experience_id=?",
+                    [time(),$u['id'],$id]);
             }
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
             if (!in_array($e['method'],['free','manual'],true)) throw new ClubError('Use the ticket operations workflow for this event.',409);
@@ -1111,6 +1226,13 @@ final class Club
 
     private function rosterEvent(array $u, string $eventId): array
     {
+        if ($u['role']==='member') {
+            $this->requireExperienceHost($u);
+            return $this->query("SELECT e.id,e.title,e.location,e.starts_at,e.ends_at,e.status FROM club_experiences e
+                JOIN club_experience_hosts h ON h.experience_id=e.id LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
+                WHERE e.id=? AND h.user_id=? AND e.status='published' AND h.review_state='approved' AND ar.experience_id IS NULL",
+                [$eventId,$u['id']])->fetch() ?: throw new ClubError('This roster is not available to your account.',403);
+        }
         $this->staffOnly($u);
         if ($u['role'] !== 'admin' && !$this->query('SELECT 1 FROM club_staff_assignments WHERE experience_id=? AND user_id=?', [$eventId, $u['id']])->fetchColumn()) {
             throw new ClubError('This event is not assigned to you.', 403);
@@ -1133,8 +1255,10 @@ final class Club
     public function rosterContext(array $u, string $eventId): array
     {
         $event=$this->rosterEvent($u,$eventId);
+        $waiting = $this->query("SELECT u.name,r.status FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+            WHERE r.experience_id=? AND r.status IN ('invited','waitlist') ORDER BY r.status,r.created_at,r.id",[$eventId])->fetchAll();
         return ['event'=>$event,'state'=>self::checkInState($event),'opens_at'=>(int)$event['starts_at']-7200,
-            'arrivals'=>$this->confirmedRoster($eventId)];
+            'arrivals'=>$this->confirmedRoster($eventId),'waiting'=>$waiting];
     }
 
     public function roster(array $u, string $eventId): array
@@ -1155,6 +1279,7 @@ final class Club
         $this->rosterEvent($u, $eventId);
         $this->transaction(function () use ($u, $eventId, $reservation) {
             $e = $this->lockEvent($eventId);
+            if ($u['role']==='member') $this->rosterEvent($u, $eventId);
             if (self::checkInState($e)!=='open') throw new ClubError('Check-in is not open.', 409);
             $guest=$this->query('SELECT user_id FROM club_reservations WHERE id=? AND experience_id=?',[$reservation,$eventId])->fetchColumn();
             if (!$guest || !$this->memberAccess()->active($guest)) throw new ClubError('Active club access is required for check-in.',409);

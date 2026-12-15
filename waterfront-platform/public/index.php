@@ -201,6 +201,9 @@ try {
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
             $next = match ($action) {
                 'new-experience','update-experience','ticket-draft-configure','restore-experience','publish-experience','publish-manual-experience','cancel-experience','invite','complimentary-ticket','gallery-toggle','staff-assignment' => '?view=operations&section=events',
+                'host-experience-save' => '?view=hosted-experiences&edit=' . rawurlencode($result['experience']) . '#host-' . rawurlencode($result['experience']),
+                'host-experience-submit' => '?view=hosted-experiences#host-' . rawurlencode($result['experience']),
+                'host-experience-return' => '?view=operations&section=events&host=sponsors#experience-' . rawurlencode($result['experience']),
                 'duplicate-experience' => '?view=operations&section=events&edit=' . rawurlencode((string) ($result['experience'] ?? '')) . '#experience-' . rawurlencode((string) ($result['experience'] ?? '')),
                 'archive-experience' => '?view=operations&section=events&archived=1',
                 'member-status','member-county','capacity-update' => '?view=operations&section=users&tab=members',
@@ -229,7 +232,8 @@ try {
                 'crm-option-save' => '?view=operations&section=crm-settings&type=' . rawurlencode(inputText($_POST,'type')),
                 'crm-lead-save' => '?view=operations&section=crm-lead&lead=' . rawurlencode((string)($result['lead'] ?? '')),
                 'crm-lead-archive' => '?view=operations&section=crm&group=' . rawurlencode(inputText($_POST,'group')) . '&archived=' . (inputText($_POST,'archived')==='1'?'0':'1'),
-                'check-in' => '?view=operations&section=roster&event=' . rawurlencode(inputText($_POST, 'experience')) . '#roster-results',
+                'check-in' => ($u['role']==='member' ? '?view=hosted-experiences&event=' : '?view=operations&section=roster&event=')
+                    . rawurlencode(inputText($_POST, 'experience')) . '#roster-results',
                 'signup' => '?view=signup-sent',
                 'verify','reset','activate-admin','activate-staff','activate-member' => '?view=login',
                 'login' => '?view=dashboard',
@@ -282,6 +286,10 @@ try {
         http_response_code($staff ? 404 : 403);
         $view='module-unavailable';
     }
+    if ($u && $view==='hosted-experiences' && !$home['sponsor_active']) {
+        http_response_code(403);
+        $view='module-unavailable';
+    }
     if ($u && (($view==='operations' && $section==='moderation' && !$home['community_enabled'])
         || ($view==='memories' && !$home['community_enabled']))) {
         http_response_code(404);
@@ -294,8 +302,11 @@ try {
             catch (ClubError $e) { $error=$e->getMessage(); $section='crm'; }
         }
     }
-    $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u) : [];
-    $archivedEvents = $admin && $view === 'operations' && $section === 'events' ? $club->archivedEvents($u) : [];
+    $adminEventsView = $admin && $view==='operations' && $section==='events';
+    $eventHostFilter = $adminEventsView ? inputText($_GET,'host') : '';
+    $staffEvents = $staff && ($view === 'home' || $view === 'operations') ? $club->staffEvents($u,$eventHostFilter) : [];
+    $archivedEvents = $adminEventsView ? $club->archivedEvents($u,$eventHostFilter) : [];
+    $hostEvents = $view==='hosted-experiences' && $home['sponsor_active'] ? $club->hostedExperiences($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
     $websiteRequests = null;
     if ($admin && $view === 'home') {
@@ -336,7 +347,8 @@ try {
         $error = $e->getMessage();
     }
     $rosterContext = null;
-    if ($staff && $view === 'operations' && $section === 'roster' && ($event = inputText($_GET, 'event')) !== '') {
+    if ((($staff && $view==='operations' && $section==='roster') || ($view==='hosted-experiences' && $home['sponsor_active']))
+        && ($event = inputText($_GET, 'event')) !== '') {
         try { $rosterContext = $club->rosterContext($u, $event); }
         catch (ClubError $e) { http_response_code($e->status); $error = $e->getMessage(); }
     }
@@ -623,7 +635,10 @@ if (!$publishedCategories): ?><article class="wf-block"><h2>No partners listed y
 <?php elseif ($view === 'organization' && $u['role'] === 'member' && (($home['onboarding_program']??'')==='sponsor' || $home['sponsor_profile'])): ?>
 <section><p class="kicker">Vendor / Sponsor Area</p><h1>My Organization</h1>
 <p><a href="?view=profile#membership-billing">View membership and payments</a></p>
+<?php if ($home['sponsor_active']): ?><p><a class="button wf-secondary" href="?view=hosted-experiences">Hosted Experiences</a></p><?php endif; ?>
 <?php require dirname(__DIR__) . '/src/sponsor-profile-panel.php'; ?></section>
+<?php elseif ($view==='hosted-experiences' && $home['sponsor_active']): ?>
+<?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Events' : 'Discover' ?></h1>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
@@ -910,21 +925,40 @@ else: $suspendedUsers=$club->suspendedUsers($u,$userSearch); foreach ($suspended
 </tbody></table></div>
 <?php if ($userTab==='members'): $capacity=$club->capacities($u); ?><details class="wf-capacity-panel"><summary>Club capacity by county</summary><p>Active members without a county count toward the total.</p><div class="wf-capacity-grid"><?php foreach ($capacity['limits'] as $scope=>$limit): ?><div><strong><?= h($scope==='total'?'Entire club':$scope) ?></strong><span><?= h($capacity['active'][$scope]) ?> / <?= h($limit) ?></span><?php startForm('capacity-update',['scope'=>$scope]); ?><label>Capacity <input name="limit" type="number" min="1" max="10000" required value="<?= h($limit) ?>"></label><?php button('Save'); ?></div><?php endforeach; ?></div></details><?php endif; endif; ?>
 <?php if ($section === 'events'): if ($admin): $members=$club->applicants($u); $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?>
-<details><summary>New free experience</summary><?php startForm('new-experience'); field('Title','title'); ?>
-<label>Description<textarea name="description" required maxlength="3000"></textarea></label>
-<label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"><?= h($name) ?></option><?php endforeach; ?></select></label>
-<?php field('Location','location'); field('Capacity','capacity','number'); field('Start (Eastern)','starts','datetime-local'); field('End (Eastern)','ends','datetime-local'); field('Registration deadline (Eastern)','deadline','datetime-local'); button('Create draft'); ?></details>
+<details class="wf-invite-panel"><summary>New free experience</summary><p>Create a Waterfront-hosted experience.</p>
+<?php startForm('new-experience'); $draftExperience=[]; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Create draft'); ?></details>
 <?php endif; ?>
 <?php $showArchive=$admin && inputText($_GET,'archived')==='1'; $listedEvents=$showArchive ? $archivedEvents : $staffEvents; ?>
-<?php if ($admin): ?><nav class="wf-actions" aria-label="Experience lists"><a class="button<?= $showArchive?' wf-secondary':'' ?>" href="?view=operations&amp;section=events">Active (<?= count($staffEvents) ?>)</a><a class="button<?= $showArchive?'':' wf-secondary' ?>" href="?view=operations&amp;section=events&amp;archived=1">Archived (<?= count($archivedEvents) ?>)</a></nav><?php endif; ?>
+<?php if ($admin):
+$hosts=[''=>'All hosts','waterfront'=>'Waterfront','sponsors'=>'All sponsors'];
+foreach ($club->experienceHosts($u) as $host) $hosts[$host['user_id']]=$host['organization'];
+$hostSuffix=isset($hosts[$eventHostFilter]) && $eventHostFilter!=='' ? '&amp;host='.h(rawurlencode($eventHostFilter)) : '';
+?>
+<form class="wf-toolbar" method="get">
+<input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="events">
+<?php if ($showArchive): ?><input type="hidden" name="archived" value="1"><?php endif; ?>
+<label for="wf-experience-host">Hosted by</label><select name="host" id="wf-experience-host">
+<?php foreach ($hosts as $key=>$label): ?><option value="<?= h($key) ?>"<?= $eventHostFilter===$key?' selected':'' ?>><?= h($label) ?></option><?php endforeach; ?>
+</select><button>Filter experiences</button></form>
+<nav class="wf-actions" aria-label="Experience lists"><a class="button<?= $showArchive?' wf-secondary':'' ?>" href="?view=operations&amp;section=events<?= $hostSuffix ?>">Active (<?= count($staffEvents) ?>)</a><a class="button<?= $showArchive?'':' wf-secondary' ?>" href="?view=operations&amp;section=events&amp;archived=1<?= $hostSuffix ?>">Archived (<?= count($archivedEvents) ?>)</a></nav>
+<?php endif; ?>
 <h2><?= $showArchive ? 'Archived experiences' : ($admin ? 'Event list' : 'Your assignments') ?></h2>
 <?php if (!$listedEvents): ?><p>No experiences to display.</p><?php endif; foreach ($listedEvents as $e): ?><article class="wf-experience-card" id="experience-<?= h($e['id']) ?>"><div class="wf-experience-head"><div><p class="kicker"><?= h(ucfirst($e['status'])) ?> · <?= h(eastern($e['starts_at'])) ?></p><h3><?= h($e['title']) ?></h3></div><span class="wf-experience-mark" aria-hidden="true">W</span></div>
+<?php $sponsorHosted=isset($e['host_organization']); $submitted=($e['host_review_state'] ?? '')==='submitted'; ?>
+<?php if ($admin): ?><p><strong>Hosted by:</strong> <?= h($e['host_organization'] ?? 'Waterfront') ?>
+<?php if ($sponsorHosted && $e['status']==='draft'): ?> · <?= h(match($e['host_review_state']) {
+    'submitted'=>'Awaiting Waterfront review', 'changes'=>'Changes requested', default=>'Not submitted',
+}) ?><?php endif; ?></p>
+<?php if ($sponsorHosted && $e['status']==='draft'): ?><p><?= h($e['location']) ?> · <?= (int)$e['capacity'] ?> places</p>
+<p><?= nl2br(h($e['description'])) ?></p>
+<?php if (!empty($e['host_review_note'])): ?><p><strong>Waterfront feedback:</strong> <?= h($e['host_review_note']) ?></p><?php endif; ?>
+<?php endif; endif; ?>
 <div class="wf-experience-actions"><a href="?view=operations&amp;section=roster&amp;event=<?= h($e['id']) ?>">Open roster <span aria-hidden="true">↗</span></a>
 <?php if ($admin && $showArchive): startForm('restore-experience',['experience'=>$e['id']]); button('Restore to active list'); endif; ?>
-<?php if ($admin && !$showArchive): startForm('duplicate-experience',['experience'=>$e['id']]); button('Duplicate as draft'); endif; ?>
+<?php if ($admin && !$showArchive): startForm('duplicate-experience',['experience'=>$e['id']]); button($sponsorHosted?'Duplicate as Waterfront draft':'Duplicate as draft'); endif; ?>
 <?php if ($admin && !$showArchive && ($e['status']!=='published' || (int)$e['ends_at']<=time())): startForm('archive-experience',['experience'=>$e['id']]); button('Archive experience'); endif; ?>
 <?php if (!$showArchive): ?>
-<?php if ($u['role']==='admin' && $e['status']==='draft'): $draftTickets=$club->ticketConfiguration($u,$e['id']);
+<?php if ($admin && $e['status']==='draft' && (!$sponsorHosted || $submitted)): $draftTickets=$club->ticketConfiguration($u,$e['id']);
 if (!$draftTickets['types']) { startForm('publish-experience',['experience'=>$e['id']]); button('Publish free RSVP'); }
 elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quantity']>0)) {
     startForm('publish-manual-experience',['experience'=>$e['id']]); button('Publish for manual admissions');
@@ -932,15 +966,11 @@ elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quan
 <?php if ($u['role']==='admin' && $e['status']==='published'): startForm('cancel-experience',['experience'=>$e['id']]); button('Cancel experience'); endif; ?>
 <?php endif; ?></div>
 <?php if (!$showArchive): ?>
-<?php if ($admin && $e['status']==='draft'): ?><details<?= inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
-<?php startForm('update-experience',['experience'=>$e['id']]); field('Title','title','text','',$e['title']); ?>
-<label>Description<textarea name="description" required maxlength="3000"><?= h($e['description']) ?></textarea></label>
-<label>Category<select name="category"><?php foreach (Club::CATEGORIES as $key=>$name): ?><option value="<?= h($key) ?>"<?= $e['category']===$key?' selected':'' ?>><?= h($name) ?></option><?php endforeach; ?></select></label>
-<?php field('Location','location','text','',$e['location']); field('Capacity','capacity','number','',(string)$e['capacity']);
-field('Start (Eastern)','starts','datetime-local','',easternInput($e['starts_at']));
-field('End (Eastern)','ends','datetime-local','',easternInput($e['ends_at']));
-field('Registration deadline (Eastern)','deadline','datetime-local','',easternInput($e['deadline'])); button('Save draft'); ?>
-</details><?php endif; ?>
+<?php if ($admin && $e['status']==='draft' && $submitted): ?><details class="wf-invite-panel"><summary>Return for changes</summary>
+<?php startForm('host-experience-return',['experience'=>$e['id']]); ?><label>Feedback for the sponsor<textarea name="reason" required minlength="5" maxlength="500" rows="3"></textarea></label>
+<?php button('Return proposal'); ?></details><?php endif; ?>
+<?php if ($admin && $e['status']==='draft'): ?><details class="wf-invite-panel"<?= inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
+<?php startForm('update-experience',['experience'=>$e['id']]); $draftExperience=$e; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Save draft'); ?></details><?php endif; ?>
 <?php if ($admin && $e['status']==='draft'): $ticketConfig=$club->ticketConfiguration($u,$e['id']); ?>
 <details><summary>Ticket configuration (draft only)</summary><p>Define custom ticket types, sales stages and quantities. An event with assigned inventory can be published for complimentary admissions only.</p>
 <h3>Ticket types</h3><?php foreach ($ticketConfig['types'] as $type): ?><p><?= h($type['name']) ?> · $<?= h(number_format($type['price_cents']/100,2)) ?> — <?= h($type['description']) ?></p><?php endforeach; ?>

@@ -42,6 +42,10 @@ for (const email of emails) {
         ['?view=operations&section=crm-settings&type=status', 'To Be Contacted'],
       ] : []),
       ['?view=operations&section=events', 'New free experience'],
+      ...(process.argv.includes('--hosted') ? [
+        ['?view=operations&section=events&host=waterfront', 'Hosted by'],
+        ['?view=operations&section=events&host=sponsors&archived=1', 'All sponsors'],
+      ] : []),
       ['?view=operations&section=roster', process.argv.includes('--portal-audit') ? 'record their arrival during the check-in window' : 'Open roster'],
       ...(process.argv.includes('--portal-audit') ? [
         ['?view=operations&section=sponsors&tab=pending', '<h1>Sponsor Profiles</h1>'],

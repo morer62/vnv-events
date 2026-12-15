@@ -397,6 +397,20 @@ CREATE TABLE IF NOT EXISTS club_experiences (
     status VARCHAR(12) NOT NULL,
     method VARCHAR(12) NOT NULL
 );
+-- A host link classifies an experience even if its host later closes their account.
+CREATE TABLE IF NOT EXISTS club_experience_hosts (
+    experience_id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32),
+    organization VARCHAR(140) NOT NULL,
+    review_state VARCHAR(12) NOT NULL,
+    review_note VARCHAR(500) NOT NULL DEFAULT '',
+    submitted_at BIGINT,
+    reviewed_at BIGINT,
+    reviewed_by CHAR(32),
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE SET NULL,
+    FOREIGN KEY (reviewed_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
 -- Archiving is a separate administrative view, not a lifecycle status: completed
 -- published events must remain readable by their checked-in gallery members.
 CREATE TABLE IF NOT EXISTS club_archived_experiences (

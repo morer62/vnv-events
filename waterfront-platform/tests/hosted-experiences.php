@@ -1,0 +1,115 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/src/bootstrap.php';
+
+$db=new PDO('sqlite::memory:',options:[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+$db->exec('PRAGMA foreign_keys=ON');
+$db->exec(file_get_contents(dirname(__DIR__).'/database/schema.sql'));
+$mail=[];
+$club=new Club($db,static function($email,$purpose,$token) use (&$mail) { $mail[$email][$purpose]=$token; });
+$checks=0;
+$assert=static function(bool $ok,string $name) use (&$checks):void {
+    if (!$ok) throw new RuntimeException("FAIL $name");
+    ++$checks;
+    echo "PASS $name\n";
+};
+$deny=static function(Closure $f,int $status,string $name) use ($assert):void {
+    try { $f(); }
+    catch (ClubError $e) { $assert($e->status===$status,$name); return; }
+    $assert(false,$name);
+};
+$create=static function(string $name,string $role='member') use ($club,$db,&$mail):Closure {
+    $p=['email'=>strtolower(str_replace(' ','-',$name)).'@example.test','name'=>$name,'password'=>'Highly random synthetic fixture passphrase 622',
+        'county'=>'Broward','adult_terms'=>true];
+    $club->signup($p);
+    $club->confirm(['token'=>$mail[$p['email']]['verify']],true);
+    if ($role!=='member') $db->prepare("UPDATE club_users SET role=?,status='active' WHERE email=?")->execute([$role,$p['email']]);
+    $token=$club->login($p)['token'];
+    return static fn()=>$club->user($token);
+};
+$admin=$create('Waterfront Admin','admin')();
+$staff=$create('Waterfront Staff','staff')();
+$zone=new DateTimeZone('America/New_York');
+$now=new DateTimeImmutable('now',$zone);
+$until=$now->modify('+30 days')->format('Y-m-d');
+$addSponsor=static function(string $name,bool $approve) use ($club,$create,$admin,$until):array {
+    $user=$create($name);
+    $club->sponsors()->save($user(),['organization'=>$name.' Studio','description'=>'Synthetic sponsor test account.']);
+    if ($approve) {
+        $club->sponsors()->review($admin,$user()['id'],true);
+        $club->grantCourtesyTerm($admin,$user()['id'],'sponsor',$until,'Synthetic courtesy access for QA.');
+    }
+    return $user();
+};
+$first=$addSponsor('First Sponsor',true);
+$other=$addSponsor('Second Sponsor',true);
+$pending=$addSponsor('Pending Sponsor',false);
+$addMember=static function(string $name) use ($club,$create,$admin,$until):array {
+    $user=$create($name);
+    $club->grantCourtesyTerm($admin,$user()['id'],'member',$until,'Synthetic member access for QA.');
+    return $user();
+};
+$attending=$addMember('Confirmed Guest');
+$waitlisted=$addMember('Queued Guest');
+$field=static fn(string $offset)=>$now->modify($offset)->format('Y-m-d\TH:i');
+$details=['title'=>'Hosted wellness session','description'=>'Synthetic practice session.','category'=>'solo','location'=>'Test venue',
+    'capacity'=>1,'starts'=>$field('+45 minutes'),'ends'=>$field('+3 hours'),'deadline'=>$field('+30 minutes')];
+$club->newExperience($admin,array_replace($details,['title'=>'Waterfront brunch']));
+$official=(string)$db->query('SELECT id FROM club_experiences')->fetchColumn();
+$club->publishExperience($admin,$official,true);
+$id=$club->saveHostedExperience($first,$details);
+$otherId=$club->saveHostedExperience($other,array_replace($details,['title'=>'Other sponsor event']));
+$deny(fn()=>$club->saveHostedExperience($pending,$details),403,'Pending sponsor cannot create experiences');
+$deny(fn()=>$club->saveHostedExperience($attending,$details),403,'Regular member cannot create experiences');
+$deny(fn()=>$club->saveHostedExperience($other,$details,$id),403,'Another sponsor cannot edit a draft');
+$deny(fn()=>$club->submitHostedExperience($other,$id),403,'Another sponsor cannot submit a draft');
+$deny(fn()=>$club->publishExperience($first,$id,true),403,'Sponsor cannot publish their proposal');
+$deny(fn()=>$club->publishExperience($admin,$id,true),409,'Admin cannot publish an unsubmitted proposal');
+$deny(fn()=>$club->rosterContext($first,$id),403,'Draft roster is not available to the sponsor');
+$deny(fn()=>$club->staffEvents($first),403,'Sponsor cannot open the admin list');
+$assert(array_column($club->staffEvents($admin,'waterfront'),'id')===[$official]
+    && count($club->staffEvents($admin,'sponsors'))===2
+    && array_column($club->staffEvents($admin,$first['id']),'id')===[$id],'Admin filters by Waterfront or individual sponsor');
+$assert(array_column($club->hostedExperiences($first),'id')===[$id],'Sponsor list is scoped to their own experiences');
+$club->submitHostedExperience($first,$id);
+$assert($club->staffEvents($admin)[0]['id']===$id
+    && $club->staffEvents($admin)[0]['host_review_state']==='submitted','Submitted proposal is visible at the top of the admin list');
+$deny(fn()=>$club->saveHostedExperience($first,$details,$id),409,'Submitted proposal is locked for review');
+$deny(fn()=>$club->returnHostedExperience($staff,$id,'Clarify parking.'),403,'Level 4 cannot return a proposal');
+$club->returnHostedExperience($admin,$id,'Please clarify parking.');
+$assert($club->hostedExperiences($first)[0]['review_note']==='Please clarify parking.','Sponsor sees review feedback');
+$club->saveHostedExperience($first,array_replace($details,['description'=>'Parking is at the test venue.']),$id);
+$club->submitHostedExperience($first,$id);
+$club->publishExperience($admin,$id,true);
+$assert($club->hostedExperiences($first)[0]['review_state']==='approved'
+    && $club->hostedExperiences($first)[0]['status']==='published','Publication approves the proposal and unlocks the host workspace');
+$deny(fn()=>$club->saveHostedExperience($first,$details,$id),409,'Sponsor cannot edit a published experience');
+$assert($club->reserve($attending,$id)==='confirmed' && $club->reserve($waitlisted,$id)==='waitlist'
+    && $club->reserve($attending,$official)==='confirmed','Existing member reservation and capacity rules are unchanged');
+$roster=$club->rosterContext($first,$id);
+$assert($roster['state']==='open' && array_column($roster['arrivals'],'name')===['Confirmed Guest']
+    && $roster['waiting']===[['name'=>'Queued Guest','status'=>'waitlist']]
+    && !array_key_exists('email',$roster['arrivals'][0]) && !array_key_exists('phone',$roster['arrivals'][0]),'Sponsor sees operational guest names and queue, not contact details');
+$ticket=$roster['arrivals'][0]['id'];
+$otherTicket=$club->rosterContext($admin,$official)['arrivals'][0]['id'];
+$deny(fn()=>$club->rosterContext($other,$id),403,'Another sponsor cannot read a published roster');
+$deny(fn()=>$club->rosterContext($first,$official),403,'Sponsor cannot see the Waterfront roster');
+$deny(fn()=>$club->checkIn($other,$id,$ticket),403,'Another sponsor cannot record arrival');
+$deny(fn()=>$club->checkIn($first,$id,$otherTicket),409,'A ticket from another experience cannot be checked in');
+$deny(fn()=>$club->rosterContext($staff,$id),403,'Level 4 must be assigned');
+$club->assignStaff($admin,$id,$staff['id'],true);
+$club->checkIn($first,$id,$ticket);
+$assert(!empty($club->rosterContext($admin,$id)['arrivals'][0]['checked_in_at'])
+    && !empty($club->rosterContext($staff,$id)['arrivals'][0]['checked_in_at']),'Sponsor arrival is visible to admin and assigned staff');
+$deny(fn()=>$club->checkIn($first,$id,$ticket),409,'Duplicate check-in is rejected');
+$db->prepare('UPDATE club_experiences SET starts_at=?,ends_at=? WHERE id=?')->execute([time()-7200,time()-3600,$id]);
+$assert($club->rosterContext($first,$id)['state']==='closed','Sponsor can read a completed roster');
+$deny(fn()=>$club->checkIn($first,$id,$ticket),409,'Sponsor cannot check in after the event');
+$club->archiveExperience($admin,$id,true);
+$assert(array_column($club->archivedEvents($admin,$first['id']),'id')===[$id],'Archived events respect the host filter');
+$deny(fn()=>$club->rosterContext($first,$id),403,'Archived roster remains staff-only');
+$db->prepare('UPDATE club_complimentary_terms SET starts_at=?,ends_at=? WHERE user_id=?')->execute([time()-7200,time()-3600,$other['id']]);
+$deny(fn()=>$club->submitHostedExperience($other,$otherId),403,'Expired sponsor cannot submit with an old session');
+$club->setMember($admin,$first['id'],'suspended');
+$deny(fn()=>$club->hostedExperiences($first),403,'Suspension removes the sponsor workspace even with stale identity data');
+echo "$checks hosted experience checks passed. No external data modified.\n";

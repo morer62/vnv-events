@@ -1,5 +1,7 @@
 <p>Open an experience to review confirmed guests and record their arrival during the check-in window.</p>
-<?php if (!$staffEvents && !$rosterContext): ?>
+<?php if (!empty($hostRoster)): ?>
+<p><a href="?view=hosted-experiences">Back to hosted experiences</a></p>
+<?php elseif (!$staffEvents && !$rosterContext): ?>
 <article class="wf-block"><h2>No experiences available for check-in</h2>
 <p><?= $admin?'Create or publish an experience to get started.':'Your assigned experiences will appear here.' ?></p>
 <a class="button wf-secondary" href="?view=operations&amp;section=events"><?= $admin?'Manage experiences':'View assigned experiences' ?></a></article>
@@ -30,5 +32,9 @@ foreach ($choices as $choice): ?><option value="<?= h($choice['id']) ?>"<?= ($ev
 <?php elseif ($rosterContext['state']==='open'): startForm('check-in',['experience'=>$rEvent['id'],'reservation'=>$row['id']]); button('Check in');
 else: ?>Not checked in<?php endif; ?></td></tr><?php endforeach; ?>
 </tbody></table></div><?php endif; ?>
+<?php if ($rosterContext['waiting']): ?>
+<details class="wf-invite-panel"><summary>Waitlist and pending invitations (<?= count($rosterContext['waiting']) ?>)</summary>
+<ul><?php foreach ($rosterContext['waiting'] as $row): ?><li><?= h($row['name']) ?> · <?= $row['status']==='waitlist'?'Waitlisted':'Invited · awaiting response' ?></li><?php endforeach; ?></ul>
+</details><?php endif; ?>
 </section>
 <?php endif; ?>
