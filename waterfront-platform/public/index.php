@@ -225,7 +225,8 @@ try {
             $next = match ($action) {
                 'new-experience' => isset($result['experience']) ? experienceUrl(['details'=>$result['experience']],'#experience-'.$result['experience']) : experienceUrl(),
                 'restore-experience' => experienceUrl(['archived'=>null,'details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
-                'update-experience','ticket-draft-configure','publish-experience','publish-manual-experience','cancel-experience',
+                'ticket-draft-configure' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'tickets'],'#experience-tickets'),
+                'update-experience','publish-experience','publish-manual-experience','cancel-experience',
                 'gallery-toggle','staff-assignment','host-experience-return'
                     => experienceUrl(['details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'invite','complimentary-ticket' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
@@ -352,7 +353,11 @@ try {
     }
     $staffEvents = $staff && $view==='home' ? $club->staffEvents($u) : [];
     $selectedExperience = null;
-    $selectedExperienceTab = inputText($_GET,'tab')==='guests' ? 'guests' : 'details';
+    $selectedExperienceTab = match (inputText($_GET,'tab')) {
+        'guests' => 'guests',
+        'tickets' => $admin ? 'tickets' : 'details',
+        default => 'details',
+    };
     if ($staff && $view==='operations' && in_array($section,['events','roster'],true)) {
         $requestedExperience=$section==='roster' ? inputText($_GET,'event') : (inputText($_GET,'details') ?: inputText($_GET,'edit'));
         if ($section==='roster') {
@@ -1005,17 +1010,21 @@ else:
 $e=$selectedExperience;
 $showArchive=!empty($e['archived_at']);
 $guestTab=$selectedExperienceTab==='guests';
+$ticketTab=$selectedExperienceTab==='tickets';
 $eventId=$e['id'];
 ?>
 <article class="wf-experience-card wf-list-detail" id="experience-<?= h($eventId) ?>"><div class="wf-experience-head"><div>
 <a href="<?= h(experienceUrl()) ?>">Back to experiences</a>
 <p class="kicker"><?= h($experienceStatus($e)) ?> · <?= h(eastern($e['starts_at'])) ?></p><h3><?= h($e['title']) ?></h3></div></div>
 <nav class="wf-user-tabs wf-event-full" aria-label="Experience workspace">
-    <a href="<?= h(experienceUrl(['details'=>$eventId],'#experience-'.$eventId)) ?>"<?= !$guestTab?' aria-current="page"':'' ?>>Details</a>
+    <a href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>null],'#experience-'.$eventId)) ?>"<?= !$guestTab && !$ticketTab?' aria-current="page"':'' ?>>Details</a>
+    <?php if ($admin): ?><a href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>'tickets'],'#experience-tickets')) ?>"<?= $ticketTab?' aria-current="page"':'' ?>>Tickets</a><?php endif; ?>
     <a href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>'guests'],'#roster-results')) ?>"<?= $guestTab?' aria-current="page"':'' ?>>Reservations &amp; Check-in</a>
 </nav>
 <?php if ($guestTab):
     if ($rosterContext): $embeddedRoster=true; require dirname(__DIR__) . '/src/roster-panel.php'; endif;
+elseif ($ticketTab):
+    require dirname(__DIR__) . '/src/experience-tickets-panel.php';
 else: ?>
 <?php $sponsorHosted=isset($e['host_organization']); $submitted=($e['host_review_state'] ?? '')==='submitted'; ?>
 <?php if ($admin): ?><p><strong>Hosted by:</strong> <?= h($e['host_organization'] ?? 'Waterfront') ?>
@@ -1045,14 +1054,6 @@ elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quan
 <?php button('Return proposal'); ?></details><?php endif; ?>
 <?php if ($admin && $e['status']==='draft'): ?><details class="wf-invite-panel"<?= inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
 <?php startForm('update-experience',['experience'=>$e['id']]); $draftExperience=$e; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Save draft'); ?></details><?php endif; ?>
-<?php if ($admin && $e['status']==='draft'): $ticketConfig=$club->ticketConfiguration($u,$e['id']); ?>
-<details><summary>Ticket configuration (draft only)</summary><p>Define custom ticket types, sales stages and quantities. An event with assigned inventory can be published for complimentary admissions only.</p>
-<h3>Ticket types</h3><?php foreach ($ticketConfig['types'] as $type): ?><p><?= h($type['name']) ?> · $<?= h(number_format($type['price_cents']/100,2)) ?> — <?= h($type['description']) ?></p><?php endforeach; ?>
-<?php startForm('ticket-draft-configure',['experience'=>$e['id'],'kind'=>'type']); field('Ticket name','name'); field('Description','description'); field('Price in USD','price'); button('Add ticket type'); ?>
-<h3>Sales stages</h3><?php foreach ($ticketConfig['stages'] as $stage): ?><p><?= h($stage['name']) ?> · <?= h($stage['discount_percent']) ?>% · <?= h(eastern($stage['starts_at'])) ?> – <?= h(eastern($stage['ends_at'])) ?></p><?php endforeach; ?>
-<?php startForm('ticket-draft-configure',['experience'=>$e['id'],'kind'=>'stage']); field('Stage name','name'); field('Starts (Eastern)','starts','datetime-local'); field('Ends (Eastern)','ends','datetime-local'); field('Discount percent','discount','number','','0'); button('Add sales stage'); ?>
-<?php if ($ticketConfig['types'] && $ticketConfig['stages']): ?><h3>Inventory by ticket and stage</h3><?php startForm('ticket-draft-configure',['experience'=>$e['id'],'kind'=>'inventory']); ?><label>Ticket<select name="ticket_type" required><?php foreach ($ticketConfig['types'] as $type): ?><option value="<?= h($type['id']) ?>"><?= h($type['name']) ?></option><?php endforeach; ?></select></label><label>Stage<select name="stage" required><?php foreach ($ticketConfig['stages'] as $stage): ?><option value="<?= h($stage['id']) ?>"><?= h($stage['name']) ?></option><?php endforeach; ?></select></label><?php field('Quantity','quantity','number'); button('Save inventory'); ?><?php endif; ?></details>
-<?php endif; ?>
 <?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
 startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_enabled'])?1:0]); button(empty($e['gallery_enabled'])?'Open private album':'Close private album'); endif; ?>
 <?php if ($admin && $e['status']!=='cancelled'): $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?><details><summary>Event staff</summary>
@@ -1069,8 +1070,9 @@ $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experie
 <?php foreach ($members as $m): if ($m['access_status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
 </select></label><?php button('Invite'); ?></details><?php endif; ?>
 <?php if ($u['role']==='admin' && $e['status']==='published' && in_array($e['method'],['free','manual'],true) && time() < (int)$e['starts_at']): ?>
-<details><summary>Confirm a complimentary ticket</summary><p>Level 1 can reserve one available place for an approved member. This does not record a payment.</p>
+<details class="wf-event-full" id="complimentary-ticket"><summary>Confirm a complimentary ticket</summary><p>Reserve one available place for an approved member. No payment is recorded.</p>
 <?php startForm('complimentary-ticket',['experience'=>$e['id']]); ?>
+<div class="wf-invite-fields wf-complimentary-fields">
 <label>Approved member<select name="member" required><option value="">Choose member</option>
 <?php foreach ($members as $m): if ($m['access_status']==='active'): ?><option value="<?= h($m['id']) ?>"><?= h($m['name']) ?> · <?= h($m['email']) ?></option><?php endif; endforeach; ?>
 </select></label>
@@ -1079,7 +1081,7 @@ $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experie
 <?php foreach ($config['inventory'] as $i): if ((int)$i['quantity']>0): ?>
 <option value="<?= h($i['ticket_type_id'].':'.$i['stage_id']) ?>"><?= h($names[$i['ticket_type_id']].' · '.$stages[$i['stage_id']].' ('.(int)$i['quantity'].' allocated)') ?></option>
 <?php endif; endforeach; ?></select></label><?php endif; ?>
-<?php button('Confirm complimentary ticket'); ?></details><?php endif; ?>
+</div><?php button('Confirm complimentary ticket'); ?></details><?php endif; ?>
 <?php endif; ?></article><?php endif; endif; ?></section>
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>

@@ -16,23 +16,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'partners-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'responsive-mast-1'}) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="mast">
-<a class="wordmark" href="{{ club_url }}" aria-label="The Waterfront Mom Club home">
-<span>The Waterfront</span>
-<small>MOM CLUB</small>
-</a>
-<nav aria-label="Main">
-<a href="#experiences">The experiences</a>
-<a href="#membership">The club</a>
-<a href="{{ club_url }}/login/">Member sign-in</a>
-<a class="button small wf-nav-interest" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Request to join</a>
-<a href="/partners/" class="wf-nav-partners">For partners</a>
-</nav>
-</header>
+{% include 'public/pages/vnv-events-productions/the-waterfront-mom-club/_mast.twig' with {partner_view: false} %}
 <main id="main">
 <section class="hero">
 <div class="hero-copy">
@@ -183,7 +171,7 @@
 
 {% include 'templates/components/waterfrontInterestWizard.twig' %}
 <script defer src="{{ asset_for('assets/waterfront/phone.js', {v: '1'}) }}"></script>
-<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'service-area-1'}) }}">
+<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'responsive-mast-1'}) }}">
 </script>
 </body>
 </html>

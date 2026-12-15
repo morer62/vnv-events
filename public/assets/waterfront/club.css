@@ -50,12 +50,61 @@ button:focus-visible {
   top: 0;
 }
 .mast {
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 25px;
   padding: 22px 6%;
   border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.mast .wordmark { flex: 0 0 auto; }
+.mast nav { gap: clamp(12px, 1.8vw, 28px); }
+.mast nav a { font-size: .96rem; font-weight: 500; white-space: nowrap; }
+.mast nav a:not(.button):hover { color: var(--sea); text-decoration: underline; text-underline-offset: .3em; }
+.mast .button { border-radius: 100px; min-height: 44px; }
+.mast :is(a, button):focus-visible { outline: 2px solid var(--gold, #a17937); outline-offset: 3px; }
+.wf-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 .95rem var(--sans);
+  cursor: pointer;
+}
+.mast [hidden], .wf-menu-toggle[aria-expanded="false"] .wf-menu-cross,
+.wf-menu-toggle[aria-expanded="true"] .wf-menu-bars { display: none; }
+@media (max-width: 960px) {
+  .mast { flex-wrap: wrap; padding: 13px 5%; gap: 10px; }
+  .mast nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 1 0 100%;
+    gap: 0;
+    padding: 8px 14px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+  }
+  .mast .wf-menu-toggle:not([hidden]) + nav {
+    position: absolute;
+    inset: calc(100% + 3px) 5% auto;
+    max-height: 75vh;
+    overflow: auto;
+    box-shadow: 0 14px 32px rgba(20, 47, 58, .14);
+  }
+  .mast nav a { display: flex; align-items: center; min-height: 44px; white-space: normal; }
+  .mast nav a:not(.button) { border-bottom: 1px solid var(--line); padding-inline: 4px; }
+  .mast nav a.button { justify-content: center; margin-top: 10px; }
 }
 .wordmark {
   display: grid;
@@ -563,10 +612,6 @@ html:has(.wf-interest-dialog[open]) { overflow: hidden; }
   .wf-partner-hero figure { border-radius: 18px; }
   .wf-partner-hero img { max-height: 280px; }
 }
-@media (max-width: 600px) {
-  .mast nav.wf-partner-mast-nav > a:nth-child(2) { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; font-size: 12px; }
-  .mast nav.wf-partner-mast-nav > a.button { padding-inline: 9px; }
-}
 @media (max-width: 420px) {
   .wf-partner-fields, .wf-partner-choices > div { grid-template-columns: minmax(0,1fr); }
 }
@@ -640,7 +685,7 @@ dialog h2 {
   nav {
     gap: 15px;
   }
-  nav > a:first-child {
+  nav:not(#wfPublicNav) > a:first-child {
     display: none;
   }
   .hero {
@@ -660,10 +705,6 @@ dialog h2 {
   }
 }
 @media (max-width: 600px) {
-  .mast {
-    padding: 14px 5%;
-    gap: 8px;
-  }
   .wordmark {
     width: clamp(106px, 34vw, 155px);
   }
@@ -672,24 +713,6 @@ dialog h2 {
   }
   .wordmark small {
     font-size: 8px;
-  }
-  .mast nav {
-    gap: 8px;
-    justify-content: flex-end;
-  }
-  .mast nav > a {
-    display: none;
-  }
-  .mast nav > a:nth-child(3), .mast nav > .wf-nav-interest {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-size: 10px;
-    white-space: nowrap;
-  }
-  .mast nav > .wf-nav-interest {
-    padding: 7px 9px;
-    text-align: center;
   }
   .hero {
     grid-template-columns: 1fr;

@@ -1,4 +1,38 @@
 (() => {
+  const mast = document.querySelector("[data-wf-site-header]");
+  const menu = mast?.querySelector("nav");
+  const menuToggle = mast?.querySelector("[data-wf-menu-toggle]");
+  if (menu && menuToggle) {
+    const mobileNav = window.matchMedia("(max-width: 960px)");
+    const setMenu = (open) => {
+      menu.hidden = mobileNav.matches && !open;
+      menuToggle.hidden = !mobileNav.matches;
+      menuToggle.setAttribute("aria-expanded", String(mobileNav.matches && open));
+    };
+    const closeMenu = (returnFocus = false) => {
+      if (!mobileNav.matches || menu.hidden) return;
+      setMenu(false);
+      if (returnFocus) menuToggle.focus({preventScroll: true});
+    };
+    setMenu(false);
+    mobileNav.addEventListener("change", () => {
+      const focusWasInside = menu.contains(document.activeElement);
+      const focusWasToggle = document.activeElement === menuToggle;
+      setMenu(false);
+      if (mobileNav.matches && focusWasInside) menuToggle.focus({preventScroll: true});
+      if (!mobileNav.matches && focusWasToggle) menu.querySelector("a")?.focus({preventScroll: true});
+    });
+    menuToggle.addEventListener("click", () => setMenu(menu.hidden));
+    menu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) closeMenu(menu.contains(document.activeElement));
+    });
+    document.addEventListener("click", (event) => {
+      if (!mast.contains(event.target)) closeMenu(menu.contains(document.activeElement));
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) closeMenu(true);
+    });
+  }
   const dialogs = [...document.querySelectorAll("dialog[data-slug]")];
   let origin = null;
   const partnerWizard = document.querySelector("[data-wf-partner-wizard]");
@@ -246,7 +280,8 @@
   });
   wizard?.addEventListener("close", () => {
     clearSuggestions();
-    (launcher || document.querySelector(".hero [data-wf-interest-open]"))?.focus({preventScroll: true});
+    const returnTo = launcher && menu?.hidden && menu.contains(launcher) ? menuToggle : launcher;
+    (returnTo || document.querySelector(".hero [data-wf-interest-open]"))?.focus({preventScroll: true});
   });
   invitation?.addEventListener("click", (event) => {
     if (event.target.closest("[data-wf-invitation-start]")) openInterest(null);

@@ -1,0 +1,25 @@
+<header class="mast" data-wf-site-header>
+    <a class="wordmark" href="{{ partner_view ? '/' : club_url }}" aria-label="The Waterfront Mom Club home">
+        <span>The Waterfront</span><small>MOM CLUB</small>
+    </a>
+    <button class="wf-menu-toggle" type="button" aria-controls="wfPublicNav" aria-expanded="false" data-wf-menu-toggle hidden>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path class="wf-menu-bars" d="M4 6h16M4 12h16M4 18h16"/>
+            <path class="wf-menu-cross" d="m6 6 12 12M18 6 6 18"/>
+        </svg>
+        <span>Menu</span>
+    </button>
+    <nav id="wfPublicNav" aria-label="Main">
+        {% if partner_view %}
+            <a href="/#experiences">Club experiences</a>
+            <a href="/club/index.php?view=login">Sign in</a>
+            <a class="button small" href="#propose">Propose an experience</a>
+        {% else %}
+            <a href="#experiences">The experiences</a>
+            <a href="#membership">The club</a>
+            <a href="/partners/" class="wf-nav-partners">For partners</a>
+            <a href="{{ club_url }}/login/">Member sign-in</a>
+            <a class="button small wf-nav-interest" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Request to join</a>
+        {% endif %}
+    </nav>
+</header>

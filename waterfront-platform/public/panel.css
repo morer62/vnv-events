@@ -285,6 +285,34 @@
 .wf-experience-card details summary{min-height:44px;display:flex;align-items:center;color:#254941;font-weight:700}
 .wf-experience-card details form{max-width:680px}
 @media(max-width:720px){.wf-panel #content article.wf-experience-card{grid-template-columns:1fr}.wf-experience-actions{align-items:stretch}.wf-experience-actions a,.wf-experience-actions form{flex:1 1 calc(50% - .5rem)}.wf-experience-actions button{width:100%;white-space:normal;text-align:center}.wf-panel #content .wf-experience-card details[open]{grid-column:auto}}
+.wf-panel .wf-header-title small{font-size:.72rem;letter-spacing:.10em}
+.wf-panel .wf-header-title span{font-size:clamp(1.12rem,2.1vw,1.35rem);line-height:1.2}
+.wf-ticket-layout{display:grid;gap:.85rem;scroll-margin-top:5rem}
+.wf-ticket-heading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:.45rem 1rem}
+.wf-ticket-layout :is(h4,h5){margin:0;color:#173b39}
+.wf-ticket-layout h4{font-size:1.32rem}
+.wf-ticket-layout h5{font-size:1.08rem}
+.wf-ticket-layout p{margin:.35rem 0 0;color:#536869;line-height:1.45}
+.wf-ticket-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.wf-ticket-card{min-width:0;margin:0;padding:clamp(.75rem,2vw,1rem);border:1px solid #d8e3dc;border-radius:.8rem;background:#fff}
+.wf-panel #content .wf-ticket-card details{margin-top:.75rem;padding:.3rem .7rem}
+.wf-ticket-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem .75rem}
+.wf-ticket-fields label,.wf-complimentary-fields label{min-width:0}
+.wf-ticket-fields :is(input,select,textarea){width:100%;min-width:0}
+.wf-ticket-span{grid-column:1/-1}
+.wf-ticket-card form button{margin-top:.65rem}
+.wf-ticket-list{display:grid;gap:0;padding:0;margin:.55rem 0 0;list-style:none}
+.wf-ticket-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem .6rem;padding:.55rem 0;border-top:1px solid #e1e9e2;overflow-wrap:anywhere}
+.wf-ticket-list li span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wf-ticket-list li p{grid-column:1/-1;margin:0;font-size:.9rem}
+.wf-ticket-table{margin-top:.55rem}
+.wf-panel #content .wf-ticket-table .wf-user-table{min-width:14rem}
+.wf-panel #content .wf-ticket-table :is(th,td){padding-inline:clamp(.35rem,1.5vw,.85rem)}
+.wf-panel #content .wf-ticket-table th{white-space:normal}
+.wf-panel #content .wf-ticket-table th:last-child{min-width:0}
+.wf-complimentary-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:720px){.wf-ticket-grid,.wf-complimentary-fields{grid-template-columns:1fr}}
+@media(max-width:440px){.wf-ticket-fields{grid-template-columns:1fr}}
 @media(max-width:420px){.wf-experience-actions a,.wf-experience-actions form{flex-basis:100%}}
 
 /* One partner editor, a separate category table, and a practical code desk. */

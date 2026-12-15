@@ -1,0 +1,88 @@
+<?php
+// Included by the Level 1 experience workspace.
+$ticketConfig = $club->ticketConfiguration($u, $eventId);
+$typeNames = array_column($ticketConfig['types'], 'name', 'id');
+$stageNames = array_column($ticketConfig['stages'], 'name', 'id');
+$canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
+?>
+<section class="wf-event-full wf-ticket-layout" id="experience-tickets" aria-labelledby="wf-ticket-title">
+    <div class="wf-ticket-heading">
+        <div><h4 id="wf-ticket-title">Tickets</h4>
+            <p><?= $canConfigureTickets ? 'Configure ticket types, stages and places before publishing. Paid ticket sales are not enabled.' : 'Ticket configuration is read-only. Manage guests in Reservations &amp; Check-in.' ?></p>
+        </div>
+        <span class="wf-user-badge"><?= h($canConfigureTickets ? 'Draft setup' : ($e['method'] === 'manual' ? 'Manual admissions' : ($e['method'] === 'free' ? 'Free RSVP' : 'Read-only'))) ?></span>
+    </div>
+    <div class="wf-ticket-grid">
+        <section class="wf-ticket-card" aria-labelledby="wf-ticket-types">
+            <h5 id="wf-ticket-types">Ticket types</h5>
+            <?php if ($typeNames): ?>
+                <ul class="wf-ticket-list">
+                <?php foreach ($ticketConfig['types'] as $type): ?>
+                    <li><strong><?= h($type['name']) ?></strong><span>$<?= h(number_format($type['price_cents'] / 100, 2)) ?></span>
+                        <?php if ($type['description'] !== ''): ?><p><?= h($type['description']) ?></p><?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+                </ul>
+            <?php else: ?><p>No custom ticket types yet.</p><?php endif; ?>
+            <?php if ($canConfigureTickets): ?>
+                <details><summary>Add ticket type</summary>
+                <?php startForm('ticket-draft-configure', ['experience'=>$eventId, 'kind'=>'type']); ?>
+                <div class="wf-ticket-fields">
+                    <label>Ticket name <input name="name" required maxlength="120"></label>
+                    <label>Price in USD <input name="price" type="number" min="0" max="999999.99" step=".01" required></label>
+                    <label class="wf-ticket-span">Description <textarea name="description" rows="2" maxlength="500"></textarea></label>
+                </div>
+                <?php button('Save ticket type'); ?>
+                </details>
+            <?php endif; ?>
+        </section>
+        <section class="wf-ticket-card" aria-labelledby="wf-ticket-stages">
+            <h5 id="wf-ticket-stages">Sales stages</h5>
+            <?php if ($stageNames): ?>
+                <ul class="wf-ticket-list">
+                <?php foreach ($ticketConfig['stages'] as $stage): ?>
+                    <li><strong><?= h($stage['name']) ?></strong><span><?= (int)$stage['discount_percent'] ?>% off</span>
+                        <p><?= h(eastern($stage['starts_at'])) ?> &ndash; <?= h(eastern($stage['ends_at'])) ?></p></li>
+                <?php endforeach; ?>
+                </ul>
+            <?php else: ?><p>No sales stages yet.</p><?php endif; ?>
+            <?php if ($canConfigureTickets): ?>
+                <details><summary>Add sales stage</summary>
+                <?php startForm('ticket-draft-configure', ['experience'=>$eventId, 'kind'=>'stage']); ?>
+                <div class="wf-ticket-fields">
+                    <label>Stage name <input name="name" required maxlength="120"></label>
+                    <label>Discount percent <input name="discount" type="number" min="0" max="100" value="0" required></label>
+                    <label>Starts (Eastern) <input name="starts" type="datetime-local" required></label>
+                    <label>Ends (Eastern) <input name="ends" type="datetime-local" required></label>
+                </div>
+                <?php button('Save sales stage'); ?>
+                </details>
+            <?php endif; ?>
+        </section>
+    </div>
+    <section class="wf-ticket-card" aria-labelledby="wf-ticket-inventory">
+        <h5 id="wf-ticket-inventory">Inventory</h5>
+        <?php if ($ticketConfig['inventory']): ?>
+            <div class="wf-table-wrap wf-ticket-table" role="region" aria-label="Ticket inventory" tabindex="0">
+                <table class="wf-user-table"><thead><tr>
+                    <th scope="col">Ticket type</th><th scope="col">Stage</th><th scope="col">Allocated</th>
+                </tr></thead><tbody>
+                <?php foreach ($ticketConfig['inventory'] as $row): ?>
+                    <tr><td><?= h($typeNames[$row['ticket_type_id']] ?? '') ?></td><td><?= h($stageNames[$row['stage_id']] ?? '') ?></td><td><?= (int)$row['quantity'] ?></td></tr>
+                <?php endforeach; ?>
+                </tbody></table>
+            </div>
+        <?php else: ?><p><?= $canConfigureTickets && (!$typeNames || !$stageNames) ? 'Add a ticket type and a sales stage to allocate places.' : 'No places have been allocated to custom tickets.' ?></p><?php endif; ?>
+        <?php if ($canConfigureTickets && $typeNames && $stageNames): ?>
+            <details><summary>Set allocation</summary>
+            <?php startForm('ticket-draft-configure', ['experience'=>$eventId, 'kind'=>'inventory']); ?>
+            <div class="wf-ticket-fields">
+                <label>Ticket type <select name="ticket_type" required><option value="">Choose ticket</option><?php foreach ($typeNames as $id=>$name): ?><option value="<?= h($id) ?>"><?= h($name) ?></option><?php endforeach; ?></select></label>
+                <label>Stage <select name="stage" required><option value="">Choose stage</option><?php foreach ($stageNames as $id=>$name): ?><option value="<?= h($id) ?>"><?= h($name) ?></option><?php endforeach; ?></select></label>
+                <label>Allocated places <input name="quantity" type="number" min="0" max="100000" required></label>
+            </div>
+            <?php button('Save inventory'); ?>
+            </details>
+        <?php endif; ?>
+    </section>
+</section>

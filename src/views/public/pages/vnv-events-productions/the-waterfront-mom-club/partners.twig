@@ -14,14 +14,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'service-area-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'responsive-mast-1'}) }}">
 </head>
 <body class="wf-partners-page">
 <a class="skip" href="#main">Skip to content</a>
-<header class="mast">
-    <a class="wordmark" href="/" aria-label="The Waterfront Mom Club home"><span>The Waterfront</span><small>MOM CLUB</small></a>
-    <nav class="wf-partner-mast-nav" aria-label="Main"><a href="/#experiences">Club experiences</a><a href="/club/index.php?view=login">Sign in</a><a class="button small" href="#propose">Propose an experience</a></nav>
-</header>
+{% include 'public/pages/vnv-events-productions/the-waterfront-mom-club/_mast.twig' with {partner_view: true} %}
 <main id="main">
     <section class="wf-partner-hero wrap">
         <div>
@@ -112,6 +109,6 @@
     <p>Produced by VNV Events.</p><a href="{{ vnv_url }}/community-privacy">Privacy</a>
 </footer>
 <script defer src="{{ asset_for('assets/waterfront/phone.js', {v: '1'}) }}"></script>
-<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'service-area-1'}) }}"></script>
+<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'responsive-mast-1'}) }}"></script>
 </body>
 </html>

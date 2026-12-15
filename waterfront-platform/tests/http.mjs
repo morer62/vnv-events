@@ -422,7 +422,17 @@ try {
     assert.equal((await api('publish-manual-experience',{experience:manualId},staff.token)).status,403);
     const eventsView='view=operations&section=events';
     assert.match(await (await webRead(eventsView+'&details='+manualId,adminCookie)).text(),/Publish for manual admissions/);
+    const ticketView=eventsView+'&details='+manualId+'&tab=tickets';
+    const draftTicketHtml=await (await webRead(ticketView,adminCookie)).text();
+    assert.ok(['Add ticket type','Add sales stage','Set allocation','QA Member Seat','Manual allocation'].every(text=>draftTicketHtml.includes(text)));
+    const ticketSave=await webAction(ticketView,adminCookie,{action:'ticket-draft-configure',experience:manualId,
+        kind:'inventory',ticket_type:tierRows[0].id,stage:tierRows[0].stage,quantity:1});
+    assert.equal(ticketSave.status,303);
+    assert.match(ticketSave.headers.get('location'),/tab=tickets#experience-tickets$/);
     assert.equal((await webAction(eventsView,adminCookie,{action:'publish-manual-experience',experience:manualId})).status,303);
+    const publishedTicketHtml=await (await webRead(ticketView,adminCookie)).text();
+    assert.ok(publishedTicketHtml.includes('Ticket configuration is read-only'));
+    assert.ok(!publishedTicketHtml.includes('Save inventory'));
     assert.equal((await api('reserve',{experience:manualId},token)).status,409,'manual admissions have no member self-booking');
     const memberTier=tierRows.find(t=>t.name==='QA Member Seat');
     const sponsorTier=tierRows.find(t=>t.name==='QA Sponsor Seat');
@@ -528,6 +538,12 @@ try {
                     await page.getByRole('navigation',{name:'Experience views'}).getByRole('link',{name:'List',exact:true}).click();
                     const experiences=page.getByRole('region',{name:'Experiences',exact:true});
                     await experiences.locator('a[href*="details='+manualId+'"]').click();
+                    await page.getByRole('navigation',{name:'Experience workspace'}).getByRole('link',{name:'Tickets',exact:true}).click();
+                    const ticketPanel=page.getByRole('region',{name:'Tickets',exact:true});
+                    await ticketPanel.getByRole('region',{name:'Ticket inventory'}).getByRole('row').filter({hasText:'QA Member Seat'}).waitFor();
+                    assert.equal(await ticketPanel.getByRole('button',{name:'Save inventory'}).count(),0);
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.screenshot({path:join(dir,'tickets-'+page.viewportSize().width+'.png'),animations:'disabled'});
                     await page.getByRole('navigation',{name:'Experience workspace'}).getByRole('link',{name:'Reservations & Check-in'}).click();
                     const card = page.locator('#experience-'+manualId);
                     await card.locator('summary').filter({hasText:/^Confirm a complimentary ticket$/}).click();

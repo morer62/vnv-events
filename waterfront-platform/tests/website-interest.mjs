@@ -87,6 +87,33 @@ try {
         assert.ok(await dialog.getByRole('button',{name:/Continue/}).isDisabled());
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => document.activeElement?.matches('.hero [data-wf-interest-open]'));
+        const menuToggle = page.getByRole('button',{name:'Menu',exact:true});
+        const menu = page.getByRole('navigation',{name:'Main',exact:true});
+        if (width <= 960) {
+            assert.ok(await menuToggle.isVisible());
+            assert.ok(!await menu.isVisible());
+            await menuToggle.focus();
+            await page.keyboard.press('Enter');
+            assert.equal(await menuToggle.getAttribute('aria-expanded'),'true');
+            assert.deepEqual(await menu.getByRole('link').allTextContents(),
+                ['The experiences','The club','For partners','Member sign-in','Request to join']);
+            await page.keyboard.press('Tab');
+            await page.waitForFunction(() => document.activeElement?.getAttribute('href') === '#experiences');
+            if (width === 390) await page.screenshot({path:join(dir,'mobile-menu.png'),animations:'disabled'});
+            await page.keyboard.press('Escape');
+            assert.ok(!await menu.isVisible());
+            assert.equal(await menuToggle.getAttribute('aria-expanded'),'false');
+            await menuToggle.click();
+        } else {
+            assert.ok(await menu.isVisible());
+            assert.ok(!await menuToggle.isVisible());
+            assert.ok(await menu.evaluate(el => Math.min(...[...el.querySelectorAll('a')].map(a => parseFloat(getComputedStyle(a).fontSize))) >= 15));
+        }
+        await headerLaunch.click();
+        await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(mobile => document.activeElement?.matches(
+            mobile ? '[data-wf-menu-toggle]' : '.mast [data-wf-interest-open]'), width <= 960);
         await launch.click();
         // The public endpoint rejects a forged CSRF token and never accepts county claims from the browser.
         assert.equal((await page.request.post(origin+'/?action=apply',{form:{action:'verify_location',_token:'forged',location:city,county:'Palm Beach'}})).status(),422);
@@ -405,7 +432,8 @@ try {
     assert.equal((await verifyArea('/partners/',areaToken,'Tampa')).status(),422);
     await areaContext.close();
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors');
-    await admin.locator('article').filter({has:admin.getByRole('heading',{name:'QA Waterfront Vendor'})}).getByRole('button',{name:'Approve profile'}).click();
+    await admin.getByRole('row').filter({hasText:'QA Waterfront Vendor'}).getByRole('link',{name:'Open profile'}).click();
+    await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).click();
     await admin.getByText(/Sponsor profile review saved/).waitFor();
     for (const {context,page,email,program} of profiles) {
         await admin.goto(origin+'/club/index.php?view=operations&section=membership');
