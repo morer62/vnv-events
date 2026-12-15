@@ -5,11 +5,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { AccessibilityInfo, Alert, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { activityFilter, baseUrl, categories, easternInput, eventRsvp, experienceDate, profileDate, profileInitials, request, tabsForRole } from './src/client.mjs';
+import { activityFilter, baseUrl, bottomTabsForRole, categories, drawerForRole, easternInput, eventRsvp, experienceDate, navigationLabel, profileDate, profileInitials, request, tabsForRole } from './src/client.mjs';
 import { Memories } from './src/Memories';
 
 const SESSION = 'waterfront.session';
@@ -39,36 +39,43 @@ const noticeLabels = {
 
 // Adapted from VNV Events' PanelNavigator + DrawerAction: role-grouped drawer,
 // with the familiar five-position BottomActions destinations kept inside Panel.
-function ClubDrawer({ navigation, tabs, activeTab, onSelect, onSignOut, admin, staff, activeMember }) {
-  const groups = admin ? [['Club Operations', tabs.filter(item => item !== 'Profile')], ['Account', ['Profile']]]
-    : staff ? [['Event Operations', tabs.filter(item => item !== 'Profile')], ['Account', ['Profile']]]
-    : [['My Club', tabs.filter(item => item !== 'Profile')], ['Account', ['Profile', ...(activeMember ? ['Notifications'] : [])]]];
+function ClubDrawer({ navigation, role, active, hasMemories, activeTab, onSelect, onSignOut }) {
+  const groups = drawerForRole(role,hasMemories,active);
   return <DrawerContentScrollView style={s.drawer} contentContainerStyle={s.drawerContent}>
-    <View style={s.drawerBrand}><Text style={s.drawerTitle}>THE WATERFRONT</Text><Text style={s.drawerSub}>MOM CLUB</Text></View>
+    <View style={s.drawerBrand}>
+      <View style={s.drawerWordmark}><Text style={s.drawerTitle}>The Waterfront</Text><Text style={s.drawerSub}>MOM CLUB</Text></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={()=>navigation.closeDrawer()} style={s.drawerClose}>
+        <Ionicons name="close-outline" size={22} color={palette.sage} />
+      </Pressable>
+    </View>
     {groups.map(([group, items]) => <View key={group} style={s.drawerGroup}>
       <Text style={s.drawerGroupTitle}>{group}</Text>
       {items.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: activeTab === item }}
         style={[s.drawerLink, activeTab === item && s.drawerLinkActive]}
         onPress={() => { navigation.closeDrawer(); onSelect(item); }}>
-        <Ionicons name={navigationIcons[item] || 'ellipse-outline'} size={20} color={activeTab === item ? palette.gold : '#d6e4df'} />
-        <Text style={s.drawerLinkText}>{item}</Text>
+        <Ionicons name={navigationIcons[item] || 'ellipse-outline'} size={20} color={palette.sage} />
+        <Text style={[s.drawerLinkText, activeTab===item && s.drawerLinkTextActive]}>{navigationLabel(item,role,active)}</Text>
       </Pressable>)}
     </View>)}
     <Pressable accessibilityRole="button" style={s.drawerLink} onPress={() => { navigation.closeDrawer(); onSignOut(); }}>
-      <Ionicons name="log-out-outline" size={20} color="#f2a8a0" /><Text style={s.drawerSignOut}>Sign Out</Text>
+      <Ionicons name="log-out-outline" size={20} color={palette.danger} /><Text style={s.drawerSignOut}>Sign Out</Text>
     </Pressable>
   </DrawerContentScrollView>;
 }
 
-function ClubBottomActions({ state, navigation }) {
+function ClubBottomActions({ state, navigation, role, active }) {
   const insets = useSafeAreaInsets();
-  return <View style={[s.bottomActions, { paddingBottom: Math.max(insets.bottom, 9) }]}>
-    {state.routes.filter(route => !['Notifications','Partners'].includes(route.name)).map(route => {
+  const shown = bottomTabsForRole(role,active);
+  return <View style={[s.bottomActions, { paddingBottom: Math.max(insets.bottom, 9), paddingLeft: Math.max(insets.left, 8), paddingRight: Math.max(insets.right, 8) }]}>
+    {state.routes.filter(route => shown.includes(route.name)).map(route => {
       const selected = state.routes[state.index]?.key === route.key;
-      return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={route.name}
-        accessibilityState={{ selected }} style={s.bottomAction} onPress={() => navigation.navigate(route.name)}>
-        <Ionicons name={navigationIcons[route.name] || 'ellipse-outline'} size={24} color={selected ? palette.gold : '#d9e1dc'} />
-        <Text numberOfLines={1} style={[s.bottomLabel, selected && s.bottomLabelActive]}>{route.name}</Text>
+      return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={navigationLabel(route.name,role,active,true)}
+        accessibilityState={{ selected }} style={[s.bottomAction,selected && s.bottomActionActive]} onPress={() => {
+          const event = navigation.emit({type:'tabPress',target:route.key,canPreventDefault:true});
+          if (!selected && !event.defaultPrevented) navigation.navigate(route.name);
+        }}>
+        <Ionicons name={navigationIcons[route.name] || 'ellipse-outline'} size={21} color={selected ? '#21483e' : '#49655c'} />
+        <Text numberOfLines={2} style={[s.bottomLabel, selected && s.bottomLabelActive]}>{navigationLabel(route.name,role,active,true)}</Text>
       </Pressable>;
     })}
   </View>;
@@ -161,6 +168,7 @@ function IntroScreen({ onDone, onSignup }) {
 }
 
 function ClubApp() {
+  const { width } = useWindowDimensions();
   const [token, setToken] = useState(null);
   const [data, setData] = useState(empty);
   const [operations, setOperations] = useState(emptyOperations);
@@ -325,7 +333,8 @@ function ClubApp() {
   const staff = active && data.user?.role === 'staff';
   const displayedExperiences = admin && showArchived ? operations.archived_experiences || [] : operations.experiences;
   const hasMemories = activeMember && !!data.member_profile && data.community_enabled === true;
-  const tabs = tabsForRole(data.user?.role, hasMemories);
+  const role = data.user?.role;
+  const tabs = tabsForRole(role, hasMemories, active);
   async function openRoster(eventId) {
     setSelectedEvent(eventId);
     setRoster([]);
@@ -754,11 +763,11 @@ function ClubApp() {
 
   return <NavigationContainer key={authenticated ? 'member-navigation' : 'guest-navigation'} ref={navigationRef}>
     {authenticated ? <Drawer.Navigator
-      drawerContent={props => <ClubDrawer {...props} tabs={tabs} activeTab={activeTab} onSelect={setTab}
-        onSignOut={() => submit('logout', {})} admin={admin} staff={staff} activeMember={activeMember} />}
-      screenOptions={{ headerShown: false, swipeEnabled: true, drawerStyle: { width: 300, backgroundColor: palette.ink } }}>
+      drawerContent={props => <ClubDrawer {...props} role={role} active={active} hasMemories={hasMemories} activeTab={activeTab} onSelect={setTab}
+        onSignOut={() => submit('logout', {})} />}
+      screenOptions={{ headerShown: false, swipeEnabled: true, drawerStyle: { width: Math.min(320, Math.round(width * 0.86)), backgroundColor: palette.cream } }}>
       <Drawer.Screen name="Panel" options={{ title: 'Dashboard' }}>
-        {() => <Tab.Navigator tabBar={props => <ClubBottomActions {...props} />}
+        {() => <Tab.Navigator tabBar={props => <ClubBottomActions {...props} role={role} active={active} />}
           screenListeners={({ route }) => ({ focus: () => setActiveTab(route.name) })}
           screenOptions={{ headerShown: false }}>
           {tabs.map(label => <Tab.Screen name={label} key={label} options={{ title: label }}>
@@ -856,13 +865,18 @@ const s = StyleSheet.create({
   boxOn:{ backgroundColor:palette.sage }, filters:{ flexDirection:'row', flexWrap:'wrap', columnGap:13 },
   notice:{ padding:11, backgroundColor:'#e2e9db', color:'#183c31', borderRadius:8, fontSize:16 },
   error:{ padding:11, backgroundColor:'#f6dfda', color:palette.danger, borderRadius:8, fontSize:16 },
-  bottomActions:{ flexDirection:'row', alignItems:'center', backgroundColor:palette.ink, paddingTop:8, borderTopWidth:1, borderTopColor:'#354a4d' },
-  bottomAction:{ flex:1, alignItems:'center', justifyContent:'center', minHeight:52, gap:3, paddingHorizontal:2 },
-  bottomLabel:{ color:'#d9e1dc', fontSize:10, fontWeight:'700' }, bottomLabelActive:{ color:palette.gold },
-  drawer:{ backgroundColor:palette.ink }, drawerContent:{ paddingBottom:30 },
-  drawerBrand:{ margin:14, marginBottom:20, padding:18, borderRadius:3, borderWidth:1, borderColor:'#496056', backgroundColor:'#1c4146' },
-  drawerTitle:{ color:palette.paper, fontFamily:'serif', fontSize:19 }, drawerSub:{ color:palette.gold, fontSize:10, fontWeight:'800', letterSpacing:3 },
-  drawerGroup:{ marginBottom:16 }, drawerGroupTitle:{ color:palette.gold, fontSize:11, fontWeight:'800', letterSpacing:1.5, textTransform:'uppercase', marginHorizontal:20, marginBottom:7 },
-  drawerLink:{ flexDirection:'row', alignItems:'center', gap:12, minHeight:48, paddingHorizontal:15, marginHorizontal:9, borderRadius:11 },
-  drawerLinkActive:{ backgroundColor:'#2f554d' }, drawerLinkText:{ color:palette.paper, fontSize:15, fontWeight:'600' }, drawerSignOut:{ color:'#f2a8a0', fontSize:15, fontWeight:'600' },
+  bottomActions:{ flexDirection:'row', alignItems:'stretch', gap:3, backgroundColor:palette.paper, paddingTop:8, borderTopWidth:1, borderTopColor:palette.line },
+  bottomAction:{ flex:1, alignItems:'center', justifyContent:'center', minWidth:0, minHeight:50, gap:3, paddingHorizontal:2, borderRadius:14, borderWidth:1, borderColor:'transparent' },
+  bottomActionActive:{ backgroundColor:'#e9f1e6', borderColor:'#becda9' },
+  bottomLabel:{ color:'#49655c', fontSize:11, fontWeight:'600', textAlign:'center' }, bottomLabelActive:{ color:'#21483e', fontWeight:'800' },
+  drawer:{ backgroundColor:palette.cream }, drawerContent:{ paddingBottom:30 },
+  drawerBrand:{ margin:14, marginBottom:20, padding:12, borderRadius:18, borderWidth:1, borderColor:palette.line, backgroundColor:'#edf3e9', flexDirection:'row', alignItems:'center' },
+  drawerWordmark:{ flex:1, minWidth:0, paddingLeft:5 },
+  drawerClose:{ width:44, height:44, borderRadius:22, alignItems:'center', justifyContent:'center', backgroundColor:palette.paper },
+  drawerTitle:{ color:palette.ink, fontFamily:'serif', fontSize:20 }, drawerSub:{ color:'#6b5327', fontSize:10, fontWeight:'800', letterSpacing:2.5 },
+  drawerGroup:{ marginBottom:16 }, drawerGroupTitle:{ color:'#6b5327', fontSize:11, fontWeight:'800', letterSpacing:1.35, textTransform:'uppercase', marginHorizontal:20, marginBottom:7 },
+  drawerLink:{ flexDirection:'row', alignItems:'center', gap:12, minHeight:48, paddingHorizontal:15, paddingVertical:7, marginHorizontal:9, borderRadius:12, borderWidth:1, borderColor:'transparent' },
+  drawerLinkActive:{ backgroundColor:palette.paper, borderColor:'#c3cdb7', borderLeftColor:'#947237', borderLeftWidth:3 },
+  drawerLinkText:{ color:palette.ink, fontSize:15, fontWeight:'600', flexShrink:1 }, drawerLinkTextActive:{ color:'#21483e', fontWeight:'800' },
+  drawerSignOut:{ color:palette.danger, fontSize:15, fontWeight:'600' },
 });

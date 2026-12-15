@@ -1,10 +1,30 @@
 export const categories = { 'mom-kids': 'Mom & Kids', family: 'With Family', solo: 'Just for Me' };
 export const baseUrl = (process.env.EXPO_PUBLIC_WATERFRONT_URL || 'https://waterfront.vnvevents.com/club').replace(/\/+$/, '');
 export const activityFilter = (items, selected) => items.filter(item => selected.includes(item.category));
-export function tabsForRole(role, hasMemories = false) {
+export function tabsForRole(role, hasMemories = false, active = true) {
+  if (!active) return ['Home','Profile'];
   if (role === 'admin') return ['Home','Experiences','Partners','Members','Check-in','Profile'];
   if (role === 'staff') return ['Home','Experiences','Check-in','Profile'];
   return ['Home','Discover','My Events', ...(hasMemories ? ['Memories'] : []), 'Profile'];
+}
+
+export function drawerForRole(role, hasMemories = false, active = true) {
+  if (!active) return [['My club',['Home','Profile']]];
+  if (role === 'admin') return [['Club management',['Home','Experiences','Members','Partners','Check-in']],['Account',['Profile']]];
+  if (role === 'staff') return [['Event operations',['Home','Experiences','Check-in']],['Account',['Profile']]];
+  return [['My club',tabsForRole(role,hasMemories).filter(item=>item!=='Profile')],['Account',['Profile','Notifications']]];
+}
+
+export function bottomTabsForRole(role, active = true) {
+  return tabsForRole(role,false,active).filter(item=>item!=='Partners');
+}
+
+export function navigationLabel(route, role, active, compact = false) {
+  if (route==='Profile') return !active && role==='member' ? 'Membership' : (compact?'Profile':'Profile & Settings');
+  if (route==='Home' && !compact && role!=='member') return 'Overview';
+  if (route==='Experiences') return compact ? 'Events' : (role==='staff'?'Assigned Experiences':'Experiences');
+  if (route==='Partners') return 'Partner listings';
+  return route;
 }
 export function eventRsvp(event, reservation, now = Date.now() / 1000) {
   if (reservation?.checked_in_at) return { label: 'Arrival recorded' };

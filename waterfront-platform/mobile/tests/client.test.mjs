@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activityFilter, apiUrl, easternInput, eventRsvp, experienceDate, profileDate, profileInitials, request, tabsForRole } from '../src/client.mjs';
+import { activityFilter, apiUrl, bottomTabsForRole, drawerForRole, easternInput, eventRsvp, experienceDate, navigationLabel, profileDate, profileInitials, request, tabsForRole } from '../src/client.mjs';
 
 test('profile monograms and membership dates respect Unicode and Eastern time', () => {
   assert.equal(profileInitials('Ágata Díaz'),'ÁD');
@@ -12,6 +12,21 @@ test('native navigation is scoped to Level 1, Level 4 and Level 5', () => {
   assert.deepEqual(tabsForRole('staff'), ['Home','Experiences','Check-in','Profile']);
   assert.deepEqual(tabsForRole('member',true), ['Home','Discover','My Events','Memories','Profile']);
   assert.ok(!tabsForRole('staff').includes('Members'));
+});
+test('drawer and bottom tabs match available screens after approval or expiry', () => {
+  assert.deepEqual(bottomTabsForRole('admin'), ['Home','Experiences','Members','Check-in','Profile']);
+  assert.deepEqual(bottomTabsForRole('staff'), ['Home','Experiences','Check-in','Profile']);
+  assert.deepEqual(bottomTabsForRole('member'), ['Home','Discover','My Events','Profile']);
+  assert.deepEqual(bottomTabsForRole('member',false), ['Home','Profile']);
+  assert.deepEqual(drawerForRole('member',true,false), [['My club',['Home','Profile']]]);
+  assert.deepEqual(tabsForRole('member',true,false), ['Home','Profile']);
+  assert.equal(navigationLabel('Profile','member',false,true),'Membership');
+  for (const role of ['admin','staff','member']) {
+    const enabled = tabsForRole(role,true);
+    const allowed = role==='member' ? [...enabled,'Notifications'] : enabled;
+    assert.ok(drawerForRole(role,true).flatMap(([,items])=>items).every(item=>allowed.includes(item)));
+    assert.ok(bottomTabsForRole(role).every(item=>enabled.includes(item)));
+  }
 });
 test('experience card matches RSVP status and does not offer duplicate booking', () => {
   const event = { method:'free', deadline: 100, starts_at: 200 };
