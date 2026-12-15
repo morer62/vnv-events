@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Waterfront Mom Club">
+  <circle cx="48" cy="48" r="46" fill="#142f3a"/>
+  <circle cx="48" cy="48" r="39" fill="none" stroke="#d6c4a2" stroke-width="2"/>
+  <path d="m16 35 5 1 8 27h3l6-19 6 19h3l8-27 4-1v-2H47v2l4 1-5 19-7-22h-3l-7 22-5-19 4-1v-2H16Zm38 28h10v-2l-4-1V42l9 21h2l8-21v18l-4 1v2h12v-2l-3-1V36l3-1v-2h-9l-8 21-8-21h-8v2l3 1v24l-3 1Z" fill="#f7f4ec"/>
+</svg>
