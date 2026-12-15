@@ -64,13 +64,24 @@ final class Partners
         return (int)$value;
     }
 
+    private static function canShowLinkedAccount(): string
+    {
+        return "(NOT EXISTS (SELECT 1 FROM club_partner_accounts pa WHERE pa.partner_id=p.id)
+            OR EXISTS (SELECT 1 FROM club_partner_accounts pa JOIN club_users u ON u.id=pa.user_id
+                JOIN club_sponsor_profiles s ON s.user_id=u.id WHERE pa.partner_id=p.id AND u.role='member'
+                AND u.verified_at IS NOT NULL AND u.status<>'suspended' AND s.state='approved'))";
+    }
+
     private function directory(bool $all): array
     {
         $this->seedCategories();
         $categories=$this->query('SELECT slug,description,image_url,sort_order FROM club_partner_categories ORDER BY sort_order,slug')->fetchAll();
+        $accountColumns = $all ? ", pa.user_id AS account_id, u.email AS account_email, CASE WHEN ".self::canShowLinkedAccount()." THEN 1 ELSE 0 END AS account_available" : '';
+        $accountJoin = $all ? ' LEFT JOIN club_partner_accounts pa ON pa.partner_id=p.id LEFT JOIN club_users u ON u.id=pa.user_id' : '';
         $partners=$this->query('SELECT p.id,p.category_slug,p.name,p.summary,p.area,p.benefit,p.website,p.logo_url,p.status,p.sort_order,
             (SELECT COUNT(*) FROM club_partner_logos l WHERE l.partner_id=p.id) AS uploaded_logo
-            FROM club_partners p '.($all?'':"WHERE p.status='published'").' ORDER BY p.sort_order,p.name,p.id')->fetchAll();
+            '.$accountColumns.' FROM club_partners p'.$accountJoin.($all?'':" WHERE p.status='published' AND ".self::canShowLinkedAccount())
+            .' ORDER BY p.sort_order,p.name,p.id')->fetchAll();
         $byCategory=[];
         foreach ($partners as $partner) {
             if ($partner['uploaded_logo']) $partner['logo_url']='?view=partner-logo&id='.rawurlencode($partner['id']);
@@ -98,6 +109,19 @@ final class Partners
     {
         $this->club->staffOnly($user,true);
         return $this->directory(true);
+    }
+
+    public function selectableAccounts(array $user, string $partnerId = ''): array
+    {
+        $this->club->staffOnly($user,true);
+        return $this->query("SELECT u.id,u.name,u.email,COALESCE(s.organization,i.organization) AS organization,
+            s.description,s.website FROM club_users u
+            LEFT JOIN club_sponsor_profiles s ON s.user_id=u.id LEFT JOIN club_membership_paths m ON m.user_id=u.id
+            LEFT JOIN club_member_invites i ON i.user_id=u.id LEFT JOIN club_partner_accounts p ON p.user_id=u.id
+            WHERE u.role='member' AND (u.status<>'suspended' OR p.partner_id=?)
+            AND (m.program='sponsor' OR (m.program IS NULL AND (s.user_id IS NOT NULL OR i.program='sponsor')) OR p.partner_id=?)
+            AND (p.user_id IS NULL OR p.partner_id=?)
+            ORDER BY COALESCE(s.organization,i.organization,u.name),u.email", [$partnerId,$partnerId,$partnerId])->fetchAll();
     }
 
     public function saveCategory(array $user, array $data): void
@@ -132,7 +156,21 @@ final class Partners
         if (!in_array($status,['draft','published'],true)) throw new ClubError('Choose draft or published.');
         if ($status==='published' && $benefit==='') throw new ClubError('Add the confirmed member offer before publishing.');
         $order=self::order($data['sort_order'] ?? ($previous['sort_order'] ?? '0'));
+        $current = $id!=='' ? $this->query('SELECT user_id FROM club_partner_accounts WHERE partner_id=?',[$id])->fetch() : null;
+        $accountId = is_string($data['account'] ?? null) ? trim($data['account']) : '';
+        if ($accountId==='' && $current) $accountId = $current['user_id'] ?? '';
+        if (($id==='' || $current) && $accountId==='') throw new ClubError('Select a Vendor / Sponsor account in Users first.');
+        if ($accountId!=='' && $accountId!==($current['user_id'] ?? null)) {
+            $eligible = array_column($this->selectableAccounts($user,$id),'id');
+            if (!in_array($accountId,$eligible,true)) throw new ClubError('Choose an available Vendor / Sponsor account.');
+        }
+        if ($status==='published' && $accountId!=='' && !$this->query("SELECT 1 FROM club_users u JOIN club_sponsor_profiles s ON s.user_id=u.id
+            WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL AND u.status<>'suspended' AND s.state='approved'",[$accountId])->fetchColumn()) {
+            throw new ClubError('The linked account must verify email and have an approved organization before publishing.');
+        }
         $this->seedCategories();
+        $this->db->beginTransaction();
+        try {
         if ($id==='') {
             $id=Club::issueId();
             $this->query('INSERT INTO club_partners (id,category_slug,name,summary,area,benefit,website,logo_url,status,sort_order,created_at,updated_at)
@@ -143,8 +181,17 @@ final class Partners
                 [$slug,$name,$summary,$area,$benefit,$website,$logo,$status,$order,time(),$id])->rowCount()
                 && !$this->query('SELECT 1 FROM club_partners WHERE id=?',[$id])->fetchColumn()) throw new ClubError('Partner not found.',404);
         }
+        if ($accountId!=='' && $accountId!==($current['user_id'] ?? null)) {
+            if ($current) $this->query('UPDATE club_partner_accounts SET user_id=? WHERE partner_id=?',[$accountId,$id]);
+            else $this->query('INSERT INTO club_partner_accounts (partner_id,user_id) VALUES (?,?)',[$id,$accountId]);
+        }
         $this->club->audit($user['id'],'partner_saved',$id);
+        $this->db->commit();
         return $id;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     /** Uploaded logos are normalized and kept in the private club database. */
@@ -187,7 +234,7 @@ final class Partners
     {
         if ($user['status']!=='active') throw new ClubError('Club access is required.',403);
         $sql='SELECT l.jpeg FROM club_partner_logos l JOIN club_partners p ON p.id=l.partner_id WHERE p.id=?';
-        if ($user['role']==='member') $sql.=" AND p.status='published'";
+        if ($user['role']==='member') $sql.=" AND p.status='published' AND ".self::canShowLinkedAccount();
         elseif ($user['role']!=='admin') throw new ClubError('Club access is required.',403);
         return $this->query($sql,[$partnerId])->fetchColumn() ?: throw new ClubError('Logo not found.',404);
     }
@@ -195,7 +242,7 @@ final class Partners
     public function issueCode(array $member, string $partnerId): string
     {
         if ($member['role']!=='member' || $member['status']!=='active') throw new ClubError('Active membership is required.',403);
-        $partner=$this->query("SELECT id,benefit FROM club_partners WHERE id=? AND status='published'",[$partnerId])->fetch();
+        $partner=$this->query("SELECT p.id,p.benefit FROM club_partners p WHERE p.id=? AND p.status='published' AND ".self::canShowLinkedAccount(),[$partnerId])->fetch();
         if (!$partner || trim($partner['benefit'])==='') throw new ClubError('No confirmed member benefit is available.',404);
         $existing=$this->query('SELECT code FROM club_partner_codes WHERE partner_id=? AND member_id=? AND redeemed_at IS NULL ORDER BY created_at DESC LIMIT 1',
             [$partnerId,$member['id']])->fetchColumn();
@@ -243,7 +290,7 @@ final class Partners
         $code=strtoupper(trim($code));
         if (!preg_match('/\AWM-[A-F0-9]{10}\z/',$code)) throw new ClubError('Enter a valid benefit code.');
         $record=$this->query('SELECT c.redeemed_at,u.id AS member_id,p.status AS partner_status,p.benefit FROM club_partner_codes c
-            JOIN club_users u ON u.id=c.member_id JOIN club_partners p ON p.id=c.partner_id WHERE c.code=?',[$code])->fetch();
+            JOIN club_users u ON u.id=c.member_id JOIN club_partners p ON p.id=c.partner_id WHERE c.code=? AND '.self::canShowLinkedAccount(),[$code])->fetch();
         if (!$record) throw new ClubError('Code not found.',404);
         if ($record['redeemed_at']!==null) throw new ClubError('This code has already been used.',409);
         if ($record['partner_status']!=='published' || trim($record['benefit'])==='' || !$this->club->memberAccess()->active($record['member_id']))

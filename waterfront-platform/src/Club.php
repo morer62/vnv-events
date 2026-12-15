@@ -32,6 +32,7 @@ final class Club
     public function billing(): MembershipBilling { return new MembershipBilling($this->db, $this); }
     public function websiteRequests(): WebsiteRequests { return new WebsiteRequests($this->db, $this); }
     public function serviceArea(): ServiceArea { return new ServiceArea($this->db, $this); }
+    public function applicationProfiles(): ApplicationProfiles { return new ApplicationProfiles($this->db, $this); }
     public function memberAccess(): MemberAccess { return new MemberAccess($this->db); }
     public function membershipOffers(): MembershipOffers { return new MembershipOffers($this->db, $this); }
     public function manualMemberships(): ManualMembershipGrants { return new ManualMembershipGrants($this->db, $this); }
@@ -184,7 +185,99 @@ final class Club
         $this->rate($purpose . '-email', $email, 3, 3600);
         $user = $this->query('SELECT id,role,status,verified_at FROM club_users WHERE email=?', [$email])->fetch();
         if (!$user || $user['status'] === 'suspended' || ($verify && ($user['verified_at'] || $user['role'] !== 'member')) || (!$verify && !$user['verified_at'])) return;
+        if ($verify && $this->query("SELECT 1 FROM club_member_invites i JOIN club_users u ON u.id=i.user_id WHERE i.user_id=? AND u.terms_at=0", [$user['id']])->fetchColumn()) {
+            $link = $this->transaction(function () use ($user) {
+                $this->query('UPDATE club_users SET status=status WHERE id=?', [$user['id']]);
+                if (!$this->query("SELECT 1 FROM club_users WHERE id=? AND role='member' AND status='pending' AND verified_at IS NULL AND terms_at=0", [$user['id']])->fetchColumn()) return null;
+                return $this->issueMemberInvitation($user['id']);
+            });
+            if ($link) $this->send($email, 'activate-member', $link);
+            return;
+        }
         $this->send($email, $purpose, $this->token($user['id'], $purpose, $verify ? 86400 : 1800));
+    }
+
+    private function issueMemberInvitation(string $id): string
+    {
+        $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose IN ('activate-member','verify')", [$id]);
+        return $this->token($id, 'activate-member', 86400);
+    }
+
+    public function inviteMember(array $admin, array $data): string
+    {
+        $this->staffOnly($admin, true);
+        $name = self::name($data['name'] ?? '');
+        $email = self::email($data['email'] ?? '');
+        $program = $data['program'] ?? '';
+        $county = $data['county'] ?? '';
+        $phone = WebsiteRequests::normalizePhone(is_string($data['phone'] ?? null) ? $data['phone'] : '');
+        if (!is_string($program) || !isset(MembershipBilling::PROGRAMS[$program])) throw new ClubError('Choose Member or Vendor / Sponsor.');
+        if (!in_array($county, $this->serviceArea()->enabled(), true)) throw new ClubError('Choose a county in the club’s service area.');
+        [$organization,$description,$website] = $program==='sponsor' ? Sponsors::organizationDetails($data) : ['','',''];
+        $this->rate('member-admin-invite', $admin['id'], 12, 3600);
+        [$id,$link] = $this->transaction(function () use ($admin,$email,$name,$program,$county,$phone,$organization,$description,$website) {
+            if ($this->query('SELECT id FROM club_users WHERE email=?', [$email])->fetchColumn()) {
+                throw new ClubError('This email already has an account. Find it in Users instead.', 409);
+            }
+            $id = self::issueId();
+            $now = time();
+            $hash = WaterfrontIdentityRepository::hash(bin2hex(random_bytes(32)));
+            $this->query("INSERT INTO club_users (id,email,name,password_hash,role,status,created_at,terms_version,terms_at)
+                VALUES (?,?,?,?,'member','pending',?,'',0)",[$id,$email,$name,$hash,$now]);
+            $this->query('INSERT INTO club_member_regions (user_id,county,referral_code) VALUES (?,?,?)',
+                [$id,$county,strtoupper(substr(self::issueId(),0,10))]);
+            $this->query('INSERT INTO club_member_invites (user_id,program,phone,organization,description,website,invited_at) VALUES (?,?,?,?,?,?,?)',
+                [$id,$program,$phone,$organization,$description,$website,$now]);
+            $this->audit($admin['id'],'member_invited',$id);
+            return [$id,$this->issueMemberInvitation($id)];
+        });
+        try { ($this->sendLink)($email,'activate-member',$link); }
+        catch (Throwable) { throw new ClubError('The account is saved, but email delivery failed. Resend the invitation from Users after checking SMTP.',503); }
+        return $id;
+    }
+
+    public function resendMemberInvite(array $admin, string $id): void
+    {
+        $this->staffOnly($admin, true);
+        $this->rate('member-admin-invite', $admin['id'], 12, 3600);
+        [$email,$link] = $this->transaction(function () use ($admin,$id) {
+            $this->query('UPDATE club_users SET status=status WHERE id=?', [$id]);
+            $email = $this->query("SELECT u.email FROM club_users u JOIN club_member_invites i ON i.user_id=u.id
+                WHERE u.id=? AND u.status='pending' AND u.verified_at IS NULL AND u.terms_at=0", [$id])->fetchColumn();
+            if (!$email) throw new ClubError('No pending invitation was found.',404);
+            $this->audit($admin['id'],'member_invite_resent',$id);
+            return [$email,$this->issueMemberInvitation($id)];
+        });
+        try { ($this->sendLink)($email,'activate-member',$link); }
+        catch (Throwable) { throw new ClubError('The invitation could not be delivered. Check SMTP and try again.',503); }
+    }
+
+    public function activateMemberAccount(array $data): void
+    {
+        if (($data['adult_terms'] ?? '') !== '1') throw new ClubError('Please confirm that you are 18 or older and accept the terms.');
+        $raw = is_string($data['token'] ?? null) ? $data['token'] : '';
+        if (!preg_match('/\A[a-f0-9]{64}\z/', $raw)) throw new ClubError('This invitation is invalid or has expired.');
+        $hash = WaterfrontIdentityRepository::hash(self::password($data['password'] ?? ''));
+        $this->transaction(function () use ($raw,$hash) {
+            $digest = hash('sha256',$raw);
+            $now = time();
+            $id = $this->query("SELECT user_id FROM club_tokens WHERE digest=? AND purpose='activate-member' AND expires_at>?",[$digest,$now])->fetchColumn();
+            if (!$id) throw new ClubError('This invitation is invalid or has expired.');
+            $this->query('UPDATE club_users SET status=status WHERE id=?', [$id]);
+            $draft = $this->query('SELECT program,organization,description,website FROM club_member_invites WHERE user_id=?',[$id])->fetch();
+            if (!$draft || !$this->query("DELETE FROM club_tokens WHERE digest=? AND purpose='activate-member' AND expires_at>?",[$digest,$now])->rowCount()
+                || !$this->query("UPDATE club_users SET password_hash=?,verified_at=?,created_at=?,terms_version=?,terms_at=?
+                    WHERE id=? AND role='member' AND status='pending' AND verified_at IS NULL AND terms_at=0",
+                    [$hash,$now,$now,self::TERMS,$now,$id])->rowCount()) {
+                throw new ClubError('This invitation is invalid or has expired.');
+            }
+            $this->billing()->enroll($id,$now,$draft['program']);
+            if ($draft['program']==='sponsor') {
+                $this->sponsors()->save(['id'=>$id,'role'=>'member','status'=>'pending','verified_at'=>$now],$draft);
+            }
+            $this->query('DELETE FROM club_tokens WHERE user_id=?',[$id]);
+            $this->audit($id,'member_invite_accepted',$id);
+        });
     }
 
     /** Hosting-terminal enrollment, never accessible as a public action. */
@@ -454,6 +547,39 @@ final class Club
             FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
             WHERE u.role='member' AND u.verified_at IS NOT NULL AND (?=1 OR u.status<>'suspended')
             AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!') ORDER BY u.created_at DESC LIMIT 100", [$includeSuspended?1:0,$term,$term])->fetchAll();
+    }
+
+    public function managedMembers(array $admin, string $search = '', string $program = ''): array
+    {
+        $this->staffOnly($admin, true);
+        $term = '%' . strtr(substr(strtolower(trim($search)), 0, 120), ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
+        $filter = isset(MembershipBilling::PROGRAMS[$program]) ? $program : '';
+        $active = MemberAccess::activeSql('u', time());
+        return $this->query("SELECT u.id,u.name,u.email,u.status,u.verified_at,COALESCE(r.county,'') AS county,
+            CASE WHEN u.status='active' AND NOT $active THEN 'expired' ELSE u.status END AS access_status,
+            COALESCE(p.program,i.program) AS program, COALESCE(org.organization,i.organization) AS organization,
+            org.state AS organization_state,i.invited_at, pa.partner_id,
+            COALESCE(a.phone,i.phone,(SELECT w.phone FROM club_website_requests w
+                WHERE w.email=u.email AND w.phone<>'' ORDER BY w.received_at DESC,w.id DESC LIMIT 1)) AS phone,
+            a.updated_at AS application_profile_at, m.id AS request_id,m.kind AS request_kind,m.state AS review_state,
+            o.id AS offer_id,o.state AS offer_state,v.verified_at AS payment_at,
+            CASE WHEN SUBSTR(v.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment,
+            t.ends_at AS offer_ends_at,g.grant_type
+            FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
+            LEFT JOIN club_membership_paths p ON p.user_id=u.id
+            LEFT JOIN club_member_invites i ON i.user_id=u.id
+            LEFT JOIN club_partner_accounts pa ON pa.user_id=u.id
+            LEFT JOIN club_sponsor_profiles org ON org.user_id=u.id
+            LEFT JOIN club_application_profiles a ON a.user_id=u.id
+            LEFT JOIN club_membership_requests m ON m.id=(SELECT recent.id FROM club_membership_requests recent
+                WHERE recent.user_id=u.id ORDER BY recent.created_at DESC,recent.kind DESC,recent.id DESC LIMIT 1)
+            LEFT JOIN club_membership_offers o ON o.request_id=m.id
+            LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
+            LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
+            WHERE u.role='member' AND u.status<>'suspended' AND (?='' OR COALESCE(p.program,i.program)=?)
+            AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!' OR LOWER(COALESCE(org.organization,i.organization)) LIKE ? ESCAPE '!')
+            ORDER BY u.created_at DESC,u.id DESC LIMIT 100", [$filter,$filter,$term,$term,$term])->fetchAll();
     }
 
     public function operators(array $u, string $search = '', bool $includeSuspended = true): array

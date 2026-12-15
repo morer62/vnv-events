@@ -5,6 +5,9 @@ $annualRates = $annualBilling->configuration();
 $statements = $annualStatements;
 $currentProgram = $onboarding['program'];
 $reservedFounder = $annualPath['founder_cents'] ?? null;
+$applicationProfile = $currentProgram==='member' && $u['status']==='pending' ? $club->applicationProfiles()->details($u,$u['id']) : null;
+$mayCompleteProfile = $currentProgram==='member' && $u['status']==='pending'
+    && !in_array($latestApplication['state'] ?? '', ['offer_pending','fulfilled','declined'], true);
 ?>
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker"><?= h($currentProgram === 'sponsor' ? 'Vendor / Sponsor' : 'Waterfront membership') ?></p><h2 id="wf-annual-title">Membership &amp; billing</h2>
@@ -32,7 +35,20 @@ $reservedFounder = $annualPath['founder_cents'] ?? null;
         <?php elseif ($annualRates['sponsor_cents']!==null): ?> · <?= h(MembershipBilling::dollars((int)$annualRates['sponsor_cents'])) ?> USD per year.
         <?php else: ?> · Annual sponsor pricing will be announced here.<?php endif; ?></p>
     <?php endif; ?>
-    <?php if ($u['status']==='pending' && !$annualStatus && $currentProgram): ?>
+    <?php if ($mayCompleteProfile): ?>
+        <details class="wf-invite-panel" id="application-profile"<?= !$applicationProfile || inputText($_POST,'action')==='application-profile-save' ? ' open' : '' ?>>
+            <summary><?= $applicationProfile ? 'Edit application profile' : 'Complete your application profile' ?></summary>
+            <p>The Level 1 club administrator can see these details and your photo to review your application. They are not public or part of your private community bio.</p>
+            <?php if ($applicationProfile): ?><img src="?view=application-photo&amp;id=<?= h($u['id']) ?>" width="100" height="100" style="object-fit:cover;border-radius:12px" alt="Your application photo"><?php endif; ?>
+            <?php startForm('application-profile-save',[],true); ?>
+            <label>Phone number <input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" required value="<?= h(inputText($_POST,'phone') ?: ($applicationProfile['phone'] ?? $club->applicationProfiles()->initialPhone($u))) ?>"></label>
+            <label>Introduce yourself <textarea name="introduction" required minlength="10" maxlength="400" rows="3"><?= h(inputText($_POST,'introduction') ?: ($applicationProfile['introduction'] ?? '')) ?></textarea></label>
+            <label><?= $applicationProfile ? 'Replace profile photo (optional)' : 'Profile photo (required)' ?> <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"<?= $applicationProfile ? '' : ' required' ?>></label>
+            <p class="wf-form-help">JPEG, PNG or WebP, up to 6 MB.</p>
+            <?php button('Save application profile'); ?>
+        </details>
+    <?php endif; ?>
+    <?php if ($u['status']==='pending' && !$annualStatus && ($currentProgram==='sponsor' || $applicationProfile)): ?>
         <?php startForm('annual-membership-request'); ?>
         <?php if ($currentProgram==='sponsor'):
             $org=$home['sponsor_profile'] ?? [];
@@ -53,7 +69,7 @@ $reservedFounder = $annualPath['founder_cents'] ?? null;
                 <label>Preferred pricing for members <input name="vendor_price" maxlength="250" value="<?= h(inputText($_POST,'vendor_price')) ?>"></label>
                 <label class="choice"><input type="checkbox" name="monthly_commitment" value="1"<?= isChecked($_POST,'monthly_commitment')?' checked':'' ?>> I will offer at least one experience each month at preferred member pricing.</label>
             </div>
-        <?php else: ?><p><a href="#private-profile">Edit your private profile</a> before you send your application. Sending it does not take a payment.</p><?php endif; ?>
+        <?php else: ?><p>Your application includes the profile and photo you saved above. Sending it does not take a payment.</p><?php endif; ?>
         <?php button('Send application for review'); ?>
     <?php endif; ?>
     <?php if ($currentProgram==='sponsor' && $annualStatus && $home['sponsor_profile']): $org=$home['sponsor_profile']; ?>

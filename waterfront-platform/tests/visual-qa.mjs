@@ -111,9 +111,9 @@ try {
   assert.equal(await page.locator('#invite-team').getAttribute('open'), '');
   await noOverflow(page);
   await page.screenshot({ path:join(output,'users-team-desktop.png'), fullPage:true });
-  await page.getByRole('link', { name:'Members', exact:true }).click();
+  await page.getByRole('link', { name:'Members & Partners', exact:true }).click();
   await page.getByRole('heading', { name:'My Users' }).waitFor();
-  assert.equal(await page.getByRole('link', { name:'Members', exact:true }).getAttribute('aria-current'), 'page');
+  assert.equal(await page.getByRole('link', { name:'Members & Partners', exact:true }).getAttribute('aria-current'), 'page');
   await page.screenshot({ path:join(output,'users-members-desktop.png'), fullPage:true });
   await page.setViewportSize({width:390,height:844});
   await page.waitForTimeout(300);

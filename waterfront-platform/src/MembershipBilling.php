@@ -159,6 +159,9 @@ final class MembershipBilling
             }
             if (!isset($this->club->serviceArea()->configured()[$this->q('SELECT county FROM club_member_regions WHERE user_id=?',[$member['id']])->fetchColumn()]))
                 throw new ClubError('Contact the club team to set your county first.');
+            if ($path['program'] === 'member' && !$this->club->applicationProfiles()->details($member, $member['id'])) {
+                throw new ClubError('Add your introduction and profile photo before sending the application.');
+            }
             if ($path['program'] === 'sponsor') {
                 if (!in_array($input['vendor'] ?? null, ['0','1'], true)) throw new ClubError('Choose vendor or sponsor only.');
                 $this->club->sponsors()->save($member,array_filter(array_intersect_key($input,array_flip(['organization','description','website'])), 'is_string'));
@@ -187,6 +190,8 @@ final class MembershipBilling
         $this->club->staffOnly($admin,true);
         $this->db->beginTransaction();
         try {
+            $memberId = $this->q('SELECT user_id FROM club_membership_requests WHERE id=?',[$id])->fetchColumn();
+            if ($memberId) $this->q('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
             $this->q('UPDATE club_membership_requests SET state=state WHERE id=?',[$id]);
             $request = $this->q("SELECT r.user_id,r.state,r.kind,u.status,u.verified_at,p.program,p.founder_cents,p.vendor_title,
                 COALESCE(g.county,'') AS county FROM club_membership_requests r
@@ -200,6 +205,9 @@ final class MembershipBilling
             $rates = $this->configuration();
             $program = $request['program'];
             if (!isset(self::PROGRAMS[$program])) throw new ClubError('The applicant needs to select a profile type.');
+            if ($program==='member' && $request['kind']==='initial' && !$this->club->applicationProfiles()->details($admin, $request['user_id'])) {
+                throw new ClubError('The member must complete their application profile before approval.',409);
+            }
             if ($program==='sponsor') {
                 if ($rates['sponsor_cents']===null) throw new ClubError('Set an annual sponsor price first.');
                 if ($request['vendor_title'] && !$vendorVerified)

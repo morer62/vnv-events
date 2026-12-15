@@ -3,6 +3,28 @@ const activities = [...document.querySelectorAll('[data-activity]')];
 const empty = document.getElementById('filter-empty');
 const vendorChoices = [...document.querySelectorAll('[data-wf-vendor-choice]')];
 const vendorFields = document.querySelector('[data-wf-vendor-fields]');
+for (const account of document.querySelectorAll('[data-wf-partner-account]')) {
+    const prefill = () => {
+        const profile = account.selectedOptions[0]?.dataset;
+        for (const name of ['name','summary','website']) {
+            const field = account.form?.elements.namedItem(name);
+            if (!field || !profile || (field.value && field.value !== field.dataset.lastPrefill)) continue;
+            field.value = field.dataset.lastPrefill = profile[name] || '';
+        }
+    };
+    account.addEventListener('change', prefill);
+    prefill();
+}
+for (const input of document.querySelectorAll('[data-wf-invite-program]')) {
+    const fields = input.form?.querySelector('[data-wf-invite-organization]');
+    if (!fields) continue;
+    const sync = () => {
+        fields.hidden = fields.disabled = input.value !== 'sponsor';
+        for (const field of fields.querySelectorAll('[data-wf-required]')) field.required = !fields.disabled;
+    };
+    input.addEventListener('change', sync);
+    sync();
+}
 if (vendorFields && vendorChoices.length) {
     const syncVendorForm = () => {
         const active = vendorChoices.some(item => item.checked && item.value === '1');
@@ -52,15 +74,16 @@ if (shell) {
     const navigation = document.getElementById('wf-sidebar');
     const mainContent = shell.querySelector('#main');
     const account = shell.querySelector('.wf-account');
-    const inviteLink = shell.querySelector('a[href="#invite-team"]');
-    inviteLink?.addEventListener('click', event => {
-        const invitation = document.getElementById('invite-team');
+    for (const inviteLink of shell.querySelectorAll('a[href="#invite-team"], a[href="#invite-member"]')) inviteLink.addEventListener('click', event => {
+        const invitation = document.getElementById(inviteLink.hash.slice(1));
         if (!invitation) return;
         event.preventDefault();
         invitation.open = true;
         invitation.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
         invitation.querySelector('input[name="name"]')?.focus({preventScroll:true});
     });
+    const linkedInvitation = document.querySelector(location.hash === '#invite-member' ? '#invite-member' : '#invite-team:target');
+    if (linkedInvitation) linkedInvitation.open = true;
     const navGroups = [...navigation.querySelectorAll('.wf-nav-group')];
     navGroups.forEach(group => {
         const heading = group.querySelector('.wf-nav-heading');

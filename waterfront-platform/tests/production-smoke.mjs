@@ -53,6 +53,7 @@ for (const email of emails) {
         ['?view=operations&section=smtp-settings', 'SMTP Providers'],
       ] : []),
       ...(process.argv.includes('--annual') ? [['?view=operations&section=annual-billing', 'Membership Pricing &amp; Payments']] : []),
+      ...(process.argv.includes('--users') ? [['?view=operations&section=users&tab=members', 'Add Member or Partner']] : []),
       ...(process.argv.includes('--service-area') ? [['?view=operations&section=service-area', 'Accepted Florida counties']] : []),
     ]) {
       const response = await fetch(base + view, { headers: { Cookie: cookie }, redirect: 'manual' });
@@ -70,6 +71,7 @@ for (const email of emails) {
           && !page.includes('Website requests are temporarily unavailable.'), 'Website request queue or migration is not ready');
       }
       if (view.includes('section=events')) assert.ok(page.includes('Archived ('), 'Experience archive is not deployed');
+      if (view.includes('section=users&tab=members')) assert.match(page,/<th scope="col">Payment<\/th>/);
       if (view.includes('section=service-area')) {
         for (const county of ['Broward','Miami-Dade','Palm Beach']) assert.ok(page.includes('Pause '+county));
       }
@@ -236,4 +238,8 @@ for (const path of publicPages) {
 for (const path of ['/club/.env','/club/src/bootstrap.php']) {
   const response = await fetch(origin + path, {redirect:'manual'});
   assert.equal(response.status,404,`Private path ${path} must not be served`);
+}
+if (process.argv.includes('--users')) {
+  const photo=await fetch(origin+'/club/index.php?view=application-photo&id='+'0'.repeat(32),{redirect:'manual'});
+  assert.equal(photo.status,401,'Application photos must require a Waterfront session');
 }

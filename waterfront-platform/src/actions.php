@@ -128,7 +128,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'local';
     $club->rate('write-ip', $ip, 120, 300);
     $mailMessage = 'If eligible, you will receive an email with the next step.';
-    if (in_array($action, ['signup', 'resend', 'forgot', 'login', 'verify', 'reset', 'activate-admin', 'activate-staff'], true)) {
+    if (in_array($action, ['signup', 'resend', 'forgot', 'login', 'verify', 'reset', 'activate-admin', 'activate-staff','activate-member'], true)) {
         $club->rate('auth-ip', $ip, 24, 900);
         $data = array_filter($data, 'is_scalar');
     }
@@ -142,6 +142,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message' => $action === 'verify' ? 'Email verified. You can now sign in.' : 'Password updated. Please sign in again.'];
         case 'activate-admin': $club->activateAdmin($data); return ['message' => 'Administrator access activated. You can now sign in.'];
         case 'activate-staff': $club->activateOperator($data, 'staff'); return ['message' => 'Team access activated. You can now sign in.'];
+        case 'activate-member': $club->activateMemberAccount($data); return ['message' => 'Account confirmed. Sign in to complete your membership application.'];
         case 'login': return $club->login($data);
         case 'logout': $club->logout($token); return ['message'=>'Signed out.'];
     }
@@ -153,6 +154,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'operator-invite':
             $club->inviteOperator($u, inputText($data, 'email'), inputText($data, 'name'), inputText($data, 'role'));
             return ['message'=>'Invitation sent. The recipient sets their own password.'];
+        case 'member-invite':
+            $club->inviteMember($u,$data);
+            return ['message'=>'Invitation sent. No payment or club access has been activated.'];
+        case 'member-invite-resend':
+            $club->resendMemberInvite($u,inputText($data,'member'));
+            return ['message'=>'Invitation resent. The previous link is no longer valid.'];
         case 'profile':
             return ['user' => $club->updateProfile($u, ['name' => inputText($data, 'name')]), 'message' => 'Profile saved.'];
         case 'member-profile':
@@ -320,6 +327,10 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'annual-membership-request':
             $club->billing()->request($u,$data);
             return ['message'=>'Membership request received. No payment was taken.'];
+        case 'application-profile-save':
+            $image = (($files['photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) ? null : postedPhoto($files);
+            $club->applicationProfiles()->save($u,inputText($data,'introduction'),inputText($data,'phone'),$image);
+            return ['message'=>'Application profile saved. The club team can review it with your application.'];
         case 'annual-membership-approve':
             $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
             return ['message'=>'Annual amount reserved in the account. No charge was made.'];

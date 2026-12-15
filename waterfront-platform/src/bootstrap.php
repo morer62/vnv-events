@@ -73,12 +73,15 @@ function sendClubLink(string $to, string $action, string $token): void
     $mail->Subject = match ($action) {
         'activate-admin' => 'Activate your Waterfront administrator account',
         'activate-staff' => 'Activate your Waterfront team account',
+        'activate-member' => 'Set up your Waterfront account',
         'verify' => 'Confirm your Waterfront email',
         default => 'Reset your Waterfront password',
     };
-    $mail->Body = (in_array($action, ['activate-admin','activate-staff'], true)
-        ? "You have been invited to join The Waterfront Mom Club team. Use this private link to set your password within one hour. Do not share it."
-        : 'Use this link to continue with The Waterfront Mom Club:') . "\n\n" . $url . "\n\nIf you did not request this, you can ignore this email.";
+    $mail->Body = match ($action) {
+        'activate-admin','activate-staff' => "You have been invited to join The Waterfront Mom Club team. Use this private link to set your password within one hour. Do not share it.",
+        'activate-member' => "The Waterfront Mom Club invited you to set up your account. Open this private link within 24 hours to set a password and review the club terms. This does not charge you or activate a membership.",
+        default => 'Use this link to continue with The Waterfront Mom Club:',
+    } . "\n\n" . $url . "\n\nIf you did not request this, you can ignore this email.";
     $mail->send();
 }
 
@@ -98,6 +101,7 @@ require_once dirname(__DIR__, 2) . '/src/Services/HashService.php';
 require_once __DIR__ . '/IdentityRepository.php';
 require_once __DIR__ . '/Club.php';
 require_once __DIR__ . '/ServiceArea.php';
+require_once __DIR__ . '/ApplicationProfiles.php';
 require_once __DIR__ . '/MemberAccess.php';
 require_once __DIR__ . '/MembershipRequests.php';
 require_once __DIR__ . '/MembershipBilling.php';

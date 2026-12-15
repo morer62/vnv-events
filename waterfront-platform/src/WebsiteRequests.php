@@ -30,25 +30,30 @@ final class WebsiteRequests
     {
         $name = self::field($data, 'name');
         $email = strtolower(self::field($data, 'email'));
-        $phone = self::field($data, 'phone');
         $interests = $data['interests'] ?? [];
         if (mb_strlen($name) < 2 || mb_strlen($name) > 120 || preg_match('/[\p{C}]/u', $name) || !preg_match('/\p{L}/u', $name)) {
             throw new ClubError('Enter your full name (2 to 120 characters).');
         }
         if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new ClubError('Enter a valid email address.');
-        if ($phone === '') throw new ClubError('Enter your phone number so the club team can call you.');
-        $invalidPhone = 'Enter a valid 10-digit US phone number.';
-        if (strlen($phone) > 32 || !preg_match('/^(?:\+1)?[0-9(). \-]+$/D', $phone)) throw new ClubError($invalidPhone);
-        $digits = preg_replace('/\D+/', '', $phone);
-        if (strlen($digits) === 11 && str_starts_with($digits, '1')) $digits = substr($digits, 1);
-        if (!preg_match('/^[2-9][0-9]{2}[2-9][0-9]{6}$/D', $digits)) throw new ClubError($invalidPhone);
-        $phone = '+1 (' . substr($digits, 0, 3) . ') ' . substr($digits, 3, 3) . '-' . substr($digits, 6);
+        $phone = self::normalizePhone(self::field($data, 'phone'));
         if (!is_array($interests) || count($interests) > count(self::INTERESTS)) throw new ClubError('Choose interests from the list.');
         foreach ($interests as $interest) {
             if (!is_string($interest) || !isset(self::INTERESTS[$interest])) throw new ClubError('Choose interests from the list.');
         }
         if (($data['consent'] ?? null) !== '1') throw new ClubError('Please allow the club team to contact you about this request.');
         return ['name'=>$name, 'email'=>$email, 'phone'=>$phone, 'interests'=>array_values(array_unique($interests))];
+    }
+
+    public static function normalizePhone(string $raw): string
+    {
+        $phone = trim($raw);
+        if ($phone === '') throw new ClubError('Enter your phone number so the club team can call you.');
+        $invalidPhone = 'Enter a valid 10-digit US phone number.';
+        if (strlen($phone) > 32 || !preg_match('/^(?:\+1)?[0-9(). \-]+$/D', $phone)) throw new ClubError($invalidPhone);
+        $digits = preg_replace('/\D+/', '', $phone);
+        if (strlen($digits) === 11 && str_starts_with($digits, '1')) $digits = substr($digits, 1);
+        if (!preg_match('/^[2-9][0-9]{2}[2-9][0-9]{6}$/D', $digits)) throw new ClubError($invalidPhone);
+        return '+1 (' . substr($digits, 0, 3) . ') ' . substr($digits, 3, 3) . '-' . substr($digits, 6);
     }
 
     private static function field(array $data, string $key): string

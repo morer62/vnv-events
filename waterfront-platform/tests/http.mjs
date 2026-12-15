@@ -179,7 +179,15 @@ try {
     assert.equal((await webAction(accountView,annualCookie,{action:'membership-path-save',program:'member'})).status,303);
     const annualProfile = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
     assert.match(annualProfile,/Founding price reserved: \$101\.50/);
-    assert.match(annualProfile,/Send application for review/);
+    assert.doesNotMatch(annualProfile,/>Send application for review</);
+    assert.equal((await webAction(accountView,annualCookie,{action:'annual-membership-request'})).status,422);
+    const profileForm = new FormData();
+    profileForm.set('csrf',annualProfile.match(/name="csrf" value="([a-f0-9]{64})"/)[1]);
+    profileForm.set('action','application-profile-save');
+    profileForm.set('phone','9545550110');
+    profileForm.set('introduction','A fictitious introduction for application QA.');
+    profileForm.set('photo',new Blob([execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})],{type:'image/png'}),'qa-profile.png');
+    assert.equal((await fetch(base+'/index.php?'+accountView,{method:'POST',redirect:'manual',headers:{Cookie:annualCookie},body:profileForm})).status,303);
     assert.equal((await webAction(accountView,annualCookie,{action:'annual-membership-request'})).status,303);
     const membershipRequest=cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("SELECT id FROM club_membership_requests WHERE user_id=?"); $q->execute([$argv[1]]); echo $q->fetchColumn();',annualQA.user.id]);
     assert.equal((await webAction('view=operations&section=membership',adminCookie,{action:'annual-membership-approve',request:membershipRequest})).status,303);
@@ -260,7 +268,7 @@ try {
     assert.deepEqual(memberAccess.sponsor_directory,[]);
     assert((await (await api('home',undefined,token)).json()).sponsor_directory.some(p=>p.organization==='QA Courtesy Studio'));
     assert.equal((await (await api('home',undefined,token)).json()).member_region.county,'Broward');
-    const partnerFixture = {category:'dining-social',name:'QA Local Partner',summary:'Disposable local-only partner',
+    const partnerFixture = {account:sponsor.user.id,category:'dining-social',name:'QA Local Partner',summary:'Disposable local-only partner',
       area:'Broward',benefit:'QA benefit',website:'https://example.test/qa',logo_url:'',sort_order:1,status:'draft'};
     assert.equal((await api('partner-save',partnerFixture,staff.token)).status,403);
     const savedPartner = await api('partner-save',partnerFixture,admin.token);
@@ -592,9 +600,11 @@ try {
     assert.match(teamDirectory,/Add New User/);
     assert.match(teamDirectory,/Send invitation/);
     assert.match(teamDirectory,/Level 1 · Administrator/);
-    assert.match(await (await adminGet('view=operations&section=partners')).text(),/Create partner draft/);
+    const partnerSetup=await (await adminGet('view=operations&section=partners')).text();
+    assert.match(partnerSetup,/Invite or find a partner in Users/);
+    assert.doesNotMatch(partnerSetup,/Create partner draft/);
     const searched = await (await adminGet('view=operations&section=users&tab=members&q=NoSuchMember')).text();
-    assert.match(searched,/No verified members found/);
+    assert.match(searched,/No accounts match this search/);
     assert.doesNotMatch(searched,/test-local@example.test/);
     const eventPanel = await (await adminGet('view=operations&section=events')).text();
     assert.match(eventPanel,/Create draft/);

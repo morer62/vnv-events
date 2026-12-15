@@ -408,10 +408,30 @@ $deny(fn()=>$partners->savePartner($admin,['category'=>'other','name'=>'Invalid'
     'partner categories cannot be invented');
 $deny(fn()=>$partners->savePartner($admin,['category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable QA only','website'=>'javascript:alert(1)','status'=>'published','sort_order'=>0]),422,
     'unsafe partner website is refused');
-$draftPartner=$partners->savePartner($admin,['category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','status'=>'draft','sort_order'=>1]);
+$invitation = ['program'=>'sponsor','name'=>'QA partner contact','email'=>'invited-partner@example.test','phone'=>'9545550110',
+    'county'=>'Broward','organization'=>'QA Local Partner','description'=>'Disposable local-only profile','website'=>'https://example.test/qa'];
+MembershipBilling::install($db);
+$deny(fn()=>$club->inviteMember($staff,$invitation),403,'Level 4 cannot invite a Waterfront member or partner');
+$linkedPartnerAccount = $club->inviteMember($admin,$invitation);
+$deny(fn()=>$club->inviteMember($admin,$invitation),409,'Linking a preferred partner never duplicates a Waterfront account');
+$firstInvite=$mail[$invitation['email']]['activate-member'];
+$club->resendMemberInvite($admin,$linkedPartnerAccount);
+$secondInvite=$mail[$invitation['email']]['activate-member'];
+$activate=['token'=>$secondInvite,'password'=>$goodPassword,'adult_terms'=>'1'];
+$deny(fn()=>$club->activateMemberAccount(array_replace($activate,['token'=>$firstInvite])),422,'Resend replaces the old member invitation');
+$deny(fn()=>$club->activateMemberAccount(array_replace($activate,['adult_terms'=>'0'])),422,'Invitee must personally accept terms');
+$club->activateMemberAccount($activate);
+$deny(fn()=>$club->activateMemberAccount($activate),422,'Member invitation is single use');
+$partnerContact=$club->user($club->login(['email'=>$invitation['email'],'password'=>$goodPassword])['token']);
+$assert($partnerContact['id']===$linkedPartnerAccount && $partnerContact['status']==='pending' && !$club->memberAccess()->active($linkedPartnerAccount),'Partner invitation creates a Level 5 account without approving or granting membership');
+$assert($club->sponsors()->profile($partnerContact)['organization']===$invitation['organization'],'Invited partner receives its organization details');
+$deny(fn()=>$partners->savePartner($admin,['category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','status'=>'draft','sort_order'=>1]),422,'New listings require an existing Vendor / Sponsor account');
+$draftPartner=$partners->savePartner($admin,['account'=>$linkedPartnerAccount,'category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','status'=>'draft','sort_order'=>1]);
 $assert(array_sum(array_map(fn($c)=>count($c['partners']),$partners->publicDirectory($iris)))===0,'draft partner is private to Level 1');
 $deny(fn()=>$partners->issueCode($referredUser,$draftPartner),404,'draft partner cannot issue a member code');
 $deny(fn()=>$partners->issueCode($fullMember,$draftPartner),403,'pending account cannot issue a member code');
+$deny(fn()=>$partners->savePartner($admin,['partner'=>$draftPartner,'category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile','benefit'=>'Test offer','status'=>'published']),422,'Unreviewed partner cannot publish a benefit');
+$club->sponsors()->review($admin,$linkedPartnerAccount,true);
 $partners->savePartner($admin,['partner'=>$draftPartner,'category'=>'dining-social','name'=>'QA Local Partner','summary'=>'Disposable local-only profile',
     'area'=>'Broward','benefit'=>'Local QA benefit','website'=>'https://example.test/qa','status'=>'published','sort_order'=>1]);
 $logoImage=imagecreatetruecolor(12,8); imagefill($logoImage,0,0,imagecolorallocate($logoImage,250,240,220));

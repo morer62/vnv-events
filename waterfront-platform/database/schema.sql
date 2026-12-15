@@ -27,6 +27,25 @@ CREATE TABLE IF NOT EXISTS club_service_counties (
     updated_at BIGINT NOT NULL,
     updated_by CHAR(32)
 );
+-- Private onboarding material is shared explicitly with the reviewing administrator.
+CREATE TABLE IF NOT EXISTS club_member_invites (
+    user_id CHAR(32) PRIMARY KEY,
+    program VARCHAR(10) NOT NULL,
+    phone VARCHAR(32) NOT NULL,
+    organization VARCHAR(140) NOT NULL DEFAULT '',
+    description VARCHAR(500) NOT NULL DEFAULT '',
+    website VARCHAR(300) NOT NULL DEFAULT '',
+    invited_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_application_profiles (
+    user_id CHAR(32) PRIMARY KEY,
+    introduction VARCHAR(400) NOT NULL,
+    phone VARCHAR(32) NOT NULL,
+    jpeg MEDIUMBLOB NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
 -- Public interest is independent of registration and paid membership.
 CREATE TABLE IF NOT EXISTS club_website_requests (
     id CHAR(32) PRIMARY KEY,
@@ -268,6 +287,12 @@ CREATE TABLE IF NOT EXISTS club_partner_logos (
     partner_id CHAR(32) PRIMARY KEY,
     jpeg MEDIUMBLOB NOT NULL,
     FOREIGN KEY (partner_id) REFERENCES club_partners(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_partner_accounts (
+    partner_id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32) UNIQUE,
+    FOREIGN KEY (partner_id) REFERENCES club_partners(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS club_partner_codes (
     code VARCHAR(16) PRIMARY KEY,

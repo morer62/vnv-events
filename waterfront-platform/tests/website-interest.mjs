@@ -210,12 +210,15 @@ try {
             assert.equal(await page.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
             assert.equal(await page.locator('.wf-profile-facts').getByText(county,{exact:true}).count(),1);
             if (program === 'member') {
-                await annual.getByRole('link',{name:'Edit your private profile'}).click();
-                await page.getByLabel(/Short bio/).fill('A fictional member for the browser test.');
-                await page.getByLabel(/General area/).fill('Miami');
-                await page.getByRole('button',{name:'Create private profile'}).click();
+                assert.equal(await annual.getByRole('button',{name:'Send application for review'}).count(),0);
+                assert.match(await annual.getByLabel('Phone number').inputValue(),/954.*555.*0110/);
+                await annual.getByLabel('Introduce yourself').fill('A fictional member for the browser test.');
+                await annual.getByLabel('Profile photo (required)').setInputFiles({name:'qa-photo.png',mimeType:'image/png',
+                    buffer:execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})});
+                await annual.getByRole('button',{name:'Save application profile'}).click();
                 await page.waitForURL(/#membership-billing$/);
-                assert.equal(await page.getByLabel(/Short bio/).inputValue(),'A fictional member for the browser test.');
+                await annual.getByText('Edit application profile',{exact:true}).click();
+                assert.equal(await annual.getByLabel('Introduce yourself').inputValue(),'A fictional member for the browser test.');
                 assert.equal(await annual.getByLabel('Organization').count(),0);
             } else {
                 await annual.getByLabel('Organization').fill('QA Waterfront Vendor');
@@ -408,6 +411,15 @@ try {
         await admin.goto(origin+'/club/index.php?view=operations&section=membership');
         const review = admin.locator('article').filter({hasText:email});
         if (program === 'sponsor') await review.getByRole('checkbox',{name:/First experience and preferred pricing verified/}).check();
+        else {
+            await review.getByText('View application profile',{exact:true}).click();
+            await review.getByText('A fictional member for the browser test.',{exact:true}).waitFor();
+            const photo=await review.getByRole('img',{name:/Application photo/}).getAttribute('src');
+            assert.match((await admin.request.get(origin+'/club/index.php'+photo)).headers()['content-type'],/^image\/jpeg/);
+            const visitor = await browser.newContext();
+            assert.equal((await visitor.request.get(origin+'/club/index.php'+photo)).status(),401);
+            await visitor.close();
+        }
         await review.locator('form').filter({has:admin.locator('input[value=annual-membership-approve]')}).getByRole('button').click();
         await admin.getByText('Annual amount reserved in the account. No charge was made.').waitFor();
         await page.setViewportSize({width:390,height:844});
@@ -429,9 +441,50 @@ try {
         assert.equal(await page.getByRole('link',{name:'My Events'}).count(),0,'There is no private event access before activation');
         await context.close();
     }
-    await adminContext.close();
     const database = JSON.parse(php(['-r','require "src/bootstrap.php"; $db=connectClub(); echo json_encode($db->query("SELECT (SELECT COUNT(*) FROM club_users) AS accounts, (SELECT COUNT(*) FROM club_membership_offers) AS statements, (SELECT COUNT(*) FROM club_membership_terms) AS terms, (SELECT COUNT(*) FROM club_membership_checkouts) AS checkouts")->fetch());']));
     assert.deepEqual(database,{accounts:3,statements:2,terms:0,checkouts:0});
+    await admin.setViewportSize({width:390,height:844});
+    await admin.goto(origin+'/club/index.php?view=operations&section=users&tab=members');
+    await admin.getByRole('link',{name:'Add Member or Partner'}).click();
+    const invitePanel=admin.locator('#invite-member');
+    await invitePanel.getByLabel('Profile type').selectOption('sponsor');
+    await invitePanel.getByLabel('Full name').fill('QA Partner Contact');
+    await invitePanel.getByLabel('Email',{exact:true}).fill('invited-vendor@example.test');
+    await invitePanel.getByLabel('Phone number').fill('9545550118');
+    await invitePanel.getByLabel('County').selectOption('Broward');
+    await invitePanel.getByLabel('Organization',{exact:true}).fill('QA Linked Studio');
+    await invitePanel.getByLabel('About the business').fill('A fictitious partner for local testing.');
+    await invitePanel.getByRole('button',{name:'Send account invitation'}).click();
+    const invitedRow=admin.getByRole('row').filter({hasText:'invited-vendor@example.test'});
+    await invitedRow.getByText('Invitation pending',{exact:true}).waitFor();
+    await invitedRow.getByText('No payment recorded',{exact:true}).waitFor();
+    await admin.screenshot({path:join(dir,'managed-members-mobile.png'),animations:'disabled'});
+    const inviteMail=(await readFile(join(dir,'mail.jsonl'),'utf8')).trim().split(/\r?\n/).map(JSON.parse).find(mail=>mail.to==='invited-vendor@example.test');
+    const inviteContext=await browser.newContext();
+    const invitePage=await inviteContext.newPage();
+    await invitePage.goto(inviteMail.url);
+    await invitePage.getByRole('heading',{name:'Accept your Waterfront invitation'}).waitFor();
+    await invitePage.getByLabel(/Password \(at least/).fill('Disposable-QA-323');
+    await invitePage.getByRole('checkbox',{name:/I am 18 or older/}).check();
+    await invitePage.getByRole('button',{name:'Accept your Waterfront invitation'}).click();
+    await invitePage.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
+    await invitePage.getByLabel('Email address').fill('invited-vendor@example.test');
+    await invitePage.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
+    await invitePage.getByRole('button',{name:'Sign in',exact:true}).click();
+    await invitePage.waitForURL(/view=dashboard/);
+    await invitePage.goto(origin+'/club/index.php?view=profile');
+    assert.equal(await invitePage.getByLabel('Organization',{exact:true}).inputValue(),'QA Linked Studio');
+    assert.equal(await invitePage.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
+    await inviteContext.close();
+    await admin.setViewportSize({width:1440,height:900});
+    await admin.reload();
+    await invitedRow.getByRole('link',{name:'Add member benefit listing'}).click();
+    const partnerEditor=admin.locator('#partner-editor');
+    assert.equal(await partnerEditor.getByLabel('Name',{exact:true}).inputValue(),'QA Linked Studio');
+    await partnerEditor.getByRole('button',{name:'Create partner draft'}).click();
+    await admin.getByRole('link',{name:'View linked user'}).waitFor();
+    await admin.screenshot({path:join(dir,'linked-partner-desktop.png'),animations:'disabled'});
+    await adminContext.close();
     console.log('Invitation, six experience reels, separate partner form and Level 1 follow-up, member/sponsor onboarding and schedule passed. No real email, checkout or activation. Screenshots: '+dir);
 } catch (error) {
     if (serverErrors.length) console.error(serverErrors.join('\n'));

@@ -25,17 +25,7 @@ final class Sponsors
             throw new ClubError('A verified Level 5 account is required.', 403);
         }
         $this->club->rate('sponsor-profile', $member['id'], 12, 3600);
-        $organization = trim((string)($data['organization'] ?? ''));
-        $description = trim((string)($data['description'] ?? ''));
-        $website = trim((string)($data['website'] ?? ''));
-        if ($organization === '' || mb_strlen($organization) > 140 || $description === '' || mb_strlen($description) > 500
-            || str_contains($organization, "\0") || str_contains($description, "\0")) {
-            throw new ClubError('Add an organization and a short description.');
-        }
-        if ($website !== '' && (strlen($website) > 300 || !filter_var($website, FILTER_VALIDATE_URL)
-            || !in_array(parse_url($website, PHP_URL_SCHEME), ['https'], true))) {
-            throw new ClubError('Use an HTTPS website URL or leave it blank.');
-        }
+        [$organization,$description,$website] = self::organizationDetails($data);
         $saved = $this->profile($member);
         if ($saved && $saved['organization'] === $organization && $saved['description'] === $description && $saved['website'] === $website) return false;
         $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
@@ -45,6 +35,22 @@ final class Sponsors
             [$member['id'],$organization,$description,$website,time()]);
         $this->club->audit($member['id'], 'sponsor_profile_submitted', $member['id']);
         return true;
+    }
+
+    public static function organizationDetails(array $data): array
+    {
+        $organization = trim(is_string($data['organization'] ?? null) ? $data['organization'] : '');
+        $description = trim(is_string($data['description'] ?? null) ? $data['description'] : '');
+        $website = trim(is_string($data['website'] ?? null) ? $data['website'] : '');
+        if ($organization === '' || mb_strlen($organization) > 140 || $description === '' || mb_strlen($description) > 500
+            || str_contains($organization, "\0") || str_contains($description, "\0")) {
+            throw new ClubError('Add an organization and a short description.');
+        }
+        if ($website !== '' && (strlen($website) > 300 || !filter_var($website, FILTER_VALIDATE_URL)
+            || !in_array(parse_url($website, PHP_URL_SCHEME), ['https'], true))) {
+            throw new ClubError('Use an HTTPS website URL or leave it blank.');
+        }
+        return [$organization,$description,$website];
     }
 
     public function queue(array $operator, string $state='', string $search=''): array
