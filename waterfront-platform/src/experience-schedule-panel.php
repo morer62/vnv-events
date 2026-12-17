@@ -10,23 +10,27 @@ $host=inputText($_GET,'host');
 if (!$admin || !isset($hosts[$host])) $host='';
 $status=inputText($_GET,'status');
 if (!isset(ExperienceCalendar::STATUSES[$status])) $status='';
+$reviewQueue=$mode==='list' && !$showArchive && $status==='review';
 $schedule=$club->workspaceEvents($u,$showArchive,$host,$status,$weekOnly?$week:null,(int)inputText($_GET,'page'));
 $events=$schedule['items'];
 $calendarLink=static fn(array $params=[])=>experienceUrl($params+['mode'=>$mode,'week'=>$week['date'],'host'=>$host,'status'=>$status,'page'=>null]);
 $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mode,'week'=>$week['date'],'host'=>$host,'status'=>$status],'#experience-'.$id);
 ?>
 <nav class="wf-user-tabs" aria-label="Experience views">
-    <a href="<?= h($calendarLink(['mode'=>'calendar','archived'=>null,'range'=>'week'])) ?>"<?= $mode==='calendar'?' aria-current="page"':'' ?>><?= panelIcon('calendar') ?> Calendar</a>
-    <a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all'])) ?>"<?= $mode==='list'&&!$showArchive?' aria-current="page"':'' ?>>List</a>
+    <a href="<?= h($calendarLink(['mode'=>'calendar','archived'=>null,'range'=>'week','status'=>$reviewQueue?null:$status])) ?>"<?= $mode==='calendar'?' aria-current="page"':'' ?>><?= panelIcon('calendar') ?> Calendar</a>
+    <a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all','status'=>$reviewQueue?null:$status])) ?>"<?= $mode==='list'&&!$showArchive&&!$reviewQueue?' aria-current="page"':'' ?>>List</a>
+    <?php if ($admin): ?><a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all','status'=>'review','host'=>'sponsors'])) ?>"<?= $reviewQueue?' aria-current="page"':'' ?>>Proposals awaiting review <span class="wf-user-badge"><?= $club->experienceReviewCount($u) ?></span></a><?php endif; ?>
     <?php if ($admin): ?><a href="<?= h($calendarLink(['mode'=>'list','archived'=>'1','range'=>'all','status'=>null])) ?>"<?= $showArchive?' aria-current="page"':'' ?>>Archived</a><?php endif; ?>
 </nav>
 <div class="wf-calendar-controls">
-    <?php if ($weekOnly): ?><div class="wf-calendar-heading"><h2><?= h($week['label']) ?></h2><span>Eastern Time</span></div>
+    <?php if ($reviewQueue): ?><div class="wf-calendar-heading"><h2>Sponsor proposals</h2><span>Open a proposal to edit it, request changes, or approve it by publishing.</span></div>
+    <?php elseif ($weekOnly): ?><div class="wf-calendar-heading"><h2><?= h($week['label']) ?></h2><span>Eastern Time</span></div>
+    <?php endif; if ($weekOnly): ?>
     <nav class="wf-row-actions" aria-label="Experience week">
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['previous']])) ?>">← Previous week</a>
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['today']])) ?>">Today</a>
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['next']])) ?>">Next week →</a>
-    </nav><?php else: ?><div class="wf-calendar-heading"><h2><?= $showArchive?'Archived experiences':'All dates' ?></h2><span>Eastern Time</span></div><?php endif; ?>
+    </nav><?php elseif (!$reviewQueue): ?><div class="wf-calendar-heading"><h2><?= $showArchive?'Archived experiences':'All dates' ?></h2><span>Eastern Time</span></div><?php endif; ?>
     <form class="wf-calendar-filter" method="get">
         <input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="events">
         <input type="hidden" name="mode" value="<?= h($mode) ?>">
@@ -40,9 +44,6 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
             <?php foreach (ExperienceCalendar::STATUSES as $key=>$label): ?><option value="<?= h($key) ?>"<?= $status===$key?' selected':'' ?>><?= h($label) ?></option><?php endforeach; ?>
         </select></label><button>Filter experiences</button>
     </form>
-    <?php if ($admin && !$showArchive): ?>
-    <a href="<?= h($calendarLink(['mode'=>'list','range'=>'all','status'=>'review'])) ?>">Proposals awaiting review ↗</a>
-    <?php endif; ?>
 </div>
 <?php if ($mode==='calendar'): ?>
 <?php if (!$events): ?><p role="status">No experiences in this week. <a href="<?= h($calendarLink(['mode'=>'list','range'=>'all'])) ?>">View all dates</a></p><?php endif; ?>
@@ -64,15 +65,17 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
 </div></div>
 <?php else: ?>
 <div id="experiences-table" class="wf-table-wrap" role="region" aria-label="Experiences" tabindex="0">
-<table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Experience</th><th scope="col" aria-sort="ascending">When (ET)</th>
+<table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Experience</th><th scope="col"<?= $reviewQueue?'':' aria-sort="ascending"' ?>>When (ET)</th>
 <th scope="col">Category</th><?php if ($admin): ?><th scope="col">Hosted by</th><?php endif; ?>
+<?php if ($reviewQueue): ?><th scope="col" aria-sort="ascending">Submitted (ET)</th><?php endif; ?>
 <th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
 <?php foreach ($events as $item): ?>
 <tr><td><strong><?= h($item['title']) ?></strong><br><small><?= h($item['location']) ?></small></td><td><?= h(eastern($item['starts_at'])) ?></td>
 <td><?= h(Club::CATEGORIES[$item['category']] ?? '') ?></td><?php if ($admin): ?><td><?= h($item['host_organization'] ?? 'Waterfront') ?></td><?php endif; ?>
+<?php if ($reviewQueue): ?><td><?= empty($item['host_submitted_at']) ? '—' : h(eastern($item['host_submitted_at'])) ?></td><?php endif; ?>
 <td><span class="wf-user-badge<?= $item['status']==='published'?' is-active':'' ?>"><?= h($experienceStatus($item)) ?></span></td>
 <td><a class="wf-row-action" href="<?= h($selectionLink($item['id'])) ?>">Open details</a></td></tr>
-<?php endforeach; if (!$events): ?><tr><td colspan="<?= $admin?6:5 ?>">No experiences to display.</td></tr><?php endif; ?>
+<?php endforeach; if (!$events): ?><tr><td colspan="<?= ($admin?6:5)+(int)$reviewQueue ?>"><?= $reviewQueue?'No proposals match your filters.':'No experiences to display.' ?></td></tr><?php endif; ?>
 </tbody></table></div>
 <?php if (!$weekOnly && ($schedule['page']>1 || $schedule['more'])): ?>
 <nav class="wf-row-actions wf-calendar-pagination" aria-label="Experience pages">

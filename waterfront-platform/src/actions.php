@@ -64,6 +64,9 @@ function noticeLabel(string $kind): string
         'club_invitation' => 'Complimentary invitation',
         'waitlist_promoted' => 'A spot is yours',
         'experience_cancelled' => 'Experience cancelled',
+        'experience_updated' => 'Experience details changed',
+        'experience_changes_requested' => 'Waterfront requested changes',
+        'experience_published' => 'Your experience was published',
         'photo_tag' => 'Photo tag request',
         'connection_request' => 'Connection request',
         'connection_accepted' => 'Connection accepted',
@@ -299,6 +302,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'update-experience':
             $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'));
             return ['message'=>'Draft updated.'];
+        case 'update-published-host-experience':
+            $updated=$club->updatePublishedHostedExperience($u,inputText($data,'experience'),array_filter($data,'is_scalar'));
+            return ['message'=>$updated?'Published experience updated.':'No changes to save.'];
         case 'duplicate-experience':
             $id = $club->duplicateExperience($u, inputText($data, 'experience'));
             return ['message'=>'A separate draft was created. Review its dates before publishing.', 'experience'=>$id];

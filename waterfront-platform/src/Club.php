@@ -991,7 +991,7 @@ final class Club
     }
 
     private const EXPERIENCE_WORKSPACE_SQL = "SELECT e.*,g.enabled AS gallery_enabled,ar.archived_at,h.organization AS host_organization,
-        h.user_id AS host_user_id,h.review_state AS host_review_state,h.review_note AS host_review_note
+        h.user_id AS host_user_id,h.review_state AS host_review_state,h.review_note AS host_review_note,h.submitted_at AS host_submitted_at
         FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id
         LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id";
 
@@ -1018,7 +1018,8 @@ final class Club
         $page=max(1,min(10000,$page));
         $size=30;
         $limit=$week===null?' LIMIT '.($size+1).' OFFSET '.(($page-1)*$size):'';
-        $items=$this->query(self::EXPERIENCE_WORKSPACE_SQL.' WHERE '.implode(' AND ',$where).' ORDER BY e.starts_at,e.id'.$limit,$args)->fetchAll();
+        $order=$status==='review' ? 'h.submitted_at,e.starts_at,e.id' : 'e.starts_at,e.id';
+        $items=$this->query(self::EXPERIENCE_WORKSPACE_SQL.' WHERE '.implode(' AND ',$where).' ORDER BY '.$order.$limit,$args)->fetchAll();
         return ['items'=>$week===null?array_slice($items,0,$size):$items,'page'=>$page,'more'=>$week===null && count($items)>$size];
     }
 
@@ -1041,6 +1042,15 @@ final class Club
         $this->staffOnly($admin,true);
         return $this->query('SELECT user_id,MAX(organization) AS organization FROM club_experience_hosts
             WHERE user_id IS NOT NULL GROUP BY user_id ORDER BY organization,user_id')->fetchAll();
+    }
+
+    public function experienceReviewCount(array $admin): int
+    {
+        $this->staffOnly($admin,true);
+        return (int)$this->query("SELECT COUNT(*) FROM club_experience_hosts h
+            JOIN club_experiences e ON e.id=h.experience_id
+            LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
+            WHERE e.status='draft' AND h.review_state='submitted' AND ar.experience_id IS NULL")->fetchColumn();
     }
 
     private function requireExperienceHost(array $u): void
@@ -1125,6 +1135,8 @@ final class Club
                 throw new ClubError('This proposal is not awaiting review.',409);
             }
             $this->audit($admin['id'],'host_experience_changes_requested',$id);
+            $owner=$this->query('SELECT user_id FROM club_experience_hosts WHERE experience_id=?',[$id])->fetchColumn();
+            if ($owner) $this->notify($owner,'experience_changes_requested',$event['title']);
         });
     }
 
@@ -1218,6 +1230,19 @@ final class Club
         ];
     }
 
+    public function experienceAdmissions(array $admin, string $eventId): array
+    {
+        $this->staffOnly($admin,true);
+        $row=$this->query("SELECT
+            SUM(CASE WHEN r.status='confirmed' AND c.reservation_id IS NULL THEN 1 ELSE 0 END) AS rsvp,
+            SUM(CASE WHEN r.status='confirmed' AND c.reservation_id IS NOT NULL THEN 1 ELSE 0 END) AS courtesy,
+            SUM(CASE WHEN r.status='invited' THEN 1 ELSE 0 END) AS invited,
+            SUM(CASE WHEN r.status='waitlist' THEN 1 ELSE 0 END) AS waiting,
+            SUM(CASE WHEN r.status='confirmed' AND r.checked_in_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in
+            FROM club_reservations r LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id WHERE r.experience_id=?",[$eventId])->fetch();
+        return array_map('intval',$row);
+    }
+
     public function saveTicketConfiguration(array $u, string $eventId, string $kind, array $data): void
     {
         $this->staffOnly($u, true);
@@ -1262,7 +1287,75 @@ final class Club
         });
     }
 
-    private static function experienceFields(array $data): array
+    public static function experienceRevision(array $row): string
+    {
+        return hash('sha256',json_encode(array_map(static fn($key)=>(string)$row[$key],self::EXPERIENCE_FIELDS),JSON_THROW_ON_ERROR));
+    }
+
+    private const EXPERIENCE_FIELDS = ['title','description','category','location','starts_at','ends_at','deadline','capacity'];
+
+    /** Level 1 can maintain approved sponsor events without replacing reservations or ticket terms. */
+    public function updatePublishedHostedExperience(array $admin, string $id, array $data): bool
+    {
+        $this->staffOnly($admin,true);
+        return $this->transaction(function () use ($admin,$id,$data): bool {
+            $previous=$this->lockEvent($id);
+            $host=$this->query("SELECT user_id FROM club_experience_hosts WHERE experience_id=? AND review_state='approved'",[$id])->fetch();
+            if (!$host || $previous['status']!=='published' || !in_array($previous['method'],['free','manual'],true)
+                || (int)$previous['starts_at']<=time()
+                || $this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?',[$id])->fetchColumn()) {
+                throw new ClubError('Only upcoming published sponsor experiences can be edited here.',409);
+            }
+            if (!hash_equals(self::experienceRevision($previous),(string)($data['revision'] ?? ''))) {
+                throw new ClubError('The experience changed since you opened it. Reload it before editing again.',409);
+            }
+            $fields=self::experienceFields($data,(int)$previous['deadline']);
+            $next=array_combine(self::EXPERIENCE_FIELDS,$fields);
+            $changes=array_filter(self::EXPERIENCE_FIELDS,static fn($field)=>(string)$previous[$field] !== (string)$next[$field]);
+            if (!$changes) return false;
+            if ($next['starts_at']<=time()) throw new ClubError('The new start time must be in the future.',409);
+            $logistics=array_intersect($changes,['location','starts_at','ends_at','deadline']);
+            $schedule=array_intersect($changes,['location','starts_at','ends_at']);
+            if ($logistics && !in_array($data['confirm_logistics'] ?? null,['1',true],true)) {
+                throw new ClubError('Confirm before changing the venue, schedule or registration deadline.',422);
+            }
+            if ($schedule && $this->query('SELECT 1 FROM club_reservations WHERE experience_id=? AND checked_in_at IS NOT NULL LIMIT 1',[$id])->fetchColumn()) {
+                throw new ClubError('The venue and event time cannot be changed after check-in begins for a guest.',409);
+            }
+            if ($next['capacity']<$this->reservedCount($id)) throw new ClubError('Capacity cannot be lower than confirmed places and invitations.',409);
+            if ($next['capacity']>(int)$previous['capacity'] && $this->query(
+                "SELECT 1 FROM club_reservations WHERE experience_id=? AND status='waitlist' LIMIT 1",[$id])->fetchColumn()) {
+                throw new ClubError('Capacity cannot be increased while members are waitlisted. The current queue must keep priority.',409);
+            }
+            if ($next['starts_at']!==(int)$previous['starts_at'] && $this->query(
+                'SELECT 1 FROM club_event_ticket_stages WHERE experience_id=? AND ends_at>? LIMIT 1',[$id,$next['starts_at']])->fetchColumn()) {
+                throw new ClubError('The new start time conflicts with an existing ticket stage.',409);
+            }
+            // Reserved tier allocations are unchanged. Do not reduce the overall ceiling below the issued places.
+            $this->query('UPDATE club_experiences SET title=?,description=?,category=?,location=?,starts_at=?,ends_at=?,deadline=?,capacity=? WHERE id=?',
+                [...$fields,$id]);
+            $this->audit($admin['id'],$logistics?'experience_logistics_updated':'experience_details_updated',$id);
+            if ($logistics) {
+                $recipients=$this->query("SELECT user_id FROM club_reservations
+                    WHERE experience_id=? AND status IN ('confirmed','invited','waitlist')",[$id])->fetchAll(PDO::FETCH_COLUMN);
+                if ($host['user_id']) $recipients[]=$host['user_id'];
+                foreach (array_unique($recipients) as $recipient) $this->notify($recipient,'experience_updated',$next['title']);
+            }
+            return true;
+        });
+    }
+
+    public function experienceHistory(array $admin, string $id): array
+    {
+        $this->staffOnly($admin,true);
+        return $this->query("SELECT a.action,a.created_at,COALESCE(u.name,'') AS actor
+            FROM club_audit a LEFT JOIN club_users u ON u.id=a.actor_id
+            WHERE a.subject=? AND a.action IN ('host_experience_submitted','host_experience_changes_requested',
+                'experience_updated','experience_published','experience_details_updated','experience_logistics_updated','experience_cancelled')
+            ORDER BY a.created_at DESC,a.id DESC LIMIT 20",[$id])->fetchAll();
+    }
+
+    private static function experienceFields(array $data, ?int $previousDeadline=null): array
     {
         $title = self::name($data['title'] ?? '');
         $cat = (string) ($data['category'] ?? '');
@@ -1272,7 +1365,8 @@ final class Club
         $start = self::localTime($data['starts'] ?? '');
         $end = self::localTime($data['ends'] ?? '');
         $deadline = self::localTime($data['deadline'] ?? '');
-        if (!isset(self::CATEGORIES[$cat]) || !$capacity || $loc === '' || strlen($loc) > 160 || $description === '' || strlen($description) > 3000 || $end <= $start || $deadline > $start || $deadline <= time()) {
+        if (!isset(self::CATEGORIES[$cat]) || !$capacity || $loc === '' || strlen($loc) > 160 || $description === '' || strlen($description) > 3000 || $end <= $start || $deadline > $start
+            || ($deadline <= time() && $deadline!==$previousDeadline)) {
             throw new ClubError('Check the category, capacity, location, description and event dates.');
         }
         return [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity];
@@ -1309,8 +1403,11 @@ final class Club
                     WHERE t.experience_id=? AND s.experience_id=? AND i.quantity>0 LIMIT 1',[$id,$id])->fetchColumn()) {
                     throw new ClubError('Configure at least one tier with inventory before publishing for manual admissions.',409);
                 }
-                if ($host) $this->query("UPDATE club_experience_hosts SET review_state='approved',review_note='',reviewed_at=?,reviewed_by=? WHERE experience_id=?",
-                    [time(),$u['id'],$id]);
+                if ($host) {
+                    $this->query("UPDATE club_experience_hosts SET review_state='approved',review_note='',reviewed_at=?,reviewed_by=? WHERE experience_id=?",
+                        [time(),$u['id'],$id]);
+                    $this->notify($host['id'],'experience_published',$e['title']);
+                }
             }
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
             if (!in_array($e['method'],['free','manual'],true)) throw new ClubError('Use the ticket operations workflow for this event.',409);

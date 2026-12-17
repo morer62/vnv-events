@@ -482,10 +482,16 @@ try {
     const hostedView='view=hosted-experiences';
     const hostTitle='Local QA sponsor workshop';
     const hostNow=Date.now();
-    const hosted=await webAction(hostedView,sponsorCookie,{action:'host-experience-save',title:hostTitle,
+    cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("UPDATE club_membership_paths SET vendor_title=?,vendor_plan=?,vendor_price=? WHERE user_id=?"); $q->execute(["QA & Sponsor Idea","Sample plan <private>","QA price",$argv[1]]);',sponsor.user.id]);
+    const guided=await (await webRead(hostedView+'&draft=intake',sponsorCookie)).text();
+    assert.match(guided,/How to propose an experience/);
+    assert.match(guided,/value="QA &amp; Sponsor Idea"/);
+    assert.match(guided,/Sample plan &lt;private&gt;/);
+    const hostDraft={title:hostTitle,
         description:'An isolated test proposal.',category:'solo',location:'Test venue',capacity:'12',
         starts:easternLocal(new Date(hostNow+45*60000)),ends:easternLocal(new Date(hostNow+180*60000)),
-        deadline:easternLocal(new Date(hostNow+30*60000))});
+        deadline:easternLocal(new Date(hostNow+30*60000))};
+    const hosted=await webAction(hostedView,sponsorCookie,{action:'host-experience-save',...hostDraft});
     assert.equal(hosted.status,303);
     const hostEventId=new URL(hosted.headers.get('location'),base).searchParams.get('edit');
     assert.match(hostEventId,/^[a-f0-9]{32}$/);
@@ -495,8 +501,21 @@ try {
     const filteredEvents=await (await webRead(eventsView+'&mode=list&host=sponsors',adminCookie)).text();
     assert.match(filteredEvents,/QA Courtesy Studio[\s\S]*Awaiting Waterfront review/);
     assert.ok(filteredEvents.includes(hostTitle) && !filteredEvents.includes(draft.title));
+    const reviewList=await (await webRead(eventsView+'&mode=list&host=sponsors&status=review',adminCookie)).text();
+    assert.match(reviewList,/Proposals awaiting review <span class="wf-user-badge">1/);
+    assert.match(reviewList,/Submitted \(ET\)/);
     assert.equal((await webAction(eventsView,adminCookie,{action:'publish-experience',experience:hostEventId})).status,303);
     assert.equal((await (await api('reserve',{experience:hostEventId},guest.token)).json()).status,'confirmed');
+    const liveView=eventsView+'&details='+hostEventId;
+    const published=await (await webRead(liveView,adminCookie)).text();
+    assert.match(published,/Edit published experience/);
+    const revision=published.match(/name="revision" value="([a-f0-9]{64})"/)?.[1];
+    assert.ok(revision);
+    assert.equal((await webAction(liveView,adminCookie,{action:'update-published-host-experience',experience:hostEventId,
+        ...hostDraft,location:'Updated sponsor venue',revision,confirm_logistics:'1'})).status,303);
+    const admissionPage=await (await webRead(liveView+'&tab=tickets',adminCookie)).text();
+    assert.match(admissionPage,/Confirmed RSVPs<\/dt><dd>1/);
+    assert.match(admissionPage,/Online ticket sales are not available/);
     const hostRosterView=hostedView+'&event='+hostEventId;
     const hostRoster=await (await webRead(hostRosterView,sponsorCookie)).text();
     const hostTicket=hostRoster.match(/name="reservation" value="([a-f0-9]{32})"/)?.[1];
@@ -528,6 +547,8 @@ try {
                     await page.getByRole('heading',{name:hostTitle,exact:true,level:2}).waitFor();
                     assert.equal(await page.getByText('Arrival recorded',{exact:true}).count(),1);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.getByText('How to propose an experience',{exact:true}).click();
+                    assert.ok(await page.getByRole('link',{name:'Start a draft'}).isVisible());
                     await page.getByText('Propose an experience',{exact:true}).click();
                     assert.ok(await page.getByRole('button',{name:'Save as draft'}).isVisible());
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -563,7 +584,17 @@ try {
                     await page.goto(base+'/index.php?'+eventsView+'&week='+easternLocal(new Date(hostNow+45*60000)).slice(0,10),{waitUntil:'domcontentloaded'});
                     const calendar=page.getByRole('region',{name:'Weekly experience calendar'});
                     assert.equal(await calendar.locator('.wf-calendar-day').count(),7);
+                    await page.getByRole('link',{name:/Proposals awaiting review/}).click();
+                    await page.getByRole('heading',{name:'Sponsor proposals',exact:true}).waitFor();
+                    await page.getByRole('columnheader',{name:'Submitted (ET)'}).waitFor();
+                    await page.goto(base+'/index.php?'+eventsView+'&week='+easternLocal(new Date(hostNow+45*60000)).slice(0,10),{waitUntil:'domcontentloaded'});
                     await calendar.getByRole('link',{name:new RegExp(hostTitle)}).click();
+                    await page.getByText('Edit published experience',{exact:true}).click();
+                    await page.locator('#edit-published-experience').getByLabel('Location',{exact:true}).waitFor();
+                    assert.equal(await page.locator('#edit-published-experience').getByLabel('Location',{exact:true}).inputValue(),'Updated sponsor venue');
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.getByRole('navigation',{name:'Experience workspace'}).getByRole('link',{name:'Tickets',exact:true}).click();
+                    await page.getByRole('heading',{name:'Admission summary',exact:true}).waitFor();
                     await page.getByRole('navigation',{name:'Experience workspace'}).getByRole('link',{name:'Reservations & Check-in'}).click();
                     await page.getByRole('region',{name:'Confirmed guests'}).getByText('Arrival recorded').waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -589,7 +620,8 @@ try {
                     assert.equal(await page.locator('#experience-'+manualId).count(),0);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?'+membershipView,{waitUntil:'domcontentloaded'});
-                    await page.getByRole('heading',{name:'Renewal requests'}).waitFor();
+                    await page.getByRole('navigation',{name:'Membership request views'}).getByRole('link',{name:'Renewals',exact:true}).click();
+                    await page.getByRole('region',{name:'Membership requests'}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?view=operations&section=crm',{waitUntil:'domcontentloaded'});
                     const leads=page.getByRole('region',{name:'CRM leads',exact:true});
@@ -627,15 +659,17 @@ try {
                     await assertContrast(page.getByRole('link',{name:'Discover Events',exact:true}));
                     await assertContrast(page.getByRole('link',{name:'Membership & payments',exact:true}));
                     await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
-                    await page.getByText(/^Active · Complimentary/).waitFor();
-                    assert.equal(await page.locator('textarea[name="bio"]').inputValue(),draftBio);
+                    await page.getByText('Membership active',{exact:true}).waitFor();
+                    await page.locator('.wf-profile-access').getByText('Complimentary',{exact:true}).waitFor();
+                    assert.equal(await page.locator('textarea[name="bio"], input[name="organization"]').count(),0);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-                    const sponsorEditor=page.locator('.wf-profile-sponsor summary');
-                    await sponsorEditor.focus();
+                    const accountEditor=page.getByText('Edit display name',{exact:true});
+                    await accountEditor.focus();
                     await page.keyboard.press('Enter');
-                    await page.locator('input[name="organization"]').waitFor();
+                    await page.getByLabel('Display name',{exact:true}).waitFor();
+                    await accountEditor.focus();
                     await page.keyboard.press('Enter');
-                    assert.equal(await page.locator('input[name="organization"]').isVisible(),false);
+                    assert.equal(await page.getByLabel('Display name',{exact:true}).isVisible(),false);
                     await page.screenshot({path:join(dir,'level5-profile-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                     await page.goto(base+'/index.php?view=mine',{waitUntil:'domcontentloaded'});
                     await page.getByText(/Complimentary ticket:.*QA Member Seat/).waitFor();

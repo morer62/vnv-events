@@ -1,12 +1,37 @@
-<?php declare(strict_types=1); ?>
+<?php declare(strict_types=1);
+$firstProposal=!$hostEvents;
+$firstIdea=$firstProposal ? ($club->billing()->path($u) ?? []) : [];
+$hasFirstIdea=!empty($firstIdea['vendor_title']) && !empty($firstIdea['vendor_plan']);
+$prefillFirstIdea=$hasFirstIdea && inputText($_GET,'draft')==='intake';
+$newProposalError=!empty($error) && inputText($_POST,'action')==='host-experience-save' && !inputText($_POST,'experience');
+?>
 <section class="wf-panel-page">
     <p class="kicker">Vendor / Sponsor workspace</p>
     <h1>Hosted Experiences</h1>
     <p>Propose an experience, then manage your guest list once Waterfront publishes it.</p>
-    <details id="new-host-experience" class="wf-invite-panel"<?= inputText($_POST,'action')==='host-experience-save' && !inputText($_POST,'experience') ? ' open' : '' ?>>
+    <details id="host-experience-guide" class="wf-invite-panel wf-host-guide">
+        <summary>How to propose an experience</summary>
+        <ol>
+            <li><strong>Describe the experience.</strong> Explain what members will do and who it is for.</li>
+            <li><strong>Confirm the essentials.</strong> Add the venue, capacity and registration dates in Eastern Time.</li>
+            <li><strong>Save and review.</strong> Check the draft, then send it to Waterfront. The club can ask for changes or publish it.</li>
+        </ol>
+        <p>Discuss paid proposals with Waterfront before publication. This form does not collect payments.</p>
+        <a class="wf-row-action" href="?view=hosted-experiences&amp;draft=new#new-host-experience">Start a draft</a>
+    </details>
+    <details id="new-host-experience" class="wf-invite-panel"<?= $newProposalError || $prefillFirstIdea || inputText($_GET,'draft')==='new' ? ' open' : '' ?>>
         <summary>Propose an experience</summary>
         <p>Include what members will do, where it will happen, and any conditions Waterfront should review.</p>
-        <?php startForm('host-experience-save'); $draftExperience=[]; require __DIR__ . '/experience-form-fields.php'; button('Save as draft'); ?>
+        <?php if ($hasFirstIdea && !$prefillFirstIdea): ?>
+        <p><a class="wf-row-action" href="?view=hosted-experiences&amp;draft=intake#new-host-experience">Use my first experience idea</a></p>
+        <?php endif; ?>
+        <?php if ($prefillFirstIdea): ?><p>Your idea is prefilled below. Review it and add the confirmed date, venue and capacity.</p>
+            <?php if (!empty($firstIdea['vendor_price'])): ?><p><strong>Member pricing proposed in your application:</strong> <?= h($firstIdea['vendor_price']) ?>. No checkout is enabled by this draft.</p><?php endif; ?>
+        <?php endif; ?>
+        <?php startForm('host-experience-save');
+        $draftExperience=$prefillFirstIdea ? ['title'=>$firstIdea['vendor_title'],'description'=>$firstIdea['vendor_plan']] : [];
+        $draftInput=$newProposalError ? $_POST : [];
+        require __DIR__ . '/experience-form-fields.php'; unset($draftInput); button('Save as draft'); ?>
     </details>
     <?php if ($rosterContext): $hostRoster=true; require __DIR__ . '/roster-panel.php'; endif; ?>
     <h2>Your experiences</h2>
@@ -45,7 +70,9 @@
         <?php if ($editable): ?>
         <details class="wf-invite-panel"<?= inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>>
             <summary>Edit proposal</summary>
-            <?php startForm('host-experience-save',['experience'=>$e['id']]); $draftExperience=$e; require __DIR__ . '/experience-form-fields.php'; button('Save changes'); ?>
+            <?php startForm('host-experience-save',['experience'=>$e['id']]); $draftExperience=$e;
+            $draftInput=inputText($_POST,'action')==='host-experience-save' && inputText($_POST,'experience')===$e['id'] ? $_POST : [];
+            require __DIR__ . '/experience-form-fields.php'; unset($draftInput); button('Save changes'); ?>
         </details>
         <div class="wf-experience-actions"><?php startForm('host-experience-submit',['experience'=>$e['id']]); button('Send for Waterfront review'); ?></div>
         <?php else: ?><p><?= nl2br(h($e['description'])) ?></p><?php endif; ?>

@@ -235,7 +235,7 @@ try {
                 'new-experience' => isset($result['experience']) ? experienceUrl(['details'=>$result['experience']],'#experience-'.$result['experience']) : experienceUrl(),
                 'restore-experience' => experienceUrl(['archived'=>null,'details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'ticket-draft-configure' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'tickets'],'#experience-tickets'),
-                'update-experience','publish-experience','publish-manual-experience','cancel-experience',
+                'update-experience','update-published-host-experience','publish-experience','publish-manual-experience','cancel-experience',
                 'gallery-toggle','staff-assignment','host-experience-return'
                     => experienceUrl(['details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'invite','complimentary-ticket' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
@@ -1110,6 +1110,18 @@ elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quan
 <?php button('Return proposal'); ?></details><?php endif; ?>
 <?php if ($admin && $e['status']==='draft'): ?><details class="wf-invite-panel"<?= inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
 <?php startForm('update-experience',['experience'=>$e['id']]); $draftExperience=$e; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Save draft'); ?></details><?php endif; ?>
+<?php if ($admin && $sponsorHosted && $e['host_review_state']==='approved' && $e['status']==='published' && (int)$e['starts_at']>time() && in_array($e['method'],['free','manual'],true)):
+$publishedEditFailed=!empty($error) && inputText($_POST,'action')==='update-published-host-experience' && inputText($_POST,'experience')===$e['id'];
+$staleEdit=$publishedEditFailed && inputText($_POST,'revision')!==Club::experienceRevision($e);
+?>
+<details class="wf-invite-panel wf-event-full" id="edit-published-experience"<?= $publishedEditFailed ? ' open' : '' ?>><summary>Edit published experience</summary>
+<p>Existing reservations and tickets stay in place. If you change the venue, time or registration deadline, we notify the host and affected guests in the club.</p>
+<?php if ($publishedEditFailed): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
+<?php startForm('update-published-host-experience',['experience'=>$e['id'],'revision'=>Club::experienceRevision($e)]);
+$draftExperience=$e; $draftInput=$publishedEditFailed && !$staleEdit ? $_POST : []; require dirname(__DIR__) . '/src/experience-form-fields.php'; unset($draftInput); ?>
+<label class="choice"><input type="checkbox" name="confirm_logistics" value="1"> Confirm any changes to the venue, time or registration deadline.</label>
+<?php button('Save published experience'); ?></details>
+<?php endif; ?>
 <?php if ($u['role']==='admin' && Community::enabled() && $e['status']==='published' && (int)$e['ends_at']<time()):
 startForm('gallery-toggle',['experience'=>$e['id'],'enabled'=>empty($e['gallery_enabled'])?1:0]); button(empty($e['gallery_enabled'])?'Open private album':'Close private album'); endif; ?>
 <?php if ($admin && $e['status']!=='cancelled'): $eventStaff=$club->staffDirectory($u); $eventAssignments=$club->staffAssignments($u); ?><details><summary>Event staff</summary>
@@ -1118,7 +1130,17 @@ $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experie
 <p><?= h($person['name']) ?> · <?= h($person['email']) ?></p>
 <?php startForm('staff-assignment',['experience'=>$e['id'],'staff'=>$person['id'],'assigned'=>$assigned?0:1]); button($assigned?'Remove assignment':'Assign to experience'); endforeach; ?>
 </details><?php endif; ?>
-<?php endif; endif; ?>
+<?php endif; if ($admin && $sponsorHosted): $eventHistory=$club->experienceHistory($u,$eventId); ?>
+<details class="wf-invite-panel wf-event-full"><summary>Experience history</summary>
+<?php if (!$eventHistory): ?><p>No review or publication activity yet.</p><?php else: ?>
+<ul class="wf-experience-history"><?php foreach ($eventHistory as $entry): ?>
+<li><strong><?= h(match($entry['action']) {
+    'host_experience_submitted'=>'Submitted for review', 'host_experience_changes_requested'=>'Returned for changes',
+    'experience_updated'=>'Draft edited', 'experience_published'=>'Published', 'experience_details_updated'=>'Published details edited',
+    'experience_logistics_updated'=>'Logistics updated and in-app notices sent', default=>'Cancelled'
+}) ?></strong> · <?= h(eastern($entry['created_at'])) ?> ET<?= $entry['actor']!=='' ? ' · '.h($entry['actor']) : '' ?></li>
+<?php endforeach; ?></ul><?php endif; ?>
+</details><?php endif; endif; ?>
 <?php if ($guestTab && !$showArchive && $admin && $e['status']==='published' && time()<(int)$e['starts_at']): $members=$club->applicants($u); ?>
 <?php if ($u['role']==='admin' && $e['status']==='published' && $e['method']==='free' && time() < (int)$e['deadline']): ?>
 <details><summary>Issue complimentary invitation</summary><?php startForm('invite',['experience'=>$e['id']]); ?>

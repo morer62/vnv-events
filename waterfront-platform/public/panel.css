@@ -273,6 +273,13 @@
 /* Experience actions stay together and secondary controls recede into a tidy grid. */
 .wf-panel #content article.wf-experience-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1rem;margin:1rem 0;padding:clamp(1rem,2vw,1.5rem);border:1px solid #d8dcd1;border-radius:.95rem;background:#fffdf8;box-shadow:0 7px 22px #142f3a09}
 .wf-experience-head{display:flex;align-items:start;justify-content:space-between;gap:1rem;grid-column:1/-1}
+.wf-panel .wf-host-guide{border-left:3px solid #b4995d;background:#fffcf6}
+.wf-host-guide ol,.wf-experience-history{display:grid;gap:.55rem;padding-inline-start:1.25rem}
+.wf-panel .wf-host-guide .wf-row-action{min-height:44px}
+#new-host-experience,#edit-published-experience{scroll-margin-top:5rem}
+.wf-admissions-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin:0 0 .7rem}
+.wf-admissions-counts div{padding:.65rem;border:1px solid #d5e3da;border-radius:.55rem;background:#f2f7ef}
+.wf-admissions-counts dt{font-weight:500}.wf-admissions-counts dd{margin:0;color:#214c42;font-size:1.25rem;font-weight:700}
 .wf-experience-head .kicker{margin:0 0 .3rem;color:#547267}.wf-panel #content .wf-experience-head h3{margin:0;font:400 clamp(1.4rem,2vw,1.9rem)/1.18 var(--serif,"Baskervville",Georgia,serif)}
 .wf-experience-mark{display:grid;place-items:center;flex:none;width:2.65rem;height:2.65rem;border:1px solid #d5c39a;border-radius:50%;color:#55766a;font:italic 1.45rem var(--serif,"Baskervville",Georgia,serif)}
 .wf-experience-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;grid-column:1/-1;padding:.7rem 0 1rem;border-bottom:1px solid #e0e4db}

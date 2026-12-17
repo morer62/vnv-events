@@ -12,6 +12,20 @@ $canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
         </div>
         <span class="wf-user-badge"><?= h($canConfigureTickets ? 'Draft setup' : ($e['method'] === 'manual' ? 'Manual admissions' : ($e['method'] === 'free' ? 'Free RSVP' : 'Read-only'))) ?></span>
     </div>
+    <?php if (!empty($e['host_organization']) && $e['status']==='published'): $admissions=$club->experienceAdmissions($u,$eventId); ?>
+    <section class="wf-ticket-card" aria-labelledby="wf-admissions-title">
+        <h5 id="wf-admissions-title">Admission summary</h5>
+        <dl class="wf-admissions-counts">
+        <div><dt>Confirmed RSVPs</dt><dd><?= $admissions['rsvp'] ?></dd></div>
+        <div><dt>Complimentary tickets</dt><dd><?= $admissions['courtesy'] ?></dd></div>
+        <div><dt>Pending invitations</dt><dd><?= $admissions['invited'] ?></dd></div>
+        <div><dt>Waitlisted</dt><dd><?= $admissions['waiting'] ?></dd></div>
+        <div><dt>Checked in</dt><dd><?= $admissions['checked_in'] ?></dd></div>
+        <div><dt>Places remaining</dt><dd><?= max(0,(int)$e['capacity']-$admissions['rsvp']-$admissions['courtesy']-$admissions['invited']) ?></dd></div>
+        </dl>
+        <p>Online ticket sales are not available for this experience.</p>
+    </section>
+    <?php endif; ?>
     <div class="wf-ticket-grid">
         <section class="wf-ticket-card" aria-labelledby="wf-ticket-types">
             <h5 id="wf-ticket-types">Ticket types</h5>

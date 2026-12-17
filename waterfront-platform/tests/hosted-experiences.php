@@ -74,15 +74,22 @@ $assert(array_column($club->hostedExperiences($first),'id')===[$id],'Sponsor lis
 $club->submitHostedExperience($first,$id);
 $assert($club->staffEvents($admin)[0]['id']===$id
     && $club->staffEvents($admin)[0]['host_review_state']==='submitted','Submitted proposal is visible at the top of the admin list');
+$assert($club->experienceReviewCount($admin)===1
+    && $club->workspaceEvents($admin,false,'sponsors','review',null,1)['items'][0]['id']===$id,'Submitted proposal appears in the review counter and dedicated list');
+$deny(fn()=>$club->experienceReviewCount($staff),403,'Level 4 cannot read the overall proposal count');
 $deny(fn()=>$club->saveHostedExperience($first,$details,$id),409,'Submitted proposal is locked for review');
 $deny(fn()=>$club->returnHostedExperience($staff,$id,'Clarify parking.'),403,'Level 4 cannot return a proposal');
 $club->returnHostedExperience($admin,$id,'Please clarify parking.');
 $assert($club->hostedExperiences($first)[0]['review_note']==='Please clarify parking.','Sponsor sees review feedback');
+$assert($club->experienceReviewCount($admin)===0 && in_array('experience_changes_requested',array_column($club->notices($first),'kind'),true),
+    'Returning a proposal removes it from the queue and notifies its host');
 $club->saveHostedExperience($first,array_replace($details,['description'=>'Parking is at the test venue.']),$id);
 $club->submitHostedExperience($first,$id);
 $club->publishExperience($admin,$id,true);
 $assert($club->hostedExperiences($first)[0]['review_state']==='approved'
     && $club->hostedExperiences($first)[0]['status']==='published','Publication approves the proposal and unlocks the host workspace');
+$assert($club->experienceReviewCount($admin)===0 && in_array('experience_published',array_column($club->notices($first),'kind'),true),
+    'Publishing clears the proposal counter and notifies the host');
 $deny(fn()=>$club->saveHostedExperience($first,$details,$id),409,'Sponsor cannot edit a published experience');
 $assert($club->reserve($attending,$id)==='confirmed' && $club->reserve($waitlisted,$id)==='waitlist'
     && $club->reserve($attending,$official)==='confirmed','Existing member reservation and capacity rules are unchanged');
@@ -91,6 +98,27 @@ $assert($roster['state']==='open' && array_column($roster['arrivals'],'name')===
     && $roster['waiting']===[['name'=>'Queued Guest','status'=>'waitlist']]
     && !array_key_exists('email',$roster['arrivals'][0]) && !array_key_exists('phone',$roster['arrivals'][0]),'Sponsor sees operational guest names and queue, not contact details');
 $ticket=$roster['arrivals'][0]['id'];
+$update=array_replace($details,['description'=>'Updated parking details.','revision'=>Club::experienceRevision($club->workspaceEvent($admin,$id))]);
+$deny(fn()=>$club->updatePublishedHostedExperience($first,$id,$update),403,'Sponsor cannot change a published event');
+$deny(fn()=>$club->updatePublishedHostedExperience($staff,$id,$update),403,'Level 4 cannot change a published event');
+$deny(fn()=>$club->updatePublishedHostedExperience($admin,$official,$update),409,'Live sponsor editor does not change Waterfront-hosted events');
+$deny(fn()=>$club->updatePublishedHostedExperience($admin,$id,array_replace($update,['location'=>'New venue'])),422,'Venue changes require explicit confirmation');
+$deny(fn()=>$club->updatePublishedHostedExperience($admin,$id,array_replace($update,['capacity'=>2])),409,'Capacity changes cannot let new RSVPs skip a waitlist');
+$assert($club->updatePublishedHostedExperience($admin,$id,$update),'Level 1 can update published details');
+$assert(!in_array('experience_updated',array_column($club->notices($attending),'kind'),true),'Description adjustments do not alert guests');
+$deny(fn()=>$club->updatePublishedHostedExperience($admin,$id,$update),409,'An outdated editor cannot overwrite a newer change');
+$update['revision']=Club::experienceRevision($club->workspaceEvent($admin,$id));
+$assert($club->updatePublishedHostedExperience($admin,$id,array_replace($update,['location'=>'New venue','confirm_logistics'=>'1'])),
+    'Level 1 can change a published venue after confirmation');
+$memberEvents=array_column($club->myExperiences($attending),null,'experience_id');
+$assert($club->rosterContext($first,$id)['arrivals'][0]['id']===$ticket
+    && $memberEvents[$id]['location']==='New venue','Venue changes preserve the ticket and update the guest presentation');
+$assert(count(array_filter($club->notices($first),fn($n)=>$n['kind']==='experience_updated'))===1
+    && in_array('experience_updated',array_column($club->notices($attending),'kind'),true)
+    && in_array('experience_updated',array_column($club->notices($waitlisted),'kind'),true),'Venue changes notify the host, confirmed and waitlisted guests');
+$assert(in_array('experience_logistics_updated',array_column($club->experienceHistory($admin,$id),'action'),true)
+    && $club->experienceAdmissions($admin,$id)===['rsvp'=>1,'courtesy'=>0,'invited'=>0,'waiting'=>1,'checked_in'=>0],
+    'Level 1 has audit history and actual admissions totals without a paid-sale claim');
 $otherTicket=$club->rosterContext($admin,$official)['arrivals'][0]['id'];
 $deny(fn()=>$club->rosterContext($other,$id),403,'Another sponsor cannot read a published roster');
 $deny(fn()=>$club->rosterContext($first,$official),403,'Sponsor cannot see the Waterfront roster');
@@ -99,6 +127,9 @@ $deny(fn()=>$club->checkIn($first,$id,$otherTicket),409,'A ticket from another e
 $deny(fn()=>$club->rosterContext($staff,$id),403,'Level 4 must be assigned');
 $club->assignStaff($admin,$id,$staff['id'],true);
 $club->checkIn($first,$id,$ticket);
+$update['revision']=Club::experienceRevision($club->workspaceEvent($admin,$id));
+$deny(fn()=>$club->updatePublishedHostedExperience($admin,$id,array_replace($update,['location'=>'Another venue','confirm_logistics'=>'1'])),
+    409,'The venue cannot change after an attendee checks in');
 $assert(!empty($club->rosterContext($admin,$id)['arrivals'][0]['checked_in_at'])
     && !empty($club->rosterContext($staff,$id)['arrivals'][0]['checked_in_at']),'Sponsor arrival is visible to admin and assigned staff');
 $deny(fn()=>$club->checkIn($first,$id,$ticket),409,'Duplicate check-in is rejected');
