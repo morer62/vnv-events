@@ -59,6 +59,17 @@ final class Community
         if (!$optIn) $this->statement("UPDATE club_photo_tags SET state='declined' WHERE recipient_id=? AND state IN ('pending','accepted')",[$u['id']]);
     }
 
+    public function saveTagPreference(array $u, bool $optIn): void
+    {
+        $this->member($u);
+        $this->profileOwner($u);
+        $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? 'ON DUPLICATE KEY UPDATE tag_opt_in=VALUES(tag_opt_in)'
+            : 'ON CONFLICT(user_id) DO UPDATE SET tag_opt_in=excluded.tag_opt_in';
+        $this->statement("INSERT INTO club_profiles (user_id,bio,area,tag_opt_in) VALUES (?,'','',?) ".$upsert, [$u['id'],(int)$optIn]);
+        if (!$optIn) $this->statement("UPDATE club_photo_tags SET state='declined' WHERE recipient_id=? AND state IN ('pending','accepted')",[$u['id']]);
+    }
+
     private function profileOwner(array $u): void
     {
         if (($u['role'] ?? '') !== 'member' || empty($u['verified_at']) || !in_array($u['status'], ['pending','active'], true)) {

@@ -7,26 +7,37 @@ $currentProgram = $onboarding['program'];
 $reservedFounder = $annualPath['founder_cents'] ?? null;
 $applicationProfile = $currentProgram==='member' && $u['status']==='pending' ? $club->applicationProfiles()->details($u,$u['id']) : null;
 $mayCompleteProfile = $currentProgram==='member' && $u['status']==='pending'
-    && !in_array($latestApplication['state'] ?? '', ['offer_pending','fulfilled','declined'], true);
+    && (!$annualStatus || ($annualStatus==='requested' && !$applicationProfile));
+$canApply = $u['status']==='pending' && (!$annualStatus || $mayCompleteProfile)
+    && ($term['state'] ?? '')!=='scheduled';
+$formAction = inputText($_POST,'action');
+$firstStep = !$currentProgram ? 1 : ($applicationProfile && $formAction!=='application-profile-save' ? 3 : 2);
+$reopenApplication = inputText($_GET,'application')==='continue'
+    || ($profileErrorAction && in_array($formAction,['membership-path-save','annual-membership-request','application-profile-save'],true));
 ?>
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
-    <p class="kicker"><?= h($currentProgram === 'sponsor' ? 'Vendor / Sponsor' : 'Waterfront membership') ?></p><h2 id="wf-annual-title">Membership &amp; billing</h2>
-    <?php if ($u['status']==='pending'): ?>
-    <ol class="wf-onboarding-steps" aria-label="Application progress">
-        <?php foreach (['Email verified','Profile','Review','Payment'] as $index=>$label): $step=$index+1; ?>
-        <li<?= $step===$onboarding['step'] ? ' aria-current="step"' : '' ?> class="<?= $step<$onboarding['step'] ? 'is-done' : '' ?>"><span aria-hidden="true"><?= $step<$onboarding['step'] ? '✓' : $step ?></span> <strong><?= h($label) ?></strong></li>
-        <?php endforeach; ?>
-    </ol>
+    <p class="kicker"><?= h($currentProgram === 'sponsor' ? 'Vendor / Sponsor' : 'Waterfront membership') ?></p><h2 id="wf-annual-title">My membership</h2>
     <div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
+    <?php if ($annualDirect && empty($annualDirect['verified_at'])): ?>
+        <?php require __DIR__ . '/annual-payment-status.php'; ?>
+        <?php if ($annualGate['sandbox']): ?><p class="wf-payment-notice">Stripe Sandbox · Test account only. Use a Stripe test card. No real charge is made.</p><?php endif; ?>
     <?php endif; ?>
-    <?php require __DIR__ . '/annual-payment-status.php'; ?>
-    <?php if ($annualGate['sandbox']): ?><p class="wf-payment-notice">Stripe Sandbox · Test account only. Use a Stripe test card. No real charge is made.</p><?php endif; ?>
-    <?php if (!$currentProgram || ($u['status']==='pending' && !$annualStatus)): ?>
+    <?php if ($canApply): ?>
+    <details class="wf-invite-panel wf-application-guide" id="membership-onboarding" data-wf-onboarding="<?= $firstStep ?>"
+        <?= $reopenApplication ? 'open data-wf-onboarding-resume' : '' ?>>
+    <summary>Continue my application</summary>
+    <div data-wf-onboarding-content>
+    <?php if ($currentProgram && !$annualStatus): ?><button type="button" class="wf-application-link" data-wf-application-back="1" hidden>Change profile type</button><?php endif; ?>
+    <?php endif; ?>
+    <?php if ($canApply && (!$currentProgram || !$annualStatus)): ?>
+    <div data-wf-application-step="1">
+    <h3>Choose your profile type</h3>
     <?php startForm('membership-path-save'); ?>
     <label>Profile type <select name="program" required><option value="">Choose a profile type</option><?php foreach (MembershipBilling::PROGRAMS as $key=>$label): ?>
         <option value="<?= h($key) ?>"<?= $currentProgram===$key?' selected':'' ?>><?= h($label) ?></option><?php endforeach; ?>
     </select></label>
     <?php button('Save profile type'); ?>
+    </div>
     <?php endif; ?>
     <?php if ($currentProgram): ?>
         <p><strong><?= h(MembershipBilling::PROGRAMS[$currentProgram]) ?></strong>
@@ -35,9 +46,9 @@ $mayCompleteProfile = $currentProgram==='member' && $u['status']==='pending'
         <?php elseif ($annualRates['sponsor_cents']!==null): ?> · <?= h(MembershipBilling::dollars((int)$annualRates['sponsor_cents'])) ?> USD per year.
         <?php else: ?> · Annual sponsor pricing will be announced here.<?php endif; ?></p>
     <?php endif; ?>
-    <?php if ($mayCompleteProfile): ?>
-        <details class="wf-invite-panel" id="application-profile"<?= !$applicationProfile || inputText($_POST,'action')==='application-profile-save' ? ' open' : '' ?>>
-            <summary><?= $applicationProfile ? 'Edit application profile' : 'Complete your application profile' ?></summary>
+    <?php if ($canApply && $mayCompleteProfile): ?>
+        <div id="application-profile" data-wf-application-step="2">
+            <h3><?= $applicationProfile ? 'Edit application profile' : 'Complete your application profile' ?></h3>
             <p>The Level 1 club administrator can see these details and your photo to review your application. They are not public or part of your private community bio.</p>
             <?php if ($applicationProfile): ?><img src="?view=application-photo&amp;id=<?= h($u['id']) ?>" width="100" height="100" style="object-fit:cover;border-radius:12px" alt="Your application photo"><?php endif; ?>
             <?php startForm('application-profile-save',[],true); ?>
@@ -45,14 +56,15 @@ $mayCompleteProfile = $currentProgram==='member' && $u['status']==='pending'
             <label>Introduce yourself <textarea name="introduction" required minlength="10" maxlength="400" rows="3"><?= h(inputText($_POST,'introduction') ?: ($applicationProfile['introduction'] ?? '')) ?></textarea></label>
             <label><?= $applicationProfile ? 'Replace profile photo (optional)' : 'Profile photo (required)' ?> <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"<?= $applicationProfile ? '' : ' required' ?>></label>
             <p class="wf-form-help">JPEG, PNG or WebP, up to 6 MB.</p>
-            <?php button('Save application profile'); ?>
-        </details>
+            <?php button($annualStatus ? 'Save application profile' : 'Save and continue'); ?>
+        </div>
     <?php endif; ?>
-    <?php if ($u['status']==='pending' && !$annualStatus && ($currentProgram==='sponsor' || $applicationProfile)): ?>
+    <?php if ($canApply && !$annualStatus && ($currentProgram==='sponsor' || $applicationProfile)): ?>
         <?php startForm('annual-membership-request'); ?>
         <?php if ($currentProgram==='sponsor'):
             $org=$home['sponsor_profile'] ?? [];
         ?>
+            <div data-wf-application-step="2"><h3>Organization details</h3>
             <p>Participating vendors offer at least one club experience a month and give Waterfront members preferred pricing. The club reviews your first experience before authorizing payment.</p>
             <div class="wf-annual-fields">
             <label>Organization <input name="organization" required maxlength="140" autocomplete="organization" value="<?= h(inputText($_POST,'organization') ?: ($org['organization'] ?? '')) ?>"></label>
@@ -69,9 +81,34 @@ $mayCompleteProfile = $currentProgram==='member' && $u['status']==='pending'
                 <label>Preferred pricing for members <input name="vendor_price" maxlength="250" value="<?= h(inputText($_POST,'vendor_price')) ?>"></label>
                 <label class="choice"><input type="checkbox" name="monthly_commitment" value="1"<?= isChecked($_POST,'monthly_commitment')?' checked':'' ?>> I will offer at least one experience each month at preferred member pricing.</label>
             </div>
-        <?php else: ?><p>Your application includes the profile and photo you saved above. Sending it does not take a payment.</p><?php endif; ?>
-        <?php button('Send application for review'); ?>
+            <button type="button" data-wf-application-next hidden>Review application</button>
+            </div>
+        <?php endif; ?>
+        <div data-wf-application-step="3"><h3>Review your application</h3>
+        <?php if ($currentProgram==='member'): ?>
+            <dl class="wf-profile-facts"><div><dt>Name</dt><dd><?= h($u['name']) ?></dd></div>
+            <div><dt>Phone</dt><dd><?= h($applicationProfile['phone']) ?></dd></div>
+            <div><dt>Introduction</dt><dd><?= nl2br(h($applicationProfile['introduction'])) ?></dd></div></dl>
+            <p>Your saved photo is included in this application.</p>
+        <?php else: ?>
+            <dl class="wf-profile-facts" data-wf-application-review hidden><div><dt>Organization</dt><dd data-wf-review="organization"></dd></div>
+            <div data-wf-review-vendor hidden><dt>First experience</dt><dd data-wf-review="vendor_title"></dd></div></dl>
+        <?php endif; ?>
+        <p>Sending your application does not take a payment.</p>
+        <div class="wf-application-actions">
+            <button type="button" data-wf-application-back="2" class="button wf-secondary" hidden>Edit application</button>
+            <button type="submit">Send application for review</button>
+        </div>
+        </div></form>
     <?php endif; ?>
+    <?php if ($canApply): ?></div></details>
+    <dialog id="wf-application-dialog" class="wf-provider-dialog wf-application-dialog" aria-labelledby="wf-application-title">
+        <div class="wf-provider-dialog-head"><div><p class="kicker">The Waterfront Mom Club</p><h3 id="wf-application-title">My membership application</h3></div>
+        <button type="button" data-wf-onboarding-close aria-label="Close application">×</button></div>
+        <div class="wf-application-body"><p class="wf-application-progress" data-wf-application-progress aria-live="polite"></p>
+        <?php if ($reopenApplication && $profileErrorAction): ?><p class="wf-payment-notice" role="alert"><?= h($error) ?></p><?php endif; ?>
+        </div>
+    </dialog><?php endif; ?>
     <?php if ($currentProgram==='sponsor' && $annualStatus && $home['sponsor_profile']): $org=$home['sponsor_profile']; ?>
         <dl class="wf-profile-facts"><div><dt>Organization</dt><dd><?= h($org['organization']) ?></dd></div>
         <?php if ($annualPath['vendor_title']): ?><div><dt>First experience</dt><dd><?= h($annualPath['vendor_title']) ?></dd></div><?php endif; ?></dl>

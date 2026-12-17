@@ -35,6 +35,77 @@ if (vendorFields && vendorChoices.length) {
     syncVendorForm();
 }
 
+const guide = document.querySelector('[data-wf-onboarding]');
+const applicationDialog = document.getElementById('wf-application-dialog');
+if (guide && applicationDialog && typeof applicationDialog.showModal === 'function') {
+    const content = guide.querySelector('[data-wf-onboarding-content]');
+    const progress = applicationDialog.querySelector('[data-wf-application-progress]');
+    const close = applicationDialog.querySelector('[data-wf-onboarding-close]');
+    const steps = [...content.querySelectorAll('[data-wf-application-step]')];
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'button';
+    trigger.textContent = guide.querySelector('summary').textContent;
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-controls', applicationDialog.id);
+    guide.before(trigger);
+    progress.parentElement.append(content);
+    guide.hidden = true;
+
+    let current = guide.dataset.wfOnboarding;
+    function showStep(number) {
+        const step = steps.find(item => item.dataset.wfApplicationStep === number);
+        if (!step) return;
+        current = number;
+        for (const item of steps) item.hidden = item !== step;
+        const changeType = content.querySelector('[data-wf-application-back="1"]');
+        if (changeType) changeType.hidden = number === '1';
+        progress.textContent = `Step ${number} of 3`;
+        applicationDialog.scrollTop = 0;
+        const heading = step.querySelector('h3');
+        heading.tabIndex = -1;
+        heading.focus({preventScroll: true});
+    }
+    function openApplication() {
+        applicationDialog.showModal();
+        showStep(current);
+    }
+    trigger.addEventListener('click', openApplication);
+    close.addEventListener('click', () => applicationDialog.close());
+    applicationDialog.addEventListener('close', () => trigger.focus({preventScroll: true}));
+    for (const back of content.querySelectorAll('[data-wf-application-back="2"]')) back.hidden = false;
+    content.addEventListener('click', event => {
+        const back = event.target.closest('[data-wf-application-back]');
+        if (back) showStep(back.dataset.wfApplicationBack);
+    });
+    const next = content.querySelector('[data-wf-application-next]');
+    if (next) {
+        next.hidden = false;
+        const review = () => {
+            if (!next.form.reportValidity()) return;
+            for (const field of content.querySelectorAll('[data-wf-review]')) {
+                field.textContent = next.form.elements.namedItem(field.dataset.wfReview).value;
+            }
+            content.querySelector('[data-wf-review-vendor]').hidden = next.form.elements.namedItem('vendor').value !== '1';
+            content.querySelector('[data-wf-application-review]').hidden = false;
+            showStep('3');
+        };
+        next.addEventListener('click', review);
+        next.form.addEventListener('submit', event => {
+            if (current === '2') {
+                event.preventDefault();
+                review();
+            }
+        });
+    }
+    if (guide.hasAttribute('data-wf-onboarding-resume')) {
+        openApplication();
+        const url = new URL(location.href);
+        url.searchParams.delete('application');
+        history.replaceState(history.state, '', url);
+    }
+}
+
 function renderActivities() {
     const selected = new Set(filters.filter(input => input.checked).map(input => input.dataset.category));
     for (const item of activities) item.hidden = !selected.has(item.dataset.activity);

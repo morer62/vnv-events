@@ -108,6 +108,42 @@ final class MembershipRequests
         ];
     }
 
+    /** Compact web queue. Applicant photos and introduction are only read in the selected dossier. */
+    public function workspace(array $operator, string $tab, string $search, int $page): array
+    {
+        $this->operator($operator);
+        $where = match ($tab) {
+            'renewals' => "m.kind='renewal' AND u.status IN ('active','expired')",
+            'history' => "u.status IN ('active','expired') OR (u.status='pending' AND m.state IN ('declined','fulfilled'))",
+            default => "u.status='pending' AND (m.state IS NULL OR m.state NOT IN ('declined','fulfilled'))",
+        };
+        $kind = $tab==='renewals' ? 'renewal' : 'initial';
+        $from = "FROM club_users u
+            LEFT JOIN club_membership_requests m ON ".($tab==='renewals' ? 'm.user_id=u.id AND m.kind=?' : 'm.id=(SELECT mr.id FROM club_membership_requests mr
+                WHERE mr.user_id=u.id AND mr.kind=? ORDER BY mr.created_at DESC,mr.id DESC LIMIT 1)')."
+            LEFT JOIN club_member_regions r ON r.user_id=u.id
+            LEFT JOIN club_membership_paths p ON p.user_id=u.id
+            LEFT JOIN club_application_profiles a ON a.user_id=u.id
+            LEFT JOIN club_membership_offers o ON o.request_id=m.id
+            LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
+            WHERE u.role='member' AND u.verified_at IS NOT NULL AND ($where)";
+        $params = [$kind];
+        if ($search!=='') {
+            $from .= ' AND (LOWER(u.name) LIKE ? OR LOWER(u.email) LIKE ?)';
+            $pattern = '%'.mb_strtolower($search).'%';
+            array_push($params,$pattern,$pattern);
+        }
+        $pages = max(1,(int)ceil((int)$this->query("SELECT COUNT(*) $from",$params)->fetchColumn()/20));
+        $page = max(1,min($pages,$page));
+        $offset = ($page-1)*20;
+        $rows = $this->query("SELECT u.id AS user_id,u.name,u.email,u.status AS account_status,COALESCE(r.county,'') AS county,
+            m.id AS request_id,m.state AS review_state,COALESCE(m.created_at,u.created_at) AS created_at,p.program,
+            CASE WHEN a.user_id IS NULL THEN 0 ELSE 1 END AS has_profile,o.state AS offer_state,v.verified_at
+            $from ORDER BY CASE WHEN m.state IN ('requested','offer_pending') THEN 0 ELSE 1 END,
+                COALESCE(m.created_at,u.created_at) DESC,COALESCE(m.id,u.id) DESC LIMIT 20 OFFSET $offset",$params)->fetchAll();
+        return ['rows'=>$rows,'page'=>$page,'pages'=>$pages];
+    }
+
     public function memberRequests(array $user): array
     {
         if (($user['role'] ?? '') !== 'member') throw new ClubError('Membership requests are for members.',403);

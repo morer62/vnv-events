@@ -472,6 +472,24 @@
 .wf-onboarding-status p,.wf-payment-notice p { margin:.25rem 0 0; }
 .wf-annual-profile .wf-payment-notice,.wf-onboarding-home .wf-payment-notice { background:#f7f0e2; color:#544021; }
 .wf-annual-profile label.choice { min-height:44px; align-items:center; }
+.wf-application-guide[hidden], .wf-application-dialog [hidden] { display:none !important; }
+.wf-application-dialog .kicker { margin:0 0 .3rem; }
+.wf-application-dialog .wf-application-body { padding:1.25rem clamp(1.1rem,4vw,2rem) max(1.25rem,env(safe-area-inset-bottom)); }
+.wf-application-dialog .wf-application-body form { padding:0; }
+.wf-application-dialog [data-wf-application-step] > h3 { margin:.4rem 0 .75rem; overflow-wrap:anywhere; }
+.wf-application-progress { color:#405e59; font-weight:600; border-bottom:2px solid #b4995d; padding-bottom:.6rem; }
+.wf-application-dialog .wf-application-link { min-height:44px; padding:0; color:#284a40; background:transparent; text-decoration:underline; }
+.wf-application-dialog .wf-profile-facts dd { overflow-wrap:anywhere; }
+.wf-application-actions { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+.wf-application-actions button { min-height:44px; }
+.wf-panel .wf-membership-table { min-width:34rem; }
+.wf-membership-table tbody th { white-space:normal; overflow-wrap:anywhere; }
+.wf-membership-table .wf-user-badge { white-space:normal; }
+.wf-membership-table .wf-row-action { min-height:44px; }
+body:has(.wf-application-dialog[open]) { overflow:hidden; }
+@media(max-width:600px) {
+    .wf-application-dialog { position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; }
+}
 .wf-annual-profile form:has([data-wf-vendor-choice]):not(:has([data-wf-vendor-choice][value="1"]:checked)) [data-wf-vendor-fields] { display:none; }
 @media(max-width:530px) { .wf-onboarding-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .wf-annual-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:12px; }

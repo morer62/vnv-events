@@ -221,8 +221,7 @@ try {
             const signedInSignup=await page.request.get(origin+'/club/index.php?view=signup',{maxRedirects:0});
             assert.equal(signedInSignup.status(),303);
             assert.equal(signedInSignup.headers().location,'index.php?view=dashboard');
-            await page.locator('.wf-onboarding-home time').waitFor();
-            assert.match(await page.locator('.wf-onboarding-home time').innerText(), /\d+ Jan 2035 · \d+:\d+ [AP]M EST/);
+            assert.equal(await page.locator('.wf-onboarding-home time').count(),0,'Drafts do not show the payment schedule');
             const toggle = page.getByRole('button',{name:'Toggle navigation'});
             await toggle.click();
             await page.waitForFunction(() => {
@@ -233,19 +232,29 @@ try {
             await page.locator('#wf-sidebar').getByRole('link',{name:'Profile & Membership'}).click({timeout:5000});
             await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
             const annual = page.locator('#membership-billing');
-            await annual.getByText('Membership payments: Closed').waitFor();
+            const startApplication = annual.getByRole('button',{name:'Continue my application'});
+            await startApplication.click();
+            const wizard = annual.getByRole('dialog');
+            await wizard.getByText('Step 2 of 3').waitFor();
+            const bounds = await wizard.boundingBox();
+            assert.ok(bounds && bounds.width === width && bounds.x === 0);
+            await page.keyboard.press('Escape');
+            assert.equal(await wizard.isVisible(),false);
+            assert.equal(await startApplication.evaluate(button=>document.activeElement===button),true);
+            await startApplication.click();
             assert.equal(await page.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
-            assert.equal(await page.locator('.wf-profile-facts').getByText(county,{exact:true}).count(),1);
             if (program === 'member') {
                 assert.equal(await annual.getByRole('button',{name:'Send application for review'}).count(),0);
                 assert.match(await annual.getByLabel('Phone number').inputValue(),/954.*555.*0110/);
                 await annual.getByLabel('Introduce yourself').fill('A fictional member for the browser test.');
                 await annual.getByLabel('Profile photo (required)').setInputFiles({name:'qa-photo.png',mimeType:'image/png',
                     buffer:execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})});
-                await annual.getByRole('button',{name:'Save application profile'}).click();
-                await page.waitForURL(/#membership-billing$/);
-                await annual.getByText('Edit application profile',{exact:true}).click();
-                assert.equal(await annual.getByLabel('Introduce yourself').inputValue(),'A fictional member for the browser test.');
+                await annual.getByRole('button',{name:'Save and continue'}).click();
+                await wizard.getByText('Step 3 of 3').waitFor();
+                await wizard.locator('dd').getByText('A fictional member for the browser test.',{exact:true}).waitFor();
+                await page.reload();
+                await startApplication.click();
+                await wizard.getByText('Step 3 of 3').waitFor();
                 assert.equal(await annual.getByLabel('Organization').count(),0);
             } else {
                 await annual.getByLabel('Organization').fill('QA Waterfront Vendor');
@@ -258,11 +267,18 @@ try {
                 await annual.getByLabel('Experience plan').fill('A fictional monthly waterfront group brunch.');
                 await annual.getByLabel('Preferred pricing for members').fill('Example: $15 for members.');
                 await annual.getByRole('checkbox',{name:/one experience each month/}).check();
+                await wizard.getByRole('button',{name:'Review application'}).click();
+                await wizard.getByText('Step 3 of 3').waitFor();
+                await wizard.getByText('QA Waterfront Vendor',{exact:true}).waitFor();
             }
             await page.screenshot({path:join(dir,`${program}-profile-mobile.png`),animations:'disabled'});
+            await page.setViewportSize({width:1440,height:900});
+            const desktopDialog=await wizard.boundingBox();
+            assert.ok(desktopDialog && desktopDialog.width < 800 && desktopDialog.x > 0);
+            await page.screenshot({path:join(dir,`${program}-profile-desktop.png`),animations:'disabled'});
             await annual.getByRole('button',{name:'Send application for review'}).click();
             await annual.getByText('In review',{exact:true}).waitFor();
-            assert.equal(await annual.locator('[aria-current=step] strong').innerText(),'Review');
+            assert.equal(await annual.locator('.wf-onboarding-status').count(),1);
             assert.equal(await annual.getByRole('button',{name:/Send application|Pay annual|Run Stripe/}).count(),0);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
             await page.setViewportSize({width:1440,height:900});
@@ -436,11 +452,15 @@ try {
     await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).click();
     await admin.getByText(/Sponsor profile review saved/).waitFor();
     for (const {context,page,email,program} of profiles) {
-        await admin.goto(origin+'/club/index.php?view=operations&section=membership');
-        const review = admin.locator('article').filter({hasText:email});
+        await admin.goto(origin+'/club/index.php?view=operations&section=membership&q='+encodeURIComponent(email));
+        assert.equal(await admin.locator('#membership-dossier').count(),0);
+        await admin.setViewportSize({width:390,height:844});
+        assert.ok(await admin.getByRole('region',{name:'Membership requests'}).evaluate(node=>node.scrollWidth>node.clientWidth && getComputedStyle(node).overflowX==='auto'));
+        await admin.getByRole('link',{name:/View details for Website QA/}).click();
+        const review = admin.locator('#membership-dossier');
+        await admin.setViewportSize({width:1440,height:900});
         if (program === 'sponsor') await review.getByRole('checkbox',{name:/First experience and preferred pricing verified/}).check();
         else {
-            await review.getByText('View application profile',{exact:true}).click();
             await review.getByText('A fictional member for the browser test.',{exact:true}).waitFor();
             const photo=await review.getByRole('img',{name:/Application photo/}).getAttribute('src');
             assert.match((await admin.request.get(origin+'/club/index.php'+photo)).headers()['content-type'],/^image\/jpeg/);
@@ -457,7 +477,7 @@ try {
         await annual.getByText('Approved · Waiting for payment to open',{exact:true}).waitFor();
         await annual.locator('time').waitFor();
         assert.equal(await annual.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
-        assert.match(await annual.locator('.wf-annual-statement').innerText(),program==='sponsor' ? /sponsor membership/ : /founding membership|Waterfront annual membership/i);
+        assert.match(await annual.getByRole('table').innerText(),program==='sponsor' ? /sponsor membership/ : /founding membership|Waterfront annual membership/i);
         await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
         await page.locator('.wf-topbar .wf-avatar').waitFor();
         await page.getByLabel('Account menu').click();
@@ -505,12 +525,14 @@ try {
     assert.equal(await invitePage.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
     await inviteContext.close();
     await admin.setViewportSize({width:1440,height:900});
-    await admin.reload();
-    await invitedRow.getByRole('link',{name:'Add member benefit listing'}).click();
+    await admin.goto(origin+'/club/index.php?view=operations&section=sponsors&q=invited-vendor');
+    await invitedRow.getByRole('link',{name:'Open profile'}).click();
     const partnerEditor=admin.locator('#partner-editor');
+    await partnerEditor.getByText('Add member-facing listing',{exact:true}).click();
     assert.equal(await partnerEditor.getByLabel('Name',{exact:true}).inputValue(),'QA Linked Studio');
     await partnerEditor.getByRole('button',{name:'Create partner draft'}).click();
-    await admin.getByRole('link',{name:'View linked user'}).waitFor();
+    await partnerEditor.getByRole('button',{name:'Save partner',exact:true}).waitFor();
+    await admin.locator('#sponsor-details').getByRole('link',{name:/Edit account/}).waitFor();
     await admin.screenshot({path:join(dir,'linked-partner-desktop.png'),animations:'disabled'});
     await adminContext.close();
     console.log('Invitation, six experience reels, separate partner form and Level 1 follow-up, member/sponsor onboarding and schedule passed. No real email, checkout or activation. Screenshots: '+dir);

@@ -165,6 +165,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'member-profile':
             $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
             return ['message'=>'Private profile saved.'];
+        case 'photo-tag-preference':
+            $club->community()->saveTagPreference($u,isChecked($data,'tag_opt_in'));
+            return ['message'=>'Photo tag preference saved.'];
         case 'sponsor-profile-save':
             $updated = $club->sponsors()->save($u,$data);
             return ['message'=>$updated ? 'Sponsor profile sent for review.' : 'No changes were made to your sponsor profile.'];

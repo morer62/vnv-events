@@ -142,7 +142,8 @@ try {
     assert.equal(dashboard.experiences.length,0);
     const memberCookie=await webSession(signup.email);
     const pendingProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
-    assert.match(pendingProfile,/Create private profile/);
+    assert.match(pendingProfile,/Continue my application/);
+    assert.doesNotMatch(pendingProfile,/name="bio"|name="area"/);
     assert.match(pendingProfile,/Choose your profile type/);
     assert.doesNotMatch(pendingProfile,/The Waterfront team is reviewing your application/);
     const pendingWallet=await webRead('view=my-benefits',memberCookie);
@@ -158,8 +159,7 @@ try {
     assert.equal(savedDraft.connections,null);
     assert.deepEqual(savedDraft.partner_categories,[]);
     const savedProfilePage=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
-    assert.match(savedProfilePage,/Private QA introduction &lt;test&gt;/);
-    assert.doesNotMatch(savedProfilePage,/Private QA introduction <test>/);
+    assert.doesNotMatch(savedProfilePage,/Private QA introduction/,'legacy private notes are not displayed in onboarding');
     assert.equal((await api('read-notices',{},'unknown')).status,401);
 
     const admin = await verifiedAccount('owner@example.test','QA Event Owner','admin');
@@ -216,11 +216,21 @@ try {
     assert.equal((await fetch(base+'/index.php?'+accountView,{method:'POST',redirect:'manual',headers:{Cookie:annualCookie},body:profileForm})).status,303);
     assert.equal((await webAction(accountView,annualCookie,{action:'annual-membership-request'})).status,303);
     const membershipRequest=cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("SELECT id FROM club_membership_requests WHERE user_id=?"); $q->execute([$argv[1]]); echo $q->fetchColumn();',annualQA.user.id]);
+    const queueView='view=operations&section=membership&q=annual-qa';
+    const reviewQueue=await (await webRead(queueView,adminCookie)).text();
+    assert.match(reviewQueue,/Annual Profile QA/);
+    assert.match(reviewQueue,/In review/);
+    assert.doesNotMatch(reviewQueue,/A fictitious introduction|application-photo/);
+    const dossier=await (await webRead(queueView+'&person='+annualQA.user.id,adminCookie)).text();
+    assert.match(dossier,/A fictitious introduction/);
+    assert.match(dossier,/Authorize annual payment/);
+    assert.equal((await webRead(queueView+'&person='+annualQA.user.id,annualCookie)).status,403);
     assert.equal((await webAction('view=operations&section=membership',adminCookie,{action:'annual-membership-approve',request:membershipRequest})).status,303);
     const approvedAnnual = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
     assert.match(approvedAnnual,/Membership statements/);
     assert.match(approvedAnnual,/Waiting for checkout/);
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
+    assert.doesNotMatch(approvedAnnual,/Continue my application|Send application for review/);
     // Separate the synthetic signup/authorization scenario from the large
     // operations suite that also uses the exact same loopback IP.
     cli(['-r','require "src/bootstrap.php"; $stmt=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); $stmt->execute([hash("sha256","write-ip|127.0.0.1|".(intdiv(time(),300)*300))]);']);
@@ -260,7 +270,7 @@ try {
     assert.equal(identityAfter.user.role,'member');
     const membershipView='view=operations&section=membership';
     const applicationPage=(await (await fetch(base+'/index.php?'+membershipView,{headers:{Cookie:adminCookie}})).text()).split('<main id="main"')[1];
-    assert.match(applicationPage, /New applicants[\s\S]*QA Member/);
+    assert.match(applicationPage, /Membership requests[\s\S]*QA Member[\s\S]*Not submitted/);
     assert.doesNotMatch(applicationPage,/Approve for contract/);
     assert.equal((await webAction(usersView,adminCookie,{action:'courtesy-term-grant',...gift})).status,303);
     assert.equal((await api('courtesy-term-grant',gift,admin.token)).status,200,'repeat grant is idempotent');
@@ -269,7 +279,14 @@ try {
     assert.equal(memberAccess.access_term.complimentary,true);
     assert.equal(memberAccess.access_term.state,'active');
     assert.equal(memberAccess.membership_offers.length,0,'a direct gift creates no financial offer');
-    assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/class="wf-profile-status"[^>]*>Active[^<]*Complimentary/);
+    const activeProfile=await (await webRead('view=profile',memberCookie)).text();
+    assert.match(activeProfile,/Membership active[\s\S]*Complimentary/);
+    assert.doesNotMatch(activeProfile,/Continue my application|Send application for review|Membership payments: Closed/);
+    assert.match(await (await webRead(membershipView+'&queue=history&q=QA%20Member',adminCookie)).text(),/QA Member[\s\S]*>Active</);
+    assert.equal((await webAction('view=profile',memberCookie,{action:'photo-tag-preference',tag_opt_in:'1'})).status,303);
+    const preserved=(await (await api('home',undefined,token)).json()).member_profile;
+    assert.equal(preserved.bio,draftBio);
+    assert.equal(preserved.area,'Sunrise');
     assert.equal((await webAction('view=profile',memberCookie,{action:'membership-renewal-request'})).status,303);
     assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/Renewal: Request received/);
     const requested=await (await api('home',undefined,token)).json();
