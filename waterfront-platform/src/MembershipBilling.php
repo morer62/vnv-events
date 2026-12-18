@@ -89,8 +89,16 @@ final class MembershipBilling
         $scheduled = !empty($settings['payments_enabled']) && $opens !== null;
         $provider = $scheduled ? $this->club->paymentProviders()->annualReady() : false;
         $sandbox = $memberEmail !== null && $this->club->paymentProviders()->annualSandboxReady($memberEmail);
-        return ['open'=>$scheduled && $provider && $opens <= $now,'opens_at'=>$opens,
-            'scheduled'=>$scheduled,'provider_ready'=>$provider,'sandbox'=>$sandbox];
+        $open = $scheduled && $provider && $opens <= $now;
+        $status = match (true) {
+            $open => 'open',
+            $sandbox => 'sandbox',
+            $opens === null => 'unscheduled',
+            !$scheduled => 'paused',
+            $opens > $now => 'scheduled',
+            default => 'unavailable',
+        };
+        return ['open'=>$open,'opens_at'=>$opens,'scheduled'=>$scheduled,'provider_ready'=>$provider,'sandbox'=>$sandbox,'status'=>$status];
     }
 
     public function toggle(array $admin, bool $enabled): void

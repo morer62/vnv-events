@@ -242,6 +242,9 @@ try {
     const approvedAnnual = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
     assert.match(approvedAnnual,/Membership statements/);
     assert.match(approvedAnnual,/Waiting for checkout/);
+    assert.match(approvedAnnual,/data-state="unscheduled"/);
+    assert.match(approvedAnnual,/No payment is due yet\. Your approved price is reserved/);
+    assert.doesNotMatch(approvedAnnual,/wf-table-wrap[^>]+Membership statements/);
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
     assert.doesNotMatch(approvedAnnual,/Continue my application|Send application for review/);
     // Separate the synthetic signup/authorization scenario from the large

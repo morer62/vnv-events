@@ -56,7 +56,7 @@ $admin=$user('owner','','admin');
 $staff=$user('manager','','staff');
 MembershipBilling::install($db);
 $check((int)$billing->path($legacy)['founder_cents']===10150,'Previously registered applicant keeps founding price');
-$check((int)$billing->configuration()['member_cents']===29000 && !$billing->gate()['open'],'USD annual rates installed; gateway starts closed');
+$check((int)$billing->configuration()['member_cents']===29000 && !$billing->gate()['open'] && $billing->gate()['status']==='unscheduled','USD annual rates installed; no opening time has been announced');
 $deny(fn()=>$billing->toggle($staff,true),403);
 $deny(fn()=>$billing->toggle($admin,true),422);
 $deny(fn()=>$billing->save($admin,'290','101.50','','2026-12-31T23:59',true),422);
@@ -67,8 +67,9 @@ $billing->save($admin,'300','110','','2027-01-08T09:30',false);
 MembershipBilling::install($db);
 $check((int)$billing->path($member)['founder_cents']===10150,'Settings and repeat migration do not reprice reservations');
 $check(MembershipBilling::date($billing->gate()['opens_at'])==='8 Jan 2027 · 9:30 AM EST','Schedule uses day month year and Eastern time');
+$check($billing->gate()['status']==='paused','A saved date does not mean checkout is enabled');
 $billing->toggle($admin,true);
-$check(!$billing->gate(strtotime('2027-01-08T15:00:00Z'))['open'],'Scheduled date does not open without a ready provider');
+$check($billing->gate(strtotime('2027-01-08T15:00:00Z'))['status']==='unavailable' && !$billing->gate(strtotime('2027-01-08T15:00:00Z'))['open'],'Reached date does not open checkout without a ready provider');
 $deny(fn()=>$billing->request($legacy,[]),422);
 $billing->profile($legacy,'member');
 $deny(fn()=>$billing->request($member,[]),422);
@@ -112,14 +113,14 @@ $providerId=$providers->save($admin,['provider_type'=>'stripe','provider_name'=>
     'environment'=>'sandbox','public_key'=>'pk_test_fixture123','secret_key'=>'sk_test_fixture123','webhook_secret'=>'whsec_fixture123']);
 $providers->verify($admin,$providerId); $providers->activate($admin,$providerId);
 $opening=$billing->gate()['opens_at'];
-$check(!$billing->gate($opening-1)['open'] && $billing->gate($opening)['open'],'No early payment; sandbox opens only at scheduled instant in local test mode');
+$check($billing->gate($opening-1)['status']==='scheduled' && $billing->gate($opening)['status']==='open','No early payment; sandbox opens only at scheduled instant in local test mode');
 $db->exec('UPDATE club_membership_billing SET opens_at=1'); // Simulate a reached date in an isolated fixture.
 $gateway=new AnnualFixtureGateway();
 $payments=new MembershipPayments($db,$club,$gateway);
 $billing->toggle($admin,false);
 $_ENV['WATERFRONT_ENV']='production';
 $_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']=$member['email'];
-$check(!$billing->gate()['open'] && $billing->gate(null,$member['email'])['sandbox']
+$check(!$billing->gate()['open'] && $billing->gate(null,$member['email'])['status']==='sandbox'
     && !$billing->gate(null,$sponsor['email'])['sandbox'],'Hosted Sandbox is limited to the dedicated account and leaves public checkout closed');
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='1';
 $deny(fn()=>$payments->createForMember($member,$offer,'platform'),409);

@@ -14,13 +14,21 @@ $formAction = inputText($_POST,'action');
 $firstStep = !$currentProgram ? 1 : ($applicationProfile && $formAction!=='application-profile-save' ? 3 : 2);
 $reopenApplication = inputText($_GET,'application')==='continue'
     || ($profileErrorAction && in_array($formAction,['membership-path-save','annual-membership-request','application-profile-save'],true));
+$paymentDue = $annualDirect && !$annualDirect['verified_at'] && !$annualDirect['paid_at'];
+$canCheckout = $annualGate['open'] || $annualGate['sandbox'];
+$payLabel = $annualGate['sandbox'] ? 'Run Stripe test payment' : 'Pay annual membership';
 ?>
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker"><?= h($currentProgram === 'sponsor' ? 'Vendor / Sponsor' : 'Waterfront membership') ?></p><h2 id="wf-annual-title">My membership</h2>
-    <div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
-    <?php if ($annualDirect && empty($annualDirect['verified_at'])): ?>
+    <?php if ($paymentDue): ?>
+    <section class="wf-billing-card" aria-labelledby="wf-pay-next">
+        <div><p class="kicker">Approved membership</p><h3 id="wf-pay-next"><?= h($annualDirect['concept']) ?></h3>
+        <p><?= $annualGate['sandbox'] ? 'Stripe Sandbox · No real charge will be made.' : ($annualGate['open'] ? 'Your payment is ready in Stripe.' : 'No payment is due yet. Your approved price is reserved.') ?></p></div>
+        <p class="wf-billing-amount"><?= h(MembershipBilling::dollars((int)$annualDirect['amount_cents'])) ?> <small>USD</small></p>
+        <?php if ($canCheckout): ?><div class="wf-billing-next"><?php startForm('annual-membership-checkout',['offer'=>$annualDirect['id']]); button($payLabel); ?></div><?php endif; ?>
         <?php require __DIR__ . '/annual-payment-status.php'; ?>
-        <?php if ($annualGate['sandbox']): ?><p class="wf-payment-notice">Stripe Sandbox · Test account only. Use a Stripe test card. No real charge is made.</p><?php endif; ?>
+    </section>
+    <?php else: ?><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
     <?php endif; ?>
     <?php if ($canApply): ?>
     <details class="wf-invite-panel wf-application-guide" id="membership-onboarding" data-wf-onboarding="<?= $firstStep ?>"
@@ -39,7 +47,7 @@ $reopenApplication = inputText($_GET,'application')==='continue'
     <?php button('Save profile type'); ?>
     </div>
     <?php endif; ?>
-    <?php if ($currentProgram): ?>
+    <?php if ($currentProgram && !$paymentDue): ?>
         <p><strong><?= h(MembershipBilling::PROGRAMS[$currentProgram]) ?></strong>
         <?php if ($currentProgram==='member' && $reservedFounder!==null && $u['status']==='pending'): ?> · Founding price reserved: <?= h(MembershipBilling::dollars((int)$reservedFounder)) ?> USD for the first year.
         <?php elseif ($currentProgram==='member'): ?> · <?= h(MembershipBilling::dollars((int)$annualRates['member_cents'])) ?> USD per year.
@@ -114,25 +122,25 @@ $reopenApplication = inputText($_GET,'application')==='continue'
         <?php if ($annualPath['vendor_title']): ?><div><dt>First experience</dt><dd><?= h($annualPath['vendor_title']) ?></dd></div><?php endif; ?></dl>
     <?php endif; ?>
     <?php if ($statements): ?>
-        <h3>Membership statements</h3>
-        <div class="wf-table-wrap" role="region" aria-label="Membership statements" tabindex="0">
-        <table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Statement</th><th scope="col">Amount</th>
-        <th scope="col">Status</th><th scope="col">Membership term</th><th scope="col">Actions</th></tr></thead><tbody>
+        <h3 id="wf-statements-title">Membership statements</h3>
+        <ul class="wf-billing-history" aria-labelledby="wf-statements-title">
         <?php foreach ($statements as $statement): $paid = $statement['paid_at'] ?? $statement['verified_at']; ?>
-            <tr><td>
-                <strong><?= h($statement['concept']) ?></strong>
-                <?php if ($statement['sandbox_payment']): ?><br><small>Stripe Sandbox · Test transaction</small><?php endif; ?>
-                </td><td><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:(int)$statement['amount_cents'])) ?> USD</td>
-                <td><strong><?= h($statement['grant_type']==='complimentary'?'Complimentary':($statement['paid_at']?'Term activated':($paid?'Payment verified · Awaiting activation':(($annualGate['open'] || $annualGate['sandbox'])?'Awaiting payment':'Waiting for checkout')))) ?></strong>
-                <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><br><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?></td>
-                <td><?php if ($statement['ends_at']): ?><?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?><?php else: ?>—<?php endif; ?></td>
-                <td>
-                <?php if (!$paid && $statement['state']==='direct' && $statement['request_state']==='offer_pending'): ?>
-                    <?php if ($annualGate['open'] || $annualGate['sandbox']): startForm('annual-membership-checkout',['offer'=>$statement['id']]); button($annualGate['sandbox']?'Run Stripe test payment':'Pay annual membership');
-                    else: ?>Payment is not available yet.<?php endif; ?>
-                <?php else: ?>—<?php endif; ?>
-                </td></tr>
+            <li><div><strong><?= h($statement['concept']) ?></strong>
+                <?php if ($statement['sandbox_payment']): ?><small>Stripe Sandbox · Test transaction</small><?php endif; ?></div>
+                <span class="wf-billing-history-amount"><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:(int)$statement['amount_cents'])) ?> USD</span>
+                <p class="wf-billing-history-status"><span class="wf-user-badge<?= $statement['paid_at']?' is-active':'' ?>"><?= h(match (true) {
+                    $statement['grant_type']==='complimentary' => 'Complimentary',
+                    (bool)$statement['paid_at'] => 'Term activated',
+                    (bool)$paid => 'Payment verified · Awaiting activation',
+                    $statement['request_state']!=='offer_pending' => 'No payment due',
+                    $canCheckout => 'Awaiting payment', default => 'Waiting for checkout',
+                }) ?></span></p>
+                <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?>
+                <?php if ($statement['ends_at']): ?><small>Membership term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></small><?php endif; ?>
+                <?php if ($canCheckout && !$paid && $statement['state']==='direct' && $statement['request_state']==='offer_pending' && (!$paymentDue || $statement['id']!==$annualDirect['id'])):
+                    startForm('annual-membership-checkout',['offer'=>$statement['id']]); button($payLabel); endif; ?>
+            </li>
         <?php endforeach; ?>
-        </tbody></table></div>
+        </ul>
     <?php elseif ($u['status']!=='pending'): ?><p>No membership payments recorded yet.</p><?php endif; ?>
 </section>

@@ -3,18 +3,39 @@ declare(strict_types=1);
 $rates = $club->billing()->configuration();
 $gate = $club->billing()->gate();
 $amount = static fn (?int $cents): string => $cents===null?'':number_format($cents/100,2,'.','');
+$active = null;
+foreach ($club->paymentProviders()->list($u) as $providerRow) {
+    if (!empty($providerRow['is_active'])) { $active=$providerRow; break; }
+}
+$liveProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='production';
+$sandboxProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='sandbox';
+$configuredTestAccount = filter_var(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'), FILTER_VALIDATE_EMAIL)!==false;
 ?>
 <section class="wf-block" id="annual-gateway">
     <h2>Membership payment gateway</h2>
-    <p role="status"><strong><?= $gate['open'] ? 'Open' : 'Closed' ?></strong><?= $gate['opens_at'] ? ' · Scheduled for '.h(MembershipBilling::date($gate['opens_at'])) : ' · Exact opening time not announced' ?></p>
-    <p>Opens only when the switch is enabled, the scheduled Eastern date and time has arrived, and Waterfront has an active live Stripe provider and webhook.</p>
-    <p class="wf-form-help">Hosted Sandbox QA is separate. It requires a verified active Stripe Sandbox provider with a signing secret, live payments disabled, and a dedicated test email set in the private server configuration.</p>
-    <?php if ($gate['scheduled'] && !$gate['provider_ready']): ?><p class="wf-payment-notice">The provider or private live gate is not ready. No member can start checkout.</p><?php endif; ?>
-    <?php if ($rates): ?>
+    <p role="status"><strong><?= $gate['open'] ? 'Open' : 'Closed' ?></strong> · <?= h(match ($gate['status']) {
+        'open'=>'Members with authorized payments can pay.', 'scheduled'=>'The opening time has not arrived.',
+        'unscheduled'=>'No opening time has been set.', 'paused'=>'The checkout switch is off.',
+        default=>'The live payment provider or server configuration is not ready.',
+    }) ?></p>
+    <dl class="wf-billing-checklist">
+        <div><dt>Opening time (Eastern)</dt><dd><?= $gate['opens_at']?h(MembershipBilling::date($gate['opens_at'])):'Not set' ?></dd></div>
+        <div><dt>Checkout switch</dt><dd><?= !empty($rates['payments_enabled'])?'On':'Off' ?></dd></div>
+        <div><dt>Payment provider</dt><dd><?= $liveProvider ? (!empty($active['is_verified'])&&!empty($active['has_webhook'])?'Live Stripe configured':'Live Stripe needs verification or a webhook') : ($sandboxProvider?'Stripe Sandbox · Testing only':'No active live Stripe provider') ?></dd></div>
+        <div><dt>Live server setting</dt><dd><?= setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0')==='1'?'Enabled':'Disabled' ?></dd></div>
+    </dl>
+    <div class="wf-billing-next">
+        <a class="wf-row-action" href="?view=operations&amp;section=annual-billing&amp;edit=1#billing-editor">Set opening time</a>
+        <a class="wf-row-action" href="?view=operations&amp;section=payment-settings">Payment Providers</a>
+    <?php if ($rates && (!empty($rates['payments_enabled']) || $gate['opens_at'])): ?>
         <?php startForm('membership-billing-toggle',['enabled'=>empty($rates['payments_enabled'])?'1':'0']); ?>
         <?php button(!empty($rates['payments_enabled'])?'Close membership checkout':'Enable scheduled checkout'); ?>
-        <p class="wf-form-help">Closing prevents new checkout access from Waterfront. A checkout already open at Stripe can still finish until it expires.</p>
     <?php endif; ?>
+    </div>
+    <p class="wf-form-help">Closing prevents new checkout access from Waterfront. A checkout already open at Stripe can still finish until it expires.</p>
+    <details class="wf-invite-panel"><summary>Stripe Sandbox testing</summary>
+        <p><?= $configuredTestAccount?'A dedicated test account is configured on the server.':'No dedicated test account is configured on the server.' ?> Sandbox checkout does not open real payments. It requires an active verified Sandbox provider with a webhook and the live server setting off.</p>
+    </details>
 </section>
 <section class="wf-block"><h2>Annual rates and opening time</h2>
 <?php if (!$rates): ?><p>Membership settings are unavailable until the Waterfront migration runs.</p>

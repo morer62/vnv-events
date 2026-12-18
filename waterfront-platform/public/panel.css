@@ -730,3 +730,30 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
     .wf-panel #content .wf-user-search-program>div{grid-template-columns:minmax(0,1fr) auto}
     .wf-panel #content .wf-user-search-program input[type=search]{grid-column:1/-1}
 }
+
+/* Annual billing: the payment action sits above the responsive statement history. */
+.wf-panel #content .wf-billing-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.55rem 1rem;margin:.55rem 0 .85rem;padding:clamp(.85rem,2vw,1.15rem);border:1px solid #d5dfd3;border-radius:.85rem;background:linear-gradient(115deg,#fffdf6,#edf4ec)}
+.wf-panel #content .wf-billing-card :is(h3,p){margin:0}
+.wf-panel #content .wf-billing-card .kicker{margin-bottom:.32rem;color:#3e6356}
+.wf-panel #content .wf-billing-card h3{margin-bottom:.2rem}
+.wf-billing-card>div:first-child>p:last-child{color:#36534b}
+.wf-billing-amount{font:400 clamp(1.32rem,3vw,1.9rem)/1.2 var(--serif,Georgia,serif);color:#204b40;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wf-billing-amount small{font:650 .72rem var(--sans,system-ui,sans-serif);letter-spacing:.08em}
+.wf-billing-card :is(.wf-billing-notice,.wf-billing-next){grid-column:1/-1}
+.wf-billing-notice{margin-top:.3rem;padding:.45rem .62rem;border-inline-start:2px solid #a58447;background:#f6f1e4;color:#514420;border-radius:.3rem}
+.wf-panel #content .wf-billing-notice p{margin:0}
+.wf-billing-next{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .55rem}
+.wf-panel #content .wf-billing-next form{margin:0}
+.wf-panel #content .wf-billing-next :is(a,button),.wf-panel #content .wf-billing-history button{min-height:44px;border-radius:.6rem}
+.wf-billing-history,.wf-billing-checklist{margin:0;padding:0;list-style:none;display:grid;gap:.5rem}
+.wf-billing-history li,.wf-billing-checklist div{min-width:0;padding:.6rem .72rem;border:1px solid #dce4d8;border-radius:.68rem;background:#fffdf7}
+.wf-billing-history li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.22rem .65rem;overflow-wrap:anywhere}
+.wf-billing-history li :is(small,form,.wf-billing-history-status){grid-column:1/-1}
+.wf-billing-history li p{margin:0}
+.wf-billing-history small{display:block;color:#415e53}
+.wf-billing-history .wf-user-badge{white-space:normal}
+.wf-billing-history-amount{color:#205041;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wf-billing-checklist{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));margin:.7rem 0}
+.wf-billing-checklist dt{color:#486257;font-size:.82rem}
+.wf-billing-checklist dd{margin:0;color:#204b40;font-weight:650}
+@media(max-width:420px){.wf-panel #content .wf-billing-card{grid-template-columns:1fr}.wf-panel #content .wf-billing-card .wf-billing-next>:is(form,form button){width:100%}}

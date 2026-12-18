@@ -472,12 +472,15 @@ try {
         await admin.getByText('Annual amount reserved in the account. No charge was made.').waitFor();
         await page.setViewportSize({width:390,height:844});
         await page.goto(origin+'/club/index.php?view=dashboard');
-        await page.getByRole('link',{name:'View payment schedule'}).click();
+        await page.getByRole('link',{name:'View payment status'}).click();
         const annual = page.locator('#membership-billing');
-        await annual.getByText('Approved · Waiting for payment to open',{exact:true}).waitFor();
+        const paymentCard=annual.getByRole('region',{name:program==='sponsor'?/annual sponsor membership/:/founding membership|annual membership/i});
+        await paymentCard.getByText('Approved membership',{exact:true}).waitFor();
+        await paymentCard.getByText('Scheduled opening',{exact:true}).waitFor();
         await annual.locator('time').waitFor();
         assert.equal(await annual.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
-        assert.match(await annual.getByRole('table').innerText(),program==='sponsor' ? /sponsor membership/ : /founding membership|Waterfront annual membership/i);
+        assert.match(await annual.getByRole('list',{name:'Membership statements'}).innerText(),program==='sponsor' ? /sponsor membership/ : /founding membership|Waterfront annual membership/i);
+        assert.ok(await annual.evaluate(node=>node.getBoundingClientRect().right<=innerWidth+1 && node.scrollWidth<=node.clientWidth+1),'the payment view fits without horizontal scrolling');
         await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
         await page.locator('.wf-topbar .wf-avatar').waitFor();
         await page.getByLabel('Account menu').click();
