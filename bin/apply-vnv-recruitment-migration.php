@@ -48,6 +48,8 @@ $additionalColumns = [
     'bartender_guest_capacity' => 'SMALLINT UNSIGNED NULL',
     'reference_contacts' => 'TEXT NULL',
     'availability_schedule' => 'TEXT NULL',
+    'additional_roles' => 'TEXT NULL',
+    'english_confirmed' => 'TINYINT(1) NULL',
 ];
 $addColumns = [];
 foreach ($additionalColumns as $column => $type) {
@@ -71,7 +73,8 @@ CREATE TABLE IF NOT EXISTS vnv_recruitment_resumes (
 SQL);
 $db->execute();
 $db->query('SELECT id, id_owner, user_id, status, training_end, completed_at, notified_at,
-    bartender_age_confirmed, bartender_guest_capacity, reference_contacts, availability_schedule FROM vnv_recruitment_applications LIMIT 0');
+    bartender_age_confirmed, bartender_guest_capacity, reference_contacts, availability_schedule,
+    additional_roles, english_confirmed FROM vnv_recruitment_applications LIMIT 0');
 $db->execute();
 $db->query('SELECT application_id, file_extension, file_data FROM vnv_recruitment_resumes LIMIT 0');
 $db->execute();

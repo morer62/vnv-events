@@ -121,8 +121,15 @@ final class VnvRecruitment
         }
         $roles = self::roles();
         if (!isset(self::COUNTIES[$data['county']], self::TRACKS[$data['track']], $roles[$data['role_key']])) {
-            throw new DomainException('Choose a county we serve, a work option and a role.');
+            throw new DomainException('Choose a county we serve, a work option and a primary role.');
         }
+        $additionalRoles = self::additionalRoles($post['additional_roles'] ?? [], $data['role_key']);
+        $selectedRoles = [$data['role_key'], ...$additionalRoles];
+        $data['additional_roles'] = json_encode($additionalRoles, JSON_THROW_ON_ERROR);
+        if ($text('english_confirmed') !== '1') {
+            throw new DomainException('Confirm that you can communicate effectively in English.');
+        }
+        $data['english_confirmed'] = 1;
         if ($text('consent') !== '1') {
             throw new DomainException('Confirm that we may contact you about your application.');
         }
@@ -132,7 +139,7 @@ final class VnvRecruitment
         }
         $data['bartender_age_confirmed'] = null;
         $data['bartender_guest_capacity'] = null;
-        if ($data['role_key'] === 'bartender') {
+        if (in_array('bartender', $selectedRoles, true)) {
             if ($text('bartender_age_confirmed') !== '1') {
                 throw new DomainException('Confirm that you are 21 or older to apply as a bartender.');
             }
@@ -174,14 +181,19 @@ final class VnvRecruitment
             }
         }
         $data['availability_schedule'] = json_encode($availability, JSON_THROW_ON_ERROR);
-        $sample = $roles[$data['role_key']]['sample'];
-        $data['portfolio_url'] = $sample === 'portfolio' ? $data['portfolio_url'] : '';
-        $data['video_url'] = $sample === 'video' ? $data['video_url'] : '';
-        $sampleUrl = $data['portfolio_url'] ?: $data['video_url'];
-        if ($sample !== '' && (strlen($sampleUrl) > 500
-            || !preg_match('~^https?://~i', $sampleUrl) || !filter_var($sampleUrl, FILTER_VALIDATE_URL))) {
-            $message = $sample === 'video' ? 'Enter a valid link to a video sample.' : 'Enter a valid link to your portfolio or gallery.';
-            throw new DomainException($message);
+        $samples = array_map(static fn(string $key): string => $roles[$key]['sample'], $selectedRoles);
+        foreach (['portfolio', 'video'] as $kind) {
+            $field = $kind . '_url';
+            if (!in_array($kind, $samples, true)) {
+                $data[$field] = '';
+                continue;
+            }
+            $sampleUrl = $data[$field];
+            if (strlen($sampleUrl) > 500 || !preg_match('~^https?://~i', $sampleUrl)
+                || !filter_var($sampleUrl, FILTER_VALIDATE_URL)) {
+                throw new DomainException($kind === 'video'
+                    ? 'Enter a valid link to a video sample.' : 'Enter a valid link to your portfolio or gallery.');
+            }
         }
 
         $references = self::referenceFields($post['references'] ?? []);
@@ -208,6 +220,15 @@ final class VnvRecruitment
         }
         $data['reference_contacts'] = json_encode($references, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
         return $data;
+    }
+
+    public static function additionalRoles(mixed $input, string $primary): array
+    {
+        if (!is_array($input)) {
+            return [];
+        }
+        $allowed = array_keys(self::roles());
+        return array_values(array_diff(array_intersect(array_unique(array_filter($input, 'is_string')), $allowed), [$primary]));
     }
 
     public static function referenceFields(mixed $input): array

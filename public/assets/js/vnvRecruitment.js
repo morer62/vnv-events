@@ -9,6 +9,10 @@
     const send = form.querySelector('[type="submit"]');
     const department = form.querySelector('#work-department');
     const role = form.elements.role_key;
+    const additionalPicker = form.querySelector('#work-additional-role');
+    const additionalList = form.querySelector('[data-work-additional-roles]');
+    const roleOptions = new Map([...role.options].filter(option => option.value).map(option => [option.value, option]));
+    const additionalRoles = new Set(JSON.parse(additionalList.dataset.selectedRoles).filter(key => roleOptions.has(key)));
     const portfolio = form.elements.portfolio_url;
     const video = form.elements.video_url;
     const resume = form.elements.resume;
@@ -49,22 +53,55 @@
         field.required = active;
     }
 
+    function renderAdditionalRoles() {
+        for (const option of additionalPicker.options) {
+            option.disabled = option.value !== '' && (option.value === role.value || additionalRoles.has(option.value));
+        }
+        const items = [...additionalRoles].map(key => {
+            const item = document.createElement('li');
+            const label = document.createElement('span');
+            label.textContent = roleOptions.get(key).textContent.trim();
+            const value = document.createElement('input');
+            value.type = 'hidden';
+            value.name = 'additional_roles[]';
+            value.value = key;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = 'Remove';
+            remove.setAttribute('aria-label', 'Remove ' + label.textContent);
+            remove.addEventListener('click', () => {
+                additionalRoles.delete(key);
+                updateRole();
+                additionalPicker.focus();
+            });
+            item.append(label, remove, value);
+            return item;
+        });
+        additionalList.replaceChildren(...items);
+    }
+
     function updateRole() {
+        additionalRoles.delete(role.value);
+        renderAdditionalRoles();
         const choice = role.selectedOptions[0];
-        const { description = '', requirements = '', sample = '' } = choice?.dataset ?? {};
+        const description = choice?.dataset.description ?? '';
+        const selected = [role.value, ...additionalRoles].filter(key => roleOptions.has(key));
+        const details = selected.map(key => roleOptions.get(key).dataset);
+        const requirements = [...new Set(details.map(option => option.requirements).filter(Boolean))].join(' ');
         roleNote.hidden = !description && !requirements;
+        roleDescription.hidden = !description;
         roleDescription.textContent = description;
         roleRequirements.hidden = !requirements;
         roleRequirements.textContent = requirements;
 
-        const isBartender = role.value === 'bartender';
+        const isBartender = selected.includes('bartender');
         bartenderFields.hidden = !isBartender;
         for (const field of [bartenderCapacity, bartenderAge]) {
             field.disabled = !isBartender;
             field.required = isBartender;
         }
-        toggleSample(portfolio, sample === 'portfolio');
-        toggleSample(video, sample === 'video');
+        toggleSample(portfolio, details.some(option => option.sample === 'portfolio'));
+        toggleSample(video, details.some(option => option.sample === 'video'));
     }
 
     function updateDepartment() {
@@ -98,6 +135,13 @@
 
     department.addEventListener('change', updateDepartment);
     role.addEventListener('change', updateRole);
+    additionalPicker.addEventListener('change', () => {
+        const key = additionalPicker.value;
+        if (!roleOptions.has(key) || key === role.value) return;
+        additionalRoles.add(key);
+        additionalPicker.value = '';
+        updateRole();
+    });
     resume.addEventListener('change', () => {
         const file = resume.files[0];
         const valid = !file || (/\.(pdf|docx)$/i.test(file.name) && file.size <= Number(resume.dataset.maxBytes));

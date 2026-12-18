@@ -2,7 +2,7 @@
 
 {% block styles %}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-recruitment.css', {v:'4'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-recruitment.css', {v:'5'}) }}">
 {% endblock %}
 
 {% block body %}
@@ -85,7 +85,7 @@
                     <div class="vnv-work-options">
                         <label>
                             <span><input type="radio" name="track" value="freelance" required {{ old.track|default('') == 'freelance' ? 'checked' }}> Freelance roster</span>
-                            <small>Assignments are on specific dates, with a four-hour minimum per event. Event-related driving time is paid. You need your own vehicle and a valid driver’s license.</small>
+                            <small>Assignments are on specific dates, with a four-hour minimum per event. You need your own vehicle and a valid driver’s license.</small>
                         </label>
                         <label>
                             <span><input type="radio" name="track" value="internship" required {{ old.track|default('') == 'internship' ? 'checked' }}> Internship</span>
@@ -103,7 +103,7 @@
                                 {% for key, department in departments %}<option value="{{ key }}">{{ department.label }}</option>{% endfor %}
                             </select>
                         </label>
-                        <label for="work-role">Role
+                        <label for="work-role">Primary role
                             <select id="work-role" name="role_key" required>
                                 <option value="">Choose a role</option>
                                 {% for key, department in departments %}
@@ -114,6 +114,18 @@
                             </select>
                         </label>
                     </div>
+                    <label for="work-additional-role">Add another role <span>(optional)</span>
+                        <select id="work-additional-role">
+                            <option value="">Choose an additional role</option>
+                            {% for department in departments %}
+                                <optgroup label="{{ department.label }}">
+                                    {% for role_key, role in department.roles %}<option value="{{ role_key }}">{{ role[0] }}</option>{% endfor %}
+                                </optgroup>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <ul class="vnv-work-additional-roles" aria-label="Selected additional roles" aria-live="polite" data-work-additional-roles
+                        data-selected-roles="{{ old.additional_roles|default([])|json_encode }}"></ul>
                     <div role="status" aria-atomic="true">
                         <div class="vnv-work-role-note" data-work-role-note hidden>
                             <p data-work-role-description></p>
@@ -201,6 +213,7 @@
                             {% endfor %}
                         </div>
                     </section>
+                    <label class="vnv-work-check"><input type="checkbox" name="english_confirmed" value="1" required {{ old.english_confirmed|default('') == '1' ? 'checked' }}> I can communicate effectively in English.</label>
                     <label class="vnv-work-check"><input type="checkbox" name="consent" value="1" required {{ old.consent|default('') == '1' ? 'checked' }}> <span>VNV Events may contact me about this application. <a href="{{ path('privacy-policy/') }}">Privacy policy</a></span></label>
                 </fieldset>
                 <div class="vnv-work-actions">
@@ -213,7 +226,7 @@
         <p class="vnv-work-note">You can leave the roster at any time from <a href="{{ path('panel/settings') }}">your Team Member settings</a> or by emailing <a href="mailto:contact@vnvevents.com?subject=Leave%20the%20VNV%20staff%20roster">contact@vnvevents.com</a>.</p>
     </section>
 </main>
-<script defer src="{{ asset_for('assets/js/vnvRecruitment.js', {v:'4'}) }}"></script>
+<script defer src="{{ asset_for('assets/js/vnvRecruitment.js', {v:'5'}) }}"></script>
 {% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source:'work_with_us'} %}
 {% include 'templates/layout/publicFooterVnv.html.twig' %}
 {% endblock %}

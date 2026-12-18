@@ -69,6 +69,9 @@ $router->get(static function () use ($user, $repository, $roles) {
         'references' => $selected ? (json_decode($selected->reference_contacts ?? '', true) ?: []) : [],
         'weekdays' => VnvRecruitment::WEEKDAYS,
         'availability' => $selected ? (json_decode($selected->availability_schedule ?? '', true) ?: []) : [],
+        'additional_roles' => $selected ? VnvRecruitment::additionalRoles(
+            json_decode($selected->additional_roles ?? '', true) ?: [], $selected->role_key
+        ) : [],
     ]);
 });
 

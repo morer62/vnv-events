@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS vnv_recruitment_applications (
     bartender_guest_capacity SMALLINT UNSIGNED NULL,
     reference_contacts TEXT NULL,
     availability_schedule TEXT NULL,
+    additional_roles TEXT NULL,
+    english_confirmed TINYINT(1) NULL,
     virtual_at DATETIME NULL,
     onsite_at DATETIME NULL,
     training_date DATE NULL,

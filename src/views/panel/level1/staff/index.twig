@@ -14,7 +14,16 @@
                 <div class="card"><div class="card-body">
                     <h2 class="h3">{{ member.first_name }} {{ member.last_name }}</h2>
                     <p class="{{ closed ? 'text-danger fw-bold' : 'fw-bold' }}">{{ stages[member.status] }}</p>
-                    <p>{{ departments[role.department].label|default('') }} · {{ role.label|default(member.role_key) }}</p>
+                    <p><strong>Primary role</strong><br>{{ departments[role.department].label|default('') }} · {{ role.label|default(member.role_key) }}</p>
+                    {% if additional_roles %}
+                        <h3 class="h5">Additional roles</h3>
+                        <ul class="list-unstyled">
+                            {% for key in additional_roles %}
+                                {% set extra_role = roles[key] %}
+                                <li>{{ departments[extra_role.department].label }} · {{ extra_role.label }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
                     <p>{{ tracks[member.track]|default(member.track) }} · {{ counties[member.county]|default(member.county) }}</p>
                     <p><a href="mailto:{{ member.email }}">{{ member.email }}</a><br>{{ member.phone }}</p>
                     {% if member.experience %}<p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ member.experience }}</p>{% endif %}
@@ -50,8 +59,9 @@
                             {% endfor %}
                         </ul>
                     {% endif %}
+                    {% if member.english_confirmed %}<p>Applicant confirmed they can communicate effectively in English.</p>{% endif %}
                     {% if member.driving_confirmed %}<p>Vehicle and valid license confirmed by applicant.</p>{% endif %}
-                    {% if member.role_key == 'bartender' and member.bartender_guest_capacity %}
+                    {% if member.bartender_guest_capacity %}
                         <p><strong>Bar capacity without assistance</strong><br>{{ member.bartender_guest_capacity }} guests</p>
                         {% if member.bartender_age_confirmed %}<p>Applicant confirmed they are 21 or older.</p>{% endif %}
                     {% endif %}

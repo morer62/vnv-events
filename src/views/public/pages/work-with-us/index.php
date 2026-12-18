@@ -46,9 +46,11 @@ $router->get(static function () {
 $router->post(static function () {
     $owner = VnvRecruitment::owner();
     $formFields = array_flip(['first_name', 'last_name', 'email', 'phone', 'county', 'track', 'role_key',
-        'portfolio_url', 'video_url', 'experience', 'driving_confirmed', 'consent', 'bartender_age_confirmed', 'bartender_guest_capacity']);
+        'portfolio_url', 'video_url', 'experience', 'driving_confirmed', 'consent', 'bartender_age_confirmed', 'bartender_guest_capacity',
+        'english_confirmed']);
     $old = array_filter(array_intersect_key($_POST, $formFields), 'is_string');
     $old = array_map(static fn(string $value): string => mb_substr($value, 0, 1600), $old);
+    $old['additional_roles'] = VnvRecruitment::additionalRoles($_POST['additional_roles'] ?? [], $old['role_key'] ?? '');
     $old['references'] = array_map(
         static fn(array $reference): array => array_map(static fn(string $value): string => mb_substr($value, 0, 120), $reference),
         VnvRecruitment::referenceFields($_POST['references'] ?? [])
@@ -82,7 +84,7 @@ $router->post(static function () {
                 . htmlspecialchars($role . ' · ' . $track . ' · ' . $county, ENT_QUOTES, 'UTF-8')
                 . '</p><p><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Review in VNV Dashboard</a></p>';
             try {
-                if (PublicRequestNotification::send(new EmailService($owner), 'New VNV Work With Us application', $body, 'staff #' . $id)) {
+                if (PublicRequestNotification::sendRecruitment(new EmailService($owner), 'New VNV Work With Us application', $body, 'staff #' . $id)) {
                     $repository->notified($id);
                 }
             } catch (Throwable $e) {
