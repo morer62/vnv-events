@@ -15,11 +15,11 @@ $checkedIn=count(array_filter($arrivals,static fn($row)=>!empty($row['checked_in
 } ?></p>
 <?php if (!$arrivals): ?><p>No reservations are confirmed yet.</p>
 <?php else: ?><div class="wf-table-wrap" role="region" aria-label="Confirmed guests" tabindex="0">
-<table class="wf-user-table wf-roster-table"><thead><tr><th scope="col">Guest</th><th scope="col">Reservation</th><th scope="col">Arrival</th></tr></thead><tbody>
-<?php foreach ($arrivals as $row): ?><tr><td data-label="Guest"><?= h($row['name']) ?></td><td data-label="Reservation"><code><?= h($row['id']) ?></code><?php if ($row['ticket_type']): ?><br><?= h($row['ticket_type']) ?> · Complimentary<?php endif; ?></td>
-<td data-label="Arrival"><?php if ($row['checked_in_at']): ?>Arrival recorded
+<table class="wf-user-table wf-roster-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Guest</th><th scope="col" role="columnheader">Reservation</th><th scope="col" role="columnheader">Arrival</th></tr></thead><tbody role="rowgroup">
+<?php foreach ($arrivals as $row): ?><tr role="row"><td role="cell" class="wf-roster-guest"><?= h($row['name']) ?></td><td role="cell" class="wf-roster-reference"><span class="wf-roster-inline-label" aria-hidden="true">Reservation</span><code><?= h($row['id']) ?></code><?php if ($row['ticket_type']): ?><br><?= h($row['ticket_type']) ?> · Complimentary<?php endif; ?></td>
+<td role="cell" class="wf-roster-action"><?php if ($row['checked_in_at']): ?><span class="wf-user-badge is-active">Arrival recorded</span>
 <?php elseif ($rosterContext['state']==='open'): startForm('check-in',['experience'=>$rEvent['id'],'reservation'=>$row['id']]); button('Check in');
-else: ?>Not checked in<?php endif; ?></td></tr><?php endforeach; ?>
+else: ?><span class="wf-user-badge is-pending">Not checked in</span><?php endif; ?></td></tr><?php endforeach; ?>
 </tbody></table></div><?php endif; ?>
 <?php if ($rosterContext['waiting']): ?>
 <details class="wf-invite-panel"><summary>Waitlist and pending invitations (<?= count($rosterContext['waiting']) ?>)</summary>
@@ -30,9 +30,9 @@ else: ?>Not checked in<?php endif; ?></td></tr><?php endforeach; ?>
     <h3 id="organizer-requests-title">Awaiting organizer confirmation</h3>
     <p>Confirm only after checking the booking or arrangement with the guest. Waterfront does not verify the payment.</p>
     <div class="wf-table-wrap" role="region" aria-label="Organizer confirmation requests" tabindex="0">
-    <table class="wf-user-table wf-roster-table"><thead><tr><th scope="col">Guest</th><th scope="col">Request reference</th><th scope="col">Action</th></tr></thead><tbody>
+    <table class="wf-user-table wf-roster-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Guest</th><th scope="col" role="columnheader">Request reference</th><th scope="col" role="columnheader">Action</th></tr></thead><tbody role="rowgroup">
     <?php foreach ($rosterContext['organizer_requests'] as $row): ?>
-    <tr><td><?= h($row['name']) ?></td><td><code><?= h($row['id']) ?></code></td><td>
+    <tr role="row"><td role="cell" class="wf-roster-guest"><?= h($row['name']) ?></td><td role="cell" class="wf-roster-reference"><span class="wf-roster-inline-label" aria-hidden="true">Request reference</span><code><?= h($row['id']) ?></code></td><td role="cell" class="wf-roster-action">
     <?php if ($rEvent['status']==='published' && time()<(int)$rEvent['ends_at']):
         startForm('confirm-organizer-guest',['experience'=>$rEvent['id'],'reservation'=>$row['id']]); button('Confirm attendance');
     else: ?>Closed<?php endif; ?>

@@ -560,6 +560,10 @@ try {
     const hostRoster=await (await webRead(hostRosterView,sponsorCookie)).text();
     const hostTicket=hostRoster.match(/name="reservation" value="([a-f0-9]{32})"/)?.[1];
     assert.ok(hostTicket);
+    if (process.argv.includes('--browser')) {
+        const { testRosterActionInBrowser } = await import('./member-community-checks.mjs');
+        await testRosterActionInBrowser({base,origin,cookie:sponsorCookie,view:hostRosterView,dir});
+    }
     assert.equal((await webAction(hostRosterView,sponsorCookie,{action:'check-in',experience:hostEventId,reservation:hostTicket})).status,303);
     assert.match(await (await webRead(eventsView+'&details='+hostEventId+'&tab=guests',adminCookie)).text(),/Arrival recorded/);
     const organizerCheckout='https://tickets.example.org/book?event=1&offer=2';
@@ -644,6 +648,15 @@ try {
                     await page.getByText('Propose an experience',{exact:true}).click();
                     assert.ok(await page.getByRole('button',{name:'Save as draft'}).isVisible());
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.goto(base+'/index.php?view=organization',{waitUntil:'domcontentloaded'});
+                    const profile=page.getByRole('region',{name:'Sponsor profile',exact:true});
+                    await profile.getByRole('heading',{name:'Sponsor profile',exact:true}).waitFor();
+                    assert.match(await profile.locator('dl > div').filter({hasText:'Profile review'}).innerText(),/Approved/);
+                    assert.match(await profile.locator('dl > div').filter({hasText:'Sponsor access'}).innerText(),/Active/);
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.screenshot({path:join(dir,'sponsor-organization-'+viewport.width+'.png'),animations:'disabled'});
+                    await profile.getByText('Edit sponsor profile',{exact:true}).click();
+                    await assertPrimary(profile.getByRole('button',{name:'Send updated profile for review'}));
                 });
                 await checkPanel(memberCookie,viewport,async page => {
                     await page.goto(base+'/index.php?'+organizerMember,{waitUntil:'domcontentloaded'});
@@ -804,6 +817,10 @@ try {
                     assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
                     assert.equal(await home.locator('img').count(),0);
                     await page.screenshot({path:join(dir,'dashboard-staff-'+viewport.width+'.png'),animations:'disabled'});
+                    await home.getByRole('link',{name:'Guest list & check-in'}).click();
+                    const roster=page.getByRole('region',{name:'Confirmed guests',exact:true});
+                    await roster.getByRole('table').waitFor();
+                    if (viewport.width<=640) assert.ok(await roster.evaluate(el => el.scrollWidth <= el.clientWidth+1));
                 });
                 await checkPanel(memberCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
@@ -930,6 +947,10 @@ try {
     assert.deepEqual((await (await webRead('view=chat-feed&member='+sponsor.user.id,memberCookie)).json()).messages.map(m=>m.text),
         ['Hello, sponsor!','Hello, member!']);
     assert.equal((await webRead('view=chat-feed&member='+sponsor.user.id,guestCookie)).status,404);
+    if (process.argv.includes('--browser')) {
+        const { testSponsorChatInBrowser } = await import('./member-community-checks.mjs');
+        await testSponsorChatInBrowser({base,origin,cookie:sponsorCookie,member:dashboard.user.id,dir});
+    }
     assert.equal((await api('connection-remove',{member:sponsor.user.id},token)).status,200);
     assert.equal((await api('connection-block',{member:guest.user.id},token)).status,200);
     assert.equal((await webRead('view=chat-feed&member='+dashboard.user.id,guestCookie)).status,404);

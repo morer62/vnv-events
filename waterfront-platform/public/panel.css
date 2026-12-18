@@ -328,6 +328,10 @@
 .wf-panel #content .wf-profile-card h2{margin:0 0 .55rem}
 .wf-profile-card>p:not(.kicker){margin:0 0 .85rem;color:#3f5d51;max-width:54ch}
 .wf-profile-card>.wf-profile-organization{font-weight:650;color:#142f3a}
+.wf-profile-sponsor .wf-profile-organization{font-size:clamp(1.06rem,2vw,1.32rem);margin-bottom:.6rem}
+.wf-sponsor-profile-facts{margin:0 0 .85rem;padding:.1rem .75rem;border:1px solid var(--profile-line);border-radius:.75rem;background:#f8f8f0}
+.wf-sponsor-profile-facts div:first-child{border-top:0}
+.wf-sponsor-profile-facts :is(dt,dd){align-self:center}
 .wf-profile-card form{display:grid;gap:.78rem;margin:.9rem 0 0}
 .wf-profile-card form label{min-width:0;margin:0;font-weight:600}
 .wf-profile-card input:not([type=checkbox]):not([type=radio]),.wf-profile-card textarea{width:100%;min-height:44px;font-weight:400}
@@ -621,7 +625,7 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
     .wf-panel #content #wf-messages-page{height:min(var(--wf-chat-visible,calc(100dvh - 5.15rem)),52rem);min-height:0;grid-template-columns:minmax(0,1fr);border-radius:1.15rem}
     .wf-panel main.content:has(#wf-messages-page){padding:.55rem max(.55rem,env(safe-area-inset-left)) .8rem}
     .wf-panel #content .wf-direct-chat .chat-messages{padding:.75rem}
-    .wf-panel #content .wf-direct-chat .chat-topbar .chat-back{flex:0 0 100%;min-height:42px}
+    .wf-panel #content .wf-direct-chat .chat-topbar .chat-back{flex:0 0 100%;min-height:44px}
     .wf-panel #content .wf-direct-chat .chat-compose{padding:.45rem .55rem max(.45rem,env(safe-area-inset-bottom))}
     .wf-profile-photo-fields{grid-template-columns:1fr}
 }
@@ -726,13 +730,30 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-panel .wf-focus-table[data-wf-can-scroll] tbody tr:nth-child(even)>:first-child:not([colspan]){background:#f1f5ee}
 .wf-panel .wf-table-wrap .wf-roster-table{min-width:28rem}
 .wf-panel .wf-table-wrap .wf-roster-table :is(th,td){padding-inline:.55rem}
-.wf-roster-table code{white-space:normal;overflow-wrap:anywhere}
+.wf-roster-table code{color:#40574d;white-space:normal;overflow-wrap:anywhere}
+.wf-roster-inline-label{display:none}
+.wf-panel #content .wf-roster-action form{margin:0}
+.wf-roster-action .wf-user-badge{white-space:normal}
 .wf-roster-heading{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.55rem}
 .wf-panel #content .wf-roster-heading :is(h2,p){margin:0 0 .23rem}
 .wf-roster-count,.wf-roster-state{padding:.42rem .65rem;border-radius:.5rem;background:#f2f0e6;color:#524820}
 .wf-roster-state[data-state=open]{background:#e6f1e6;color:#224f3d}
 .wf-roster-state[data-state=closed]{background:#eff2ee;color:#445c51}
 .wf-roster-state{margin:.58rem 0 .7rem}
+@media(max-width:640px){
+    .wf-panel .wf-table-wrap:has(.wf-roster-table){overflow:visible;border:0;border-radius:0;background:transparent}
+    .wf-panel .wf-table-wrap .wf-roster-table{display:block;position:relative;width:100%;min-width:0;border:0;box-shadow:none}
+    .wf-roster-table thead{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+    .wf-roster-table tbody{display:grid;gap:.55rem}
+    .wf-panel .wf-table-wrap .wf-roster-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"guest action" "reference reference";align-items:center;gap:.36rem .55rem;padding:.65rem .75rem;border:1px solid #d7e1d4;border-radius:.75rem;background:#fffdf8}
+    .wf-panel .wf-table-wrap .wf-roster-table tbody tr:has(form){grid-template-columns:minmax(0,1fr);grid-template-areas:"guest" "reference" "action"}
+    .wf-panel .wf-table-wrap .wf-roster-table td{display:block;min-width:0;padding:0;border:0;background:transparent;white-space:normal;overflow-wrap:anywhere}
+    .wf-roster-guest{grid-area:guest;color:#193f36;font-weight:700}
+    .wf-roster-reference{grid-area:reference;font-size:.83rem;color:#445b50}
+    .wf-roster-inline-label{display:block;font-weight:650;color:#465d52}
+    .wf-roster-action{grid-area:action}
+    .wf-panel #content .wf-roster-action button{width:100%;min-height:44px;border-radius:.55rem}
+}
 @media(max-width:620px){
     .wf-page-intro{grid-template-columns:auto minmax(0,1fr);align-items:start}
     .wf-page-intro .button{grid-column:2;justify-self:start;max-width:100%}

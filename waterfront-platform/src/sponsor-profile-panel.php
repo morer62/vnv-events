@@ -1,16 +1,25 @@
 <?php
 $sponsorProfile=$home['sponsor_profile'];
 $sponsorError=!empty($error) && inputText($_POST,'action')==='sponsor-profile-save';
+$sponsorTerm=$home['sponsor_term'];
+$sponsorAccess=match(true) {
+    $home['sponsor_active'] => 'Active',
+    ($sponsorTerm['state'] ?? '')==='expired' => 'Expired',
+    ($sponsorTerm['state'] ?? '')==='scheduled' => 'Scheduled',
+    default => 'Not active',
+};
 ?>
-<section class="wf-profile-card wf-profile-sponsor" id="sponsor-organization">
-<p class="kicker">Organization</p><h2>Sponsor profile</h2>
+<section class="wf-profile-card wf-profile-sponsor" id="sponsor-organization" aria-labelledby="wf-sponsor-profile-title">
+<p class="kicker">Organization</p><h2 id="wf-sponsor-profile-title">Sponsor profile</h2>
 <?php if ($sponsorProfile): ?><p class="wf-profile-organization"><?= h($sponsorProfile['organization']) ?></p><?php endif; ?>
-<p><?= $home['sponsor_active'] ? 'Your sponsor access is active.' : 'Submit your organization for review. Profile approval does not activate sponsor access.' ?></p>
-<?php if ($sponsorTerm=$home['sponsor_term']): ?>
-<p><?= h(ucfirst($sponsorTerm['state'])) ?> term<?= $sponsorTerm['complimentary']?' · Complimentary':'' ?>. <?= $sponsorTerm['state']==='expired'?'Ended':'Valid through' ?> <?= h(profileDate($sponsorTerm['ends_at']-1)) ?>.</p>
-<?php endif; ?>
+<dl class="wf-profile-facts wf-sponsor-profile-facts">
+    <div><dt>Profile review</dt><dd><span class="wf-user-badge<?= ($sponsorProfile['state'] ?? '')==='approved'?' is-active':' is-pending' ?>"><?= h(isset($sponsorProfile['state'])?ucfirst($sponsorProfile['state']):'Not submitted') ?></span></dd></div>
+    <div><dt>Sponsor access</dt><dd><span class="wf-user-badge<?= $home['sponsor_active']?' is-active':' is-pending' ?>"><?= h($sponsorAccess) ?></span></dd></div>
+    <?php if ($sponsorTerm): ?><div><dt><?= $sponsorTerm['state']==='expired'?'Ended':'Valid through' ?></dt><dd><?= h(profileDate($sponsorTerm['ends_at']-1)) ?></dd></div><?php endif; ?>
+    <?php if (!empty($sponsorTerm['complimentary'])): ?><div><dt>Term type</dt><dd>Complimentary</dd></div><?php endif; ?>
+</dl>
+<?php if (!$home['sponsor_active']): ?><p>Submit your organization for review. Profile approval does not activate sponsor access.</p><?php endif; ?>
 <p>When active, your organization name, description and website are visible only to approved club members. Your personal contact details stay private.</p>
-<?php if ($sponsorProfile): ?><p>Review: <?= h(ucfirst($sponsorProfile['state'])) ?>.</p><?php endif; ?>
 <details class="wf-profile-editor"<?= $sponsorError?' open':'' ?>>
 <summary><?= $sponsorProfile?'Edit sponsor profile':'Create sponsor profile' ?></summary>
 <?php startForm('sponsor-profile-save'); ?>

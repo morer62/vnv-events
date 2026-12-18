@@ -1,6 +1,55 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
+async function withViewportChecks(origin,cookie,viewports,check) {
+    const { chromium }=await import('playwright');
+    const browser=await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
+    try {
+        const separator=cookie.indexOf('=');
+        for (const [width,height] of viewports) {
+            const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
+            try {
+                await context.addCookies([{url:origin,name:cookie.slice(0,separator),value:cookie.slice(separator+1)}]);
+                await check(await context.newPage(),width);
+            } finally { await context.close(); }
+        }
+    } finally { await browser.close(); }
+}
+
+export async function testRosterActionInBrowser({base,origin,cookie,view,dir}) {
+    await withViewportChecks(origin,cookie,[[320,740],[390,844],[768,900],[1440,900]],async (page,width) => {
+        await page.goto(base+'/index.php?'+view,{waitUntil:'domcontentloaded'});
+        const roster=page.getByRole('region',{name:'Confirmed guests',exact:true});
+        const action=roster.getByRole('button',{name:'Check in',exact:true});
+        await action.waitFor();
+        const box=await action.boundingBox();
+        assert.ok(box.x>=0);
+        assert.ok(box.x+box.width<=width+1,'check-in action stays within the viewport');
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        if (width<=640) {
+            assert.ok(box.height>=44);
+            assert.ok(await roster.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile roster needs no horizontal scrolling');
+        } else {
+            assert.equal(await roster.getByRole('table').evaluate(el=>getComputedStyle(el).display),'table');
+        }
+        await roster.screenshot({path:join(dir,'check-in-action-'+width+'.png'),animations:'disabled'});
+    });
+}
+
+export async function testSponsorChatInBrowser({base,origin,cookie,member,dir}) {
+    await withViewportChecks(origin,cookie,[[320,680],[390,460],[768,900],[1440,900]],async (page,width) => {
+        await page.goto(base+'/index.php?view=messages&member='+member,{waitUntil:'domcontentloaded'});
+        await page.getByRole('log',{name:'Messages'}).getByText('Hello, sponsor!',{exact:true}).waitFor();
+        await page.waitForFunction(()=>{
+            const send=document.querySelector('.chat-compose button').getBoundingClientRect();
+            const back=document.querySelector('.chat-back')?.getBoundingClientRect();
+            return document.documentElement.scrollWidth<=innerWidth+1 && send.height>=44
+                && send.bottom<=innerHeight+1 && (!back?.height || back.height>=44);
+        });
+        await page.screenshot({path:join(dir,'sponsor-chat-'+width+'.png'),animations:'disabled'});
+    });
+}
+
 export async function testMemberProfiles({base,member,guest,memberCookie,guestCookie,adminCookie,sponsorCookie,webAction,webRead,png}) {
     const view = 'view=profile';
     const peer = 'view=member-profile&member='+member.id;
