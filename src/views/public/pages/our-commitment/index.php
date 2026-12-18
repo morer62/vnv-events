@@ -19,6 +19,7 @@ $router->get(static function () {
         'pillars' => VnvBrandAuthority::pillars(), 'cases' => VnvBrandAuthority::cases(), 'faqs' => $faqs,
         'commitment_image' => VnvBrandAuthority::IMAGE, 'commitment_image_alt' => VnvBrandAuthority::IMAGE_ALT,
         'commitment_slogan' => VnvBrandAuthority::SLOGAN, 'founding_year' => VnvBrandAuthority::FOUNDING_YEAR,
+        'founders' => VnvBrandAuthority::founderProfiles(),
         'skip_public_stripe' => true,
     ]);
 });

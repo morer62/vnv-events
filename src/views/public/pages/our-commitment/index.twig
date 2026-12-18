@@ -1,7 +1,7 @@
 {% extends 'templates/base.twig' %}
 
 {% block styles %}
-<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commitment.css', {v:'1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commitment.css', {v:'2'}) }}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 {% endblock %}
 
@@ -15,32 +15,71 @@
                 <p class="vnv-commitment-kicker">VNV Events · Sunrise, Florida</p>
                 <h1>Our Commitment</h1>
                 <p class="vnv-commitment-subtitle">{{ commitment_slogan }}</p>
-                <p>Jonathan Moreno and Mary Isern founded VNV Events in {{ founding_year }}. We serve Broward, Miami-Dade and Palm Beach counties.</p>
+                <p>When you trust us with an important day, we take responsibility for the details. The same team that helps you shape the event is there to carry it through.</p>
+                <a class="vnv-commitment-button" href="#vnv-founders">Meet our founders <span aria-hidden="true">↓</span></a>
             </div>
             <figure class="vnv-commitment-image">
-                <img src="{{ asset_for(commitment_image) }}" alt="{{ commitment_image_alt }}" width="1600" height="1066" fetchpriority="high" decoding="async">
-                <figcaption>Registration and guest operations at the 2026 Victoria Venezuela Foundation golf tournament.</figcaption>
+                <img src="{{ asset_for(commitment_image) }}" alt="{{ commitment_image_alt }}" width="864" height="1080" fetchpriority="high" decoding="async">
             </figure>
         </div>
     </header>
 
+    <section class="vnv-commitment-inner vnv-commitment-section vnv-commitment-founders" aria-labelledby="vnv-founders">
+        <h2 id="vnv-founders">The people behind VNV Events</h2>
+        <div class="vnv-commitment-profiles">
+            {% for slug, founder in founders %}
+                <article class="vnv-commitment-profile" aria-labelledby="{{ slug }}">
+                    <figure class="vnv-commitment-portrait">
+                        <img src="{{ asset_for(founder.image) }}" alt="{{ founder.alt }}" width="{{ founder.width }}" height="{{ founder.height }}" loading="lazy" decoding="async">
+                    </figure>
+                    <div class="vnv-commitment-profile__body">
+                        <h3 id="{{ slug }}"><a href="{{ founder.url }}">{{ founder.name }}&nbsp;<span aria-hidden="true">↗</span></a></h3>
+                        <p class="vnv-commitment-role">{{ founder.role }}</p>
+                        <ul class="vnv-commitment-highlights">
+                            {% for label, detail in founder.highlights %}
+                                <li><strong>{{ label }}</strong>{{ detail }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-commitment-origin" aria-labelledby="vnv-origin">
+        <div class="vnv-commitment-inner vnv-commitment-section">
+            <h2 id="vnv-origin">How we got here</h2>
+            <ol class="vnv-commitment-milestones">
+                <li>
+                    <h3>Before VNV</h3>
+                    <p>Mary worked with hospitality brands to design a better guest experience. Jonathan built digital systems and worked live events, where timing and communication had immediate consequences.</p>
+                </li>
+                <li>
+                    <h3>VNV Events · {{ founding_year }}</h3>
+                    <p>They founded VNV Events in Weston, Florida, bringing planning, hospitality and live production together under one team.</p>
+                </li>
+                <li>
+                    <h3>From the floor to the software</h3>
+                    <p>Running events showed them where details slipped between teams. They built Ophyra to give planners, caterers and venues one place for tasks, contracts and team communication.</p>
+                </li>
+            </ol>
+        </div>
+    </section>
+
     <section class="vnv-commitment-inner vnv-commitment-section" aria-labelledby="vnv-pillars">
-        <p class="vnv-commitment-kicker">How we work</p><h2 id="vnv-pillars">Five values behind every commitment</h2>
+        <h2 id="vnv-pillars">Five values behind every commitment</h2>
         <ol class="vnv-commitment-pillars">
-            {% for name, description in pillars %}<li><span aria-hidden="true">0{{ loop.index }}</span><h3>{{ name }}</h3><p>{{ description }}</p></li>{% endfor %}
+            {% for name, description in pillars %}<li><h3>{{ name }}</h3><p>{{ description }}</p></li>{% endfor %}
         </ol>
     </section>
 
     <section class="vnv-commitment-letter" aria-labelledby="vnv-letter">
         <div class="vnv-commitment-inner vnv-commitment-split">
-            <div><p class="vnv-commitment-kicker">In our own words</p><h2 id="vnv-letter">A message from our founders</h2></div>
+            <h2 id="vnv-letter">A message from our founders</h2>
             <div>
-                <p>We built VNV Events around a simple belief. When someone trusts us with an important moment in their life or business, that trust becomes our responsibility.</p>
-                <p>Over the years, we have learned that the true measure of an event company is often revealed when something unexpected happens.</p>
-                <p>That is when experience matters. That is when teamwork matters. That is when commitment matters most.</p>
+                <p class="vnv-commitment-pledge">When someone trusts us with an important moment in their life or business, that trust becomes our responsibility.</p>
                 <p>We believe in staying involved, finding solutions and standing behind the work we deliver.</p>
-                <p>Every celebration, every corporate gathering and every production represents a commitment we take personally.</p>
-                <p class="vnv-commitment-signature"><strong>Jonathan Moreno &amp; Mary Isern</strong><br>Founders, VNV Events</p>
+                {% include 'templates/components/vnvCommitmentSignature.twig' %}
             </div>
         </div>
     </section>

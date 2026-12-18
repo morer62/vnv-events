@@ -138,8 +138,9 @@ class PublicSeoService
         $page['@type'] = 'AboutPage';
         $page['primaryImageOfPage'] = ['@id' => $canonical . '#primaryimage'];
         $founders = [];
-        foreach (VnvBrandAuthority::FOUNDERS as $slug => $name) {
-            $founders[] = ['@type' => 'Person', '@id' => self::SITE_URL . '/#' . $slug, 'name' => $name,
+        foreach (VnvBrandAuthority::founderProfiles() as $slug => $profile) {
+            $founders[] = ['@type' => 'Person', '@id' => self::SITE_URL . '/#' . $slug, 'name' => $profile['name'],
+                'url' => $profile['url'], 'image' => self::SITE_URL . '/' . $profile['image'],
                 'worksFor' => ['@id' => self::LOCAL_BUSINESS_ID]];
         }
         return self::schema([

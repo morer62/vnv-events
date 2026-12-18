@@ -67,6 +67,7 @@ $router->get(function () {
         'commitment_slogan' => VnvBrandAuthority::SLOGAN,
         'commitment_image' => VnvBrandAuthority::IMAGE,
         'commitment_image_alt' => VnvBrandAuthority::IMAGE_ALT,
+        'founders' => VnvBrandAuthority::founderProfiles(),
         'cause_on_cue_open' => CauseOnCueIntake::APPLICATIONS_OPEN,
         'podcastPrograms' => $podcastPrograms,
         'quick_request_csrf' => $_SESSION['quick_request_csrf'],

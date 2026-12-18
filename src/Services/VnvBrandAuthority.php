@@ -9,12 +9,46 @@ final class VnvBrandAuthority
     public const PATH = '/our-commitment/';
     public const DATE = '2026-12-18';
     public const SLOGAN = 'When we say we’ll make it happen, we mean it.';
-    public const IMAGE = 'assets/images/case-studies/victoria-venezuela-2026-P4189.webp';
-    public const IMAGE_ALT = 'The registration team at the welcome desk for the Victoria Venezuela Foundation 2026 charity golf tournament';
+    public const IMAGE = 'assets/images/commitment/reception.webp';
+    public const IMAGE_ALT = 'An elegant reception with candlelit tables, white linens and a branching chandelier';
     public const TITLE = 'Our Commitment to Your Event | VNV Events';
-    public const DESCRIPTION = 'Discover the values behind VNV Events and how founders Jonathan Moreno and Mary Isern approach every event with experience, integrity and commitment.';
+    public const DESCRIPTION = 'Meet VNV Events founders Jonathan Moreno and Mary Isern. Learn how creative direction, hospitality and live production shaped their South Florida event company.';
     public const FOUNDING_YEAR = '2021';
     public const FOUNDERS = ['jonathan-moreno' => 'Jonathan Moreno', 'mary-isern' => 'Mary Isern'];
+
+    public static function founderProfiles(): array
+    {
+        return [
+            'mary-isern' => [
+                'name' => self::FOUNDERS['mary-isern'],
+                'url' => 'https://maryisern.com/',
+                'image' => 'assets/images/commitment/mary-isern.webp',
+                'alt' => 'Mary Isern outdoors',
+                'width' => 520,
+                'height' => 650,
+                'role' => 'Event planning & creative direction',
+                'highlights' => [
+                    'Business administration' => 'Studied at Universidad Metropolitana in Caracas, where she developed her approach to service operations.',
+                    'Hospitality strategy' => 'Advised hospitality and creative businesses in South Florida and Latin America on the guest experience.',
+                    'Design and delivery' => 'Leads the planning, creative direction and hospitality behind VNV events.',
+                ],
+            ],
+            'jonathan-moreno' => [
+                'name' => self::FOUNDERS['jonathan-moreno'],
+                'url' => 'https://jonnys.media/',
+                'image' => 'assets/images/commitment/jonathan-moreno.webp',
+                'alt' => 'Jonathan Moreno at the DJ booth during an event',
+                'width' => 560,
+                'height' => 700,
+                'role' => 'Live production & project management',
+                'highlights' => [
+                    'Live events' => 'Two decades in live production, with hands-on experience behind the DJ booth.',
+                    'Project management' => 'Brings formal project management to vendor coordination, logistics and the run of show.',
+                    'Technology' => 'Built web and app projects before VNV and now brings that experience to the tools the event team uses.',
+                ],
+            ],
+        ];
+    }
 
     public static function seo(): array
     {
@@ -27,11 +61,11 @@ final class VnvBrandAuthority
     public static function pillars(): array
     {
         return [
-            'Accountability' => 'We take ownership of the commitments we make. Every event deserves a team that understands the responsibility behind every detail.',
-            'Resourcefulness' => 'Unexpected challenges are part of live events. Our team approaches them with experience, creativity and a determination to find practical solutions.',
-            'Commitment' => 'From the first conversation to the final moments of your event, we remain committed to delivering what we have agreed to provide.',
-            'Experience' => 'Our founders bring complementary experience, perspectives and professional skills to the way we plan, produce and execute events.',
-            'Integrity' => 'We believe in honest communication, clear expectations and taking responsibility for our work.',
+            'Accountability' => 'We take ownership of the work we agree to deliver.',
+            'Resourcefulness' => 'When plans change, we find a practical way forward.',
+            'Commitment' => 'We stay involved from the first conversation through the event.',
+            'Experience' => 'Our planning, hospitality and production teams work from one plan.',
+            'Integrity' => 'We communicate clearly about scope, options and changes.',
         ];
     }
 

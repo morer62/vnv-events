@@ -9,6 +9,10 @@ const root = path.dirname(__dirname);
 const output = mkdtempSync(path.join(tmpdir(), 'vnv-commitment-'));
 const mode = process.argv.includes('--production');
 const origin = 'https://vnvevents.com';
+const profiles = [
+    ['Mary Isern', 'https://maryisern.com/'],
+    ['Jonathan Moreno', 'https://jonnys.media/'],
+];
 const templates = mode ? null : Object.fromEntries([['/','home'],['/our-commitment/','commitment']].map(([url,which]) => [url,
     execFileSync('php',[path.join(__dirname,'vnv_brand_authority_render.php'),which],{cwd:root,encoding:'utf8'})]));
 
@@ -31,12 +35,33 @@ async function main() {
             assert.equal(await pledge.count(),1);
             assert.equal(await page.getByText('WHY CLIENTS CHOOSE VNV',{exact:true}).count(),0);
             await pledge.scrollIntoViewIfNeeded();
-            await pledge.locator('img').evaluate(img=>img.decode());
+            const photo = await pledge.locator('img').evaluate(async img => {
+                await img.decode();
+                return { source: img.currentSrc, width: img.naturalWidth, height: img.naturalHeight };
+            });
+            assert.match(photo.source, /\/commitment\/reception\.webp/);
+            assert.ok(photo.height > photo.width);
+            for (const [name, url] of profiles) {
+                const links = pledge.getByRole('link', { name, exact: true });
+                assert.equal(await links.count(), 2);
+                for (const link of await links.all()) assert.equal(await link.getAttribute('href'), url);
+            }
             await pledge.screenshot({path:path.join(output,`home-${width}.png`),animations:'disabled'});
             await pledge.getByRole('link',{name:/Discover Our Commitment/}).click();
             await page.getByRole('heading',{name:'Our Commitment',exact:true,level:1}).waitFor();
             assert.equal(await page.locator('h1').count(),1);
             assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), origin+'/our-commitment/');
+            await page.getByRole('heading', { name: 'How we got here' }).waitFor();
+            const founders = page.locator('.vnv-commitment-profile');
+            assert.equal(await founders.count(), profiles.length);
+            for (const [index, [name, url]] of profiles.entries()) {
+                const founder = founders.nth(index);
+                assert.equal(await founder.getByRole('link', { name, exact: true }).getAttribute('href'), url);
+                assert.equal(await founder.getByRole('listitem').count(), 3);
+                const portrait = founder.getByRole('img');
+                await portrait.scrollIntoViewIfNeeded();
+                await portrait.evaluate(img => img.decode());
+            }
             assert.equal(await page.locator('.vnv-commitment-pillars li').count(),5);
             const json=await page.locator('script[type="application/ld+json"]').allTextContents();
             assert.equal(json.length,1);

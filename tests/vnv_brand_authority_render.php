@@ -21,6 +21,7 @@ $seo=Vnv::seo();
 $faqs=Vnv::questions();
 $data=['seo'=>$seo,'schemaJson'=>Seo::commitmentSchema($seo,$faqs),'pillars'=>Vnv::pillars(),'cases'=>Vnv::cases(),'faqs'=>$faqs,
     'commitment_image'=>Vnv::IMAGE,'commitment_image_alt'=>Vnv::IMAGE_ALT,'commitment_slogan'=>Vnv::SLOGAN,'founding_year'=>Vnv::FOUNDING_YEAR,
+    'founders'=>Vnv::founderProfiles(),
     'vnv_commitment_footer_link'=>true,'skip_public_google_maps'=>true,'skip_public_stripe'=>true];
 if (($argv[1] ?? '')==='home') {
     $data['businessDescription']=Seo::BUSINESS_DESCRIPTION;
