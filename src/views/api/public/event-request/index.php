@@ -5,6 +5,7 @@ use App\Repositories\LeadIntakeRepository;
 use App\Repositories\CommercialPartnershipRepository;
 use App\Services\EmailService;
 use App\Services\PublicRequestNotification;
+use App\Services\PublicEventRequestReceipt;
 use App\Services\LoginService;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
@@ -29,14 +30,8 @@ function eventRequestRedirectSuccess(int $requestId = 0, string $formSource = 'p
         LocationUtils::redirectInternal('panel/home');
     }
 
-    $safeSource = preg_replace('/[^a-zA-Z0-9_-]/', '', $formSource) ?: 'public_event_request';
-    $query = http_build_query([
-        'lead' => 'success',
-        'lead_id' => $requestId,
-        'lead_form' => 'public_event_request',
-        'source' => mb_substr($safeSource, 0, 80),
-    ]);
-    LocationUtils::redirectTo(LocationUtils::pathFor('sucess-request') . '?' . $query);
+    $receipt = PublicEventRequestReceipt::issue($_SESSION, $requestId, $formSource);
+    LocationUtils::redirectTo(LocationUtils::pathFor('sucess-request/') . ($receipt ? '?receipt=' . $receipt : ''));
 }
 
 function eventRequestMailTo(): string

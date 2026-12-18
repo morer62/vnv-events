@@ -3,6 +3,7 @@
 use App\Repositories\StoreProductsAudiencesRepository;
 use App\Services\CauseOnCueIntake;
 use App\Services\PublicSeoService;
+use App\Services\VnvBrandAuthority;
 use App\Utils\Router;
 use App\Utils\TemplateResponse;
 $router = new Router();
@@ -51,10 +52,10 @@ $router->get(function () {
 
     $seo = [
         'title' => 'South Florida Event Production & Catering | VNV Events',
-        'description' => 'Full-service event planning, production and catering in Broward, Miami-Dade and Palm Beach. One team for hospitality, décor, entertainment and media.',
+        'description' => 'Event production, planning, catering and entertainment in Broward, Miami-Dade and Palm Beach. Experienced teams, personal accountability and reliable service.',
         'canonical' => 'https://vnvevents.com/',
-        'og_image' => 'https://vnvevents.com/assets/images/commercial-2027/production.webp',
-        'og_image_alt' => 'South Florida event stage with a live performance and lighting',
+        'og_image' => 'https://vnvevents.com/' . VnvBrandAuthority::IMAGE,
+        'og_image_alt' => VnvBrandAuthority::IMAGE_ALT,
     ];
     $podcastPrograms = require dirname(__DIR__, 5) . '/config/podcasts.php';
 
@@ -63,6 +64,9 @@ $router->get(function () {
         "seo" => $seo,
         "schemaJson" => PublicSeoService::homepageSchema($seo),
         "businessDescription" => PublicSeoService::BUSINESS_DESCRIPTION,
+        'commitment_slogan' => VnvBrandAuthority::SLOGAN,
+        'commitment_image' => VnvBrandAuthority::IMAGE,
+        'commitment_image_alt' => VnvBrandAuthority::IMAGE_ALT,
         'cause_on_cue_open' => CauseOnCueIntake::APPLICATIONS_OPEN,
         'podcastPrograms' => $podcastPrograms,
         'quick_request_csrf' => $_SESSION['quick_request_csrf'],

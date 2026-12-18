@@ -8,7 +8,7 @@ class PublicSeoService
     private const SITE_NAME = 'VNV Events';
     public const BUSINESS_DESCRIPTION = 'VNV Events is an event planning, production and hospitality company based in Sunrise, Florida, serving Broward, Miami-Dade and Palm Beach counties.';
     private const LOGO_URL = 'https://vnvevents.com/assets/images/planner-hub-logo-negative.png';
-    private const LOCAL_BUSINESS_ID = 'https://vnvevents.com/#localbusiness';
+    public const LOCAL_BUSINESS_ID = 'https://vnvevents.com/#localbusiness';
     private const WEBSITE_ID = 'https://vnvevents.com/#website';
     private const GOOGLE_BUSINESS_PROFILE_URL = 'https://share.google/dQqX7hhKBHLVaZaqQ';
 
@@ -129,6 +129,46 @@ class PublicSeoService
                 ])
             ),
         ]);
+    }
+
+    public static function commitmentSchema(array $seo, array $faqs): array
+    {
+        $canonical = $seo['canonical'];
+        $page = self::webPageNode($canonical, 'Our Commitment', $seo['description']);
+        $page['@type'] = 'AboutPage';
+        $page['primaryImageOfPage'] = ['@id' => $canonical . '#primaryimage'];
+        $founders = [];
+        foreach (VnvBrandAuthority::FOUNDERS as $slug => $name) {
+            $founders[] = ['@type' => 'Person', '@id' => self::SITE_URL . '/#' . $slug, 'name' => $name,
+                'worksFor' => ['@id' => self::LOCAL_BUSINESS_ID]];
+        }
+        return self::schema([
+            self::organizationNode(), self::websiteNode(), $page, ...$founders,
+            self::imageNode($canonical . '#primaryimage', $seo['og_image'], $seo['og_image_alt']),
+            self::breadcrumbNode($canonical, [['name' => 'Home', 'url' => self::SITE_URL . '/'], ['name' => 'Our Commitment', 'url' => $canonical]]),
+            self::faqNode($canonical, $faqs),
+        ]);
+    }
+
+    public static function commercialSchema(string $canonical, array $seo, array $specific): array
+    {
+        $nodes = $specific['@graph'] ?? (isset($specific['@type']) ? [$specific] : []);
+        $core = self::defaultSchema($canonical, $seo)['@graph'];
+        if ($nodes === []) return self::schema($core);
+        $types = array_column($nodes,'@type');
+        foreach ($nodes as &$node) {
+            unset($node['@context']);
+            if (($node['@type'] ?? '') === 'Service' && (($node['provider']['name'] ?? '') === 'VNV Events' || empty($node['provider']))) {
+                $node['provider'] = ['@id' => self::LOCAL_BUSINESS_ID];
+            }
+        }
+        unset($node);
+        $ids = array_column($nodes,'@id');
+        foreach ($core as $node) {
+            if (in_array($node['@id'] ?? '',$ids,true) || in_array($node['@type'],$types,true)) continue;
+            $nodes[] = $node;
+        }
+        return self::schema($nodes);
     }
 
     public static function productSchema(object $product, array $faqs = [], ?array $publicCatalogDisplay = null): array
@@ -465,11 +505,11 @@ class PublicSeoService
             'name' => self::SITE_NAME,
             'legalName' => 'VNV Events LLC',
             'url' => self::SITE_URL . '/',
-            'founder' => [
-                '@type' => 'Person',
-                'name' => 'Jonathan Moreno',
-                'url' => 'https://jonnys.media/',
-            ],
+            'foundingDate' => VnvBrandAuthority::FOUNDING_YEAR,
+            'slogan' => VnvBrandAuthority::SLOGAN,
+            'founder' => array_map(static fn(string $slug, string $name): array => [
+                '@type' => 'Person', '@id' => self::SITE_URL . '/#' . $slug, 'name' => $name,
+            ], array_keys(VnvBrandAuthority::FOUNDERS), array_values(VnvBrandAuthority::FOUNDERS)),
             'telephone' => '+13052045427',
             'email' => 'info@vnvevents.com',
             'priceRange' => '$$-$$$$',
@@ -477,7 +517,7 @@ class PublicSeoService
                 '@type' => 'ImageObject',
                 'url' => self::LOGO_URL,
             ],
-            'image' => self::LOGO_URL,
+            'image' => self::SITE_URL . '/' . VnvBrandAuthority::IMAGE,
             'description' => self::BUSINESS_DESCRIPTION,
             'address' => [
                 '@type' => 'PostalAddress',
@@ -519,6 +559,8 @@ class PublicSeoService
                 ['@type' => 'Offer', 'itemOffered' => ['@type' => 'Service', 'name' => 'Photography, videography, photo booths and streaming']],
                 ['@type' => 'Offer', 'itemOffered' => ['@type' => 'Service', 'name' => 'Bartending and event staffing']],
             ],
+            'hasOfferCatalog' => ['@type' => 'OfferCatalog', '@id' => self::SITE_URL . '/store-categories/#catalog',
+                'name' => 'VNV Events service catalog', 'url' => self::SITE_URL . '/store-categories/'],
             'sameAs' => [
                 'https://www.instagram.com/vnv_events/',
                 self::GOOGLE_BUSINESS_PROFILE_URL,

@@ -20,6 +20,7 @@
 {% endblock %}
 
 {% block styles %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commitment.css', {v:'1'}) }}">
 <link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commercial-catalog.css') }}">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2000,6 +2001,8 @@ h1, h2, h3, h4, .luxury-font {
     </div>
 </section>
 
+{% include 'templates/components/vnvCommitmentHome.twig' %}
+
 <section class="vnv-production-partnerships" aria-labelledby="production-partnerships-title">
     <div class="container">
         <div class="vnv-production-partnerships__layout">
@@ -2177,53 +2180,6 @@ h1, h2, h3, h4, .luxury-font {
                         <div class="tool-bento-arrow"><i class="fa-solid fa-arrow-right"></i></div>
                     </div>
                 </a>
-            </div>
-        </div>
-    </div>
-</section>
-
-<section class="section-vnv section-light" id="why-vnv">
-    <div class="container">
-        <div class="row align-items-center">
-            <div class="col-lg-6 mb-5 mb-lg-0 text-center">
-                <div class="choose-visual-composition">
-                    <div class="choose-main-frame">
-                        <img src="{{ asset_for('assets/images/choose-us-team.jpg') }}" alt="VNV planning team" class="choose-img-main" width="720" height="900" loading="lazy" decoding="async">
-                    </div>
-
-                    <div class="choose-secondary-frame">
-                        <img src="{{ asset_for('assets/images/choose-us-secondary.jpg') }}" alt="VNV guest experience" class="choose-img-secondary" width="560" height="420" loading="lazy" decoding="async">
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-lg-6">
-                <span class="text-vnv fw-bold mb-3 d-block letter-spacing-lg">WHY CLIENTS CHOOSE VNV</span>
-                <h2 class="display-3 fw-black mb-5" style="color:var(--vnv-text-dark)">A more personal,<br>more complete experience.</h2>
-
-                <div class="mb-5 d-flex gap-4">
-                    <i class="fa-solid fa-circle-check check-vnv"></i>
-                    <div>
-                        <h3 class="fw-bold mb-2">Everything is connected under one vision.</h3>
-                        <p class="text-muted">Planning, production, hospitality and media work together so your event feels cohesive, elevated and easier to manage.</p>
-                    </div>
-                </div>
-
-                <div class="mb-5 d-flex gap-4">
-                    <i class="fa-solid fa-circle-check check-vnv"></i>
-                    <div>
-                        <h3 class="fw-bold mb-2">You get high-touch service with modern structure.</h3>
-                        <p class="text-muted">We combine personalized guidance with organized workflows, clear communication and a more polished client journey.</p>
-                    </div>
-                </div>
-
-                <div class="mb-5 d-flex gap-4">
-                    <i class="fa-solid fa-circle-check check-vnv"></i>
-                    <div>
-                        <h3 class="fw-bold mb-2">Best relation between price and quality.</h3>
-                        <p class="text-muted">Our experts will focus on providing the best list of prices in the market while keeping the highest quality standards.</p>
-                    </div>
-                </div>
             </div>
         </div>
     </div>

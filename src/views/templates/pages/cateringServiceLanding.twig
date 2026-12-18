@@ -17,7 +17,7 @@
 
 {% block head %}
 <link rel="preload" as="image" href="{{ asset_for(page.hero_image) }}" fetchpriority="high">
-<script type="application/ld+json">{{ page.schema|json_encode|raw }}</script>
+{% if not vnv_commitment_service_note|default(false) %}<script type="application/ld+json">{{ page.schema|json_encode|raw }}</script>{% endif %}
 {% endblock %}
 
 {% block styles %}
@@ -56,6 +56,7 @@
 
 <section class="cl-section cl-light" style="padding-top:0"><div class="cl-wrap cl-faq"><div class="cl-heading"><span class="cl-eyebrow">Questions</span><h2 class="cl-title">Before you reserve</h2></div>{% for faq in page.faqs %}<details><summary>{{ faq.question }}</summary><p>{{ faq.answer }}</p></details>{% endfor %}</div></section>
 
+{% if vnv_commitment_service_note|default(false) %}{% include 'templates/components/vnvCommitmentNote.twig' %}{% set vnv_commitment_placed = true %}{% endif %}
 <section class="cl-cta"><h2>{{ page.cta_title }}</h2><p>{{ page.cta_copy }}</p><div class="cl-actions" style="justify-content:center"><a class="cl-btn" href="{{ path('') }}?request_service={{ request_service_key|url_encode }}#vnvRequestModal" data-vnv-open-request data-vnv-request-service="{{ request_service_key }}">Get a quote</a><a class="cl-btn alt" href="{{ page.ads_mode ? '#menu' : page.product_url }}">View menu</a></div></section>
 </main>
 {% if not page.ads_mode %}{% include "templates/layout/publicFooterVnv.html.twig" %}{% endif %}

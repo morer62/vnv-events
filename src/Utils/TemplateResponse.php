@@ -5,6 +5,7 @@ namespace App\Utils;
 use App\Entity\User;
 use App\Services\LoginService;
 use App\Services\PublicSeoService;
+use App\Services\VnvBrandAuthority;
 use App\Services\TranslationService;
 use Twig\Environment;
 use Twig\Error\LoaderError;
@@ -142,9 +143,18 @@ class TemplateResponse
         $viewPath = str_replace('\\', '/', $templateChild);
         $vnvPublic = $isVnvSite && str_starts_with($viewPath, 'public/');
         $showCommercialNavigation = $vnvPublic || ($isVnvSite && str_starts_with($viewPath, 'templates/pages/'));
+        $commitmentServiceNote = $showCommercialNavigation && VnvBrandAuthority::showServiceNote($currentCanonicalUrl);
+        if ($commitmentServiceNote) {
+            $data['schemaJson'] = PublicSeoService::commercialSchema(
+                (string)($data['seo']['canonical'] ?? $currentCanonicalUrl), $data['seo'] ?? [],
+                $data['page']['schema'] ?? $data['comparison_schema'] ?? $data['schemaJson']
+            );
+        }
         $html = $twig->render($templateChild, [
             "user" => LoginService::getSession(),
             "vnv_commercial_divisions" => $showCommercialNavigation ? \App\Services\VnvCommercialCatalog::divisions() : [],
+            'vnv_commitment_service_note' => $commitmentServiceNote,
+            'vnv_commitment_footer_link' => $showCommercialNavigation,
             "alertMessage" => MessageUtil::getMessage(),
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,
@@ -322,6 +332,8 @@ class TemplateResponse
         $html = $twig->render("__cms_inline_template.twig", [
             "user" => LoginService::getSession(),
             "vnv_commercial_divisions" => $vnvPublic ? \App\Services\VnvCommercialCatalog::divisions() : [],
+            'vnv_commitment_service_note' => $vnvPublic && VnvBrandAuthority::showServiceNote($currentCanonicalUrl),
+            'vnv_commitment_footer_link' => $vnvPublic,
             "alertMessage" => MessageUtil::getMessage(),
             "env" => $_ENV,
             "current_canonical_url" => $currentCanonicalUrl,

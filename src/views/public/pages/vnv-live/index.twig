@@ -1378,6 +1378,8 @@ h1, h2, h3, h4, h5, .luxury-font {
     </div>
 </section>
 
+{% if vnv_commitment_service_note|default(false) %}{% include 'templates/components/vnvCommitmentNote.twig' %}{% set vnv_commitment_placed = true %}{% endif %}
+
 <section class="section-vnv section-white">
     <div class="container">
         <div class="final-cta-card">

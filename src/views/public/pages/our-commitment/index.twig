@@ -1,0 +1,70 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-commitment.css', {v:'1'}) }}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-commitment-page">
+    <header class="vnv-commitment-hero">
+        <div class="vnv-commitment-inner vnv-commitment-split">
+            <div>
+                <nav class="vnv-commitment-crumb" aria-label="Breadcrumb"><a href="{{ path('') }}">Home</a><span aria-hidden="true"> / </span><span aria-current="page">Our Commitment</span></nav>
+                <p class="vnv-commitment-kicker">VNV Events · Sunrise, Florida</p>
+                <h1>Our Commitment</h1>
+                <p class="vnv-commitment-subtitle">{{ commitment_slogan }}</p>
+                <p>Jonathan Moreno and Mary Isern founded VNV Events in {{ founding_year }}. We serve Broward, Miami-Dade and Palm Beach counties.</p>
+            </div>
+            <figure class="vnv-commitment-image">
+                <img src="{{ asset_for(commitment_image) }}" alt="{{ commitment_image_alt }}" width="1600" height="1066" fetchpriority="high" decoding="async">
+                <figcaption>Registration and guest operations at the 2026 Victoria Venezuela Foundation golf tournament.</figcaption>
+            </figure>
+        </div>
+    </header>
+
+    <section class="vnv-commitment-inner vnv-commitment-section" aria-labelledby="vnv-pillars">
+        <p class="vnv-commitment-kicker">How we work</p><h2 id="vnv-pillars">Five values behind every commitment</h2>
+        <ol class="vnv-commitment-pillars">
+            {% for name, description in pillars %}<li><span aria-hidden="true">0{{ loop.index }}</span><h3>{{ name }}</h3><p>{{ description }}</p></li>{% endfor %}
+        </ol>
+    </section>
+
+    <section class="vnv-commitment-letter" aria-labelledby="vnv-letter">
+        <div class="vnv-commitment-inner vnv-commitment-split">
+            <div><p class="vnv-commitment-kicker">In our own words</p><h2 id="vnv-letter">A message from our founders</h2></div>
+            <div>
+                <p>We built VNV Events around a simple belief. When someone trusts us with an important moment in their life or business, that trust becomes our responsibility.</p>
+                <p>Over the years, we have learned that the true measure of an event company is often revealed when something unexpected happens.</p>
+                <p>That is when experience matters. That is when teamwork matters. That is when commitment matters most.</p>
+                <p>We believe in staying involved, finding solutions and standing behind the work we deliver.</p>
+                <p>Every celebration, every corporate gathering and every production represents a commitment we take personally.</p>
+                <p class="vnv-commitment-signature"><strong>Jonathan Moreno &amp; Mary Isern</strong><br>Founders, VNV Events</p>
+            </div>
+        </div>
+    </section>
+
+    {% if cases is not empty %}
+        <section class="vnv-commitment-inner vnv-commitment-section" aria-labelledby="vnv-practice">
+            <p class="vnv-commitment-kicker">Documented work</p><h2 id="vnv-practice">Commitment in practice</h2>
+            {% for case in cases %}<article class="vnv-commitment-case"><h3>{{ case.name }}</h3><p>{{ case.summary }}</p><a href="{{ path(case.url) }}">See the collaboration <span aria-hidden="true">↗</span></a></article>{% endfor %}
+        </section>
+    {% endif %}
+
+    <section class="vnv-commitment-inner vnv-commitment-section vnv-commitment-faq" aria-labelledby="vnv-commitment-faq">
+        <h2 id="vnv-commitment-faq">Questions about working with us</h2>
+        {% for faq in faqs %}<details><summary>{{ faq.question }}</summary><p>{{ faq.answer }}</p></details>{% endfor %}
+        <p><a href="{{ path('/terms_and_conditions/') }}">Read the Service Agreement</a></p>
+    </section>
+
+    <section class="vnv-commitment-final" aria-labelledby="vnv-commitment-request">
+        <div class="vnv-commitment-inner">
+            <h2 id="vnv-commitment-request">Our word matters. Your event matters.</h2>
+            <a class="vnv-commitment-button" href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request data-vnv-request-service="general">Plan Your Event With Us <span aria-hidden="true">↗</span></a>
+        </div>
+    </section>
+</main>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source:'our_commitment'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

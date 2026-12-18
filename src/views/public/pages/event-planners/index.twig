@@ -894,6 +894,7 @@ h1, h2, h3, h4, h5, .luxury-font {
     </div>
 </section>
 {% include "templates/components/vnvHowWeWork.html.twig" %}
+{% if vnv_commitment_service_note|default(false) %}{% include 'templates/components/vnvCommitmentNote.twig' %}{% set vnv_commitment_placed = true %}{% endif %}
 <section class="section-vnv section-dark instagram-block">
     <div class="container position-relative" style="z-index:2;">
         <div class="row align-items-center g-5">

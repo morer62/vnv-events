@@ -10,7 +10,7 @@
 {% block canonical %}https://vnvevents.com/catering-stations-south-florida/{% endblock %}
 {% block head %}
 <link rel="preload" as="image" href="{{ asset_for('assets/images/service_photos/pasta_station_1.webp') }}" fetchpriority="high">
-<script type="application/ld+json">{{ comparison_schema|json_encode|raw }}</script>
+{% if not vnv_commitment_service_note|default(false) %}<script type="application/ld+json">{{ comparison_schema|json_encode|raw }}</script>{% endif %}
 {% endblock %}
 
 {% block styles %}
@@ -31,6 +31,8 @@
 
 <section class="cs-section"><div class="cs-wrap"><div class="cs-corporate"><span class="cs-eyebrow">Corporate &amp; holiday occasions</span><h2>Bring these catering stations to company events</h2><p>VNV can build a company-event proposal around Pasta, Appetizers, Crepes or Taco while keeping live stations and meal boxes as clearly separate formats.</p><div class="cs-options"><div class="cs-option"><strong>{{ corporate_overview.station_price }} per guest</strong><p>Published corporate station format for 50 or more guests.</p></div>{% if corporate_overview.meal_box_price %}<div class="cs-option"><strong>{{ corporate_overview.meal_box_price }}</strong><p>A separate breakfast or lunch format, not the price of a live station.</p></div>{% endif %}</div><div class="cs-actions"><a class="cs-btn" href="{{ path(corporate_overview.landing_url) }}">Corporate options</a></div></div>
 <div class="cs-more"><a href="{{ path('gourmet-to-go') }}">Prepared menus for groups under 25</a><a href="{{ path('corporate-boxed-meals-south-florida/') }}">Corporate Boxed Meals</a><a href="{{ path('store-categories/') }}">Full catalog</a></div></div></section>
+
+{% if vnv_commitment_service_note|default(false) %}{% include 'templates/components/vnvCommitmentNote.twig' %}{% set vnv_commitment_placed = true %}{% endif %}
 
 <section class="cs-section cs-light" id="quote"><div class="cs-wrap"><div class="cs-heading"><span class="cs-eyebrow">New Request</span><h2>Check availability with VNV</h2><p>Tell us the event date, guest count and the stations you are considering. Our team will confirm the menu and service plan.</p><a class="cs-btn" href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request>Open New Request</a></div></div></section>
 

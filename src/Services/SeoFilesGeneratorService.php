@@ -243,8 +243,7 @@ class SeoFilesGeneratorService
 
     private function generateRobots(?int $userId): array
     {
-        $content = implode("\n", [
-            'User-agent: *',
+        $rules = [
             'Allow: /',
             'Disallow: /panel/',
             'Disallow: /api/',
@@ -255,7 +254,15 @@ class SeoFilesGeneratorService
             'Disallow: /order-access',
             'Disallow: /proposal-access',
             'Disallow: /storage/private/',
-            '',
+        ];
+        $crawlerRules = ['User-agent: *', ...$rules, ''];
+        if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY) {
+            // Specific groups do not inherit the wildcard group's exclusions.
+            $crawlerRules = [...$crawlerRules, '# OpenAI search and advertising; training preferences are unchanged.',
+                'User-agent: OAI-SearchBot', 'User-agent: OAI-AdsBot', ...$rules, ''];
+        }
+        $content = implode("\n", [
+            ...$crawlerRules,
             '# Public discovery files',
             'Host: ' . SiteContext::publicBaseUrl(),
             'Sitemap: ' . $this->absoluteUrl('/sitemap.xml'),
@@ -265,6 +272,39 @@ class SeoFilesGeneratorService
         ]);
 
         return $this->writeAndLog('robots', 'robots.txt', $content, 1, $userId);
+    }
+
+    /** Update only institutional discovery outputs, leaving other sitemap entries intact. */
+    public function publishVnvInstitutionalDiscovery(): array
+    {
+        if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY || SiteContext::publicBaseUrl() !== 'https://vnvevents.com') {
+            throw new \RuntimeException('Institutional discovery can only be published for vnvevents.com.');
+        }
+        $name = 'sitemap-pages.xml';
+        $path = $this->path($name);
+        $dom = new DOMDocument('1.0', 'UTF-8');
+        if (!is_file($path) || !$dom->load($path, LIBXML_NONET | LIBXML_NOBLANKS)
+            || $dom->documentElement?->localName !== 'urlset'
+            || $dom->documentElement->namespaceURI !== 'http://www.sitemaps.org/schemas/sitemap/0.9') {
+            throw new \RuntimeException('Expected an existing public page sitemap.');
+        }
+        $root = $dom->documentElement;
+        $canonical = 'https://vnvevents.com' . VnvBrandAuthority::PATH;
+        $matched = [];
+        foreach ($root->getElementsByTagName('url') as $entry) {
+            $loc = $entry->getElementsByTagName('loc')->item(0)?->textContent;
+            if ($loc !== null && rtrim($loc,'/') === rtrim($canonical,'/')) $matched[] = $entry;
+        }
+        foreach ($matched as $entry) $root->removeChild($entry);
+        $node = $dom->createElementNS($root->namespaceURI, 'url');
+        $node->appendChild($dom->createElementNS($root->namespaceURI, 'loc', $canonical));
+        $node->appendChild($dom->createElementNS($root->namespaceURI, 'lastmod', VnvBrandAuthority::DATE));
+        $root->appendChild($node);
+        $dom->formatOutput = true;
+        return [
+            $this->writeAndLog('sitemap_pages',$name,$dom->saveXML() ?: '',$root->getElementsByTagName('url')->length,null),
+            $this->generate('robots'), $this->generate('llms'), $this->generate('llms_full'),
+        ];
     }
 
     private function generateLlms(?int $userId, bool $full): array
@@ -366,94 +406,12 @@ class SeoFilesGeneratorService
 
     private function generateVnvLlms(?int $userId, bool $full): array
     {
-        $lines = [
-            '# VNV Events',
-            '',
-            '> ' . PublicSeoService::BUSINESS_DESCRIPTION,
-            '',
-            'VNV Events LLC was founded by Jonathan Moreno. Clients can book individual event services or work with a VNV planner and an on-site coordinator on a complete production. VNV-Q, powered by Ophyra, connects the planning team, vendors and on-site crew around the same event plan.',
-            '',
-            'For event inquiries, use New Request on the VNV Events website, call +1 305-204-5427 or email info@vnvevents.com.',
-        ];
-
-        $sections = [
-            'Event production and partnerships' => [
-                'VNV Events official website' => '/',
-                'Full event production for weddings, corporate events and celebrations' => '/event-production/',
-                'Corporate and brand events' => '/corporate-events/',
-                'Cause on Cue 2027 nonprofit fundraiser production, case study and application status' => '/nonprofit-partnerships/',
-                'Brand activations, trade shows and sponsorship opportunities' => '/sponsor-activation-production/',
-                'VNV-Q event management software' => '/vnv-support/',
-            ],
-            'Services and ordering' => [
-                'Gourmet & Hospitality' => '/services/gourmet-hospitality/',
-                'Visual Experiences' => '/services/visual-experiences/',
-                'Entertainment & Media' => '/services/entertainment-media/',
-                'Planning & Coordination' => '/services/planning-coordination/',
-                'Event service catalog, packages and quote options' => '/store-categories/',
-                'VNV Gourmet To Go for pickup or delivery requests' => '/gourmet-to-go',
-            ],
-            'Service areas and company information' => [
-                'South Florida service areas by city' => '/locations/',
-                'Event services and booking FAQ' => '/faq/',
-                'Jonathan Moreno, founder of VNV Events' => 'https://jonnys.media/',
-            ],
-            'Original experiences and shows' => [
-                'VNV Events Productions and original experiences' => '/vnv-events-productions/',
-                'VNV Studio and original shows' => '/vnv-sessions/',
-                'VNV podcast episodes' => '/podcasts/',
-            ],
-        ];
-
-        $sectionDescriptions = [
-            'Event production and partnerships' => 'A VNV planner prepares the budget, schedule and vendor plan. An on-site coordinator runs event day. The team can manage registration, guest check-in and on-site logistics. Cause on Cue is the nonprofit program for fundraiser production and, within approved projects, year-round tools for donations, volunteers and sponsorships. Its public case study documents how VNV connected a registration portal and mobile app with check-in at a 2026 charity golf tournament in Weston.',
-            'Services and ordering' => 'Hire VNV for live catering stations, bar and staffing, décor and printing, DJ and professional sound, photography, video, photo booths or podcast production on location. See the catalog for current options and quote terms. Gourmet To Go offers appetizer boxes and desserts for pickup in Sunrise or delivery where available.',
-            'Original experiences and shows' => 'VNV develops its own event concepts, including Retro Glam Sessions and The Waterfront Mom Club. Check their official pages for current availability. The Sunrise studio is used for VNV shows and partner projects. Podcast and streaming services for clients are set up at their event.',
-        ];
-
-        if ($full) {
-            $sections['Service details and planning resources'] = [
-                'VNV Gourmet staffed catering' => '/vnv-gourmet/',
-                'Live catering stations' => '/catering-stations-south-florida/',
-                'Event branding and printing with Signs Almonte' => '/event-branding-printing-south-florida/',
-                'Professional Sound and audio engineers' => '/professional-sound-south-florida/',
-                'Podcast & Live Streaming at your event' => '/podcast-live-streaming-south-florida/',
-                'Event budget calculator' => '/event-budget-calculator/',
-                'VNV Events blog and planning guides' => '/blog/',
-                'The Waterfront Mom Club' => 'https://waterfront.vnvevents.com/',
-            ];
-        }
-
-        $sections['Optional'] = $full
-            ? [
-                'Short VNV Events overview' => '/llms.txt',
-                'XML sitemap index for public pages, service areas, articles and products' => '/sitemap.xml',
-            ]
-            : ['Expanded VNV Events overview and additional sources' => '/llms-full.txt'];
-
-        $linkCount = 0;
-        foreach ($sections as $heading => $links) {
-            $lines[] = '';
-            $lines[] = '## ' . $heading;
-            $lines[] = '';
-
-            if ($full && isset($sectionDescriptions[$heading])) {
-                $lines[] = $sectionDescriptions[$heading];
-                $lines[] = '';
-            }
-
-            foreach ($links as $label => $target) {
-                $url = str_starts_with($target, '/') ? $this->absoluteUrl($target) : $target;
-                $lines[] = '- [' . $label . '](' . $url . ')';
-                $linkCount++;
-            }
-        }
-
+        $content = VnvBrandAuthority::llms($full);
         return $this->writeAndLog(
             $full ? 'llms_full' : 'llms',
             $full ? 'llms-full.txt' : 'llms.txt',
-            implode("\n", $lines) . "\n",
-            $linkCount,
+            $content,
+            substr_count($content, "\n- ["),
             $userId
         );
     }
@@ -580,7 +538,7 @@ class SeoFilesGeneratorService
 
         $cateringSlugs = SiteContext::siteKey() === 'vnvevents' ? CateringLandingProductService::canonicalLandingSlugs() : [];
         if (SiteContext::siteKey() !== 'vnvevents') {
-            $excluded = [...$excluded, ...array_keys(require dirname(__DIR__, 2) . '/config/vnv-commercial-offers.php')];
+            $excluded = [...$excluded, 'our-commitment', ...array_keys(require dirname(__DIR__, 2) . '/config/vnv-commercial-offers.php')];
         }
         $cateringTemplate = dirname(__DIR__) . '/views/templates/pages/cateringServiceLanding.twig';
         $entries = [];
@@ -622,7 +580,7 @@ class SeoFilesGeneratorService
             $entries[] = $this->entry(
                 $path,
                 $this->titleFromPath($path),
-                date('Y-m-d', (int)$file->getMTime()),
+                $path === VnvBrandAuthority::PATH ? VnvBrandAuthority::DATE : date('Y-m-d', (int)$file->getMTime()),
                 'monthly',
                 $this->priorityForPhysicalPath($path),
                 'static'

@@ -12,6 +12,7 @@
 </section>
 {% endif %}
 
+{% if vnv_commitment_service_note|default(false) and not vnv_commitment_placed|default(false) %}{% include 'templates/components/vnvCommitmentNote.twig' %}{% endif %}
 <footer class="vnv-public-footer">
     <div class="vnv-public-footer__wrap">
         <div class="vnv-public-footer__shell">
@@ -49,7 +50,7 @@
                 </div>
 
                 <div class="col-sm-6 col-lg-2">
-                    <div class="vnv-public-footer__card">
+                    <div class="vnv-public-footer__card" id="vnv-contact">
                         <div class="vnv-public-footer__title">Contact</div>
                         <ul class="vnv-public-footer__list">
                             <li><a href="tel:+13052045427">Central: 305-204-5427</a></li>
@@ -65,6 +66,7 @@
                         <ul class="vnv-public-footer__list">
                             <li><a href="{{ path('/#services') }}">Services</a></li>
                             <li><a href="{{ path('event-production') }}">Event Production</a></li>
+                            {% if vnv_commitment_footer_link|default(false) %}<li><a href="{{ path('/our-commitment/') }}">Our Commitment</a></li>{% endif %}
                             <li><a href="{{ path('/vnv-gourmet') }}">VNV Gourmet Catering</a></li>
                             <li><a href="{{ path('/vnv-sessions') }}">Studio</a></li>
                             <li><a href="{{ path('/podcasts') }}">Podcasts</a></li>

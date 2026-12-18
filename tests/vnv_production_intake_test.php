@@ -41,7 +41,15 @@ namespace {
     require $base . '/src/Services/CauseOnCueIntake.php';
     require $base . '/src/Services/VnvCommercialIntake.php';
     require $base . '/src/Services/PublicRequestNotification.php';
+    require $base . '/src/Services/PublicEventRequestReceipt.php';
     require $base . '/src/views/api/public/event-request/index.php';
+    $_SESSION = [];
+    $expectReceipt = static function (Redirect $redirect): void {
+        expect((bool)preg_match('~^/sucess-request/\?receipt=([a-f0-9]{32})$~',$redirect->getMessage(),$parts),'Expected an opaque success redirect');
+        $receipt=\App\Services\PublicEventRequestReceipt::take($_SESSION,$parts[1]);
+        expect(($receipt['event_id'] ?? null)==='event-request-123','The saved lead was not tracked');
+        expect(\App\Services\PublicEventRequestReceipt::take($_SESSION,$parts[1])===null,'Receipt can be replayed');
+    };
     $_SERVER['HTTP_HOST'] = 'localhost';
     $_ENV['VNV_EVENTS_OWNER_ID'] = 2;
     $common = ['event_address'=>'Test venue','event_date'=>'2027-03-02','event_time'=>'18:30',
@@ -63,7 +71,7 @@ namespace {
         Records::$deals = Records::$mail = [];
         $_POST = $common + ['selected_services'=>json_encode($categories)];
         try { (\App\Utils\Router::$submit)(); throw new \RuntimeException('No redirect'); }
-        catch (Redirect $r) { expect(str_contains($r->getMessage(), '/sucess-request?lead=success&lead_id=123'), 'Wrong success redirect: ' . $r->getMessage() . ' ' . json_encode(\App\Utils\MessageUtil::$last)); }
+        catch (Redirect $r) { $expectReceipt($r); }
         expect(json_decode(Records::$request['selected_services'],true) === $categories, 'Selected services changed');
         expect(Records::$lead['external_id'] === 'event-request-123', 'Missing CRM lead');
         expect(Records::$lead['contact_name'] === $_POST['full_name'], 'Missing contact');
@@ -96,7 +104,7 @@ namespace {
         $_POST = $common + ['selected_services' => json_encode(['Production Essential', 'Event Coordinator', 'Event Planner']),
             'peak_daily_guests' => $guests, 'event_days' => 3, 'sponsor_count' => 45, 'vendor_count' => 65];
         try { (\App\Utils\Router::$submit)(); } catch (Redirect $r) {
-            expect(str_contains($r->getMessage(), '/sucess-request?lead=success'), 'Daily production request not accepted');
+            $expectReceipt($r);
         }
         $notes = Records::$request['details'];
         $payload = json_decode(Records::$lead['payload_json'], true);

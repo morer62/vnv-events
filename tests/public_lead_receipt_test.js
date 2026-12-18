@@ -8,7 +8,7 @@ function trackingScripts(relativePath) {
   const template = fs.readFileSync(path.join(__dirname, '../src/views', relativePath), 'utf8');
   return Array.from(template.matchAll(/<script>([\s\S]*?)<\/script>/g), (match) => match[1])
     .filter((script) => /vnvTrackMarketingEvent|generate_lead/.test(script))
-    .map((script) => script.replace(/{{[\s\S]*?}}/g, (tag) => tag.includes('ref_code') ? 'GA-QA-123' : ''));
+    .map((script) => script.replace(/{{[\s\S]*?}}/g, (tag) => tag.includes('ref_code') ? 'GA-QA-123' : tag.includes('public_event_request_receipt') ? 'null' : ''));
 }
 
 const base = trackingScripts('templates/base.twig');
@@ -21,7 +21,7 @@ const receipt = '?lead=success&lead_id=42';
 const gourmet = '&service=taco&lead_qualified=1';
 const general = '&source=gourmet_landing_pasta';
 
-function pageLoad(pagePath, search, pageScripts, storage) {
+function pageLoad(pagePath, search, pageScripts, storage, confirmedReceipt = null) {
   const ready = [];
   const browser = {
     location: {pathname: pagePath, search, protocol: 'https:'},
@@ -35,7 +35,7 @@ function pageLoad(pagePath, search, pageScripts, storage) {
   };
   browser.window = browser;
   const context = vm.createContext(browser);
-  for (const script of [...base, ...pageScripts]) vm.runInContext(script, context);
+  for (const script of [...base, ...pageScripts]) vm.runInContext(script.replace("JSON.parse('null')", `JSON.parse(${JSON.stringify(JSON.stringify(confirmedReceipt))})`), context);
   ready.forEach((fn) => fn());
   const entries = Array.from(browser.dataLayer);
   const events = entries.filter((entry) => entry.event === 'generate_lead');
@@ -48,13 +48,14 @@ const scenarios = [
   [stationPath, station, receipt + gourmet + '&lead_form=gourmet_short_form', 'gourmet-request-42'],
   [comparisonPath, comparison, receipt + gourmet + '&lead_form=gourmet_short_form', 'gourmet-request-42'],
   [comparisonPath, comparison, receipt + '&service=taco&lead_qualified=0&lead_form=gourmet_short_form', 'gourmet-request-42'],
-  [thankYouPath, [], receipt + general + '&lead_form=public_event_request', 'event-request-42'],
+  [thankYouPath, [], receipt + general + '&lead_form=public_event_request', null],
   [stationPath, station, receipt + general + '&lead_form=public_event_request', 'event-request-42'],
   [stationPath, station, receipt + gourmet, 'gourmet-request-42'],
   [comparisonPath, comparison, receipt + gourmet, 'gourmet-request-42'],
   [comparisonPath, [], receipt + gourmet, 'gourmet-request-42'], // Ads cookie expired before return.
   [comparisonPath, comparison, receipt + general, 'event-request-42'],
-  [thankYouPath, [], receipt, 'event-request-42'],
+  [thankYouPath, [], receipt, null],
+  [thankYouPath, [], '?receipt=fake-copy', null],
   [stationPath, station, '?lead=success', null],
   [stationPath, station, receipt, null],
   [stationPath, station, receipt + gourmet + '&lead_form=unsupported', null],
@@ -86,4 +87,7 @@ for (const [query, eventId] of [[gourmet, 'gourmet-request-42'], [general, 'even
   const storage = new Map([['vnv_tracked_generate_lead_' + eventId, '1']]);
   assert.equal(pageLoad(stationPath, receipt + query, station, storage).length, 0);
 }
-console.log(`Lead receipt QA passed on ${scenarios.length} redirects plus their refreshes.`);
+const confirmed = {event_id:'event-request-42',form_name:'public_event_request',form_source:'our_commitment'};
+assert.deepEqual(pageLoad(thankYouPath,'?receipt=fixture',[],new Map(),confirmed).map(row=>row.event_id),[confirmed.event_id]);
+assert.equal(pageLoad(thankYouPath,'?receipt=fixture',[],new Map()).length,0,'No server receipt on refresh or direct visit');
+console.log(`Lead receipt QA passed on ${scenarios.length} redirects plus refreshes and a server-issued confirmation.`);
