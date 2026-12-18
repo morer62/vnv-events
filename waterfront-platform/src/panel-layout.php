@@ -19,6 +19,7 @@ function panelIcon(string $name): string
         'mail' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
         'chat' => '<path d="M21 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 15-4Z"/><path d="M9 10h7m-7 4h4"/>',
         'send' => '<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
+        'pin' => '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
         'card' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
         'chevron' => '<path d="m6 9 6 6 6-6"/>',
         default => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',

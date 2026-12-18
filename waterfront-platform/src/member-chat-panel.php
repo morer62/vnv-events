@@ -6,22 +6,24 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
 <div id="wf-messages-page" class="ophyra-chat wf-direct-chat <?= $activePeer?'has-thread':'is-inbox' ?>" data-wf-chat>
     <aside class="chat-rail" aria-label="Conversations">
         <div class="chat-brand-card"><small>The Waterfront Mom Club</small><h2>Private messages</h2></div>
-        <?php if ($chatInbox): ?>
-            <div class="chat-search-wrap"><label class="wf-visually-hidden" for="wf-chat-search">Search conversations</label>
+            <div class="chat-search-wrap"<?= !$chatInbox?' hidden':'' ?>><label class="wf-visually-hidden" for="wf-chat-search">Search conversations</label>
                 <input class="chat-search" type="search" id="wf-chat-search" data-wf-chat-search placeholder="Search conversations"></div>
-            <div class="chat-section-title">Conversations</div>
+            <div class="wf-chat-rail-heading"><div class="chat-section-title">Conversations</div>
+                <a class="wf-row-action" href="?view=profile#private-connections">Connections</a></div>
+            <p data-wf-chat-inbox-empty<?= $chatInbox?' hidden':'' ?>>Connect with a member or sponsor to start a private chat.</p>
+            <p data-wf-chat-no-results hidden>No matching conversations.</p>
+            <div data-wf-chat-inbox-list>
             <?php foreach ($chatInbox as $person): $current=$activePeer && $person['id']===$activePeer['id']; ?>
                 <a href="<?= h($threadUrl($person['id'])) ?>" class="chat-card<?= $current?' active':'' ?>"<?= $current?' aria-current="page"':'' ?>
-                    data-wf-chat-card data-name="<?= h($person['name']) ?>">
+                    data-wf-chat-card data-name="<?= h($person['name']) ?>" data-person="<?= h($person['id']) ?>" data-unread="<?= (int)$person['unread'] ?>">
                     <div class="chat-avatar" aria-hidden="true"><?php if (!empty($person['avatar'])): ?><img src="?view=profile-photo&amp;id=<?= h($person['id']) ?>&amp;slot=0" alt="" loading="lazy"><?php else: ?><?= h(memberInitials($person['name'])) ?><?php endif; ?></div>
                     <div><div class="chat-name"><?= h($person['name']) ?></div>
-                    <?php if ($person['preview']!==''): ?><div class="chat-preview"><?= h($person['preview']) ?></div><?php endif; ?></div>
+                    <?php if ($person['preview']!==''): ?><div class="chat-preview"><?= h($person['preview']) ?></div><?php endif; ?>
+                    <?php if ($person['time']!==''): ?><time class="wf-chat-last-time"><?= h($person['time']) ?></time><?php endif; ?></div>
                     <?php if ($person['unread']>0): ?><span class="chat-count" aria-label="<?= $person['unread'] ?> unread"><?= $person['unread'] ?></span><?php endif; ?>
                 </a>
             <?php endforeach; ?>
-        <?php else: ?>
-            <p>No conversations yet.</p><a href="?view=profile#private-connections">View private connections</a>
-        <?php endif; ?>
+            </div>
     </aside>
     <section class="chat-stage" aria-label="Private conversation">
         <?php if ($activePeer): ?>

@@ -1,0 +1,36 @@
+<?php
+$categories=array_intersect_key($home['categories'],array_flip(array_column($home['experiences'],'category')));
+$visible=$category===''?$home['experiences']:array_filter($home['experiences'],static fn(array $event):bool=>$event['category']===$category);
+?>
+<?php if ($categories): ?><nav class="wf-club-event-filters" aria-label="Experience categories">
+    <a href="?view=experiences"<?= $category===''?' aria-current="page"':'' ?>>All experiences</a>
+    <?php foreach ($categories as $key=>$label): ?>
+        <a href="?view=experiences&amp;category=<?= h($key) ?>"<?= $category===$key?' aria-current="page"':'' ?>><?= h($label) ?></a>
+    <?php endforeach; ?>
+</nav><?php endif; ?>
+<div class="wf-club-events-grid" id="discover-table" role="region" aria-label="Upcoming club experiences">
+<?php if (!$visible): ?><article class="wf-club-event-card wf-club-event-empty"><h2>No upcoming experiences</h2>
+<p><?= $category!==''?'There are no published experiences in this category.':'New experiences will appear here once they’re published.' ?></p>
+<?php if ($category!==''): ?><a class="wf-row-action" href="?view=experiences">View all experiences</a><?php endif; ?></article><?php endif; ?>
+<?php foreach ($visible as $item):
+    $date=(new DateTimeImmutable('@'.(int)$item['starts_at']))->setTimezone(new DateTimeZone('America/New_York'));
+    $status=$reservationsPerEvent[$item['id']]['status'] ?? '';
+    $kind=match($item['method']) {'free'=>'Free RSVP','organizer'=>'Organizer registration','manual'=>'Complimentary tickets',default=>'Registration details'};
+?>
+<article class="wf-club-event-card">
+    <div class="wf-club-event-card-top">
+        <span class="wf-club-event-date" aria-hidden="true"><span><?= h($date->format('M')) ?></span><strong><?= h($date->format('j')) ?></strong></span>
+        <span class="wf-club-event-category"><?= h($home['categories'][$item['category']] ?? '') ?></span>
+    </div>
+    <h2><?= h($item['title']) ?></h2>
+    <div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h($date->format(DATE_ATOM)) ?>"><?= h(eastern($item['starts_at'])) ?></time></p>
+        <p><?= panelIcon('pin') ?><?= h($item['location']) ?></p></div>
+    <div class="wf-club-event-actions">
+        <span class="wf-user-badge<?= $status==='confirmed'?' is-active':'' ?>"><?= h(match($status) {
+            'confirmed'=>'Confirmed','waitlist'=>'Waitlisted','invited'=>'Invited','requested'=>'Awaiting confirmation',default=>$kind,
+        }) ?></span>
+        <a class="wf-row-action" href="<?= h($discoveryUrl.'&details='.$item['id']) ?>#discover-details" aria-label="<?= h('View experience: '.$item['title']) ?>">View experience <span aria-hidden="true">↗</span></a>
+    </div>
+</article>
+<?php endforeach; ?>
+</div>

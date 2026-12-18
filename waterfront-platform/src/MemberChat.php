@@ -26,19 +26,25 @@ final class MemberChat
     public function inbox(array $u): array
     {
         $this->available($u);
-        $people = $this->club->community()->connections($u)['accepted'];
+        $people = $this->club->community()->connections($u,false)['accepted'];
         foreach ($people as &$person) {
             [$a,$b] = Community::connectionPair($u['id'],$person['id']);
             $last = $this->query('SELECT body,sent_at FROM club_direct_messages WHERE member_a=? AND member_b=?
                 ORDER BY sent_at DESC,id DESC LIMIT 1', [$a,$b])->fetch();
             $person['preview'] = $last ? mb_strimwidth($last['body'],0,72,'…') : '';
             $person['sent_at'] = (int)($last['sent_at'] ?? 0);
+            $person['time'] = $last ? self::messageDate((int)$last['sent_at']) : '';
             $person['unread'] = (int)$this->query('SELECT COUNT(*) FROM club_direct_messages WHERE member_a=? AND member_b=? AND sender_id=? AND read_at IS NULL',
                 [$a,$b,$person['id']])->fetchColumn();
         }
         unset($person);
         usort($people, static fn($a,$b)=>($b['sent_at'] <=> $a['sent_at']) ?: strcasecmp($a['name'],$b['name']));
         return $people;
+    }
+
+    private static function messageDate(int $us): string
+    {
+        return (new DateTimeImmutable('@'.intdiv($us,1000000)))->setTimezone(new DateTimeZone('America/New_York'))->format('M j · g:i A T');
     }
 
     public function thread(array $u, string $other, string $before = ''): array
@@ -63,9 +69,7 @@ final class MemberChat
         }
         $messages = [];
         foreach (array_reverse($rows) as $row) {
-            $seconds = intdiv((int)$row['sent_at'],1000000);
-            $time = (new DateTimeImmutable('@'.$seconds))->setTimezone(new DateTimeZone('America/New_York'))->format('M j · g:i A T');
-            $message=['id'=>$row['id'],'mine'=>$row['sender_id']===$u['id'],'text'=>$row['body'],'time'=>$time];
+            $message=['id'=>$row['id'],'mine'=>$row['sender_id']===$u['id'],'text'=>$row['body'],'time'=>self::messageDate((int)$row['sent_at'])];
             if ($row['photo_id']) {
                 try { $message['photo']=$this->club->community()->photoReplyContext($u,$row['photo_id']); }
                 catch (ClubError) {} // Deleted, hidden or closed-gallery photos never appear in a conversation.

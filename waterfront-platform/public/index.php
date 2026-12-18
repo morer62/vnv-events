@@ -201,10 +201,16 @@ try {
     $token = (string) ($_SESSION['token'] ?? '');
     $u = $club->user($token);
     $view = inputText($_GET, 'view') ?: 'home';
-    if ($view === 'chat-feed') {
+    if (in_array($view,['chat-feed','chat-inbox'],true)) {
         header('Content-Type: application/json; charset=UTF-8');
         try {
             $viewer = clubAccess($club,$token);
+            if ($view==='chat-inbox') {
+                if ($_SERVER['REQUEST_METHOD']!=='GET') throw new ClubError('Method not allowed.',405);
+                session_write_close();
+                echo json_encode(['conversations'=>$club->memberChat()->inbox($viewer)],JSON_THROW_ON_ERROR);
+                exit;
+            }
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && hash_equals($_SESSION['csrf'],inputText($_POST,'csrf'))) {
                 $other=inputText($_GET,'member');
                 if (inputText($_POST,'action')==='chat-send') {
@@ -781,25 +787,23 @@ if (!$publishedCategories): ?><article class="wf-block"><h2>No partners listed y
 <?php elseif ($view==='hosted-experiences' && $home['sponsor_active']): ?>
 <?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
-<section><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Events' : 'Discover' ?></h1>
+<section class="wf-club-events"><header class="wf-club-events-hero"><div><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Events' : 'Discover' ?></h1>
+<p><?= $view==='mine'?'Your invitations, reservations and past experiences.':'Explore upcoming club experiences and find the next one for you.' ?></p></div>
+<?php if ($u['status']==='active' && $u['role']==='member'): ?><a class="button wf-secondary" href="?view=<?= $view==='mine'?'experiences':'mine' ?>"><?= $view==='mine'?'Discover experiences':'My Events' ?> <span aria-hidden="true">↗</span></a><?php endif; ?></header>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
 <?php elseif ($view === 'experiences'): ?>
-<?php if (!$home['experiences']): ?><p>No upcoming club experiences have been published yet.</p><?php endif;
-$reservationsPerEvent = array_column($home['reservations'], null, 'experience_id');
+<?php $reservationsPerEvent = array_column($home['reservations'], null, 'experience_id');
 $discoverId=inputText($_GET,'details');
-$e=array_column($home['experiences'],null,'id')[$discoverId] ?? null; ?>
-<?php if ($home['experiences']): ?>
-<div class="wf-table-wrap" id="discover-table" role="region" aria-label="Upcoming club experiences" tabindex="0">
-<table class="wf-user-table"><thead><tr><th scope="col">Experience</th><th scope="col">Date (ET)</th><th scope="col">Category</th><th scope="col">Actions</th></tr></thead><tbody>
-<?php foreach ($home['experiences'] as $item): ?><tr>
-<td><strong><?= h($item['title']) ?></strong><br><small><?= h($item['location']) ?></small></td><td><?= h(eastern($item['starts_at'])) ?></td>
-<td><?= h($home['categories'][$item['category']] ?? '') ?></td>
-<td><a class="wf-row-action" href="?view=experiences&amp;details=<?= h($item['id']) ?>#discover-details">View experience</a></td></tr><?php endforeach; ?>
-</tbody></table></div>
-<?php endif; if ($e): ?><article class="wf-block wf-list-detail" id="discover-details">
-<a href="?view=experiences#discover-table">Back to experiences</a>
-<p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2><?= h($e['title']) ?></h2>
-<p><?= h(eastern($e['starts_at'])) ?> · <?= h($e['location']) ?></p><p><?= h($e['description']) ?></p>
+$e=array_column($home['experiences'],null,'id')[$discoverId] ?? null;
+$category=inputText($_GET,'category');
+if (!isset($home['categories'][$category])) $category='';
+$discoveryUrl='?view=experiences'.($category!==''?'&category='.rawurlencode($category):'');
+if ($e): ?><article class="wf-club-event-details" id="discover-details" aria-labelledby="wf-event-name">
+<a class="wf-club-event-back" href="<?= h($discoveryUrl) ?>#discover-table">← Back to experiences</a>
+<p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2 id="wf-event-name"><?= h($e['title']) ?></h2>
+<div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$e['starts_at'])) ?>"><?= h(eastern($e['starts_at'])) ?></time></p>
+<p><?= panelIcon('pin') ?><?= h($e['location']) ?></p></div>
+<p class="wf-club-event-description"><?= nl2br(h($e['description'])) ?></p>
 <?php if ($u['role'] === 'member'):
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';
@@ -811,36 +815,40 @@ elseif (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>
 <?php elseif ($rsvpStatus === 'invited' && time() < (int) $e['starts_at']): startForm('reserve',['experience'=>$e['id']]); button('Accept invitation');
 elseif ($e['method'] === 'free' && time() < (int) $e['deadline']): startForm('reserve',['experience'=>$e['id']]); button('RSVP');
 else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complimentary tickets are issued by the club team.',default=>'Reservation details coming soon'} ?></p><?php endif; endif; ?>
-</article><?php endif; ?>
+</article><?php else: ?>
+<?php require dirname(__DIR__) . '/src/member-discover-panel.php'; ?>
+<?php endif; ?>
 <?php else: ?>
 <?php $eventTab=inputText($_GET,'tab')==='history'?'history':'upcoming';
 $eventNow=time();
-$memberEvents=array_filter($home['reservations'],static fn($r)=>((int)$r['ends_at']<$eventNow || $r['status']==='cancelled')===($eventTab==='history')); ?>
+$memberEvents=array_filter($home['reservations'],static fn($r)=>((int)$r['ends_at']<=$eventNow || $r['status']==='cancelled')===($eventTab==='history'));
+if ($eventTab==='upcoming') $memberEvents=array_reverse($memberEvents); ?>
 <nav class="wf-user-tabs" aria-label="My Events"><a href="?view=mine"<?= $eventTab==='upcoming'?' aria-current="page"':'' ?>>Upcoming</a><a href="?view=mine&amp;tab=history"<?= $eventTab==='history'?' aria-current="page"':'' ?>>History</a></nav>
 <?php if (!$memberEvents): ?><article class="wf-block"><h2><?= $eventTab==='upcoming'?'No upcoming reservations':'No past reservations' ?></h2>
 <p><?= $eventTab==='upcoming'?'Your reservations and waiting list entries will appear here.':'Past and cancelled reservations will appear here.' ?></p>
 <a href="?view=experiences">Discover experiences</a></article><?php endif; ?>
-<?php if ($memberEvents): ?><div class="wf-table-wrap" role="region" aria-label="<?= $eventTab==='history'?'Reservation history':'Upcoming reservations' ?>" tabindex="0">
-<table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Experience</th><th scope="col">Date (ET)</th><th scope="col">Status</th>
-<th scope="col">Reservation</th><th scope="col">Actions</th></tr></thead><tbody>
-<?php foreach ($memberEvents as $r): ?><tr><td><strong><?= h($r['title']) ?></strong><br><small><?= h($r['location']) ?></small></td><td><?= h(eastern($r['starts_at'])) ?></td>
-<td><span class="wf-user-badge<?= $r['status']==='confirmed'?' is-active':'' ?>"><?= h(match (true) {
+<?php if ($memberEvents): ?><div class="wf-club-events-grid" role="region" aria-label="<?= $eventTab==='history'?'Reservation history':'Upcoming reservations' ?>">
+<?php foreach ($memberEvents as $r): ?><article class="wf-club-event-card">
+<div class="wf-club-event-card-top"><span class="wf-user-badge<?= $r['status']==='confirmed'?' is-active':'' ?>"><?= h(match (true) {
     $r['status']==='requested'=>'Awaiting organizer confirmation',
     $r['status']==='confirmed' && $r['method']==='organizer'=>'Confirmed by organizer',
     default=>ucfirst($r['status']),
-}) ?></span><?php if ($r['checked_in_at']): ?><br><small>Arrival recorded</small><?php endif; ?></td>
+}) ?></span><?php if ($r['checked_in_at']): ?><small>Arrival recorded</small><?php endif; ?></div>
+<h2><?= h($r['title']) ?></h2>
+<div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$r['starts_at'])) ?>"><?= h(eastern($r['starts_at'])) ?></time></p>
+<p><?= panelIcon('pin') ?><?= h($r['location']) ?></p></div>
 <?php if ($r['method']==='organizer' && $r['status']==='requested'): ?>
-<td>Request reference: <code><?= h($r['id']) ?></code></td><td>
-<?php else: ?>
-<td><?php if ($r['status'] === 'confirmed'): ?><?= !empty($r['complimentary'])?'Complimentary ticket':'Reservation reference' ?>: <code><?= h($r['id']) ?></code><?= $r['ticket_type']?' · '.h($r['ticket_type']):'' ?><?php else: ?>—<?php endif; ?></td><td>
-<?php endif; ?>
+<details class="wf-club-event-ref"><summary>Request reference</summary><code><?= h($r['id']) ?></code></details>
+<?php elseif ($r['status']==='confirmed'): ?><details class="wf-club-event-ref"><summary><?= !empty($r['complimentary'])?'Complimentary ticket':'Reservation reference' ?></summary><code><?= h($r['id']) ?></code><?= $r['ticket_type']?' · '.h($r['ticket_type']):'' ?></details><?php endif; ?>
+<div class="wf-club-event-actions">
+<?php if ($r['method']!=='organizer' && $r['experience_status']==='published' && (int)$r['ends_at']>$eventNow): ?><a class="wf-row-action" href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View experience</a><?php endif; ?>
 <?php if ($r['status'] === 'invited' && time() < (int) $r['starts_at']): startForm('reserve',['experience'=>$r['experience_id']]); button('Accept invitation'); endif; ?>
 <?php if ($r['method']==='organizer'):
     if ($r['status']==='requested' && time() < (int)$r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Withdraw request'); endif;
-    if ($r['experience_status']==='published' && (int)$r['ends_at']>time()): ?><a href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View organizer details</a>
+    if ($r['experience_status']==='published' && (int)$r['ends_at']>time()): ?><a class="wf-row-action" href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View organizer details</a>
     <?php elseif ($r['experience_status']==='cancelled'): ?><small>Contact the organizer about any payment.</small><?php endif;
 elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
-</td></tr><?php endforeach; ?></tbody></table></div><?php endif; endif; ?></section>
+</div></article><?php endforeach; ?></div><?php endif; endif; ?></section>
 <?php elseif ($view === 'memories' && $u['status']==='active' && $home['member_profile']): ?>
 <section><p class="kicker">Private event albums</p><h1>Memories</h1>
 <?php if (!$gallery): ?>

@@ -1,13 +1,84 @@
 (() => {
   const root = document.querySelector("[data-wf-chat]");
   if (!root) return;
-  root.querySelector("[data-wf-chat-search]")?.addEventListener("input", (event) => {
-    const term = event.target.value.trim().toLocaleLowerCase();
+  const search=root.querySelector("[data-wf-chat-search]");
+  const list=root.querySelector("[data-wf-chat-inbox-list]");
+  const empty=root.querySelector("[data-wf-chat-inbox-empty]");
+  const noResults=root.querySelector("[data-wf-chat-no-results]");
+  function filter() {
+    const term = search?.value.trim().toLocaleLowerCase() || "";
+    let visible=0;
     root.querySelectorAll("[data-wf-chat-card]").forEach((card) => {
-      card.classList.toggle("chat-hidden", !card.dataset.name.toLocaleLowerCase().includes(term));
+      const show=card.dataset.name.toLocaleLowerCase().includes(term);
+      card.classList.toggle("chat-hidden", !show);
+      if (show) visible++;
     });
-  });
+    if (noResults) noResults.hidden = !term || !!visible;
+  }
+  search?.addEventListener("input",filter);
   const feed = root.querySelector("[data-wf-chat-feed]");
+  if (root.classList.contains("is-inbox") && list) {
+    let previous="";
+    let inboxTimer;
+    const api=new URL(window.location.href);
+    api.search="?view=chat-inbox";
+    function element(tag,className,text) {
+      const el=document.createElement(tag);
+      el.className=className;
+      if (text) el.textContent=text;
+      return el;
+    }
+    function conversation(person) {
+      const link=element("a","chat-card");
+      link.href="?view=messages&member="+person.id;
+      link.dataset.wfChatCard="";
+      link.dataset.name=person.name;
+      link.dataset.person=person.id;
+      link.dataset.unread=person.unread;
+      const avatar=element("div","chat-avatar");
+      avatar.setAttribute("aria-hidden","true");
+      if (person.avatar) {
+        const img=element("img","");img.src="?view=profile-photo&id="+person.id+"&slot=0";img.alt="";avatar.append(img);
+      } else avatar.textContent=person.name.trim().split(/\s+/u).slice(0,2).map(word=>Array.from(word)[0]).join("").toLocaleUpperCase();
+      const copy=element("div","");
+      copy.append(element("div","chat-name",person.name));
+      if (person.preview) copy.append(element("div","chat-preview",person.preview));
+      if (person.time) copy.append(element("time","wf-chat-last-time",person.time));
+      link.append(avatar,copy);
+      if (person.unread>0) {
+        const badge=element("span","chat-count",String(person.unread));
+        badge.setAttribute("aria-label",person.unread+" unread");link.append(badge);
+      }
+      return link;
+    }
+    async function reloadInbox() {
+      if (!document.hidden && list.isConnected && !list.contains(document.activeElement)) {
+        try {
+          const response=await fetch(api,{credentials:"same-origin",cache:"no-store"});
+          if ([401,403,404].includes(response.status)) {
+            list.replaceChildren(); empty.textContent="Private messages are unavailable."; empty.hidden=false;
+            if(search) search.closest(".chat-search-wrap").hidden=true;
+            return;
+          }
+          if (response.ok) {
+            const data=await response.json();
+            const people=data.conversations.filter(person=>/^[a-f0-9]{32}$/.test(person.id));
+            const signature=JSON.stringify(people);
+            if (signature!==previous && !list.contains(document.activeElement)) {
+              previous=signature;
+              list.replaceChildren(...people.map(conversation));
+              if (empty) empty.hidden=!!people.length;
+              if (search) search.closest(".chat-search-wrap").hidden=!people.length;
+              filter();
+            }
+          }
+        } catch { /* Links and search stay available if the network stalls. */ }
+      }
+      inboxTimer=window.setTimeout(reloadInbox,15000);
+    }
+    inboxTimer=window.setTimeout(reloadInbox,15000);
+    window.addEventListener("pagehide",()=>window.clearTimeout(inboxTimer),{once:true});
+  }
   if (!feed) return;
   const older = feed.querySelector("[data-wf-chat-older]");
   const csrf = root.querySelector('input[name="csrf"]')?.value;

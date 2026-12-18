@@ -593,6 +593,45 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-panel #content .wf-member-hero{border:1px solid #dce6d9;border-radius:clamp(1.15rem,3vw,2.3rem);overflow:hidden;background:radial-gradient(ellipse at 8% 10%,#eaf1e6,transparent 64%),#fffdf5;box-shadow:0 .65rem 1.85rem #193a3312}
 .wf-panel #content .wf-member-hero h1{font-weight:400;color:#173e3a}
 .wf-panel #content .wf-next-block{border:1px solid #d9e4d9;border-radius:1.15rem;background:#fffdf6;box-shadow:0 .4rem 1.35rem #193a330d}
+.wf-club-events{display:grid;gap:clamp(.8rem,2vw,1.45rem)}
+.wf-club-events-hero{position:relative;isolation:isolate;display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:.8rem 1.5rem;overflow:hidden;padding:clamp(1.25rem,4vw,3rem);border:1px solid #526f62;border-radius:clamp(1.05rem,3vw,2.1rem);background:radial-gradient(ellipse at 95% 0%,#3e7865,transparent 70%),linear-gradient(130deg,#152e37,#26574a);color:#f4f7f0}
+.wf-club-events-hero::after{position:absolute;z-index:-1;inset:0;content:"";pointer-events:none;background:radial-gradient(ellipse at 100% -12%,transparent 48%,#f1cf8a44 48.2%,transparent 48.65%,transparent 59%,#f1cf8a30 59.2%,transparent 59.65%)}
+.wf-panel #content .wf-club-events-hero h1{margin:0 .1em .2em;color:#fffdf4;font-size:clamp(2.5rem,5.8vw,4.4rem);line-height:1.04}
+.wf-club-events-hero .kicker{margin:0 0 .4rem;color:#f0d49d}
+.wf-club-events-hero p{margin:0;max-width:48ch}
+.wf-panel #content .wf-club-events-hero a.button{display:inline-flex;gap:.45rem;align-items:center;min-height:44px;border-radius:99px;background:#fbefd4;color:#203e36!important}
+.wf-club-event-filters{display:flex;align-items:center;flex-wrap:wrap;gap:.38rem .55rem}
+.wf-panel #content .wf-club-event-filters a{display:inline-flex;align-items:center;min-height:44px;padding:.4rem .85rem;border:1px solid #d4dfd2;border-radius:99px;background:#fffdf5;color:#234c40;text-decoration:none;font-weight:650}
+.wf-panel #content .wf-club-event-filters a[aria-current=page]{border-color:#295449;background:#295449;color:#fff}
+.wf-club-events-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17.5rem),1fr));gap:clamp(.75rem,2vw,1.15rem);align-items:stretch;scroll-margin-top:5rem}
+.wf-panel #content .wf-club-event-card,.wf-panel #content .wf-club-event-details{min-width:0;margin:0;padding:clamp(.95rem,2.2vw,1.6rem);border:1px solid #d6e0d5;border-radius:1.05rem;background:linear-gradient(145deg,#fffdf6,#f5f8f1);box-shadow:0 .35rem 1.15rem #21463c0d;overflow-wrap:anywhere}
+.wf-panel #content .wf-club-event-card{display:flex;flex-direction:column;gap:.66rem}
+.wf-club-event-card-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.45rem}
+.wf-club-event-date{display:grid;justify-items:center;align-content:center;width:3.6rem;height:3.6rem;border:1px solid #d2b978;border-radius:.75rem;background:#f7edd3;color:#5d451c;line-height:1}
+.wf-club-event-date span{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase}
+.wf-club-event-date strong{font:400 1.65rem/.95 var(--serif,"Baskervville",Georgia,serif)}
+.wf-club-event-category{color:#3f5f50;font-size:.77rem;font-weight:700;letter-spacing:.045em}
+.wf-panel #content .wf-club-event-card h2,.wf-panel #content .wf-club-event-details h2{margin:0;line-height:1.12}
+.wf-club-event-card p{margin:0}
+.wf-club-event-facts{display:flex;flex-wrap:wrap;gap:.35rem .8rem;color:#4a6056}
+.wf-club-event-facts p{display:flex;align-items:center;gap:.38rem;margin:0;min-width:0}
+.wf-club-event-facts svg{flex:none;width:1rem;height:1rem;color:#4a715f}
+.wf-club-event-card .wf-club-event-facts{display:grid}
+.wf-club-event-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin-top:auto}
+.wf-club-event-actions form{margin:0}
+.wf-panel #content .wf-club-event-actions :is(a,button),.wf-club-event-back{min-height:44px}
+.wf-panel #content .wf-club-event-ref{padding:.22rem .55rem;margin:0;border-radius:.6rem}
+.wf-club-event-ref summary{min-height:44px;align-content:center;cursor:pointer}
+.wf-club-event-ref code{overflow-wrap:anywhere}
+.wf-club-event-back{display:inline-flex;align-items:center;margin-bottom:.8rem}
+.wf-club-event-details{scroll-margin-top:5rem}
+.wf-club-event-details .wf-club-event-facts{margin:.75rem 0}
+.wf-club-event-details .wf-club-event-description{max-width:63ch;margin-bottom:1rem}
+.wf-club-event-empty{grid-column:1/-1}
+.wf-chat-rail-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.3rem .55rem}
+.wf-panel #content .wf-chat-rail-heading a{min-height:44px;font-size:.82rem}
+.wf-chat-last-time{display:block;color:#526566;font-size:.68rem;margin-top:.22rem}
+.wf-panel #content .wf-direct-chat [hidden]{display:none}
 @media(max-width:940px){
     .wf-panel #content #wf-messages-page{height:min(var(--wf-chat-visible,calc(100dvh - 5.15rem)),52rem);min-height:0;grid-template-columns:minmax(0,1fr);border-radius:1.15rem}
     .wf-panel main.content:has(#wf-messages-page){padding:.55rem max(.55rem,env(safe-area-inset-left)) .8rem}

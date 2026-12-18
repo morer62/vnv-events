@@ -54,6 +54,7 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
     const feed = 'view=chat-feed&member='+member.id;
     const greeting = 'Hello from the brunch QA <3 & welcome!';
     const response = 'Thank you — see you at the next event.';
+    const unreadReply = 'I will bring the invitation.';
     assert.equal((await webAction(from,memberCookie,{action:'chat-send',member:guest.id,message:greeting})).status,303);
     assert.equal((await webAction(to,guestCookie,{action:'chat-send',member:member.id,message:' '.repeat(3)})).status,422);
     assert.equal((await webAction(to,guestCookie,{action:'chat-send',member:member.id,message:'m'.repeat(1501)})).status,422);
@@ -66,6 +67,8 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
         assert.ok((await webAction(to,cookie,{action:'chat-send',member:member.id,message:'Not permitted'})).status>=400);
     }
     assert.equal((await fetch(base+'/index.php?'+feed)).status,401);
+    assert.equal((await fetch(base+'/index.php?view=chat-inbox')).status,401);
+    assert.equal((await webRead('view=chat-inbox',adminCookie)).status,403);
     assert.equal((await webAction(to,guestCookie,{action:'chat-read',latest:messages.latest,member:member.id})).status,303);
     assert.ok(!(await (await webRead('view=messages',guestCookie)).text()).includes('1 unread'));
     if (!browser) {
@@ -110,12 +113,24 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
                 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
                 await page.screenshot({path:join(dir,'member-chat-'+label+'.png'),animations:'disabled'});
             }
+            const seen=await (await webRead('view=chat-feed&member='+guest.id,memberCookie)).json();
+            assert.equal((await webAction(from,memberCookie,{action:'chat-read',member:guest.id,latest:seen.latest})).status,303);
+            await receiver.clock.install();
+            await receiver.goto(base+'/index.php?view=messages',{waitUntil:'domcontentloaded'});
+            await sender.getByRole('textbox',{name:'Message',exact:true}).fill(unreadReply);
+            await sender.getByRole('button',{name:'Send',exact:true}).click();
+            await sender.getByRole('log',{name:'Messages'}).getByText(unreadReply,{exact:true}).waitFor();
+            await receiver.clock.runFor(15500);
+            const unreadCard=receiver.getByRole('link',{name:new RegExp(guest.name)});
+            await unreadCard.getByText(unreadReply,{exact:true}).waitFor();
+            assert.equal(await unreadCard.getByLabel('1 unread').count(),1);
+            await receiver.screenshot({path:join(dir,'member-inbox-live.png'),animations:'disabled'});
             await sender.getByRole('link',{name:/All conversations/}).click();
             await sender.getByRole('link',{name:new RegExp(member.name)}).waitFor();
         } finally { await shared.close(); }
     }
     const sent = await (await webRead('view=chat-feed&member='+guest.id,memberCookie)).json();
-    assert.deepEqual(sent.messages.map(m=>[m.mine,m.text]),[[true,greeting],[false,response]]);
+    assert.deepEqual(sent.messages.map(m=>[m.mine,m.text]),[[true,greeting],[false,response],...(browser?[[false,unreadReply]]:[])]);
     console.log('Level 5 private profiles and two-way messages verified with separate sessions.');
 }
 

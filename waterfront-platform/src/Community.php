@@ -165,7 +165,7 @@ final class Community
         ];
     }
 
-    public function connections(array $u): array
+    public function connections(array $u, bool $includeDiscovery=true): array
     {
         if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
         $this->member($u, false);
@@ -177,9 +177,15 @@ final class Community
         $existing = [];
         foreach ($rows as $row) {
             $existing[$row['id']] = true;
+            if (!$includeDiscovery && $row['state']!=='accepted') continue;
             if (!$this->connectionEligible($u['id'],$row['id'])) continue;
             $key = $row['state'] === 'accepted' ? 'accepted' : ($row['requester_id'] === $u['id'] ? 'outgoing' : 'incoming');
             $result[$key][] = ['id'=>$row['id'],'name'=>$row['name']];
+        }
+        if (!$includeDiscovery) {
+            foreach ($result['accepted'] as &$person) $person['avatar']=$this->club->memberProfiles()->sharedAvatar($person['id']);
+            unset($person);
+            return $result;
         }
         $candidates = $this->statement("SELECT DISTINCT u.id,u.name FROM club_reservations mine
             JOIN club_reservations other ON other.experience_id=mine.experience_id
