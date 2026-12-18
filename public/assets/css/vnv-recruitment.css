@@ -67,11 +67,12 @@
 .vnv-work-process li p { color: #d9e6e4; margin: 0; }
 .vnv-work :is(#apply,#departments) { scroll-margin-top: 6rem; }
 .vnv-work-form, .vnv-work-feedback { background: #fffdf9; padding: clamp(1rem, 4vw, 2.25rem); border: 1px solid var(--work-line); border-radius: 1rem; box-shadow: 0 16px 40px #1426290a; }
-.vnv-work-progress { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .4rem; list-style: none; padding: 0; margin: 0 0 1.5rem; }
+.vnv-work-progress { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: .4rem; list-style: none; padding: 0; margin: 0 0 1.5rem; }
 .vnv-work-progress li { padding: .35rem .1rem; border-bottom: 3px solid #dce3da; font-size: clamp(.72rem, 2vw, .925rem); font-weight: 700; color: #435653; }
 .vnv-work-progress li[aria-current] { border-color: #216257; color: #174e47; }
 .vnv-work-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .vnv-work-form legend { font-size: clamp(1.6rem, 3vw, 2.4rem); margin-bottom: 1rem; }
+.vnv-work-form > [data-work-step] > legend { scroll-margin-top: 7rem; }
 .vnv-work-location { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: clamp(1rem, 4vw, 2rem); }
 .vnv-work-location img { width: 100%; height: auto; border: 1px solid var(--work-line); border-radius: .65rem; }
 .vnv-work-form label { display: block; margin-bottom: .65rem; font-weight: 700; }
@@ -134,6 +135,43 @@
     margin: 0;
     padding-inline: .3rem;
     font: 800 .98rem/1.35 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.vnv-work-field-help, .vnv-work-availability > p { color: var(--work-muted); }
+.vnv-work-field-help { font-size: .88rem; }
+.vnv-work-availability { margin-top: 1.3rem; }
+.vnv-work-day {
+    display: grid;
+    grid-template-columns: minmax(5.5rem,.5fr) minmax(14rem,1.1fr) minmax(0,1.45fr);
+    align-items: center;
+    gap: .45rem .8rem;
+    padding: .6rem .1rem;
+    border-top: 1px solid var(--work-line);
+}
+
+.vnv-work-day:last-child { border-bottom: 1px solid var(--work-line); }
+.vnv-work-day-options { display: flex; flex-wrap: wrap; gap: .28rem; }
+.vnv-work-day-options label {
+    display: inline-flex;
+    gap: .35rem;
+    align-items: center;
+    margin: 0;
+    min-height: 42px;
+    padding: .3rem .55rem;
+    border: 1px solid var(--work-line);
+    border-radius: .5rem;
+    font-size: .85rem;
+    cursor: pointer;
+}
+
+.vnv-work-day-options label:has(:checked) { background: #e9f5ed; border-color: #67a78d; }
+.vnv-work-day-hours { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .2rem .55rem; align-items: center; }
+.vnv-work-day-hours label { font-size: .86rem; min-width: 0; margin: 0; }
+.vnv-work-day-hours small { color: #164238; grid-column: 1 / -1; }
+
+@media (max-width: 740px) {
+    .vnv-work-day { grid-template-columns: minmax(0,1fr); gap: .3rem; }
+    .vnv-work-day-hours { margin-top: .25rem; }
 }
 .vnv-work-options label { margin: 0; padding: .85rem; background: #f5f3eb; border: 1px solid var(--work-line); border-radius: .65rem; cursor: pointer; }
 .vnv-work-options label:has(:checked) { border-color: #19584d; background: #eaf5ef; }

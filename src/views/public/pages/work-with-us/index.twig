@@ -2,7 +2,7 @@
 
 {% block styles %}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-recruitment.css', {v:'3'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-recruitment.css', {v:'4'}) }}">
 {% endblock %}
 
 {% block body %}
@@ -64,7 +64,7 @@
                 {% if state.error|default('') %}<p class="vnv-work-error" role="alert">{{ state.error }}</p>{% endif %}
                 <noscript><p>Enable JavaScript to apply online, or email <a href="mailto:contact@vnvevents.com">contact@vnvevents.com</a>.</p></noscript>
                 <ol class="vnv-work-progress" aria-label="Application steps">
-                    <li aria-current="step">Service area</li><li>Work option</li><li>Role</li><li>Your details</li>
+                    <li aria-current="step">Service area</li><li>Work option</li><li>Role</li><li>Availability</li><li>Your details</li>
                 </ol>
                 <fieldset data-work-step>
                     <legend>Where can you work?</legend>
@@ -142,6 +142,36 @@
                     </div>
                 </fieldset>
                 <fieldset data-work-step hidden>
+                    <legend>Your experience and availability</legend>
+                    <label for="work-experience">Experience and relevant skills
+                        <textarea id="work-experience" name="experience" rows="3" maxlength="1600" required aria-describedby="work-experience-help">{{ old.experience|default('') }}</textarea>
+                    </label>
+                    <p class="vnv-work-field-help" id="work-experience-help">Tell us what you’ve done or which skills you bring if you’re starting out.</p>
+                    <section class="vnv-work-availability" aria-labelledby="work-weekly">
+                        <h3 id="work-weekly">Weekly availability</h3>
+                        <p>Choose for every day. For available days, enter your hours in Eastern time. Overnight shifts can end the next day.</p>
+                        {% for day, label in weekdays %}
+                            {% set hours = old.availability[day]|default({}) %}
+                            <div class="vnv-work-day" role="group" aria-labelledby="work-day-{{ day }}" data-work-day>
+                                <strong id="work-day-{{ day }}">{{ label }}</strong>
+                                <div class="vnv-work-day-options">
+                                    <label><input type="radio" name="availability[{{ day }}][status]" value="available" required {{ hours.status|default('') == 'available' ? 'checked' }}> Available</label>
+                                    <label><input type="radio" name="availability[{{ day }}][status]" value="unavailable" {{ hours.status|default('') == 'unavailable' ? 'checked' }}> Not available</label>
+                                </div>
+                                <div class="vnv-work-day-hours" data-work-day-hours hidden>
+                                    <label for="work-from-{{ day }}">From
+                                        <input id="work-from-{{ day }}" name="availability[{{ day }}][start]" type="time" aria-label="{{ label }} start time" value="{{ hours.start|default('') }}" disabled>
+                                    </label>
+                                    <label for="work-to-{{ day }}">To
+                                        <input id="work-to-{{ day }}" name="availability[{{ day }}][end]" type="time" aria-label="{{ label }} end time" value="{{ hours.end|default('') }}" disabled>
+                                    </label>
+                                    <small data-work-next-day hidden>Ends the following day</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </section>
+                </fieldset>
+                <fieldset data-work-step hidden>
                     <legend>Tell us how to reach you</legend>
                     <div class="vnv-work-grid">
                         <label for="work-first">First name<input id="work-first" name="first_name" autocomplete="given-name" maxlength="80" value="{{ old.first_name|default('') }}" required></label>
@@ -149,9 +179,6 @@
                         <label for="work-email">Email<input id="work-email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ old.email|default('') }}" required></label>
                         <label for="work-phone">Phone<input id="work-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" value="{{ old.phone|default('') }}" required></label>
                     </div>
-                    <label for="work-experience">Experience and availability <span>(optional)</span>
-                        <textarea id="work-experience" name="experience" rows="3" maxlength="1600">{{ old.experience|default('') }}</textarea>
-                    </label>
                     <section class="vnv-work-references" aria-labelledby="work-references">
                         <h3 id="work-references">Two professional references</h3>
                         <p>Choose two people who can speak about your work and let them know we may call.</p>
@@ -186,7 +213,7 @@
         <p class="vnv-work-note">You can leave the roster at any time from <a href="{{ path('panel/settings') }}">your Team Member settings</a> or by emailing <a href="mailto:contact@vnvevents.com?subject=Leave%20the%20VNV%20staff%20roster">contact@vnvevents.com</a>.</p>
     </section>
 </main>
-<script defer src="{{ asset_for('assets/js/vnvRecruitment.js', {v:'3'}) }}"></script>
+<script defer src="{{ asset_for('assets/js/vnvRecruitment.js', {v:'4'}) }}"></script>
 {% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source:'work_with_us'} %}
 {% include 'templates/layout/publicFooterVnv.html.twig' %}
 {% endblock %}

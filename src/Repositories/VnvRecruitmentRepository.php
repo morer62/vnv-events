@@ -35,9 +35,9 @@ final class VnvRecruitmentRepository
             $this->query(
                 'INSERT INTO vnv_recruitment_applications
                  (id_owner,first_name,last_name,email,phone,county,track,role_key,portfolio_url,video_url,experience,driving_confirmed,
-                  bartender_age_confirmed,bartender_guest_capacity,reference_contacts)
+                  bartender_age_confirmed,bartender_guest_capacity,reference_contacts,availability_schedule)
                  VALUES (:owner,:first_name,:last_name,:email,:phone,:county,:track,:role_key,:portfolio_url,:video_url,:experience,:driving_confirmed,
-                         :bartender_age_confirmed,:bartender_guest_capacity,:reference_contacts)',
+                         :bartender_age_confirmed,:bartender_guest_capacity,:reference_contacts,:availability_schedule)',
                 $application
             )->execute();
             $id = (int)$this->db->lastId();

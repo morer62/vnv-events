@@ -20,6 +20,15 @@ final class VnvRecruitment
         'palm-beach' => 'Palm Beach',
     ];
     public const TRACKS = ['freelance' => 'Freelance roster', 'internship' => 'Internship'];
+    public const WEEKDAYS = [
+        'mon' => 'Monday',
+        'tue' => 'Tuesday',
+        'wed' => 'Wednesday',
+        'thu' => 'Thursday',
+        'fri' => 'Friday',
+        'sat' => 'Saturday',
+        'sun' => 'Sunday',
+    ];
     private const FOOD_HANDLER_REQUIREMENT = 'A current food handler certification is required. Follow all applicable food safety regulations at every event.';
     public const STAGES = [
         'new' => 'New application',
@@ -142,10 +151,29 @@ final class VnvRecruitment
         if ($data['first_name'] === '' || mb_strlen($data['first_name']) > 80
             || $data['last_name'] === '' || mb_strlen($data['last_name']) > 80
             || strlen($data['email']) > 254 || !filter_var($data['email'], FILTER_VALIDATE_EMAIL)
-            || strlen($data['phone']) > 32 || strlen($digits) < 10 || strlen($digits) > 15
-            || mb_strlen($data['experience']) > 1600) {
-            throw new DomainException('Check your name, email, phone number and experience summary.');
+            || strlen($data['phone']) > 32 || strlen($digits) < 10 || strlen($digits) > 15) {
+            throw new DomainException('Check your name, email and phone number.');
         }
+        if ($data['experience'] === '' || mb_strlen($data['experience']) > 1600) {
+            throw new DomainException('Describe your experience or relevant skills in up to 1,600 characters.');
+        }
+        $availability = self::availabilityFields($post['availability'] ?? []);
+        foreach (self::WEEKDAYS as $day => $label) {
+            $hours = $availability[$day];
+            if ($hours['status'] === 'unavailable') {
+                $availability[$day] = ['status' => 'unavailable'];
+                continue;
+            }
+            if ($hours['status'] !== 'available') {
+                throw new DomainException("Choose whether you are available on $label.");
+            }
+            if (!preg_match('/\A(?:[01]\d|2[0-3]):[0-5]\d\z/', $hours['start'])
+                || !preg_match('/\A(?:[01]\d|2[0-3]):[0-5]\d\z/', $hours['end'])
+                || $hours['start'] === $hours['end']) {
+                throw new DomainException("Choose different start and end times for $label.");
+            }
+        }
+        $data['availability_schedule'] = json_encode($availability, JSON_THROW_ON_ERROR);
         $sample = $roles[$data['role_key']]['sample'];
         $data['portfolio_url'] = $sample === 'portfolio' ? $data['portfolio_url'] : '';
         $data['video_url'] = $sample === 'video' ? $data['video_url'] : '';
@@ -192,6 +220,18 @@ final class VnvRecruitment
             }
         }
         return $references;
+    }
+
+    public static function availabilityFields(mixed $input): array
+    {
+        $schedule = [];
+        foreach (array_keys(self::WEEKDAYS) as $day) {
+            $hours = is_array($input) && is_array($input[$day] ?? null) ? $input[$day] : [];
+            foreach (['status', 'start', 'end'] as $field) {
+                $schedule[$day][$field] = is_string($hours[$field] ?? null) ? trim($hours[$field]) : '';
+            }
+        }
+        return $schedule;
     }
 
     /** @return array{extension: string, bytes: string}|null */

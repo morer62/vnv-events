@@ -34,6 +34,7 @@ $router->get(static function () {
         'departments' => VnvRecruitment::DEPARTMENTS,
         'counties' => VnvRecruitment::COUNTIES,
         'tracks' => VnvRecruitment::TRACKS,
+        'weekdays' => VnvRecruitment::WEEKDAYS,
         'application_csrf' => VnvRecruitment::token('application'),
         'security_action' => VnvProductionsFormGuard::RECRUITMENT,
         'resume_max_bytes' => VnvRecruitment::MAX_RESUME_BYTES,
@@ -51,6 +52,10 @@ $router->post(static function () {
     $old['references'] = array_map(
         static fn(array $reference): array => array_map(static fn(string $value): string => mb_substr($value, 0, 120), $reference),
         VnvRecruitment::referenceFields($_POST['references'] ?? [])
+    );
+    $old['availability'] = array_map(
+        static fn(array $hours): array => array_map(static fn(string $value): string => substr($value, 0, 16), $hours),
+        VnvRecruitment::availabilityFields($_POST['availability'] ?? [])
     );
     $resumeFile = $_FILES['resume'] ?? [];
     $reselectResume = ($resumeFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;

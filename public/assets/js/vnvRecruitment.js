@@ -77,6 +77,20 @@
         updateRole();
     }
 
+    function updateAvailability(day) {
+        const available = day.querySelector('input[type="radio"]:checked')?.value === 'available';
+        const hours = day.querySelector('[data-work-day-hours]');
+        const [start, end] = hours.querySelectorAll('input[type="time"]');
+        hours.hidden = !available;
+        for (const input of [start, end]) {
+            input.disabled = !available;
+            input.required = available;
+        }
+        const hasHours = available && start.value !== '' && end.value !== '';
+        end.setCustomValidity(hasHours && start.value === end.value ? 'Choose a different end time.' : '');
+        hours.querySelector('[data-work-next-day]').hidden = !hasHours || end.value >= start.value;
+    }
+
     const selected = role.selectedOptions[0];
     if (selected?.dataset.department) department.value = selected.dataset.department;
     updateDepartment();
@@ -90,6 +104,10 @@
         resume.setCustomValidity(valid ? '' : 'Choose a PDF or DOCX résumé up to 2 MB.');
     });
     form.addEventListener('change', event => { if (event.target.name === 'track') updateTrack(); });
+    form.querySelectorAll('[data-work-day]').forEach(day => {
+        updateAvailability(day);
+        day.addEventListener('input', () => updateAvailability(day));
+    });
     document.querySelectorAll('[data-work-department]').forEach(link => {
         link.addEventListener('click', () => {
             department.value = link.dataset.workDepartment;

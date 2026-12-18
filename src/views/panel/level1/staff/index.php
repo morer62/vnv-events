@@ -67,6 +67,8 @@ $router->get(static function () use ($user, $repository, $roles) {
         'stages' => VnvRecruitment::STAGES, 'tracks' => VnvRecruitment::TRACKS, 'counties' => VnvRecruitment::COUNTIES,
         'roles' => $roles, 'departments' => VnvRecruitment::DEPARTMENTS, 'groups' => $groups, 'application' => $selected,
         'references' => $selected ? (json_decode($selected->reference_contacts ?? '', true) ?: []) : [],
+        'weekdays' => VnvRecruitment::WEEKDAYS,
+        'availability' => $selected ? (json_decode($selected->availability_schedule ?? '', true) ?: []) : [],
     ]);
 });
 

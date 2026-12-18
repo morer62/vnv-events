@@ -18,6 +18,22 @@
                     <p>{{ tracks[member.track]|default(member.track) }} · {{ counties[member.county]|default(member.county) }}</p>
                     <p><a href="mailto:{{ member.email }}">{{ member.email }}</a><br>{{ member.phone }}</p>
                     {% if member.experience %}<p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ member.experience }}</p>{% endif %}
+                    {% if availability %}
+                        <h3 class="h5 mt-3">Weekly availability <small class="text-muted">(Eastern time)</small></h3>
+                        <dl class="row mb-3">
+                            {% for day, label in weekdays %}
+                                {% set hours = availability[day] %}
+                                <dt class="col-5">{{ label }}</dt>
+                                <dd class="col-7 mb-1">
+                                    {% if hours.status == 'available' %}
+                                        {{ hours.start|date('g:i A', false) }}–{{ hours.end|date('g:i A', false) }}{% if hours.end < hours.start %} next day{% endif %}
+                                    {% else %}
+                                        Not available
+                                    {% endif %}
+                                </dd>
+                            {% endfor %}
+                        </dl>
+                    {% endif %}
                     {% if member.portfolio_url %}<p><a href="{{ member.portfolio_url }}" target="_blank" rel="noopener noreferrer">Open portfolio or work sample</a></p>{% endif %}
                     {% if member.video_url %}<p><a href="{{ member.video_url }}" target="_blank" rel="noopener noreferrer">Open video sample</a></p>{% endif %}
                     {% if member.has_resume %}
