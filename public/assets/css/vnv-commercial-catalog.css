@@ -275,7 +275,7 @@
     gap: 0 1rem;
     padding-block: .25rem;
 }
-.vnv-division-recruitment p { margin: 0; padding-block: .45rem; }
+.vnv-division-recruitment p { margin: 0; padding-block: .25rem; }
 .vnv-division-recruitment a {
     display: inline-flex;
     align-items: center;
