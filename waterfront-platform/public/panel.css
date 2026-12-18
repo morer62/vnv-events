@@ -432,10 +432,20 @@
 .wf-annual-profile label.choice { min-height:44px; align-items:center; }
 .wf-application-guide[hidden], .wf-application-dialog [hidden] { display:none !important; }
 .wf-application-dialog .kicker { margin:0 0 .3rem; }
+.wf-application-dialog .wf-provider-dialog-head { background:linear-gradient(110deg,#fffdf8,#eef3e9); }
 .wf-application-dialog .wf-application-body { padding:1.25rem clamp(1.1rem,4vw,2rem) max(1.25rem,env(safe-area-inset-bottom)); }
 .wf-application-dialog .wf-application-body form { padding:0; }
+.wf-application-dialog :is(fieldset,label,textarea) { min-width:0; }
+.wf-application-dialog fieldset { margin:0; padding:.55rem .7rem .7rem; border:1px solid #cfdbcf; border-radius:.7rem; }
+.wf-application-dialog legend { float:none; width:auto; margin:0; padding:0 .26rem; color:#26483b; font-size:.95rem; line-height:1.35; font-weight:650; }
+.wf-application-dialog form label.choice { display:flex; min-height:44px; align-items:center; gap:.65rem; padding:.45rem .65rem; border:1px solid #d5dfd3; border-radius:.6rem; background:#faf8f0; color:#25463c; cursor:pointer; }
+.wf-application-dialog form .choice+.choice { margin-top:.35rem; }
+.wf-application-dialog form label.choice:has(input:checked) { border-color:#819d8b; background:#edf3e9; }
+.wf-application-dialog form label.choice input { width:1.15rem; height:1.15rem; min-height:0; flex:none; margin:0; padding:0; }
+.wf-application-dialog :is(form>[data-wf-application-step],[data-wf-vendor-fields]) { display:grid; gap:.65rem; margin-top:.1rem; }
+.wf-application-dialog form>[data-wf-application-step]>p { margin:0; }
 .wf-application-dialog [data-wf-application-step] > h3 { margin:.4rem 0 .75rem; overflow-wrap:anywhere; }
-.wf-application-progress { color:#405e59; font-weight:600; border-bottom:2px solid #b4995d; padding-bottom:.6rem; }
+.wf-application-progress { color:#405e59; font-size:.85rem; font-weight:650; border-bottom:2px solid #b4995d; padding-bottom:.6rem; margin-top:0; }
 .wf-application-dialog .wf-application-link { min-height:44px; padding:0; color:#284a40; background:transparent; text-decoration:underline; }
 .wf-application-dialog .wf-profile-facts dd { overflow-wrap:anywhere; }
 .wf-application-actions { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
@@ -447,8 +457,9 @@
 body:has(.wf-application-dialog[open]) { overflow:hidden; }
 @media(max-width:600px) {
     .wf-application-dialog { position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; }
+    .wf-application-dialog :is(.wf-application-actions button,form>button,[data-wf-application-next]) { width:100%; }
 }
-.wf-annual-profile form:has([data-wf-vendor-choice]):not(:has([data-wf-vendor-choice][value="1"]:checked)) [data-wf-vendor-fields] { display:none; }
+[data-wf-onboarding-content] form:has([data-wf-vendor-choice]):not(:has([data-wf-vendor-choice][value="1"]:checked)) [data-wf-vendor-fields] { display:none; }
 @media(max-width:530px) { .wf-onboarding-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .wf-annual-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:12px; }
 .wf-annual-statements { display:grid; gap:10px; }

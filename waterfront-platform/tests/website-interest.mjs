@@ -261,14 +261,29 @@ try {
             } else {
                 await annual.getByLabel('Organization').fill('QA Waterfront Vendor');
                 await annual.getByLabel('About your business').fill('Fictional organization for a test.');
+                const sponsorOnly = wizard.getByRole('radio',{name:/No, I/});
+                const vendor = wizard.getByRole('radio',{name:/Yes, I/});
+                for (const viewport of [{width:320,height:740},{width,height},{width:1440,height:900}]) {
+                    await page.setViewportSize(viewport);
+                    const dimensions=await sponsorOnly.evaluate(input=>{
+                        const control=input.getBoundingClientRect(),label=input.closest('label').getBoundingClientRect();
+                        return {width:control.width,height:control.height,labelHeight:label.height,inline:getComputedStyle(input.closest('label')).display==='flex'};
+                    });
+                    assert.ok(dimensions.inline && dimensions.width<=24 && dimensions.height<=24 && dimensions.labelHeight>=44,
+                        `Sponsor choice stays inline with a full-size tap area at ${viewport.width}px: ${JSON.stringify(dimensions)}`);
+                    assert.ok(await wizard.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Sponsor application fits its dialog');
+                }
+                await page.setViewportSize({width,height});
                 await annual.getByLabel('First experience title').waitFor({state:'hidden'});
-                await annual.getByRole('radio',{name:/No, I/}).check();
+                await sponsorOnly.check();
                 await annual.getByLabel('First experience title').waitFor({state:'hidden'});
-                await annual.getByRole('radio',{name:/Yes, I/}).check();
+                await page.screenshot({path:join(dir,'sponsor-only-application-mobile.png'),animations:'disabled'});
+                await vendor.check();
                 await annual.getByLabel('First experience title').fill('QA January brunch');
                 await annual.getByLabel('Experience plan').fill('A fictional monthly waterfront group brunch.');
                 await annual.getByLabel('Preferred pricing for members').fill('Example: $15 for members.');
                 await annual.getByRole('checkbox',{name:/one experience each month/}).check();
+                await page.screenshot({path:join(dir,'vendor-application-mobile.png'),animations:'disabled'});
                 await wizard.getByRole('button',{name:'Review application'}).click();
                 await wizard.getByText('Step 3 of 3').waitFor();
                 await wizard.getByText('QA Waterfront Vendor',{exact:true}).waitFor();
