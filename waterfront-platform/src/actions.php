@@ -168,11 +168,28 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'profile':
             return ['user' => $club->updateProfile($u, ['name' => inputText($data, 'name')]), 'message' => 'Profile saved.'];
         case 'member-profile':
-            $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
+            if (MemberProfiles::enabled() && isChecked($data,'community_profile')) {
+                $club->memberProfiles()->save($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'),$data);
+            } else $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
             return ['message'=>'Private profile saved.'];
         case 'photo-tag-preference':
             $club->community()->saveTagPreference($u,isChecked($data,'tag_opt_in'));
             return ['message'=>'Photo tag preference saved.'];
+        case 'profile-image-save':
+            $club->memberProfiles()->upload($u,MemberProfiles::slot(inputText($data,'slot')),postedPhoto($files));
+            return ['message'=>'Profile photo saved.'];
+        case 'profile-avatar-sharing':
+            $club->memberProfiles()->shareAvatar($u,isChecked($data,'shared'));
+            return ['message'=>'Profile photo visibility saved.'];
+        case 'profile-image-remove':
+            $club->memberProfiles()->remove($u,MemberProfiles::slot(inputText($data,'slot')));
+            return ['message'=>'Profile photo removed.'];
+        case 'chat-send':
+            $club->memberChat()->send($u,inputText($data,'member'),inputText($data,'message'),inputText($data,'photo_id'));
+            return ['message'=>'Message sent.'];
+        case 'chat-read':
+            $club->memberChat()->markRead($u,inputText($data,'member'),inputText($data,'latest'));
+            return ['message'=>'Messages marked as read.'];
         case 'sponsor-profile-save':
             $updated = $club->sponsors()->save($u,$data);
             return ['message'=>$updated ? 'Sponsor profile sent for review.' : 'No changes were made to your sponsor profile.'];

@@ -510,3 +510,53 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-signup-prefill { margin:0 0 1rem; padding:.75rem 1rem; border:1px solid #c9d9ce; border-radius:12px; background:#eef3eb; overflow-wrap:anywhere; }
 .wf-signup-prefill p { margin:.25rem 0; }
 .wf-signup-prefill summary { cursor:pointer; min-height:44px; align-content:center; }
+
+/* Member-facing additions: the existing Waterfront profile, and the shared VNV chat skin. */
+.wf-profile-hero.has-cover{isolation:isolate;position:relative;overflow:hidden;background:#dce9df}
+.wf-profile-cover{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}
+.wf-profile-hero.has-cover::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#fdfbf4,#fdfbf4ed 55%,#fdfbf455)}
+.wf-profile-avatar{object-fit:cover}
+.wf-profile-photos,.wf-profile-privacy{scroll-margin-top:5.5rem}
+.wf-profile-interests{display:flex;flex-wrap:wrap;gap:.25rem .75rem;margin-block:.25rem;padding:.6rem .75rem;border:1px solid #c9d9ce;border-radius:.65rem}
+.wf-profile-interests legend{float:none;width:auto;padding:0 .25rem;font-size:1rem}
+.wf-profile-interests .choice{display:flex;min-height:44px;font-weight:500}
+.wf-profile-editor label+label{margin-top:.5rem}
+.wf-profile-photo-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.wf-profile-photo-fields label,.wf-profile-photo-fields input{min-width:0}
+.wf-portrait-grid,.wf-social-links{list-style:none;margin:.7rem 0;padding:0}
+.wf-portrait-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:.65rem}
+.wf-portrait-grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:.55rem;background:#edf4ee}
+.wf-portrait-grid form,.wf-peer-actions form{margin:0}
+.wf-portrait-grid form button{margin-top:.35rem}
+.wf-peer-actions,.wf-social-links{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+.wf-peer-actions p{margin:0}
+.wf-panel #content .wf-peer-manage{flex:1 0 100%;margin:.1rem 0 0;padding:.1rem 0;border:0;border-radius:0;background:none}
+.wf-peer-manage summary{min-height:44px;align-content:center}
+.wf-peer-manage p,.wf-peer-manage form{margin-block:.4rem}
+.wf-social-links a{display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid #c9d9ce;border-radius:50%;background:#edf4ee}
+.wf-panel #content .wf-direct-chat{grid-template-columns:minmax(13.5rem,32%) minmax(0,1fr)}
+.wf-panel #content .wf-direct-chat :is(.chat-stage,.chat-messages){margin:0}
+.wf-panel #content .wf-direct-chat .chat-brand-card h2{color:#fff}
+.wf-panel #content .wf-direct-chat article.chat-bubble{margin-block:0;padding:8px 11px;border:0;border-radius:14px}
+.wf-panel #content .wf-direct-chat article.chat-bubble.me{background:linear-gradient(135deg,#23554e,#2d6b61);border-bottom-right-radius:5px}
+.wf-panel #content .wf-direct-chat article.chat-bubble.them{background:#fff;border-bottom-left-radius:5px}
+.wf-panel #content .wf-direct-chat :is(.chat-bubble.them .timestamp,.chat-preview){color:#526566}
+.wf-panel #content .wf-direct-chat .chat-compose{margin:0}
+.wf-panel #content .wf-direct-chat .chat-compose button{border-radius:999px}
+.wf-panel #content .wf-direct-chat a[hidden]{display:none}
+.wf-panel #content .wf-connection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.8rem;margin:.55rem 0 1.25rem}
+.wf-panel #content article.wf-connection-card{margin:0;padding:.85rem;border:1px solid #d6e4de;border-radius:14px;background:#fff;min-width:0}
+.wf-connection-identity{display:flex;align-items:center;gap:.65rem;margin-bottom:.6rem;min-width:0;overflow-wrap:anywhere}
+.wf-connection-identity :is(img,span){display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;object-fit:cover;border-radius:50%;background:#e7f1eb;color:#244b42}
+.wf-panel #content .wf-connection-card .wf-actions{gap:.45rem;margin:0 0 .45rem}
+.wf-panel #content .wf-connection-card :is(button,.wf-row-action,.button){min-height:44px}
+.wf-panel #content .wf-connection-card form{display:inline-block;margin:.16rem .3rem .1rem 0}
+.wf-direct-chat .chat-avatar img{width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block}
+.wf-panel #content .wf-direct-chat .chat-bubble .wf-chat-photo{display:inline-flex;min-height:32px;align-items:center;color:inherit;text-decoration:underline;text-underline-offset:.2em;font-weight:700;font-size:.8rem}
+.wf-chat-reply-note{padding:.45rem 1rem;margin:0;background:#f0f5f0;color:#22433a;font-size:.88rem}
+.wf-chat-send-status:not([hidden]){display:block;margin:.35rem .65rem 0;font-size:.85rem;color:#8a2c1b}
+.wf-panel #content .wf-direct-chat :is(a,textarea,input,button,[role=log]):focus-visible{outline:2px solid #8b6220;outline-offset:2px}
+@media(max-width:940px){
+    .wf-panel #content .wf-direct-chat{grid-template-columns:minmax(0,1fr);min-height:440px;height:min(75dvh,680px)}
+    .wf-profile-photo-fields{grid-template-columns:1fr}
+}

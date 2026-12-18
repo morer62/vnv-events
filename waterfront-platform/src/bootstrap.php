@@ -116,6 +116,8 @@ require_once __DIR__ . '/PaymentProviders.php';
 require_once __DIR__ . '/SmtpSettings.php';
 require_once __DIR__ . '/Editorial.php';
 require_once __DIR__ . '/Community.php';
+require_once __DIR__ . '/MemberProfiles.php';
+require_once __DIR__ . '/MemberChat.php';
 require_once __DIR__ . '/Sponsors.php';
 require_once __DIR__ . '/Partners.php';
 require_once __DIR__ . '/Crm.php';

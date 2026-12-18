@@ -115,35 +115,61 @@ final class Community
         return (bool)$this->statement('SELECT enabled FROM club_connection_visibility WHERE user_id=?',[$id])->fetchColumn();
     }
 
-    private static function connectionPair(string $first, string $second): array
+    public static function connectionPair(string $first, string $second): array
     {
         return strcmp($first,$second) < 0 ? [$first,$second] : [$second,$first];
     }
 
-    private function connectionEligible(string $first, string $second): bool
+    private static function sponsorSql(string $alias,int $now): string
+    {
+        return "EXISTS (SELECT 1 FROM club_sponsor_profiles sp WHERE sp.user_id=$alias.id AND sp.state='approved'
+            AND (EXISTS (SELECT 1 FROM club_sponsor_terms st WHERE st.user_id=sp.user_id AND st.starts_at<=$now AND st.ends_at>$now)
+                OR EXISTS (SELECT 1 FROM club_complimentary_terms ct WHERE ct.user_id=sp.user_id AND ct.program='sponsor'
+                    AND ct.starts_at<=$now AND ct.ends_at>$now)))";
+    }
+
+    private function connectionEligible(string $first, string $second, bool $newTarget=false): bool
     {
         if ($first === $second || !preg_match('/\A[a-f0-9]{32}\z/', $second)) return false;
         $activeA=MemberAccess::activeSql('a',time());
         $activeB=MemberAccess::activeSql('b',time());
+        $sponsorB=MemberProfiles::enabled()?self::sponsorSql('b',time()):'0=1';
+        $sponsorA=!$newTarget && MemberProfiles::enabled()?self::sponsorSql('a',time()):'0=1';
         return (bool)$this->statement("SELECT 1 FROM club_users a JOIN club_users b ON b.id=?
             JOIN club_connection_visibility va ON va.user_id=a.id AND va.enabled=1
             JOIN club_connection_visibility vb ON vb.user_id=b.id AND vb.enabled=1
             WHERE a.id=? AND $activeA AND $activeB
               AND NOT EXISTS(SELECT 1 FROM club_blocks k WHERE (k.actor_id=a.id AND k.blocked_id=b.id)
                 OR (k.actor_id=b.id AND k.blocked_id=a.id))
-              AND EXISTS(SELECT 1 FROM club_reservations ra JOIN club_reservations rb
+              AND ($sponsorA OR $sponsorB OR EXISTS(SELECT 1 FROM club_reservations ra JOIN club_reservations rb
                 ON rb.experience_id=ra.experience_id AND rb.user_id=b.id
                 JOIN club_experiences e ON e.id=ra.experience_id
                 WHERE ra.user_id=a.id AND ra.status='confirmed' AND rb.status='confirmed'
                   AND ra.checked_in_at IS NOT NULL AND rb.checked_in_at IS NOT NULL
-                  AND e.status='published' AND e.ends_at<?)",[$second,$first,time()])->fetchColumn();
+                  AND e.status='published' AND e.ends_at<?))",[$second,$first,time()])->fetchColumn();
+    }
+
+    /** The same access rule protects discovery, profile media and every chat request. */
+    public function peer(array $u, string $other, bool $accepted = false): array
+    {
+        if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
+        $this->member($u, false);
+        [$a, $b] = self::connectionPair($u['id'], $other);
+        $relation = $this->statement('SELECT requester_id,state FROM club_connections WHERE member_a=? AND member_b=?', [$a,$b])->fetch();
+        if (!$this->connectionEligible($u['id'], $other, !$relation)) throw new ClubError('Member not available.', 404);
+        if ($accepted && ($relation['state'] ?? '') !== 'accepted') throw new ClubError('Conversation not available.', 404);
+        return [
+            'id' => $other,
+            'name' => (string)$this->statement('SELECT name FROM club_users WHERE id=?', [$other])->fetchColumn(),
+            'relation' => !$relation ? 'available' : ($relation['state'] === 'accepted' ? 'accepted' : ($relation['requester_id'] === $u['id'] ? 'outgoing' : 'incoming')),
+        ];
     }
 
     public function connections(array $u): array
     {
         if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
         $this->member($u, false);
-        $result = ['enabled'=>$this->connectionVisible($u['id']), 'suggestions'=>[], 'incoming'=>[], 'outgoing'=>[], 'accepted'=>[]];
+        $result = ['enabled'=>$this->connectionVisible($u['id']), 'suggestions'=>[], 'incoming'=>[], 'outgoing'=>[], 'accepted'=>[], 'sponsors'=>[]];
         if (!$result['enabled']) return $result;
         $rows = $this->statement("SELECT c.member_a,c.member_b,c.requester_id,c.state,u.id,u.name
             FROM club_connections c JOIN club_users u ON u.id=CASE WHEN c.member_a=? THEN c.member_b ELSE c.member_a END
@@ -164,9 +190,25 @@ final class Community
               AND e.status='published' AND e.ends_at<? AND u.id<>?
             ORDER BY u.name LIMIT 100",[$u['id'],time(),$u['id']])->fetchAll();
         foreach ($candidates as $candidate) {
+            if (count($result['suggestions'])>=30) break;
             if (isset($existing[$candidate['id']]) || !$this->connectionEligible($u['id'],$candidate['id'])) continue;
             $result['suggestions'][] = $candidate;
-            if (count($result['suggestions']) >= 30) break;
+            $existing[$candidate['id']]=true;
+        }
+        $result['sponsors']=[];
+        if (MemberProfiles::enabled()) {
+            $sponsor=self::sponsorSql('u',time());
+            $sources=$this->statement("SELECT u.id,u.name FROM club_users u JOIN club_connection_visibility v ON v.user_id=u.id
+                WHERE v.enabled=1 AND u.id<>? AND $sponsor ORDER BY u.name,u.id LIMIT 100",[$u['id']])->fetchAll();
+            foreach ($sources as $person) {
+                if (isset($existing[$person['id']]) || !$this->connectionEligible($u['id'],$person['id'],true)) continue;
+                $result['sponsors'][]=$person;
+                if (count($result['sponsors'])>=30) break;
+            }
+            foreach (['accepted','incoming','outgoing','suggestions','sponsors'] as $group) {
+                foreach ($result[$group] as &$person) $person['avatar']=$this->club->memberProfiles()->sharedAvatar($person['id']);
+                unset($person);
+            }
         }
         return $result;
     }
@@ -176,7 +218,7 @@ final class Community
         if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
         $this->member($u, false);
         $this->club->rate('connection-request',$u['id'],12,3600);
-        if (!$this->connectionEligible($u['id'],$other)) throw new ClubError('This attendee is not available for connections.',404);
+        if (!$this->connectionEligible($u['id'],$other,true)) throw new ClubError('This member is not available for connections.',404);
         [$a,$b] = self::connectionPair($u['id'],$other);
         $this->db->beginTransaction();
         try {
@@ -305,6 +347,35 @@ final class Community
         return $this->photo($u,$id,true)['jpeg'];
     }
 
+    public function photoReplyTarget(array $u,string $id): array
+    {
+        $this->member($u);
+        if (!$this->club->memberAccess()->active($u['id'])) throw new ClubError('Photo not found.',404);
+        $photo=$this->photo($u,$id);
+        if ($photo['uploader_id']===$u['id'] || $photo['state']!=='approved') throw new ClubError('Photo not available for private replies.',404);
+        $this->peer($u,$photo['uploader_id'],true);
+        return $photo;
+    }
+
+    public function photoReplyContext(array $u,string $id): array
+    {
+        $photo=$this->photo($u,$id);
+        if ($photo['state']!=='approved' || !$this->club->memberAccess()->active($u['id'])) throw new ClubError('Photo not found.',404);
+        return ['id'=>$photo['id'],'event'=>$photo['experience_id']];
+    }
+
+    public function myEventPhotos(array $u): array
+    {
+        $this->member($u);
+        if (!$this->club->memberAccess()->active($u['id'])) throw new ClubError('Active club membership is required.',403);
+        return $this->statement("SELECT p.id,p.experience_id,p.state,e.title FROM club_photos p
+            JOIN club_galleries g ON g.experience_id=p.experience_id AND g.enabled=1
+            JOIN club_experiences e ON e.id=p.experience_id AND e.status='published'
+            JOIN club_reservations r ON r.experience_id=e.id AND r.user_id=p.uploader_id
+            WHERE p.uploader_id=? AND r.status='confirmed' AND r.checked_in_at IS NOT NULL AND e.ends_at<?
+            ORDER BY p.created_at DESC,p.id DESC LIMIT 60",[$u['id'],time()])->fetchAll();
+    }
+
     public function gallery(array $u, string $event): array
     {
         $this->member($u);
@@ -317,10 +388,15 @@ final class Community
         $tags = $this->statement("SELECT t.photo_id,t.state FROM club_photo_tags t JOIN club_photos p ON p.id=t.photo_id
             JOIN club_users au ON au.id=p.uploader_id WHERE t.recipient_id=? AND p.experience_id=? AND p.state='approved' AND au.status='active'", [$u['id'],$event])->fetchAll();
         $myTags = array_column($tags,'state','photo_id');
+        $connections=MemberProfiles::enabled() && self::connectionsEnabled()
+            ? array_column($this->connections($u)['accepted'],null,'id') : [];
         foreach ($photos as &$p) {
             $own = $p['uploader_id'] === $u['id'];
             $p['own'] = $own;
             $p['my_tag'] = $myTags[$p['id']] ?? null;
+            if (!$own && $p['state']==='approved' && isset($connections[$p['uploader_id']])) {
+                $p['reply_to']=$p['uploader_id'];
+            }
             $p['tags'] = $this->statement("SELECT u.name FROM club_photo_tags t JOIN club_users u ON u.id=t.recipient_id
                 JOIN club_profiles c ON c.user_id=u.id AND c.tag_opt_in=1 WHERE t.photo_id=? AND t.state='accepted'
                 AND u.status='active' AND NOT EXISTS(SELECT 1 FROM club_blocks b WHERE

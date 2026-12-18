@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+
+export async function testMemberProfiles({base,member,guest,memberCookie,guestCookie,adminCookie,sponsorCookie,webAction,webRead,png}) {
+    const view = 'view=profile';
+    const peer = 'view=member-profile&member='+member.id;
+    const photo = 'view=profile-photo&id='+member.id+'&slot=';
+    const details = {action:'member-profile',community_profile:'1',bio:'A profile shared for local QA.',
+        area:'Sunrise',social_instagram:'https://instagram.com/waterfront-test'};
+    assert.equal((await webAction(view,memberCookie,{...details,social_instagram:'https://example.test/not-instagram'})).status,422);
+    assert.equal((await webAction(view,memberCookie,details)).status,303);
+    const profilePage = await (await webRead(view,memberCookie)).text();
+    const csrf = profilePage.match(/name="csrf" value="([a-f0-9]{64})"/)?.[1];
+    assert.ok(csrf);
+    const upload = (slot) => {
+        const form = new FormData();
+        for (const [key,value] of Object.entries({action:'profile-image-save',csrf,slot})) form.set(key,value);
+        form.set('photo',new Blob([png],{type:'image/png'}),'artificial-profile-fixture.png');
+        return fetch(base+'/index.php?'+view,{method:'POST',redirect:'manual',body:form,headers:{Cookie:memberCookie}});
+    };
+    for (let slot=0;slot<=6;slot++) assert.equal((await upload(slot)).status,303);
+    assert.equal((await upload(7)).status,404);
+    const hidden = await webRead(peer,guestCookie);
+    assert.equal(hidden.status,200);
+    assert.ok(!(await hidden.text()).includes(details.bio),'opt in to connections alone does not share your bio');
+    assert.equal((await webRead(photo+0,guestCookie)).status,404);
+    assert.equal((await fetch(base+'/index.php?'+photo+0)).status,401);
+    const owner = await webRead(photo+0,memberCookie);
+    assert.equal(owner.status,200);
+    assert.equal(owner.headers.get('content-type'),'image/jpeg');
+    assert.match(owner.headers.get('cache-control'),/private, no-store/);
+    assert.equal((await webAction(view,memberCookie,{action:'profile-avatar-sharing',shared:'1'})).status,303);
+    const shown = await (await webRead(peer,guestCookie)).text();
+    assert.ok(shown.includes(member.name) && shown.includes('Connect'));
+    for (const marker of [details.bio,'Fresh air &amp; water','https://instagram.com/waterfront-test','Portfolio photo 5']) {
+        assert.ok(!shown.includes(marker),'Minimal profile should not disclose '+marker);
+    }
+    assert.ok(!shown.includes(member.email),'directory markup must not disclose the other member’s email');
+    assert.equal((await webRead(photo+0,guestCookie)).status,200);
+    for (const slot of [1,2,3,4,5,6]) assert.equal((await webRead(photo+slot,guestCookie)).status,404);
+    for (const cookie of [sponsorCookie,adminCookie]) {
+        assert.ok((await webRead(peer,cookie)).status>=400);
+        assert.ok((await webRead(photo+0,cookie)).status>=400);
+    }
+    assert.ok((await webRead('view=chat-feed&member='+guest.id,memberCookie)).status>=400);
+    assert.equal((await webAction(view,memberCookie,{action:'profile-image-remove',slot:3})).status,303);
+    assert.equal((await webRead(photo+3,guestCookie)).status,404);
+    assert.equal((await upload(3)).status,303);
+}
+
+export async function testConnectedChat({base,origin,member,guest,memberCookie,guestCookie,adminCookie,sponsorCookie,webAction,webRead,dir,browser}) {
+    const from = 'view=messages&member='+guest.id;
+    const to = 'view=messages&member='+member.id;
+    const feed = 'view=chat-feed&member='+member.id;
+    const greeting = 'Hello from the brunch QA <3 & welcome!';
+    const response = 'Thank you — see you at the next event.';
+    assert.equal((await webAction(from,memberCookie,{action:'chat-send',member:guest.id,message:greeting})).status,303);
+    assert.equal((await webAction(to,guestCookie,{action:'chat-send',member:member.id,message:' '.repeat(3)})).status,422);
+    assert.equal((await webAction(to,guestCookie,{action:'chat-send',member:member.id,message:'m'.repeat(1501)})).status,422);
+    const inbox = await (await webRead('view=messages',guestCookie)).text();
+    assert.ok(inbox.includes('1 unread'));
+    const messages = await (await webRead(feed,guestCookie)).json();
+    assert.deepEqual(messages.messages.map(m=>[m.mine,m.text]),[[false,greeting]]);
+    for (const cookie of [adminCookie,sponsorCookie]) {
+        assert.ok((await webRead(feed,cookie)).status>=400);
+        assert.ok((await webAction(to,cookie,{action:'chat-send',member:member.id,message:'Not permitted'})).status>=400);
+    }
+    assert.equal((await fetch(base+'/index.php?'+feed)).status,401);
+    assert.equal((await webAction(to,guestCookie,{action:'chat-read',latest:messages.latest,member:member.id})).status,303);
+    assert.ok(!(await (await webRead('view=messages',guestCookie)).text()).includes('1 unread'));
+    if (!browser) {
+        assert.equal((await webAction(to,guestCookie,{action:'chat-send',member:member.id,message:response})).status,303);
+    } else {
+        const { chromium } = await import('playwright');
+        const shared = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
+        const pageFor = async (cookie,width) => {
+            const context=await shared.newContext({viewport:{width,height:880},reducedMotion:'reduce'});
+            const split=cookie.indexOf('=');
+            await context.addCookies([{url:origin,name:cookie.slice(0,split),value:cookie.slice(split+1)}]);
+            return context.newPage();
+        };
+        try {
+            const receiver=await pageFor(memberCookie,1440);
+            const sender=await pageFor(guestCookie,390);
+            await receiver.goto(base+'/index.php?'+from,{waitUntil:'domcontentloaded'});
+            await sender.goto(base+'/index.php?view=member-profile&member='+member.id,{waitUntil:'domcontentloaded'});
+            await sender.getByRole('heading',{name:member.name,exact:true}).waitFor();
+            assert.equal(await sender.getByRole('link',{name:/Instagram/}).count(),0);
+            assert.equal(await sender.getByRole('img',{name:/Portfolio photo/}).count(),0);
+            assert.ok(await sender.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+            await sender.screenshot({path:join(dir,'member-community-profile-mobile.png'),animations:'disabled'});
+            await sender.getByRole('link',{name:'Message',exact:true}).click();
+            await sender.getByRole('log',{name:'Messages'}).getByText(greeting,{exact:true}).waitFor();
+            await sender.getByRole('textbox',{name:'Message',exact:true}).fill(response);
+            await sender.getByRole('button',{name:'Send',exact:true}).click();
+            await sender.getByRole('log',{name:'Messages'}).getByText(response,{exact:true}).waitFor();
+            // The other member sees the response without navigating or reloading.
+            await receiver.getByRole('log',{name:'Messages'}).getByText(response,{exact:true}).waitFor({timeout:12000});
+            for (const [page,label] of [[sender,'mobile'],[receiver,'desktop']]) {
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                await page.screenshot({path:join(dir,'member-chat-'+label+'.png'),animations:'disabled'});
+            }
+            await sender.getByRole('link',{name:/All conversations/}).click();
+            await sender.getByRole('link',{name:new RegExp(member.name)}).waitFor();
+        } finally { await shared.close(); }
+    }
+    const sent = await (await webRead('view=chat-feed&member='+guest.id,memberCookie)).json();
+    assert.deepEqual(sent.messages.map(m=>[m.mine,m.text]),[[true,greeting],[false,response]]);
+    console.log('Level 5 private profiles and two-way messages verified with separate sessions.');
+}
+
+export async function testPhotoReplyInBrowser({base,origin,memberId,guestId,memberCookie,guestCookie,album,text,dir}) {
+    const { chromium }=await import('playwright');
+    const browser=await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
+    async function pageFor(cookie,width){
+        const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+        const separator=cookie.indexOf('=');
+        await context.addCookies([{url:origin,name:cookie.slice(0,separator),value:cookie.slice(separator+1)}]);
+        return context.newPage();
+    }
+    try {
+        const guest=await pageFor(guestCookie,390);
+        const uploader=await pageFor(memberCookie,1440);
+        await uploader.goto(base+'/index.php?view=messages&member='+guestId,{waitUntil:'domcontentloaded'});
+        await guest.goto(base+'/index.php?'+album,{waitUntil:'domcontentloaded'});
+        await guest.getByRole('link',{name:'Reply privately',exact:true}).click();
+        await guest.waitForURL(new RegExp('member='+memberId+'&photo_id='));
+        await guest.getByText('Replying privately to an event photo.',{exact:false}).waitFor();
+        await guest.getByRole('textbox',{name:'Message',exact:true}).fill(text);
+        await guest.getByRole('button',{name:'Send',exact:true}).click();
+        const incoming=uploader.getByRole('log',{name:'Messages'}).locator('article').filter({hasText:text});
+        await incoming.getByRole('link',{name:'Reply to an event photo'}).waitFor({timeout:14000});
+        assert.equal(await guest.getByRole('log',{name:'Messages'}).getByText(text,{exact:true}).count(),1);
+        await uploader.screenshot({path:join(dir,'waterfront-photo-reply-desktop.png'),animations:'disabled'});
+        await guest.screenshot({path:join(dir,'waterfront-photo-reply-mobile.png'),animations:'disabled'});
+        await guest.goto(base+'/index.php?'+album);
+        assert.equal(await guest.getByText(text,{exact:true}).count(),0);
+        console.log('Private photo reply arrived in the uploader’s active browser, with no public comment.');
+    } finally { await browser.close(); }
+}

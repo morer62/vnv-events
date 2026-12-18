@@ -563,6 +563,35 @@ CREATE TABLE IF NOT EXISTS club_connections (
     FOREIGN KEY (member_b) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (requester_id) REFERENCES club_users(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS club_profile_details (
+    user_id CHAR(32) PRIMARY KEY,
+    share_with_attendees INT NOT NULL DEFAULT 0,
+    interests TEXT NOT NULL,
+    social_links TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_profile_images (
+    user_id CHAR(32) NOT NULL,
+    slot INT NOT NULL,
+    jpeg MEDIUMBLOB NOT NULL,
+    PRIMARY KEY (user_id, slot),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
+-- A thread belongs to an existing mutual connection. Disconnecting removes its history.
+CREATE TABLE IF NOT EXISTS club_direct_messages (
+    id CHAR(32) PRIMARY KEY,
+    member_a CHAR(32) NOT NULL,
+    member_b CHAR(32) NOT NULL,
+    sender_id CHAR(32) NOT NULL,
+    sent_at BIGINT NOT NULL,
+    read_at BIGINT,
+    body VARCHAR(1500) NOT NULL,
+    photo_id CHAR(32),
+    UNIQUE (member_a, member_b, sent_at, id),
+    FOREIGN KEY (member_a, member_b) REFERENCES club_connections(member_a, member_b) ON DELETE CASCADE,
+    FOREIGN KEY (sender_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (photo_id) REFERENCES club_photos(id) ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS club_photo_tags (
     photo_id CHAR(32) NOT NULL,
     recipient_id CHAR(32) NOT NULL,

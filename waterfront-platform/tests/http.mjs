@@ -15,7 +15,7 @@ const mounted = process.argv.includes('--mounted');
 const base = origin + (mounted ? '/club' : '');
 const env = { ...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:base, WATERFRONT_DSN:'sqlite:' + join(dir,'sandbox.sqlite'), WATERFRONT_CAPTURE_DIR:dir,
     WATERFRONT_STRIPE_KEY:'sk_test_HttpChecksOnly', WATERFRONT_STRIPE_WEBHOOK_SECRET:'whsec_HttpChecksOnly', WATERFRONT_TEST_CHECKOUT_ENABLED:'0',
-    WATERFRONT_MEMBERSHIP_WORKFLOW_ENABLED:'0' };
+    WATERFRONT_MEMBERSHIP_WORKFLOW_ENABLED:'0', WATERFRONT_MEMBER_SOCIAL_ENABLED:'1' };
 execFileSync('php', ['bin/club.php','migrate'], { env, windowsHide:true });
 const server = spawn('php',['-S','127.0.0.1:' + port,'-t',mounted ? resolve('../public/waterfront') : 'public'],{ env, windowsHide:true, stdio:'ignore' });
 const signup = { email:'test-local@example.test', name:'QA Member', password:'test pantry clock 207', adult_terms:true, county:'Broward' };
@@ -749,13 +749,67 @@ try {
     assert.equal((await api('connection-visibility',{enabled:true},token)).status,200);
     assert.equal((await api('connection-visibility',{enabled:true},guest.token)).status,200);
     const candidates = (await (await api('home',undefined,token)).json()).connections.suggestions;
-    assert.deepEqual(candidates,[{id:guest.user.id,name:guest.user.name}]);
-    assert.equal((await api('connection-request',{member:guest.user.id},token)).status,200);
+    assert.deepEqual(candidates.map(({id,name})=>({id,name})),[{id:guest.user.id,name:guest.user.name}]);
+    cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); foreach (["write-ip"=>300,"auth-ip"=>900] as $scope=>$window) $q->execute([hash("sha256",$scope."|127.0.0.1|".(intdiv(time(),$window)*$window))]);']);
+    const guestCookie=await webSession('guest@example.test');
+    const { testMemberProfiles, testConnectedChat, testPhotoReplyInBrowser } = await import('./member-community-checks.mjs');
+    await testMemberProfiles({base,member:dashboard.user,guest:guest.user,memberCookie,guestCookie,adminCookie,sponsorCookie,
+        webAction,webRead,png:execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})});
+    assert.equal((await webAction('view=member-profile&member='+guest.user.id,memberCookie,
+        {action:'connection-request',member:guest.user.id})).status,303);
     assert.equal((await api('connection-request',{member:guest.user.id},token)).status,409);
-    assert.deepEqual((await (await api('home',undefined,guest.token)).json()).connections.incoming,[{id:dashboard.user.id,name:dashboard.user.name}]);
-    assert.equal((await api('connection-response',{member:dashboard.user.id,accept:true},guest.token)).status,200);
-    assert.deepEqual((await (await api('home',undefined,token)).json()).connections.accepted,[{id:guest.user.id,name:guest.user.name}]);
+    assert.deepEqual((await (await api('home',undefined,guest.token)).json()).connections.incoming.map(({id,name})=>({id,name})),[{id:dashboard.user.id,name:dashboard.user.name}]);
+    assert.equal((await webAction('view=member-profile&member='+dashboard.user.id,guestCookie,
+        {action:'connection-response',member:dashboard.user.id,accept:'1'})).status,303);
+    assert.deepEqual((await (await api('home',undefined,token)).json()).connections.accepted.map(({id,name})=>({id,name})),[{id:guest.user.id,name:guest.user.name}]);
+    await testConnectedChat({base,origin,member:dashboard.user,guest:guest.user,memberCookie,guestCookie,adminCookie,sponsorCookie,
+        webAction,webRead,dir,browser:process.argv.includes('--browser')});
+    const replyPhotoForm=new FormData();
+    replyPhotoForm.set('experience',event);
+    replyPhotoForm.set('photo_consent','1');
+    replyPhotoForm.set('photo',new Blob([execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})],{type:'image/png'}),'photo-reply-fixture.png');
+    const replyUpload=await fetch(base+'/api.php?action=photo-upload',{method:'POST',body:replyPhotoForm,headers:{Authorization:'Bearer '+token}});
+    assert.equal(replyUpload.status,200);
+    const replyId=(await replyUpload.json()).id;
+    const peerAlbum='view=memories&experience='+event;
+    assert.match(await (await webRead('view=memories&tab=mine',memberCookie)).text(),new RegExp(replyId));
+    assert.doesNotMatch(await (await webRead(peerAlbum,guestCookie)).text(),/Reply privately/);
+    assert.equal((await api('chat-send',{member:dashboard.user.id,message:'Not yet',photo_id:replyId},guest.token)).status,404);
+    assert.equal((await api('photo-moderate',{photo_id:replyId,decision:'approve'},admin.token)).status,200);
+    const albumWithReply=await (await webRead(peerAlbum,guestCookie)).text();
+    assert.match(albumWithReply,/Reply privately/);
+    const replyView='view=messages&member='+dashboard.user.id+'&photo_id='+replyId;
+    assert.match(await (await webRead(replyView,guestCookie)).text(),/Replying privately to an event photo/);
+    const privatePhotoReply='Loved this photo from our brunch.';
+    if (process.argv.includes('--browser')) {
+        await testPhotoReplyInBrowser({base,origin,memberId:dashboard.user.id,guestId:guest.user.id,memberCookie,guestCookie,
+            album:peerAlbum,text:privatePhotoReply,dir});
+    } else {
+        assert.equal((await webAction(replyView,guestCookie,{action:'chat-send',member:dashboard.user.id,message:privatePhotoReply,photo_id:replyId})).status,303);
+    }
+    const received=await (await webRead('view=chat-feed&member='+guest.user.id,memberCookie)).json();
+    assert.deepEqual(received.messages.at(-1).photo,{id:replyId,event});
+    assert.equal(received.messages.at(-1).text,privatePhotoReply);
+    assert.doesNotMatch(await (await webRead(peerAlbum,guestCookie)).text(),new RegExp(privatePhotoReply,'i'));
+    assert.equal((await api('photo-moderate',{photo_id:replyId,decision:'hide'},admin.token)).status,200);
+    assert.equal((await (await webRead('view=chat-feed&member='+guest.user.id,memberCookie)).json()).messages.at(-1).photo,undefined);
+    assert.equal((await api('connection-visibility',{enabled:true},sponsor.token)).status,200);
+    assert.ok((await (await api('home',undefined,token)).json()).connections.sponsors.some(p=>p.id===sponsor.user.id));
+    assert.equal((await api('connection-request',{member:guest.user.id},sponsor.token)).status,404);
+    assert.equal((await webRead('view=member-profile&member='+guest.user.id,sponsorCookie)).status,404);
+    assert.equal((await api('connection-request',{member:sponsor.user.id},token)).status,200);
+    assert.equal((await api('chat-send',{member:sponsor.user.id,message:'Too soon'},token)).status,404);
+    assert.equal((await api('connection-response',{member:dashboard.user.id,accept:true},sponsor.token)).status,200);
+    assert.equal((await api('chat-send',{member:sponsor.user.id,message:'Hello, sponsor!'},token)).status,200);
+    assert.equal((await api('chat-send',{member:dashboard.user.id,message:'Hello, member!'},sponsor.token)).status,200);
+    assert.deepEqual((await (await webRead('view=chat-feed&member='+sponsor.user.id,memberCookie)).json()).messages.map(m=>m.text),
+        ['Hello, sponsor!','Hello, member!']);
+    assert.equal((await webRead('view=chat-feed&member='+sponsor.user.id,guestCookie)).status,404);
+    assert.equal((await api('connection-remove',{member:sponsor.user.id},token)).status,200);
     assert.equal((await api('connection-block',{member:guest.user.id},token)).status,200);
+    assert.equal((await webRead('view=chat-feed&member='+dashboard.user.id,guestCookie)).status,404);
+    assert.equal((await webRead('view=profile-photo&id='+dashboard.user.id+'&slot=0',guestCookie)).status,404);
+    assert.equal(cli(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_direct_messages")->fetchColumn();']),'0');
     assert.deepEqual((await (await api('home',undefined,guest.token)).json()).connections.accepted,[]);
     assert.equal((await api('connection-request',{member:dashboard.user.id},guest.token)).status,404);
     const galleryUrl = base + '/api.php?' + new URLSearchParams({ action:'gallery', experience:event });

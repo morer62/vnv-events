@@ -17,6 +17,7 @@ function panelIcon(string $name): string
         'eye' => '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
         'settings' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2.2 2.2m9.6 9.6L19 19M19 5l-2.2 2.2m-9.6 9.6L5 19"/>',
         'mail' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+        'chat' => '<path d="M21 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 15-4Z"/><path d="M9 10h7m-7 4h4"/>',
         'card' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
         'chevron' => '<path d="m6 9 6 6 6-6"/>',
         default => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -61,6 +62,7 @@ function panelNavigation(array $u, array $home): array
         ...($u['status'] === 'active' ? [['My Benefit Codes', '?view=my-benefits', 'ticket', 'my-benefits']] : []),
         ...($u['status'] === 'active' ? [['Club sponsors', '?view=sponsors', 'users', 'sponsors']] : []),
         ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
+        ...(MemberProfiles::enabled() && Community::connectionsEnabled() ? [['Messages', '?view=messages', 'chat', 'messages']] : []),
     ], 'Account'=>[
         ['Profile & Settings', '?view=profile', 'user', 'profile'],
         ...($u['status']==='active' && (($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']))
@@ -75,7 +77,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $key = $view === 'operations' ? match ($section) {
         'partner-categories','partners'=>'sponsors','roster'=>'events',
         'crm-settings','crm-lead','crm-history'=>'crm',default=>$section,
-    } : ($view === 'delete' ? 'profile' : $view);
+    } : (in_array($view,['delete','member-profile'],true) ? 'profile' : $view);
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
         default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);
@@ -105,6 +107,8 @@ function openPanel(array $u, array $home, string $view, string $section): void
     <div><small><?= h($role) ?></small><span><?= h($label) ?></span></div>
   </div>
   <div class="wf-header-actions">
+    <?php if ($u['role'] === 'member' && $u['status'] === 'active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?>
+    <a class="wf-icon-button" href="?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
     <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
     <details class="wf-account"><summary aria-label="Account menu"><span class="wf-avatar" aria-hidden="true"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span><span><?= h($u['email']) ?></span></summary>
       <div class="wf-account-menu"><a href="?view=profile">Profile &amp; Settings</a><?php startForm('logout'); button('Sign out'); ?></div>

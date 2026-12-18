@@ -36,9 +36,9 @@ function field(string $label, string $name, string $type = 'text', string $auto 
         . ($auto !== '' ? ' autocomplete="' . h($auto) . '"' : '')
         . ' value="' . h($value) . '"></label>';
 }
-function startForm(string $action, array $state = [], bool $upload = false): void
+function startForm(string $action, array $state = [], bool $upload = false, string $class = ''): void
 {
-    echo '<form method="post"' . ($upload?' enctype="multipart/form-data"':'') . '><input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '">'
+    echo '<form method="post"' . ($upload?' enctype="multipart/form-data"':'') . ($class!==''?' class="'.h($class).'"':'') . '><input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '">'
         . '<input type="hidden" name="action" value="' . h($action) . '">';
     foreach ($state as $k => $v) echo '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
 }
@@ -201,6 +201,30 @@ try {
     $token = (string) ($_SESSION['token'] ?? '');
     $u = $club->user($token);
     $view = inputText($_GET, 'view') ?: 'home';
+    if ($view === 'chat-feed') {
+        header('Content-Type: application/json; charset=UTF-8');
+        try {
+            $viewer = clubAccess($club,$token);
+            if ($_SERVER['REQUEST_METHOD'] === 'POST' && hash_equals($_SESSION['csrf'],inputText($_POST,'csrf'))) {
+                $other=inputText($_GET,'member');
+                if (inputText($_POST,'action')==='chat-send') {
+                    $club->memberChat()->send($viewer,$other,inputText($_POST,'message'),inputText($_POST,'photo_id'));
+                    echo json_encode($club->memberChat()->thread($viewer,$other),JSON_THROW_ON_ERROR);
+                } else {
+                    $club->rate('chat-read',$viewer['id'],120,300);
+                    $club->memberChat()->markRead($viewer,$other,inputText($_POST,'latest'));
+                    echo '{}';
+                }
+            } elseif ($_SERVER['REQUEST_METHOD'] === 'GET') {
+                session_write_close();
+                echo json_encode($club->memberChat()->thread($viewer,inputText($_GET,'member')),JSON_THROW_ON_ERROR);
+            } else throw new ClubError('Refresh the page and try again.',403);
+        } catch (ClubError $e) {
+            http_response_code($e->status);
+            echo json_encode(['message'=>$e->getMessage()]);
+        }
+        exit;
+    }
     if ($view === 'dashboard') $view = $u ? 'home' : 'login';
     if ($u && in_array($view,['signup','signup-sent','login','activate-member'],true)) {
         setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
@@ -282,8 +306,13 @@ try {
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp','request-organizer-confirmation' => '?view=mine',
                 'read-notices' => '?view=notices',
-                'member-profile' => ($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile',
-                'unblock-member','connection-visibility','connection-request','connection-response','connection-remove','connection-block' => '?view=profile',
+                'member-profile' => isChecked($_POST,'community_profile') ? '?view=profile#private-profile'
+                    : (($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile'),
+                'profile-image-save','profile-image-remove','profile-avatar-sharing' => '?view=profile#profile-photos',
+                'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member')).'#chat-messages',
+                'connection-request','connection-response' => $view==='member-profile'
+                    ? '?view=member-profile&member='.rawurlencode(inputText($_POST,'member')) : '?view=profile#private-connections',
+                'unblock-member','connection-visibility','connection-remove','connection-block' => '?view=profile',
                 'photo-moderate' => '?view=operations&section=moderation',
                 'photo-upload','photo-remove','photo-report','member-report','photo-block','photo-tag','tag-response'
                     => '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
@@ -391,6 +420,9 @@ try {
         }
     }
     $gallery = null;
+    $peerProfile = null;
+    $chatInbox = [];
+    $chatThread = null;
     $galleryId = inputText($_GET,'experience');
     try {
         if ($view === 'membership-pdf') {
@@ -402,6 +434,23 @@ try {
             exit;
         }
         if ($view === 'photo') outputClubPhoto($club->community(),clubAccess($club,$token),inputText($_GET,'photo_id'));
+        if ($view === 'profile-photo') {
+            $jpeg=$club->memberProfiles()->photo(clubAccess($club,$token),inputText($_GET,'id'),MemberProfiles::slot(inputText($_GET,'slot')));
+            header('Content-Type: image/jpeg'); header('Content-Length: '.strlen($jpeg));
+            header('Cross-Origin-Resource-Policy: same-origin'); header('Cache-Control: private, no-store');
+            echo $jpeg; exit;
+        }
+        if ($view === 'member-profile') $peerProfile = $club->memberProfiles()->peer(clubAccess($club,$token),inputText($_GET,'member'));
+        if ($view === 'messages') {
+            $viewer = clubAccess($club,$token);
+            $chatInbox = $club->memberChat()->inbox($viewer);
+            if (($other=inputText($_GET,'member')) !== '') $chatThread=$club->memberChat()->thread($viewer,$other,inputText($_GET,'before'));
+            if (($reply=inputText($_GET,'photo_id')) !== '' && $chatThread) {
+                $context=$club->community()->photoReplyTarget($viewer,$reply);
+                if ($context['uploader_id']!==$other) throw new ClubError('Photo not available for this conversation.',404);
+                $chatPhoto=$context['id'];
+            }
+        }
         if ($view === 'application-photo') {
             $jpeg=$club->applicationProfiles()->photo(clubAccess($club,$token),inputText($_GET,'id'));
             header('Content-Type: image/jpeg'); header('Content-Length: '.strlen($jpeg));
@@ -416,8 +465,9 @@ try {
         if ($view === 'memories' && $galleryId !== '') $gallery = $club->community()->gallery(clubAccess($club,$token),$galleryId);
     } catch (ClubError $e) {
         http_response_code($e->status);
-        if (in_array($view,['photo','partner-logo','application-photo'],true)) exit('Image not available.');
+        if (in_array($view,['photo','partner-logo','application-photo','profile-photo'],true)) exit('Image not available.');
         $error = $e->getMessage();
+        if ($view==='member-profile' || ($view==='messages' && !$chatInbox)) $view='module-unavailable';
     }
     $rosterContext = null;
     $event=$selectedExperience && $selectedExperienceTab==='guests' ? $selectedExperience['id']
@@ -439,6 +489,7 @@ try {
 <meta name="theme-color" content="#142f3a"><meta name="description" content="A private South Florida experiences club for mothers, hosted by VNV Events.">
 <title>The Waterfront Mom Club</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><?php if ($u): ?><link rel="stylesheet" href="assets.php?file=vnv-theme"><link rel="stylesheet" href="assets.php?file=vnv-panel"><?php endif; ?>
 <link rel="stylesheet" href="assets.php?file=style"><link rel="stylesheet" href="assets.php?file=panel&amp;v=<?= filemtime(__DIR__.'/panel.css') ?>"><script defer src="assets.php?file=script&amp;v=<?= filemtime(__DIR__.'/club.js') ?>"></script>
+<?php if ($view==='messages'): ?><link rel="stylesheet" href="assets.php?file=messages&amp;v=1"><script defer src="assets.php?file=messages-script&amp;v=<?= filemtime(__DIR__.'/messages.js') ?>"></script><?php endif; ?>
 </head><body<?= $u ? ' class="wf-private"' : '' ?>>
 <a class="skip" href="#main">Skip to content</a>
 <?php if ($u): openPanel($u, $home, $view, $section); else: ?>
@@ -567,14 +618,18 @@ button($names[$view]); ?>
 <?php else: ?>
 <h1>Privacy notice</h1><p>The club uses your name, email, county, optional referral code, sign-in data, preferences and reservation records to operate your account and experiences. A referral is linked to the referring member for club administration; their account details are not shown to you. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
 <p>Membership applications may include a contact number, an introduction and a profile photo. The applicant and Level 1 administrators can see the application material; other members cannot. This does not share your private community bio.</p>
-<p>Optional profile fields are private. Photos are reviewed by club administrators and shared only with eligible attendees after approval. If you enable tags, those attendees may see your display name for tag requests; tags require your acceptance. We strip embedded file metadata from uploaded photo files.</p>
-<p>Private connections are optional. If you opt in, checked-in adult attendees of the same completed event who also opt in can see your display name and request a connection. There is no public member directory or messaging. You can decline, remove or block a connection, or turn the feature off; turning it off removes your existing requests and connections.</p>
+<p>Your profile photo is private by default. You can choose to show it on your member card. Your other profile and application details stay private. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
+<p>Private connections are optional. If you opt in, eligible attendees from shared events can request to connect. Members can also request a connection with active sponsors who opt in. A member card shows only your display name and, if you choose to share it, your profile photo. There is no public member directory. Only accepted connections can exchange messages. Photo replies go to the uploader’s private conversation, not to the album. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
 <p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
 <?php endif; ?></section>
 <?php elseif (!$u): ?>
 <section class="narrow"><h1>Sign in to continue</h1><a class="button" href="?view=login">Sign In</a></section>
 <?php elseif ($view === 'module-unavailable'): ?>
 <section class="wf-panel-page"><h1>This section is unavailable</h1><p>Use your club dashboard to see the sections available to your account.</p><a class="button" href="?view=home">Back to dashboard</a></section>
+<?php elseif ($view === 'member-profile' && $peerProfile): ?>
+<?php require dirname(__DIR__) . '/src/peer-profile-panel.php'; ?>
+<?php elseif ($view === 'messages'): ?>
+<?php require dirname(__DIR__) . '/src/member-chat-panel.php'; ?>
 <?php elseif ($view === 'profile' || $view === 'delete'): ?>
 <?php $isMemberProfile = $view === 'profile' && $u['role'] === 'member'; ?>
 <section class="<?= $isMemberProfile ? 'wf-member-profile' : 'narrow' ?>">
@@ -589,9 +644,13 @@ foreach ($home['membership_requests'] as $request) {
     if ($request['kind'] === 'renewal') $latestRenewal ??= $request;
 }
 $profileErrorAction = !empty($error) ? inputText($_POST,'action') : '';
-$memberProfile = $home['member_profile']; ?>
-<header class="wf-profile-hero">
-  <span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($u['name'])) ?></span>
+$memberProfile = $home['member_profile'];
+$profileExtras = $memberProfile && MemberProfiles::enabled() ? $club->memberProfiles()->own($u) : null;
+$profileSlots = $profileExtras['slots'] ?? []; ?>
+<header class="wf-profile-hero<?= in_array(1,$profileSlots,true)?' has-cover':'' ?>">
+  <?php if (in_array(1,$profileSlots,true)): ?><img class="wf-profile-cover" src="?view=profile-photo&amp;id=<?= h($u['id']) ?>&amp;slot=1" alt=""><?php endif; ?>
+  <?php if (in_array(0,$profileSlots,true)): ?><img class="wf-profile-monogram wf-profile-avatar" src="?view=profile-photo&amp;id=<?= h($u['id']) ?>&amp;slot=0" alt="Your profile photo">
+  <?php else: ?><span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($u['name'])) ?></span><?php endif; ?>
   <div><p class="kicker">The Waterfront Mom Club</p><h1>Profile</h1><p class="wf-profile-name"><?= h($u['name']) ?></p></div>
 </header>
 <?php require dirname(__DIR__) . '/src/annual-profile.php'; ?>
@@ -636,6 +695,7 @@ $memberProfile = $home['member_profile']; ?>
     <?php endif; ?>
   </section>
 </div>
+<?php if ($profileExtras): require dirname(__DIR__) . '/src/profile-photos-panel.php'; endif; ?>
 <?php endif;
 if ($membershipEnabled && $isMemberProfile && $home['membership_offers']): ?>
 <h2>Membership agreements</h2>
@@ -653,24 +713,30 @@ if ($membershipEnabled && $isMemberProfile && $home['membership_offers']): ?>
 <?php endif; endif; ?></article><?php endforeach; ?>
 <?php endif;
 if ($isMemberProfile && ($home['blocked_members'] || $home['connections'])): ?>
-<section class="wf-profile-card wf-profile-privacy"><p class="kicker">Privacy &amp; preferences</p>
+<section class="wf-profile-card wf-profile-privacy" id="private-connections"><p class="kicker">Privacy &amp; preferences</p>
 <?php
 if ($home['blocked_members']): ?><h3>Blocked members</h3>
 <?php foreach ($home['blocked_members'] as $blocked): ?><p><?= h($blocked['name']) ?></p>
 <?php startForm('unblock-member',['member'=>$blocked['id']]); button('Unblock'); endforeach; endif;
 $connections=$home['connections']; if ($connections): ?>
-<h2>Private connections</h2><p>Only checked-in adult attendees of the same completed event can discover each other after both opt in. There is no public directory or messaging.</p>
-<?php if (!$connections['enabled']): startForm('connection-visibility',['enabled'=>'1']); button('Allow fellow attendees to connect');
-else: ?><details><summary>Turn off connections</summary><p>This removes all existing requests and connections. You can opt in again later.</p>
+<h2>Private connections</h2><p>Connect with fellow attendees or sponsors who opt in. Messages are private and open only after the request is accepted.</p>
+<?php if (!$connections['enabled']): startForm('connection-visibility',['enabled'=>'1']); button('Allow private connections');
+else: ?><details><summary>Turn off connections</summary><p>This removes all existing requests and connections<?= $profileExtras?', including their private messages':'' ?>. You can opt in again later.</p>
 <?php startForm('connection-visibility'); button('Turn off and remove connections'); ?></details>
-<?php foreach (['incoming'=>'Requests for you','outgoing'=>'Requests you sent','accepted'=>'Your connections','suggestions'=>'Fellow attendees'] as $kind=>$heading): ?>
-<?php if ($connections[$kind]): ?><h3><?= h($heading) ?></h3><?php foreach ($connections[$kind] as $person): ?><article><strong><?= h($person['name']) ?></strong>
+<?php foreach (['incoming'=>'Requests for you','accepted'=>'Your connections','suggestions'=>'Fellow attendees','sponsors'=>'Club sponsors','outgoing'=>'Requests you sent'] as $kind=>$heading): ?>
+<?php if (($connections[$kind] ?? []) || ($kind==='sponsors' && $profileExtras)): ?><h3 id="connection-<?= h($kind) ?>"><?= h($heading) ?></h3>
+<?php if (!$connections[$kind]): ?><p>No eligible sponsors are taking new requests right now. Existing requests and connections stay in their own lists.</p><?php endif; ?>
+<div class="wf-connection-grid"><?php foreach ($connections[$kind] as $person): ?><article class="wf-connection-card">
+<div class="wf-connection-identity"><?php if (!empty($person['avatar'])): ?><img src="?view=profile-photo&amp;id=<?= h($person['id']) ?>&amp;slot=0" alt="" loading="lazy" width="44" height="44">
+<?php else: ?><span aria-hidden="true"><?= h(memberInitials($person['name'])) ?></span><?php endif; ?><strong><?= h($person['name']) ?></strong></div>
+<?php if ($profileExtras): ?><div class="wf-actions"><a class="wf-row-action" href="?view=member-profile&amp;member=<?= h($person['id']) ?>">View profile</a>
+<?php if ($kind==='accepted'): ?><a class="button" href="?view=messages&amp;member=<?= h($person['id']) ?>">Message</a><?php endif; ?></div><?php endif; ?>
 <?php if ($kind==='incoming'): startForm('connection-response',['member'=>$person['id'],'accept'=>'1']); button('Accept');
 startForm('connection-response',['member'=>$person['id']]); button('Decline');
-elseif ($kind==='suggestions'): startForm('connection-request',['member'=>$person['id']]); button('Request connection');
-else: startForm('connection-remove',['member'=>$person['id']]); button($kind==='outgoing'?'Cancel request':'Remove connection'); endif;
-startForm('connection-block',['member'=>$person['id']]); button('Block member'); ?></article>
-<?php endforeach; endif; endforeach; endif; endif; ?></section><?php endif; ?>
+elseif (in_array($kind,['suggestions','sponsors'],true)): startForm('connection-request',['member'=>$person['id']]); button('Connect');
+elseif ($kind==='outgoing' || !$profileExtras): startForm('connection-remove',['member'=>$person['id']]); button($kind==='outgoing'?'Cancel request':'Remove connection'); endif;
+if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['member'=>$person['id']]); button('Block member'); endif; ?></article>
+<?php endforeach; ?></div><?php endif; endforeach; endif; endif; ?></section><?php endif; ?>
 <div class="<?= $isMemberProfile ? 'wf-profile-actions' : '' ?>">
 <?php startForm('logout'); button('Sign out'); ?>
 <?php if ($isMemberProfile): ?><a href="?view=privacy">Privacy &amp; account help</a><a class="danger" href="?view=delete">Delete account</a><?php endif; ?>
@@ -683,6 +749,7 @@ startForm('connection-block',['member'=>$person['id']]); button('Block member');
 </section>
 <?php elseif ($view === 'sponsors' && $u['role'] === 'member'): ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1>Club sponsors</h1>
+<?php if ($u['status']==='active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?><p><a class="wf-row-action" href="?view=profile#<?= !empty($home['connections']['enabled'])?'connection-sponsors':'private-connections' ?>">Connect with a sponsor</a></p><?php endif; ?>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending.</p>
 <?php elseif (!$home['sponsor_directory']): ?><p>No active sponsors are listed yet.</p>
 <?php else: ?><div class="activity-grid"><?php foreach ($home['sponsor_directory'] as $sponsor): ?><article class="wf-block"><h2><?= h($sponsor['organization']) ?></h2><p><?= h($sponsor['description']) ?></p><?php if ($sponsor['website']): ?><a href="<?= h($sponsor['website']) ?>" target="_blank" rel="nofollow noopener noreferrer">Visit website ↗</a><?php endif; ?></article><?php endforeach; ?></div><?php endif; ?></section>
@@ -777,10 +844,26 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <?php elseif ($view === 'memories' && $u['status']==='active' && $home['member_profile']): ?>
 <section><p class="kicker">Private event albums</p><h1>Memories</h1>
 <?php if (!$gallery): ?>
+<?php if (MemberProfiles::enabled()): ?>
+<nav class="wf-user-tabs" aria-label="Event photos">
+<a href="?view=memories"<?= inputText($_GET,'tab')!=='mine'?' aria-current="page"':'' ?>>Event albums</a>
+<a href="?view=memories&amp;tab=mine"<?= inputText($_GET,'tab')==='mine'?' aria-current="page"':'' ?>>My event photos</a>
+</nav>
+<?php endif; ?>
+<?php if (MemberProfiles::enabled() && inputText($_GET,'tab')==='mine'): ?>
+<?php $ownPhotos=$club->community()->myEventPhotos($u); ?>
+<?php if (!$ownPhotos): ?><p>Your event photos will appear here when you upload them to a private album.</p><?php endif; ?>
+<div class="activity-grid album"><?php foreach ($ownPhotos as $photo): ?>
+<article><img loading="lazy" src="?view=photo&amp;photo_id=<?= h($photo['id']) ?>" alt="Your event photo">
+<p class="kicker"><?= h($photo['state']==='pending'?'Awaiting review':$photo['state']) ?></p>
+<a class="wf-row-action" href="?view=memories&amp;experience=<?= h($photo['experience_id']) ?>#event-photo-<?= h($photo['id']) ?>"><?= h($photo['title']) ?></a></article>
+<?php endforeach; ?></div>
+<?php else: ?>
 <p>You can view an album after attending an experience and when the club opens it.</p>
 <?php if (!$home['galleries']): ?><p>No albums available yet.</p><?php endif; ?>
 <?php foreach ($home['galleries'] as $g): ?><article><h2><?= h($g['title']) ?></h2><p><?= h(eastern($g['ends_at'])) ?></p>
 <a href="?view=memories&amp;experience=<?= h($g['id']) ?>">Open album</a></article><?php endforeach; ?>
+<?php endif; ?>
 <?php else: ?>
 <p><a href="?view=memories">All albums</a> · <a href="?view=guidelines">Photo guidelines</a></p>
 <details><summary>Share a photo for review</summary>
@@ -790,7 +873,7 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <?php button('Send for review'); ?></details>
 <?php if (!$gallery['photos']): ?><p>There are no photos in this album yet.</p><?php endif; ?>
 <div class="activity-grid album"><?php foreach ($gallery['photos'] as $photo): $state=['experience'=>$galleryId,'photo_id'=>$photo['id']]; ?>
-<article><img loading="lazy" src="?view=photo&amp;photo_id=<?= h($photo['id']) ?>" alt="A photo from this private event">
+<article id="event-photo-<?= h($photo['id']) ?>"><img loading="lazy" src="?view=photo&amp;photo_id=<?= h($photo['id']) ?>" alt="A photo from this private event">
 <?php if ($photo['own']): ?>
 <p class="kicker">Your photo · <?= h($photo['state']==='pending'?'Awaiting review':$photo['state']) ?></p>
 <?php if ($photo['state']==='approved' && $gallery['taggable']): ?>
@@ -801,6 +884,7 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <details><summary>Remove photo</summary><p>This removes the photo from this album and its tags.</p>
 <?php startForm('photo-remove',$state); button('Permanently remove this photo'); ?></details>
 <?php else: ?>
+<?php if (!empty($photo['reply_to'])): ?><p><a class="wf-row-action" href="?view=messages&amp;member=<?= h($photo['reply_to']) ?>&amp;photo_id=<?= h($photo['id']) ?>#chat-compose">Reply privately</a></p><?php endif; ?>
 <?php if ($photo['my_tag']==='pending'): startForm('tag-response',$state+['accept'=>1]); button('Accept my tag'); endif; ?>
 <?php if (in_array($photo['my_tag'],['pending','accepted'],true)): startForm('tag-response',$state); button($photo['my_tag']==='pending'?'Decline tag':'Remove my tag'); endif; ?>
 <details><summary>Report or block</summary>
@@ -816,7 +900,8 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <section><p class="kicker">Your club</p><h1>Notifications</h1>
 <?php if (!$home['notices']): ?><p>No notifications yet.</p><?php else: startForm('read-notices'); button('Mark all as read'); endif; ?>
 <?php foreach ($home['notices'] as $n): ?><article><p class="kicker"><?= h(noticeLabel($n['kind'])) ?><?= $n['read_at'] ? '' : ' · New' ?></p>
-<h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p></article><?php endforeach; ?></section>
+<h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p>
+<?php if (in_array($n['kind'],['connection_request','connection_accepted'],true)): ?><a class="wf-row-action" href="?view=profile#private-connections">Open private connections</a><?php endif; ?></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
 <section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'annual-billing'=>'Membership Pricing & Payments', 'service-area'=>'Service Area', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'sponsors'=>'Sponsors & Partners', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
 <?php $settingsTabs=['payment-settings'=>'Payment Providers','smtp-settings'=>'SMTP Providers','annual-billing'=>'Membership Pricing & Payments','service-area'=>'Service Area']; ?>

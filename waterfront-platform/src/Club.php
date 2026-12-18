@@ -25,6 +25,8 @@ final class Club
 
     public static function issueId(): string { return bin2hex(random_bytes(16)); }
     public function community(): Community { return new Community($this->db, $this); }
+    public function memberProfiles(): MemberProfiles { return new MemberProfiles($this->db, $this); }
+    public function memberChat(): MemberChat { return new MemberChat($this->db, $this); }
     public function sponsors(): Sponsors { return new Sponsors($this->db, $this); }
     public function partners(): Partners { return new Partners($this->db, $this); }
     public function crm(): Crm { return new Crm($this->db, $this); }

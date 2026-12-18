@@ -1,0 +1,58 @@
+<?php
+$activePeer = $chatThread['peer'] ?? null;
+$older = inputText($_GET,'before');
+$threadUrl = static fn(string $member): string => '?view=messages&member='.$member;
+?>
+<div class="ophyra-chat wf-direct-chat <?= $activePeer?'has-thread':'is-inbox' ?>" data-wf-chat>
+    <aside class="chat-rail" aria-label="Conversations">
+        <div class="chat-brand-card"><small>The Waterfront Mom Club</small><h2>Private messages</h2></div>
+        <?php if ($chatInbox): ?>
+            <div class="chat-search-wrap"><label class="wf-visually-hidden" for="wf-chat-search">Search conversations</label>
+                <input class="chat-search" type="search" id="wf-chat-search" data-wf-chat-search placeholder="Search conversations"></div>
+            <div class="chat-section-title">Conversations</div>
+            <?php foreach ($chatInbox as $person): $current=$activePeer && $person['id']===$activePeer['id']; ?>
+                <a href="<?= h($threadUrl($person['id'])) ?>" class="chat-card<?= $current?' active':'' ?>"<?= $current?' aria-current="page"':'' ?>
+                    data-wf-chat-card data-name="<?= h($person['name']) ?>">
+                    <div class="chat-avatar" aria-hidden="true"><?php if (!empty($person['avatar'])): ?><img src="?view=profile-photo&amp;id=<?= h($person['id']) ?>&amp;slot=0" alt="" loading="lazy"><?php else: ?><?= h(memberInitials($person['name'])) ?><?php endif; ?></div>
+                    <div><div class="chat-name"><?= h($person['name']) ?></div>
+                    <?php if ($person['preview']!==''): ?><div class="chat-preview"><?= h($person['preview']) ?></div><?php endif; ?></div>
+                    <?php if ($person['unread']>0): ?><span class="chat-count" aria-label="<?= $person['unread'] ?> unread"><?= $person['unread'] ?></span><?php endif; ?>
+                </a>
+            <?php endforeach; ?>
+        <?php else: ?>
+            <p>No conversations yet.</p><a href="?view=profile#private-connections">View private connections</a>
+        <?php endif; ?>
+    </aside>
+    <section class="chat-stage" aria-label="Private conversation">
+        <?php if ($activePeer): ?>
+            <header class="chat-topbar">
+                <div><a class="chat-back" href="?view=messages">← All conversations</a>
+                    <h3><a href="?view=member-profile&amp;member=<?= h($activePeer['id']) ?>"><?= h($activePeer['name']) ?></a></h3></div>
+                <span class="chat-status-pill">Private connection</span>
+            </header>
+            <section class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Messages" tabindex="0"
+                <?php if ($older===''): ?>data-wf-chat-feed data-peer="<?= h($activePeer['id']) ?>" data-latest="<?= h($chatThread['latest']) ?>"<?php endif; ?>>
+                <?php if ($older!==''): ?><a class="chat-dayline" href="<?= h($threadUrl($activePeer['id'])) ?>">Latest messages</a><?php endif; ?>
+                <a class="chat-dayline" data-wf-chat-older href="<?= h($threadUrl($activePeer['id']).'&before='.$chatThread['older']) ?>"<?= $chatThread['older']===''?' hidden':'' ?>>Older messages</a>
+                <?php if (!$chatThread['messages']): ?><div class="chat-empty" data-wf-chat-empty><h3>Start a conversation</h3></div><?php endif; ?>
+                <?php foreach ($chatThread['messages'] as $message): ?>
+                    <article class="chat-bubble <?= $message['mine']?'me':'them' ?>" data-chat-id="<?= h($message['id']) ?>">
+                        <?php if (!empty($message['photo'])): ?><a class="wf-chat-photo" href="?view=memories&amp;experience=<?= h($message['photo']['event']) ?>#event-photo-<?= h($message['photo']['id']) ?>">Reply to an event photo</a><?php endif; ?>
+                        <div class="chat-message-text"><?= h($message['text']) ?></div><div class="timestamp"><?= h($message['time']) ?></div>
+                    </article>
+                <?php endforeach; ?>
+            </section>
+            <?php if (!empty($chatPhoto)): ?><p class="wf-chat-reply-note">Replying privately to an event photo. <a href="<?= h($threadUrl($activePeer['id'])) ?>">Remove photo reference</a></p><?php endif; ?>
+            <div id="chat-compose">
+            <?php startForm('chat-send',['member'=>$activePeer['id']]+(!empty($chatPhoto)?['photo_id'=>$chatPhoto]:[]),false,'chat-compose'); ?>
+                <div class="chat-compose-inner">
+                    <label class="wf-visually-hidden" for="wf-chat-message">Message</label>
+                    <input type="text" name="message" id="wf-chat-message" maxlength="1500" required autocomplete="off" placeholder="Write a message"<?= inputText($_POST,'action')==='chat-send'?' value="'.h(inputText($_POST,'message')).'"':'' ?>>
+                    <button>Send</button>
+                </div>
+                <p class="wf-chat-send-status" data-wf-send-status role="status" hidden></p>
+            </form>
+            </div>
+        <?php else: ?><div class="chat-empty"><h3>Choose a conversation</h3><p>Messages are available between accepted connections.</p></div><?php endif; ?>
+    </section>
+</div>
