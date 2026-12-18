@@ -4,6 +4,7 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
+import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 
 const socket = createServer();
@@ -13,7 +14,8 @@ await new Promise(resolve => socket.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
 const dir = await mkdtemp(join(tmpdir(), 'waterfront-interest-'));
 const env = {...process.env, WATERFRONT_ENV:'local', WATERFRONT_URL:origin+'/club', WATERFRONT_DSN:'sqlite:'+join(dir,'club.sqlite'),
-    WATERFRONT_CAPTURE_DIR:dir, WATERFRONT_TEST_CHECKOUT_ENABLED:'0', WATERFRONT_LIVE_CHECKOUT_ENABLED:'0'};
+    WATERFRONT_CAPTURE_DIR:dir, WATERFRONT_TEST_CHECKOUT_ENABLED:'1', WATERFRONT_LIVE_CHECKOUT_ENABLED:'0',
+    WATERFRONT_PAYMENT_SETTINGS_KEY:randomBytes(32).toString('base64')};
 const php = (args) => execFileSync('php', args, {env, encoding:'utf8', windowsHide:true}).trim();
 php(['bin/club.php','migrate']);
 php(['-r',`require 'src/bootstrap.php'; $db=connectClub(); $club=new Club($db,sendClubLink(...));
@@ -451,7 +453,8 @@ try {
     await admin.getByRole('row').filter({hasText:'QA Waterfront Vendor'}).getByRole('link',{name:'Open profile'}).click();
     await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).click();
     await admin.getByText(/Sponsor profile review saved/).waitFor();
-    for (const {context,page,email,program} of profiles) {
+    const approvedAmounts = new Map();
+    for (const {page,email,program} of profiles) {
         await admin.goto(origin+'/club/index.php?view=operations&section=membership&q='+encodeURIComponent(email));
         assert.equal(await admin.locator('#membership-dossier').count(),0);
         await admin.setViewportSize({width:390,height:844});
@@ -476,6 +479,7 @@ try {
         const annual = page.locator('#membership-billing');
         const paymentCard=annual.getByRole('region',{name:program==='sponsor'?/annual sponsor membership/:/founding membership|annual membership/i});
         await paymentCard.getByText('Approved membership',{exact:true}).waitFor();
+        approvedAmounts.set(program,await paymentCard.locator('.wf-billing-amount').innerText());
         await paymentCard.getByText('Scheduled opening',{exact:true}).waitFor();
         await annual.locator('time').waitFor();
         assert.equal(await annual.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
@@ -490,6 +494,46 @@ try {
         await page.goto(origin+'/club/index.php?view=experiences');
         await page.waitForURL(/view=profile#membership-billing$/);
         assert.equal(await page.getByRole('link',{name:'My Events'}).count(),0,'There is no private event access before activation');
+    }
+    // Simulate the opening time in this disposable SQLite database. The provider verifier
+    // and credentials are synthetic; no checkout is submitted and no Stripe API is called.
+    php(['-r',`require 'src/bootstrap.php'; $db=connectClub();
+        $club=new Club($db,sendClubLink(...));
+        $operator=$db->query("SELECT * FROM club_users WHERE email='onboarding-admin@example.test'")->fetch();
+        $providers=new PaymentProviders($db,$club,static fn()=>null);
+        $provider=$providers->save($operator,['provider_type'=>'stripe','provider_name'=>'Local opening fixture',
+            'environment'=>'sandbox','public_key'=>'pk_test_browseropening123','secret_key'=>'sk_test_browseropening123','webhook_secret'=>'whsec_browseropening123']);
+        $providers->verify($operator,$provider); $providers->activate($operator,$provider);
+        $db->prepare('UPDATE club_membership_billing SET opens_at=? WHERE id=1')->execute([time()-60]);`]);
+    for (const {page,program} of profiles) {
+        await page.goto(origin+'/club/index.php?view=dashboard');
+        await page.getByRole('link',{name:'View payment',exact:true}).click();
+        await page.waitForLoadState('load');
+        const annual=page.locator('#membership-billing');
+        const card=annual.locator('.wf-billing-card');
+        const button=card.getByRole('button',{name:'Pay annual membership',exact:true});
+        for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
+            await page.setViewportSize(viewport);
+            await button.waitFor();
+            await page.waitForFunction(()=>getComputedStyle(document.querySelector('#membership-billing .wf-billing-next button')).minHeight==='44px');
+            assert.equal(await annual.getByRole('button',{name:'Pay annual membership',exact:true}).count(),1);
+            assert.equal(await card.locator('input[name=action]').inputValue(),'annual-membership-checkout');
+            assert.match(await card.locator('input[name=offer]').inputValue(),/^[a-f0-9]{32}$/);
+            assert.equal(await card.locator('.wf-billing-amount').innerText(),approvedAmounts.get(program),'opening checkout preserves the approved amount');
+            assert.ok((await button.boundingBox()).height>=44);
+            assert.equal(await button.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+            assert.ok(await annual.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth+1));
+        }
+        assert.equal(await annual.getByText('Scheduled opening',{exact:true}).count(),0);
+        await page.setViewportSize({width:390,height:844});
+        await page.screenshot({path:join(dir,`${program}-payment-ready-mobile.png`),animations:'disabled'});
+    }
+    php(['-r',`require 'src/bootstrap.php'; connectClub()->exec('UPDATE club_membership_billing SET payments_enabled=0 WHERE id=1');`]);
+    for (const {context,page} of profiles) {
+        await page.reload();
+        const card=page.locator('#membership-billing .wf-billing-card');
+        await card.locator('[data-state=paused]').waitFor();
+        assert.equal(await card.getByRole('button',{name:'Pay annual membership',exact:true}).count(),0);
         await context.close();
     }
     const database = JSON.parse(php(['-r','require "src/bootstrap.php"; $db=connectClub(); echo json_encode($db->query("SELECT (SELECT COUNT(*) FROM club_users) AS accounts, (SELECT COUNT(*) FROM club_membership_offers) AS statements, (SELECT COUNT(*) FROM club_membership_terms) AS terms, (SELECT COUNT(*) FROM club_membership_checkouts) AS checkouts")->fetch());']));
@@ -538,7 +582,7 @@ try {
     await admin.locator('#sponsor-details').getByRole('link',{name:/Edit account/}).waitFor();
     await admin.screenshot({path:join(dir,'linked-partner-desktop.png'),animations:'disabled'});
     await adminContext.close();
-    console.log('Invitation, six experience reels, separate partner form and Level 1 follow-up, member/sponsor onboarding and schedule passed. No real email, checkout or activation. Screenshots: '+dir);
+console.log('Invitation, six experience reels, partner intake, Level 1 follow-up, and member/sponsor onboarding passed. Browser QA verified scheduled/open/paused checkout without submitting a payment. Screenshots: '+dir);
 } catch (error) {
     if (serverErrors.length) console.error(serverErrors.join('\n'));
     console.error('Browser fixture screenshots: '+dir);
