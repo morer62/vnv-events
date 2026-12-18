@@ -8,6 +8,8 @@ This branch contains a runnable club and private event gallery, **not** a cutove
 
 Run `php bin/club.php migrate` from this directory to add the form fields and groups. Existing leads, IDs, history and archives are preserved. Legacy subcategories can be assigned a form in CRM Settings; their leads remain in **All leads** until then. No contacts are imported. The browser workflow test is `node tests/crm-browser.mjs` (a disposable local SQLite database; set `WATERFRONT_QA_CHROME` if needed).
 
+**Club management → Interest Insights** is a read-only Level 1 report on submitted website forms. It shows member interests and partner proposal categories separately, one recent non-archived response per normalized email per group, and filters by period and county. Percentages use unique responses in each filtered group, including unanswered checklists. The report has no personal contact data, does not read private profile notes, and does not count proposals as published experiences. Open it from the Users list or a user’s Registration interests card. No schema migration is required; run `php tests/interest-insights.php` and `node tests/http.mjs --mounted --browser` to verify it.
+
 ## Implemented
 
 - Standalone PHP 8.2 service, PDO schema and API. Separate site cookie, hashed revocable mobile tokens, adult/terms acceptance, verified registration, password recovery, approved member access, name editing and account deletion. Local email capture is enabled only with `WATERFRONT_ENV=local`.

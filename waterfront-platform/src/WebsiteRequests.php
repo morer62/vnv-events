@@ -12,6 +12,7 @@ final class WebsiteRequests
         'night-out' => ['A night out', 'A dress-up dinner or an evening with your partner.'],
     ];
     public const TABS = ['new' => 'Pending review', 'reviewed' => 'Pending follow-up', 'archived' => 'Archived'];
+    public const INSIGHT_PERIODS = ['30'=>'Last 30 days','90'=>'Last 90 days','all'=>'All time'];
     public const PARTNER_INTERESTS = [
         'wellness' => 'Wellness & movement',
         'beauty' => 'Beauty & self-care',
@@ -178,6 +179,57 @@ final class WebsiteRequests
             $intakes[$program]=$row+['labels'=>array_values($labels),'partner'=>$partner];
         }
         return $intakes;
+    }
+
+    /** Aggregate explicitly submitted intake only. Never return a contact or a private profile field. */
+    public function interestInsights(array $admin,string $period,string $county,?int $now=null): array
+    {
+        $this->club->staffOnly($admin,true);
+        $period=isset(self::INSIGHT_PERIODS[$period])?$period:'90';
+        $counties=array_keys($this->club->serviceArea()->configured());
+        sort($counties,SORT_NATURAL | SORT_FLAG_CASE);
+        if (!in_array($county,$counties,true) && $county!=='unassigned') $county='';
+        $now ??= time();
+        $from=$period==='all'?0:max(0,$now-(int)$period*86400);
+        $window=$this->db->prepare("SELECT email,county,interests FROM club_website_requests
+            WHERE status IN ('new','reviewed') AND received_at>=? AND received_at<=? ORDER BY received_at DESC,id DESC");
+        $window->execute([$from,$now]);
+        $newGroup=static fn(array $labels):array=>[
+            'responses'=>0,'answered'=>0,'selections'=>0,'labels'=>$labels,'counts'=>array_fill_keys(array_keys($labels),0),
+        ];
+        $memberLabels=array_map(static fn(array $item):string=>$item[0],self::INTERESTS);
+        $groups=['member'=>$newGroup($memberLabels),'sponsor'=>$newGroup(self::PARTNER_INTERESTS)];
+        $areas=[];
+        $seen=['member'=>[],'sponsor'=>[]];
+        while ($row=$window->fetch()) {
+            $entry=json_decode($row['interests'],true,8);
+            if (!is_array($entry)) continue;
+            $partner=self::partnerProposal($entry);
+            if (!$partner && !array_is_list($entry)) continue;
+            $group=$partner?'sponsor':'member';
+            $email=mb_strtolower(trim($row['email']));
+            if ($email==='' || isset($seen[$group][$email])) continue;
+            $seen[$group][$email]=true;
+            $area=in_array($row['county'],$counties,true)?$row['county']:'unassigned';
+            $areas[$area] ??= ['member'=>0,'sponsor'=>0];
+            ++$areas[$area][$group];
+            if ($county!=='' && $area!==$county) continue;
+            ++$groups[$group]['responses'];
+            $choices=$partner?($partner['categories'] ?? []):$entry;
+            $selected=[];
+            foreach (is_array($choices)?$choices:[] as $choice) {
+                if (is_string($choice) && isset($groups[$group]['labels'][$choice])) $selected[$choice]=true;
+            }
+            if ($selected) ++$groups[$group]['answered'];
+            foreach (array_keys($selected) as $choice) {
+                ++$groups[$group]['counts'][$choice];
+                ++$groups[$group]['selections'];
+            }
+        }
+        foreach ($groups as &$group) arsort($group['counts'],SORT_NUMERIC);
+        unset($group);
+        ksort($areas,SORT_NATURAL | SORT_FLAG_CASE);
+        return ['period'=>$period,'county'=>$county,'counties'=>$counties,'areas'=>$areas,'groups'=>$groups];
     }
 
     public function transition(array $user, string $id, string $action): string

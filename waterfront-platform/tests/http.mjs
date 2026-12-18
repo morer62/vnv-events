@@ -258,6 +258,15 @@ try {
     assert.match(editPage,/Move together[\s\S]*Fresh air &amp; water/);
     assert.doesNotMatch(editPage,/Brunch on the water/);
     assert.equal((await webRead(onboardingRecord,memberCookie)).status,403);
+    const insightsView='view=operations&section=interest-insights';
+    const interests=await webRead(insightsView+'&county=Broward',adminCookie);
+    assert.equal(interests.status,200);
+    const interestPage=await interests.text();
+    assert.match(interestPage,/Interest Insights/);
+    assert.match(interestPage,/Move together<\/span><strong>1 · 100\.0%/);
+    assert.match(interestPage,/Partner proposal categories/);
+    assert.doesNotMatch(interestPage,/interest@example\.test|9545550135/);
+    assert.equal((await webRead(insightsView,memberCookie)).status,403);
     const editData={action:'user-contact-save',user:dashboard.user.id,name:signup.name,phone:'9545550114',county:'Broward',
         contact_email:'updated-contact@example.test',email:'should-not-change@example.test',role:'admin',return_tab:'members'};
     assert.equal((await webAction(onboardingRecord,adminCookie,{...editData,phone:'000'})).status,422);
@@ -630,6 +639,18 @@ try {
                     await page.getByText('Manage access',{exact:true}).click();
                     await page.locator('#account-details summary').filter({hasText:/^Grant complimentary membership$/}).click();
                     await page.locator('#account-details').getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
+                    await page.getByRole('link',{name:/See interest trends/}).click();
+                    await page.getByRole('heading',{name:'Interest Insights',exact:true}).waitFor();
+                    await page.getByLabel('County',{exact:true}).selectOption('Palm Beach');
+                    await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+                    await page.getByRole('region',{name:'Member interests'}).getByText('Brunch on the water',{exact:true}).waitFor();
+                    assert.match(await page.getByRole('region',{name:'Member interests'}).getByText('Brunch on the water',{exact:true}).locator('..').innerText(),/100\.0%/);
+                    await page.getByText('Compare response counts by county',{exact:true}).click();
+                    await page.getByRole('region',{name:'County response totals'}).getByText('Broward',{exact:true}).waitFor();
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1));
+                    assert.ok(await page.locator('.wf-insights').evaluate(el=>[el,...el.querySelectorAll('form,.wf-insights-panel,.wf-insights-counties,.wf-table-wrap')].every(item=>item.getBoundingClientRect().right<=innerWidth+1)));
+                    await page.evaluate(()=>window.scrollTo(0,0));
+                    await page.screenshot({path:join(dir,'interest-insights-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                     await page.goto(base+'/index.php?'+eventsView+'&week='+easternLocal(new Date(hostNow+45*60000)).slice(0,10),{waitUntil:'domcontentloaded'});
                     const calendar=page.getByRole('region',{name:'Weekly experience calendar'});
                     assert.equal(await calendar.locator('.wf-calendar-day').count(),7);

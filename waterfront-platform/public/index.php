@@ -374,7 +374,7 @@ try {
         header('Location: index.php?view=profile#membership-billing',true,303);
         exit;
     }
-    $allowedSections = $admin ? ['events','roster','users','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings','annual-billing','service-area'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
+    $allowedSections = $admin ? ['events','roster','users','interest-insights','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings','annual-billing','service-area'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
     if ($staff) $allowedSections[] = 'membership';
     if ($u && $view==='operations' && (!$staff || !in_array($section,$allowedSections,true))) {
         http_response_code($staff ? 404 : 403);
@@ -911,7 +911,8 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p>
 <?php if (in_array($n['kind'],['connection_request','connection_accepted'],true)): ?><a class="wf-row-action" href="?view=profile#private-connections">Open private connections</a><?php endif; ?></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'annual-billing'=>'Membership Pricing & Payments', 'service-area'=>'Service Area', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'sponsors'=>'Sponsors & Partners', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'interest-insights'=>'Interest Insights', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'annual-billing'=>'Membership Pricing & Payments', 'service-area'=>'Service Area', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'sponsors'=>'Sponsors & Partners', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<?php if ($section==='interest-insights' && $admin) require dirname(__DIR__) . '/src/interest-insights-panel.php'; ?>
 <?php $settingsTabs=['payment-settings'=>'Payment Providers','smtp-settings'=>'SMTP Providers','annual-billing'=>'Membership Pricing & Payments','service-area'=>'Service Area']; ?>
 <?php if ($admin && isset($settingsTabs[$section])): ?><nav class="wf-user-tabs" aria-label="Club settings">
 <?php foreach ($settingsTabs as $key=>$label): ?><a href="?view=operations&amp;section=<?= h($key) ?>"<?= $section===$key?' aria-current="page"':'' ?>><?= h($label) ?></a><?php endforeach; ?>
@@ -1137,7 +1138,7 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
     if ($editAccount) require dirname(__DIR__) . '/src/managed-account-panel.php';
     else echo '<p role="status">Account not found.</p>';
 endif; ?>
-<div class="wf-users-heading"><div><p>Manage club accounts, applications and memberships from one place.</p></div>
+<div class="wf-users-heading"><div><p>Manage club accounts, applications and memberships from one place.</p><?php if ($userTab==='members'): ?><a class="wf-row-action" href="?view=operations&amp;section=interest-insights">View Interest Insights ↗</a><?php endif; ?></div>
 <?php if ($userTab==='team'): ?><a class="button" href="#invite-team"><?= panelIcon('users') ?> Add New User</a><?php elseif ($userTab==='members'): ?><a class="button" href="#invite-member"><?= panelIcon('users') ?> Add Member or Partner</a><?php endif; ?></div>
 <nav class="wf-user-tabs" aria-label="User lists"><a href="?view=operations&amp;section=users&amp;tab=team"<?= $userTab==='team'?' aria-current="page"':'' ?>><?= panelIcon('users') ?> Team Members</a><a href="?view=operations&amp;section=users&amp;tab=members"<?= $userTab==='members'?' aria-current="page"':'' ?>><?= panelIcon('ticket') ?> Members &amp; Partners</a><a href="?view=operations&amp;section=users&amp;tab=suspended"<?= $userTab==='suspended'?' aria-current="page"':'' ?>>Suspended</a></nav>
 <?php if ($userTab==='team'): ?>

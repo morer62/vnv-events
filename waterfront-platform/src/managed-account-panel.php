@@ -27,7 +27,9 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
     <p class="wf-form-help">Login email, role, and payment records are not changed here.</p>
     <?php button('Save account details'); ?>
     <?php if ($isMember): ?>
-        <h3>Registration interests</h3>
+        <section class="wf-intake-insights" aria-labelledby="wf-account-interests-title">
+        <div class="wf-insights-heading"><h3 id="wf-account-interests-title">Registration interests</h3>
+            <a class="wf-row-action" href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'interest-insights','county'=>$person['county']])) ?>">See interest trends ↗</a></div>
         <?php $intakes=$club->websiteRequests()->accountIntake($u,$person['id']);
         if (!$intakes): ?><p>No matching website request for this verified account.</p><?php endif;
         foreach ($intakes as $program=>$intake): ?>
@@ -38,6 +40,7 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
                 <p><?= nl2br(h((string)($proposal['proposal'] ?? ''))) ?></p>
             <?php endif;
         endforeach; ?>
+        </section>
         <?php if ($submitted=$club->applicationProfiles()->details($u,$person['id'])): ?>
         <details><summary>Application profile</summary>
             <img class="wf-application-photo" width="110" height="110" alt="Application photo for <?= h($person['name']) ?>" loading="lazy" src="?view=application-photo&amp;id=<?= h($person['id']) ?>">
