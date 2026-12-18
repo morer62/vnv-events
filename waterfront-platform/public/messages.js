@@ -23,6 +23,17 @@
   let timer;
   const bottom = () => feed.scrollTop = feed.scrollHeight;
   bottom();
+  const handset = window.matchMedia("(max-width: 940px)");
+  const fit = () => {
+    const v=window.visualViewport;
+    if (!handset.matches || !v) { root.style.removeProperty("--wf-chat-visible"); return; }
+    const top=Math.max(0,root.getBoundingClientRect().top-v.offsetTop);
+    root.style.setProperty("--wf-chat-visible", Math.max(240, Math.round(v.height-top-10))+"px");
+  };
+  window.visualViewport?.addEventListener("resize",fit);
+  window.visualViewport?.addEventListener("scroll",fit);
+  handset.addEventListener?.("change",fit);
+  fit();
 
   function bubble(message) {
     const box = document.createElement("article");
@@ -55,6 +66,13 @@
     for (const message of thread.messages) if (!oldIds.has(message.id)) feed.append(bubble(message));
     if (pinned) bottom();
     latest = thread.latest;
+    const active=root.querySelector(".chat-card.active .chat-name");
+    const recent=thread.messages.at(-1);
+    if (active && recent) {
+      let preview=active.parentElement.querySelector(".chat-preview");
+      if (!preview) { preview=document.createElement("div"); preview.className="chat-preview"; active.after(preview); }
+      preview.textContent=recent.text.length>72?recent.text.slice(0,71)+"…":recent.text;
+    }
     if (older) {
       const link = new URL(window.location.href);
       link.searchParams.set("before",thread.older);

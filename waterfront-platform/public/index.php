@@ -647,7 +647,7 @@ $profileErrorAction = !empty($error) ? inputText($_POST,'action') : '';
 $memberProfile = $home['member_profile'];
 $profileExtras = $memberProfile && MemberProfiles::enabled() ? $club->memberProfiles()->own($u) : null;
 $profileSlots = $profileExtras['slots'] ?? []; ?>
-<header class="wf-profile-hero<?= in_array(1,$profileSlots,true)?' has-cover':'' ?>">
+<header class="wf-profile-hero wf-profile-atelier<?= in_array(1,$profileSlots,true)?' has-cover':'' ?>">
   <?php if (in_array(1,$profileSlots,true)): ?><img class="wf-profile-cover" src="?view=profile-photo&amp;id=<?= h($u['id']) ?>&amp;slot=1" alt=""><?php endif; ?>
   <?php if (in_array(0,$profileSlots,true)): ?><img class="wf-profile-monogram wf-profile-avatar" src="?view=profile-photo&amp;id=<?= h($u['id']) ?>&amp;slot=0" alt="Your profile photo">
   <?php else: ?><span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($u['name'])) ?></span><?php endif; ?>

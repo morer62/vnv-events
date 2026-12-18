@@ -3,7 +3,7 @@ $activePeer = $chatThread['peer'] ?? null;
 $older = inputText($_GET,'before');
 $threadUrl = static fn(string $member): string => '?view=messages&member='.$member;
 ?>
-<div class="ophyra-chat wf-direct-chat <?= $activePeer?'has-thread':'is-inbox' ?>" data-wf-chat>
+<div id="wf-messages-page" class="ophyra-chat wf-direct-chat <?= $activePeer?'has-thread':'is-inbox' ?>" data-wf-chat>
     <aside class="chat-rail" aria-label="Conversations">
         <div class="chat-brand-card"><small>The Waterfront Mom Club</small><h2>Private messages</h2></div>
         <?php if ($chatInbox): ?>
@@ -26,8 +26,14 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
     <section class="chat-stage" aria-label="Private conversation">
         <?php if ($activePeer): ?>
             <header class="chat-topbar">
-                <div><a class="chat-back" href="?view=messages">← All conversations</a>
-                    <h3><a href="?view=member-profile&amp;member=<?= h($activePeer['id']) ?>"><?= h($activePeer['name']) ?></a></h3></div>
+                <a class="chat-back" href="?view=messages">← All conversations</a>
+                <div class="wf-chat-person">
+                    <span class="chat-avatar" aria-hidden="true">
+                        <?php if ($club->memberProfiles()->sharedAvatar($activePeer['id'])): ?><img src="?view=profile-photo&amp;id=<?= h($activePeer['id']) ?>&amp;slot=0" alt="">
+                        <?php else: ?><?= h(memberInitials($activePeer['name'])) ?><?php endif; ?>
+                    </span>
+                    <h3><a href="?view=member-profile&amp;member=<?= h($activePeer['id']) ?>"><?= h($activePeer['name']) ?></a></h3>
+                </div>
                 <span class="chat-status-pill">Private connection</span>
             </header>
             <section class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Messages" tabindex="0"
@@ -48,7 +54,7 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
                 <div class="chat-compose-inner">
                     <label class="wf-visually-hidden" for="wf-chat-message">Message</label>
                     <input type="text" name="message" id="wf-chat-message" maxlength="1500" required autocomplete="off" placeholder="Write a message"<?= inputText($_POST,'action')==='chat-send'?' value="'.h(inputText($_POST,'message')).'"':'' ?>>
-                    <button>Send</button>
+                    <button aria-label="Send" type="submit"><?= panelIcon('send') ?><span>Send</span></button>
                 </div>
                 <p class="wf-chat-send-status" data-wf-send-status role="status" hidden></p>
             </form>

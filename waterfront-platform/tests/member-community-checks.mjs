@@ -91,6 +91,16 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
             await sender.screenshot({path:join(dir,'member-community-profile-mobile.png'),animations:'disabled'});
             await sender.getByRole('link',{name:'Message',exact:true}).click();
             await sender.getByRole('log',{name:'Messages'}).getByText(greeting,{exact:true}).waitFor();
+            for (const [width,height] of [[320,680],[390,460],[820,880],[1024,760],[390,880]]) {
+                await sender.setViewportSize({width,height});
+                await sender.getByRole('button',{name:'Send',exact:true}).waitFor();
+                await sender.waitForFunction(()=>{
+                    const rect=document.querySelector('.chat-compose button').getBoundingClientRect();
+                    const input=document.querySelector('.chat-compose input[name="message"]').getBoundingClientRect();
+                    return document.documentElement.scrollWidth<=innerWidth+1 && rect.height>=44
+                        && rect.bottom<=innerHeight+1 && (innerWidth>440 || rect.top<input.bottom);
+                });
+            }
             await sender.getByRole('textbox',{name:'Message',exact:true}).fill(response);
             await sender.getByRole('button',{name:'Send',exact:true}).click();
             await sender.getByRole('log',{name:'Messages'}).getByText(response,{exact:true}).waitFor();
