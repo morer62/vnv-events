@@ -75,6 +75,10 @@
                                         {% else %}
                                             <span class="text-muted">Not set</span>
                                         {% endif %}
+                                        {% set staff_application = staff_applications[member.id]|default(null) %}
+                                        {% if staff_application and staff_application.expected_hourly_min is not null %}
+                                            <small class="d-block text-muted text-nowrap">Expected {{ macros.expected_hourly_pay(staff_application) }}</small>
+                                        {% endif %}
                                     </td>
                                     <td>
                                         {% if member.institution_relationship == 'primary' %}

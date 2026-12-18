@@ -2,14 +2,17 @@
 
 use App\Repositories\UserRepository;
 use App\Repositories\ClientsUsersRepository;
+use App\Repositories\VnvRecruitmentRepository;
 use App\Services\LoginService;
 use App\Services\UserInstitutionService;
 use App\Services\UserDeactivationService;
 use App\Services\EmailService;
+use App\Services\VnvRecruitment;
 use App\Utils\TemplateResponse;
 use App\Utils\Router;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
+use App\Utils\SiteContext;
 
 $router = new Router();
 
@@ -76,6 +79,7 @@ $router->get(function () {
     $teamMembers = [];
     $clients = [];
     $memberLatestContracts = [];
+    $staffApplications = [];
     $currentInstitution = null;
     
     if ($institutionId && $currentOwnerId && $activeTab === 'members') {
@@ -103,6 +107,11 @@ $router->get(function () {
             foreach ($teamMembers as $member) {
                 $member->team_contract = $memberLatestContracts[(int)$member->id] ?? null;
             }
+            if ($user->getLevel() === 1 && SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
+                && (int)$currentOwnerId === VnvRecruitment::owner()) {
+                header('Cache-Control: private, no-store');
+                $staffApplications = (new VnvRecruitmentRepository((int)$currentOwnerId))->linkedApplications();
+            }
         }
     } elseif ($currentOwnerId && $activeTab === 'clients') {
         $clients = $clientsUsersRepo->getClientsByOwner($currentOwnerId, $filters + ['level' => 5]);
@@ -127,6 +136,7 @@ $router->get(function () {
         "current_institution" => $currentInstitution,
         "available_institutions" => $availableInstitutions,
         "member_latest_contracts" => $memberLatestContracts,
+        "staff_applications" => $staffApplications,
         "manager_replacements" => $managerReplacements ?? []
     ]);
 });

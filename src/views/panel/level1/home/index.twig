@@ -1,4 +1,5 @@
 {% extends 'templates/base.admin.twig' %}
+{% import 'templates/macros.twig' as macros %}
 
 {% set show_whatsapp = true %}
 
@@ -733,6 +734,9 @@
                 <span class="vnv-staff-applications__name">
                   <strong id="staff-applicant-{{ applicant.id }}">{{ applicant.first_name }} {{ applicant.last_name }}</strong>
                   <small>{{ staffRoles[applicant.role_key].label|default('') }}</small>
+                  {% if applicant.expected_hourly_min is not null %}
+                    <small class="d-block">Expected pay {{ macros.expected_hourly_pay(applicant) }}</small>
+                  {% endif %}
                 </span>
                 <span class="vnv-staff-applications__stage">
                   <span class="vnv-request-count">{{ staffStages[applicant.status] }}</span>

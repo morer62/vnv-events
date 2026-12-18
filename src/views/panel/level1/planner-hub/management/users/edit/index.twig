@@ -71,6 +71,9 @@
             <div class="mb-3">
                 <label class="form-label">💵 Hourly Rate (optional)</label>
                 <input type="number" step="0.01" name="hourly_rate" value="{{ institution_hourly_rate }}" class="form-control" placeholder="e.g. 15.00">
+                {% if staff_application and staff_application.expected_hourly_min is not null %}
+                    <p class="form-text mb-0">Candidate's expected pay {{ macros.expected_hourly_pay(staff_application) }}</p>
+                {% endif %}
             </div>
 
             <div class="mb-3">

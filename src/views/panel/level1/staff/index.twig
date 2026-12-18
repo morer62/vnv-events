@@ -1,4 +1,5 @@
 {% extends 'templates/base.admin.twig' %}
+{% import 'templates/macros.twig' as macros %}
 {% block body %}
 {% set staff_path = path('panel/staff') %}
 {% set team_path = path('panel/planner-hub/management/users') %}
@@ -28,6 +29,7 @@
                         </ul>
                     {% endif %}
                     <p>{{ tracks[member.track]|default(member.track) }} · {{ counties[member.county]|default(member.county) }}</p>
+                    <p><strong>Expected hourly pay</strong><br>{{ macros.expected_hourly_pay(member) }}</p>
                     <p><a href="mailto:{{ member.email }}">{{ member.email }}</a><br>{{ member.phone }}</p>
                     {% if member.experience %}<p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ member.experience }}</p>{% endif %}
                     {% if availability %}
@@ -159,7 +161,7 @@
                 <div class="card-header"><h2 class="h4 m-0" id="staff-roster-heading">{{ scope == 'archived' ? 'Archived team members' : 'Active team members' }}</h2></div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Department</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                        <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Department</th><th scope="col">Expected pay</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                         <tbody>
                             {% for member in roster %}
                                 {% set role = roles[member.role_key]|default({}) %}
@@ -167,6 +169,7 @@
                                     <th scope="row"><a href="{{ team_edit_path }}?id={{ member.id }}">{{ member.name }}</a></th>
                                     <td>{{ role.label|default(member.role_name)|default('—') }}</td>
                                     <td>{{ departments[role.department].label|default('—') }}</td>
+                                    <td class="text-nowrap">{{ macros.expected_hourly_pay(member, '—') }}</td>
                                     <td><span class="badge {{ scope == 'active' ? 'bg-success' : 'bg-danger' }}">{{ stages[member.status] }}</span></td>
                                     <td>
                                         <div class="d-flex flex-wrap gap-2">
@@ -195,7 +198,7 @@
                     <div class="card-header"><h2 class="h4 m-0" id="staff-{{ key }}">{{ data.label }}</h2></div>
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
-                            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Work option</th><th scope="col">County</th><th scope="col">Status</th></tr></thead>
+                            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Work option</th><th scope="col">County</th><th scope="col">Expected pay</th><th scope="col">Status</th></tr></thead>
                             <tbody>
                                 {% for row in groups[key] %}
                                 <tr class="{{ scope == 'archived' ? 'table-danger' }}">
@@ -203,6 +206,7 @@
                                     <td>{{ roles[row.role_key].label|default(row.role_key) }}</td>
                                     <td>{{ tracks[row.track]|default(row.track) }}</td>
                                     <td>{{ counties[row.county]|default(row.county) }}</td>
+                                    <td class="text-nowrap">{{ macros.expected_hourly_pay(row) }}</td>
                                     <td>{{ scope == 'archived' and row.status == 'staff' ? 'Team account unavailable' : stages[row.status] }}</td>
                                 </tr>
                                 {% endfor %}

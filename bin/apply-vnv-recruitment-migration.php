@@ -50,6 +50,8 @@ $additionalColumns = [
     'availability_schedule' => 'TEXT NULL',
     'additional_roles' => 'TEXT NULL',
     'english_confirmed' => 'TINYINT(1) NULL',
+    'expected_hourly_min' => 'DECIMAL(8,2) UNSIGNED NULL',
+    'expected_hourly_max' => 'DECIMAL(8,2) UNSIGNED NULL',
 ];
 $addColumns = [];
 foreach ($additionalColumns as $column => $type) {
@@ -74,7 +76,7 @@ SQL);
 $db->execute();
 $db->query('SELECT id, id_owner, user_id, status, training_end, completed_at, notified_at,
     bartender_age_confirmed, bartender_guest_capacity, reference_contacts, availability_schedule,
-    additional_roles, english_confirmed FROM vnv_recruitment_applications LIMIT 0');
+    additional_roles, english_confirmed, expected_hourly_min, expected_hourly_max FROM vnv_recruitment_applications LIMIT 0');
 $db->execute();
 $db->query('SELECT application_id, file_extension, file_data FROM vnv_recruitment_resumes LIMIT 0');
 $db->execute();

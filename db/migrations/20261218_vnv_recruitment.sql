@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS vnv_recruitment_applications (
     availability_schedule TEXT NULL,
     additional_roles TEXT NULL,
     english_confirmed TINYINT(1) NULL,
+    expected_hourly_min DECIMAL(8,2) UNSIGNED NULL,
+    expected_hourly_max DECIMAL(8,2) UNSIGNED NULL,
     virtual_at DATETIME NULL,
     onsite_at DATETIME NULL,
     training_date DATE NULL,

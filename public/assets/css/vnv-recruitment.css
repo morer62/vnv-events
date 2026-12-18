@@ -168,7 +168,7 @@
 
 .vnv-work-field-help, .vnv-work-availability > p { color: var(--work-muted); }
 .vnv-work-field-help { font-size: .88rem; }
-.vnv-work-availability { margin-top: 1.3rem; }
+.vnv-work-pay, .vnv-work-availability { margin-top: 1.3rem; }
 .vnv-work-day {
     display: grid;
     grid-template-columns: minmax(5.5rem,.5fr) minmax(14rem,1.1fr) minmax(0,1.45fr);

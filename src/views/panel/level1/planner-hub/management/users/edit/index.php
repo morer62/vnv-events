@@ -13,10 +13,13 @@ use App\Services\LoginService;
 use App\Services\UserInstitutionService;
 use App\Services\UserEditService;
 use App\Repositories\InstitutionProfileRepository;
+use App\Repositories\VnvRecruitmentRepository;
+use App\Services\VnvRecruitment;
 use App\Utils\FormatPhone;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
+use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 
 $router = new Router();
@@ -140,11 +143,20 @@ $router->get(function () {
         $selectedManagementModules = array_values(array_unique($selectedManagementModules));
     }
 
+    $staffApplication = null;
+    if ((int)$user->level === 4 && $session->getLevel() === 1
+        && SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
+        && (int)$currentOwnerId === VnvRecruitment::owner()) {
+        header('Cache-Control: private, no-store');
+        $staffApplication = (new VnvRecruitmentRepository((int)$currentOwnerId))->linkedApplications((int)$user->id)[$user->id] ?? null;
+    }
+
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "user_edit" => $user,
         "roles" => $rolesRepo->getAll(),
         "selected_role_id" => $role_id,
         "institution_hourly_rate" => $institution_hourly_rate,
+        "staff_application" => $staffApplication,
         "contract_detail" => $contract_detail,
         "store_team_role" => $store_team_role,
         "is_event_manager" => $isEventManager,

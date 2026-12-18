@@ -23,6 +23,8 @@
     const bartenderFields = form.querySelector('[data-work-bartender]');
     const bartenderCapacity = form.elements.bartender_guest_capacity;
     const bartenderAge = form.elements.bartender_age_confirmed;
+    const payMin = form.elements.expected_hourly_min;
+    const payMax = form.elements.expected_hourly_max;
     let position = 0;
 
     function showStep(index, focus = true) {
@@ -148,6 +150,13 @@
         resume.setCustomValidity(valid ? '' : 'Choose a PDF or DOCX résumé up to 2 MB.');
     });
     form.addEventListener('change', event => { if (event.target.name === 'track') updateTrack(); });
+    const validatePayRange = () => {
+        const reversed = payMin.valueAsNumber > payMax.valueAsNumber;
+        payMax.setCustomValidity(reversed ? 'The maximum hourly amount must be at least the minimum.' : '');
+    };
+    payMin.addEventListener('input', validatePayRange);
+    payMax.addEventListener('input', validatePayRange);
+    validatePayRange();
     form.querySelectorAll('[data-work-day]').forEach(day => {
         updateAvailability(day);
         day.addEventListener('input', () => updateAvailability(day));

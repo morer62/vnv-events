@@ -47,7 +47,7 @@ $router->post(static function () {
     $owner = VnvRecruitment::owner();
     $formFields = array_flip(['first_name', 'last_name', 'email', 'phone', 'county', 'track', 'role_key',
         'portfolio_url', 'video_url', 'experience', 'driving_confirmed', 'consent', 'bartender_age_confirmed', 'bartender_guest_capacity',
-        'english_confirmed']);
+        'english_confirmed', 'expected_hourly_min', 'expected_hourly_max']);
     $old = array_filter(array_intersect_key($_POST, $formFields), 'is_string');
     $old = array_map(static fn(string $value): string => mb_substr($value, 0, 1600), $old);
     $old['additional_roles'] = VnvRecruitment::additionalRoles($_POST['additional_roles'] ?? [], $old['role_key'] ?? '');
@@ -79,10 +79,15 @@ $router->post(static function () {
             $role = VnvRecruitment::roles()[$application['role_key']]['label'];
             $track = VnvRecruitment::TRACKS[$application['track']];
             $county = VnvRecruitment::COUNTIES[$application['county']];
+            $payRange = sprintf('$%s–$%s/hr',
+                number_format((float)$application['expected_hourly_min'], 2),
+                number_format((float)$application['expected_hourly_max'], 2)
+            );
             $link = SiteContext::DEFAULT_PUBLIC_BASE_URL . '/' . VnvRecruitment::PANEL . '?id=' . $id;
             $body = '<p>A new Work With Us application is ready for review.</p><p>'
                 . htmlspecialchars($role . ' · ' . $track . ' · ' . $county, ENT_QUOTES, 'UTF-8')
-                . '</p><p><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Review in VNV Dashboard</a></p>';
+                . '</p><p>Hourly pay expectation: ' . $payRange . '</p><p><a href="'
+                . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Review in VNV Dashboard</a></p>';
             try {
                 if (PublicRequestNotification::sendRecruitment(new EmailService($owner), 'New VNV Work With Us application', $body, 'staff #' . $id)) {
                     $repository->notified($id);

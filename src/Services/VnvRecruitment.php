@@ -164,6 +164,16 @@ final class VnvRecruitment
         if ($data['experience'] === '' || mb_strlen($data['experience']) > 1600) {
             throw new DomainException('Describe your experience or relevant skills in up to 1,600 characters.');
         }
+        foreach (['expected_hourly_min', 'expected_hourly_max'] as $field) {
+            $amount = $text($field);
+            if (!preg_match('/\A(?:[0-9]{1,6}(?:\.[0-9]{1,2})?|\.[0-9]{1,2})\z/', $amount)) {
+                throw new DomainException('Enter both hourly pay amounts in US dollars with up to two decimal places.');
+            }
+            $data[$field] = number_format((float)$amount, 2, '.', '');
+        }
+        if ((float)$data['expected_hourly_min'] > (float)$data['expected_hourly_max']) {
+            throw new DomainException('The maximum hourly amount must be at least the minimum.');
+        }
         $availability = self::availabilityFields($post['availability'] ?? []);
         foreach (self::WEEKDAYS as $day => $label) {
             $hours = $availability[$day];

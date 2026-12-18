@@ -35,9 +35,11 @@ final class VnvRecruitmentRepository
             $this->query(
                 'INSERT INTO vnv_recruitment_applications
                  (id_owner,first_name,last_name,email,phone,county,track,role_key,portfolio_url,video_url,experience,driving_confirmed,
-                  bartender_age_confirmed,bartender_guest_capacity,reference_contacts,availability_schedule,additional_roles,english_confirmed)
+                  bartender_age_confirmed,bartender_guest_capacity,reference_contacts,availability_schedule,additional_roles,english_confirmed,
+                  expected_hourly_min,expected_hourly_max)
                  VALUES (:owner,:first_name,:last_name,:email,:phone,:county,:track,:role_key,:portfolio_url,:video_url,:experience,:driving_confirmed,
-                         :bartender_age_confirmed,:bartender_guest_capacity,:reference_contacts,:availability_schedule,:additional_roles,:english_confirmed)',
+                         :bartender_age_confirmed,:bartender_guest_capacity,:reference_contacts,:availability_schedule,:additional_roles,:english_confirmed,
+                         :expected_hourly_min,:expected_hourly_max)',
                 $application
             )->execute();
             $id = (int)$this->db->lastId();
@@ -78,7 +80,7 @@ final class VnvRecruitmentRepository
 
     public function recent(int $limit = 6): array
     {
-        return $this->query("SELECT id,first_name,last_name,role_key,track,status
+        return $this->query("SELECT id,first_name,last_name,role_key,track,status,expected_hourly_min,expected_hourly_max
             FROM vnv_recruitment_applications WHERE id_owner=:owner AND status IN ('new','virtual','onsite','training','approved')
             ORDER BY id DESC LIMIT :max", ['max' => $limit])->fetchAll();
     }
@@ -99,7 +101,7 @@ final class VnvRecruitmentRepository
                 $params["role$i"] = $role;
             }
         }
-        return $this->query("SELECT a.id,a.first_name,a.last_name,a.role_key,a.track,a.county,a.status
+        return $this->query("SELECT a.id,a.first_name,a.last_name,a.role_key,a.track,a.county,a.status,a.expected_hourly_min,a.expected_hourly_max
             FROM vnv_recruitment_applications a
             WHERE a.id_owner=:owner AND $where ORDER BY a.role_key,a.id DESC LIMIT 41 OFFSET :offset", $params)->fetchAll();
     }
@@ -163,6 +165,16 @@ final class VnvRecruitmentRepository
         $db->execute();
     }
 
+    public function linkedApplications(?int $userId = null): array
+    {
+        $userFilter = $userId === null ? '' : ' AND user_id=:user_id';
+        $params = $userId === null ? [] : ['user_id' => $userId];
+        return array_column($this->query(
+            "SELECT id,user_id,role_key,status,expected_hourly_min,expected_hourly_max FROM vnv_recruitment_applications
+             WHERE id_owner=:owner AND user_id IS NOT NULL$userFilter", $params
+        )->fetchAll(), null, 'user_id');
+    }
+
     public function roster(?int $userId = null): array
     {
         $institution = (new InstitutionProfileRepository())->getByOwner($this->owner);
@@ -180,10 +192,7 @@ final class VnvRecruitmentRepository
 
         $userFilter = $userId === null ? '' : ' AND user_id=:user_id';
         $params = $userId === null ? [] : ['user_id' => $userId];
-        $applications = array_column($this->query(
-            "SELECT id,user_id,role_key,status FROM vnv_recruitment_applications
-             WHERE id_owner=:owner AND user_id IS NOT NULL$userFilter", $params
-        )->fetchAll(), null, 'user_id');
+        $applications = $this->linkedApplications($userId);
         $statuses = array_column($this->query(
             "SELECT user_id,status FROM vnv_staff_roster_status WHERE id_owner=:owner$userFilter", $params
         )->fetchAll(), 'status', 'user_id');
@@ -198,6 +207,8 @@ final class VnvRecruitmentRepository
                 'role_name' => $account->role_name,
                 'application_id' => $application->id ?? null,
                 'role_key' => $application->role_key ?? null,
+                'expected_hourly_min' => $application->expected_hourly_min ?? null,
+                'expected_hourly_max' => $application->expected_hourly_max ?? null,
                 'status' => $activeAccount ? ($statuses[$account->id] ?? $application->status ?? 'staff') : 'inactive',
             ];
         }

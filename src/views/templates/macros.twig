@@ -6,6 +6,14 @@
     <input type="hidden" name="csrf_token" value="{{ get_csrf() }}" />
 {% endmacro %}
 
+{% macro expected_hourly_pay(application, missing='Not provided') %}
+    {%- if application.expected_hourly_min is defined and application.expected_hourly_min is not null and application.expected_hourly_max is not null -%}
+        ${{ application.expected_hourly_min|number_format(2) }}–${{ application.expected_hourly_max|number_format(2) }}/hr
+    {%- else -%}
+        {{ missing }}
+    {%- endif -%}
+{% endmacro %}
+
 {% macro icon(iconName) %}
     <i class="align-middle" data-feather="{{ iconName }}"></i>
 {% endmacro %}
