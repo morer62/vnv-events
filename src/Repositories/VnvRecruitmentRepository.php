@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Services\VnvRecruitment;
 use DomainException;
+use PDO;
 use PDOException;
 use Throwable;
 
@@ -27,24 +28,35 @@ final class VnvRecruitmentRepository
         return $this->db;
     }
 
-    public function submit(array $application): ?int
+    public function submit(array $application, ?array $resume = null): ?int
     {
+        $this->db->beginTransaction();
         try {
             $this->query(
                 'INSERT INTO vnv_recruitment_applications
                  (id_owner,first_name,last_name,email,phone,county,track,role_key,portfolio_url,video_url,experience,driving_confirmed,
-                  bartender_age_confirmed,bartender_guest_capacity)
+                  bartender_age_confirmed,bartender_guest_capacity,reference_contacts)
                  VALUES (:owner,:first_name,:last_name,:email,:phone,:county,:track,:role_key,:portfolio_url,:video_url,:experience,:driving_confirmed,
-                         :bartender_age_confirmed,:bartender_guest_capacity)',
+                         :bartender_age_confirmed,:bartender_guest_capacity,:reference_contacts)',
                 $application
             )->execute();
-        } catch (PDOException $e) {
-            if ((int)($e->errorInfo[1] ?? 0) === 1062) {
+            $id = (int)$this->db->lastId();
+            if ($resume !== null) {
+                $this->db->query('INSERT INTO vnv_recruitment_resumes (application_id,file_extension,file_data) VALUES (:id,:extension,:bytes)');
+                $this->db->bind(':id', $id);
+                $this->db->bind(':extension', $resume['extension']);
+                $this->db->bind(':bytes', $resume['bytes'], PDO::PARAM_LOB);
+                $this->db->execute();
+            }
+            $this->db->commit();
+            return $id;
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            if ($e instanceof PDOException && (int)($e->errorInfo[1] ?? 0) === 1062) {
                 return null;
             }
             throw $e;
         }
-        return (int)$this->db->lastId();
     }
 
     public function notified(int $id): void
@@ -55,8 +67,15 @@ final class VnvRecruitmentRepository
 
     public function find(int $id): object|false
     {
-        return $this->query('SELECT * FROM vnv_recruitment_applications WHERE id_owner=:owner AND id=:id',
-            ['id' => $id])->fetchOne();
+        return $this->query('SELECT a.*, EXISTS (SELECT 1 FROM vnv_recruitment_resumes r WHERE r.application_id=a.id) has_resume
+            FROM vnv_recruitment_applications a WHERE a.id_owner=:owner AND a.id=:id', ['id' => $id])->fetchOne();
+    }
+
+    public function resume(int $id): object|false
+    {
+        return $this->query('SELECT r.file_extension,r.file_data FROM vnv_recruitment_resumes r
+            JOIN vnv_recruitment_applications a ON a.id=r.application_id
+            WHERE a.id_owner=:owner AND a.id=:id', ['id' => $id])->fetchOne();
     }
 
     public function recent(int $limit = 6): array

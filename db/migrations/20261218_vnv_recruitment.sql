@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS vnv_recruitment_applications (
     driving_confirmed TINYINT(1) NOT NULL DEFAULT 0,
     bartender_age_confirmed TINYINT(1) NULL,
     bartender_guest_capacity SMALLINT UNSIGNED NULL,
+    reference_contacts TEXT NULL,
     virtual_at DATETIME NULL,
     onsite_at DATETIME NULL,
     training_date DATE NULL,

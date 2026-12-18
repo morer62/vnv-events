@@ -21,6 +21,19 @@ $roles = VnvRecruitment::roles();
 $router = new Router();
 $router->get(static function () use ($user, $repository, $roles) {
     $id = max(0, (int)($_GET['id'] ?? 0));
+    if (isset($_GET['resume'])) {
+        $resume = $repository->resume($id);
+        if (!$resume || !in_array($resume->file_extension, ['pdf', 'docx'], true)) {
+            http_response_code(404);
+            return;
+        }
+        header('Content-Type: application/octet-stream');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: attachment; filename="resume-application-' . $id . '.' . $resume->file_extension . '"');
+        header('Content-Length: ' . strlen($resume->file_data));
+        echo $resume->file_data;
+        return;
+    }
     $scope = in_array($_GET['scope'] ?? '', ['active', 'archived'], true) ? $_GET['scope'] : 'applications';
     $department = is_string($_GET['department'] ?? null) ? $_GET['department'] : '';
     if (!isset(VnvRecruitment::DEPARTMENTS[$department])) {
@@ -53,6 +66,7 @@ $router->get(static function () use ($user, $repository, $roles) {
         'scope' => $scope, 'department' => $department, 'page' => $page, 'has_more' => count($rows) > 40,
         'stages' => VnvRecruitment::STAGES, 'tracks' => VnvRecruitment::TRACKS, 'counties' => VnvRecruitment::COUNTIES,
         'roles' => $roles, 'departments' => VnvRecruitment::DEPARTMENTS, 'groups' => $groups, 'application' => $selected,
+        'references' => $selected ? (json_decode($selected->reference_contacts ?? '', true) ?: []) : [],
     ]);
 });
 

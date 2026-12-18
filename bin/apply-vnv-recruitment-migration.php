@@ -43,12 +43,13 @@ $db->query($definition);
 $db->execute();
 $db->query('SHOW COLUMNS FROM vnv_recruitment_applications');
 $existingColumns = array_column($db->fetchAll(), 'Field');
-$bartenderColumns = [
+$additionalColumns = [
     'bartender_age_confirmed' => 'TINYINT(1) NULL',
     'bartender_guest_capacity' => 'SMALLINT UNSIGNED NULL',
+    'reference_contacts' => 'TEXT NULL',
 ];
 $addColumns = [];
-foreach ($bartenderColumns as $column => $type) {
+foreach ($additionalColumns as $column => $type) {
     if (!in_array($column, $existingColumns, true)) {
         $addColumns[] = "ADD COLUMN `$column` $type";
     }
@@ -57,7 +58,20 @@ if ($addColumns !== []) {
     $db->query('ALTER TABLE vnv_recruitment_applications ' . implode(', ', $addColumns));
     $db->execute();
 }
+$db->query(<<<'SQL'
+CREATE TABLE IF NOT EXISTS vnv_recruitment_resumes (
+    application_id BIGINT UNSIGNED NOT NULL,
+    file_extension VARCHAR(4) NOT NULL,
+    file_data MEDIUMBLOB NOT NULL,
+    PRIMARY KEY (application_id),
+    CONSTRAINT recruitment_resume_application FOREIGN KEY (application_id)
+        REFERENCES vnv_recruitment_applications (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL);
+$db->execute();
 $db->query('SELECT id, id_owner, user_id, status, training_end, completed_at, notified_at,
-    bartender_age_confirmed, bartender_guest_capacity FROM vnv_recruitment_applications LIMIT 0');
+    bartender_age_confirmed, bartender_guest_capacity, reference_contacts FROM vnv_recruitment_applications LIMIT 0');
+$db->execute();
+$db->query('SELECT application_id, file_extension, file_data FROM vnv_recruitment_resumes LIMIT 0');
 $db->execute();
 echo "VNV recruitment schema ready.\n";

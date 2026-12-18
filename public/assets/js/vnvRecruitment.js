@@ -11,6 +11,7 @@
     const role = form.elements.role_key;
     const portfolio = form.elements.portfolio_url;
     const video = form.elements.video_url;
+    const resume = form.elements.resume;
     const driving = form.elements.driving_confirmed;
     const roleNote = form.querySelector('[data-work-role-note]');
     const roleDescription = form.querySelector('[data-work-role-description]');
@@ -42,9 +43,10 @@
         driving.closest('label').hidden = !driving.required;
     }
 
-    function validateVideo() {
-        video.setCustomValidity(video.required && video.value && video.value === portfolio.value
-            ? 'Use a separate link for the performance video.' : '');
+    function toggleSample(field, active) {
+        field.closest('label').hidden = !active;
+        field.disabled = !active;
+        field.required = active;
     }
 
     function updateRole() {
@@ -61,9 +63,8 @@
             field.disabled = !isBartender;
             field.required = isBartender;
         }
-        portfolio.required = sample === 'portfolio' || sample === 'both';
-        video.required = sample === 'both';
-        validateVideo();
+        toggleSample(portfolio, sample === 'portfolio');
+        toggleSample(video, sample === 'video');
     }
 
     function updateDepartment() {
@@ -83,8 +84,11 @@
 
     department.addEventListener('change', updateDepartment);
     role.addEventListener('change', updateRole);
-    portfolio.addEventListener('input', validateVideo);
-    video.addEventListener('input', validateVideo);
+    resume.addEventListener('change', () => {
+        const file = resume.files[0];
+        const valid = !file || (/\.(pdf|docx)$/i.test(file.name) && file.size <= Number(resume.dataset.maxBytes));
+        resume.setCustomValidity(valid ? '' : 'Choose a PDF or DOCX résumé up to 2 MB.');
+    });
     form.addEventListener('change', event => { if (event.target.name === 'track') updateTrack(); });
     document.querySelectorAll('[data-work-department]').forEach(link => {
         link.addEventListener('click', () => {

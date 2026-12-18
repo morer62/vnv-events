@@ -36,6 +36,7 @@ $router->get(static function () {
         'tracks' => VnvRecruitment::TRACKS,
         'application_csrf' => VnvRecruitment::token('application'),
         'security_action' => VnvProductionsFormGuard::RECRUITMENT,
+        'resume_max_bytes' => VnvRecruitment::MAX_RESUME_BYTES,
         'state' => $state,
         'skip_public_stripe' => true,
     ]);
@@ -47,7 +48,16 @@ $router->post(static function () {
         'portfolio_url', 'video_url', 'experience', 'driving_confirmed', 'consent', 'bartender_age_confirmed', 'bartender_guest_capacity']);
     $old = array_filter(array_intersect_key($_POST, $formFields), 'is_string');
     $old = array_map(static fn(string $value): string => mb_substr($value, 0, 1600), $old);
+    $old['references'] = array_map(
+        static fn(array $reference): array => array_map(static fn(string $value): string => mb_substr($value, 0, 120), $reference),
+        VnvRecruitment::referenceFields($_POST['references'] ?? [])
+    );
+    $resumeFile = $_FILES['resume'] ?? [];
+    $reselectResume = ($resumeFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
     try {
+        if ($_POST === [] && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > VnvRecruitment::MAX_RESUME_BYTES) {
+            throw new DomainException('The upload was too large. Choose a PDF or DOCX résumé up to 2 MB and try again.');
+        }
         VnvRecruitment::requireToken('application', $_POST['_token'] ?? null);
         if (($_POST['website_confirm'] ?? '') !== '') {
             $_SESSION['vnv_recruitment_result'] = ['submitted' => true];
@@ -55,8 +65,9 @@ $router->post(static function () {
         }
         $application = VnvRecruitment::application($_POST);
         VnvProductionsFormGuard::requireVerified($owner, VnvProductionsFormGuard::RECRUITMENT, $_POST['recaptcha_token'] ?? null);
+        $resume = VnvRecruitment::resume($resumeFile);
         $repository = new VnvRecruitmentRepository($owner);
-        $id = $repository->submit($application);
+        $id = $repository->submit($application, $resume);
         if ($id !== null) {
             $role = VnvRecruitment::roles()[$application['role_key']]['label'];
             $track = VnvRecruitment::TRACKS[$application['track']];
@@ -75,10 +86,11 @@ $router->post(static function () {
         }
         $_SESSION['vnv_recruitment_result'] = ['submitted' => true];
     } catch (DomainException $e) {
-        $_SESSION['vnv_recruitment_result'] = ['error' => $e->getMessage(), 'old' => $old];
+        $_SESSION['vnv_recruitment_result'] = ['error' => $e->getMessage(), 'old' => $old, 'reselect_resume' => $reselectResume];
     } catch (Throwable $e) {
         error_log('Recruitment application could not be stored: ' . get_class($e));
-        $_SESSION['vnv_recruitment_result'] = ['error' => 'We could not save your application. Please try again.', 'old' => $old];
+        $_SESSION['vnv_recruitment_result'] = ['error' => 'We could not save your application. Please try again.',
+            'old' => $old, 'reselect_resume' => $reselectResume];
     }
     LocationUtils::redirectTo(LocationUtils::pathFor(VnvRecruitment::PATH) . '#apply');
 });

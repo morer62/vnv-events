@@ -107,6 +107,34 @@
 .vnv-work-role-note p + p { margin-top: .35rem; font-weight: 700; }
 .vnv-work [data-work-bartender] { max-width: 42rem; margin-bottom: 1rem; }
 .vnv-work #work-bartender-capacity { max-width: 12rem; }
+.vnv-work #work-resume-help { display: block; color: var(--work-muted); font-weight: 500; }
+.vnv-work input[type=file]::file-selector-button {
+    margin-right: .6rem;
+    padding: .3rem .55rem;
+    border: 1px solid #abd1bd;
+    border-radius: .35rem;
+    background: #e9f5ed;
+    color: #164238;
+    font: inherit;
+    cursor: pointer;
+}
+
+.vnv-work-references { margin-top: 1.4rem; }
+.vnv-work-references p { color: var(--work-muted); }
+.vnv-work-form .vnv-work-reference {
+    padding: .75rem .9rem .25rem;
+    border: 1px solid var(--work-line);
+    border-radius: .65rem;
+    background: #f8f5ef;
+}
+
+.vnv-work-form .vnv-work-reference legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding-inline: .3rem;
+    font: 800 .98rem/1.35 'Plus Jakarta Sans', system-ui, sans-serif;
+}
 .vnv-work-options label { margin: 0; padding: .85rem; background: #f5f3eb; border: 1px solid var(--work-line); border-radius: .65rem; cursor: pointer; }
 .vnv-work-options label:has(:checked) { border-color: #19584d; background: #eaf5ef; }
 .vnv-work-options span { display: flex; align-items: center; gap: .55rem; }

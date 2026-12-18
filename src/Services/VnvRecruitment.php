@@ -13,6 +13,7 @@ final class VnvRecruitment
 {
     public const PATH = '/work-with-us/';
     public const PANEL = 'panel/staff';
+    public const MAX_RESUME_BYTES = 2 * 1024 * 1024;
     public const COUNTIES = [
         'miami-dade' => 'Miami-Dade',
         'broward' => 'Broward',
@@ -35,7 +36,7 @@ final class VnvRecruitment
             'description' => 'Coordinate the show, create work worth watching and bring the right partners to the table.',
             'roles' => [
                 'production-crew' => ['Production crew & event coordination', 'Support load-in, vendor handoffs, setup and the run of show.'],
-                'content-creator' => ['Field content creator', 'Pitch, shoot and edit street interviews and original event stories. Share a reel or finished work.', 'portfolio'],
+                'content-creator' => ['Field content creator', 'Pitch, shoot and edit street interviews and original event stories. Share a reel or a finished video.', 'video'],
                 'sponsor-outreach' => ['Sponsorship & partnerships', 'Research organizations, start conversations and follow through on sponsor commitments.'],
                 'event-sales' => ['Event sales', 'Qualify inquiries, understand the event brief and help move proposals forward.'],
             ],
@@ -56,9 +57,9 @@ final class VnvRecruitment
         'entertainment' => ['label' => 'Entertainment & Media', 'image' => 'case-studies/victoria-venezuela-2026-P4049.webp',
             'description' => 'Set the energy in the room and capture the moments people will want to keep.',
             'roles' => [
-                'dj' => ['DJ', 'Share a portfolio and a performance video. Mix across genres for Miami’s diverse audiences and be able to set up and sound-check your rig. VNV equipment is available, or you can bring your own with approval.', 'both'],
+                'dj' => ['DJ', 'Share a performance video. Mix across genres for Miami’s diverse audiences and be able to set up and sound-check your rig. VNV equipment is available, or you can bring your own with approval.', 'video'],
                 'photographer' => ['Event photographer', 'Share a gallery that shows how you capture live events, people and details.', 'portfolio'],
-                'videographer' => ['Event videographer', 'Share a link to a reel or a finished event video.', 'portfolio'],
+                'videographer' => ['Event videographer', 'Share a link to a reel or a finished event video.', 'video'],
                 'host' => ['MC & event entertainer', 'Host on the mic, cue activities and adapt to different audiences.'],
                 'av-tech' => ['Sound & AV technician', 'Set up, test and strike microphones, speakers and video gear.'],
             ],
@@ -145,20 +146,106 @@ final class VnvRecruitment
             || mb_strlen($data['experience']) > 1600) {
             throw new DomainException('Check your name, email, phone number and experience summary.');
         }
-        foreach (['portfolio_url', 'video_url'] as $link) {
-            if ($data[$link] !== '' && (strlen($data[$link]) > 500
-                || !preg_match('~^https?://~i', $data[$link]) || !filter_var($data[$link], FILTER_VALIDATE_URL))) {
-                throw new DomainException('Enter valid public links to your work samples.');
+        $sample = $roles[$data['role_key']]['sample'];
+        $data['portfolio_url'] = $sample === 'portfolio' ? $data['portfolio_url'] : '';
+        $data['video_url'] = $sample === 'video' ? $data['video_url'] : '';
+        $sampleUrl = $data['portfolio_url'] ?: $data['video_url'];
+        if ($sample !== '' && (strlen($sampleUrl) > 500
+            || !preg_match('~^https?://~i', $sampleUrl) || !filter_var($sampleUrl, FILTER_VALIDATE_URL))) {
+            $message = $sample === 'video' ? 'Enter a valid link to a video sample.' : 'Enter a valid link to your portfolio or gallery.';
+            throw new DomainException($message);
+        }
+
+        $references = self::referenceFields($post['references'] ?? []);
+        $phoneKey = static function (string $phone): string {
+            $digits = preg_replace('/\D/', '', $phone);
+            return strlen($digits) === 11 && $digits[0] === '1' ? substr($digits, 1) : $digits;
+        };
+        $previousReference = null;
+        foreach ($references as $index => $reference) {
+            $number = $index + 1;
+            $phone = $reference['phone'];
+            $phoneDigits = $phoneKey($phone);
+            if ($reference['name'] === '' || mb_strlen($reference['name']) > 120
+                || $reference['relationship'] === '' || mb_strlen($reference['relationship']) > 120
+                || strlen($phone) > 32 || !preg_match('/\A\+?[0-9(). -]+\z/', $phone)
+                || strlen($phoneDigits) < 10 || strlen($phoneDigits) > 15) {
+                throw new DomainException("Provide a name, work relationship and valid phone number for reference $number.");
+            }
+            $identity = [mb_strtolower($reference['name']), $phoneDigits];
+            if ($identity === $previousReference) {
+                throw new DomainException('Provide two different people as references.');
+            }
+            $previousReference = $identity;
+        }
+        $data['reference_contacts'] = json_encode($references, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+        return $data;
+    }
+
+    public static function referenceFields(mixed $input): array
+    {
+        $references = [];
+        for ($index = 0; $index < 2; $index++) {
+            $row = is_array($input) && is_array($input[$index] ?? null) ? $input[$index] : [];
+            foreach (['name', 'relationship', 'phone'] as $field) {
+                $references[$index][$field] = is_string($row[$field] ?? null) ? trim($row[$field]) : '';
             }
         }
-        $requirement = $roles[$data['role_key']]['sample'];
-        if (($requirement !== '' && $data['portfolio_url'] === '')
-            || ($requirement === 'both' && ($data['video_url'] === '' || $data['video_url'] === $data['portfolio_url']))) {
-            throw new DomainException($requirement === 'both'
-                ? 'DJ applications require a portfolio and a separate performance video link.'
-                : 'Share a link to your portfolio or a work sample for this role.');
+        return $references;
+    }
+
+    /** @return array{extension: string, bytes: string}|null */
+    public static function resume(array $file): ?array
+    {
+        $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            return null;
         }
-        return $data;
+        $temporary = $file['tmp_name'] ?? null;
+        if ($error !== UPLOAD_ERR_OK || !is_string($temporary) || !is_uploaded_file($temporary)) {
+            throw new DomainException('Upload a PDF or DOCX résumé up to 2 MB.');
+        }
+        $size = filesize($temporary);
+        if ($size === false || $size < 1 || $size > self::MAX_RESUME_BYTES) {
+            throw new DomainException('Upload a PDF or DOCX résumé up to 2 MB.');
+        }
+        $name = is_string($file['name'] ?? null) ? $file['name'] : '';
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($temporary);
+        $valid = match ($extension) {
+            'pdf' => $mime === 'application/pdf',
+            'docx' => in_array($mime, ['application/zip', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], true)
+                && self::isWordDocument($temporary),
+            default => false,
+        };
+        if (!$valid) {
+            throw new DomainException('Choose a valid PDF or DOCX résumé.');
+        }
+        $bytes = file_get_contents($temporary);
+        if ($bytes === false || strlen($bytes) !== $size) {
+            throw new DomainException('The résumé could not be read. Choose the file again.');
+        }
+        return ['extension' => $extension, 'bytes' => $bytes];
+    }
+
+    private static function isWordDocument(string $file): bool
+    {
+        if (!class_exists(\ZipArchive::class)) {
+            return false;
+        }
+        $archive = new \ZipArchive();
+        if ($archive->open($file, \ZipArchive::RDONLY) !== true) {
+            return false;
+        }
+        try {
+            $types = $archive->getFromName('[Content_Types].xml', 32768);
+            return is_string($types)
+                && str_contains($types, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml')
+                && $archive->locateName('word/document.xml') !== false
+                && $archive->locateName('word/vbaProject.bin', \ZipArchive::FL_NOCASE) === false;
+        } finally {
+            $archive->close();
+        }
     }
 
     public static function timetable(array $post, object $current): array
