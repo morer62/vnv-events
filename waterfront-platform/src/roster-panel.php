@@ -24,5 +24,20 @@ else: ?>Not checked in<?php endif; ?></td></tr><?php endforeach; ?>
 <details class="wf-invite-panel"><summary>Waitlist and pending invitations (<?= count($rosterContext['waiting']) ?>)</summary>
 <ul><?php foreach ($rosterContext['waiting'] as $row): ?><li><?= h($row['name']) ?> · <?= $row['status']==='waitlist'?'Waitlisted':'Invited · awaiting response' ?></li><?php endforeach; ?></ul>
 </details><?php endif; ?>
+<?php if ($rosterContext['organizer_requests']): ?>
+<section aria-labelledby="organizer-requests-title">
+    <h3 id="organizer-requests-title">Awaiting organizer confirmation</h3>
+    <p>Confirm only after checking the booking or arrangement with the guest. Waterfront does not verify the payment.</p>
+    <div class="wf-table-wrap" role="region" aria-label="Organizer confirmation requests" tabindex="0">
+    <table class="wf-user-table"><thead><tr><th scope="col">Guest</th><th scope="col">Request reference</th><th scope="col">Action</th></tr></thead><tbody>
+    <?php foreach ($rosterContext['organizer_requests'] as $row): ?>
+    <tr><td><?= h($row['name']) ?></td><td><code><?= h($row['id']) ?></code></td><td>
+    <?php if ($rEvent['status']==='published' && time()<(int)$rEvent['ends_at']):
+        startForm('confirm-organizer-guest',['experience'=>$rEvent['id'],'reservation'=>$row['id']]); button('Confirm attendance');
+    else: ?>Closed<?php endif; ?>
+    </td></tr><?php endforeach; ?>
+    </tbody></table></div>
+</section>
+<?php endif; ?>
 </section>
 <?php endif; ?>

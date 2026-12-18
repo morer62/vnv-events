@@ -60,6 +60,8 @@ function noticeLabel(string $kind): string
     return match ($kind) {
         'access_approved' => 'Access approved',
         'rsvp_confirmed' => 'RSVP confirmed',
+        'organizer_attendance_confirmed' => 'Attendance confirmed by the organizer',
+        'organizer_experience_cancelled' => 'Experience cancelled. Contact the organizer about any payment.',
         'joined_waitlist' => 'Waiting list',
         'club_invitation' => 'Complimentary invitation',
         'waitlist_promoted' => 'A spot is yours',
@@ -87,7 +89,7 @@ function clubHome(Club $club, ?array $u): array
         'tip' => $enabled ? Editorial::today() : null,
         'activities' => $enabled ? Editorial::activities() : [],
         'marks' => $enabled && $member ? $club->marks($u) : [],
-        'experiences' => $member || ($active && $u['role'] === 'admin') ? $club->experiences() : [],
+        'experiences' => $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id'])) : [],
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],
         'community_enabled' => Community::enabled(),
@@ -267,6 +269,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'reserve':
             $state = $club->reserve($u, inputText($data, 'experience'));
             return ['status'=>$state, 'message'=>$state === 'confirmed' ? 'Your RSVP is confirmed.' : 'You are on the waiting list.'];
+        case 'request-organizer-confirmation':
+            $state=$club->requestOrganizerConfirmation($u,inputText($data,'experience'));
+            return ['status'=>$state,'message'=>$state==='confirmed'?'The organizer already confirmed your place.':'Request sent. Your place is not confirmed yet.'];
+        case 'confirm-organizer-guest':
+            $club->confirmOrganizerGuest($u,inputText($data,'experience'),inputText($data,'reservation'));
+            return ['message'=>'Attendance confirmed. No payment was recorded.'];
         case 'cancel-rsvp':
             $club->cancel($u, inputText($data, 'experience'));
             return ['message' => 'Reservation cancelled.'];
@@ -318,11 +326,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message' => isChecked($data, 'assigned') ? 'Staff member assigned.' : 'Staff member unassigned.'];
         case 'publish-experience':
         case 'publish-manual-experience':
+        case 'publish-organizer-experience':
         case 'cancel-experience':
-            $club->publishExperience($u, inputText($data, 'experience'), $action !== 'cancel-experience', $action === 'publish-manual-experience');
+            $club->publishExperience($u, inputText($data, 'experience'), $action !== 'cancel-experience', $action === 'publish-manual-experience',
+                $action==='publish-organizer-experience'?inputText($data,'organizer_revision'):null);
             return ['message'=>match($action) {
                 'publish-manual-experience'=>'Experience published for complimentary admissions only.',
                 'publish-experience'=>'Experience published.',
+                'publish-organizer-experience'=>'Experience published with organizer registration.',
                 default=>'Experience cancelled.',
             }];
         case 'member-status':

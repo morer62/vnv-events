@@ -1,5 +1,20 @@
 <?php
 // Included by the Level 1 experience workspace.
+if ($e['method']==='organizer' || !empty($e['checkout_url']) || !empty($e['contact_kind'])): ?>
+<section class="wf-event-full wf-ticket-card" id="experience-tickets" aria-labelledby="wf-ticket-title">
+    <h4 id="wf-ticket-title">Organizer-managed registration</h4>
+    <p>Waterfront tracks attendance, not ticket sales or payments for this experience.</p>
+    <?php if ($e['method']==='organizer'): $admissions=$club->experienceAdmissions($u,$eventId); ?>
+    <dl class="wf-admissions-counts">
+        <div><dt>Confirmed by organizer</dt><dd><?= $admissions['confirmed'] ?></dd></div>
+        <div><dt>Awaiting confirmation</dt><dd><?= $admissions['requested'] ?></dd></div>
+        <div><dt>Checked in</dt><dd><?= $admissions['checked_in'] ?></dd></div>
+        <div><dt>Unconfirmed places</dt><dd><?= max(0,(int)$e['capacity']-$admissions['confirmed']) ?></dd></div>
+    </dl>
+    <?php endif; ?>
+    <a class="wf-row-action" href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>'guests'],'#roster-results')) ?>">Open guest list ↗</a>
+</section>
+<?php return; endif;
 $ticketConfig = $club->ticketConfiguration($u, $eventId);
 $typeNames = array_column($ticketConfig['types'], 'name', 'id');
 $stageNames = array_column($ticketConfig['stages'], 'name', 'id');

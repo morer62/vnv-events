@@ -139,8 +139,55 @@ $deny(fn()=>$club->checkIn($first,$id,$ticket),409,'Sponsor cannot check in afte
 $club->archiveExperience($admin,$id,true);
 $assert(array_column($club->archivedEvents($admin,$first['id']),'id')===[$id],'Archived events respect the host filter');
 $deny(fn()=>$club->rosterContext($first,$id),403,'Archived roster remains staff-only');
+$external=array_replace($details,['title'=>'Organizer checkout','organizer_checkout'=>'https://tickets.example.org/book?event=1&offer=2',
+    'organizer_contact_kind'=>'whatsapp','organizer_contact'=>'(305) 555-0101']);
+foreach (['javascript:alert(1)','http://example.org','https://localhost/pay','https://127.0.0.1/pay',
+    'https://example.org@other.example.org/pay','https://pay.example.org:8443/pay','https://my-office.internal/pay','https://pay.example.org\oops'] as $url) {
+    $deny(fn()=>Club::organizerChannelsFromInput(array_replace($external,['organizer_checkout'=>$url])),422,'Unsafe checkout: '.$url);
+}
+$deny(fn()=>Club::organizerChannelsFromInput(['organizer_contact_kind'=>'email','organizer_contact'=>'business@example.org?bcc=other@example.org']),422,'Apply no mailto parameters');
+$contactOnly=Club::organizerChannelsFromInput(['organizer_contact_kind'=>'email','organizer_contact'=>'studio+club@example.org']);
+$assert($contactOnly['checkout_url']==='' && Club::organizerContactLink($contactOnly)==='mailto:studio%2Bclub@example.org','A public business email works by itself');
+$externalId=$club->saveHostedExperience($first,$external);
+$club->submitHostedExperience($first,$externalId);
+$assert(!isset(array_column($club->experiences(true),null,'id')[$externalId]),'Draft payment and contact links are private');
+$deny(fn()=>$club->publishExperience($admin,$externalId,true),409,'External channels cannot publish as free RSVP');
+$deny(fn()=>$club->publishExperience($admin,$externalId,true,false,'not-reviewed'),409,'Publication requires the reviewed channels');
+$externalRevision=Club::organizerChannelsRevision($club->workspaceEvent($admin,$externalId));
+$club->publishExperience($admin,$externalId,true,false,$externalRevision);
+$published=array_column($club->experiences(true),null,'id')[$externalId];
+$assert($published['method']==='organizer' && $published['checkout_url']===$external['organizer_checkout']
+    && Club::organizerContactLink($published)==='https://wa.me/13055550101','Published links point to the organizer');
+$assert(!array_key_exists('checkout_url',array_column($club->experiences(),null,'id')[$externalId]),'Unauthorised feeds never get organizer contact fields');
+$deny(fn()=>$club->reserve($attending,$externalId),409,'Free RSVP cannot book an organizer experience');
+$assert($club->experienceAdmissions($admin,$externalId)===['confirmed'=>0,'requested'=>0,'checked_in'=>0],'Publishing and viewing do not reserve capacity');
+$assert($club->requestOrganizerConfirmation($attending,$externalId)==='requested'
+    && $club->requestOrganizerConfirmation($attending,$externalId)==='requested','A member request is pending and idempotent');
+$assert($club->requestOrganizerConfirmation($waitlisted,$externalId)==='requested','Pending requests do not reserve places');
+$queue=array_column($club->rosterContext($first,$externalId)['organizer_requests'],null,'name');
+$externalTicket=$queue['Confirmed Guest']['id'];
+$otherRequest=$queue['Queued Guest']['id'];
+$deny(fn()=>$club->confirmOrganizerGuest($other,$externalId,$externalTicket),403,'Other vendor cannot confirm attendance');
+$deny(fn()=>$club->confirmOrganizerGuest($staff,$externalId,$externalTicket),403,'Staff cannot confirm organizer attendance');
+$deny(fn()=>$club->checkIn($first,$externalId,$externalTicket),409,'A pending request cannot check in');
+$club->confirmOrganizerGuest($first,$externalId,$externalTicket);
+$club->confirmOrganizerGuest($admin,$externalId,$externalTicket);
+$deny(fn()=>$club->confirmOrganizerGuest($first,$externalId,$otherRequest),409,'Confirmed organizer guests cannot exceed capacity');
+$deny(fn()=>$club->cancel($attending,$externalId),409,'Confirmed organizer arrangements are not cancelled as a Waterfront RSVP');
+$club->cancel($waitlisted,$externalId);
+$assert($club->experienceAdmissions($admin,$externalId)===['confirmed'=>1,'requested'=>0,'checked_in'=>0],'Member can withdraw pending request');
+$club->checkIn($first,$externalId,$externalTicket);
+$assert($club->experienceAdmissions($admin,$externalId)['checked_in']===1,'Confirmed organizer guest can check in');
+$emailOnly=$club->saveHostedExperience($first,array_replace($external,['title'=>'Organizer contact only','organizer_checkout'=>'',
+    'organizer_contact_kind'=>'email','organizer_contact'=>'studio@example.org']));
+$club->submitHostedExperience($first,$emailOnly);
+$club->publishExperience($admin,$emailOnly,true,false,Club::organizerChannelsRevision($club->workspaceEvent($admin,$emailOnly)));
+$club->requestOrganizerConfirmation($waitlisted,$emailOnly);
+$club->publishExperience($admin,$emailOnly,false);
+$assert(array_column($club->myExperiences($waitlisted),null,'experience_id')[$emailOnly]['status']==='cancelled','Cancelling organizer experience closes pending requests');
 $db->prepare('UPDATE club_complimentary_terms SET starts_at=?,ends_at=? WHERE user_id=?')->execute([time()-7200,time()-3600,$other['id']]);
 $deny(fn()=>$club->submitHostedExperience($other,$otherId),403,'Expired sponsor cannot submit with an old session');
 $club->setMember($admin,$first['id'],'suspended');
 $deny(fn()=>$club->hostedExperiences($first),403,'Suspension removes the sponsor workspace even with stale identity data');
+$assert(empty(array_column($club->experiences(true),null,'id')[$externalId]['checkout_url']),'Suspended sponsor checkout is no longer advertised');
 echo "$checks hosted experience checks passed. No external data modified.\n";

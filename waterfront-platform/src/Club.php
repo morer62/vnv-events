@@ -806,15 +806,29 @@ final class Club
             [self::issueId(), $actor, $action, $subject, time()]);
     }
 
-    public function experiences(): array
+    public function experiences(bool $organizerChannels = false): array
     {
-        return $this->query("SELECT id,title,description,category,location,starts_at,ends_at,deadline,method
-            FROM club_experiences WHERE status='published' AND ends_at>? ORDER BY starts_at,id LIMIT 70", [time()])->fetchAll();
+        $hostEligible=self::organizerEligibleSql(time());
+        $channels=$organizerChannels ? ',h.organization AS host_organization,oc.checkout_url,oc.contact_kind,oc.contact_value' : '';
+        $join=$organizerChannels ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved'
+            LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer' AND $hostEligible" : '';
+        return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.method$channels
+            FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? ORDER BY e.starts_at,e.id LIMIT 70", [time()])->fetchAll();
+    }
+
+    private static function organizerEligibleSql(int $now): string
+    {
+        $active=MemberAccess::activeSql('owner',$now);
+        return "EXISTS (SELECT 1 FROM club_users owner JOIN club_sponsor_profiles sp ON sp.user_id=owner.id AND sp.state='approved'
+            WHERE owner.id=h.user_id AND $active AND (
+                EXISTS (SELECT 1 FROM club_sponsor_terms st WHERE st.user_id=owner.id AND st.starts_at<=$now AND st.ends_at>$now)
+                OR EXISTS (SELECT 1 FROM club_complimentary_terms ct WHERE ct.user_id=owner.id AND ct.program='sponsor'
+                    AND ct.starts_at<=$now AND ct.ends_at>$now)))";
     }
 
     public function myExperiences(array $u): array
     {
-        return $this->query('SELECT r.id,r.status,r.checked_in_at,e.title,e.location,e.starts_at,e.ends_at,e.id AS experience_id,e.status AS experience_status,
+        return $this->query('SELECT r.id,r.status,r.checked_in_at,e.title,e.location,e.starts_at,e.ends_at,e.method,e.id AS experience_id,e.status AS experience_status,
             CASE WHEN c.reservation_id IS NOT NULL THEN 1 ELSE 0 END AS complimentary,t.name AS ticket_type
             FROM club_reservations r JOIN club_experiences e ON e.id=r.experience_id LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id
             LEFT JOIN club_event_ticket_types t ON t.id=c.ticket_type_id
@@ -856,6 +870,57 @@ final class Club
             }
             $this->notify($u['id'], $status === 'confirmed' ? 'rsvp_confirmed' : 'joined_waitlist', $e['title']);
             return $status;
+        });
+    }
+
+    public function requestOrganizerConfirmation(array $u, string $id): string
+    {
+        if ($u['role']!=='member' || $u['status']!=='active') throw new ClubError('Active club access is required.',403);
+        $this->rate('organizer-confirmation-request',$u['id'],20,3600);
+        return $this->transaction(function () use ($u,$id): string {
+            $this->query('UPDATE club_users SET status=status WHERE id=?',[$u['id']]);
+            if (!$this->memberAccess()->active($u['id'])) throw new ClubError('Active club access is required.',403);
+            $event=$this->lockEvent($id);
+            if ($event['status']!=='published' || $event['method']!=='organizer'
+                || time()>=min((int)$event['deadline'],(int)$event['starts_at'])) {
+                throw new ClubError('This experience is not accepting organizer confirmation requests.',409);
+            }
+            $eligibility=self::organizerEligibleSql(time());
+            $host=$this->query("SELECT h.user_id FROM club_experience_hosts h
+                WHERE h.experience_id=? AND h.review_state='approved' AND $eligibility",[$id])->fetchColumn();
+            if (!$host || $host===$u['id']) throw new ClubError('This organizer confirmation is not available to your account.',403);
+            $old=$this->query('SELECT id,status FROM club_reservations WHERE experience_id=? AND user_id=?',[$id,$u['id']])->fetch();
+            if ($old && $old['status']!=='cancelled') return $old['status'];
+            if ($old) {
+                $this->query("UPDATE club_reservations SET status='requested',created_at=?,checked_in_at=NULL WHERE id=?",[time(),$old['id']]);
+            } else {
+                $this->query("INSERT INTO club_reservations (id,user_id,experience_id,status,created_at) VALUES (?,?,?,'requested',?)",
+                    [self::issueId(),$u['id'],$id,time()]);
+            }
+            $this->audit($u['id'],'organizer_confirmation_requested',$id);
+            return 'requested';
+        });
+    }
+
+    public function confirmOrganizerGuest(array $u, string $id, string $reservation): void
+    {
+        if (!in_array($u['role'],['admin','member'],true)) throw new ClubError('Only the organizer or Level 1 can confirm attendance.',403);
+        $this->rosterEvent($u,$id);
+        $this->rate('organizer-confirmation',$u['id'],150,3600);
+        $this->transaction(function () use ($u,$id,$reservation): void {
+            $event=$this->lockEvent($id);
+            $this->rosterEvent($u,$id);
+            if ($event['status']!=='published' || $event['method']!=='organizer' || time()>=(int)$event['ends_at']) {
+                throw new ClubError('Organizer confirmations are not open for this experience.',409);
+            }
+            $guest=$this->query('SELECT user_id,status FROM club_reservations WHERE id=? AND experience_id=?',[$reservation,$id])->fetch();
+            if (!$guest || !$this->memberAccess()->active($guest['user_id'])) throw new ClubError('An active member request is required.',409);
+            if ($guest['status']==='confirmed') return;
+            if ($guest['status']!=='requested') throw new ClubError('This guest no longer has a pending request.',409);
+            if ($this->reservedCount($id)>=(int)$event['capacity']) throw new ClubError('All places are confirmed. No change was made.',409);
+            $this->query("UPDATE club_reservations SET status='confirmed' WHERE id=? AND experience_id=?",[$reservation,$id]);
+            $this->notify($guest['user_id'],'organizer_attendance_confirmed',$event['title']);
+            $this->audit($u['id'],'organizer_attendance_confirmed',$reservation);
         });
     }
 
@@ -962,6 +1027,11 @@ final class Club
         $this->transaction(function () use ($u, $eventId) {
             $event = $this->lockEvent($eventId);
             if (time() >= (int) $event['starts_at']) throw new ClubError('Reservations cannot be cancelled here after the experience starts.', 409);
+            if ($event['method']==='organizer') {
+                if (!$this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status='requested'",
+                    [$u['id'],$eventId])->rowCount()) throw new ClubError('Contact the organizer to change a confirmed place.',409);
+                return;
+            }
             $this->release($u['id'], $event);
         });
     }
@@ -991,9 +1061,11 @@ final class Club
     }
 
     private const EXPERIENCE_WORKSPACE_SQL = "SELECT e.*,g.enabled AS gallery_enabled,ar.archived_at,h.organization AS host_organization,
-        h.user_id AS host_user_id,h.review_state AS host_review_state,h.review_note AS host_review_note,h.submitted_at AS host_submitted_at
+        h.user_id AS host_user_id,h.review_state AS host_review_state,h.review_note AS host_review_note,h.submitted_at AS host_submitted_at,
+        oc.checkout_url,oc.contact_kind,oc.contact_value
         FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id
-        LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id";
+        LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id
+        LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id";
 
     /** Scope, dates and status are filtered in SQL before any page cap. */
     public function workspaceEvents(array $actor, bool $archived, string $host, string $status, ?array $week, int $page): array
@@ -1063,9 +1135,10 @@ final class Club
     public function hostedExperiences(array $u): array
     {
         $this->requireExperienceHost($u);
-        return $this->query("SELECT e.*,h.organization,h.review_state,h.review_note,ar.archived_at
+        return $this->query("SELECT e.*,h.organization,h.review_state,h.review_note,ar.archived_at,oc.checkout_url,oc.contact_kind,oc.contact_value
             FROM club_experience_hosts h JOIN club_experiences e ON e.id=h.experience_id
             LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
+            LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id
             WHERE h.user_id=? ORDER BY CASE WHEN ar.archived_at IS NULL THEN 0 ELSE 1 END,
                 CASE WHEN h.review_state IN ('draft','changes','submitted') THEN 0 ELSE 1 END,e.starts_at DESC,e.id LIMIT 100",
             [$u['id']])->fetchAll();
@@ -1076,7 +1149,7 @@ final class Club
         $this->requireExperienceHost($u);
         $this->rate('host-event-edit',$u['id'],30,3600);
         $fields = self::experienceFields($data);
-        return $this->transaction(function () use ($u,$fields,$id): string {
+        return $this->transaction(function () use ($u,$fields,$id,$data): string {
             $this->requireExperienceHost($u);
             if ($id==='') {
                 $id = self::issueId();
@@ -1092,8 +1165,79 @@ final class Club
                     [...$fields,$id]);
                 $this->audit($u['id'],'host_experience_draft_updated',$id);
             }
+            $this->saveOrganizerChannels($id,$data);
             return $id;
         });
+    }
+
+    private function saveOrganizerChannels(string $id,array $data): void
+    {
+        if (!array_key_exists('organizer_checkout',$data) && !array_key_exists('organizer_contact_kind',$data) && !array_key_exists('organizer_contact',$data)) return;
+        $channels=self::organizerChannelsFromInput($data);
+        if (!$channels['checkout_url'] && !$channels['contact_kind']) {
+            $this->query('DELETE FROM club_experience_organizer_channels WHERE experience_id=?',[$id]);
+            return;
+        }
+        if ($this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn()) {
+            throw new ClubError('This draft already has Waterfront ticket tiers and cannot use organizer-managed admission.',409);
+        }
+        $upsert=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+            ? 'ON DUPLICATE KEY UPDATE checkout_url=VALUES(checkout_url),contact_kind=VALUES(contact_kind),contact_value=VALUES(contact_value)'
+            : 'ON CONFLICT(experience_id) DO UPDATE SET checkout_url=excluded.checkout_url,contact_kind=excluded.contact_kind,contact_value=excluded.contact_value';
+        $this->query('INSERT INTO club_experience_organizer_channels (experience_id,checkout_url,contact_kind,contact_value) VALUES (?,?,?,?) '.$upsert,
+            [$id,$channels['checkout_url'],$channels['contact_kind'],$channels['contact_value']]);
+    }
+
+    public static function organizerChannelsFromInput(array $data): array
+    {
+        $fields=[];
+        foreach (['organizer_checkout','organizer_contact_kind','organizer_contact'] as $name) {
+            $value=$data[$name] ?? '';
+            if (!is_string($value) || preg_match('/[\x00-\x1f\x7f]/',$value)) throw new ClubError('Check the organizer contact and checkout fields.');
+            $fields[]=trim($value);
+        }
+        [$url,$kind,$contact]=$fields;
+        if ($url!=='') {
+            $parts=parse_url($url);
+            $host=strtolower($parts['host'] ?? '');
+            if (strlen($url)>2048 || !filter_var($url,FILTER_VALIDATE_URL) || preg_match('/[\s\\\\]/',$url)
+                || ($parts['scheme'] ?? '')!=='https' || isset($parts['user']) || isset($parts['pass'])
+                || (isset($parts['port']) && $parts['port']!==443)
+                || !preg_match('/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}\z/i',$host)
+                || preg_match('/(?:^|\.)(?:localhost|local|internal|lan|test|invalid|onion|example)\z/i',$host)) {
+                throw new ClubError('Enter a public HTTPS checkout link with no username or password.');
+            }
+        }
+        if ($kind==='email') {
+            if (strlen($contact)>190 || !filter_var($contact,FILTER_VALIDATE_EMAIL) || !preg_match('/\A[a-z0-9._+\-]+@[a-z0-9.\-]+\z/i',$contact)) {
+                throw new ClubError('Enter a valid public business email address.');
+            }
+        } elseif ($kind==='whatsapp') {
+            if (!preg_match('/\A\+?[0-9 ().-]{7,26}\z/',$contact)) throw new ClubError('Enter a business WhatsApp number with its country code.');
+            $digits=preg_replace('/\D/','',$contact);
+            if (!str_starts_with($contact,'+') && strlen($digits)===10) $digits='1'.$digits;
+            elseif (!str_starts_with($contact,'+') && !(strlen($digits)===11 && $digits[0]==='1')) $digits='';
+            if (!preg_match('/\A[1-9][0-9]{7,14}\z/',$digits)) throw new ClubError('Enter a business WhatsApp number with its country code.');
+            $contact='+'.$digits;
+        } elseif ($kind!=='' || $contact!=='') {
+            throw new ClubError('Choose email or WhatsApp for the public business contact, or leave both blank.');
+        }
+        return ['checkout_url'=>$url,'contact_kind'=>$kind,'contact_value'=>$contact];
+    }
+
+    public static function organizerContactLink(array $event): string
+    {
+        $contact=$event['contact_value'] ?? '';
+        return match($event['contact_kind'] ?? '') {
+            'email' => 'mailto:'.str_replace('%40','@',rawurlencode($contact)),
+            'whatsapp' => 'https://wa.me/'.ltrim($contact,'+'),
+            default => '',
+        };
+    }
+
+    public static function organizerChannelsRevision(array $event): string
+    {
+        return hash('sha256',json_encode([$event['checkout_url'] ?? '',$event['contact_kind'] ?? '',$event['contact_value'] ?? ''],JSON_THROW_ON_ERROR));
     }
 
     private function editableHostedEvent(array $u, string $id): array
@@ -1233,6 +1377,13 @@ final class Club
     public function experienceAdmissions(array $admin, string $eventId): array
     {
         $this->staffOnly($admin,true);
+        if ($this->query('SELECT method FROM club_experiences WHERE id=?',[$eventId])->fetchColumn()==='organizer') {
+            $row=$this->query("SELECT SUM(CASE WHEN status='confirmed' THEN 1 ELSE 0 END) AS confirmed,
+                SUM(CASE WHEN status='requested' THEN 1 ELSE 0 END) AS requested,
+                SUM(CASE WHEN status='confirmed' AND checked_in_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in
+                FROM club_reservations WHERE experience_id=?",[$eventId])->fetch();
+            return array_map('intval',$row);
+        }
         $row=$this->query("SELECT
             SUM(CASE WHEN r.status='confirmed' AND c.reservation_id IS NULL THEN 1 ELSE 0 END) AS rsvp,
             SUM(CASE WHEN r.status='confirmed' AND c.reservation_id IS NOT NULL THEN 1 ELSE 0 END) AS courtesy,
@@ -1249,6 +1400,9 @@ final class Club
         $this->transaction(function () use ($u,$eventId,$kind,$data) {
             $event = $this->lockEvent($eventId);
             if ($event['status'] !== 'draft') throw new ClubError('Ticket configuration is available only on event drafts.', 409);
+            if ($this->query('SELECT 1 FROM club_experience_organizer_channels WHERE experience_id=?',[$eventId])->fetchColumn()) {
+                throw new ClubError('Ticket tiers are managed outside Waterfront for this experience.',409);
+            }
             if ($kind === 'type') {
                 $name = trim((string)($data['name'] ?? ''));
                 $description = trim((string)($data['description'] ?? ''));
@@ -1278,11 +1432,14 @@ final class Club
     {
         $this->staffOnly($u, true);
         [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity] = self::experienceFields($data);
-        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity) {
+        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $data) {
             $event = $this->lockEvent($id);
             if ($event['status'] !== 'draft') throw new ClubError('Only an unpublished draft can be edited here.', 409);
             $this->query('UPDATE club_experiences SET title=?,description=?,category=?,location=?,starts_at=?,ends_at=?,deadline=?,capacity=? WHERE id=? AND status=?',
                 [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $id, 'draft']);
+            if ($this->query('SELECT 1 FROM club_experience_hosts WHERE experience_id=?',[$id])->fetchColumn()) {
+                $this->saveOrganizerChannels($id,$data);
+            }
             $this->audit($u['id'], 'experience_updated', $id);
         });
     }
@@ -1301,7 +1458,7 @@ final class Club
         return $this->transaction(function () use ($admin,$id,$data): bool {
             $previous=$this->lockEvent($id);
             $host=$this->query("SELECT user_id FROM club_experience_hosts WHERE experience_id=? AND review_state='approved'",[$id])->fetch();
-            if (!$host || $previous['status']!=='published' || !in_array($previous['method'],['free','manual'],true)
+            if (!$host || $previous['status']!=='published' || !in_array($previous['method'],['free','manual','organizer'],true)
                 || (int)$previous['starts_at']<=time()
                 || $this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?',[$id])->fetchColumn()) {
                 throw new ClubError('Only upcoming published sponsor experiences can be edited here.',409);
@@ -1337,7 +1494,7 @@ final class Club
             $this->audit($admin['id'],$logistics?'experience_logistics_updated':'experience_details_updated',$id);
             if ($logistics) {
                 $recipients=$this->query("SELECT user_id FROM club_reservations
-                    WHERE experience_id=? AND status IN ('confirmed','invited','waitlist')",[$id])->fetchAll(PDO::FETCH_COLUMN);
+                    WHERE experience_id=? AND status IN ('confirmed','invited','waitlist','requested')",[$id])->fetchAll(PDO::FETCH_COLUMN);
                 if ($host['user_id']) $recipients[]=$host['user_id'];
                 foreach (array_unique($recipients) as $recipient) $this->notify($recipient,'experience_updated',$next['title']);
             }
@@ -1380,10 +1537,10 @@ final class Club
         return $date->getTimestamp();
     }
 
-    public function publishExperience(array $u, string $id, bool $publish, bool $manualTickets=false): void
+    public function publishExperience(array $u, string $id, bool $publish, bool $manualTickets=false, ?string $organizerRevision=null): void
     {
         $this->staffOnly($u, true);
-        $this->transaction(function () use ($u, $id, $publish, $manualTickets) {
+        $this->transaction(function () use ($u, $id, $publish, $manualTickets, $organizerRevision) {
             $e = $this->lockEvent($id);
             if ($this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?', [$id])->fetchColumn()) {
                 throw new ClubError('Restore the experience before changing its publication status.', 409);
@@ -1397,6 +1554,14 @@ final class Club
                     throw new ClubError('The proposal must be submitted by an active sponsor before publication.',409);
                 }
                 $hasTiers=$this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn();
+                $channels=$this->query('SELECT checkout_url,contact_kind,contact_value FROM club_experience_organizer_channels WHERE experience_id=?',[$id])->fetch();
+                if ($organizerRevision!==null) {
+                    if (!$host || !$channels || $manualTickets || $hasTiers || !hash_equals(self::organizerChannelsRevision($channels),$organizerRevision)) {
+                        throw new ClubError('The organizer settings are missing or changed. Reload and review the latest proposal.',409);
+                    }
+                } elseif ($channels) {
+                    throw new ClubError('Review the organizer options and use “Publish with organizer registration”.',409);
+                }
                 if ($hasTiers && !$manualTickets) throw new ClubError('Use “Publish for manual admissions” for an event with ticket tiers.',409);
                 if ($manualTickets && !$this->query('SELECT 1 FROM club_event_ticket_inventory i
                     JOIN club_event_ticket_types t ON t.id=i.ticket_type_id JOIN club_event_ticket_stages s ON s.id=i.stage_id
@@ -1410,13 +1575,15 @@ final class Club
                 }
             }
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
-            if (!in_array($e['method'],['free','manual'],true)) throw new ClubError('Use the ticket operations workflow for this event.',409);
-            $this->query('UPDATE club_experiences SET status=?,method=? WHERE id=?', [$publish ? 'published' : 'cancelled', $publish && $manualTickets ? 'manual' : $e['method'], $id]);
+            if (!in_array($e['method'],['free','manual','organizer'],true)) throw new ClubError('Use the ticket operations workflow for this event.',409);
+            $method=$publish ? ($organizerRevision!==null?'organizer':($manualTickets?'manual':'free')) : $e['method'];
+            $this->query('UPDATE club_experiences SET status=?,method=? WHERE id=?', [$publish ? 'published' : 'cancelled', $method, $id]);
             if (!$publish) {
                 $this->query("INSERT INTO club_notices (id,user_id,kind,title,created_at)
-                    SELECT r.id,r.user_id,'experience_cancelled',?,? FROM club_reservations r
-                    WHERE r.experience_id=? AND r.status IN ('confirmed','invited','waitlist')", [$e['title'],time(),$id]);
-                $this->query("UPDATE club_reservations SET status='cancelled' WHERE experience_id=? AND status IN ('confirmed','invited','waitlist')", [$id]);
+                    SELECT r.id,r.user_id,?,?,? FROM club_reservations r
+                    WHERE r.experience_id=? AND r.status IN ('confirmed','invited','waitlist','requested')",
+                    [$method==='organizer'?'organizer_experience_cancelled':'experience_cancelled',$e['title'],time(),$id]);
+                $this->query("UPDATE club_reservations SET status='cancelled' WHERE experience_id=? AND status IN ('confirmed','invited','waitlist','requested')", [$id]);
             }
             $this->audit($u['id'], $publish ? 'experience_published' : 'experience_cancelled', $id);
         });
@@ -1426,7 +1593,7 @@ final class Club
     {
         if ($u['role']==='member') {
             $this->requireExperienceHost($u);
-            return $this->query("SELECT e.id,e.title,e.location,e.starts_at,e.ends_at,e.status FROM club_experiences e
+            return $this->query("SELECT e.id,e.title,e.location,e.starts_at,e.ends_at,e.status,e.method FROM club_experiences e
                 JOIN club_experience_hosts h ON h.experience_id=e.id LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
                 WHERE e.id=? AND h.user_id=? AND e.status='published' AND h.review_state='approved' AND ar.experience_id IS NULL",
                 [$eventId,$u['id']])->fetch() ?: throw new ClubError('This roster is not available to your account.',403);
@@ -1435,7 +1602,7 @@ final class Club
         if ($u['role'] !== 'admin' && !$this->query('SELECT 1 FROM club_staff_assignments WHERE experience_id=? AND user_id=?', [$eventId, $u['id']])->fetchColumn()) {
             throw new ClubError('This event is not assigned to you.', 403);
         }
-        return $this->query('SELECT id,title,location,starts_at,ends_at,status FROM club_experiences WHERE id=?',[$eventId])->fetch()
+        return $this->query('SELECT id,title,location,starts_at,ends_at,status,method FROM club_experiences WHERE id=?',[$eventId])->fetch()
             ?: throw new ClubError('Experience not found.',404);
     }
 
@@ -1455,8 +1622,12 @@ final class Club
         $event=$this->rosterEvent($u,$eventId);
         $waiting = $this->query("SELECT u.name,r.status FROM club_reservations r JOIN club_users u ON u.id=r.user_id
             WHERE r.experience_id=? AND r.status IN ('invited','waitlist') ORDER BY r.status,r.created_at,r.id",[$eventId])->fetchAll();
+        $organizerRequests=$event['method']==='organizer' && $u['role']!=='staff'
+            ? $this->query("SELECT r.id,u.name FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+                WHERE r.experience_id=? AND r.status='requested' ORDER BY r.created_at,r.id",[$eventId])->fetchAll()
+            : [];
         return ['event'=>$event,'state'=>self::checkInState($event),'opens_at'=>(int)$event['starts_at']-7200,
-            'arrivals'=>$this->confirmedRoster($eventId),'waiting'=>$waiting];
+            'arrivals'=>$this->confirmedRoster($eventId),'waiting'=>$waiting,'organizer_requests'=>$organizerRequests];
     }
 
     public function roster(array $u, string $eventId): array
@@ -1483,7 +1654,9 @@ final class Club
             if (!$guest || !$this->memberAccess()->active($guest)) throw new ClubError('Active club access is required for check-in.',409);
             if (!$this->query("UPDATE club_reservations SET checked_in_at=? WHERE id=? AND experience_id=? AND status='confirmed' AND checked_in_at IS NULL",
                 [time(), $reservation, $eventId])->rowCount()) throw new ClubError('Already checked in or reservation unavailable.', 409);
-            $this->audit($u['id'], $e['method']==='manual'?'courtesy_ticket_checkin':'free_rsvp_checkin', $reservation);
+            $this->audit($u['id'], match($e['method']) {
+                'manual'=>'courtesy_ticket_checkin','organizer'=>'organizer_guest_checkin',default=>'free_rsvp_checkin',
+            }, $reservation);
         });
     }
 

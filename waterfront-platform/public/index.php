@@ -235,7 +235,7 @@ try {
                 'new-experience' => isset($result['experience']) ? experienceUrl(['details'=>$result['experience']],'#experience-'.$result['experience']) : experienceUrl(),
                 'restore-experience' => experienceUrl(['archived'=>null,'details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'ticket-draft-configure' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'tickets'],'#experience-tickets'),
-                'update-experience','update-published-host-experience','publish-experience','publish-manual-experience','cancel-experience',
+                'update-experience','update-published-host-experience','publish-experience','publish-manual-experience','publish-organizer-experience','cancel-experience',
                 'gallery-toggle','staff-assignment','host-experience-return'
                     => experienceUrl(['details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'invite','complimentary-ticket' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
@@ -273,14 +273,14 @@ try {
                 'crm-option-save' => '?view=operations&section=crm-settings&type=' . rawurlencode(inputText($_POST,'type')),
                 'crm-lead-save' => '?view=operations&section=crm-lead&lead=' . rawurlencode((string)($result['lead'] ?? '')),
                 'crm-lead-archive' => '?view=operations&section=crm&group=' . rawurlencode(inputText($_POST,'group')) . '&archived=' . (inputText($_POST,'archived')==='1'?'0':'1'),
-                'check-in' => $u['role']==='member'
+                'check-in','confirm-organizer-guest' => $u['role']==='member'
                     ? '?view=hosted-experiences&event='.rawurlencode(inputText($_POST,'experience')).'#roster-results'
                     : experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
                 'signup' => '?view=signup-sent',
                 'verify','reset','activate-admin','activate-staff','activate-member' => '?view=login',
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
-                'reserve','cancel-rsvp' => '?view=mine',
+                'reserve','cancel-rsvp','request-organizer-confirmation' => '?view=mine',
                 'read-notices' => '?view=notices',
                 'member-profile' => ($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile',
                 'unblock-member','connection-visibility','connection-request','connection-response','connection-remove','connection-block' => '?view=profile',
@@ -736,7 +736,9 @@ $e=array_column($home['experiences'],null,'id')[$discoverId] ?? null; ?>
 <?php if ($u['role'] === 'member'):
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';
-if (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>
+if ($e['method']==='organizer'): ?>
+<?php require dirname(__DIR__) . '/src/experience-organizer-registration.php';
+elseif (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>
 <?php elseif ($rsvpStatus === 'confirmed'): ?><p><?= !empty($reservation['complimentary'])?'Complimentary ticket confirmed':'RSVP confirmed' ?></p>
 <?php elseif ($rsvpStatus === 'waitlist'): ?><p>On the waiting list</p>
 <?php elseif ($rsvpStatus === 'invited' && time() < (int) $e['starts_at']): startForm('reserve',['experience'=>$e['id']]); button('Accept invitation');
@@ -755,10 +757,22 @@ $memberEvents=array_filter($home['reservations'],static fn($r)=>((int)$r['ends_a
 <table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Experience</th><th scope="col">Date (ET)</th><th scope="col">Status</th>
 <th scope="col">Reservation</th><th scope="col">Actions</th></tr></thead><tbody>
 <?php foreach ($memberEvents as $r): ?><tr><td><strong><?= h($r['title']) ?></strong><br><small><?= h($r['location']) ?></small></td><td><?= h(eastern($r['starts_at'])) ?></td>
-<td><span class="wf-user-badge<?= $r['status']==='confirmed'?' is-active':'' ?>"><?= h(ucfirst($r['status'])) ?></span><?php if ($r['checked_in_at']): ?><br><small>Arrival recorded</small><?php endif; ?></td>
+<td><span class="wf-user-badge<?= $r['status']==='confirmed'?' is-active':'' ?>"><?= h(match (true) {
+    $r['status']==='requested'=>'Awaiting organizer confirmation',
+    $r['status']==='confirmed' && $r['method']==='organizer'=>'Confirmed by organizer',
+    default=>ucfirst($r['status']),
+}) ?></span><?php if ($r['checked_in_at']): ?><br><small>Arrival recorded</small><?php endif; ?></td>
+<?php if ($r['method']==='organizer' && $r['status']==='requested'): ?>
+<td>Request reference: <code><?= h($r['id']) ?></code></td><td>
+<?php else: ?>
 <td><?php if ($r['status'] === 'confirmed'): ?><?= !empty($r['complimentary'])?'Complimentary ticket':'Reservation reference' ?>: <code><?= h($r['id']) ?></code><?= $r['ticket_type']?' · '.h($r['ticket_type']):'' ?><?php else: ?>—<?php endif; ?></td><td>
+<?php endif; ?>
 <?php if ($r['status'] === 'invited' && time() < (int) $r['starts_at']): startForm('reserve',['experience'=>$r['experience_id']]); button('Accept invitation'); endif; ?>
-<?php if ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
+<?php if ($r['method']==='organizer'):
+    if ($r['status']==='requested' && time() < (int)$r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Withdraw request'); endif;
+    if ($r['experience_status']==='published' && (int)$r['ends_at']>time()): ?><a href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View organizer details</a>
+    <?php elseif ($r['experience_status']==='cancelled'): ?><small>Contact the organizer about any payment.</small><?php endif;
+elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
 </td></tr><?php endforeach; ?></tbody></table></div><?php endif; endif; ?></section>
 <?php elseif ($view === 'memories' && $u['status']==='active' && $home['member_profile']): ?>
 <section><p class="kicker">Private event albums</p><h1>Memories</h1>
@@ -1082,7 +1096,8 @@ $eventId=$e['id'];
 elseif ($ticketTab):
     require dirname(__DIR__) . '/src/experience-tickets-panel.php';
 else: ?>
-<?php $sponsorHosted=isset($e['host_organization']); $submitted=($e['host_review_state'] ?? '')==='submitted'; ?>
+<?php $sponsorHosted=isset($e['host_organization']); $submitted=($e['host_review_state'] ?? '')==='submitted';
+$organizerManaged=!empty($e['checkout_url']) || !empty($e['contact_kind']); ?>
 <?php if ($admin): ?><p><strong>Hosted by:</strong> <?= h($e['host_organization'] ?? 'Waterfront') ?>
 <?php if ($sponsorHosted && $e['status']==='draft'): ?> · <?= h(match($e['host_review_state']) {
     'submitted'=>'Awaiting Waterfront review', 'changes'=>'Changes requested', default=>'Not submitted',
@@ -1092,13 +1107,23 @@ else: ?>
 <?php endif; endif; ?>
 <p class="wf-event-full"><?= h($e['location']) ?> · <?= h(Club::CATEGORIES[$e['category']] ?? '') ?> · <?= (int)$e['capacity'] ?> places</p>
 <p class="wf-event-full"><?= nl2br(h($e['description'])) ?></p>
+<?php if ($admin && $organizerManaged): ?>
+<section class="wf-invite-panel wf-event-full" aria-label="Organizer registration review">
+<h4>Organizer registration</h4>
+<p>Review the destination and public business contact before publishing. Waterfront does not process the organizer’s payments.</p>
+<?php if (!empty($e['checkout_url'])): ?><p><a href="<?= h($e['checkout_url']) ?>" target="_blank" rel="noopener noreferrer">Open checkout at <?= h(parse_url($e['checkout_url'],PHP_URL_HOST)) ?> ↗</a></p><?php else: ?><p>Contact only; no checkout link.</p><?php endif; ?>
+<?php if (!empty($e['contact_kind'])): ?><p><strong><?= $e['contact_kind']==='email'?'Business email':'WhatsApp' ?>:</strong> <?= h($e['contact_value']) ?></p><?php endif; ?>
+</section>
+<?php endif; ?>
 <div class="wf-experience-actions">
 <?php if ($admin && $showArchive): startForm('restore-experience',['experience'=>$e['id']]); button('Restore to active list'); endif; ?>
 <?php if ($admin && !$showArchive): startForm('duplicate-experience',['experience'=>$e['id']]); button($sponsorHosted?'Duplicate as Waterfront draft':'Duplicate as draft'); endif; ?>
 <?php if ($admin && !$showArchive && ($e['status']!=='published' || (int)$e['ends_at']<=time())): startForm('archive-experience',['experience'=>$e['id']]); button('Archive experience'); endif; ?>
 <?php if (!$showArchive): ?>
 <?php if ($admin && $e['status']==='draft' && (!$sponsorHosted || $submitted)): $draftTickets=$club->ticketConfiguration($u,$e['id']);
-if (!$draftTickets['types']) { startForm('publish-experience',['experience'=>$e['id']]); button('Publish free RSVP'); }
+if ($organizerManaged) {
+    startForm('publish-organizer-experience',['experience'=>$e['id'],'organizer_revision'=>Club::organizerChannelsRevision($e)]); button('Publish with organizer registration');
+} elseif (!$draftTickets['types']) { startForm('publish-experience',['experience'=>$e['id']]); button('Publish free RSVP'); }
 elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quantity']>0)) {
     startForm('publish-manual-experience',['experience'=>$e['id']]); button('Publish for manual admissions');
 } endif; ?>
@@ -1108,9 +1133,13 @@ elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quan
 <?php if ($admin && $e['status']==='draft' && $submitted): ?><details class="wf-invite-panel"><summary>Return for changes</summary>
 <?php startForm('host-experience-return',['experience'=>$e['id']]); ?><label>Feedback for the sponsor<textarea name="reason" required minlength="5" maxlength="500" rows="3"></textarea></label>
 <?php button('Return proposal'); ?></details><?php endif; ?>
-<?php if ($admin && $e['status']==='draft'): ?><details class="wf-invite-panel"<?= inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
-<?php startForm('update-experience',['experience'=>$e['id']]); $draftExperience=$e; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Save draft'); ?></details><?php endif; ?>
-<?php if ($admin && $sponsorHosted && $e['host_review_state']==='approved' && $e['status']==='published' && (int)$e['starts_at']>time() && in_array($e['method'],['free','manual'],true)):
+<?php if ($admin && $e['status']==='draft'): $draftFailed=!empty($error) && inputText($_POST,'action')==='update-experience' && inputText($_POST,'experience')===$e['id']; ?>
+<details class="wf-invite-panel"<?= $draftFailed || inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
+<?php startForm('update-experience',['experience'=>$e['id']]); $draftExperience=$e;$draftInput=$draftFailed?$_POST:[];
+require dirname(__DIR__) . '/src/experience-form-fields.php';
+if ($sponsorHosted) require dirname(__DIR__) . '/src/experience-organizer-fields.php';
+unset($draftInput); button('Save draft'); ?></details><?php endif; ?>
+<?php if ($admin && $sponsorHosted && $e['host_review_state']==='approved' && $e['status']==='published' && (int)$e['starts_at']>time() && in_array($e['method'],['free','manual','organizer'],true)):
 $publishedEditFailed=!empty($error) && inputText($_POST,'action')==='update-published-host-experience' && inputText($_POST,'experience')===$e['id'];
 $staleEdit=$publishedEditFailed && inputText($_POST,'revision')!==Club::experienceRevision($e);
 ?>

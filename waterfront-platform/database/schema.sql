@@ -419,6 +419,13 @@ CREATE TABLE IF NOT EXISTS club_experience_hosts (
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE SET NULL,
     FOREIGN KEY (reviewed_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS club_experience_organizer_channels (
+    experience_id CHAR(32) PRIMARY KEY,
+    checkout_url VARCHAR(2048) NOT NULL DEFAULT '',
+    contact_kind VARCHAR(12) NOT NULL DEFAULT '',
+    contact_value VARCHAR(190) NOT NULL DEFAULT '',
+    FOREIGN KEY (experience_id) REFERENCES club_experience_hosts(experience_id) ON DELETE CASCADE
+);
 -- Archiving is a separate administrative view, not a lifecycle status: completed
 -- published events must remain readable by their checked-in gallery members.
 CREATE TABLE IF NOT EXISTS club_archived_experiences (

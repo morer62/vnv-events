@@ -522,6 +522,47 @@ try {
     assert.ok(hostTicket);
     assert.equal((await webAction(hostRosterView,sponsorCookie,{action:'check-in',experience:hostEventId,reservation:hostTicket})).status,303);
     assert.match(await (await webRead(eventsView+'&details='+hostEventId+'&tab=guests',adminCookie)).text(),/Arrival recorded/);
+    const organizerCheckout='https://tickets.example.org/book?event=1&offer=2';
+    const organizerTitle='QA Organizer Wellness Session';
+    const organizerDraft={...hostDraft,title:organizerTitle,organizer_checkout:organizerCheckout,
+        organizer_contact_kind:'whatsapp',organizer_contact:'(305) 555-0101'};
+    const organizerSaved=await webAction(hostedView,sponsorCookie,{action:'host-experience-save',...organizerDraft});
+    assert.equal(organizerSaved.status,303);
+    const organizerId=new URL(organizerSaved.headers.get('location'),base).searchParams.get('edit');
+    assert.match(organizerId,/^[a-f0-9]{32}$/);
+    const organizerMember='view=experiences&details='+organizerId;
+    const organizerAdmin=eventsView+'&details='+organizerId;
+    assert.doesNotMatch(await (await webRead(organizerMember,memberCookie)).text(),/Buy with the organizer/);
+    assert.equal((await webAction(hostedView,sponsorCookie,{action:'host-experience-submit',experience:organizerId})).status,303);
+    const organizerReview=await (await webRead(organizerAdmin,adminCookie)).text();
+    assert.match(organizerReview,/Open checkout at tickets\.example\.org/);
+    assert.match(organizerReview,/Publish with organizer registration/);
+    assert.doesNotMatch(organizerReview,/Publish free RSVP/);
+    const organizerRevision=organizerReview.match(/name="organizer_revision" value="([a-f0-9]{64})"/)?.[1];
+    assert.ok(organizerRevision);
+    assert.equal((await webAction(organizerAdmin,adminCookie,{action:'publish-organizer-experience',experience:organizerId,
+        organizer_revision:organizerRevision})).status,303);
+    const organizerDetail=await (await webRead(organizerMember,memberCookie)).text();
+    assert.match(organizerDetail,/href="https:\/\/tickets\.example\.org\/book\?event=1&amp;offer=2" target="_blank" rel="noopener noreferrer"/);
+    assert.match(organizerDetail,/https:\/\/wa\.me\/13055550101/);
+    assert.match(organizerDetail,/Opening a link does not confirm your place/);
+    assert.doesNotMatch(await (await webRead('view=mine',memberCookie)).text(),/QA Organizer Wellness Session/);
+    const organizerRoster=hostedView+'&event='+organizerId;
+    assert.match(await (await webRead(organizerRoster,sponsorCookie)).text(),/0 confirmed/);
+    assert.equal((await webAction(organizerMember,memberCookie,{action:'request-organizer-confirmation',experience:organizerId})).status,303);
+    assert.match(await (await webRead('view=mine',memberCookie)).text(),/Awaiting organizer confirmation/);
+    const organizerRequested=await (await webRead(organizerRoster,sponsorCookie)).text();
+    assert.match(organizerRequested,/Awaiting organizer confirmation/);
+    assert.doesNotMatch(organizerRequested,/test-local@example\.test/);
+    const organizerTicket=organizerRequested.match(/name="reservation" value="([a-f0-9]{32})"/)?.[1];
+    assert.ok(organizerTicket);
+    assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'confirm-organizer-guest',experience:organizerId,reservation:organizerTicket})).status,303);
+    assert.match(await (await webRead('view=mine',memberCookie)).text(),/Confirmed by organizer/);
+    assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'check-in',experience:organizerId,reservation:organizerTicket})).status,303);
+    const organizerAdmissions=await (await webRead(organizerAdmin+'&tab=tickets',adminCookie)).text();
+    assert.match(organizerAdmissions,/Confirmed by organizer<\/dt><dd>1/);
+    assert.match(organizerAdmissions,/Checked in<\/dt><dd>1/);
+    assert.match(organizerAdmissions,/tracks attendance, not ticket sales/);
     if (process.argv.includes('--browser')) {
         const { chromium } = await import('playwright');
         const browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
@@ -543,7 +584,7 @@ try {
             for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
                 await checkPanel(sponsorCookie,viewport,async page => {
                     await page.goto(base+'/index.php?'+hostedView,{waitUntil:'domcontentloaded'});
-                    await page.getByRole('link',{name:'Guest list & check-in'}).click();
+                    await page.locator('tr').filter({hasText:hostTitle}).getByRole('link',{name:'Guest list & check-in'}).click();
                     await page.getByRole('heading',{name:hostTitle,exact:true,level:2}).waitFor();
                     assert.equal(await page.getByText('Arrival recorded',{exact:true}).count(),1);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -551,6 +592,14 @@ try {
                     assert.ok(await page.getByRole('link',{name:'Start a draft'}).isVisible());
                     await page.getByText('Propose an experience',{exact:true}).click();
                     assert.ok(await page.getByRole('button',{name:'Save as draft'}).isVisible());
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                });
+                await checkPanel(memberCookie,viewport,async page => {
+                    await page.goto(base+'/index.php?'+organizerMember,{waitUntil:'domcontentloaded'});
+                    const channels=page.getByRole('region',{name:'Organizer registration'});
+                    await channels.getByText('Arrival recorded.',{exact:true}).waitFor();
+                    assert.equal(await channels.getByRole('link',{name:'Contact the organizer on WhatsApp'}).getAttribute('href'),'https://wa.me/13055550101');
+                    assert.equal(await channels.getByRole('link',{name:'Buy with the organizer'}).count(),0);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                 });
                 await checkPanel(adminCookie,viewport,async page => {

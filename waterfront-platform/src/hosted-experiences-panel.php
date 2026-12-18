@@ -16,7 +16,7 @@ $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experienc
             <li><strong>Confirm the essentials.</strong> Add the venue, capacity and registration dates in Eastern Time.</li>
             <li><strong>Save and review.</strong> Check the draft, then send it to Waterfront. The club can ask for changes or publish it.</li>
         </ol>
-        <p>Discuss paid proposals with Waterfront before publication. This form does not collect payments.</p>
+        <p>For a paid experience, use your own checkout link or a business contact. Waterfront does not collect payments for your event.</p>
         <a class="wf-row-action" href="?view=hosted-experiences&amp;draft=new#new-host-experience">Start a draft</a>
     </details>
     <details id="new-host-experience" class="wf-invite-panel"<?= $newProposalError || $prefillFirstIdea || inputText($_GET,'draft')==='new' ? ' open' : '' ?>>
@@ -31,7 +31,7 @@ $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experienc
         <?php startForm('host-experience-save');
         $draftExperience=$prefillFirstIdea ? ['title'=>$firstIdea['vendor_title'],'description'=>$firstIdea['vendor_plan']] : [];
         $draftInput=$newProposalError ? $_POST : [];
-        require __DIR__ . '/experience-form-fields.php'; unset($draftInput); button('Save as draft'); ?>
+        require __DIR__ . '/experience-form-fields.php'; require __DIR__ . '/experience-organizer-fields.php'; unset($draftInput); button('Save as draft'); ?>
     </details>
     <?php if ($rosterContext): $hostRoster=true; require __DIR__ . '/roster-panel.php'; endif; ?>
     <h2>Your experiences</h2>
@@ -72,7 +72,7 @@ $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experienc
             <summary>Edit proposal</summary>
             <?php startForm('host-experience-save',['experience'=>$e['id']]); $draftExperience=$e;
             $draftInput=inputText($_POST,'action')==='host-experience-save' && inputText($_POST,'experience')===$e['id'] ? $_POST : [];
-            require __DIR__ . '/experience-form-fields.php'; unset($draftInput); button('Save changes'); ?>
+            require __DIR__ . '/experience-form-fields.php'; require __DIR__ . '/experience-organizer-fields.php'; unset($draftInput); button('Save changes'); ?>
         </details>
         <div class="wf-experience-actions"><?php startForm('host-experience-submit',['experience'=>$e['id']]); button('Send for Waterfront review'); ?></div>
         <?php else: ?><p><?= nl2br(h($e['description'])) ?></p><?php endif; ?>
