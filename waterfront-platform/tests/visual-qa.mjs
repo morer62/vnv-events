@@ -131,8 +131,8 @@ try {
   await page.screenshot({ path:join(output,'admin-mobile.png'), fullPage:true });
   const memberPage = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:1 });
   await signIn(memberPage, member);
-  await memberPage.getByRole('heading', { name:/Welcome, Visual member/ }).waitFor();
-  const memberCta = memberPage.getByRole('link',{name:'Discover Events'});
+  await memberPage.getByRole('heading', { name:'Welcome, Visual',exact:true }).waitFor();
+  const memberCta = memberPage.getByRole('link',{name:'Explore Experiences',exact:true});
   assert.equal(await memberCta.evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
   await noOverflow(memberPage);
   await memberPage.screenshot({ path:join(output,'member-mobile.png'), fullPage:true });

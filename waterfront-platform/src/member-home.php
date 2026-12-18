@@ -1,0 +1,162 @@
+<?php
+declare(strict_types=1);
+
+$memberActive = $u['status']==='active';
+$sponsorHome = $memberActive && !empty($home['sponsor_active']);
+$firstName = preg_split('/\s+/u', trim($u['name']), 2)[0] ?? $u['name'];
+$billingHref = '?view=profile#membership-billing';
+$statusCopy = $memberActive ? ($sponsorHome ? 'Sponsor membership active' : 'Membership active')
+    : ($onboarding['label'] ?? ($u['status']==='expired' ? 'Membership expired' : 'Profile & membership'));
+$sponsorTerm = $sponsorHome ? ($home['sponsor_term'] ?? null) : ($home['access_term'] ?? null);
+$statusDetail = ($sponsorTerm['state'] ?? '')==='active'
+    ? 'Valid through '.profileDate($sponsorTerm['ends_at']-1) : '';
+if (!$memberActive && ($annualDirect ?? null) && $statusCopy==='Application approved') {
+    $statusDetail = 'Waiting for payment to open';
+}
+$primaryHref = !$memberActive ? $billingHref : ($sponsorHome ? '?view=hosted-experiences' : '?view=experiences');
+$primaryLabel = !$memberActive ? ($onboarding['cta'] ?? 'Profile & membership')
+    : ($sponsorHome ? 'Manage Experiences' : 'Explore Experiences');
+$categoryArtwork = [
+    'solo' => 'morning-terrace',
+    'family' => 'mimosa-cruise',
+    'mom-kids' => 'mother-daughter-spa',
+];
+$eventHref = static fn(string $id): string => '?view=experiences&details='.rawurlencode($id).'#discover-details';
+$displayTime = static function (int|string $stamp): string {
+    return (new DateTimeImmutable('@'.(int)$stamp))->setTimezone(new DateTimeZone('America/New_York'))->format('D, M j · g:i A T');
+};
+$printEventFacts = static function (array $event) use ($displayTime): void { ?>
+    <ul class="wf-lounge-facts">
+        <li><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$event['starts_at'])) ?>"><?= h($displayTime($event['starts_at'])) ?></time></li>
+        <li><?= panelIcon('pin') ?><span><?= h($event['location']) ?></span></li>
+    </ul>
+<?php };
+?>
+<section class="wf-home wf-lounge" aria-labelledby="wf-home-title">
+    <header class="wf-lounge-hero">
+        <img class="wf-lounge-hero-image" src="assets.php?file=home-terrace" width="1440" height="960" alt="" fetchpriority="high">
+        <div class="wf-lounge-hero-copy">
+            <p class="kicker"><?= $sponsorHome ? 'The Waterfront Partner Circle' : 'The Waterfront Mom Club' ?></p>
+            <h1 id="wf-home-title"><?= h($sponsorHome ? 'Your sponsor workspace' : 'Welcome, '.$firstName) ?></h1>
+            <p><?= $sponsorHome ? 'Bring your next experience to the Waterfront community.' : 'Curated moments for mothers: time with your kids, time with your family and time that’s yours.' ?></p>
+            <a class="button wf-lounge-button" href="<?= h($primaryHref) ?>"><?= h($primaryLabel) ?> <?= panelIcon('arrow') ?></a>
+        </div>
+        <small class="wf-lounge-image-credit">Concept image</small>
+    </header>
+    <section class="wf-lounge-status" aria-label="Membership Status">
+        <span class="wf-lounge-status-mark"><?= panelIcon('crown') ?></span>
+        <div><strong>Membership Status</strong><p><?= h($statusCopy) ?></p>
+            <?php if ($statusDetail!==''): ?><small><?= h($statusDetail) ?></small><?php endif; ?>
+        </div>
+        <a href="<?= h($billingHref) ?>" aria-label="Membership &amp; payments"><?= panelIcon('info') ?></a>
+    </section>
+
+    <?php if (!$memberActive): ?>
+    <section class="wf-home-card wf-onboarding-home" aria-labelledby="wf-home-application">
+        <h2 id="wf-home-application">Your next step</h2>
+        <p><?= h($onboarding['next'] ?? ($u['status']==='expired' ? 'Review your renewal options to regain club access.' : 'Open your account to view your profile and membership.')) ?></p>
+        <?php if ($onboarding && $annualDirect && empty($annualDirect['verified_at'])) require __DIR__.'/annual-payment-status.php'; ?>
+    </section>
+    <?php else:
+        $communityLink = $home['connections'] ? ['Our Community','?view=profile#private-connections','users']
+            : (!empty($home['community_enabled']) ? ['Our Community','?view=memories','users'] : ['My Events','?view=mine','ticket']);
+        $shortcuts = $sponsorHome ? [
+            ['Hosted Experiences','?view=hosted-experiences','calendar'], ['My Organization','?view=organization','users'],
+            ['Club Experiences','?view=experiences','ticket'], ['Sponsor Membership',$billingHref,'card'],
+        ] : [
+            ['Upcoming Experiences','?view=experiences','calendar'], ['Member Privileges','?view=my-benefits','crown'],
+            $communityLink, ['My Membership',$billingHref,'card'],
+        ];
+    ?>
+    <nav class="wf-lounge-shortcuts" aria-label="Club shortcuts">
+        <?php foreach ($shortcuts as [$label,$href,$icon]): ?>
+        <a href="<?= h($href) ?>"><?= panelIcon($icon) ?><span><?= h($label) ?></span></a>
+        <?php endforeach; ?>
+    </nav>
+    <?php if ($sponsorHome):
+        $hosted = array_filter($hostEvents, static fn(array $e): bool => !$e['archived_at']);
+        $nextHosted = $nextEvent(array_filter($hosted, static fn(array $e): bool => $e['status']==='published' && (int)$e['ends_at']>$dashboardNow));
+        $proposals = array_filter($hosted, static fn(array $e): bool => $e['status']==='draft');
+        $priority = ['changes'=>0,'submitted'=>1,'draft'=>2];
+        usort($proposals, static fn(array $a,array $b): int => ($priority[$a['review_state']] ?? 3) <=> ($priority[$b['review_state']] ?? 3));
+        $proposal = $proposals[0] ?? null;
+        $proposalHref = $proposal ? '?view=hosted-experiences&details='.rawurlencode($proposal['id']).'#host-'.rawurlencode($proposal['id']) : '';
+        $proposalState = match($proposal['review_state'] ?? '') {
+            'changes'=>'Changes requested', 'submitted'=>'In Waterfront review', default=>'Draft',
+        };
+    ?>
+    <section class="wf-lounge-feature" aria-labelledby="wf-home-hosted">
+        <div class="wf-lounge-feature-art">
+            <img src="assets.php?file=home-morning-terrace" width="496" height="864" loading="lazy" decoding="async" alt=""><small>Concept image</small>
+        </div>
+        <div class="wf-lounge-feature-copy">
+            <p class="kicker"><?= $nextHosted ? 'Next hosted experience' : 'Your experience proposals' ?></p>
+            <h2 id="wf-home-hosted"><?= h($nextHosted['title'] ?? $proposal['title'] ?? 'Ready for your first experience?') ?></h2>
+            <?php if ($nextHosted): $printEventFacts($nextHosted); ?>
+            <?php elseif ($proposal): ?><p class="wf-lounge-note"><?= h($proposalState) ?></p>
+            <?php else: ?><p class="wf-lounge-note">Share an idea with Waterfront before inviting guests.</p><?php endif; ?>
+            <?php if ($nextHosted): ?><a class="button wf-lounge-button" href="?view=hosted-experiences&amp;event=<?= h($nextHosted['id']) ?>#roster-results">Guest list &amp; check-in <?= panelIcon('arrow') ?></a>
+            <?php elseif ($proposal): ?><a class="button wf-lounge-button" href="<?= h($proposalHref) ?>">View proposal <?= panelIcon('arrow') ?></a>
+            <?php else: ?><a class="button wf-lounge-button" href="?view=hosted-experiences&amp;draft=new#new-host-experience">Propose an experience <?= panelIcon('arrow') ?></a><?php endif; ?>
+        </div>
+    </section>
+    <?php if ($nextHosted && $proposal): ?>
+    <section class="wf-lounge-followup" aria-labelledby="wf-lounge-proposal">
+        <div><p class="kicker"><?= h($proposalState) ?></p><h2 id="wf-lounge-proposal"><?= h($proposal['title']) ?></h2></div>
+        <a class="wf-lounge-text-link" href="<?= h($proposalHref) ?>">View proposal <?= panelIcon('arrow') ?></a>
+    </section>
+    <?php endif; ?>
+
+    <?php else:
+        $reservation = $nextEvent(array_filter($home['reservations'], static fn(array $r): bool =>
+            (int)$r['ends_at']>$dashboardNow && $r['experience_status']==='published' && $r['status']!=='cancelled'));
+        $experiences = $home['experiences'];
+        $featured = $reservation ?? ($experiences[0] ?? null);
+        $featuredId = $reservation['experience_id'] ?? $featured['id'] ?? '';
+        $featuredCategory = $featured['category'] ?? '';
+        $horizon = [];
+        foreach ($experiences as $experience) {
+            if ($experience['id']===$featuredId) {
+                $featuredCategory = $experience['category'];
+                continue;
+            }
+            if (count($horizon)<3) $horizon[] = [$experience['title'], $eventHref($experience['id']), $categoryArtwork[$experience['category']] ?? 'morning-terrace'];
+        }
+        $showConcepts = !$horizon;
+        if ($showConcepts) foreach ($categoryArtwork as $category=>$image) {
+            $horizon[] = [Club::CATEGORIES[$category], '?view=experiences&category='.rawurlencode($category), $image];
+        }
+    ?>
+    <section class="wf-lounge-feature" aria-labelledby="wf-home-next">
+        <div class="wf-lounge-feature-art">
+            <img src="assets.php?file=home-<?= h($categoryArtwork[$featuredCategory] ?? 'morning-terrace') ?>" width="496" height="864" loading="lazy" decoding="async" alt=""><small>Concept image</small>
+        </div>
+        <div class="wf-lounge-feature-copy">
+            <p class="kicker"><?= $reservation ? 'Your next reservation' : 'Featured experience' ?></p>
+            <h2 id="wf-home-next"><?= h($featured['title'] ?? 'Your next club moment') ?></h2>
+            <?php if ($featured): $printEventFacts($featured); ?>
+            <?php else: ?><p class="wf-lounge-note">New experiences will appear when they’re announced.</p><?php endif; ?>
+            <?php if ($reservation): ?><p class="wf-lounge-note"><?= h(match($reservation['status']) {
+                'invited'=>'Invitation', 'waitlist'=>'Waiting list', 'requested'=>'Awaiting organizer confirmation', default=>ucfirst($reservation['status']),
+            }) ?></p><?php endif; ?>
+            <a class="button wf-lounge-button" href="<?= h($reservation ? '?view=mine' : ($featured ? $eventHref($featuredId) : '?view=experiences')) ?>">
+                <?= $reservation ? 'Open My Events' : ($featured ? 'View experience' : 'View calendar') ?> <?= panelIcon('arrow') ?>
+            </a>
+        </div>
+    </section>
+    <section class="wf-lounge-horizon" aria-labelledby="wf-lounge-horizon-title">
+        <header><h2 id="wf-lounge-horizon-title">On the Horizon</h2>
+            <a class="wf-lounge-text-link" href="?view=experiences">View All Experiences <?= panelIcon('arrow') ?></a></header>
+        <p class="wf-lounge-art-note"><?= $showConcepts ? 'Explore by interest · Concept images' : 'Concept images' ?></p>
+        <ul>
+            <?php foreach ($horizon as [$label,$href,$image]): ?>
+            <li><a href="<?= h($href) ?>">
+                <img src="assets.php?file=home-<?= h($image) ?>" width="496" height="864" loading="lazy" decoding="async" alt="">
+                <span><?= h($label) ?> <?= panelIcon('arrow') ?></span>
+            </a></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php if ($home['galleries']): ?><a class="wf-lounge-text-link" href="?view=memories">Recent memories <?= panelIcon('arrow') ?></a><?php endif; ?>
+    </section>
+    <?php endif; endif; ?>
+</section>

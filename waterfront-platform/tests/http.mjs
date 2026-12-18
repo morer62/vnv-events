@@ -152,8 +152,8 @@ try {
     assert.equal(dashboard.experiences.length,0);
     const memberCookie=await webSession(signup.email);
     const pendingHome=await (await webRead('view=home',memberCookie)).text();
-    assert.match(pendingHome,/Welcome, QA Member[\s\S]*Choose your profile type[\s\S]*Continue my application/);
-    assert.doesNotMatch(pendingHome,/wf-home-photo|Guest list &amp; check-in|Review queues/);
+    assert.match(pendingHome,/Welcome, QA[\s\S]*Continue my application[\s\S]*Choose your profile type/);
+    assert.doesNotMatch(pendingHome,/Club shortcuts|Featured experience|Guest list &amp; check-in|Review queues/);
     const pendingProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
     assert.match(pendingProfile,/Continue my application/);
     assert.doesNotMatch(pendingProfile,/name="bio"|name="area"/);
@@ -257,6 +257,9 @@ try {
     assert.doesNotMatch(approvedAnnual,/wf-table-wrap[^>]+Membership statements/);
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
     assert.doesNotMatch(approvedAnnual,/Continue my application|Send application for review/);
+    const approvedHome=await (await webRead('view=home',annualCookie)).text();
+    assert.match(approvedHome,/Membership Status[\s\S]*Application approved[\s\S]*Waiting for payment to open/);
+    assert.doesNotMatch(approvedHome,/Club shortcuts|Featured experience|Pay annual membership/);
     // Separate the synthetic signup/authorization scenario from the large
     // operations suite that also uses the exact same loopback IP.
     cli(['-r','require "src/bootstrap.php"; $stmt=connectClub()->prepare("DELETE FROM club_limits WHERE bucket=?"); $stmt->execute([hash("sha256","write-ip|127.0.0.1|".(intdiv(time(),300)*300))]);']);
@@ -630,10 +633,15 @@ try {
                     await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
                     const workspace=page.locator('.wf-home');
                     await workspace.getByRole('heading',{name:'Your sponsor workspace'}).waitFor();
+                    await assertPrimary(workspace.getByRole('link',{name:'Manage Experiences',exact:true}));
+                    const sponsorShortcuts=workspace.getByRole('navigation',{name:'Club shortcuts'});
+                    assert.deepEqual(await sponsorShortcuts.getByRole('link').allTextContents(),['Hosted Experiences','My Organization','Club Experiences','Sponsor Membership']);
                     await workspace.getByRole('heading',{name:hostTitle,exact:true}).waitFor();
                     await assertPrimary(workspace.getByRole('link',{name:'Guest list & check-in'}));
                     assert.match(await workspace.getByRole('link',{name:'Guest list & check-in'}).getAttribute('href'),new RegExp('event='+hostEventId+'#roster-results$'));
                     assert.equal(await workspace.getByRole('navigation',{name:'Review queues'}).count(),0);
+                    await page.mouse.move(0,0);
+                    await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
                     await page.screenshot({path:join(dir,'dashboard-sponsor-'+viewport.width+'.png'),animations:'disabled'});
                     await page.goto(base+'/index.php?'+hostedView,{waitUntil:'domcontentloaded'});
                     const hostedHeader=page.locator('.wf-page-intro');
@@ -826,14 +834,39 @@ try {
                     await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
                     const home=page.locator('.wf-home');
                     await home.getByRole('heading',{name:organizerTitle}).waitFor();
+                    const memberHero=home.getByRole('link',{name:'Explore Experiences',exact:true});
+                    await assertPrimary(memberHero);
                     await assertPrimary(home.getByRole('link',{name:'Open My Events'}));
-                    if (viewport.width<=390) assert.ok((await page.locator('.wf-topbar').boundingBox()).height<80,'member header stays on one compact row');
+                    if (viewport.width<=390) {
+                        const top=page.locator('.wf-topbar');
+                        assert.ok((await top.boundingBox()).height<80,'member header stays on one compact row');
+                        const wordmark=await top.locator('.wf-lounge-wordmark').boundingBox();
+                        const actions=await top.locator('.wf-header-actions').boundingBox();
+                        assert.ok(wordmark.x+wordmark.width<=actions.x+1,'wordmark does not overlap account controls');
+                    }
                     assert.equal(await home.getByText('Membership active',{exact:true}).count(),1);
                     assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
+                    const shortcuts=home.getByRole('navigation',{name:'Club shortcuts'});
+                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['Upcoming Experiences','Member Privileges','Our Community','My Membership']);
+                    for (const shortcut of await shortcuts.getByRole('link').all()) {
+                        await assertContrast(shortcut);
+                        assert.ok((await shortcut.boundingBox()).height>=44);
+                    }
+                    assert.equal(await home.getByRole('link',{name:'Membership & payments',exact:true}).getAttribute('href'),'?view=profile#membership-billing');
+                    await home.getByRole('region',{name:'On the Horizon'}).getByRole('link',{name:'View All Experiences'}).waitFor();
+                    await page.waitForFunction(()=>document.querySelector('.wf-lounge-hero-image')?.naturalWidth===1440);
+                    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                    if (viewport.width===390) {
+                        await page.evaluate(()=>window.scrollTo(0,0));
+                        assert.ok((await home.getByRole('heading',{name:'On the Horizon'}).boundingBox()).y<viewport.height,'the next section starts within the first mobile screen');
+                        await page.getByRole('button',{name:'Toggle navigation'}).click();
+                        await page.getByRole('navigation',{name:'Dashboard',exact:true}).getByRole('link',{name:'Messages',exact:true}).waitFor();
+                        await page.keyboard.press('Escape');
+                    }
+                    await page.mouse.move(0,0);
+                    await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
                     await page.screenshot({path:join(dir,'dashboard-member-'+viewport.width+'.png'),animations:'disabled'});
-                    await assertContrast(page.getByRole('link',{name:'Discover Events',exact:true}));
-                    await assertContrast(page.getByRole('link',{name:'Membership & payments',exact:true}));
-                    await page.getByRole('link',{name:'Discover Events',exact:true}).click();
+                    await memberHero.click();
                     const discovery=page.getByRole('region',{name:'Upcoming club experiences'});
                     await discovery.getByRole('heading',{name:organizerTitle}).waitFor();
                     assert.equal(await discovery.getByRole('table').count(),0);
@@ -1002,7 +1035,7 @@ try {
     const memberPage = await fetch(base + '/' + webLogin.headers.get('location'),{headers:{Cookie:loggedCookie}});
     assert.equal(memberPage.status,200);
     const memberPanel = await memberPage.text();
-    assert.match(memberPanel,/Welcome, QA Member/);
+    assert.match(memberPanel,/<h1 id="wf-home-title">Welcome, QA<\/h1>/);
     assert.match(memberPanel,/sidebar vnv-events-sidebar/);
     assert.match(memberPanel,/navbar navbar-light navbar-bg/);
     assert.match(memberPanel,/footer wf-panel-footer/);

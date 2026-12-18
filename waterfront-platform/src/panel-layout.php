@@ -22,6 +22,9 @@ function panelIcon(string $name): string
         'pin' => '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
         'chart' => '<path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/>',
         'card' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+        'crown' => '<path d="m2 6 5 4 5-6 5 6 5-4-2 12H4L2 6Zm3 15h14"/>',
+        'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+        'arrow' => '<path d="M3 12h17m-6-6 6 6-6 6"/>',
         'chevron' => '<path d="m6 9 6 6 6-6"/>',
         default => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     };
@@ -101,8 +104,9 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $label = $role;
     foreach ($groups as $links) foreach ($links as [$title, , , $linkKey]) if ($key === $linkKey) $label = $title;
     $unread = count(array_filter($home['notices'], static fn($notice) => empty($notice['read_at'])));
+    $lounge = $view==='home' && $u['role']==='member';
     ?>
-<div class="wrapper wf-panel" data-panel-shell>
+<div class="wrapper wf-panel<?= $lounge ? ' wf-panel-lounge' : '' ?>" data-panel-shell>
 <aside class="sidebar vnv-events-sidebar" id="wf-sidebar" aria-label="Club navigation">
   <div class="sidebar-content">
     <div class="wf-sidebar-heading"><a class="sidebar-brand" href="?view=home"><small>The Waterfront Mom Club</small><span>Welcome <?= h($u['name']) ?></span></a>
@@ -121,11 +125,13 @@ function openPanel(array $u, array $home, string $view, string $section): void
 <div class="main">
 <header class="navbar navbar-light navbar-bg wf-topbar">
   <div class="wf-header-title"><button type="button" class="sidebar-toggle wf-icon-button" data-panel-toggle aria-controls="wf-sidebar" aria-expanded="true" aria-label="Toggle navigation"><?= panelIcon('menu') ?></button>
-    <div><small><?= h($role) ?></small><span><?= h($label) ?></span></div>
+    <?php if (!$lounge): ?><div><small><?= h($role) ?></small><span><?= h($label) ?></span></div><?php endif; ?>
   </div>
+  <?php if ($lounge): ?><a class="wf-lounge-wordmark" href="?view=home" aria-label="The Waterfront Mom Club home">
+    <span>The Waterfront</span><strong>Mom Club</strong><small>A VNV Events Community</small></a><?php endif; ?>
   <div class="wf-header-actions">
     <?php if ($u['role'] === 'member' && $u['status'] === 'active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?>
-    <a class="wf-icon-button" href="?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
+    <a class="wf-icon-button wf-header-chat" href="?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
     <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
     <details class="wf-account"><summary aria-label="Account menu"><span class="wf-avatar" aria-hidden="true"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span><span><?= h($u['email']) ?></span></summary>
       <div class="wf-account-menu"><a href="?view=profile">Profile &amp; Settings</a><?php startForm('logout'); button('Sign out'); ?></div>

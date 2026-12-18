@@ -9,12 +9,16 @@ $asset = match ($_GET['file'] ?? '') {
     'messages-script' => ['messages.js', 'text/javascript'],
     'vnv-theme' => ['../../public/template/css/app.css', 'text/css'],
     'vnv-panel' => ['../../public/assets/css/vnv-panel.css', 'text/css'],
+    'home-terrace' => ['member-home-terrace-v1.webp', 'image/webp'],
+    'home-morning-terrace' => ['../../public/waterfront/media/morning-terrace.webp', 'image/webp'],
+    'home-mimosa-cruise' => ['../../public/waterfront/media/mimosa-cruise.webp', 'image/webp'],
+    'home-mother-daughter-spa' => ['../../public/waterfront/media/mother-daughter-spa.webp', 'image/webp'],
     default => null,
 };
 if ($asset === null || !is_file(__DIR__ . '/' . $asset[0])) {
     http_response_code(404);
     exit;
 }
-header('Content-Type: ' . $asset[1] . '; charset=UTF-8');
+header('Content-Type: ' . $asset[1] . (str_starts_with($asset[1], 'text/') ? '; charset=UTF-8' : ''));
 header('Cache-Control: public, max-age=300');
 readfile(__DIR__ . '/' . $asset[0]);
