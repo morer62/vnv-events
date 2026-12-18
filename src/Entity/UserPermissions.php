@@ -15,6 +15,7 @@ class UserPermissions
     public const GUEST_LIST = "guest_list";
     public const PLANNER = "planner";
     public const STORAGE = "storage";
+    public const STAFF_INTERVIEWS = "staff_interviews";
 
 
     public const PERMISSIONS = [
@@ -40,6 +41,12 @@ class UserPermissions
             'description' => 'Manage your assigned leads and shared categories.',
             'route' => 'panel/planner-hub/management/crm/lead',
             'icon' => 'users',
+        ],
+        self::STAFF_INTERVIEWS => [
+            'label' => 'Staff interviews',
+            'description' => 'Find candidates and check their interview schedules.',
+            'route' => 'panel/staff',
+            'icon' => 'search',
         ],
         self::STORAGE => [
             'label' => 'Storage',

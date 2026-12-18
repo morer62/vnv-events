@@ -5,13 +5,17 @@ use App\Services\LoginService;
 use App\Services\VnvRecruitment;
 use App\Utils\LocationUtils;
 use App\Utils\Router;
-use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 
 $user = LoginService::getSession();
-if (!$user || (int)$user->getLevel() !== 1 || (int)$user->getOwner() !== VnvRecruitment::owner()
-    || SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
+if (!VnvRecruitment::canManageStaff($user)) {
     http_response_code(403);
+    return;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && array_key_exists('name', $_GET)
+    && !isset($_GET['id']) && !isset($_GET['resume']) && !isset($_GET['certificate'])) {
+    require dirname(__DIR__, 2) . '/shared/staff/lookup.php';
     return;
 }
 
@@ -77,6 +81,7 @@ $router->get(static function () use ($user, $repository, $roles, $rosterStages) 
         'stages' => $rosterStages, 'tracks' => VnvRecruitment::TRACKS, 'counties' => VnvRecruitment::COUNTIES,
         'roles' => $roles, 'departments' => VnvRecruitment::DEPARTMENTS, 'groups' => $groups, 'application' => $selected,
         'roster' => $rosterRows, 'linked_member' => $linkedMember,
+        'lookup_name' => $selected && is_string($_GET['lookup'] ?? null) ? mb_substr($_GET['lookup'], 0, 100) : '',
         'references' => $selected ? (json_decode($selected->reference_contacts ?? '', true) ?: []) : [],
         'weekdays' => VnvRecruitment::WEEKDAYS,
         'availability' => $selected ? (json_decode($selected->availability_schedule ?? '', true) ?: []) : [],
@@ -89,6 +94,9 @@ $router->get(static function () use ($user, $repository, $roles, $rosterStages) 
 $router->post(static function () use ($repository) {
     $id = max(0, (int)($_POST['id'] ?? 0));
     $redirect = VnvRecruitment::PANEL . '?id=' . $id;
+    if (is_string($_POST['lookup'] ?? null) && $_POST['lookup'] !== '') {
+        $redirect .= '&lookup=' . rawurlencode(mb_substr($_POST['lookup'], 0, 100));
+    }
     $action = $_POST['action'] ?? '';
     try {
         VnvRecruitment::requireToken('staff', $_POST['_token'] ?? null);
@@ -134,6 +142,6 @@ $router->post(static function () use ($repository) {
         error_log('Staff recruitment update failed: ' . get_class($e));
         $_SESSION['vnv_staff_notice'] = ['ok' => false, 'message' => 'The update could not be saved. Please try again.'];
     }
-    LocationUtils::redirectInternal(VnvRecruitment::PANEL . '?id=' . $id);
+    LocationUtils::redirectInternal($redirect);
 });
 $router->run();

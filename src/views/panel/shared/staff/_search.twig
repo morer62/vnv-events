@@ -1,0 +1,8 @@
+<form class="vnv-staff-search d-flex flex-wrap align-items-end gap-2 mb-3" role="search" method="get" action="{{ path('panel/staff') }}">
+    <div>
+        <label class="form-label" for="staff-search-name">Find a candidate by name</label>
+        <input class="form-control" id="staff-search-name" name="name" type="search" value="{{ name|default('') }}"
+            placeholder="First or last name" minlength="2" maxlength="100" required>
+    </div>
+    <button class="btn {{ dark|default(false) ? 'vnv-btn-primary' : 'btn-primary' }}" type="submit">Search</button>
+</form>

@@ -116,9 +116,8 @@ class TemplateResponse
         $productionsNav = false;
         if (str_starts_with(str_replace('\\', '/', $templateChild), 'panel/')) {
             $panelUser = LoginService::getSession();
-            $data['vnv_staff_access'] = $panelUser && (int)$panelUser->getLevel() === 1
-                && SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
-                && (int)$panelUser->getOwner() === VnvRecruitment::owner();
+            $data['vnv_staff_access'] = VnvRecruitment::canManageStaff($panelUser);
+            $data['vnv_staff_interview_access'] = VnvRecruitment::canLookUpInterviews($panelUser);
             $clubNavigation = \App\Services\BreakClubPanel::showNavigation($panelUser);
             if ($panelUser && $panelUser->getLevel() === 5 && \App\Services\BreakClubPanel::inClubTenant($panelUser)) {
                 try { $waterfrontNavigation = (new \App\Services\WaterfrontClub())->member($panelUser) !== null; }

@@ -85,6 +85,22 @@ final class VnvRecruitmentRepository
             ORDER BY id DESC LIMIT :max", ['max' => $limit])->fetchAll();
     }
 
+    public function findByName(string $name, int $offset, bool $openOnly): array
+    {
+        $where = ['a.id_owner=:owner'];
+        $params = ['offset' => $offset];
+        if ($openOnly) {
+            $where[] = "a.status IN ('new','virtual','onsite','training','approved')";
+        }
+        foreach (explode(' ', $name) as $index => $word) {
+            $where[] = "CONCAT_WS(' ', a.first_name, a.last_name) LIKE :word$index ESCAPE '!'";
+            $params["word$index"] = '%' . strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        }
+        return $this->query('SELECT a.id,a.first_name,a.last_name,a.role_key,a.status,a.virtual_at,a.onsite_at
+            FROM vnv_recruitment_applications a WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY a.first_name,a.last_name,a.id DESC LIMIT 41 OFFSET :offset', $params)->fetchAll();
+    }
+
     public function page(string $scope, array $roles, int $offset, array $rosterUserIds = []): array
     {
         $where = $scope === 'archived'

@@ -1,0 +1,46 @@
+{% extends 'templates/base.admin.twig' %}
+
+{% block body %}
+{% set staff_path = path('panel/staff') %}
+<div class="container-fluid py-4">
+    <h1 class="h2 mb-3">{{ can_manage ? 'Find a candidate' : 'Staff interviews' }}</h1>
+    {% if can_manage %}<a class="btn btn-outline-secondary mb-3" href="{{ staff_path }}">Back to Staff</a>{% endif %}
+    {% include 'panel/shared/staff/_search.twig' %}
+    {% if matches %}
+        <section class="card" aria-labelledby="staff-search-results">
+            <div class="card-header"><h2 id="staff-search-results" class="h4 m-0">Candidates matching “{{ name }}”</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Stage</th><th scope="col">Virtual interview (ET)</th><th scope="col">In-person interview (ET)</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for candidate in matches %}
+                            <tr>
+                                <th scope="row">
+                                    {% if can_manage %}<a href="{{ staff_path }}?id={{ candidate.id }}&amp;lookup={{ name|url_encode }}">{{ candidate.first_name }} {{ candidate.last_name }}</a>
+                                    {% else %}{{ candidate.first_name }} {{ candidate.last_name }}{% endif %}
+                                </th>
+                                <td>{{ roles[candidate.role_key].label|default(candidate.role_key) }}</td>
+                                <td>{{ stages[candidate.status] }}</td>
+                                <td class="text-nowrap">{{ candidate.virtual_at ? candidate.virtual_at|date('M j, Y g:i A', false) : '—' }}</td>
+                                <td class="text-nowrap">{{ candidate.onsite_at ? candidate.onsite_at|date('M j, Y g:i A', false) : '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% elseif name|length >= 2 %}
+        <p>No candidates match “{{ name }}”.</p>
+    {% elseif name is not empty %}
+        <p>Enter at least two characters from the candidate’s name.</p>
+    {% endif %}
+    {% if page > 1 or has_more %}
+        <nav class="d-flex gap-2" aria-label="Candidate search pages">
+            {% if page > 1 %}<a class="btn btn-outline-primary" href="{{ staff_path }}?name={{ name|url_encode }}&amp;page={{ page - 1 }}">Previous</a>{% endif %}
+            {% if has_more %}<a class="btn btn-outline-primary" href="{{ staff_path }}?name={{ name|url_encode }}&amp;page={{ page + 1 }}">Next</a>{% endif %}
+        </nav>
+    {% endif %}
+</div>
+{% endblock %}

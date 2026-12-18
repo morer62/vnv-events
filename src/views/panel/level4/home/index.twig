@@ -5,6 +5,12 @@
 {% block body %}
 <main class="vnv-team-home mt-4 container pb-5">
   {% include 'panel/shared/automation/frog-banner.twig' %}
+  {% if vnv_staff_interview_access %}
+    <section class="card my-3"><div class="card-body">
+      <h2 class="h4">Staff interviews</h2>
+      {% include 'panel/shared/staff/_search.twig' %}
+    </div></section>
+  {% endif %}
   {% if user.hasPermissionForModule('crm_clients') %}
     <section class="card my-3"><div class="card-body">
       <h2 class="h4">CRM</h2>

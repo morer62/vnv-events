@@ -140,7 +140,10 @@ $router->get(function () {
                 $selectedManagementModules[] = $module;
             }
         }
-        $selectedManagementModules = array_values(array_unique($selectedManagementModules));
+        $selectedManagementModules = array_values(array_unique(array_merge(
+            $selectedManagementModules,
+            array_intersect($featureSlugs, UserPermissions::managementModuleSlugs())
+        )));
     }
 
     $staffApplication = null;

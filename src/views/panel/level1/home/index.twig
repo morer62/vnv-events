@@ -531,6 +531,16 @@
       outline-offset:3px;
     }
 
+    .vnv-request-board .vnv-staff-search input.form-control{
+      background:#24282a;
+      border-color:#626d6e;
+      color:#fff;
+    }
+
+    .vnv-request-board .vnv-staff-search input::placeholder{
+      color:#c9d2d2;
+    }
+
     .vnv-growth-board{
       margin-top:2rem;
       background:#fff;
@@ -724,6 +734,7 @@
         <h2 id="staff-applications-heading" class="mb-0">Staff applications</h2>
         <a class="vnv-lead-tab vnv-staff-applications__link" href="{{ path('panel/staff') }}">Open Staff <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
       </div>
+      {% include 'panel/shared/staff/_search.twig' with {dark:true} %}
       {% if staffApplications is empty %}
         <div class="vnv-lead-empty">No open applications.</div>
       {% else %}

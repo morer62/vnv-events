@@ -12,7 +12,7 @@
         {% set role = roles[member.role_key]|default({}) %}
         {% set closed = member.status in ['archived','withdrawn'] %}
         {% set display_status = linked_member ? linked_member.status : member.status %}
-        <a class="btn btn-outline-secondary mb-3" href="{{ staff_path }}">Back to staff</a>
+        <a class="btn btn-outline-secondary mb-3" href="{{ staff_path }}{{ lookup_name ? '?name=' ~ (lookup_name|url_encode) : '' }}">{{ lookup_name ? 'Back to search' : 'Back to staff' }}</a>
         <div class="row g-3">
             <div class="col-lg-5">
                 <div class="card"><div class="card-body">
@@ -85,6 +85,7 @@
                         <input type="hidden" name="_token" value="{{ staff_csrf }}">
                         <input type="hidden" name="id" value="{{ member.id }}">
                         <input type="hidden" name="action" value="schedule">
+                        {% if lookup_name %}<input type="hidden" name="lookup" value="{{ lookup_name }}">{% endif %}
                         <div class="row g-3">
                             <label class="col-sm-6">Virtual interview<input type="datetime-local" class="form-control" name="virtual_at" value="{{ member.virtual_at ? member.virtual_at|date('Y-m-d\\TH:i', false) : '' }}"></label>
                             <label class="col-sm-6">In-person interview<input type="datetime-local" class="form-control" name="onsite_at" value="{{ member.onsite_at ? member.onsite_at|date('Y-m-d\\TH:i', false) : '' }}"></label>
@@ -139,6 +140,7 @@
             </div>
         </div>
     {% else %}
+        {% include 'panel/shared/staff/_search.twig' %}
         <nav aria-label="Staff views" class="d-flex flex-wrap gap-2 mb-3">
             {% for key, title in {'applications':'Applications','active':'Active staff','archived':'Archived & withdrawn'} %}
                 <a class="btn {{ scope == key ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ staff_path }}?scope={{ key }}"{% if scope == key %} aria-current="page"{% endif %}>{{ title }}</a>

@@ -7,7 +7,7 @@
 {% set canMochi = user.hasPermissionForModule('mochi') %}
 {% set canGrowthHub = user.hasPermissionForModule('growth_hub') %}
 {% set canUsers = user.hasPermissionForModule('users') %}
-{% set canManagement = canOrders or canCrmClients or canStorage or canPayroll or canMochi or canGrowthHub or canUsers %}
+{% set canManagement = canOrders or canCrmClients or canStorage or canPayroll or canMochi or canGrowthHub or canUsers or vnv_staff_interview_access %}
 
 <li class="sidebar-item">
     <a class="sidebar-link" href="{{ path('panel/home') }}">
@@ -70,6 +70,15 @@
 
 {% if canManagement %}
 <li class="sidebar-header">Management</li>
+{% endif %}
+
+{% if vnv_staff_interview_access %}
+<li class="sidebar-item">
+    <a class="sidebar-link" href="{{ path('panel/staff') }}">
+        <i class="align-middle" data-feather="search"></i>
+        <span class="align-middle">Staff interviews</span>
+    </a>
+</li>
 {% endif %}
 
 {% if canMochi %}

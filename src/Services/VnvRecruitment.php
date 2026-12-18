@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Entity\User;
+use App\Entity\UserPermissions;
+use App\Repositories\InstitutionProfileRepository;
+use App\Repositories\UserInstitutionsRepository;
 use App\Utils\SiteContext;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -87,6 +91,28 @@ final class VnvRecruitment
     {
         $owner = (int)($_ENV['VNV_EVENTS_OWNER_ID'] ?? 0);
         return $owner > 0 ? $owner : SiteContext::businessOwnerId();
+    }
+
+    public static function canManageStaff(?User $user): bool
+    {
+        return $user && $user->getLevel() === 1 && (int)$user->getOwner() === self::owner()
+            && SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY;
+    }
+
+    public static function canLookUpInterviews(?User $user): bool
+    {
+        if (!$user || $user->getLevel() !== 4 || SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY
+            || !User::hasPermission($user, UserPermissions::STAFF_INTERVIEWS, 'feature_full')) {
+            return false;
+        }
+        $institution = (new InstitutionProfileRepository())->getByOwner(self::owner());
+        $selectedInstitution = (int)($_SESSION['current_institution_id'] ?? 0);
+        if (!$institution || ($selectedInstitution && $selectedInstitution !== (int)$institution->id)) {
+            return false;
+        }
+        return (new UserInstitutionsRepository())->getUsersForInstitution((int)$institution->id, [
+            'level' => 4, 'user_id' => $user->getId(),
+        ]) !== [];
     }
 
     public static function roles(): array
