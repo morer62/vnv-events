@@ -108,15 +108,22 @@ final class VnvBrandAuthority
                 ['Artisan Burger Station', '/product/artisan-burger-station', 'Current burger menu and options in the catalog.'],
                 ['Brunch Stations', '/brunch-stations-south-florida/', 'Event brunch options.'],
             ],
-            'Service Areas' => [['South Florida Locations', '/locations/', 'Find published location pages in Broward, Miami-Dade and Palm Beach.']],
+            'Service Areas' => [
+                ['South Florida Locations', '/locations/', 'Find all published location pages.'],
+                ['Weston', '/locations/weston-fl/', 'Broward County.'],
+                ['Miami', '/locations/miami-fl/', 'Miami-Dade County.'],
+                ['West Palm Beach', '/locations/west-palm-beach-fl/', 'Palm Beach County.'],
+            ],
             'Planning and Booking' => [
                 ['Start a New Request', '/', 'To request a personalized proposal, choose New Request and share your details.'],
                 ['Full Catalog', '/store-categories/', 'Check current prices, options and quote terms.'],
                 ['Catering Inquiries', '/vnv-gourmet/', 'Use the catering request flow to ask about menus and tasting availability.'],
+                ['Gourmet To Go', '/gourmet-to-go', 'Appetizer boxes, desserts and buffet drop-off for smaller events.'],
             ],
             'Additional Resources' => [
                 ['Event Budget Calculator', '/event-budget-calculator/', 'A public event planning tool.'],
                 ['VNV Events Blog', '/blog/', 'Public planning articles and company news.'],
+                ['VNV Podcasts', '/podcasts/', 'Official shows and episodes from VNV Studio.'],
             ],
         ];
         if (!$full) {
@@ -157,6 +164,15 @@ final class VnvBrandAuthority
         ];
         $body = '';
         foreach ($sections as $name => $paragraph) $body .= "\n\n## $name\n\n$paragraph";
+        $resources['Division and Service Details'] = [
+            ['Gourmet & Hospitality', '/services/gourmet-hospitality/', 'Catering, staffing and beverage services.'],
+            ['Visual Experiences', '/services/visual-experiences/', 'Décor, scenic design and branding.'],
+            ['Planning & Coordination', '/services/planning-coordination/', 'Planning and on-site event management.'],
+            ['Event Branding and Printing', '/event-branding-printing-south-florida/', 'Custom signage, printing and photo opportunities.'],
+            ['Professional Sound', '/professional-sound-south-florida/', 'Technical support for the live event.'],
+            ['Podcast and Live Streaming', '/podcast-live-streaming-south-florida/', 'On-location recording and streaming options.'],
+            ['VNV Original Experiences', '/vnv-events-productions/', 'VNV-created productions; check public listings for availability.'],
+        ];
         $resources['Optional'] = [['Short VNV Events index', '/llms.txt', 'Quick links to the official public pages.'], ['XML Sitemap', '/sitemap.xml', 'Public sitemap index.']];
         return $intro . $body . "\n\n" . self::markdownLinks($resources, '###');
     }
