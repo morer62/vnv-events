@@ -396,7 +396,7 @@ try {
             catch (ClubError $e) { $error=$e->getMessage(); $section='crm'; }
         }
     }
-    $staffEvents = $staff && $view==='home' ? $club->staffEvents($u) : [];
+    $staffEvents = $staff && !$admin && $view==='home' ? $club->staffEvents($u) : [];
     $selectedExperience = null;
     $selectedExperienceTab = match (inputText($_GET,'tab')) {
         'guests' => 'guests',
@@ -414,8 +414,10 @@ try {
             catch (ClubError $e) { http_response_code($e->status); $error=$e->getMessage(); }
         }
     }
-    $hostEvents = $view==='hosted-experiences' && $home['sponsor_active'] ? $club->hostedExperiences($u) : [];
+    $hostEvents = in_array($view, ['home','hosted-experiences'], true) && $home['sponsor_active']
+        && ($view!=='home' || $club->memberAccess()->active($u['id'])) ? $club->hostedExperiences($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
+    $experienceReviewCount = $admin && $view === 'home' ? $club->experienceReviewCount($u) : 0;
     $websiteRequests = null;
     if ($admin && $view === 'home') {
         try {
@@ -508,45 +510,18 @@ try {
 <?php if ($notice !== ''): ?><p role="status" class="message"><?= h($notice) ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p role="alert" class="message error"><?= h($error) ?></p><?php endif; ?>
 <?php if ($view === 'home' && $staff): ?>
-<section class="wf-panel-page"><div class="wf-dashboard-hero"><div class="wf-dashboard-copy"><p class="kicker">The Waterfront Mom Club · <?= $admin ? 'Administration' : 'Event team' ?></p><h1><?= $admin ? 'Your club, at a glance.' : 'The moments you help make.' ?></h1><p>Welcome back, <?= h($u['name']) ?>. <?= $admin ? 'Manage members and experiences from one calm workspace.' : 'Find your assigned experiences and guest check-in in one place.' ?></p><a class="button wf-hero-action" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assignments' ?> <span aria-hidden="true">↗</span></a></div><figure class="wf-dashboard-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative Waterfront Mom Club brunch concept"><figcaption>Club concept imagery</figcaption></figure></div>
-<?php if ($admin): ?><dl class="wf-stats"><?php foreach ($metrics as $label=>$value): ?><div class="card"><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl><?php endif; ?>
-<?php if ($admin) require dirname(__DIR__) . '/src/website-request-board.php'; ?>
-<section class="wf-block"><h2><?= $admin ? 'Event workspace' : 'Assigned experiences' ?></h2>
-<?php if (!$staffEvents): ?><p><?= $admin ? 'No experiences yet. Create your first draft when the event details are ready.' : 'No experiences have been assigned to you yet.' ?></p><?php endif; ?>
-<div class="wf-actions"><a class="button" href="?view=operations&amp;section=events"><?= $admin ? 'Manage experiences' : 'View assigned experiences' ?></a>
-<a class="button wf-secondary" href="?view=operations&amp;section=events&amp;mode=list">Experience list</a>
-<a class="button wf-secondary" href="?view=operations&amp;section=membership">Membership requests</a></div></section></section>
+<?php require dirname(__DIR__) . '/src/home-dashboard.php'; ?>
 <?php elseif ($view === 'home'): ?>
-<section class="hero<?= $u ? ' wf-member-hero' : '' ?>"><div><p class="kicker">A South Florida social club</p>
-<h1><?= $u ? 'Welcome, ' . h($u['name']) : 'Make some time for yourself.' ?></h1>
+<?php if ($u): require dirname(__DIR__) . '/src/home-dashboard.php'; else: ?>
+<section class="hero"><div><p class="kicker">A South Florida social club</p>
+<h1>Make some time for yourself.</h1>
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
-<?php if (!$u): ?><a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Open interest form <span aria-hidden="true">↗</span></a>
+<a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Open interest form <span aria-hidden="true">↗</span></a>
 <p>Interested in joining? Send an interest request. No account needed.</p>
-<?php elseif ($u['status'] === 'expired'): ?>
-<div class="wf-onboarding-home"><div class="wf-onboarding-status"><strong>Membership expired</strong><p>Review your membership and request a renewal to regain club access.</p></div></div>
-<a class="button" href="?view=profile#membership-billing">View renewal options</a>
-<?php elseif ($u['status'] === 'pending'): ?>
-<?php if ($onboarding): ?><div class="wf-onboarding-home"><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
-<?php if ($annualDirect && empty($annualDirect['verified_at'])) require dirname(__DIR__) . '/src/annual-payment-status.php'; ?></div><?php endif; ?>
-<a class="button" href="?view=profile<?= $onboarding ? '#membership-billing' : '' ?>"><?= h($onboarding['cta'] ?? 'Profile & membership') ?></a>
-<?php else: ?><div class="wf-actions wf-member-shortcuts">
-<a class="button" href="?view=experiences">Discover Events</a>
-<a class="button wf-secondary" href="?view=profile#membership-billing">Membership &amp; payments</a>
-<?php if ($home['sponsor_active']): ?><a class="button wf-secondary" href="?view=hosted-experiences">Hosted Experiences</a><?php endif; ?>
-</div><?php endif; ?>
-</div><?php if (!$u): ?><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
+</div><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
 <track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
-</video><?php else: ?><figure class="wf-member-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative Waterfront Mom Club yacht brunch concept"><figcaption>Club concept imagery</figcaption></figure><?php endif; ?></section>
-<?php if ($u && $u['status'] === 'active'): ?>
-<section class="wf-block wf-next-block"><div class="wf-next-heading"><p class="kicker">Your club calendar</p><h2>Next at Waterfront</h2></div>
-<?php if ($featured = ($home['experiences'][0] ?? null)): ?>
-<div class="wf-next-event"><span class="wf-next-mark" aria-hidden="true">W</span><div><h3><?= h($featured['title']) ?></h3><p><?= h(eastern($featured['starts_at'])) ?> · <?= h($featured['location']) ?></p></div></div>
-<?php else: ?><p>New experiences will appear here when the club publishes them.</p><?php endif; ?>
-<?php $upcoming = array_values(array_filter($home['reservations'], static fn($r) => (int)$r['ends_at'] > time() && $r['status'] !== 'cancelled')); ?>
-<?php if ($upcoming): ?><h3>Your upcoming plans</h3><ul><?php foreach (array_slice($upcoming,0,3) as $reservation): ?><li><?= h($reservation['title']) ?> · <?= h(match($reservation['status']) {'invited'=>'Invitation', 'waitlist'=>'Waiting list', default=>'Confirmed'}) ?></li><?php endforeach; ?></ul><?php endif; ?>
-<div class="wf-next-links"><a href="?view=mine">Open My Events <span aria-hidden="true">↗</span></a>
-<?php if ($home['galleries']): ?><a href="?view=memories">Recent memories <span aria-hidden="true">↗</span></a><?php endif; ?></div></section>
+</video></section>
 <?php endif; ?>
 <?php if ($home['partner_categories']): ?><section class="wf-block"><h2>Preferred Partners</h2>
 <p>A curated guide for members. Partner listings appear only after club review.</p>

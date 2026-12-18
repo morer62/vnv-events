@@ -81,6 +81,16 @@ async function assertNavContrast(page, name) {
     await page.keyboard.press('Shift+Tab');
     assert.ok(await active.evaluate(el=>getComputedStyle(el).outlineStyle!=='none'));
 }
+async function assertPrimary(control) {
+    for (const state of ['default','focus','hover']) {
+        if (state==='focus') await control.focus();
+        if (state==='hover') await control.hover();
+        await assertContrast(control);
+        assert.equal(await control.evaluate(el=>[el,...el.querySelectorAll('svg')]
+            .every(item=>getComputedStyle(item).color==='rgb(255, 255, 255)')),true,`Primary text and icons must stay white (${state})`);
+        assert.ok((await control.boundingBox()).height>=44);
+    }
+}
 const easternFields = new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
 function easternLocal(date) {
     const p = Object.fromEntries(easternFields.formatToParts(date).map(x=>[x.type,x.value]));
@@ -141,6 +151,9 @@ try {
     assert.equal(dashboard.user.status,'pending');
     assert.equal(dashboard.experiences.length,0);
     const memberCookie=await webSession(signup.email);
+    const pendingHome=await (await webRead('view=home',memberCookie)).text();
+    assert.match(pendingHome,/Welcome, QA Member[\s\S]*Choose your profile type[\s\S]*Continue my application/);
+    assert.doesNotMatch(pendingHome,/wf-home-photo|Guest list &amp; check-in|Review queues/);
     const pendingProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
     assert.match(pendingProfile,/Continue my application/);
     assert.doesNotMatch(pendingProfile,/name="bio"|name="area"/);
@@ -507,6 +520,11 @@ try {
     assert.equal((await webRead(hostedView,memberCookie)).status,403);
     assert.equal((await webRead(hostedView+'&event='+eventId,sponsorCookie)).status,403);
     assert.equal((await webAction(hostedView,sponsorCookie,{action:'host-experience-submit',experience:hostEventId})).status,303);
+    const sponsorReviewHome=await (await webRead('view=home',sponsorCookie)).text();
+    assert.match(sponsorReviewHome,/Your experience proposals[\s\S]*Local QA sponsor workshop[\s\S]*In Waterfront review/);
+    assert.doesNotMatch(sponsorReviewHome,/Guest list &amp; check-in/);
+    const adminReviewHome=await (await webRead('view=home',adminCookie)).text();
+    assert.match(adminReviewHome,/<span class="wf-home-queue-count">1<\/span>\s*<span><strong>Sponsor proposals/);
     const filteredEvents=await (await webRead(eventsView+'&mode=list&host=sponsors',adminCookie)).text();
     assert.match(filteredEvents,/QA Courtesy Studio[\s\S]*Awaiting Waterfront review/);
     assert.ok(filteredEvents.includes(hostTitle) && !filteredEvents.includes(draft.title));
@@ -533,7 +551,7 @@ try {
     assert.match(await (await webRead(eventsView+'&details='+hostEventId+'&tab=guests',adminCookie)).text(),/Arrival recorded/);
     const organizerCheckout='https://tickets.example.org/book?event=1&offer=2';
     const organizerTitle='QA Organizer Wellness Session';
-    const organizerDraft={...hostDraft,title:organizerTitle,organizer_checkout:organizerCheckout,
+    const organizerDraft={...hostDraft,title:organizerTitle,starts:easternLocal(new Date(hostNow+55*60000)),organizer_checkout:organizerCheckout,
         organizer_contact_kind:'whatsapp',organizer_contact:'(305) 555-0101'};
     const organizerSaved=await webAction(hostedView,sponsorCookie,{action:'host-experience-save',...organizerDraft});
     assert.equal(organizerSaved.status,303);
@@ -592,6 +610,14 @@ try {
         try {
             for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
                 await checkPanel(sponsorCookie,viewport,async page => {
+                    await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
+                    const workspace=page.locator('.wf-home');
+                    await workspace.getByRole('heading',{name:'Your sponsor workspace'}).waitFor();
+                    await workspace.getByRole('heading',{name:hostTitle,exact:true}).waitFor();
+                    await assertPrimary(workspace.getByRole('link',{name:'Guest list & check-in'}));
+                    assert.match(await workspace.getByRole('link',{name:'Guest list & check-in'}).getAttribute('href'),new RegExp('event='+hostEventId+'#roster-results$'));
+                    assert.equal(await workspace.getByRole('navigation',{name:'Review queues'}).count(),0);
+                    await page.screenshot({path:join(dir,'dashboard-sponsor-'+viewport.width+'.png'),animations:'disabled'});
                     await page.goto(base+'/index.php?'+hostedView,{waitUntil:'domcontentloaded'});
                     await page.locator('tr').filter({hasText:hostTitle}).getByRole('link',{name:'Guest list & check-in'}).click();
                     await page.getByRole('heading',{name:hostTitle,exact:true,level:2}).waitFor();
@@ -613,7 +639,13 @@ try {
                 });
                 await checkPanel(adminCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=home&requests=reviewed',{waitUntil:'domcontentloaded'});
-                    await assertContrast(page.locator('.wf-dashboard-copy .wf-hero-action'));
+                    const home=page.locator('.wf-home');
+                    await assertPrimary(home.getByRole('link',{name:'Manage experiences'}));
+                    const queues=home.getByRole('navigation',{name:'Review queues'});
+                    assert.equal(await queues.getByRole('link').count(),3);
+                    assert.ok((await queues.boundingBox()).y<340);
+                    assert.equal(await home.locator('img').count(),0);
+                    await page.screenshot({path:join(dir,'dashboard-admin-'+viewport.width+'.png'),animations:'disabled'});
                     await assertContrast(page.getByRole('link',{name:'Experience list',exact:true}));
                     await assertNavContrast(page,'Website request status');
                     const requestButton = page.getByRole('button',{name:'View details',exact:true});
@@ -652,6 +684,7 @@ try {
                     await page.evaluate(()=>window.scrollTo(0,0));
                     await page.screenshot({path:join(dir,'interest-insights-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                     await page.goto(base+'/index.php?'+eventsView+'&week='+easternLocal(new Date(hostNow+45*60000)).slice(0,10),{waitUntil:'domcontentloaded'});
+                    assert.ok((await page.getByRole('navigation',{name:'Experience week'}).getByRole('link',{name:'Today'}).boundingBox()).height>=44);
                     const calendar=page.getByRole('region',{name:'Weekly experience calendar'});
                     assert.equal(await calendar.locator('.wf-calendar-day').count(),7);
                     await page.getByRole('link',{name:/Proposals awaiting review/}).click();
@@ -722,10 +755,23 @@ try {
                 });
                 await checkPanel(staffDashboardCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
-                    await assertContrast(page.getByRole('link',{name:'View assignments',exact:false}).first());
+                    const home=page.locator('.wf-home');
+                    await home.getByRole('heading',{name:'Your event workspace'}).waitFor();
+                    await assertPrimary(home.getByRole('link',{name:'Guest list & check-in'}));
+                    assert.match(await home.getByRole('link',{name:'Guest list & check-in'}).getAttribute('href'),new RegExp('details='+eventId+'&tab=guests#roster-results$'));
+                    assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
+                    assert.equal(await home.locator('img').count(),0);
+                    await page.screenshot({path:join(dir,'dashboard-staff-'+viewport.width+'.png'),animations:'disabled'});
                 });
                 await checkPanel(memberCookie,viewport,async page => {
                     await page.goto(base+'/index.php?view=home',{waitUntil:'domcontentloaded'});
+                    const home=page.locator('.wf-home');
+                    await home.getByRole('heading',{name:organizerTitle}).waitFor();
+                    await assertPrimary(home.getByRole('link',{name:'Open My Events'}));
+                    if (viewport.width<=390) assert.ok((await page.locator('.wf-topbar').boundingBox()).height<80,'member header stays on one compact row');
+                    assert.equal(await home.getByText('Membership active',{exact:true}).count(),1);
+                    assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
+                    await page.screenshot({path:join(dir,'dashboard-member-'+viewport.width+'.png'),animations:'disabled'});
                     await assertContrast(page.getByRole('link',{name:'Discover Events',exact:true}));
                     await assertContrast(page.getByRole('link',{name:'Membership & payments',exact:true}));
                     await page.getByRole('link',{name:'Discover Events',exact:true}).click();
