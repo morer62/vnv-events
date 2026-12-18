@@ -27,10 +27,14 @@ final class VnvBrandAuthority
                 'width' => 520,
                 'height' => 650,
                 'role' => 'Event planning & creative direction',
+                'culinary_heritage' => [
+                    'name' => 'La Ensaimada',
+                    'url' => 'https://laensaimada.net/',
+                    'description' => 'Mary’s family founded this Caracas pastry shop, carrying on a Mallorcan culinary tradition that dates to the 1950s. That heritage shapes how she approaches food and hospitality at VNV Events.',
+                ],
                 'highlights' => [
                     'Business administration' => 'Studied at Universidad Metropolitana in Caracas, where she developed her approach to service operations.',
                     'Hospitality strategy' => 'Advised hospitality and creative businesses in South Florida and Latin America on the guest experience.',
-                    'Design and delivery' => 'Leads the planning, creative direction and hospitality behind VNV events.',
                 ],
             ],
             'jonathan-moreno' => [

@@ -36,6 +36,12 @@
                         <h3 id="{{ slug }}"><a href="{{ founder.url }}">{{ founder.name }}&nbsp;<span aria-hidden="true">↗</span></a></h3>
                         <p class="vnv-commitment-role">{{ founder.role }}</p>
                         <ul class="vnv-commitment-highlights">
+                            {% if founder.culinary_heritage is defined %}
+                                <li>
+                                    <strong><a class="vnv-commitment-text-link" href="{{ founder.culinary_heritage.url }}">{{ founder.culinary_heritage.name }}</a></strong>
+                                    {{ founder.culinary_heritage.description }}
+                                </li>
+                            {% endif %}
                             {% for label, detail in founder.highlights %}
                                 <li><strong>{{ label }}</strong>{{ detail }}</li>
                             {% endfor %}
