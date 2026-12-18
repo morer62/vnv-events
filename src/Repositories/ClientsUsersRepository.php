@@ -125,6 +125,10 @@ class ClientsUsersRepository extends BaseRepository
         ";
         
         $params = [':owner' => $ownerId];
+        if (isset($filters['level'])) {
+            $sql .= ' AND u.level = :level';
+            $params[':level'] = (int)$filters['level'];
+        }
         
         if (!empty($filters["name"])) {
             $sql .= " AND (u.name LIKE :name OR u.lastname LIKE :name)";

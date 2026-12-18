@@ -372,7 +372,9 @@ class UserInstitutionsRepository
 
     public function getUsersForInstitution(int $institutionId, array $filters = []): array
     {
-        $whereConditions = ["u.is_active = 1"];
+        $includeInactive = !empty($filters['include_inactive']);
+        $whereConditions = $includeInactive ? ['1=1'] : ['u.is_active = 1', 'ui.is_active = 1'];
+        $activeRelationship = $includeInactive ? '' : 'AND ui2.is_active = 1';
         $params = [
             ':institution_id1' => $institutionId,
             ':institution_id2' => $institutionId,
@@ -397,6 +399,10 @@ class UserInstitutionsRepository
         if (isset($filters['level'])) {
             $whereConditions[] = "u.level = :level";
             $params[':level'] = $filters['level'];
+        }
+        if (isset($filters['user_id'])) {
+            $whereConditions[] = 'u.id = :user_id';
+            $params[':user_id'] = $filters['user_id'];
         }
 
         $whereClause = implode(" AND ", $whereConditions);
@@ -429,22 +435,21 @@ class UserInstitutionsRepository
                 OR 
                 ui.secondary_institution_id = :institution_id4
             )
-            AND ui.is_active = 1
             AND ui.id = (
                 SELECT ui2.id 
                 FROM user_institutions ui2 
                 WHERE ui2.user_id = u.id 
-                  AND ui2.is_active = 1
+                  {$activeRelationship}
                   AND (
                       (ui2.institution_id = :institution_id5 AND ui2.secondary_institution_id IS NULL) 
                       OR 
                       ui2.secondary_institution_id = :institution_id5
                   )
-                ORDER BY 
+                ORDER BY ui2.is_active DESC,
                     CASE 
                         WHEN ui2.institution_id = :institution_id5 AND ui2.secondary_institution_id IS NULL THEN 1
                         WHEN ui2.secondary_institution_id = :institution_id5 THEN 2
-                    END
+                    END, ui2.id DESC
                 LIMIT 1
             )
             ORDER BY 

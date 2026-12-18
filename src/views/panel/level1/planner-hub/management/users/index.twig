@@ -2,9 +2,10 @@
 {% import 'templates/macros.twig' as macros %}
 
 {% block body %}
+{% set clients_view = active_tab == 'clients' %}
 <h1 class="h3 mb-3">
-    <i class="align-middle" data-feather="users"></i>
-    My Users
+    <i class="align-middle" data-feather="{{ clients_view ? 'user-check' : 'users' }}"></i>
+    {{ clients_view ? 'Clients' : 'Team' }}
 </h1>
 
 {{ macros.breadcrumb2() }}
@@ -12,30 +13,20 @@
 <div class="card">
     <div class="card-body">
 
-        <a href="{{ path(current_location ~ '/create') }}" class="btn btn-primary mb-3">
-            <i class="align-middle" data-feather="plus"></i> Add New User
+        <a href="{{ path('panel/planner-hub/management/users/create') }}?type={{ clients_view ? 'client' : 'team' }}" class="btn btn-primary mb-3">
+            <i class="align-middle" data-feather="plus"></i> {{ clients_view ? 'Add Client' : 'Add Team Member' }}
         </a>
 
-        <a href="{{ path('panel/planner-hub/management/orders/orders/create') }}" class="btn btn-dark mb-3">
-            <i data-feather="plus"></i>
-            Create new estimate
-        </a>
+        {% if clients_view %}
+            <a href="{{ path('panel/planner-hub/management/orders/orders/create') }}" class="btn btn-dark mb-3">
+                <i data-feather="plus"></i> Create new estimate
+            </a>
+        {% elseif vnv_staff_access %}
+            <a href="{{ path('panel/staff') }}?scope=active" class="btn btn-outline-primary mb-3">Staff roster</a>
+        {% endif %}
 
-        <ul class="nav nav-tabs mb-4" id="userTabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="members-tab" data-bs-toggle="tab" data-bs-target="#members" type="button" role="tab" aria-controls="members" aria-selected="true">
-                    <i data-feather="users"></i> Team Members
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="clients-tab" data-bs-toggle="tab" data-bs-target="#clients" type="button" role="tab" aria-controls="clients" aria-selected="false">
-                    <i data-feather="briefcase"></i> Clients
-                </button>
-            </li>
-        </ul>
-
-        <div class="tab-content" id="userTabsContent">
-            <div class="tab-pane fade show active" id="members" role="tabpanel" aria-labelledby="members-tab">
+        {% if not clients_view %}
+            <div id="members">
                 <form method="get" class="row g-2 mb-4">
                     <input type="hidden" name="active_tab" value="members">
                     <div class="col-md-4">
@@ -150,7 +141,8 @@
                 </div>
             </div>
 
-            <div class="tab-pane fade" id="clients" role="tabpanel" aria-labelledby="clients-tab">
+        {% else %}
+            <div id="clients">
                 <form method="get" class="row g-2 mb-4">
                     <input type="hidden" name="active_tab" value="clients">
                     <div class="col-md-4">
@@ -213,28 +205,9 @@
                     </table>
                 </div>
             </div>
-        </div>
+        {% endif %}
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const activeTab = urlParams.get('active_tab');
-    
-    if (activeTab === 'clients') {
-        const clientsTab = document.getElementById('clients-tab');
-        const clientsPane = document.getElementById('clients');
-        const membersTab = document.getElementById('members-tab');
-        const membersPane = document.getElementById('members');
-        
-        membersTab.classList.remove('active');
-        membersPane.classList.remove('show', 'active');
-        clientsTab.classList.add('active');
-        clientsPane.classList.add('show', 'active');
-    }
-});
-</script>
 
 {% endblock %}
 

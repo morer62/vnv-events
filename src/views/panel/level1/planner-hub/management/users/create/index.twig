@@ -1041,6 +1041,8 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('emailInput').value = '{{ staff_candidate.email|e('js') }}';
     document.getElementById('emailInput').readOnly = true;
     showModal('emailValidationModal');
+    {% elseif initial_user_type %}
+    selectUserType('{{ initial_user_type }}');
     {% endif %}
     document.querySelectorAll('.user-type-card').forEach(card => {
         card.addEventListener('click', function() {

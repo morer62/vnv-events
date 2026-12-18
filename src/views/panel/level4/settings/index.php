@@ -43,7 +43,7 @@ $router->post(function () {
             if (($_POST['confirm_withdrawal'] ?? '') !== '1') {
                 throw new DomainException('Confirm that you want to leave the staff roster.');
             }
-            (new VnvRecruitmentRepository(VnvRecruitment::owner()))->withdrawMember((int)$user->getId());
+            (new VnvRecruitmentRepository(VnvRecruitment::owner()))->setRosterStatus((int)$user->getId(), 'withdrawn');
             MessageUtil::setMessage('You are no longer on the active VNV staff roster.');
         } catch (DomainException $e) {
             MessageUtil::setMessage($e->getMessage());

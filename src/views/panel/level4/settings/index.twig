@@ -12,7 +12,7 @@
             <div class="card-body">
                 <h2 id="vnv-staff-settings" class="h4">VNV staff roster</h2>
                 {% if staff_membership.status == 'staff' %}
-                    <p>Leave the active roster if you no longer want to receive offers for future event assignments. You can still access your account and work history.</p>
+                    <p>Leave the active roster if you’re no longer available for event work. You can still access your account and work history.</p>
                     <form method="post">
                         <input type="hidden" name="_token" value="{{ roster_csrf }}">
                         <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="confirm_withdrawal" value="1" required> I want to leave the active roster.</label>

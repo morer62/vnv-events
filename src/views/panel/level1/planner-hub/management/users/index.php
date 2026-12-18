@@ -19,13 +19,12 @@ $router->get(function () {
         LocationUtils::redirectInternal("login");
     }
 
-    $repo = new UserRepository();
     $clientsUsersRepo = new ClientsUsersRepository();
     $userInstitutionService = new UserInstitutionService();
 
     $filters = [];
 
-    $activeTab = $_GET["active_tab"] ?? "members";
+    $activeTab = ($_GET["active_tab"] ?? '') === 'clients' ? 'clients' : 'members';
     
     $memberName = $_GET["member_name"] ?? null;
     $memberEmail = $_GET["member_email"] ?? null;
@@ -39,7 +38,7 @@ $router->get(function () {
         if ($memberEmail) {
             $filters["email"] = $memberEmail;
         }
-    } elseif ($activeTab === "clients") {
+    } else {
         if ($clientName) {
             $filters["name"] = $clientName;
         }
@@ -76,40 +75,12 @@ $router->get(function () {
     
     $teamMembers = [];
     $clients = [];
+    $memberLatestContracts = [];
+    $currentInstitution = null;
     
-    if ($institutionId && $currentOwnerId) {
+    if ($institutionId && $currentOwnerId && $activeTab === 'members') {
         $userInstitutionsRepo = new \App\Repositories\UserInstitutionsRepository();
-        
-        // Get team members from user_institutions (level 4 users linked to this institution)
-        $memberFilters = $filters;
-        $memberFilters["level"] = 4;
-        $linkedTeamMembers = $userInstitutionsRepo->getUsersForInstitution($institutionId, $memberFilters);
-        
-        // Get team members directly owned by the institution owner
-        $directTeamMembers = $repo->getAllFlexible(array_merge($filters, [
-            "id_owner" => $currentOwnerId,
-            "level" => 4
-        ]));
-        
-        // Add user_institutions data to direct team members
-        foreach ($directTeamMembers as $member) {
-            $userInstitutionRecord = $userInstitutionsRepo->getUserInstitutionRecord($member->id, $institutionId);
-            if ($userInstitutionRecord) {
-                $member->institution_role_id = $userInstitutionRecord->role_id;
-                $member->institution_hourly_rate = $userInstitutionRecord->hourly_rate;
-                $member->role_name = $userInstitutionRecord->role_name ?? null;
-                $member->institution_relationship = $userInstitutionRecord->secondary_institution_id ? 'secondary' : 'primary';
-                $teamMembers[] = $member;
-            }
-        }
-
-        // Merge and remove duplicates based on user ID
-        $allTeamMembers = array_merge($linkedTeamMembers, $teamMembers);
-        $teamMembersById = [];
-        foreach ($allTeamMembers as $member) {
-            $teamMembersById[$member->id] = $member;
-        }
-        $teamMembers = array_values($teamMembersById);
+        $teamMembers = $userInstitutionsRepo->getUsersForInstitution((int)$institutionId, $filters + ['level' => 4]);
 
         $managerDb = new \App\Repositories\Connection();
         foreach ($teamMembers as $member) {
@@ -123,7 +94,6 @@ $router->get(function () {
         $managerDb->bind(':owner',(int)$currentOwnerId);$managerDb->bind(':email',$_ENV['VNV_DEFAULT_MANAGER_EMAIL']??'info@vnvevents.com');
         $managerReplacements=$managerDb->fetchAll();
 
-        $memberLatestContracts = [];
         if ($teamMembers) {
             $contractRepo = new \App\Repositories\TeamMemberContractsRepository();
             $memberLatestContracts = $contractRepo->getLatestByMembers(
@@ -134,13 +104,12 @@ $router->get(function () {
                 $member->team_contract = $memberLatestContracts[(int)$member->id] ?? null;
             }
         }
-        
-        $clients = $clientsUsersRepo->getClientsByOwner($currentOwnerId, $filters);
-        
+    } elseif ($currentOwnerId && $activeTab === 'clients') {
+        $clients = $clientsUsersRepo->getClientsByOwner($currentOwnerId, $filters + ['level' => 5]);
+    }
+
+    if ($institutionId && $currentOwnerId) {
         $currentInstitution = $userInstitutionService->getCurrentInstitutionContext($user->getId());
-    } else {
-        $currentInstitution = null;
-        $memberLatestContracts = [];
     }
 
     $availableInstitutions = $userInstitutionService->getUserAvailableInstitutions($user->getId());

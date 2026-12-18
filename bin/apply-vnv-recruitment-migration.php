@@ -78,4 +78,14 @@ $db->query('SELECT id, id_owner, user_id, status, training_end, completed_at, no
 $db->execute();
 $db->query('SELECT application_id, file_extension, file_data FROM vnv_recruitment_resumes LIMIT 0');
 $db->execute();
+$db->query(<<<'SQL'
+CREATE TABLE IF NOT EXISTS vnv_staff_roster_status (
+    id_owner INT NOT NULL,
+    user_id INT NOT NULL,
+    status ENUM('staff','archived','withdrawn') NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_owner, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL);
+$db->execute();
 echo "VNV recruitment schema ready.\n";

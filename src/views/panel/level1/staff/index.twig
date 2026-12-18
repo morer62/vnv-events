@@ -1,6 +1,8 @@
 {% extends 'templates/base.admin.twig' %}
 {% block body %}
 {% set staff_path = path('panel/staff') %}
+{% set team_path = path('panel/planner-hub/management/users') %}
+{% set team_edit_path = path('panel/planner-hub/management/users/edit') %}
 <div class="container-fluid py-4">
     <h1 class="h2 mb-3">Staff</h1>
     {% if notice %}<p class="alert {{ notice.ok ? 'alert-success' : 'alert-danger' }}" role="status">{{ notice.message }}</p>{% endif %}
@@ -8,12 +10,13 @@
         {% set member = application %}
         {% set role = roles[member.role_key]|default({}) %}
         {% set closed = member.status in ['archived','withdrawn'] %}
+        {% set display_status = linked_member ? linked_member.status : member.status %}
         <a class="btn btn-outline-secondary mb-3" href="{{ staff_path }}">Back to staff</a>
         <div class="row g-3">
             <div class="col-lg-5">
                 <div class="card"><div class="card-body">
                     <h2 class="h3">{{ member.first_name }} {{ member.last_name }}</h2>
-                    <p class="{{ closed ? 'text-danger fw-bold' : 'fw-bold' }}">{{ stages[member.status] }}</p>
+                    <p class="{{ display_status in ['archived','withdrawn','inactive'] ? 'text-danger fw-bold' : 'fw-bold' }}">{{ stages[display_status] }}</p>
                     <p><strong>Primary role</strong><br>{{ departments[role.department].label|default('') }} · {{ role.label|default(member.role_key) }}</p>
                     {% if additional_roles %}
                         <h3 class="h5">Additional roles</h3>
@@ -120,7 +123,10 @@
                         </form>
                     </div></div>
                 {% endif %}
-                {% if not closed %}
+                {% if linked_member %}
+                    <a class="btn btn-outline-primary" href="{{ staff_path }}?scope={{ linked_member.status == 'staff' ? 'active' : 'archived' }}">Open staff roster</a>
+                    <a class="btn btn-outline-secondary" href="{{ team_edit_path }}?id={{ linked_member.id }}">Open Team profile</a>
+                {% elseif not closed %}
                     <form method="post" action="{{ staff_path }}">
                         <input type="hidden" name="_token" value="{{ staff_csrf }}">
                         <input type="hidden" name="id" value="{{ member.id }}">
@@ -133,8 +139,9 @@
     {% else %}
         <nav aria-label="Staff views" class="d-flex flex-wrap gap-2 mb-3">
             {% for key, title in {'applications':'Applications','active':'Active staff','archived':'Archived & withdrawn'} %}
-                <a class="btn {{ scope == key ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ staff_path }}?scope={{ key }}">{{ title }}</a>
+                <a class="btn {{ scope == key ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ staff_path }}?scope={{ key }}"{% if scope == key %} aria-current="page"{% endif %}>{{ title }}</a>
             {% endfor %}
+            <a class="btn btn-outline-secondary" href="{{ team_path }}">Back to Team</a>
         </nav>
         <form class="d-flex flex-wrap align-items-end gap-2 mb-3" method="get" action="{{ staff_path }}">
             <input type="hidden" name="scope" value="{{ scope }}">
@@ -142,10 +149,46 @@
                 <select class="form-select" name="department">
                     <option value="">All departments</option>
                     {% for key, data in departments %}<option value="{{ key }}" {{ department == key ? 'selected' }}>{{ data.label }}</option>{% endfor %}
+                    {% if scope != 'applications' %}<option value="unassigned" {{ department == 'unassigned' ? 'selected' }}>Unassigned department</option>{% endif %}
                 </select>
             </label>
             <button class="btn btn-outline-primary">Filter</button>
         </form>
+        {% if roster is not empty %}
+            <section class="card mb-3" aria-labelledby="staff-roster-heading">
+                <div class="card-header"><h2 class="h4 m-0" id="staff-roster-heading">{{ scope == 'archived' ? 'Archived team members' : 'Active team members' }}</h2></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Department</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                        <tbody>
+                            {% for member in roster %}
+                                {% set role = roles[member.role_key]|default({}) %}
+                                <tr>
+                                    <th scope="row"><a href="{{ team_edit_path }}?id={{ member.id }}">{{ member.name }}</a></th>
+                                    <td>{{ role.label|default(member.role_name)|default('—') }}</td>
+                                    <td>{{ departments[role.department].label|default('—') }}</td>
+                                    <td><span class="badge {{ scope == 'active' ? 'bg-success' : 'bg-danger' }}">{{ stages[member.status] }}</span></td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            {% if member.application_id %}<a class="btn btn-sm btn-outline-primary" href="{{ staff_path }}?id={{ member.application_id }}">View application</a>{% endif %}
+                                            {% if member.status != 'inactive' %}
+                                                <form method="post" action="{{ staff_path }}">
+                                                    <input type="hidden" name="_token" value="{{ staff_csrf }}">
+                                                    <input type="hidden" name="user_id" value="{{ member.id }}">
+                                                    <input type="hidden" name="department" value="{{ department }}">
+                                                    <button class="btn btn-sm {{ scope == 'active' ? 'btn-outline-danger' : 'btn-outline-primary' }}" name="action" value="{{ scope == 'active' ? 'archive_member' : 'restore_member' }}">{{ scope == 'active' ? 'Archive' : 'Restore' }}</button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {% endif %}
+        {% if scope == 'archived' and groups is not empty %}<h2 class="h4 mt-4">Archived applications</h2>{% endif %}
         {% for key, data in departments %}
             {% if groups[key]|default([]) is not empty %}
                 <section class="card" aria-labelledby="staff-{{ key }}">
@@ -160,7 +203,7 @@
                                     <td>{{ roles[row.role_key].label|default(row.role_key) }}</td>
                                     <td>{{ tracks[row.track]|default(row.track) }}</td>
                                     <td>{{ counties[row.county]|default(row.county) }}</td>
-                                    <td>{{ scope == 'archived' and row.status == 'staff' ? 'Account inactive' : stages[row.status] }}</td>
+                                    <td>{{ scope == 'archived' and row.status == 'staff' ? 'Team account unavailable' : stages[row.status] }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -169,7 +212,7 @@
                 </section>
             {% endif %}
         {% endfor %}
-        {% if groups is empty %}<p>No records in this view.</p>{% endif %}
+        {% if groups is empty and roster is empty %}<p>No records in this view.</p>{% endif %}
         {% if page > 1 or has_more %}
             <nav class="d-flex gap-2" aria-label="Staff pages">
                 {% if page > 1 %}<a class="btn btn-outline-primary" href="{{ staff_path }}?scope={{ scope }}&amp;department={{ department }}&amp;page={{ page - 1 }}">Previous</a>{% endif %}

@@ -83,14 +83,15 @@ final class VnvRecruitmentRepository
             ORDER BY id DESC LIMIT :max", ['max' => $limit])->fetchAll();
     }
 
-    public function page(string $scope, array $roles, int $offset): array
+    public function page(string $scope, array $roles, int $offset, array $rosterUserIds = []): array
     {
-        $where = match ($scope) {
-            'active' => "a.status='staff' AND u.is_active=1 AND u.level=4",
-            'archived' => "(a.status IN ('withdrawn','archived') OR
-                (a.status='staff' AND (u.id IS NULL OR COALESCE(u.is_active,0)<>1 OR u.level<>4)))",
-            default => "a.status IN ('new','virtual','onsite','training','approved')",
-        };
+        $where = $scope === 'archived'
+            ? "a.status IN ('withdrawn','archived','staff')"
+            : "a.status IN ('new','virtual','onsite','training','approved')";
+        if ($scope === 'archived' && $rosterUserIds !== []) {
+            $ids = implode(',', array_map('intval', $rosterUserIds));
+            $where .= " AND (a.user_id IS NULL OR a.user_id NOT IN ($ids))";
+        }
         $params = ['offset' => $offset];
         if ($roles !== []) {
             $where .= ' AND a.role_key IN (' . implode(',', array_map(static fn(int $i) => ":role$i", array_keys($roles))) . ')';
@@ -98,8 +99,8 @@ final class VnvRecruitmentRepository
                 $params["role$i"] = $role;
             }
         }
-        return $this->query("SELECT a.id,a.first_name,a.last_name,a.role_key,a.track,a.county,a.status,u.is_active
-            FROM vnv_recruitment_applications a LEFT JOIN users u ON u.id=a.user_id
+        return $this->query("SELECT a.id,a.first_name,a.last_name,a.role_key,a.track,a.county,a.status
+            FROM vnv_recruitment_applications a
             WHERE a.id_owner=:owner AND $where ORDER BY a.role_key,a.id DESC LIMIT 41 OFFSET :offset", $params)->fetchAll();
     }
 
@@ -151,21 +152,71 @@ final class VnvRecruitmentRepository
 
     public function archive(int $id, bool $withdrawal): void
     {
+        $application = $this->find($id);
+        if ($application && $application->user_id && $this->member((int)$application->user_id)) {
+            $this->setRosterStatus((int)$application->user_id, $withdrawal ? 'withdrawn' : 'archived');
+            return;
+        }
         $db = $this->query("UPDATE vnv_recruitment_applications SET status=:status
             WHERE id_owner=:owner AND id=:id AND status NOT IN ('archived','withdrawn')",
             ['id' => $id, 'status' => $withdrawal ? 'withdrawn' : 'archived']);
         $db->execute();
     }
 
-    public function member(int $userId): object|false
+    public function roster(?int $userId = null): array
     {
-        return $this->query('SELECT id,status FROM vnv_recruitment_applications WHERE id_owner=:owner AND user_id=:user_id',
-            ['user_id' => $userId])->fetchOne();
+        $institution = (new InstitutionProfileRepository())->getByOwner($this->owner);
+        if (!$institution) {
+            return [];
+        }
+        $filters = ['level' => 4, 'include_inactive' => true];
+        if ($userId !== null) {
+            $filters['user_id'] = $userId;
+        }
+        $accounts = (new UserInstitutionsRepository())->getUsersForInstitution((int)$institution->id, $filters);
+        if ($accounts === []) {
+            return [];
+        }
+
+        $userFilter = $userId === null ? '' : ' AND user_id=:user_id';
+        $params = $userId === null ? [] : ['user_id' => $userId];
+        $applications = array_column($this->query(
+            "SELECT id,user_id,role_key,status FROM vnv_recruitment_applications
+             WHERE id_owner=:owner AND user_id IS NOT NULL$userFilter", $params
+        )->fetchAll(), null, 'user_id');
+        $statuses = array_column($this->query(
+            "SELECT user_id,status FROM vnv_staff_roster_status WHERE id_owner=:owner$userFilter", $params
+        )->fetchAll(), 'status', 'user_id');
+
+        $members = [];
+        foreach ($accounts as $account) {
+            $application = $applications[$account->id] ?? null;
+            $activeAccount = (int)$account->is_active === 1 && (int)$account->institution_active === 1;
+            $members[$account->id] = (object)[
+                'id' => (int)$account->id,
+                'name' => trim($account->name . ' ' . $account->lastname),
+                'role_name' => $account->role_name,
+                'application_id' => $application->id ?? null,
+                'role_key' => $application->role_key ?? null,
+                'status' => $activeAccount ? ($statuses[$account->id] ?? $application->status ?? 'staff') : 'inactive',
+            ];
+        }
+        return $members;
     }
 
-    public function withdrawMember(int $userId): void
+    public function member(int $userId): object|false
     {
-        $this->query("UPDATE vnv_recruitment_applications SET status='withdrawn'
-            WHERE id_owner=:owner AND user_id=:user_id AND status='staff'", ['user_id' => $userId])->execute();
+        return $this->roster($userId)[$userId] ?? false;
+    }
+
+    public function setRosterStatus(int $userId, string $status): void
+    {
+        $member = $this->member($userId);
+        if (!$member || $member->status === 'inactive') {
+            throw new DomainException('An active VNV Team Member account is required.');
+        }
+        $this->query('INSERT INTO vnv_staff_roster_status (id_owner,user_id,status) VALUES (:owner,:user_id,:status)
+            ON DUPLICATE KEY UPDATE status=VALUES(status)',
+            ['user_id' => $userId, 'status' => $status])->execute();
     }
 }

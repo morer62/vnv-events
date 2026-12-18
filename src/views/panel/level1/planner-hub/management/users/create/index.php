@@ -112,6 +112,11 @@ $router->get(function () {
         "categories" => $categories,
         "candidate" => $candidate,
         "staff_candidate" => approvedStaffCandidate((int)($_GET['staff_application'] ?? 0)),
+        "initial_user_type" => match ($_GET['type'] ?? '') {
+            'team' => '4',
+            'client' => '5',
+            default => '',
+        },
         "staff_csrf" => VnvRecruitment::token('provision'),
         "newClientForEstimate" => $newClientForEstimate,
         'base_url' => $_ENV["APP_URL"] ?? ''

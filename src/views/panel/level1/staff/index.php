@@ -18,8 +18,9 @@ if (!$user || (int)$user->getLevel() !== 1 || (int)$user->getOwner() !== VnvRecr
 header('Cache-Control: private, no-store');
 $repository = new VnvRecruitmentRepository(VnvRecruitment::owner());
 $roles = VnvRecruitment::roles();
+$rosterStages = VnvRecruitment::STAGES + ['inactive' => 'Inactive account or institution'];
 $router = new Router();
-$router->get(static function () use ($user, $repository, $roles) {
+$router->get(static function () use ($user, $repository, $roles, $rosterStages) {
     $id = max(0, (int)($_GET['id'] ?? 0));
     if (isset($_GET['resume'])) {
         $resume = $repository->resume($id);
@@ -36,7 +37,7 @@ $router->get(static function () use ($user, $repository, $roles) {
     }
     $scope = in_array($_GET['scope'] ?? '', ['active', 'archived'], true) ? $_GET['scope'] : 'applications';
     $department = is_string($_GET['department'] ?? null) ? $_GET['department'] : '';
-    if (!isset(VnvRecruitment::DEPARTMENTS[$department])) {
+    if (!isset(VnvRecruitment::DEPARTMENTS[$department]) && !($department === 'unassigned' && $scope !== 'applications')) {
         $department = '';
     }
     $page = max(1, min(10000, (int)($_GET['page'] ?? 1)));
@@ -53,8 +54,17 @@ $router->get(static function () use ($user, $repository, $roles) {
             'application' => $selected, 'role' => $roles[$selected->role_key]['label'] ?? $selected->role_key,
         ]);
     }
-    $filter = $department === '' ? [] : array_keys(VnvRecruitment::DEPARTMENTS[$department]['roles']);
-    $rows = $selected ? [] : $repository->page($scope, $filter, ($page - 1) * 40);
+    $filter = array_keys(VnvRecruitment::DEPARTMENTS[$department]['roles'] ?? []);
+    $linkedMember = $selected && $selected->user_id ? $repository->member((int)$selected->user_id) : false;
+    $roster = !$selected && $scope !== 'applications' ? $repository->roster() : [];
+    $rosterRows = array_filter($roster, static function (object $member) use ($scope, $roles, $department): bool {
+        $memberDepartment = $roles[$member->role_key]['department'] ?? 'unassigned';
+        return ($member->status === 'staff') === ($scope === 'active')
+            && ($department === '' || $department === $memberDepartment);
+    });
+    uasort($rosterRows, static fn (object $first, object $second): int => strcasecmp($first->name, $second->name));
+    $rows = $selected || $scope === 'active' || $department === 'unassigned'
+        ? [] : $repository->page($scope, $filter, ($page - 1) * 40, array_keys($roster));
     $groups = [];
     foreach (array_slice($rows, 0, 40) as $row) {
         $groups[$roles[$row->role_key]['department'] ?? 'production'][] = $row;
@@ -64,8 +74,9 @@ $router->get(static function () use ($user, $repository, $roles) {
     return TemplateResponse::render(__DIR__ . '/index.twig', [
         'user' => $user, 'staff_csrf' => VnvRecruitment::token('staff'), 'notice' => $notice,
         'scope' => $scope, 'department' => $department, 'page' => $page, 'has_more' => count($rows) > 40,
-        'stages' => VnvRecruitment::STAGES, 'tracks' => VnvRecruitment::TRACKS, 'counties' => VnvRecruitment::COUNTIES,
+        'stages' => $rosterStages, 'tracks' => VnvRecruitment::TRACKS, 'counties' => VnvRecruitment::COUNTIES,
         'roles' => $roles, 'departments' => VnvRecruitment::DEPARTMENTS, 'groups' => $groups, 'application' => $selected,
+        'roster' => $rosterRows, 'linked_member' => $linkedMember,
         'references' => $selected ? (json_decode($selected->reference_contacts ?? '', true) ?: []) : [],
         'weekdays' => VnvRecruitment::WEEKDAYS,
         'availability' => $selected ? (json_decode($selected->availability_schedule ?? '', true) ?: []) : [],
@@ -77,13 +88,27 @@ $router->get(static function () use ($user, $repository, $roles) {
 
 $router->post(static function () use ($repository) {
     $id = max(0, (int)($_POST['id'] ?? 0));
+    $redirect = VnvRecruitment::PANEL . '?id=' . $id;
+    $action = $_POST['action'] ?? '';
     try {
         VnvRecruitment::requireToken('staff', $_POST['_token'] ?? null);
-        if (!$repository->find($id)) {
+        if (in_array($action, ['archive_member', 'restore_member'], true)) {
+            $scope = $action === 'archive_member' ? 'active' : 'archived';
+            $redirect = VnvRecruitment::PANEL . '?scope=' . $scope;
+            $department = $_POST['department'] ?? '';
+            if (is_string($department) && ($department === 'unassigned' || isset(VnvRecruitment::DEPARTMENTS[$department]))) {
+                $redirect .= '&department=' . rawurlencode($department);
+            }
+        } elseif (!$repository->find($id)) {
             throw new DomainException('Application not found.');
         }
-        $action = $_POST['action'] ?? '';
         switch ($action) {
+            case 'archive_member':
+            case 'restore_member':
+                $archiving = $action === 'archive_member';
+                $repository->setRosterStatus((int)($_POST['user_id'] ?? 0), $archiving ? 'archived' : 'staff');
+                $message = $archiving ? 'Team member archived from the staff roster.' : 'Team member restored to the staff roster.';
+                break;
             case 'schedule':
                 $repository->schedule($id, $_POST);
                 $message = 'Application schedule saved.';
