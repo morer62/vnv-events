@@ -479,6 +479,57 @@
       margin-top:.8rem;
     }
 
+    .vnv-staff-applications__list{
+      display:grid;
+      gap:.6rem;
+      margin:0;
+      padding:0;
+      list-style:none;
+    }
+
+    .vnv-staff-applications__row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      gap:.5rem 1rem;
+      padding:.75rem 1rem;
+    }
+
+    .vnv-staff-applications__name{
+      flex:1 1 14rem;
+      min-width:0;
+      overflow-wrap:anywhere;
+    }
+
+    .vnv-staff-applications__stage{
+      display:inline-flex;
+      align-items:center;
+      gap:.65rem;
+    }
+
+    .vnv-staff-applications__stage .vnv-request-count{
+      padding:.25rem .65rem;
+      font-size:.78rem;
+    }
+
+    .vnv-staff-applications__link{
+      color:#8ee0de;
+      text-decoration:none;
+    }
+
+    .vnv-staff-applications__link:hover{
+      background:rgba(94,198,196,.12);
+      border-color:rgba(142,224,222,.5);
+      color:#b5f3f1;
+      text-decoration:none;
+    }
+
+    .vnv-staff-applications__link:focus-visible{
+      outline:2px solid #8ee0de;
+      outline-offset:3px;
+    }
+
     .vnv-growth-board{
       margin-top:2rem;
       background:#fff;
@@ -667,19 +718,27 @@
 
   {% include 'panel/level1/home/_event_requests.twig' %}
   {% if staffApplications is defined and staffApplications is not null %}
-    <section class="card mt-3" aria-labelledby="staff-applications-heading">
-      <div class="card-header d-flex flex-wrap justify-content-between gap-2 align-items-center">
-        <h2 id="staff-applications-heading" class="h4 mb-0">Staff applications</h2>
-        <a class="btn btn-outline-primary" href="{{ path('panel/staff') }}">Open Staff</a>
+    <section class="vnv-request-board" aria-labelledby="staff-applications-heading">
+      <div class="vnv-request-board__head align-items-center">
+        <h2 id="staff-applications-heading" class="mb-0">Staff applications</h2>
+        <a class="vnv-lead-tab vnv-staff-applications__link" href="{{ path('panel/staff') }}">Open Staff <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
       </div>
       {% if staffApplications is empty %}
-        <p class="card-body mb-0">No open applications.</p>
+        <div class="vnv-lead-empty">No open applications.</div>
       {% else %}
-        <ul class="list-group list-group-flush">
+        <ul class="vnv-staff-applications__list" role="list">
           {% for applicant in staffApplications %}
-            <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
-              <a href="{{ path('panel/staff') }}?id={{ applicant.id }}">{{ applicant.first_name }} {{ applicant.last_name }}</a>
-              <span>{{ staffRoles[applicant.role_key].label|default('') }} · {{ staffStages[applicant.status] }}</span>
+            <li>
+              <a class="vnv-request-card vnv-staff-applications__row vnv-staff-applications__link" href="{{ path('panel/staff') }}?id={{ applicant.id }}" aria-labelledby="staff-applicant-{{ applicant.id }}">
+                <span class="vnv-staff-applications__name">
+                  <strong id="staff-applicant-{{ applicant.id }}">{{ applicant.first_name }} {{ applicant.last_name }}</strong>
+                  <small>{{ staffRoles[applicant.role_key].label|default('') }}</small>
+                </span>
+                <span class="vnv-staff-applications__stage">
+                  <span class="vnv-request-count">{{ staffStages[applicant.status] }}</span>
+                  <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </span>
+              </a>
             </li>
           {% endfor %}
         </ul>
