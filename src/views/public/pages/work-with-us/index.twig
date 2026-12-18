@@ -135,9 +135,9 @@
                         <label for="work-video" hidden>Video sample link
                             <input id="work-video" name="video_url" type="url" maxlength="500" placeholder="https://" value="{{ old.video_url|default('') }}" disabled>
                         </label>
-                        <label for="work-resume">Résumé <span>(optional)</span>
+                        <label for="work-resume">Résumé <span>(required)</span>
                             <small id="work-resume-help">PDF or DOCX, up to 2 MB.{% if state.reselect_resume|default(false) %} Please select your file again.{% endif %}</small>
-                            <input id="work-resume" name="resume" type="file" accept=".pdf,.docx" aria-describedby="work-resume-help" data-max-bytes="{{ resume_max_bytes }}">
+                            <input id="work-resume" name="resume" type="file" accept=".pdf,.docx" aria-describedby="work-resume-help" data-max-bytes="{{ resume_max_bytes }}" required>
                         </label>
                     </div>
                 </fieldset>

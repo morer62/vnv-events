@@ -234,12 +234,12 @@ final class VnvRecruitment
         return $schedule;
     }
 
-    /** @return array{extension: string, bytes: string}|null */
-    public static function resume(array $file): ?array
+    /** @return array{extension: string, bytes: string} */
+    public static function resume(array $file): array
     {
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
         if ($error === UPLOAD_ERR_NO_FILE) {
-            return null;
+            throw new DomainException('Attach your résumé as a PDF or DOCX up to 2 MB.');
         }
         $temporary = $file['tmp_name'] ?? null;
         if ($error !== UPLOAD_ERR_OK || !is_string($temporary) || !is_uploaded_file($temporary)) {

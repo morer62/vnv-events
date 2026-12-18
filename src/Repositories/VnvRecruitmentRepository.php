@@ -28,7 +28,7 @@ final class VnvRecruitmentRepository
         return $this->db;
     }
 
-    public function submit(array $application, ?array $resume = null): ?int
+    public function submit(array $application, array $resume): ?int
     {
         $this->db->beginTransaction();
         try {
@@ -41,13 +41,11 @@ final class VnvRecruitmentRepository
                 $application
             )->execute();
             $id = (int)$this->db->lastId();
-            if ($resume !== null) {
-                $this->db->query('INSERT INTO vnv_recruitment_resumes (application_id,file_extension,file_data) VALUES (:id,:extension,:bytes)');
-                $this->db->bind(':id', $id);
-                $this->db->bind(':extension', $resume['extension']);
-                $this->db->bind(':bytes', $resume['bytes'], PDO::PARAM_LOB);
-                $this->db->execute();
-            }
+            $this->db->query('INSERT INTO vnv_recruitment_resumes (application_id,file_extension,file_data) VALUES (:id,:extension,:bytes)');
+            $this->db->bind(':id', $id);
+            $this->db->bind(':extension', $resume['extension']);
+            $this->db->bind(':bytes', $resume['bytes'], PDO::PARAM_LOB);
+            $this->db->execute();
             $this->db->commit();
             return $id;
         } catch (Throwable $e) {
