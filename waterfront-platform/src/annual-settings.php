@@ -10,9 +10,12 @@ foreach ($club->paymentProviders()->list($u) as $providerRow) {
 $liveProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='production';
 $sandboxProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='sandbox';
 $configuredTestAccount = filter_var(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'), FILTER_VALIDATE_EMAIL)!==false;
+$billingEditorUrl = '?view=operations&section=annual-billing&edit=1#billing-editor';
+$isBillingRetry = inputText($_POST,'action')==='membership-billing-save';
+$billingInput = static fn (string $key, string $saved): string => $isBillingRetry ? inputText($_POST,$key) : $saved;
 ?>
-<section class="wf-block" id="annual-gateway">
-    <h2>Membership payment gateway</h2>
+<section class="wf-block wf-billing-admin" id="annual-gateway" data-state="<?= h($gate['status']) ?>" aria-labelledby="annual-gateway-title">
+    <h2 id="annual-gateway-title">Membership payment gateway</h2>
     <p role="status"><strong><?= $gate['open'] ? 'Open' : 'Closed' ?></strong> · <?= h(match ($gate['status']) {
         'open'=>'Members with authorized payments can pay.', 'scheduled'=>'The opening time has not arrived.',
         'unscheduled'=>'No opening time has been set.', 'paused'=>'The checkout switch is off.',
@@ -25,7 +28,7 @@ $configuredTestAccount = filter_var(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'
         <div><dt>Live server setting</dt><dd><?= setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0')==='1'?'Enabled':'Disabled' ?></dd></div>
     </dl>
     <div class="wf-billing-next">
-        <a class="wf-row-action" href="?view=operations&amp;section=annual-billing&amp;edit=1#billing-editor">Set opening time</a>
+        <?php if ($rates): ?><a class="wf-row-action" href="<?= h($billingEditorUrl) ?>"><?= $gate['opens_at']?'Edit opening time':'Set opening time' ?></a><?php endif; ?>
         <a class="wf-row-action" href="?view=operations&amp;section=payment-settings">Payment Providers</a>
     <?php if ($rates && (!empty($rates['payments_enabled']) || $gate['opens_at'])): ?>
         <?php startForm('membership-billing-toggle',['enabled'=>empty($rates['payments_enabled'])?'1':'0']); ?>
@@ -37,23 +40,27 @@ $configuredTestAccount = filter_var(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'
         <p><?= $configuredTestAccount?'A dedicated test account is configured on the server.':'No dedicated test account is configured on the server.' ?> Sandbox checkout does not open real payments. It requires an active verified Sandbox provider with a webhook and the live server setting off.</p>
     </details>
 </section>
-<section class="wf-block"><h2>Annual rates and opening time</h2>
+<section class="wf-block wf-billing-admin" aria-labelledby="annual-rates-title">
+<div class="wf-billing-rates-heading"><h2 id="annual-rates-title">Annual rates and opening time</h2>
+<?php if ($rates): ?><a class="wf-row-action" href="<?= h($billingEditorUrl) ?>">Edit rates</a><?php endif; ?></div>
 <?php if (!$rates): ?><p>Membership settings are unavailable until the Waterfront migration runs.</p>
 <?php else: ?>
-    <div class="wf-table-wrap" role="region" aria-label="Membership rates and schedule" tabindex="0">
-    <table class="wf-user-table"><thead><tr><th scope="col">Standard member</th><th scope="col">Founding member</th><th scope="col">Vendor / Sponsor</th><th scope="col">Opens (ET)</th><th scope="col">Actions</th></tr></thead>
-    <tbody><tr><td><?= h(MembershipBilling::dollars((int)$rates['member_cents'])) ?></td><td><?= h(MembershipBilling::dollars((int)$rates['founder_cents'])) ?></td>
-    <td><?= $rates['sponsor_cents']!==null?h(MembershipBilling::dollars((int)$rates['sponsor_cents'])):'—' ?></td>
-    <td><?= $gate['opens_at']?h(MembershipBilling::date($gate['opens_at'])):'Not scheduled' ?></td>
-    <td><a class="wf-row-action" href="?view=operations&amp;section=annual-billing&amp;edit=1#billing-editor">Edit</a></td></tr></tbody></table></div>
-    <?php if (inputText($_GET,'edit')==='1' || inputText($_POST,'action')==='membership-billing-save'): ?>
-    <div class="wf-list-detail" id="billing-editor"><?php startForm('membership-billing-save'); ?>
-    <div class="wf-annual-fields">
-        <label>Standard member (USD per year) <input type="number" min="1" max="99999.99" step="0.01" name="member_price" value="<?= h($amount((int)$rates['member_cents'])) ?>" required></label>
-        <label>Founding member (USD for the first year) <input type="number" min="1" max="99999.99" step="0.01" name="founder_price" value="<?= h($amount((int)$rates['founder_cents'])) ?>" required></label>
-        <label>Vendor / Sponsor (USD per year) <input type="number" min="1" max="99999.99" step="0.01" name="sponsor_price" value="<?= h($amount($rates['sponsor_cents']===null?null:(int)$rates['sponsor_cents'])) ?>"></label>
-        <label>Checkout opens (Eastern) <input type="datetime-local" name="opens_at" min="2027-01-01T00:00" value="<?= h($gate['opens_at']?easternInput($gate['opens_at']):'') ?>"></label>
+    <div role="region" aria-label="Membership rates and schedule">
+        <dl class="wf-billing-checklist wf-billing-rates">
+            <div><dt>Standard member</dt><dd><?= h(MembershipBilling::dollars((int)$rates['member_cents'])) ?></dd><small>USD per year</small></div>
+            <div><dt>Founding member</dt><dd><?= h(MembershipBilling::dollars((int)$rates['founder_cents'])) ?></dd><small>USD for the first year</small></div>
+            <div><dt>Vendor / Sponsor</dt><dd><?= $rates['sponsor_cents']!==null?h(MembershipBilling::dollars((int)$rates['sponsor_cents'])):'Not configured' ?></dd><?php if ($rates['sponsor_cents']!==null): ?><small>USD per year</small><?php endif; ?></div>
+        </dl>
     </div>
-    <p class="wf-form-help">Leaving the sponsor price blank prevents sponsor payment authorization. Changes never reprice a founding reservation or previously authorized charge.</p>
-    <?php button('Save rates and schedule'); ?></div><?php endif; ?>
+    <?php if (inputText($_GET,'edit')==='1' || $isBillingRetry): ?>
+    <div class="wf-list-detail wf-billing-editor" id="billing-editor"><h3>Edit rates and schedule</h3><?php startForm('membership-billing-save'); ?>
+        <div class="wf-annual-fields">
+            <label>Standard member (USD per year) <input type="number" min="1" max="99999.99" step="0.01" name="member_price" value="<?= h($billingInput('member_price',$amount((int)$rates['member_cents']))) ?>" required></label>
+            <label>Founding member (USD for the first year) <input type="number" min="1" max="99999.99" step="0.01" name="founder_price" value="<?= h($billingInput('founder_price',$amount((int)$rates['founder_cents']))) ?>" required></label>
+            <label>Vendor / Sponsor (USD per year) <input type="number" min="1" max="99999.99" step="0.01" name="sponsor_price" value="<?= h($billingInput('sponsor_price',$amount($rates['sponsor_cents']===null?null:(int)$rates['sponsor_cents']))) ?>"></label>
+            <label>Checkout opens (Eastern) <input type="datetime-local" name="opens_at" min="<?= h(substr(str_replace(' ','T',MembershipBilling::MINIMUM_OPEN),0,16)) ?>" value="<?= h($billingInput('opens_at',$gate['opens_at']?easternInput($gate['opens_at']):'')) ?>"></label>
+        </div>
+        <p class="wf-form-help">Leaving the sponsor price blank prevents sponsor payment authorization. Changes never reprice a founding reservation or previously authorized charge.</p>
+        <?php button('Save rates and schedule'); ?>
+    </div><?php endif; ?>
 <?php endif; ?></section>

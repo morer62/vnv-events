@@ -210,6 +210,16 @@ try {
     assert.match(billingPage,/value="290.00"/);
     assert.match(billingPage,/value="101.50"/);
     assert.match(billingPage,/>Closed<\/strong>/);
+    assert.doesNotMatch(billingPage,/wf-table-wrap[^>]+Membership rates and schedule/);
+    const rateRetry=await webAction(billingView+'&edit=1',adminCookie,{action:'membership-billing-save',
+        member_price:'303.25',founder_price:'350.00',sponsor_price:'499.00',opens_at:'2027-01-08T09:30'});
+    assert.equal(rateRetry.status,422);
+    const rateRetryHtml=await rateRetry.text();
+    assert.match(rateRetryHtml,/The founding rate must be below the standard member price/);
+    assert.match(rateRetryHtml,/name="member_price" value="303\.25"/);
+    assert.match(rateRetryHtml,/name="sponsor_price" value="499\.00"/);
+    assert.match(rateRetryHtml,/name="opens_at"[^>]*value="2027-01-08T09:30"/);
+    assert.match(rateRetryHtml,/<dt>Standard member<\/dt><dd>\$290\.00<\/dd>/,'invalid edits do not change the stored prices');
     assert.equal((await webAction(billingView,adminCookie,{action:'membership-billing-toggle',enabled:'1'})).status,422,'do not enable without an opening time');
     assert.equal((await api('membership-billing-toggle',{enabled:true},staff.token)).status,403,'Level 4 cannot open online membership checkout');
     const annualQA = await verifiedAccount('annual-qa@example.test','Annual Profile QA');
@@ -771,6 +781,16 @@ try {
                     await page.goto(base+'/index.php?view=operations&section=smtp-settings',{waitUntil:'domcontentloaded'});
                     await page.getByRole('region',{name:'SMTP provider status'}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.goto(base+'/index.php?'+billingView,{waitUntil:'domcontentloaded'});
+                    const ratesCard=page.getByRole('region',{name:'Membership rates and schedule'});
+                    await ratesCard.getByText('$101.50',{exact:true}).waitFor();
+                    assert.equal(await ratesCard.getByRole('table').count(),0);
+                    await page.getByRole('link',{name:'Set opening time',exact:true}).click();
+                    await page.waitForLoadState('load');
+                    await page.getByLabel('Checkout opens (Eastern)',{exact:true}).waitFor();
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await assertPrimary(page.getByRole('button',{name:'Save rates and schedule',exact:true}));
+                    await page.screenshot({path:join(dir,'annual-settings-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                     await page.goto(base+'/index.php?'+rosterPage,{waitUntil:'domcontentloaded'});
                     await page.getByText('Arrival recorded',{exact:true}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

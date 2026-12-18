@@ -756,4 +756,16 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-billing-checklist{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));margin:.7rem 0}
 .wf-billing-checklist dt{color:#486257;font-size:.82rem}
 .wf-billing-checklist dd{margin:0;color:#204b40;font-weight:650}
+.wf-panel #content .wf-billing-admin{min-width:0;padding:clamp(.82rem,2.3vw,1.4rem);border-color:#d5dfd3;border-radius:.95rem;background:#fffdf7}
+.wf-panel #content .wf-billing-admin h2{margin:0;font-size:clamp(1.35rem,2.7vw,1.85rem);overflow-wrap:anywhere}
+.wf-panel #content #annual-gateway>p[role=status]{margin:.52rem 0;padding:.5rem .65rem;border-inline-start:2px solid #9d7938;border-radius:.32rem;background:#f6f1e4;color:#514420}
+.wf-panel #content #annual-gateway[data-state=open]>p[role=status]{border-color:#3a7663;background:#e8f1e7;color:#214c3b}
+.wf-billing-rates-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .7rem}
+.wf-panel #content .wf-billing-rates-heading a{min-height:44px;border-radius:.6rem}
+.wf-billing-rates dd{font:400 clamp(1.2rem,2.5vw,1.65rem)/1.22 var(--serif,Georgia,serif)}
+.wf-billing-rates small{font-size:.8rem;color:#486257}
+.wf-panel #content .wf-billing-editor{margin:.88rem 0 0;padding-top:.7rem;border-top:1px solid #dce4d8}
+.wf-billing-editor :is(label,input){min-width:0;max-width:100%}
+.wf-billing-editor input{width:100%;min-height:44px}
+.wf-panel #content .wf-billing-editor button{min-height:44px;border-radius:.6rem}
 @media(max-width:420px){.wf-panel #content .wf-billing-card{grid-template-columns:1fr}.wf-panel #content .wf-billing-card .wf-billing-next>:is(form,form button){width:100%}}
