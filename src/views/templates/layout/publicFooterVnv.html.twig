@@ -13,6 +13,14 @@
 {% endif %}
 
 {% if vnv_commitment_service_note|default(false) and not vnv_commitment_placed|default(false) %}{% include 'templates/components/vnvCommitmentNote.twig' %}{% endif %}
+{% if vnv_show_recruitment_banner|default(false) %}
+<aside class="vnv-division-recruitment" aria-label="Careers at VNV Events">
+    <div class="vnv-division-inner">
+        <p>Freelance event work and internships in South Florida.</p>
+        <a href="{{ path('work-with-us/') }}">Work With Us <span aria-hidden="true">↗</span></a>
+    </div>
+</aside>
+{% endif %}
 <footer class="vnv-public-footer">
     <div class="vnv-public-footer__wrap">
         <div class="vnv-public-footer__shell">

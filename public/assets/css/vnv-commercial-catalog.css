@@ -261,6 +261,33 @@
 .vnv-division-cta h2 { margin-bottom: .4rem; color: #fff; }
 .vnv-division-cta p { margin: 0; color: #e7eae5; }
 .vnv-division-cta .vnv-division-actions { margin-top: 0; }
+.vnv-division-recruitment {
+    border-top: 1px solid #d5e0d7;
+    background: #eff5ef;
+    color: #28413b;
+    font: 600 .875rem/1.45 'Plus Jakarta Sans', Arial, sans-serif;
+}
+.vnv-division-recruitment > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    padding-block: .25rem;
+}
+.vnv-division-recruitment p { margin: 0; padding-block: .45rem; }
+.vnv-division-recruitment a {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 44px;
+    color: #165047;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+.vnv-division-recruitment a:hover { color: #0c3932; }
+.vnv-division-recruitment a:focus-visible { outline: 2px solid #165047; outline-offset: 2px; }
 @media (max-width: 850px) {
     .vnv-division-grid, .vnv-division-grid--featured { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .vnv-division-related__grid { grid-template-columns: 1fr; }

@@ -13,6 +13,7 @@ $division = VnvCommercialCatalog::divisionLanding($divisionKey);
 echo TemplateResponse::render($divisionTemplate ?? __DIR__ . '/vnv-service-division.twig', [
     'division' => $division,
     'skip_base_inter_font' => true,
+    'vnv_show_recruitment_banner' => true,
     'seo' => [
         'title' => $division['name'] . ' for South Florida Events | VNV Events',
         'description' => $division['editorial']['meta_description'],
