@@ -46,6 +46,7 @@ final class MembershipPayments
         }
         $this->db->beginTransaction();
         try {
+            $sandbox = false;
             $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
             $offer = $this->query("SELECT o.*,u.email AS member_email,u.status AS member_status,r.state AS request_state,
                 COALESCE(g.county,'') AS county
@@ -61,6 +62,7 @@ final class MembershipPayments
                 $this->query('UPDATE club_membership_billing SET payments_enabled=payments_enabled WHERE id=1');
                 $gate = $this->club->billing()->gate(null,$offer['member_email']);
                 if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Membership checkout is closed.',409);
+                $sandbox = $gate['sandbox'];
                 if ($this->query('SELECT program FROM club_membership_offer_programs WHERE offer_id=?',[$offerId])->fetchColumn()==='sponsor'
                     && $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$offer['user_id']])->fetchColumn()!=='approved') {
                     throw new ClubError('The sponsor profile is not approved for payment.',409);
@@ -73,7 +75,12 @@ final class MembershipPayments
                 || $this->query('SELECT offer_id FROM club_membership_verified_payments WHERE offer_id=?', [$offerId])->fetchColumn()) {
                 throw new ClubError('This membership has already been paid.', 409);
             }
-            $prior = $this->query('SELECT provider_account,provider_session,checkout_url FROM club_membership_checkouts WHERE offer_id=?', [$offerId])->fetch();
+            $checkoutTable = self::checkoutTable($sandbox);
+            $paymentTable = self::paymentTable($sandbox);
+            if ($sandbox && $this->query("SELECT offer_id FROM $paymentTable WHERE offer_id=?",[$offerId])->fetchColumn()) {
+                throw new ClubError('This Stripe Sandbox test has already been confirmed.',409);
+            }
+            $prior = $this->query("SELECT provider_account,provider_session,checkout_url FROM $checkoutTable WHERE offer_id=?", [$offerId])->fetch();
             if ($prior) {
                 if ($prior['provider_account'] !== $account) throw new ClubError('The payment account cannot change for this offer.', 409);
                 $session = $this->gateway->retrieve($prior['provider_session'], $account);
@@ -88,26 +95,40 @@ final class MembershipPayments
                 // session gives its replacement a stable provider idempotency key.
                 $offer['checkout_attempt'] = hash('sha256',$prior['provider_session']);
             }
+            $offer['isolated_sandbox'] = $sandbox;
             $session = $this->gateway->create($offer, $account);
             if (!preg_match('/\Acs_[A-Za-z0-9_]{8,185}\z/D', (string)($session->id ?? ''))
+                || ($sandbox && (!str_starts_with((string)$session->id,'cs_test_') || ($session->livemode ?? null)!==false))
+                || ($direct && !$sandbox && setting('WATERFRONT_ENV')==='production'
+                    && (!str_starts_with((string)$session->id,'cs_live_') || ($session->livemode ?? null)!==true))
                 || ($session->status ?? '') !== 'open'
                 || !str_starts_with((string)($session->url ?? ''), 'https://checkout.stripe.com/')) {
                 throw new RuntimeException('The payment provider did not return a valid hosted checkout.');
             }
             if ($prior) {
-                $this->query('UPDATE club_membership_checkouts SET provider_session=?,checkout_url=?,created_at=? WHERE offer_id=?',
+                $this->query("UPDATE $checkoutTable SET provider_session=?,checkout_url=?,created_at=? WHERE offer_id=?",
                     [$session->id,$session->url,time(),$offerId]);
             } else {
-                $this->query('INSERT INTO club_membership_checkouts (offer_id,provider_account,provider_session,checkout_url,created_at) VALUES (?,?,?,?,?)',
+                $this->query("INSERT INTO $checkoutTable (offer_id,provider_account,provider_session,checkout_url,created_at) VALUES (?,?,?,?,?)",
                     [$offerId,$account,$session->id,$session->url,time()]);
             }
-            $this->club->audit($actor['id'], 'membership_checkout_created', $offerId);
+            $this->club->audit($actor['id'], $sandbox?'membership_sandbox_checkout_created':'membership_checkout_created', $offerId);
             $this->db->commit();
             return $session->url;
         } catch (Throwable $error) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             throw $error;
         }
+    }
+
+    private static function checkoutTable(bool $sandbox): string
+    {
+        return $sandbox?'club_membership_sandbox_checkouts':'club_membership_checkouts';
+    }
+
+    private static function paymentTable(bool $sandbox): string
+    {
+        return $sandbox?'club_membership_sandbox_payments':'club_membership_verified_payments';
     }
 
     public function verifyOffer(array $operator, string $offerId): array
@@ -119,20 +140,25 @@ final class MembershipPayments
     }
 
     /** Called only after a signed webhook or an authenticated provider lookup. */
-    public function reconcile(string $sessionId, string $account): array
+    public function reconcile(string $sessionId, string $account, bool $sandbox = false): array
     {
         // An already-issued checkout must still reconcile if operators close
         // new sales while a provider is delivering its signed webhook.
         if (!preg_match('/\Acs_[A-Za-z0-9_]{8,185}\z/D', $sessionId)) throw new ClubError('Invalid checkout reference.', 400);
         $session = $this->gateway->retrieve($sessionId, $account);
+        if ($sandbox && (!str_starts_with($sessionId,'cs_test_') || ($session->livemode ?? null)!==false)) {
+            throw new ClubError('A Stripe test session is required.',409);
+        }
+        $checkoutTable = self::checkoutTable($sandbox);
+        $paymentTable = self::paymentTable($sandbox);
         $this->db->beginTransaction();
         try {
-            $checkout = $this->query('SELECT offer_id FROM club_membership_checkouts WHERE provider_session=? AND provider_account=?',
+            $checkout = $this->query("SELECT offer_id FROM $checkoutTable WHERE provider_session=? AND provider_account=?",
                 [$sessionId,$account])->fetch();
             if (!$checkout) throw new ClubError('Checkout does not belong to this club.', 404);
             $offerId = $checkout['offer_id'];
             $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
-            $existing = $this->query('SELECT * FROM club_membership_verified_payments WHERE offer_id=?', [$offerId])->fetch();
+            $existing = $this->query("SELECT * FROM $paymentTable WHERE offer_id=?", [$offerId])->fetch();
             if ($existing) {
                 if ($existing['provider_session'] !== $sessionId) throw new ClubError('Payment reference conflict.', 409);
                 $intent = $session->payment_intent ?? null;
@@ -162,7 +188,7 @@ final class MembershipPayments
                 || ($session->payment_status ?? null) !== 'paid' || ($session->mode ?? null) !== 'payment'
                 || strtolower((string)($session->currency ?? '')) !== 'usd'
                 || (int)($session->amount_total ?? -1) !== (int)$offer['amount_cents']
-                || ($metadata->waterfront_program ?? null) !== 'membership'
+                || ($metadata->waterfront_program ?? null) !== ($sandbox?'membership_sandbox':'membership')
                 || ($metadata->offer_id ?? null) !== $offerId
                 || ($metadata->user_id ?? null) !== $offer['user_id']
                 || !is_object($intent) || ($intent->status ?? null) !== 'succeeded'
@@ -171,11 +197,11 @@ final class MembershipPayments
                 || (int)($charge->amount_refunded ?? -1) !== 0) {
                 throw new ClubError('Payment needs manual review; no membership was activated.', 409);
             }
-            $this->query('INSERT INTO club_membership_verified_payments
-                (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at) VALUES (?,?,?,?,?,?)',
+            $this->query("INSERT INTO $paymentTable
+                (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at) VALUES (?,?,?,?,?,?)",
                 [$offerId,$sessionId,$intent->id,(int)$offer['amount_cents'],'USD',time()]);
-            $this->club->audit(null,'membership_payment_verified',$offerId);
-            $payment = $this->query('SELECT * FROM club_membership_verified_payments WHERE offer_id=?',[$offerId])->fetch();
+            $this->club->audit(null,$sandbox?'membership_sandbox_payment_verified':'membership_payment_verified',$offerId);
+            $payment = $this->query("SELECT * FROM $paymentTable WHERE offer_id=?",[$offerId])->fetch();
             $this->db->commit();
             return $payment;
         } catch (Throwable $error) {

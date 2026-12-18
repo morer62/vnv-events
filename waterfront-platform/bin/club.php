@@ -7,15 +7,18 @@ try {
     $db = connectClub();
     $command = $argv[1] ?? '';
     switch ($command) {
+        case 'migrate-annual-sandbox':
         case 'migrate':
             $sql = file_get_contents(dirname(__DIR__) . '/database/schema.sql');
             // Remove whole-line comments before splitting: a comment may contain a semicolon.
             $sql = preg_replace('/^[ \t]*--[^\r\n]*\r?$/m', '', $sql);
             foreach (explode(';', $sql) as $i => $statement) {
                 if (!trim($statement)) continue;
+                if ($command==='migrate-annual-sandbox' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_membership_sandbox_(checkouts|payments)\s*\(/',$statement)) continue;
                 $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
                 $db->exec($statement . ($mysql ? ' ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci' : ''));
             }
+            if ($command==='migrate-annual-sandbox') { echo "Waterfront Sandbox payment tables available.\n"; break; }
             WaterfrontIdentityRepository::install($db);
             MembershipBilling::install($db);
             Crm::install($db);

@@ -40,14 +40,19 @@ try {
 }
 if (in_array($event->type, ['checkout.session.completed','checkout.session.async_payment_succeeded'],true)) {
     $session = $event->data->object;
-    if (($session->metadata->waterfront_program ?? '') === 'membership' && ($session->payment_status ?? '') === 'paid') {
+    $program = $session->metadata->waterfront_program ?? '';
+    if (in_array($program,['membership','membership_sandbox'],true) && ($session->payment_status ?? '') === 'paid') {
         try {
+            $sandbox = $program==='membership_sandbox';
+            if ($sandbox && (($matched['environment'] ?? '') !== 'sandbox' || ($event->livemode ?? null)!==false)) {
+                throw new RuntimeException('Sandbox membership payment from an unexpected environment.');
+            }
             $account = (string)($event->account ?? 'platform');
             if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D',$account)) {
                 throw new RuntimeException('Invalid payment account.');
             }
             $gateway = $club->membershipPayments($matched);
-            $gateway->reconcile((string)$session->id,$account);
+            $gateway->reconcile((string)$session->id,$account,$sandbox);
         } catch (Throwable $error) {
             error_log('Waterfront membership payment reconciliation failed (' . get_class($error) . ').');
             http_response_code(503);

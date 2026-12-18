@@ -176,6 +176,24 @@ CREATE TABLE IF NOT EXISTS club_membership_verified_payments (
     verified_at BIGINT NOT NULL,
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
 );
+-- Hosted Sandbox results never settle an annual membership or activate access.
+CREATE TABLE IF NOT EXISTS club_membership_sandbox_checkouts (
+    offer_id CHAR(32) PRIMARY KEY,
+    provider_account VARCHAR(100) NOT NULL,
+    provider_session VARCHAR(190) NOT NULL UNIQUE,
+    checkout_url VARCHAR(1000) NOT NULL,
+    created_at BIGINT NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
+);
+CREATE TABLE IF NOT EXISTS club_membership_sandbox_payments (
+    offer_id CHAR(32) PRIMARY KEY,
+    provider_session VARCHAR(190) NOT NULL UNIQUE,
+    provider_payment VARCHAR(190) NOT NULL UNIQUE,
+    amount_cents INT NOT NULL,
+    currency CHAR(3) NOT NULL,
+    verified_at BIGINT NOT NULL,
+    FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
+);
 -- One immutable term per signed offer. Stripe terms require captured-payment
 -- verification; Level 1 manual terms have a separate, auditable grant record.
 CREATE TABLE IF NOT EXISTS club_membership_terms (

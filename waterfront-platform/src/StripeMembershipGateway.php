@@ -8,7 +8,7 @@ final class StripeMembershipGateway implements MembershipPaymentGateway
 {
     private readonly StripeClient $client;
 
-    public function __construct(string $secretKey, string $environment = 'sandbox')
+    public function __construct(string $secretKey, private readonly string $environment = 'sandbox')
     {
         $prefix = $environment === 'production' ? 'live' : 'test';
         if (!in_array($environment, ['sandbox','production'], true)
@@ -23,19 +23,21 @@ final class StripeMembershipGateway implements MembershipPaymentGateway
         if ($account !== 'platform' && !preg_match('/\Aacct_[A-Za-z0-9]{8,95}\z/D', $account)) {
             throw new RuntimeException('Invalid Stripe TEST destination.');
         }
+        $sandbox = !empty($offer['isolated_sandbox']);
+        if ($sandbox && $this->environment!=='sandbox') throw new RuntimeException('Sandbox checkout cannot use a live provider.');
         $reference = [
-            'waterfront_program' => 'membership',
+            'waterfront_program' => $sandbox?'membership_sandbox':'membership',
             'offer_id' => $offer['id'],
             'user_id' => $offer['user_id'],
         ];
         $base = storefrontUrl();
-        $idempotency = 'waterfront-membership-' . $offer['id'] . '-' . ($offer['checkout_attempt'] ?? '1');
+        $idempotency = ($sandbox?'waterfront-membership-sandbox-':'waterfront-membership-') . $offer['id'] . '-' . ($offer['checkout_attempt'] ?? '1');
         return $this->client->checkout->sessions->create([
             'mode' => 'payment',
             'payment_method_types' => ['card'],
             'adaptive_pricing' => ['enabled' => false],
             'client_reference_id' => $offer['id'],
-            'customer_email' => $offer['member_email'],
+            ...($sandbox?[]:['customer_email'=>$offer['member_email']]),
             'metadata' => $reference,
             'payment_intent_data' => ['metadata' => $reference],
             'line_items' => [[

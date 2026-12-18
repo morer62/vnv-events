@@ -16,8 +16,8 @@ final class AnnualFixtureGateway implements MembershipPaymentGateway
         $sid='cs_test_'.bin2hex(random_bytes(12));
         return $this->rows[$sid]=(object)[
             'id'=>$sid,'url'=>'https://checkout.stripe.com/c/pay/'.$sid,'status'=>'open','mode'=>'payment',
-            'payment_status'=>'unpaid','currency'=>'usd','amount_total'=>(int)$offer['amount_cents'],
-            'metadata'=>(object)['waterfront_program'=>'membership','offer_id'=>$offer['id'],'user_id'=>$offer['user_id']],
+            'payment_status'=>'unpaid','currency'=>'usd','amount_total'=>(int)$offer['amount_cents'],'livemode'=>false,
+            'metadata'=>(object)['waterfront_program'=>empty($offer['isolated_sandbox'])?'membership':'membership_sandbox','offer_id'=>$offer['id'],'user_id'=>$offer['user_id']],
         ];
     }
     public function retrieve(string $sessionId, string $account): object { return $this->rows[$sessionId]; }
@@ -114,14 +114,13 @@ $providerId=$providers->save($admin,['provider_type'=>'stripe','provider_name'=>
 $providers->verify($admin,$providerId); $providers->activate($admin,$providerId);
 $opening=$billing->gate()['opens_at'];
 $check($billing->gate($opening-1)['status']==='scheduled' && $billing->gate($opening)['status']==='open','No early payment; sandbox opens only at scheduled instant in local test mode');
-$db->exec('UPDATE club_membership_billing SET opens_at=1'); // Simulate a reached date in an isolated fixture.
 $gateway=new AnnualFixtureGateway();
 $payments=new MembershipPayments($db,$club,$gateway);
-$billing->toggle($admin,false);
+$db->exec('UPDATE club_membership_billing SET opens_at=NULL,payments_enabled=0');
 $_ENV['WATERFRONT_ENV']='production';
 $_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']=$member['email'];
 $check(!$billing->gate()['open'] && $billing->gate(null,$member['email'])['status']==='sandbox'
-    && !$billing->gate(null,$sponsor['email'])['sandbox'],'Hosted Sandbox is limited to the dedicated account and leaves public checkout closed');
+    && !$billing->gate(null,$sponsor['email'])['sandbox'],'Hosted Sandbox opens immediately without a date only for the authorized account');
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='1';
 $deny(fn()=>$payments->createForMember($member,$offer,'platform'),409);
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
@@ -135,8 +134,26 @@ $replacement=$payments->createForMember($member,$offer,'platform');
 $check($link!==$replacement && count($gateway->rows)===2,'An unpaid expired checkout can be replaced');
 $session=array_key_last($gateway->rows);
 $gateway->paid($session);
+$deny(fn()=>$payments->reconcile($session,'platform'),404);
+$gateway->rows[$session]->livemode=true;
+$deny(fn()=>$payments->reconcile($session,'platform',true),409);
+$gateway->rows[$session]->livemode=false;
+$payments->reconcile($session,'platform',true);
+$payments->reconcile($session,'platform',true);
+$check($billing->sandboxTestConfirmed($member,$offer) && !$billing->sandboxTestConfirmed($other,$offer)
+    && !$club->memberAccess()->active($member['id']) && $billing->statements($member)[0]['verified_at']===null
+    && (int)$db->query('SELECT COUNT(*) FROM club_membership_sandbox_payments')->fetchColumn()===1
+    && (int)$db->query('SELECT COUNT(*) FROM club_membership_verified_payments')->fetchColumn()===0
+    && (int)$db->query('SELECT COUNT(*) FROM club_membership_checkouts')->fetchColumn()===0,
+    'Sandbox webhook records the test once, without marking the real offer paid or disclosing the result to another user');
+$deny(fn()=>$club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Test payment cannot activate',''),409);
+$deny(fn()=>$payments->createForMember($member,$offer,'platform'),409);
 unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']);
 $_ENV['WATERFRONT_ENV']='local';
+$db->exec('UPDATE club_membership_billing SET opens_at=1,payments_enabled=1'); // Simulate a reached date in an isolated fixture.
+$payments->createForMember($member,$offer,'platform');
+$session=array_key_last($gateway->rows);
+$gateway->paid($session);
 $billing->toggle($admin,false);
 $deny(fn()=>$payments->createForMember($sponsor,$sponsorOffer['id'],'platform'),409);
 $gateway->rows[$session]->amount_total--;

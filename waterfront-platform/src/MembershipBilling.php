@@ -253,6 +253,13 @@ final class MembershipBilling
             ORDER BY o.created_at DESC LIMIT 100",[$member['id']])->fetchAll();
     }
 
+    public function sandboxTestConfirmed(array $member, string $offerId): bool
+    {
+        $this->member($member);
+        return (bool)$this->q('SELECT s.verified_at FROM club_membership_sandbox_payments s
+            JOIN club_membership_offers o ON o.id=s.offer_id WHERE o.id=? AND o.user_id=?',[$offerId,$member['id']])->fetchColumn();
+    }
+
     public function offerForRequest(string $id): ?array
     {
         return $this->q("SELECT o.id,o.concept,o.amount_cents,v.verified_at,t.ends_at FROM club_membership_offers o

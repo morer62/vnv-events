@@ -10,6 +10,7 @@ foreach ($club->paymentProviders()->list($u) as $providerRow) {
 $liveProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='production';
 $sandboxProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='sandbox';
 $configuredTestAccount = filter_var(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'), FILTER_VALIDATE_EMAIL)!==false;
+$sandboxReady = $configuredTestAccount && $club->paymentProviders()->annualSandboxReady(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'));
 $billingEditorUrl = '?view=operations&section=annual-billing&edit=1#billing-editor';
 $isBillingRetry = inputText($_POST,'action')==='membership-billing-save';
 $billingInput = static fn (string $key, string $saved): string => $isBillingRetry ? inputText($_POST,$key) : $saved;
@@ -37,7 +38,7 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
     </div>
     <p class="wf-form-help">Closing prevents new checkout access from Waterfront. A checkout already open at Stripe can still finish until it expires.</p>
     <details class="wf-invite-panel"><summary>Stripe Sandbox testing</summary>
-        <p><?= $configuredTestAccount?'A dedicated test account is configured on the server.':'No dedicated test account is configured on the server.' ?> Sandbox checkout does not open real payments. It requires an active verified Sandbox provider with a webhook and the live server setting off.</p>
+        <p><?= $sandboxReady?'Test checkout is open for the authorized test account. No opening date is required.':($configuredTestAccount?'The test account is configured, but Sandbox checkout is not ready.':'No test account has been authorized yet.') ?> Sandbox checkout does not open real payments or activate memberships.</p>
     </details>
 </section>
 <section class="wf-block wf-billing-admin" aria-labelledby="annual-rates-title">

@@ -17,6 +17,8 @@ foreach ($annualStatements as $statement) {
         break;
     }
 }
+$annualSandboxConfirmed = $annualGate['sandbox'] && $annualDirect
+    && $annualBilling->sandboxTestConfirmed($u,$annualDirect['id']);
 $program = $annualPath['program'] ?? '';
 $initialProfile = $program==='member' && $u['status']==='pending' && $annualStatus==='requested'
     ? $club->applicationProfiles()->details($u,$u['id']) : null;
@@ -26,6 +28,7 @@ $state = match (true) {
     ($home['access_term']['state'] ?? '') === 'scheduled' => ['Membership scheduled','Your access will begin on the start date below.','View membership', 4],
     $annualStatus === 'declined' => ['Application reviewed','Contact the Waterfront team if you have questions about your application.','View application', 3],
     !empty($annualDirect['verified_at']) || $annualStatus === 'fulfilled' => ['Awaiting activation','The Waterfront team will confirm when your access begins.','View membership', 4],
+    $annualSandboxConfirmed => ['Stripe test payment confirmed','This test did not charge you or activate your membership.','View test result', 4],
     $annualDirect !== null && $annualGate['sandbox'] => ['Approved · Test payment available','You can try checkout in Stripe Sandbox. No real charge will be made.','View test checkout', 4],
     $annualDirect !== null && $annualGate['open'] => ['Approved · Ready to pay','Your membership payment is available in your account.','View payment', 4],
     $annualDirect !== null => ['Application approved','No payment is due yet. Your approved price is reserved.','View payment status', 4],
