@@ -12,6 +12,12 @@
     const portfolio = form.elements.portfolio_url;
     const video = form.elements.video_url;
     const driving = form.elements.driving_confirmed;
+    const roleNote = form.querySelector('[data-work-role-note]');
+    const roleDescription = form.querySelector('[data-work-role-description]');
+    const roleRequirements = form.querySelector('[data-work-role-requirements]');
+    const bartenderFields = form.querySelector('[data-work-bartender]');
+    const bartenderCapacity = form.elements.bartender_guest_capacity;
+    const bartenderAge = form.elements.bartender_age_confirmed;
     let position = 0;
 
     function showStep(index, focus = true) {
@@ -36,14 +42,28 @@
         driving.closest('label').hidden = !driving.required;
     }
 
-    function updateRole() {
-        const choice = role.selectedOptions[0];
-        const sample = choice?.dataset.sample;
-        form.querySelector('[data-work-role-description]').textContent = choice?.dataset.description ?? '';
-        portfolio.required = sample === 'portfolio' || sample === 'both';
-        video.required = sample === 'both';
+    function validateVideo() {
         video.setCustomValidity(video.required && video.value && video.value === portfolio.value
             ? 'Use a separate link for the performance video.' : '');
+    }
+
+    function updateRole() {
+        const choice = role.selectedOptions[0];
+        const { description = '', requirements = '', sample = '' } = choice?.dataset ?? {};
+        roleNote.hidden = !description && !requirements;
+        roleDescription.textContent = description;
+        roleRequirements.hidden = !requirements;
+        roleRequirements.textContent = requirements;
+
+        const isBartender = role.value === 'bartender';
+        bartenderFields.hidden = !isBartender;
+        for (const field of [bartenderCapacity, bartenderAge]) {
+            field.disabled = !isBartender;
+            field.required = isBartender;
+        }
+        portfolio.required = sample === 'portfolio' || sample === 'both';
+        video.required = sample === 'both';
+        validateVideo();
     }
 
     function updateDepartment() {
@@ -63,8 +83,8 @@
 
     department.addEventListener('change', updateDepartment);
     role.addEventListener('change', updateRole);
-    portfolio.addEventListener('input', updateRole);
-    video.addEventListener('input', updateRole);
+    portfolio.addEventListener('input', validateVideo);
+    video.addEventListener('input', validateVideo);
     form.addEventListener('change', event => { if (event.target.name === 'track') updateTrack(); });
     document.querySelectorAll('[data-work-department]').forEach(link => {
         link.addEventListener('click', () => {

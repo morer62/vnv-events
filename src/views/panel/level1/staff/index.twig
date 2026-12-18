@@ -21,6 +21,10 @@
                     {% if member.portfolio_url %}<p><a href="{{ member.portfolio_url }}" target="_blank" rel="noopener noreferrer">Open portfolio or work sample</a></p>{% endif %}
                     {% if member.video_url %}<p><a href="{{ member.video_url }}" target="_blank" rel="noopener noreferrer">Open performance video</a></p>{% endif %}
                     {% if member.driving_confirmed %}<p>Vehicle and valid license confirmed by applicant.</p>{% endif %}
+                    {% if member.role_key == 'bartender' and member.bartender_guest_capacity %}
+                        <p><strong>Bar capacity without assistance</strong><br>{{ member.bartender_guest_capacity }} guests</p>
+                        {% if member.bartender_age_confirmed %}<p>Applicant confirmed they are 21 or older.</p>{% endif %}
+                    {% endif %}
                     {% if member.notified_at is empty %}<p class="text-muted">Email delivery has not been confirmed.</p>{% endif %}
                     {% if member.track == 'internship' and member.completed_at %}
                         <a class="btn btn-outline-primary" href="{{ staff_path }}?id={{ member.id }}&amp;certificate=1">Print completion certificate</a>

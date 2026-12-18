@@ -19,6 +19,7 @@ final class VnvRecruitment
         'palm-beach' => 'Palm Beach',
     ];
     public const TRACKS = ['freelance' => 'Freelance roster', 'internship' => 'Internship'];
+    private const FOOD_HANDLER_REQUIREMENT = 'A current food handler certification is required. Follow all applicable food safety regulations at every event.';
     public const STAGES = [
         'new' => 'New application',
         'virtual' => 'Virtual interview',
@@ -42,10 +43,14 @@ final class VnvRecruitment
         'hospitality' => ['label' => 'Gourmet & Hospitality', 'image' => 'vnv-gourmet-corporate.webp',
             'description' => 'Deliver thoughtful food, beverage and guest service from the kitchen to the floor.',
             'roles' => [
-                'kitchen-captain' => ['Kitchen lead / captain', 'Lead prep, coordinate the kitchen team and keep service timing and food safety on track.'],
-                'line-cook' => ['Cook & culinary support', 'Prepare menus and run live stations with the catering crew.'],
-                'bartender' => ['Bartender', 'Set up and break down the bar, mix drinks and serve guests responsibly.'],
-                'service-captain' => ['Service captain & event servers', 'Coordinate floor service, support guest needs and keep the team informed.'],
+                'kitchen-captain' => ['Kitchen lead / captain', 'Lead prep, coordinate the kitchen team and keep service timing and food safety on track.',
+                    'requirements' => self::FOOD_HANDLER_REQUIREMENT],
+                'line-cook' => ['Cook & culinary support', 'Prepare menus and run live stations with the catering crew.',
+                    'requirements' => self::FOOD_HANDLER_REQUIREMENT],
+                'bartender' => ['Bartender', 'Set up and break down the bar, mix drinks and serve guests responsibly.',
+                    'requirements' => 'VNV Events bartenders must be 21 or older.'],
+                'service-captain' => ['Service captain & event servers', 'Coordinate floor service, support guest needs and keep the team informed.',
+                    'requirements' => self::FOOD_HANDLER_REQUIREMENT],
             ],
         ],
         'entertainment' => ['label' => 'Entertainment & Media', 'image' => 'case-studies/victoria-venezuela-2026-P4049.webp',
@@ -114,6 +119,21 @@ final class VnvRecruitment
         $data['driving_confirmed'] = (int)($data['track'] === 'freelance' && $text('driving_confirmed') === '1');
         if ($data['track'] === 'freelance' && !$data['driving_confirmed']) {
             throw new DomainException('Confirm that you have your own vehicle and a valid driver’s license.');
+        }
+        $data['bartender_age_confirmed'] = null;
+        $data['bartender_guest_capacity'] = null;
+        if ($data['role_key'] === 'bartender') {
+            if ($text('bartender_age_confirmed') !== '1') {
+                throw new DomainException('Confirm that you are 21 or older to apply as a bartender.');
+            }
+            $capacity = filter_var($text('bartender_guest_capacity'), FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => 65535],
+            ]);
+            if ($capacity === false) {
+                throw new DomainException('Enter how many guests you can comfortably serve without assistance.');
+            }
+            $data['bartender_age_confirmed'] = 1;
+            $data['bartender_guest_capacity'] = $capacity;
         }
 
         $data['email'] = strtolower($data['email']);

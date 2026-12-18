@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS vnv_recruitment_applications (
     video_url VARCHAR(500) NOT NULL DEFAULT '',
     experience TEXT NOT NULL,
     driving_confirmed TINYINT(1) NOT NULL DEFAULT 0,
+    bartender_age_confirmed TINYINT(1) NULL,
+    bartender_guest_capacity SMALLINT UNSIGNED NULL,
     virtual_at DATETIME NULL,
     onsite_at DATETIME NULL,
     training_date DATE NULL,

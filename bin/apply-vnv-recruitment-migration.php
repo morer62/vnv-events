@@ -41,6 +41,23 @@ if ($definition === false) {
 }
 $db->query($definition);
 $db->execute();
-$db->query('SELECT id, id_owner, user_id, status, training_end, completed_at, notified_at FROM vnv_recruitment_applications LIMIT 0');
+$db->query('SHOW COLUMNS FROM vnv_recruitment_applications');
+$existingColumns = array_column($db->fetchAll(), 'Field');
+$bartenderColumns = [
+    'bartender_age_confirmed' => 'TINYINT(1) NULL',
+    'bartender_guest_capacity' => 'SMALLINT UNSIGNED NULL',
+];
+$addColumns = [];
+foreach ($bartenderColumns as $column => $type) {
+    if (!in_array($column, $existingColumns, true)) {
+        $addColumns[] = "ADD COLUMN `$column` $type";
+    }
+}
+if ($addColumns !== []) {
+    $db->query('ALTER TABLE vnv_recruitment_applications ' . implode(', ', $addColumns));
+    $db->execute();
+}
+$db->query('SELECT id, id_owner, user_id, status, training_end, completed_at, notified_at,
+    bartender_age_confirmed, bartender_guest_capacity FROM vnv_recruitment_applications LIMIT 0');
 $db->execute();
 echo "VNV recruitment schema ready.\n";
