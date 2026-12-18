@@ -102,7 +102,7 @@
         clean.searchParams.delete("photo_id");
         window.history.replaceState(null,"",clean);
       }
-      input.focus();
+      input.focus({preventScroll:true});
     } catch (error) {
       status.textContent = error.message || "Could not confirm delivery. Check the conversation before retrying.";
       status.hidden = false;

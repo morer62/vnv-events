@@ -136,11 +136,13 @@ export async function testPhotoReplyInBrowser({base,origin,memberId,guestId,memb
         await guest.getByRole('link',{name:'Reply privately',exact:true}).click();
         await guest.waitForURL(new RegExp('member='+memberId+'&photo_id='));
         await guest.getByText('Replying privately to an event photo.',{exact:false}).waitFor();
+        await guest.waitForFunction(()=>document.querySelector('.chat-topbar').getBoundingClientRect().top>=document.querySelector('.wf-topbar').getBoundingClientRect().bottom-1);
         await guest.getByRole('textbox',{name:'Message',exact:true}).fill(text);
         await guest.getByRole('button',{name:'Send',exact:true}).click();
         const incoming=uploader.getByRole('log',{name:'Messages'}).locator('article').filter({hasText:text});
         await incoming.getByRole('link',{name:'Reply to an event photo'}).waitFor({timeout:14000});
         assert.equal(await guest.getByRole('log',{name:'Messages'}).getByText(text,{exact:true}).count(),1);
+        await guest.waitForFunction(()=>document.querySelector('.chat-topbar').getBoundingClientRect().top>=document.querySelector('.wf-topbar').getBoundingClientRect().bottom-1);
         await uploader.screenshot({path:join(dir,'waterfront-photo-reply-desktop.png'),animations:'disabled'});
         await guest.screenshot({path:join(dir,'waterfront-photo-reply-mobile.png'),animations:'disabled'});
         await guest.goto(base+'/index.php?'+album);

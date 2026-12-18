@@ -309,7 +309,7 @@ try {
                 'member-profile' => isChecked($_POST,'community_profile') ? '?view=profile#private-profile'
                     : (($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile'),
                 'profile-image-save','profile-image-remove','profile-avatar-sharing' => '?view=profile#profile-photos',
-                'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member')).'#chat-messages',
+                'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member')),
                 'connection-request','connection-response' => $view==='member-profile'
                     ? '?view=member-profile&member='.rawurlencode(inputText($_POST,'member')) : '?view=profile#private-connections',
                 'unblock-member','connection-visibility','connection-remove','connection-block' => '?view=profile',
@@ -884,7 +884,7 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <details><summary>Remove photo</summary><p>This removes the photo from this album and its tags.</p>
 <?php startForm('photo-remove',$state); button('Permanently remove this photo'); ?></details>
 <?php else: ?>
-<?php if (!empty($photo['reply_to'])): ?><p><a class="wf-row-action" href="?view=messages&amp;member=<?= h($photo['reply_to']) ?>&amp;photo_id=<?= h($photo['id']) ?>#chat-compose">Reply privately</a></p><?php endif; ?>
+<?php if (!empty($photo['reply_to'])): ?><p><a class="wf-row-action" href="?view=messages&amp;member=<?= h($photo['reply_to']) ?>&amp;photo_id=<?= h($photo['id']) ?>">Reply privately</a></p><?php endif; ?>
 <?php if ($photo['my_tag']==='pending'): startForm('tag-response',$state+['accept'=>1]); button('Accept my tag'); endif; ?>
 <?php if (in_array($photo['my_tag'],['pending','accepted'],true)): startForm('tag-response',$state); button($photo['my_tag']==='pending'?'Decline tag':'Remove my tag'); endif; ?>
 <details><summary>Report or block</summary>
