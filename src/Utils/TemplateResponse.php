@@ -6,6 +6,7 @@ use App\Entity\User;
 use App\Services\LoginService;
 use App\Services\PublicSeoService;
 use App\Services\VnvBrandAuthority;
+use App\Services\VnvRecruitment;
 use App\Services\TranslationService;
 use Twig\Environment;
 use Twig\Error\LoaderError;
@@ -115,6 +116,9 @@ class TemplateResponse
         $productionsNav = false;
         if (str_starts_with(str_replace('\\', '/', $templateChild), 'panel/')) {
             $panelUser = LoginService::getSession();
+            $data['vnv_staff_access'] = $panelUser && (int)$panelUser->getLevel() === 1
+                && SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
+                && (int)$panelUser->getOwner() === VnvRecruitment::owner();
             $clubNavigation = \App\Services\BreakClubPanel::showNavigation($panelUser);
             if ($panelUser && $panelUser->getLevel() === 5 && \App\Services\BreakClubPanel::inClubTenant($panelUser)) {
                 try { $waterfrontNavigation = (new \App\Services\WaterfrontClub())->member($panelUser) !== null; }

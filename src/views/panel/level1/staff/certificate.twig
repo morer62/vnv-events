@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>VNV Events Internship Certificate</title>
+    <style>
+        body { margin: 2rem auto; padding: 0 1rem; max-width: 54rem; color: #142829; font: 1rem/1.6 system-ui; }
+        main { border: 2px solid #ae874c; padding: clamp(1.3rem,6vw,4rem); text-align: center; }
+        h1, h2 { font-family: Georgia, serif; line-height: 1.1; }
+        h1 { font-size: clamp(2rem,5vw,3.4rem); }
+        h2 { font-size: clamp(1.5rem,4vw,2.6rem); }
+        button { margin-top: 1rem; padding: .6rem 1rem; }
+        @media print { button { display: none; } }
+    </style>
+</head>
+<body>
+    <main>
+        <p>VNV Events</p>
+        <h1>Certificate of Completion</h1>
+        <p>This certifies that</p>
+        <h2>{{ application.first_name }} {{ application.last_name }}</h2>
+        <p>completed the 10-hour VNV Events internship program in {{ role }}.</p>
+        <p>Completed {{ application.completed_at|date('F j, Y', false) }}</p>
+        <p>VNV Events LLC · Sunrise, Florida<br>Verification inquiries: contact@vnvevents.com</p>
+    </main>
+    <button type="button" onclick="window.print()">Print or save as PDF</button>
+</body>
+</html>

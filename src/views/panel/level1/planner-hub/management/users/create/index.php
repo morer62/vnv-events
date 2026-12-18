@@ -3,6 +3,7 @@
 use App\Entity\UserPermissions;
 use App\Repositories\RolesRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\VnvRecruitmentRepository;
 use App\Repositories\UserFeaturePermissionsRepository;
 use App\Repositories\UserRolesRepository;
 use App\Repositories\CrmCategoryRepository;
@@ -10,10 +11,13 @@ use App\Repositories\CrmLeadRepository;
 use App\Repositories\StoreUserRolesRepository;
 use App\Services\EmailServiceFactory;
 use App\Services\HashService;
+use App\Services\ForgotPasswordService;
+use App\Services\VnvRecruitment;
 use App\Utils\FormatPhone;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
+use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 use App\Services\LoginService;
 use App\Repositories\ClientsUsersRepository;
@@ -76,6 +80,17 @@ function sendAccountPasswordEmail(int $ownerId, string $email, string $name, str
 
 $router = new Router();
 
+function approvedStaffCandidate(int $id): ?object
+{
+    $user = LoginService::getSession();
+    if ($id < 1 || !$user || (int)$user->getLevel() !== 1 || (int)$user->getOwner() !== VnvRecruitment::owner()
+        || SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
+        return null;
+    }
+    $application = (new VnvRecruitmentRepository(VnvRecruitment::owner()))->find($id);
+    return $application && $application->status === 'approved' && $application->completed_at ? $application : null;
+}
+
 $router->get(function () {
     $rolesRepo = new RolesRepository();
     $categoryRepo = new CrmCategoryRepository();
@@ -96,6 +111,8 @@ $router->get(function () {
         "roles" => $rolesRepo->getAll(),
         "categories" => $categories,
         "candidate" => $candidate,
+        "staff_candidate" => approvedStaffCandidate((int)($_GET['staff_application'] ?? 0)),
+        "staff_csrf" => VnvRecruitment::token('provision'),
         "newClientForEstimate" => $newClientForEstimate,
         'base_url' => $_ENV["APP_URL"] ?? ''
     ]);
@@ -325,12 +342,27 @@ $router->post(function () {
         MessageUtil::setMessage("Error: Please enter a valid email address.");
         LocationUtils::reload();
     }
+    $staffCandidate = null;
+    if (!empty($_POST['staff_application'])) {
+        try {
+            VnvRecruitment::requireToken('provision', $_POST['staff_csrf'] ?? null);
+            $staffCandidate = approvedStaffCandidate((int)$_POST['staff_application']);
+            if (!$staffCandidate || (int)($_POST['level'] ?? 0) !== 4 || strtolower($email) !== $staffCandidate->email) {
+                throw new DomainException('Open the approved application again to create its matching Team Member account.');
+            }
+        } catch (DomainException $e) {
+            MessageUtil::setMessage($e->getMessage());
+            LocationUtils::redirectInternal(VnvRecruitment::PANEL);
+        }
+    }
     
     $passIn = trim((string) ($_POST["password"] ?? ""));
     $passConfirmIn = trim((string) ($_POST["password_confirm"] ?? ""));
     $defaultPlain = "12345";
 
-    if ($passIn === "" && $passConfirmIn === "") {
+    if ($staffCandidate) {
+        $password = $passwordConfirm = bin2hex(random_bytes(28));
+    } elseif ($passIn === "" && $passConfirmIn === "") {
         $password = $defaultPlain;
         $passwordConfirm = $defaultPlain;
     } elseif ($passIn !== "" && $passConfirmIn !== "") {
@@ -400,6 +432,10 @@ $router->post(function () {
     $storeTeamRole = trim((string)($_POST["store_team_role"] ?? 'general'));
     
     $inactiveUser = $userRepo->findInactiveByEmail($_POST["email"]);
+    if ($staffCandidate && $inactiveUser) {
+        MessageUtil::setMessage('This applicant has an inactive account. Review it in Team before linking a Level 4 account.');
+        LocationUtils::redirectInternal(VnvRecruitment::PANEL . '?id=' . $staffCandidate->id);
+    }
     if ($inactiveUser) {
         if ((int)$inactiveUser->level === 4) {
             $roleId = isset($_POST["role_id"]) && $_POST["role_id"] !== '' ? (int) $_POST["role_id"] : null;
@@ -513,7 +549,9 @@ $router->post(function () {
     ]);
 
     $userId = $userRepo->getLastId();
-    sendAccountPasswordEmail((int)$currentOwnerId, $_POST["email"], $_POST["name"], $password, $_POST["level"]);
+    if (!$staffCandidate) {
+        sendAccountPasswordEmail((int)$currentOwnerId, $_POST["email"], $_POST["name"], $password, $_POST["level"]);
+    }
     
     if (!$currentInstitutionId) {
         MessageUtil::setMessage("Error: No institution found for current user.");
@@ -535,6 +573,17 @@ $router->post(function () {
             (int)$userId,
             is_array($_POST['management_modules'] ?? null) ? $_POST['management_modules'] : []
         );
+        if ($staffCandidate) {
+            $linked = (new VnvRecruitmentRepository(VnvRecruitment::owner()))->linkApproved((int)$userId, $email);
+            $sent = (new ForgotPasswordService())->sendResetLink($email) === true;
+            $_SESSION['vnv_staff_notice'] = [
+                'ok' => $linked && $sent,
+                'message' => !$linked ? 'Team Member created. Use Link existing Level 4 account to finish the roster entry.'
+                    : ($sent ? 'Team Member linked. A password setup link was emailed.'
+                        : 'Team Member linked. The password setup email could not be sent. The member can use Forgot Password.'),
+            ];
+            LocationUtils::redirectInternal(VnvRecruitment::PANEL . '?id=' . $staffCandidate->id);
+        }
     }
 
     if ($_POST["level"] == 5) {

@@ -258,14 +258,19 @@
 <section class="card" id="mainFormCard" style="display:none;">
     <section class="card-body">
         <form method="post" id="create-user-form">
+            {% if staff_candidate %}
+                <input type="hidden" name="staff_application" value="{{ staff_candidate.id }}">
+                <input type="hidden" name="staff_csrf" value="{{ staff_csrf }}">
+                <p class="alert alert-info">This Team Member account will be linked to the approved staff application. The member will receive a link to set their password.</p>
+            {% endif %}
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label">First Name</label>
-                    <input type="text" name="name" class="form-control" required>
+                    <input type="text" name="name" class="form-control" value="{{ staff_candidate.first_name|default('') }}" required>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Last Name</label>
-                    <input type="text" name="lastname" class="form-control" required>
+                    <input type="text" name="lastname" class="form-control" value="{{ staff_candidate.last_name|default('') }}" required>
                 </div>
             </div>
 
@@ -276,10 +281,11 @@
                 </div>
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Phone Number</label>
-                    <input type="text" name="phone" class="form-control" value="+1" required>
+                    <input type="text" name="phone" class="form-control" value="{{ staff_candidate.phone|default('+1') }}" required>
                 </div>
             </div>
 
+            {% if not staff_candidate %}
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Password</label>
@@ -296,6 +302,7 @@
                 <i data-feather="info" style="width: 18px; height: 18px; vertical-align: middle;"></i>
                 <strong>Password:</strong> Enter the same password twice, or leave both empty to use <strong>12345</strong>. No password is sent by email from this screen.
             </div>
+            {% endif %}
 
             <div class="mb-3">
                 <label class="form-label">User Type</label>
@@ -1028,6 +1035,13 @@ function loadRolesForLinking() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    {% if staff_candidate %}
+    selectedUserType = '4';
+    document.getElementById('startFlowCard').style.display = 'none';
+    document.getElementById('emailInput').value = '{{ staff_candidate.email|e('js') }}';
+    document.getElementById('emailInput').readOnly = true;
+    showModal('emailValidationModal');
+    {% endif %}
     document.querySelectorAll('.user-type-card').forEach(card => {
         card.addEventListener('click', function() {
             const type = this.getAttribute('data-type');

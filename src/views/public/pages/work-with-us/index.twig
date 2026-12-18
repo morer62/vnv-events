@@ -1,0 +1,153 @@
+{% extends 'templates/base.twig' %}
+
+{% block styles %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="{{ asset_for('assets/css/vnv-recruitment.css', {v:'1'}) }}">
+{% endblock %}
+
+{% block body %}
+{% include 'templates/layout/publicHeaderVnv.html.twig' %}
+<main class="vnv-work">
+    <section class="vnv-work-hero" aria-labelledby="work-title">
+        <img src="{{ asset_for('assets/images/production2.jpg') }}" alt="" fetchpriority="high" width="1920" height="1080">
+        <div class="vnv-work-wrap">
+            <p class="vnv-work-kicker">Work with us · South Florida</p>
+            <h1 id="work-title">Join the VNV Events<br>freelance crew.</h1>
+            <p>Start your career in hospitality and live event production. Work with us on specific event dates or build hands-on skills through our internship program.</p>
+            <a class="vnv-work-button" href="#departments">Explore the departments <span aria-hidden="true">↓</span></a>
+        </div>
+    </section>
+
+    <section id="departments" class="vnv-work-wrap vnv-work-section" aria-labelledby="work-departments">
+        <h2 id="work-departments">Find your place on the crew</h2>
+        <div class="vnv-work-departments">
+            {% for key, department in departments %}
+                <article class="vnv-work-card">
+                    <img src="{{ asset_for('assets/images/' ~ department.image) }}" alt="" loading="lazy" decoding="async">
+                    <div>
+                        <h3>{{ department.label }}</h3>
+                        <p>{{ department.description }}</p>
+                        <ul>
+                            {% for role in department.roles %}<li>{{ role[0] }}</li>{% endfor %}
+                        </ul>
+                        <a class="vnv-work-card-link" href="#apply" data-work-department="{{ key }}">Apply to {{ department.label }} <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="vnv-work-process" aria-labelledby="work-process">
+        <div class="vnv-work-wrap vnv-work-section">
+            <h2 id="work-process">Three steps to join</h2>
+            <ol>
+                <li><h3>Virtual interview</h3><p>Meet the team. Tell us about your experience, the role you want and the dates you can work.</p></li>
+                <li><h3>In-person interview</h3><p>Walk us through role-specific questions and examples of your work.</p></li>
+                <li><h3>Two days of training</h3><p>Complete the practical assessment for your role. Candidates who pass can join the team for future assignments.</p></li>
+            </ol>
+        </div>
+    </section>
+
+    <section id="apply" class="vnv-work-section vnv-work-wrap" aria-labelledby="work-apply">
+        <h2 id="work-apply">Apply to work with VNV Events</h2>
+        {% if state.submitted|default(false) %}
+            <div class="vnv-work-feedback" role="status">
+                <h3>Thank you for applying.</h3>
+                <p>Our team will review your application and contact you if there’s a match.</p>
+            </div>
+        {% else %}
+            {% set old = state.old|default({}) %}
+            <form method="post" action="{{ path('work-with-us/') }}#apply" class="vnv-work-form" data-work-application>
+                <input type="hidden" name="_token" value="{{ application_csrf }}">
+                <div hidden><label>Leave this blank <input name="website_confirm" type="text" tabindex="-1" autocomplete="off"></label></div>
+                {% include 'templates/components/vnvProductionsFormSecurity.twig' %}
+                {% if state.error|default('') %}<p class="vnv-work-error" role="alert">{{ state.error }}</p>{% endif %}
+                <noscript><p>Enable JavaScript to apply online, or email <a href="mailto:contact@vnvevents.com">contact@vnvevents.com</a>.</p></noscript>
+                <ol class="vnv-work-progress" aria-label="Application steps">
+                    <li aria-current="step">Service area</li><li>Work option</li><li>Role</li><li>Your details</li>
+                </ol>
+                <fieldset data-work-step>
+                    <legend>Where can you work?</legend>
+                    <div class="vnv-work-location">
+                        <img src="{{ asset_for('assets/images/recruitment/three-county-map.webp') }}" width="920" height="520" alt="Map of southeastern Florida highlighting Palm Beach, Broward and Miami-Dade counties">
+                        <div>
+                            <p>We accept applicants who can work on site in Miami-Dade, Broward or Palm Beach County.</p>
+                            <label for="work-county">Primary county</label>
+                            <select id="work-county" name="county" required>
+                                <option value="">Choose your county</option>
+                                {% for key, name in counties %}<option value="{{ key }}" {{ old.county|default('') == key ? 'selected' }}>{{ name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset data-work-step hidden>
+                    <legend>How would you like to work with us?</legend>
+                    <div class="vnv-work-options">
+                        <label>
+                            <span><input type="radio" name="track" value="freelance" required {{ old.track|default('') == 'freelance' ? 'checked' }}> Freelance roster</span>
+                            <small>Assignments are on specific dates, with a four-hour minimum per event. Event-related driving time is paid. You need your own vehicle and a valid driver’s license.</small>
+                        </label>
+                        <label>
+                            <span><input type="radio" name="track" value="internship" required {{ old.track|default('') == 'internship' ? 'checked' }}> Internship</span>
+                            <small>Learn through a 10-hour program over two days. Earn a certificate of completion, and ask us to verify your training or serve as a reference. Successful participants may be considered for future assignments.</small>
+                        </label>
+                    </div>
+                    <label data-work-driving class="vnv-work-check" hidden><input type="checkbox" name="driving_confirmed" value="1" {{ old.driving_confirmed|default('') == '1' ? 'checked' }}> I have my own vehicle and a valid driver’s license.</label>
+                </fieldset>
+                <fieldset data-work-step hidden>
+                    <legend>What kind of work interests you?</legend>
+                    <div class="vnv-work-grid">
+                        <label for="work-department">Department
+                            <select id="work-department" required>
+                                <option value="">Choose a department</option>
+                                {% for key, department in departments %}<option value="{{ key }}">{{ department.label }}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <label for="work-role">Role
+                            <select id="work-role" name="role_key" required>
+                                <option value="">Choose a role</option>
+                                {% for key, department in departments %}
+                                    {% for role_key, role in department.roles %}
+                                        <option value="{{ role_key }}" data-department="{{ key }}" data-sample="{{ role[2]|default('') }}" data-description="{{ role[1] }}" {{ old.role_key|default('') == role_key ? 'selected' }}>{{ role[0] }}</option>
+                                    {% endfor %}
+                                {% endfor %}
+                            </select>
+                        </label>
+                    </div>
+                    <p data-work-role-description role="status"></p>
+                    <div class="vnv-work-grid">
+                        <label for="work-portfolio">Portfolio, gallery or reel link
+                            <input id="work-portfolio" name="portfolio_url" type="url" maxlength="500" placeholder="https://" value="{{ old.portfolio_url|default('') }}">
+                        </label>
+                        <label for="work-video">Performance video link
+                            <input id="work-video" name="video_url" type="url" maxlength="500" placeholder="https://" value="{{ old.video_url|default('') }}">
+                        </label>
+                    </div>
+                </fieldset>
+                <fieldset data-work-step hidden>
+                    <legend>Tell us how to reach you</legend>
+                    <div class="vnv-work-grid">
+                        <label for="work-first">First name<input id="work-first" name="first_name" autocomplete="given-name" maxlength="80" value="{{ old.first_name|default('') }}" required></label>
+                        <label for="work-last">Last name<input id="work-last" name="last_name" autocomplete="family-name" maxlength="80" value="{{ old.last_name|default('') }}" required></label>
+                        <label for="work-email">Email<input id="work-email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ old.email|default('') }}" required></label>
+                        <label for="work-phone">Phone<input id="work-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" value="{{ old.phone|default('') }}" required></label>
+                    </div>
+                    <label for="work-experience">Experience and availability <span>(optional)</span>
+                        <textarea id="work-experience" name="experience" rows="3" maxlength="1600">{{ old.experience|default('') }}</textarea>
+                    </label>
+                    <label class="vnv-work-check"><input type="checkbox" name="consent" value="1" required {{ old.consent|default('') == '1' ? 'checked' }}> <span>VNV Events may contact me about this application. <a href="{{ path('privacy-policy/') }}">Privacy policy</a></span></label>
+                </fieldset>
+                <div class="vnv-work-actions">
+                    <button class="vnv-work-back" type="button" data-work-back hidden>Back</button>
+                    <button class="vnv-work-button" type="button" data-work-next>Continue</button>
+                    <button class="vnv-work-button" type="submit" hidden>Send application</button>
+                </div>
+            </form>
+        {% endif %}
+        <p class="vnv-work-note">You can leave the roster at any time from <a href="{{ path('panel/settings') }}">your Team Member settings</a> or by emailing <a href="mailto:contact@vnvevents.com?subject=Leave%20the%20VNV%20staff%20roster">contact@vnvevents.com</a>.</p>
+    </section>
+</main>
+<script defer src="{{ asset_for('assets/js/vnvRecruitment.js', {v:'1'}) }}"></script>
+{% include 'templates/components/publicEventRequestModal.html.twig' with {request_form_source:'work_with_us'} %}
+{% include 'templates/layout/publicFooterVnv.html.twig' %}
+{% endblock %}

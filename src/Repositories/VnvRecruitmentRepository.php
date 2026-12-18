@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use App\Services\VnvRecruitment;
+use DomainException;
+use PDOException;
+use Throwable;
+
+final class VnvRecruitmentRepository
+{
+    private Connection $db;
+
+    public function __construct(private int $owner)
+    {
+        $this->db = new Connection();
+    }
+
+    private function query(string $sql, array $params = []): Connection
+    {
+        $this->db->query($sql);
+        foreach (['owner' => $this->owner] + $params as $key => $value) {
+            $this->db->bind(':' . $key, $value);
+        }
+        return $this->db;
+    }
+
+    public function submit(array $application): ?int
+    {
+        try {
+            $this->query(
+                'INSERT INTO vnv_recruitment_applications
+                 (id_owner,first_name,last_name,email,phone,county,track,role_key,portfolio_url,video_url,experience,driving_confirmed)
+                 VALUES (:owner,:first_name,:last_name,:email,:phone,:county,:track,:role_key,:portfolio_url,:video_url,:experience,:driving_confirmed)',
+                $application
+            )->execute();
+        } catch (PDOException $e) {
+            if ((int)($e->errorInfo[1] ?? 0) === 1062) {
+                return null;
+            }
+            throw $e;
+        }
+        return (int)$this->db->lastId();
+    }
+
+    public function notified(int $id): void
+    {
+        $this->query('UPDATE vnv_recruitment_applications SET notified_at=UTC_TIMESTAMP() WHERE id_owner=:owner AND id=:id',
+            ['id' => $id])->execute();
+    }
+
+    public function find(int $id): object|false
+    {
+        return $this->query('SELECT * FROM vnv_recruitment_applications WHERE id_owner=:owner AND id=:id',
+            ['id' => $id])->fetchOne();
+    }
+
+    public function recent(int $limit = 6): array
+    {
+        return $this->query("SELECT id,first_name,last_name,role_key,track,status
+            FROM vnv_recruitment_applications WHERE id_owner=:owner AND status IN ('new','virtual','onsite','training','approved')
+            ORDER BY id DESC LIMIT :max", ['max' => $limit])->fetchAll();
+    }
+
+    public function page(string $scope, array $roles, int $offset): array
+    {
+        $where = match ($scope) {
+            'active' => "a.status='staff' AND u.is_active=1 AND u.level=4",
+            'archived' => "(a.status IN ('withdrawn','archived') OR
+                (a.status='staff' AND (u.id IS NULL OR COALESCE(u.is_active,0)<>1 OR u.level<>4)))",
+            default => "a.status IN ('new','virtual','onsite','training','approved')",
+        };
+        $params = ['offset' => $offset];
+        if ($roles !== []) {
+            $where .= ' AND a.role_key IN (' . implode(',', array_map(static fn(int $i) => ":role$i", array_keys($roles))) . ')';
+            foreach ($roles as $i => $role) {
+                $params["role$i"] = $role;
+            }
+        }
+        return $this->query("SELECT a.id,a.first_name,a.last_name,a.role_key,a.track,a.county,a.status,u.is_active
+            FROM vnv_recruitment_applications a LEFT JOIN users u ON u.id=a.user_id
+            WHERE a.id_owner=:owner AND $where ORDER BY a.role_key,a.id DESC LIMIT 41 OFFSET :offset", $params)->fetchAll();
+    }
+
+    public function schedule(int $id, array $post): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $current = $this->query(
+                'SELECT * FROM vnv_recruitment_applications WHERE id_owner=:owner AND id=:id FOR UPDATE',
+                ['id' => $id]
+            )->fetchOne();
+            if (!$current) {
+                throw new DomainException('Application not found.');
+            }
+            $data = VnvRecruitment::timetable($post, $current);
+            $this->query('UPDATE vnv_recruitment_applications SET status=:status,virtual_at=:virtual_at,onsite_at=:onsite_at,
+                training_date=:training_date,training_end=:training_end,completed_at=:completed_at WHERE id_owner=:owner AND id=:id',
+                $data + ['id' => $id])->execute();
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    public function linkApproved(int $userId, string $email): bool
+    {
+        $db = $this->query("UPDATE vnv_recruitment_applications a JOIN users u ON u.id=:user_id AND u.email=a.email
+             SET a.user_id=u.id,a.status='staff'
+             WHERE a.id_owner=:owner AND a.email=:email AND a.status='approved' AND a.completed_at IS NOT NULL
+               AND u.level=4 AND u.is_active=1
+               AND (u.id_owner=a.id_owner OR EXISTS (
+                    SELECT 1 FROM user_institutions ui JOIN institution_profile ip
+                       ON ip.id=ui.institution_id OR ip.id=ui.secondary_institution_id
+                    WHERE ui.user_id=u.id AND ui.is_active=1 AND ip.id_owner=a.id_owner))",
+            ['user_id' => $userId, 'email' => strtolower(trim($email))]);
+        $db->execute();
+        return $db->rowCount() === 1;
+    }
+
+    public function linkExisting(int $id): bool
+    {
+        $candidate = $this->query("SELECT u.id,a.email FROM vnv_recruitment_applications a
+             JOIN users u ON u.email=a.email AND u.level=4 AND u.is_active=1
+             WHERE a.id_owner=:owner AND a.id=:id AND a.status='approved'
+             ORDER BY u.id DESC LIMIT 1", ['id' => $id])->fetchOne();
+        return $candidate && $this->linkApproved((int)$candidate->id, $candidate->email);
+    }
+
+    public function archive(int $id, bool $withdrawal): void
+    {
+        $db = $this->query("UPDATE vnv_recruitment_applications SET status=:status
+            WHERE id_owner=:owner AND id=:id AND status NOT IN ('archived','withdrawn')",
+            ['id' => $id, 'status' => $withdrawal ? 'withdrawn' : 'archived']);
+        $db->execute();
+    }
+
+    public function member(int $userId): object|false
+    {
+        return $this->query('SELECT id,status FROM vnv_recruitment_applications WHERE id_owner=:owner AND user_id=:user_id',
+            ['user_id' => $userId])->fetchOne();
+    }
+
+    public function withdrawMember(int $userId): void
+    {
+        $this->query("UPDATE vnv_recruitment_applications SET status='withdrawn'
+            WHERE id_owner=:owner AND user_id=:user_id AND status='staff'", ['user_id' => $userId])->execute();
+    }
+}

@@ -1,15 +1,18 @@
 <?php
 
 use App\Repositories\EventRequestRepository;
+use App\Repositories\VnvRecruitmentRepository;
 use App\Repositories\Connection;
 use App\Repositories\AiAgentsRepository;
 use App\Services\LoginService;
 use App\Services\OphyraGrowthHubClient;
 use App\Services\LoyaltyRewardsService;
 use App\Services\AutomationCenterService;
+use App\Services\VnvRecruitment;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Utils\Router;
+use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 
 $router = new Router();
@@ -269,11 +272,23 @@ $router->get(function () {
     });
     $realUnreadRequests = count(array_filter($activeRequests, static fn (array $request): bool => $request['is_new'] && !$request['is_test']));
     $testRequests = count(array_filter($activeRequests, static fn (array $request): bool => $request['is_test']));
+    $staffApplications = null;
+    if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY && (int)$user->getLevel() === 1
+        && (int)$user->getOwner() === VnvRecruitment::owner()) {
+        try {
+            $staffApplications = (new VnvRecruitmentRepository(VnvRecruitment::owner()))->recent();
+        } catch (Throwable $e) {
+            error_log('Staff recruitment dashboard is unavailable.');
+        }
+    }
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         'user' => $user,
         'orderSummary' => level1HomeOrderSummary((int)$user->getOwner()),
         'rewardsSummary' => level1HomeRewardsSummary((int)$user->getOwner()),
+        'staffApplications' => $staffApplications,
+        'staffRoles' => VnvRecruitment::roles(),
+        'staffStages' => VnvRecruitment::STAGES,
         'eventRequests' => $activeRequests,
         'eventRequestsArchived' => $archivedRequests,
         'eventRequestsCount' => $requestRepo->countForOwner((int)$user->getOwner(), false),

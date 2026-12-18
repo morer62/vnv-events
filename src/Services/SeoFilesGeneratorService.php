@@ -277,8 +277,21 @@ class SeoFilesGeneratorService
     /** Update only institutional discovery outputs, leaving other sitemap entries intact. */
     public function publishVnvInstitutionalDiscovery(): array
     {
+        return [
+            $this->publishVnvPageSitemap(VnvBrandAuthority::PATH, VnvBrandAuthority::DATE),
+            $this->generate('robots'), $this->generate('llms'), $this->generate('llms_full'),
+        ];
+    }
+
+    public function publishVnvRecruitmentSitemap(): array
+    {
+        return $this->publishVnvPageSitemap(VnvRecruitment::PATH, (new \DateTimeImmutable('now', new \DateTimeZone('America/New_York')))->format('Y-m-d'));
+    }
+
+    private function publishVnvPageSitemap(string $route, string $lastModified): array
+    {
         if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY || SiteContext::publicBaseUrl() !== 'https://vnvevents.com') {
-            throw new \RuntimeException('Institutional discovery can only be published for vnvevents.com.');
+            throw new \RuntimeException('This sitemap entry can only be published for vnvevents.com.');
         }
         $name = 'sitemap-pages.xml';
         $path = $this->path($name);
@@ -289,7 +302,7 @@ class SeoFilesGeneratorService
             throw new \RuntimeException('Expected an existing public page sitemap.');
         }
         $root = $dom->documentElement;
-        $canonical = 'https://vnvevents.com' . VnvBrandAuthority::PATH;
+        $canonical = 'https://vnvevents.com' . $route;
         $matched = [];
         foreach ($root->getElementsByTagName('url') as $entry) {
             $loc = $entry->getElementsByTagName('loc')->item(0)?->textContent;
@@ -298,13 +311,10 @@ class SeoFilesGeneratorService
         foreach ($matched as $entry) $root->removeChild($entry);
         $node = $dom->createElementNS($root->namespaceURI, 'url');
         $node->appendChild($dom->createElementNS($root->namespaceURI, 'loc', $canonical));
-        $node->appendChild($dom->createElementNS($root->namespaceURI, 'lastmod', VnvBrandAuthority::DATE));
+        $node->appendChild($dom->createElementNS($root->namespaceURI, 'lastmod', $lastModified));
         $root->appendChild($node);
         $dom->formatOutput = true;
-        return [
-            $this->writeAndLog('sitemap_pages',$name,$dom->saveXML() ?: '',$root->getElementsByTagName('url')->length,null),
-            $this->generate('robots'), $this->generate('llms'), $this->generate('llms_full'),
-        ];
+        return $this->writeAndLog('sitemap_pages',$name,$dom->saveXML() ?: '',$root->getElementsByTagName('url')->length,null);
     }
 
     private function generateLlms(?int $userId, bool $full): array
@@ -538,7 +548,7 @@ class SeoFilesGeneratorService
 
         $cateringSlugs = SiteContext::siteKey() === 'vnvevents' ? CateringLandingProductService::canonicalLandingSlugs() : [];
         if (SiteContext::siteKey() !== 'vnvevents') {
-            $excluded = [...$excluded, 'our-commitment', ...array_keys(require dirname(__DIR__, 2) . '/config/vnv-commercial-offers.php')];
+            $excluded = [...$excluded, 'our-commitment', 'work-with-us', ...array_keys(require dirname(__DIR__, 2) . '/config/vnv-commercial-offers.php')];
         }
         $cateringTemplate = dirname(__DIR__) . '/views/templates/pages/cateringServiceLanding.twig';
         $entries = [];

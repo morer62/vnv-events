@@ -1,0 +1,137 @@
+{% extends 'templates/base.admin.twig' %}
+{% block body %}
+{% set staff_path = path('panel/staff') %}
+<div class="container-fluid py-4">
+    <h1 class="h2 mb-3">Staff</h1>
+    {% if notice %}<p class="alert {{ notice.ok ? 'alert-success' : 'alert-danger' }}" role="status">{{ notice.message }}</p>{% endif %}
+    {% if application %}
+        {% set member = application %}
+        {% set role = roles[member.role_key]|default({}) %}
+        {% set closed = member.status in ['archived','withdrawn'] %}
+        <a class="btn btn-outline-secondary mb-3" href="{{ staff_path }}">Back to staff</a>
+        <div class="row g-3">
+            <div class="col-lg-5">
+                <div class="card"><div class="card-body">
+                    <h2 class="h3">{{ member.first_name }} {{ member.last_name }}</h2>
+                    <p class="{{ closed ? 'text-danger fw-bold' : 'fw-bold' }}">{{ stages[member.status] }}</p>
+                    <p>{{ departments[role.department].label|default('') }} · {{ role.label|default(member.role_key) }}</p>
+                    <p>{{ tracks[member.track]|default(member.track) }} · {{ counties[member.county]|default(member.county) }}</p>
+                    <p><a href="mailto:{{ member.email }}">{{ member.email }}</a><br>{{ member.phone }}</p>
+                    {% if member.experience %}<p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ member.experience }}</p>{% endif %}
+                    {% if member.portfolio_url %}<p><a href="{{ member.portfolio_url }}" target="_blank" rel="noopener noreferrer">Open portfolio or work sample</a></p>{% endif %}
+                    {% if member.video_url %}<p><a href="{{ member.video_url }}" target="_blank" rel="noopener noreferrer">Open performance video</a></p>{% endif %}
+                    {% if member.driving_confirmed %}<p>Vehicle and valid license confirmed by applicant.</p>{% endif %}
+                    {% if member.notified_at is empty %}<p class="text-muted">Email delivery has not been confirmed.</p>{% endif %}
+                    {% if member.track == 'internship' and member.completed_at %}
+                        <a class="btn btn-outline-primary" href="{{ staff_path }}?id={{ member.id }}&amp;certificate=1">Print completion certificate</a>
+                    {% endif %}
+                </div></div>
+            </div>
+            <div class="col-lg-7">
+                {% if not closed and member.status != 'staff' %}
+                <div class="card"><div class="card-body">
+                    <h2 class="h3">Interview and training schedule</h2>
+                    <p class="text-muted">All times are Eastern. Use the candidate’s email to send meeting details.</p>
+                    <form method="post" action="{{ staff_path }}">
+                        <input type="hidden" name="_token" value="{{ staff_csrf }}">
+                        <input type="hidden" name="id" value="{{ member.id }}">
+                        <input type="hidden" name="action" value="schedule">
+                        <div class="row g-3">
+                            <label class="col-sm-6">Virtual interview<input type="datetime-local" class="form-control" name="virtual_at" value="{{ member.virtual_at ? member.virtual_at|date('Y-m-d\\TH:i', false) : '' }}"></label>
+                            <label class="col-sm-6">In-person interview<input type="datetime-local" class="form-control" name="onsite_at" value="{{ member.onsite_at ? member.onsite_at|date('Y-m-d\\TH:i', false) : '' }}"></label>
+                            <label class="col-sm-6">Training day 1<input type="date" class="form-control" name="training_date" value="{{ member.training_date }}"></label>
+                            <label class="col-sm-6">Training day 2<input type="date" class="form-control" name="training_end" value="{{ member.training_end }}"></label>
+                            <label class="col-sm-6">Stage
+                                <select name="status" class="form-select">
+                                    {% for key, label in stages %}
+                                        {% if key in ['new','virtual','onsite','training','approved'] %}
+                                            <option value="{{ key }}" {{ key == member.status ? 'selected' }}>{{ label }}</option>
+                                        {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </label>
+                        </div>
+                        <button class="btn btn-primary mt-3" type="submit">Save schedule</button>
+                    </form>
+                    {% if member.virtual_at or member.onsite_at %}
+                        <div class="d-flex gap-2 flex-wrap mt-3">
+                            {% if member.virtual_at %}
+                                <a class="btn btn-outline-secondary" href="mailto:{{ member.email }}?subject={{ 'Your VNV Events virtual interview'|url_encode }}&amp;body={{ ('Hello ' ~ member.first_name ~ ',\n\nYour VNV Events virtual interview is scheduled for ' ~ member.virtual_at|date('M j, Y g:i A', false) ~ ' ET.\n\nMeeting link: ')|url_encode }}">Draft virtual interview email</a>
+                            {% endif %}
+                            {% if member.onsite_at %}
+                                <a class="btn btn-outline-secondary" href="mailto:{{ member.email }}?subject={{ 'Your VNV Events in-person interview'|url_encode }}&amp;body={{ ('Hello ' ~ member.first_name ~ ',\n\nYour VNV Events in-person interview is scheduled for ' ~ member.onsite_at|date('M j, Y g:i A', false) ~ ' ET.\n\nLocation: ')|url_encode }}">Draft in-person interview email</a>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div></div>
+                {% endif %}
+                {% if member.status == 'approved' %}
+                    <div class="card"><div class="card-body">
+                        <h2 class="h3">Team Member account</h2>
+                        <a class="btn btn-primary mb-2" href="{{ path('panel/planner-hub/management/users/create') }}?staff_application={{ member.id }}">Create a Level 4 Team Member</a>
+                        <form method="post" action="{{ staff_path }}">
+                            <input type="hidden" name="_token" value="{{ staff_csrf }}">
+                            <input type="hidden" name="id" value="{{ member.id }}">
+                            <button class="btn btn-outline-primary" name="action" value="link">Link existing Level 4 account</button>
+                        </form>
+                    </div></div>
+                {% endif %}
+                {% if not closed %}
+                    <form method="post" action="{{ staff_path }}">
+                        <input type="hidden" name="_token" value="{{ staff_csrf }}">
+                        <input type="hidden" name="id" value="{{ member.id }}">
+                        <button class="btn btn-outline-danger" name="action" value="withdraw">Record withdrawal</button>
+                        <button class="btn btn-outline-secondary" name="action" value="archive">Archive</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <nav aria-label="Staff views" class="d-flex flex-wrap gap-2 mb-3">
+            {% for key, title in {'applications':'Applications','active':'Active staff','archived':'Archived & withdrawn'} %}
+                <a class="btn {{ scope == key ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ staff_path }}?scope={{ key }}">{{ title }}</a>
+            {% endfor %}
+        </nav>
+        <form class="d-flex flex-wrap align-items-end gap-2 mb-3" method="get" action="{{ staff_path }}">
+            <input type="hidden" name="scope" value="{{ scope }}">
+            <label>Department
+                <select class="form-select" name="department">
+                    <option value="">All departments</option>
+                    {% for key, data in departments %}<option value="{{ key }}" {{ department == key ? 'selected' }}>{{ data.label }}</option>{% endfor %}
+                </select>
+            </label>
+            <button class="btn btn-outline-primary">Filter</button>
+        </form>
+        {% for key, data in departments %}
+            {% if groups[key]|default([]) is not empty %}
+                <section class="card" aria-labelledby="staff-{{ key }}">
+                    <div class="card-header"><h2 class="h4 m-0" id="staff-{{ key }}">{{ data.label }}</h2></div>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Work option</th><th scope="col">County</th><th scope="col">Status</th></tr></thead>
+                            <tbody>
+                                {% for row in groups[key] %}
+                                <tr class="{{ scope == 'archived' ? 'table-danger' }}">
+                                    <th scope="row"><a href="{{ staff_path }}?id={{ row.id }}">{{ row.first_name }} {{ row.last_name }}</a></th>
+                                    <td>{{ roles[row.role_key].label|default(row.role_key) }}</td>
+                                    <td>{{ tracks[row.track]|default(row.track) }}</td>
+                                    <td>{{ counties[row.county]|default(row.county) }}</td>
+                                    <td>{{ scope == 'archived' and row.status == 'staff' ? 'Account inactive' : stages[row.status] }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            {% endif %}
+        {% endfor %}
+        {% if groups is empty %}<p>No records in this view.</p>{% endif %}
+        {% if page > 1 or has_more %}
+            <nav class="d-flex gap-2" aria-label="Staff pages">
+                {% if page > 1 %}<a class="btn btn-outline-primary" href="{{ staff_path }}?scope={{ scope }}&amp;department={{ department }}&amp;page={{ page - 1 }}">Previous</a>{% endif %}
+                {% if has_more %}<a class="btn btn-outline-primary" href="{{ staff_path }}?scope={{ scope }}&amp;department={{ department }}&amp;page={{ page + 1 }}">Next</a>{% endif %}
+            </nav>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

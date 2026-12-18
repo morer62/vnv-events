@@ -13,6 +13,7 @@ final class VnvProductionsFormGuard
     public const WATERFRONT = 'vnv_waterfront_apply';
     public const SUPPORT = 'vnv_support_request';
     public const PODCAST_GUEST = 'vnv_podcast_guest_application';
+    public const RECRUITMENT = 'vnv_work_with_us';
 
     public static function requireVerified(int $ownerId, string $action, mixed $token): float
     {

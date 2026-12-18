@@ -67,6 +67,7 @@
                             <li><a href="{{ path('/#services') }}">Services</a></li>
                             <li><a href="{{ path('event-production') }}">Event Production</a></li>
                             {% if vnv_commitment_footer_link|default(false) %}<li><a href="{{ path('/our-commitment/') }}">Our Commitment</a></li>{% endif %}
+                            {% if env.SITE_KEY|default('vnvevents')|lower == 'vnvevents' %}<li><a href="{{ path('work-with-us/') }}">Work With Us</a></li>{% endif %}
                             <li><a href="{{ path('/vnv-gourmet') }}">VNV Gourmet Catering</a></li>
                             <li><a href="{{ path('/vnv-sessions') }}">Studio</a></li>
                             <li><a href="{{ path('/podcasts') }}">Podcasts</a></li>

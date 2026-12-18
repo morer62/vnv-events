@@ -1,0 +1,85 @@
+<?php
+
+use App\Repositories\VnvRecruitmentRepository;
+use App\Services\EmailService;
+use App\Services\PublicRequestNotification;
+use App\Services\PublicSeoService;
+use App\Services\VnvProductionsFormGuard;
+use App\Services\VnvRecruitment;
+use App\Utils\LocationUtils;
+use App\Utils\Router;
+use App\Utils\SiteContext;
+use App\Utils\TemplateResponse;
+
+if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
+    http_response_code(404);
+    echo TemplateResponse::render(dirname(__DIR__, 3) . '/templates/404.twig');
+    return;
+}
+
+header('Cache-Control: private, no-store');
+$router = new Router();
+$router->get(static function () {
+    $state = $_SESSION['vnv_recruitment_result'] ?? [];
+    unset($_SESSION['vnv_recruitment_result']);
+    $seo = [
+        'title' => 'Work With Us | South Florida Event Crew & Internships | VNV Events',
+        'description' => 'Join the VNV Events freelance roster or apply for our internship program. Explore event production, hospitality, entertainment and décor roles in South Florida.',
+        'canonical' => 'https://vnvevents.com' . VnvRecruitment::PATH,
+        'og_image' => 'https://vnvevents.com/assets/images/production2.jpg',
+    ];
+    return TemplateResponse::render(__DIR__ . '/index.twig', [
+        'seo' => $seo,
+        'schemaJson' => PublicSeoService::defaultSchema($seo['canonical'], $seo),
+        'departments' => VnvRecruitment::DEPARTMENTS,
+        'counties' => VnvRecruitment::COUNTIES,
+        'tracks' => VnvRecruitment::TRACKS,
+        'application_csrf' => VnvRecruitment::token('application'),
+        'security_action' => VnvProductionsFormGuard::RECRUITMENT,
+        'state' => $state,
+        'skip_public_stripe' => true,
+    ]);
+});
+
+$router->post(static function () {
+    $owner = VnvRecruitment::owner();
+    $formFields = array_flip(['first_name', 'last_name', 'email', 'phone', 'county', 'track', 'role_key',
+        'portfolio_url', 'video_url', 'experience', 'driving_confirmed', 'consent']);
+    $old = array_filter(array_intersect_key($_POST, $formFields), 'is_string');
+    $old = array_map(static fn(string $value): string => mb_substr($value, 0, 1600), $old);
+    try {
+        VnvRecruitment::requireToken('application', $_POST['_token'] ?? null);
+        if (($_POST['website_confirm'] ?? '') !== '') {
+            $_SESSION['vnv_recruitment_result'] = ['submitted' => true];
+            LocationUtils::redirectTo(LocationUtils::pathFor(VnvRecruitment::PATH) . '#apply');
+        }
+        $application = VnvRecruitment::application($_POST);
+        VnvProductionsFormGuard::requireVerified($owner, VnvProductionsFormGuard::RECRUITMENT, $_POST['recaptcha_token'] ?? null);
+        $repository = new VnvRecruitmentRepository($owner);
+        $id = $repository->submit($application);
+        if ($id !== null) {
+            $role = VnvRecruitment::roles()[$application['role_key']]['label'];
+            $track = VnvRecruitment::TRACKS[$application['track']];
+            $county = VnvRecruitment::COUNTIES[$application['county']];
+            $link = SiteContext::DEFAULT_PUBLIC_BASE_URL . '/' . VnvRecruitment::PANEL . '?id=' . $id;
+            $body = '<p>A new Work With Us application is ready for review.</p><p>'
+                . htmlspecialchars($role . ' · ' . $track . ' · ' . $county, ENT_QUOTES, 'UTF-8')
+                . '</p><p><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Review in VNV Dashboard</a></p>';
+            try {
+                if (PublicRequestNotification::send(new EmailService($owner), 'New VNV Work With Us application', $body, 'staff #' . $id)) {
+                    $repository->notified($id);
+                }
+            } catch (Throwable $e) {
+                error_log('Recruitment notification failed for application #' . $id);
+            }
+        }
+        $_SESSION['vnv_recruitment_result'] = ['submitted' => true];
+    } catch (DomainException $e) {
+        $_SESSION['vnv_recruitment_result'] = ['error' => $e->getMessage(), 'old' => $old];
+    } catch (Throwable $e) {
+        error_log('Recruitment application could not be stored: ' . get_class($e));
+        $_SESSION['vnv_recruitment_result'] = ['error' => 'We could not save your application. Please try again.', 'old' => $old];
+    }
+    LocationUtils::redirectTo(LocationUtils::pathFor(VnvRecruitment::PATH) . '#apply');
+});
+$router->run();
