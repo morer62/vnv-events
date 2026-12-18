@@ -11,6 +11,7 @@ if (!$admin || !isset($hosts[$host])) $host='';
 $status=inputText($_GET,'status');
 if (!isset(ExperienceCalendar::STATUSES[$status])) $status='';
 $reviewQueue=$mode==='list' && !$showArchive && $status==='review';
+$scheduleFilterCount=(int)($host!=='')+(int)($status!=='')+(int)($mode==='list' && $weekOnly);
 $schedule=$club->workspaceEvents($u,$showArchive,$host,$status,$weekOnly?$week:null,(int)inputText($_GET,'page'));
 $events=$schedule['items'];
 $calendarLink=static fn(array $params=[])=>experienceUrl($params+['mode'=>$mode,'week'=>$week['date'],'host'=>$host,'status'=>$status,'page'=>null]);
@@ -31,6 +32,8 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['today']])) ?>">Today</a>
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['next']])) ?>">Next week →</a>
     </nav><?php elseif (!$reviewQueue): ?><div class="wf-calendar-heading"><h2><?= $showArchive?'Archived experiences':'All dates' ?></h2><span>Eastern Time</span></div><?php endif; ?>
+    <details class="wf-list-filters">
+    <summary><span><?= panelIcon('settings') ?> Experience filters</span><?php if ($scheduleFilterCount): ?><small><?= $scheduleFilterCount ?> active</small><?php endif; ?></summary>
     <form class="wf-calendar-filter" method="get">
         <input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="events">
         <input type="hidden" name="mode" value="<?= h($mode) ?>">
@@ -42,8 +45,9 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
         </select></label><?php endif; ?>
         <label>Status<select name="status"><option value="">All statuses</option>
             <?php foreach (ExperienceCalendar::STATUSES as $key=>$label): ?><option value="<?= h($key) ?>"<?= $status===$key?' selected':'' ?>><?= h($label) ?></option><?php endforeach; ?>
-        </select></label><button>Filter experiences</button>
+        </select></label><div class="wf-filter-actions"><button>Filter experiences</button><?php if ($scheduleFilterCount): ?><a class="wf-row-action" href="<?= h($calendarLink(['host'=>null,'status'=>null,'range'=>$mode==='calendar'?'week':'all'])) ?>">Clear filters</a><?php endif; ?></div>
     </form>
+    </details>
 </div>
 <?php if ($mode==='calendar'): ?>
 <?php if (!$events): ?><p role="status">No experiences in this week. <a href="<?= h($calendarLink(['mode'=>'list','range'=>'all'])) ?>">View all dates</a></p><?php endif; ?>
@@ -64,7 +68,7 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
     <?php endforeach; ?>
 </div></div>
 <?php else: ?>
-<div id="experiences-table" class="wf-table-wrap" role="region" aria-label="Experiences" tabindex="0">
+<div id="experiences-table" class="wf-table-wrap wf-focus-table" role="region" aria-label="Experiences" tabindex="0">
 <table class="wf-user-table wf-list-wide"><thead><tr><th scope="col">Experience</th><th scope="col"<?= $reviewQueue?'':' aria-sort="ascending"' ?>>When (ET)</th>
 <th scope="col">Category</th><?php if ($admin): ?><th scope="col">Hosted by</th><?php endif; ?>
 <?php if ($reviewQueue): ?><th scope="col" aria-sort="ascending">Submitted (ET)</th><?php endif; ?>

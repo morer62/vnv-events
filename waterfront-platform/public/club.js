@@ -249,18 +249,19 @@ document.querySelectorAll('.wf-panel :is(.wf-table-wrap,[data-wf-horizontal])').
     controls.className = 'wf-table-hint';
     controls.hidden = true;
     const label = document.createElement('span');
-    label.textContent = calendar ? 'Scroll for more days' : 'Scroll for more columns';
+    label.textContent = calendar ? 'Swipe or use the arrows to see more days' : 'Swipe or use the arrows to see more columns';
     controls.append(label);
+    const scroll = direction => region.scrollBy({
+        left: direction * Math.max(160, Math.floor(region.clientWidth * .7)),
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
     const buttons = [-1, 1].map(direction => {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = direction < 0 ? '←' : '→';
         button.setAttribute('aria-label', 'Scroll '+item+(direction < 0 ? ' left' : ' right'));
         button.setAttribute('aria-controls', region.id);
-        button.addEventListener('click', () => region.scrollBy({
-            left: direction * Math.max(160, Math.floor(region.clientWidth * .7)),
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-        }));
+        button.addEventListener('click', () => scroll(direction));
         controls.append(button);
         return button;
     });
@@ -269,8 +270,19 @@ document.querySelectorAll('.wf-panel :is(.wf-table-wrap,[data-wf-horizontal])').
         controls.hidden = limit < 2;
         buttons[0].disabled = region.scrollLeft < 1;
         buttons[1].disabled = region.scrollLeft >= limit - 1;
+        region.toggleAttribute('data-wf-can-scroll',limit >= 2);
     };
     region.before(controls);
+    if (calendar && region.scrollWidth > region.clientWidth + 1) {
+        const today = table.querySelector('time[aria-current="date"]')?.closest('.wf-calendar-day');
+        if (today) region.scrollLeft = today.getBoundingClientRect().left - table.getBoundingClientRect().left;
+    }
+    region.addEventListener('keydown', event => {
+        if (event.target !== region || event.altKey || event.ctrlKey || event.metaKey || controls.hidden) return;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        scroll(event.key === 'ArrowLeft' ? -1 : 1);
+    });
     region.addEventListener('scroll', update, { passive: true });
     if (typeof ResizeObserver === 'function') {
         const observer = new ResizeObserver(update);

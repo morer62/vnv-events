@@ -89,8 +89,10 @@ try {
     await page.getByText('QA Mom',{exact:true}).waitFor();
     assert.equal(await page.getByText('QA Sponsor',{exact:true}).count(),0);
     await page.goto(crm+'&group=partners');
+    await page.locator('.wf-list-filters summary').click();
     await page.getByLabel('Status',{exact:true}).selectOption({label:'Contacted'});
     await page.getByRole('button',{name:'Filter leads'}).click();
+    await page.locator('.wf-list-filters summary').getByText('1 active').waitFor();
     await page.getByText('QA Sponsor',{exact:true}).waitFor();
     assert.equal(await page.getByText('QA Media',{exact:true}).count(),0);
     await page.getByRole('link',{name:'Edit',exact:true}).click();

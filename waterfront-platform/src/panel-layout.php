@@ -28,6 +28,19 @@ function panelIcon(string $name): string
     return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$paths.'</svg>';
 }
 
+function panelPageIntro(string $eyebrow, string $title, string $icon, string $description = '', ?array $action = null): void
+{
+    ?>
+    <header class="wf-page-intro">
+        <span class="wf-page-intro-mark"><?= panelIcon($icon) ?></span>
+        <div class="wf-page-intro-copy"><p class="kicker"><?= h($eyebrow) ?></p><h1><?= h($title) ?></h1>
+            <?php if ($description!==''): ?><p><?= h($description) ?></p><?php endif; ?>
+        </div>
+        <?php if ($action): ?><a class="button<?= empty($action['primary'])?' wf-secondary':'' ?>" href="<?= h($action['url']) ?>"><?= h($action['label']) ?> <span aria-hidden="true">↗</span></a><?php endif; ?>
+    </header>
+    <?php
+}
+
 function panelNavigation(array $u, array $home): array
 {
     if ($u['role'] === 'admin' && $u['status'] === 'active') {

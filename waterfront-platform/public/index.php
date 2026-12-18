@@ -762,9 +762,11 @@ if (!$publishedCategories): ?><article class="wf-block"><h2>No partners listed y
 <?php elseif ($view==='hosted-experiences' && $home['sponsor_active']): ?>
 <?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
-<section class="wf-club-events"><header class="wf-club-events-hero"><div><p class="kicker">The Waterfront Mom Club</p><h1><?= $view === 'mine' ? 'My Events' : 'Discover' ?></h1>
-<p><?= $view==='mine'?'Your invitations, reservations and past experiences.':'Explore upcoming club experiences and find the next one for you.' ?></p></div>
-<?php if ($u['status']==='active' && $u['role']==='member'): ?><a class="button wf-secondary" href="?view=<?= $view==='mine'?'experiences':'mine' ?>"><?= $view==='mine'?'Discover experiences':'My Events' ?> <span aria-hidden="true">↗</span></a><?php endif; ?></header>
+<section class="wf-club-events">
+<?php $mine = $view==='mine';
+panelPageIntro('The Waterfront Mom Club', $mine?'My Events':'Discover', $mine?'ticket':'calendar',
+    $mine?'Your invitations, reservations and past experiences.':'Find your next club experience.',
+    $u['status']==='active' && $u['role']==='member' ? ['url'=>$mine?'?view=experiences':'?view=mine','label'=>$mine?'Discover experiences':'My Events'] : null); ?>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
 <?php elseif ($view === 'experiences'): ?>
 <?php $reservationsPerEvent = array_column($home['reservations'], null, 'experience_id');
@@ -886,7 +888,16 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p>
 <?php if (in_array($n['kind'],['connection_request','connection_accepted'],true)): ?><a class="wf-row-action" href="?view=profile#private-connections">Open private connections</a><?php endif; ?></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
-<section class="wf-panel-page"><p class="kicker">Club operations</p><h1><?= h(match($section) {'users'=>'My Users', 'interest-insights'=>'Interest Insights', 'membership'=>'Membership requests', 'payment-settings'=>'Payment Providers', 'smtp-settings'=>'SMTP Providers', 'annual-billing'=>'Membership Pricing & Payments', 'service-area'=>'Service Area', 'roster'=>'Reservations & Check-in', 'moderation'=>'Memories & Moderation', 'partner-categories'=>'Partner Categories', 'partner-codes'=>'Member Benefit Codes', 'sponsors'=>'Sponsors & Partners', 'crm'=>'CRM Leads', 'crm-settings'=>'CRM Categories, Stages & Statuses', 'crm-lead'=>'Lead Details', 'crm-history'=>'Lead History', default=>$admin?'Experiences':'Assigned Experiences'}) ?></h1>
+<section class="wf-panel-page wf-operations-page">
+<?php [$pageTitle,$pageIcon] = match($section) {
+    'users'=>['My Users','users'], 'interest-insights'=>['Interest Insights','chart'], 'membership'=>['Membership requests','ticket'],
+    'payment-settings'=>['Payment Providers','card'], 'smtp-settings'=>['SMTP Providers','mail'], 'annual-billing'=>['Membership Pricing & Payments','card'],
+    'service-area'=>['Service Area','pin'], 'roster'=>['Reservations & Check-in','ticket'], 'moderation'=>['Memories & Moderation','image'],
+    'partner-categories'=>['Partner Categories','users'], 'partner-codes'=>['Member Benefit Codes','ticket'], 'sponsors'=>['Sponsors & Partners','users'],
+    'crm'=>['CRM Leads','users'], 'crm-settings'=>['CRM Categories, Stages & Statuses','settings'], 'crm-lead'=>['Lead Details','user'], 'crm-history'=>['Lead History','user'],
+    default=>[$admin?'Experiences':'Assigned Experiences','calendar'],
+};
+panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
 <?php if ($section==='interest-insights' && $admin) require dirname(__DIR__) . '/src/interest-insights-panel.php'; ?>
 <?php $settingsTabs=['payment-settings'=>'Payment Providers','smtp-settings'=>'SMTP Providers','annual-billing'=>'Membership Pricing & Payments','service-area'=>'Service Area']; ?>
 <?php if ($admin && isset($settingsTabs[$section])): ?><nav class="wf-user-tabs" aria-label="Club settings">
@@ -986,7 +997,7 @@ $selected = null;
 <input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="membership"><input type="hidden" name="queue" value="<?= h($queueTab) ?>">
 <label>Search by name or email <input name="q" maxlength="120" value="<?= h($queueSearch) ?>"></label><button>Search</button>
 </form>
-<div class="wf-table-wrap" role="region" aria-label="Membership requests" tabindex="0">
+<div class="wf-table-wrap wf-focus-table" role="region" aria-label="Membership requests" tabindex="0">
 <table class="wf-user-table wf-membership-table"><thead><tr><th scope="col">Name</th><th scope="col">Profile type</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
 <?php foreach ($membershipQueue['rows'] as $row):
     $detailKey = $queueTab==='renewals' ? $row['request_id'] : $row['user_id'];
@@ -1113,23 +1124,25 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
     if ($editAccount) require dirname(__DIR__) . '/src/managed-account-panel.php';
     else echo '<p role="status">Account not found.</p>';
 endif; ?>
-<div class="wf-users-heading"><div><p>Manage club accounts, applications and memberships from one place.</p><?php if ($userTab==='members'): ?><a class="wf-row-action" href="?view=operations&amp;section=interest-insights">View Interest Insights ↗</a><?php endif; ?></div>
-<?php if ($userTab==='team'): ?><a class="button" href="#invite-team"><?= panelIcon('users') ?> Add New User</a><?php elseif ($userTab==='members'): ?><a class="button" href="#invite-member"><?= panelIcon('users') ?> Add Member or Partner</a><?php endif; ?></div>
 <nav class="wf-user-tabs" aria-label="User lists"><a href="?view=operations&amp;section=users&amp;tab=team"<?= $userTab==='team'?' aria-current="page"':'' ?>><?= panelIcon('users') ?> Team Members</a><a href="?view=operations&amp;section=users&amp;tab=members"<?= $userTab==='members'?' aria-current="page"':'' ?>><?= panelIcon('ticket') ?> Members &amp; Partners</a><a href="?view=operations&amp;section=users&amp;tab=suspended"<?= $userTab==='suspended'?' aria-current="page"':'' ?>>Suspended</a></nav>
-<?php if ($userTab==='team'): ?>
-<p><a href="?view=operations&amp;section=users&amp;tab=members#invite-member">Invite a Member or Partner (Level 5)</a></p>
-<details class="wf-invite-panel" id="invite-team"><summary>Invite a team member</summary><p>Level 1 or Level 4. An invitation email lets the person choose a password; no password is shown here.</p>
-<?php startForm('operator-invite'); ?><div class="wf-invite-fields"><label>Name <input name="name" required maxlength="120" autocomplete="name"></label><label>Email <input name="email" type="email" required maxlength="190" autocomplete="off"></label><label>Access level <select name="role" required><option value="staff">Level 4 · Event staff</option><option value="admin">Level 1 · Administrator</option></select></label></div><?php button('Send invitation'); ?></details>
-<?php elseif ($userTab==='members'): require dirname(__DIR__) . '/src/member-invitation-form.php'; ?>
-<?php else: ?><p class="wf-users-note">Suspended accounts cannot sign in. Staff assignments are removed when a team member is suspended; restoring an account does not recreate them.</p><?php endif; ?>
-<form method="get" class="wf-user-search"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="users"><input type="hidden" name="tab" value="<?= h($userTab) ?>"><label for="wf-user-search">Search by name or email</label><div><input id="wf-user-search" name="q" type="search" maxlength="120" placeholder="Name or email" value="<?= h($userSearch) ?>">
+<?php if ($userTab!=='suspended'): ?><div class="wf-users-heading">
+<?php if ($userTab==='team'): ?><a class="button" href="#invite-team"><?= panelIcon('users') ?> Add New User</a>
+<a class="wf-row-action" href="?view=operations&amp;section=users&amp;tab=members#invite-member">Invite a Member or Partner</a>
+<?php else: ?><a class="button" href="#invite-member"><?= panelIcon('users') ?> Add Member or Partner</a>
+<a class="wf-row-action" href="?view=operations&amp;section=interest-insights">View Interest Insights ↗</a><?php endif; ?>
+</div><?php else: ?><p class="wf-users-note">Suspended accounts cannot sign in. Staff assignments are removed when a team member is suspended; restoring an account does not recreate them.</p><?php endif; ?>
+<form method="get" class="wf-user-search<?= $userTab==='members'?' wf-user-search-program':'' ?>"><input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="users"><input type="hidden" name="tab" value="<?= h($userTab) ?>"><label for="wf-user-search">Search by name or email</label><div><input id="wf-user-search" name="q" type="search" maxlength="120" placeholder="Name or email" value="<?= h($userSearch) ?>">
 <?php if ($userTab==='members'): ?><select name="program" aria-label="Profile type"><option value="">Members and partners</option><?php foreach (MembershipBilling::PROGRAMS as $key=>$label): ?><option value="<?= h($key) ?>"<?= $key===$userProgram?' selected':'' ?>><?= h($label) ?></option><?php endforeach; ?></select><?php endif; ?>
 <button>Filter <?= h(match($userTab) {'team'=>'Team Members','members'=>'Members',default=>'Suspended'}) ?></button></div></form>
-<div class="wf-table-wrap" role="region" id="users-table" aria-label="<?= h(match($userTab) {'team'=>'Team members','members'=>'Club members',default=>'Suspended users'}) ?>" tabindex="0"><table class="wf-user-table<?= $userTab==='members'?' wf-list-wide':'' ?>"><thead><tr><th scope="col">Name</th><th scope="col"><?= $userTab==='members'?'Contact':'Email' ?></th><th scope="col"><?= $userTab==='members'?'Profile / County':'Role' ?></th><th scope="col"><?= $userTab==='members'?'Membership':'Status' ?></th><?php if ($userTab==='members'): ?><th scope="col">Payment</th><?php endif; ?><th scope="col">Actions</th></tr></thead><tbody>
+<div class="wf-table-wrap wf-focus-table" role="region" id="users-table" aria-label="<?= h(match($userTab) {'team'=>'Team members','members'=>'Club members',default=>'Suspended users'}) ?>" tabindex="0"><table class="wf-user-table<?= $userTab==='members'?' wf-list-wide':'' ?>"><thead><tr><th scope="col">Name</th><th scope="col"><?= $userTab==='members'?'Contact':'Email' ?></th><th scope="col"><?= $userTab==='members'?'Profile / County':'Role' ?></th><th scope="col"><?= $userTab==='members'?'Membership':'Status' ?></th><?php if ($userTab==='members'): ?><th scope="col">Payment</th><?php endif; ?><th scope="col">Actions</th></tr></thead><tbody>
 <?php if ($userTab==='team'): $operators=$club->operators($u,$userSearch,false); foreach ($operators as $operator): ?><tr><td data-label="Name"><strong><?= h($operator['name']) ?></strong></td><td data-label="Email"><?= h($operator['email']) ?></td><td data-label="Role"><?= $operator['role']==='admin'?'Level 1 · Administrator':'Level 4 · Event staff' ?></td><td data-label="Status"><span class="wf-user-badge <?= $operator['status']==='active'?'is-active':'is-pending' ?>"><?= h($operator['status']==='pending'?'Invitation pending':ucfirst($operator['status'])) ?></span></td><td data-label="Actions"><div class="wf-user-actions"><?php managedUserEdit($operator,$userTab); if ($operator['status']==='pending' && !$operator['verified_at']): startForm('operator-invite',['email'=>$operator['email'],'name'=>$operator['name'],'role'=>$operator['role']]); button('Resend invitation'); endif; if ($operator['id']!==$u['id']): startForm('operator-status',['operator'=>$operator['id'],'status'=>'suspended','return_tab'=>$userTab]); button('Suspend'); endif; ?></div></td></tr><?php endforeach; if (!$operators): ?><tr><td colspan="5">No team members found.</td></tr><?php endif;
 elseif ($userTab==='members'): require dirname(__DIR__) . '/src/managed-member-rows.php';
 else: $suspendedUsers=$club->suspendedUsers($u,$userSearch); foreach ($suspendedUsers as $person): ?><tr><td data-label="Name"><strong><?= h($person['name']) ?></strong></td><td data-label="Email"><?= h($person['email']) ?></td><td data-label="Role"><?= h(match($person['role']) {'admin'=>'Level 1 · Administrator','staff'=>'Level 4 · Event staff',default=>'Level 5 · Member'}) ?></td><td data-label="Status"><span class="wf-user-badge is-suspended">Suspended</span></td><td data-label="Actions"><div class="wf-user-actions"><?php managedUserEdit($person,$userTab); if ($person['role']==='member'): startForm('member-restore',['member'=>$person['id'],'return_tab'=>$userTab]); button('Restore access'); else: startForm('operator-status',['operator'=>$person['id'],'status'=>'active','return_tab'=>$userTab]); button('Restore access'); endif; ?></div></td></tr><?php endforeach; if (!$suspendedUsers): ?><tr><td colspan="5">No suspended accounts found.</td></tr><?php endif; endif; ?>
 </tbody></table></div>
+<?php if ($userTab==='team'): ?>
+<details class="wf-invite-panel" id="invite-team"><summary>Invite a team member</summary><p>Level 1 or Level 4. An invitation email lets the person choose a password; no password is shown here.</p>
+<?php startForm('operator-invite'); ?><div class="wf-invite-fields"><label>Name <input name="name" required maxlength="120" autocomplete="name"></label><label>Email <input name="email" type="email" required maxlength="190" autocomplete="off"></label><label>Access level <select name="role" required><option value="staff">Level 4 · Event staff</option><option value="admin">Level 1 · Administrator</option></select></label></div><?php button('Send invitation'); ?></details>
+<?php elseif ($userTab==='members'): require dirname(__DIR__) . '/src/member-invitation-form.php'; endif; ?>
 <?php if ($userTab==='members'): $capacity=$club->capacities($u); ?><details class="wf-capacity-panel"><summary>Club capacity by county</summary><p>Active members without a county count toward the total.</p><div class="wf-capacity-grid"><?php foreach ($capacity['limits'] as $scope=>$limit): ?><div><strong><?= h($scope==='total'?'Entire club':$scope) ?></strong><span><?= h($capacity['active'][$scope]) ?> / <?= h($limit) ?></span><?php startForm('capacity-update',['scope'=>$scope]); ?><label>Capacity <input name="limit" type="number" min="1" max="10000" required value="<?= h($limit) ?>"></label><?php button('Save'); ?></div><?php endforeach; ?></div></details><?php endif; endif; ?>
 <?php if ($section === 'events'):
 $experienceStatus=static function(array $item):string {

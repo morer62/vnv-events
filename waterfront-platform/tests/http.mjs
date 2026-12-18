@@ -619,6 +619,9 @@ try {
                     assert.equal(await workspace.getByRole('navigation',{name:'Review queues'}).count(),0);
                     await page.screenshot({path:join(dir,'dashboard-sponsor-'+viewport.width+'.png'),animations:'disabled'});
                     await page.goto(base+'/index.php?'+hostedView,{waitUntil:'domcontentloaded'});
+                    const hostedHeader=page.locator('.wf-page-intro');
+                    await assertPrimary(hostedHeader.getByRole('link',{name:'New proposal'}));
+                    assert.ok(await page.locator('#hosted-table').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('#host-experience-guide')) & Node.DOCUMENT_POSITION_FOLLOWING)));
                     await page.locator('tr').filter({hasText:hostTitle}).getByRole('link',{name:'Guest list & check-in'}).click();
                     await page.getByRole('heading',{name:hostTitle,exact:true,level:2}).waitFor();
                     assert.equal(await page.getByText('Arrival recorded',{exact:true}).count(),1);
@@ -665,6 +668,11 @@ try {
                         await nextColumns.click();
                         await usersRegion.evaluate(el=>new Promise(resolve=>requestAnimationFrame(resolve)));
                         assert.ok(await usersRegion.evaluate(el=>el.scrollLeft>0));
+                        assert.equal(await usersRegion.locator('thead th').first().evaluate(el=>getComputedStyle(el).position),'sticky');
+                        const previousPosition=await usersRegion.evaluate(el=>el.scrollLeft);
+                        await usersRegion.focus();
+                        await page.keyboard.press('ArrowLeft');
+                        await page.waitForFunction(({id,previous})=>document.getElementById(id).scrollLeft<previous,{id:'users-table',previous:previousPosition});
                     }
                     await usersRegion.getByRole('link',{name:'Edit '+signup.name,exact:true}).click();
                     await page.getByText('Move together',{exact:true}).waitFor();
@@ -687,6 +695,13 @@ try {
                     assert.ok((await page.getByRole('navigation',{name:'Experience week'}).getByRole('link',{name:'Today'}).boundingBox()).height>=44);
                     const calendar=page.getByRole('region',{name:'Weekly experience calendar'});
                     assert.equal(await calendar.locator('.wf-calendar-day').count(),7);
+                    assert.ok(await calendar.evaluate(el=>{
+                        const current=el.querySelector('[aria-current=date]')?.getBoundingClientRect();
+                        const bounds=el.getBoundingClientRect();
+                        return !current||(current.left>=bounds.left-1&&current.right<=bounds.right+1);
+                    }),'the current day is visible on opening the week');
+                    const calendarFilters=page.locator('.wf-calendar-controls .wf-list-filters');
+                    assert.equal(await calendarFilters.evaluate(el=>el.open),false);
                     await page.getByRole('link',{name:/Proposals awaiting review/}).click();
                     await page.getByRole('heading',{name:'Sponsor proposals',exact:true}).waitFor();
                     await page.getByRole('columnheader',{name:'Submitted (ET)'}).waitFor();
@@ -717,9 +732,11 @@ try {
                     await card.locator('select[name="allocation"]').waitFor({timeout:7000});
                     assert.ok(await card.getByRole('option',{name:/QA Member Seat/}).count());
                     await page.getByRole('link',{name:'Back to experiences'}).click();
+                    await page.locator('.wf-calendar-controls .wf-list-filters summary').click();
                     await page.getByLabel('Hosted by',{exact:true}).selectOption('sponsors');
                     await page.getByRole('button',{name:'Filter experiences'}).click();
                     await page.getByRole('row').filter({hasText:hostTitle}).waitFor();
+                    await page.locator('.wf-calendar-controls .wf-list-filters summary').getByText('1 active').waitFor();
                     assert.equal(await page.locator('#experience-'+manualId).count(),0);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?'+membershipView,{waitUntil:'domcontentloaded'});
@@ -732,10 +749,12 @@ try {
                     if(viewport.width<600) assert.ok(await leads.evaluate(el=>el.scrollWidth>el.clientWidth));
                     await assertNavContrast(page,'CRM navigation');
                     await assertNavContrast(page,'Lead archive');
+                    const leadFilters=page.locator('.wf-list-filters');
+                    assert.equal(await leadFilters.evaluate(el=>el.open),false);
+                    await leadFilters.locator('summary').focus();
+                    await page.keyboard.press('Enter');
                     const filterLeads=page.getByRole('button',{name:'Filter leads'});
-                    await assertContrast(filterLeads);
-                    await filterLeads.hover();
-                    await assertContrast(filterLeads);
+                    await assertPrimary(filterLeads);
                     await page.getByRole('link',{name:'CRM Settings',exact:true}).click();
                     for (const [tab,button] of [['Subcategories','Add subcategory'],['Stages','Add stage'],['Statuses','Add status']]) {
                         await page.getByRole('navigation',{name:'CRM setup'}).getByRole('link',{name:tab,exact:true}).click();

@@ -24,6 +24,7 @@ $typeLabels=['category'=>'Subcategories','stage'=>'Stages','status'=>'Statuses']
     if ($group!=='' && $filters['category']!=='' && !in_array($filters['category'],array_column($filterCategories($group),'id'),true)) $filters['category']='';
     $leads=$crm->leads($u,$filters);
     $archived=$filters['archived']==='1';
+    $leadFilterCount=count(array_filter(array_intersect_key($filters,array_flip(['search','category','stage','status'])), static fn($value)=>$value!==''));
 ?>
 <p>Track private outreach. CRM status is separate from an account’s actual membership or payment status.</p>
 <nav class="wf-crm-group-nav" aria-label="Lead groups">
@@ -34,6 +35,8 @@ $typeLabels=['category'=>'Subcategories','stage'=>'Stages','status'=>'Statuses']
     <a href="<?= h($url('crm',array_replace($filters,['archived'=>'0']))) ?>"<?= $current(!$archived) ?>>Active leads</a>
     <a href="<?= h($url('crm',array_replace($filters,['archived'=>'1']))) ?>"<?= $current($archived) ?>>Archived leads</a>
 </nav>
+<details class="wf-list-filters">
+<summary><span><?= panelIcon('settings') ?> Search &amp; filters</span><?php if ($leadFilterCount): ?><small><?= $leadFilterCount ?> active</small><?php endif; ?></summary>
 <form method="get" class="wf-crm-filter">
     <input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="crm">
     <input type="hidden" name="group" value="<?= h($group) ?>"><input type="hidden" name="archived" value="<?= $archived?'1':'0' ?>">
@@ -44,9 +47,10 @@ $typeLabels=['category'=>'Subcategories','stage'=>'Stages','status'=>'Statuses']
             <option value="<?= h($option['id']) ?>"<?= $filters[$type]===$option['id']?' selected':'' ?>><?= h($option['name']) ?></option>
         <?php endforeach; ?></select></label>
     <?php endforeach; ?>
-    <button>Filter leads</button><a href="<?= h($url('crm',['group'=>$group,'archived'=>$archived?'1':'0'])) ?>">Clear filters</a>
+    <div class="wf-filter-actions"><button>Filter leads</button><?php if ($leadFilterCount): ?><a class="wf-row-action" href="<?= h($url('crm',['group'=>$group,'archived'=>$archived?'1':'0'])) ?>">Clear filters</a><?php endif; ?></div>
 </form>
-<div class="wf-table-wrap" role="region" aria-label="CRM leads" tabindex="0">
+</details>
+<div class="wf-table-wrap wf-focus-table" role="region" aria-label="CRM leads" tabindex="0">
     <table class="wf-user-table wf-list-wide">
         <thead><tr><th scope="col">Lead</th><th scope="col">Contact</th><th scope="col">Subcategory</th><th scope="col">Stage</th><th scope="col">Outreach status</th><th scope="col">Follow-up</th><th scope="col">Actions</th></tr></thead>
         <tbody>

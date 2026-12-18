@@ -542,12 +542,6 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-panel #content article.wf-connection-card{border-color:#d8e0d5;background:linear-gradient(140deg,#fffdf6,#f5f8f1);box-shadow:0 .25rem .85rem #244b420c}
 .wf-panel #content article.wf-connection-card .wf-connection-identity :is(img,span){border:1px solid #c6ad77}
 .wf-club-events{display:grid;gap:clamp(.8rem,2vw,1.45rem)}
-.wf-club-events-hero{position:relative;isolation:isolate;display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:.8rem 1.5rem;overflow:hidden;padding:clamp(1.25rem,4vw,3rem);border:1px solid #526f62;border-radius:clamp(1.05rem,3vw,2.1rem);background:radial-gradient(ellipse at 95% 0%,#3e7865,transparent 70%),linear-gradient(130deg,#152e37,#26574a);color:#f4f7f0}
-.wf-club-events-hero::after{position:absolute;z-index:-1;inset:0;content:"";pointer-events:none;background:radial-gradient(ellipse at 100% -12%,transparent 48%,#f1cf8a44 48.2%,transparent 48.65%,transparent 59%,#f1cf8a30 59.2%,transparent 59.65%)}
-.wf-panel #content .wf-club-events-hero h1{margin:0 .1em .2em;color:#fffdf4;font-size:clamp(2.5rem,5.8vw,4.4rem);line-height:1.04}
-.wf-club-events-hero .kicker{margin:0 0 .4rem;color:#f0d49d}
-.wf-club-events-hero p{margin:0;max-width:48ch}
-.wf-panel #content .wf-club-events-hero a.button{display:inline-flex;gap:.45rem;align-items:center;min-height:44px;border-radius:99px;background:#fbefd4;color:#203e36!important}
 .wf-club-event-filters{display:flex;align-items:center;flex-wrap:wrap;gap:.38rem .55rem}
 .wf-panel #content .wf-club-event-filters a{display:inline-flex;align-items:center;min-height:44px;padding:.4rem .85rem;border:1px solid #d4dfd2;border-radius:99px;background:#fffdf5;color:#234c40;text-decoration:none;font-weight:650}
 .wf-panel #content .wf-club-event-filters a[aria-current=page]{border-color:#295449;background:#295449;color:#fff}
@@ -674,4 +668,65 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
     .wf-topbar .wf-header-title{flex:1 1 auto;gap:.32rem}
     .wf-topbar .wf-header-actions{gap:0}
     .wf-topbar .wf-account summary{justify-content:center;min-width:44px;padding-inline:.25rem}
+}
+
+/* Shared private workspace: compact titles, intentional filters, readable lists. */
+.wf-page-intro{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.55rem clamp(.65rem,2vw,1.35rem);min-width:0;margin-bottom:clamp(.65rem,2vw,1.2rem);padding:clamp(.8rem,2vw,1.25rem);border:1px solid #d5dfd3;border-radius:1rem;background:linear-gradient(115deg,#fffdf6,#eef3ea)}
+.wf-club-events .wf-page-intro{margin-bottom:0}
+.wf-page-intro-mark{display:grid;place-items:center;width:clamp(2.25rem,5vw,3.05rem);aspect-ratio:1;border:1px solid #c6ab71;border-radius:50%;background:#fffaf0;color:#28554b}
+.wf-panel #content .wf-page-intro .kicker{margin:0 0 .24rem;color:#3e6356;letter-spacing:.13em}
+.wf-panel #content .wf-page-intro h1{margin:0;font-size:clamp(1.65rem,3.6vw,2.75rem);line-height:1.12;overflow-wrap:anywhere}
+.wf-panel #content .wf-page-intro-copy p:not(.kicker){margin:.38rem 0 0;color:#36534b;line-height:1.35;max-width:55ch}
+.wf-panel #content .wf-page-intro .button{display:inline-flex;justify-content:center;align-items:center;gap:.45rem;min-height:44px;margin:0;border-radius:999px;text-align:center;line-height:1.25}
+.wf-panel #content :is(.wf-operations-page,.wf-club-events) .wf-user-tabs{gap:.25rem .4rem;margin:.65rem 0 .9rem;padding-bottom:.4rem}
+.wf-panel #content :is(.wf-operations-page,.wf-club-events) .wf-user-tabs a{gap:.35rem;padding:.4rem .68rem;line-height:1.28;font-size:.88rem;border:1px solid transparent;border-radius:.55rem;color:#265247}
+.wf-panel #content :is(.wf-operations-page,.wf-club-events) .wf-user-tabs a[aria-current=page],.wf-panel #content .wf-club-event-filters a[aria-current=page]{background:var(--wf-primary);color:var(--wf-on-primary);border-color:var(--wf-primary)}
+.wf-panel #content :is(.wf-operations-page,.wf-club-events) .wf-user-tabs a[aria-current=page]:hover,.wf-panel #content .wf-club-event-filters a[aria-current=page]:hover{background:var(--wf-primary-hover);color:var(--wf-on-primary)}
+.wf-panel #content :is(.wf-operations-page,.wf-club-events) .wf-user-tabs a .wf-user-badge{background:#f7efdd;color:#634820}
+.wf-panel #content :is(.wf-user-tabs,.wf-club-event-filters) a:focus-visible{outline:3px solid #8b6220;outline-offset:2px}
+.wf-panel #content .wf-list-filters{min-width:0;margin:.55rem 0 .75rem;padding:0;border:1px solid #d5dfd3;border-radius:.75rem;background:#fffdf7}
+.wf-panel #content .wf-calendar-controls .wf-list-filters{margin:0}
+.wf-list-filters summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:44px;padding:.38rem .75rem;color:#244f43;font-weight:700;list-style:none;border-radius:.7rem}
+.wf-list-filters summary::-webkit-details-marker{display:none}
+.wf-list-filters summary::after{content:'+';margin-inline-start:auto;color:#28554b;font-size:1.1rem}
+.wf-list-filters[open] summary::after{content:'−'}
+.wf-list-filters summary>span{display:inline-flex;align-items:center;gap:.5rem}
+.wf-list-filters summary svg{width:17px;height:17px}
+.wf-list-filters summary small{padding:.18rem .44rem;border-radius:999px;background:#e8f0e6;color:#244f43;white-space:nowrap}
+.wf-panel .wf-list-filters :is(.wf-crm-filter,.wf-calendar-filter){margin:0;padding:.7rem .75rem .85rem;border:0;border-top:1px solid #dfe7dd;border-radius:0;background:transparent}
+.wf-panel .wf-list-filters .wf-crm-filter{grid-template-columns:repeat(auto-fit,minmax(min(100%,12.25rem),1fr));gap:.65rem}
+.wf-filter-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;grid-column:1/-1}
+.wf-panel #content .wf-filter-actions :is(button,a){min-height:44px;border-radius:.55rem}
+.wf-panel #content :is(.wf-invite-panel,.wf-capacity-panel)>summary{min-height:44px;align-content:center}
+.wf-panel #content .wf-invite-panel{scroll-margin-top:5.25rem}
+.wf-panel #content .wf-users-heading{justify-content:flex-start;gap:.45rem .65rem;margin:.6rem 0}
+.wf-panel #content .wf-users-heading .button{width:auto;border-radius:999px}
+.wf-panel #content .wf-user-search-program>div{grid-template-columns:minmax(0,1fr) minmax(0,13rem) auto;width:min(100%,55rem)}
+.wf-panel #content .wf-user-search :is(input,select){min-width:0;min-height:44px}
+.wf-panel .wf-table-hint[hidden]{display:none}
+.wf-panel .wf-table-hint{justify-content:space-between;margin:.45rem 0;gap:.4rem}
+.wf-panel .wf-table-hint span{margin-inline-end:auto}
+.wf-panel #content .wf-table-hint button{flex:none;width:44px;height:44px;border-radius:.55rem}
+.wf-panel #content .wf-table-hint button:disabled{border:1px solid #d5dfd3;background:#f2f4ee;color:#52685e!important;opacity:1}
+.wf-panel .wf-focus-table tr>:first-child:not([colspan]){min-width:7.25rem;width:8.75rem;max-width:9.5rem;white-space:normal;overflow-wrap:anywhere}
+.wf-panel .wf-focus-table[data-wf-can-scroll] tr>:first-child:not([colspan]){position:sticky;left:0;z-index:1;box-shadow:inset -1px 0 #d1ddd1}
+.wf-panel .wf-focus-table[data-wf-can-scroll] thead th:first-child{background:#173e38;color:#fff}
+.wf-panel .wf-focus-table[data-wf-can-scroll] tbody tr:nth-child(odd)>:first-child:not([colspan]){background:#fffdf7}
+.wf-panel .wf-focus-table[data-wf-can-scroll] tbody tr:nth-child(even)>:first-child:not([colspan]){background:#f1f5ee}
+.wf-panel .wf-table-wrap .wf-roster-table{min-width:28rem}
+.wf-panel .wf-table-wrap .wf-roster-table :is(th,td){padding-inline:.55rem}
+.wf-roster-table code{white-space:normal;overflow-wrap:anywhere}
+.wf-roster-heading{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.55rem}
+.wf-panel #content .wf-roster-heading :is(h2,p){margin:0 0 .23rem}
+.wf-roster-count,.wf-roster-state{padding:.42rem .65rem;border-radius:.5rem;background:#f2f0e6;color:#524820}
+.wf-roster-state[data-state=open]{background:#e6f1e6;color:#224f3d}
+.wf-roster-state[data-state=closed]{background:#eff2ee;color:#445c51}
+.wf-roster-state{margin:.58rem 0 .7rem}
+@media(max-width:620px){
+    .wf-page-intro{grid-template-columns:auto minmax(0,1fr);align-items:start}
+    .wf-page-intro .button{grid-column:2;justify-self:start;max-width:100%}
+    .wf-panel #content :is(.wf-operations-page,.wf-club-events) .wf-user-tabs a{padding-inline:.55rem}
+    .wf-panel #content .wf-operations-page .wf-calendar-controls{padding:.7rem;gap:.65rem}
+    .wf-panel #content .wf-user-search-program>div{grid-template-columns:minmax(0,1fr) auto}
+    .wf-panel #content .wf-user-search-program input[type=search]{grid-column:1/-1}
 }
