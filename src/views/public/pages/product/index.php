@@ -257,12 +257,18 @@ $storeActiveRaw = $_ENV['STORE_ACTIVE'] ?? getenv('STORE_ACTIVE') ?? 'YES';
 $allowsImmediatePurchase = StoreProductsRepository::allowsImmediatePurchase($product);
 $storeActive = strtoupper(trim((string)$storeActiveRaw)) === 'YES' || $allowsImmediatePurchase;
 
+$burgerOffer = null;
 $requestServiceKey = null;
 if ($siteKey === SiteContext::DEFAULT_SITE_KEY) {
     $offers = require dirname(__DIR__, 5) . '/config/vnv-commercial-offers.php';
     foreach ($offers as $offer) {
         if ($offer['product'] === $slug) {
             $requestServiceKey = $offer['key'];
+            if ($slug === 'artisan-burger-station') {
+                $burgerOffer = $offer;
+                $product->short_description = $offer['description'];
+                $product->main_image = '/' . $offer['image'];
+            }
             break;
         }
     }
@@ -314,14 +320,14 @@ try {
 
 $isGourmet = in_array((string)($product->brand_name ?? ''), ['VNV Gourmet Express', 'VNV Gourmet To Go'], true)
     || (strtoupper((string)($product->purchase_mode ?? '')) === 'DIRECT' && strtoupper((string)($product->fulfillment_type ?? '')) === 'DELIVERY');
-$isVnvGourmetService = (string)($product->brand_name ?? '') === 'VNV Gourmet';
+$isVnvGourmetService = $burgerOffer !== null || (string)($product->brand_name ?? '') === 'VNV Gourmet';
 foreach (($product->categories ?? []) as $productCategory) {
     if ((string)($productCategory->slug ?? '') === 'catering-services') {
         $isVnvGourmetService = true;
         break;
     }
 }
-$imageUrl = trim((string)($productMedia[0]->image_url ?? $product->main_image ?? ''));
+$imageUrl = $burgerOffer ? $product->main_image : trim((string)($productMedia[0]->image_url ?? $product->main_image ?? ''));
 if ($imageUrl !== '' && !preg_match('#^https?://#i', $imageUrl)) $imageUrl = 'https://vnvevents.com/' . ltrim($imageUrl, '/');
 $canonicalUrl = 'https://vnvevents.com/product/' . rawurlencode((string)$product->slug);
 $catalogDisplay = $siteKey === SiteContext::DEFAULT_SITE_KEY
@@ -395,6 +401,7 @@ if ($imageUrl !== '') {
 
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'product' => $product,
+    'burger_offer' => $burgerOffer,
     'package_prices' => $packagePrices,
     'package_start' => $packagePrices[$slug] ?? null,
     'package_service' => $siteKey === 'vnvevents' ? array_search($slug, \App\Services\VnvProductionCatalog::PACKAGE_SLUGS, true) : null,
@@ -420,7 +427,7 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     'seo' => $isGourmet
         ? ['title' => $product->name . ' | VNV Gourmet To Go', 'description' => $gourmetSeoDescription, 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name . ' from VNV Gourmet To Go', 'site_name' => 'VNV Gourmet To Go']
         : ($isVnvGourmetService
-            ? ['title' => $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
+            ? ['title' => $burgerOffer ? 'Artisan Burger Station — Menu, Options & Pricing | VNV Events' : $product->name . ' | VNV Gourmet', 'description' => html_entity_decode(strip_tags((string)$product->short_description), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'canonical' => $canonicalUrl, 'og_type' => 'product', 'og_image' => $imageUrl, 'og_image_alt' => $product->name, 'site_name' => 'VNV Gourmet']
             : $defaultProductSeo),
     'schemaJson' => PublicSeoService::productSchema($product, $productFaqs, $catalogDisplay),
 ]);

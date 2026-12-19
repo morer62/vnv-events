@@ -6,7 +6,7 @@
 {% set brazo_meta_description = 'Light sponge rolled with pastry cream, topped with fresh strawberries. Serves 10–12. Pickup in Sunrise.' %}
 
 {% block title %}
-    {{ product ? product.name ~ ' | ' ~ product_brand_label : 'Product not found' }}
+    {{ burger_offer|default(null) ? 'Artisan Burger Station — Menu, Options & Pricing | VNV Events' : (product ? product.name ~ ' | ' ~ product_brand_label : 'Product not found') }}
 {% endblock %}
 {% block canonical %}https://vnvevents.com/product/{{ product.slug }}{% endblock %}
 {% block og_type %}product{% endblock %}
@@ -539,7 +539,12 @@
             <div class="pp-main">
                 <div class="pp-image-wrap">
                     {% set primary_media = product_media|default([])|first %}
-                    {% if vnv_commercial_divisions is not empty and catalog_display.concept %}
+                    {% if burger_offer|default(null) %}
+                        <figure style="margin:0">
+                            <img class="pp-image" style="height:auto;aspect-ratio:3/2" src="{{ asset_for(burger_offer.image) }}" alt="{{ burger_offer.image_alt }}" width="1536" height="1024">
+                            <figcaption>AI concept of the poolside setup</figcaption>
+                        </figure>
+                    {% elseif vnv_commercial_divisions is not empty and catalog_display.concept %}
                         <figure>
                             <img class="pp-image" src="{{ asset_for(catalog_display.image) }}" alt="{{ is_printed_photo_op ? product.name : 'Metallic photo room concept' }}">
                             {% if not is_printed_photo_op %}<figcaption>AI-generated concept illustration</figcaption>{% endif %}
@@ -554,6 +559,9 @@
 
                 <div class="pp-details">
                     <h1 class="pp-title">{{ catalog_display.name|default(product.name) }}</h1>
+                    {% if burger_offer|default(null) %}
+                        <a href="{{ path('artisan-burger-station-south-florida/') }}">See the full experience →</a>
+                    {% endif %}
                     <p class="pp-sub">{{ project_quote ? catalog_display.description : (product.short_description ?: 'Explore the details of this product.') }}</p>
 
                     {% if vnv_commercial_divisions is empty and not is_gourmet_express and not package_service %}<div class="pp-badges">
@@ -873,8 +881,21 @@
         </section>
 
         {% if not is_gourmet_express and (not project_quote or visible_product_description|trim) %}<section class="pp-block">
+            {% if burger_offer|default(null) %}
+                <h2>Artisan Burger Station – Live Catering Experience</h2>
+                <div class="pp-desc">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem 2rem">
+                    {% for choice in burger_offer.choices %}
+                        <p><strong>{{ choice.title }}</strong><br>{{ choice.copy }}</p>
+                    {% endfor %}
+                    </div>
+                    <h3>Service includes</h3>
+                    <ul>{% for item in burger_offer.included %}<li>{{ item }}</li>{% endfor %}</ul>
+                </div>
+            {% else %}
             <h3>Product Description</h3>
             <div class="pp-desc">{% if catalog_display and product.slug == 'dj-sound-services-for-events' %}{{ catalog_display.description }}{% for option in catalog_display.options %}<p>{{ option.name }}{% if option.price %} / {{ option.price }} per hour{% endif %}</p>{% endfor %}{% else %}{{ visible_product_description|raw }}{% endif %}</div>
+            {% endif %}
         </section>{% endif %}
 
         {% if food_profile and not is_gourmet_express %}

@@ -35,7 +35,7 @@ final class VnvCommercialCatalog
         'hors-doeuvres-21-77-per-guest-min-25' => ['Appetizer Station', 'From $21.77 per person', '25-guest minimum', 'Seven pieces per guest. Choose Signature or Ocean Blue.'],
         'brunch-specials' => ['Brunch Stations', 'From $35 per person', '25-guest minimum', 'Choose two stations for $35 or three for $40. Pancake, omelet, salad or fruit options.'],
         'luxury-caviar-bar-experience' => ['Luxury Caviar Bar', 'From $36 per person', '20-guest minimum', 'One hour of service with a choice of caviar and accompaniments.'],
-        'artisan-burger-station' => ['Artisan Burger Station', 'From $19 per person', '', 'Live preparation. Menus, staffing and minimum are confirmed with the quote.'],
+        'artisan-burger-station' => ['Artisan Burger Station', 'From $19 per guest', '25-guest minimum', 'Two hours of live grilling with beef or chicken, brioche buns, toppings and kettle chips.'],
         'corporate-boxed-meals' => ['Corporate Boxed Meals', 'From $13.50 per person', '', 'Individually packaged meals for meetings, conferences and teams.'],
         'immersive-photo-rooms' => ['Immersive Photo Rooms', 'From $1,000', '', 'Design, fabrication, installation and breakdown available by quote.'],
         'dj-sound-services-for-events' => ['DJ & Karaoke Services', 'From $750 for 3 hours', 'Booking minimum varies by package', 'Social or corporate DJ and karaoke packages have a 3-hour minimum. Community packages have a 4-hour minimum.'],
@@ -169,10 +169,17 @@ final class VnvCommercialCatalog
         $price = $amount > 0 ? (!empty($product->is_variable) ? 'From ' : '') . self::money($amount) : 'Request a Quote';
         $description = trim(html_entity_decode(strip_tags((string)($product->short_description ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $primary = self::primaryPrice($slug, (array)($product->variations ?? []));
+        if ($slug === 'artisan-burger-station' && ($product->product_type ?? '') !== StoreProductsRepository::PRODUCT_TYPE_VARIABLE) {
+            $base = (float)($product->display_price ?? $amount);
+            if ($base > 0) {
+                $primary = 'From ' . self::money($base) . ' per guest';
+            }
+        }
         $photo = match ($slug) {
             'dj-sound-services-for-events' => '/assets/images/commercial-2027/production.webp',
             'immersive-photo-rooms' => '/assets/images/commercial-2027/metallic-photo-room.webp',
-            'corporate-boxed-meals', 'artisan-burger-station' => '',
+            'corporate-boxed-meals' => '',
+            'artisan-burger-station' => '/assets/images/service_photos/artisan-burger-poolside.webp',
             default => (string)($product->main_image ?? ''),
         };
         return [

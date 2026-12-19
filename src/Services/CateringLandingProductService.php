@@ -83,8 +83,9 @@ final class CateringLandingProductService
         'burger' => [
             'code' => 'BURGER', 'name' => 'Artisan Burger Station',
             'landing_slug' => 'artisan-burger-station-south-florida', 'product_slug' => 'artisan-burger-station',
-            'fallback_price' => 19.00, 'minimum_guests' => 0, 'base_variations' => [],
-            'image' => '', 'summary' => 'Live-prepared artisan burgers. We confirm the menu and staffing.',
+            'fallback_price' => 19.00, 'minimum_guests' => 25, 'base_variations' => ['Artisan Burger Station'],
+            'image' => 'assets/images/service_photos/artisan-burger-poolside.webp',
+            'summary' => 'Two hours of live grilling. Choose beef or chicken on brioche with toppings, sauces and kettle chips.',
         ],
         'salad' => [
             'code' => 'SALAD', 'name' => 'Salad Station',
@@ -387,6 +388,11 @@ final class CateringLandingProductService
         $minimum = (int)$page['minimum_guests'];
 
         switch ($serviceKey) {
+            case 'burger':
+                $page['meta_title'] = 'Artisan Burger Station in South Florida | From ' . $price . ' | VNV Gourmet';
+                $page['meta_description'] = 'Live burger catering from ' . $price . ' per guest for ' . $minimum . '+ guests in South Florida. Choose beef or chicken on brioche with toppings, sauces and kettle chips.';
+                $page['price_note'] = 'For ' . $minimum . ' guests, the base package is ' . self::money($minimum * $page['store_price_value']) . '. Each optional upgrade adds ' . self::money(2 * $minimum) . ' for that group.';
+                break;
             case 'pasta':
                 $page['meta_title'] = 'Live Pasta Station Catering South Florida | From ' . $price . ' | VNV';
                 $page['meta_description'] = 'Live pasta station catering in South Florida from ' . $price . ' per guest, with a ' . $minimum . '-guest minimum and selections from the current VNV Store menu.';
