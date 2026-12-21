@@ -20,13 +20,15 @@ $payLabel = $annualGate['sandbox'] ? 'Run Stripe test payment' : 'Pay annual mem
 ?>
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker"><?= h($currentProgram === 'sponsor' ? 'Vendor / Sponsor' : 'Waterfront membership') ?></p><h2 id="wf-annual-title">My membership</h2>
+    <div role="status" aria-live="polite" data-wf-checkout-feedback<?php if ($checkoutRetryAfter !== null): ?> data-wf-retry-after="<?= h($checkoutRetryAfter) ?>"<?php endif; ?>><?php
+        if ($checkoutRetryAfter !== null): ?>Try again in about <?= h($checkoutRetryAfter) ?> seconds. You can also reload My Membership after the wait.<?php endif; ?></div>
     <?php if ($paymentDue): ?>
     <section class="wf-billing-card" aria-labelledby="wf-pay-next">
         <div><p class="kicker">Approved membership</p><h3 id="wf-pay-next"><?= h($annualDirect['concept']) ?></h3>
         <p><?= $annualGate['sandbox'] ? 'Stripe Sandbox · No real charge will be made.' : ($annualGate['open'] ? 'Your payment is ready in Stripe.' : 'No payment is due yet. Your approved price is reserved.') ?></p></div>
         <p class="wf-billing-amount"><?= h(MembershipBilling::dollars((int)$annualDirect['amount_cents'])) ?> <small>USD</small></p>
         <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Stripe test payment confirmed</strong><p>No real payment was recorded and your membership was not activated.</p></div><?php endif; ?>
-        <?php if ($canCheckout): ?><div class="wf-billing-next"><?php startForm('annual-membership-checkout',['offer'=>$annualDirect['id']]); button($payLabel); ?></div><?php endif; ?>
+        <?php if ($canCheckout): ?><div class="wf-billing-next"><?php annualCheckoutButton($annualDirect['id'],$payLabel); ?></div><?php endif; ?>
         <?php require __DIR__ . '/annual-payment-status.php'; ?>
     </section>
     <?php else: ?><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
@@ -139,7 +141,7 @@ $payLabel = $annualGate['sandbox'] ? 'Run Stripe test payment' : 'Pay annual mem
                 <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?>
                 <?php if ($statement['ends_at']): ?><small>Membership term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></small><?php endif; ?>
                 <?php if ($canCheckout && !$paid && $statement['state']==='direct' && $statement['request_state']==='offer_pending' && (!$paymentDue || $statement['id']!==$annualDirect['id'])):
-                    startForm('annual-membership-checkout',['offer'=>$statement['id']]); button($payLabel); endif; ?>
+                    annualCheckoutButton($statement['id'],$payLabel); endif; ?>
             </li>
         <?php endforeach; ?>
         </ul>

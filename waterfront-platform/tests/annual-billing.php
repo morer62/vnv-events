@@ -173,4 +173,18 @@ $renewal=$club->membership()->requestRenewal($member);
 $billing->approve($admin,$renewal,false);
 $charges=$billing->statements($member);
 $check(count($charges)===2 && array_sum(array_column($charges,'amount_cents'))===40150,'Renewal uses the standard rate; the paid founding statement is unchanged');
+$now=time();
+$bucket=static fn(int $start): string => hash('sha256','annual-checkout|'.$member['id'].'|'.$start);
+$insertLimit=$db->prepare('INSERT INTO club_limits(bucket,hits,expires_at) VALUES (?,?,?)');
+$start=intdiv($now,300)*300;
+$insertLimit->execute([$bucket($start-300),12,$start]);
+$club->rate('annual-checkout',$member['id'],8,300);
+$check(true,'A spent bucket from the previous window does not block checkout');
+$limited=false;
+try {
+    for ($i=0;$i<9;$i++) $club->rate('annual-checkout',$member['id'],8,300);
+} catch (ClubError $e) {
+    $limited=$e->status===429 && $e->retryAfter>0 && $e->retryAfter<=300;
+}
+$check($limited,'Checkout rate limiting stays enabled and exposes a bounded Retry-After');
 echo "Annual billing checks passed. No real payments or emails.\n";

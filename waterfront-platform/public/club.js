@@ -1,3 +1,42 @@
+const stripeHandoff = document.querySelector('a[data-wf-stripe-handoff]');
+if (stripeHandoff && new URL(stripeHandoff.href).origin === 'https://checkout.stripe.com') {
+    window.location.replace(stripeHandoff.href);
+}
+
+const checkoutForms = [...document.querySelectorAll('form.wf-annual-checkout')];
+const checkoutFeedback = document.querySelector('[data-wf-checkout-feedback]');
+if (checkoutForms.length && checkoutFeedback) {
+    const controls = checkoutForms.map(form => form.querySelector('button[type="submit"]'));
+    const labels = controls.map(control => control.textContent);
+    const retrySeconds = Number(checkoutFeedback.dataset.wfRetryAfter || 0);
+    const allowedAt = Date.now() + retrySeconds * 1000;
+    let opening = false;
+    function renderCheckout() {
+        const waiting = Math.max(0, Math.ceil((allowedAt - Date.now()) / 1000));
+        controls.forEach((control,index) => {
+            control.disabled = opening || waiting > 0;
+            control.textContent = opening ? 'Opening Stripe…' : labels[index];
+        });
+        checkoutFeedback.textContent = opening ? 'Opening Stripe. If nothing opens, reload My Membership before retrying.'
+            : waiting ? `Try again in about ${waiting} seconds. The payment button will re-enable automatically.`
+            : retrySeconds ? 'You can try checkout again now.' : '';
+        if (!opening && waiting > 0) window.setTimeout(renderCheckout, waiting * 1000);
+    }
+    for (const form of checkoutForms) form.addEventListener('submit',event => {
+        if (opening || Date.now() < allowedAt) { event.preventDefault(); return; }
+        opening = true;
+        form.setAttribute('aria-busy','true');
+        renderCheckout();
+    });
+    window.addEventListener('pageshow',event => {
+        if (!event.persisted) return;
+        opening = false;
+        for (const form of checkoutForms) form.removeAttribute('aria-busy');
+        renderCheckout();
+    });
+    renderCheckout();
+}
+
 const filters = [...document.querySelectorAll('[data-category]')];
 const activities = [...document.querySelectorAll('[data-activity]')];
 const empty = document.getElementById('filter-empty');

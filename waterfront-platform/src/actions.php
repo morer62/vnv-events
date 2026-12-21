@@ -393,7 +393,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
                 || (!$gate['sandbox'] && !$club->paymentProviders()->annualReady())) {
                 throw new ClubError('Membership payments are temporarily unavailable.',409);
             }
-            return ['checkout_url'=>$club->membershipPayments($provider)->createForMember($u,inputText($data,'offer'),'platform')];
+            try {
+                return ['checkout_url'=>$club->membershipPayments($provider)->createForMember($u,inputText($data,'offer'),'platform')];
+            } catch (\Stripe\Exception\ApiErrorException $error) {
+                error_log('Waterfront Stripe checkout: '.get_class($error));
+                throw new ClubError('Stripe could not open checkout. Wait a moment, then use the same payment button to retry.',503);
+            }
         case 'annual-membership-activate':
             $club->staffOnly($u,true);
             $provider = $club->paymentProviders()->activeCredentials();

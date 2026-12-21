@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 final class ClubError extends RuntimeException
 {
-    public function __construct(string $message, public readonly int $status = 422)
+    public function __construct(string $message, public readonly int $status = 422, public readonly ?int $retryAfter = null)
     {
         parent::__construct($message);
     }
@@ -91,7 +91,7 @@ final class Club
             : 'ON CONFLICT(bucket) DO UPDATE SET hits = hits + 1';
         $this->query('INSERT INTO club_limits (bucket,hits,expires_at) VALUES (?,1,?) ' . $upsert, [$bucket, $start + $window]);
         if ((int) $this->query('SELECT hits FROM club_limits WHERE bucket=?', [$bucket])->fetchColumn() > $max) {
-            throw new ClubError('Too many attempts. Please wait and try again.', 429);
+            throw new ClubError('Too many attempts. Please wait and try again.', 429, max(1,$start + $window - time()));
         }
     }
 

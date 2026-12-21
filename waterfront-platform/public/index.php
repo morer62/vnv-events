@@ -43,6 +43,22 @@ function startForm(string $action, array $state = [], bool $upload = false, stri
     foreach ($state as $k => $v) echo '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
 }
 function button(string $label): void { echo '<button>' . h($label) . '</button></form>'; }
+function annualCheckoutButton(string $offer, string $label): void
+{
+    startForm('annual-membership-checkout',['offer'=>$offer],false,'wf-annual-checkout');
+    echo '<button type="submit">' . h($label) . '</button></form>';
+}
+function stripeCheckoutHandoff(string $url): never
+{
+    if (!str_starts_with($url,'https://checkout.stripe.com/')) {
+        throw new ClubError('The payment page is not available. Please try again.',503);
+    }
+    // Chromium applies form-action to cross-origin redirects of form POSTs.
+    // Keep the POST same-origin and navigate using a normal, safe Stripe link.
+    session_write_close();
+    require dirname(__DIR__).'/src/checkout-handoff.php';
+    exit;
+}
 function membershipWorkspaceUrl(array $changes = []): string
 {
     $query = ['view'=>'operations','section'=>'membership'];
@@ -240,15 +256,13 @@ try {
     $notice = $_SESSION['notice'] ?? '';
     unset($_SESSION['notice']);
     $error = '';
+    $checkoutRetryAfter = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
             $result = clubAction($club, $action, $_POST, $token, $_FILES);
-            if ($action === 'annual-membership-checkout' && str_starts_with((string)($result['checkout_url'] ?? ''),'https://checkout.stripe.com/')) {
-                header('Location: ' . $result['checkout_url'], true, 303);
-                exit;
-            }
+            if ($action === 'annual-membership-checkout') stripeCheckoutHandoff((string)($result['checkout_url'] ?? ''));
             if ($action === 'login') {
                 session_regenerate_id(true);
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -329,6 +343,13 @@ try {
         } catch (ClubError $e) {
             http_response_code($e->status);
             $error = $e->getMessage();
+            if ($e->retryAfter !== null) {
+                header('Retry-After: ' . $e->retryAfter);
+                if (inputText($_POST,'action')==='annual-membership-checkout') {
+                    $checkoutRetryAfter = $e->retryAfter;
+                    $error = 'Checkout is temporarily paused after several attempts. Please wait before trying again.';
+                }
+            }
         }
     }
     $home = clubHome($club, $u);
