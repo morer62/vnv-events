@@ -78,7 +78,7 @@ final class MembershipPayments
             $checkoutTable = self::checkoutTable($sandbox);
             $paymentTable = self::paymentTable($sandbox);
             if ($sandbox && $this->query("SELECT offer_id FROM $paymentTable WHERE offer_id=?",[$offerId])->fetchColumn()) {
-                throw new ClubError('This Stripe Sandbox test has already been confirmed.',409);
+                throw new ClubError('This test payment has already been confirmed.',409);
             }
             $prior = $this->query("SELECT provider_account,provider_session,checkout_url FROM $checkoutTable WHERE offer_id=?", [$offerId])->fetch();
             if ($prior) {
@@ -147,7 +147,7 @@ final class MembershipPayments
         if (!preg_match('/\Acs_[A-Za-z0-9_]{8,185}\z/D', $sessionId)) throw new ClubError('Invalid checkout reference.', 400);
         $session = $this->gateway->retrieve($sessionId, $account);
         if ($sandbox && (!str_starts_with($sessionId,'cs_test_') || ($session->livemode ?? null)!==false)) {
-            throw new ClubError('A Stripe test session is required.',409);
+            throw new ClubError('A test checkout session is required.',409);
         }
         $checkoutTable = self::checkoutTable($sandbox);
         $paymentTable = self::paymentTable($sandbox);

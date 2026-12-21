@@ -15,9 +15,9 @@ if (checkoutForms.length && checkoutFeedback) {
         const waiting = Math.max(0, Math.ceil((allowedAt - Date.now()) / 1000));
         controls.forEach((control,index) => {
             control.disabled = opening || waiting > 0;
-            control.textContent = opening ? 'Opening Stripe…' : labels[index];
+            control.textContent = opening ? 'Opening checkout…' : labels[index];
         });
-        checkoutFeedback.textContent = opening ? 'Opening Stripe. If nothing opens, reload My Membership before retrying.'
+        checkoutFeedback.textContent = opening ? 'Opening secure checkout. If nothing opens, reload My Membership before retrying.'
             : waiting ? `Try again in about ${waiting} seconds. The payment button will re-enable automatically.`
             : retrySeconds ? 'You can try checkout again now.' : '';
         if (!opening && waiting > 0) window.setTimeout(renderCheckout, waiting * 1000);

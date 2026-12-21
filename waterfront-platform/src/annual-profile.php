@@ -16,7 +16,7 @@ $reopenApplication = inputText($_GET,'application')==='continue'
     || ($profileErrorAction && in_array($formAction,['membership-path-save','annual-membership-request','application-profile-save'],true));
 $paymentDue = $annualDirect && !$annualDirect['verified_at'] && !$annualDirect['paid_at'];
 $canCheckout = $annualGate['open'] || ($annualGate['sandbox'] && !$annualSandboxConfirmed);
-$payLabel = $annualGate['sandbox'] ? 'Run Stripe test payment' : 'Pay annual membership';
+$payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual membership';
 ?>
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker"><?= h($currentProgram === 'sponsor' ? 'Vendor / Sponsor' : 'Waterfront membership') ?></p><h2 id="wf-annual-title">My membership</h2>
@@ -25,9 +25,9 @@ $payLabel = $annualGate['sandbox'] ? 'Run Stripe test payment' : 'Pay annual mem
     <?php if ($paymentDue): ?>
     <section class="wf-billing-card" aria-labelledby="wf-pay-next">
         <div><p class="kicker">Approved membership</p><h3 id="wf-pay-next"><?= h($annualDirect['concept']) ?></h3>
-        <p><?= $annualGate['sandbox'] ? 'Stripe Sandbox · No real charge will be made.' : ($annualGate['open'] ? 'Your payment is ready in Stripe.' : 'No payment is due yet. Your approved price is reserved.') ?></p></div>
+        <p><?= $annualGate['sandbox'] ? 'Test mode · No real charge will be made.' : ($annualGate['open'] ? 'Your payment is ready. Continue to secure checkout.' : 'No payment is due yet. Your approved price is reserved.') ?></p></div>
         <p class="wf-billing-amount"><?= h(MembershipBilling::dollars((int)$annualDirect['amount_cents'])) ?> <small>USD</small></p>
-        <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Stripe test payment confirmed</strong><p>No real payment was recorded and your membership was not activated.</p></div><?php endif; ?>
+        <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Test payment confirmed</strong><p>No real payment was recorded and your membership was not activated.</p></div><?php endif; ?>
         <?php if ($canCheckout): ?><div class="wf-billing-next"><?php annualCheckoutButton($annualDirect['id'],$payLabel); ?></div><?php endif; ?>
         <?php require __DIR__ . '/annual-payment-status.php'; ?>
     </section>
@@ -129,7 +129,7 @@ $payLabel = $annualGate['sandbox'] ? 'Run Stripe test payment' : 'Pay annual mem
         <ul class="wf-billing-history" aria-labelledby="wf-statements-title">
         <?php foreach ($statements as $statement): $paid = $statement['paid_at'] ?? $statement['verified_at']; ?>
             <li><div><strong><?= h($statement['concept']) ?></strong>
-                <?php if ($statement['sandbox_payment']): ?><small>Stripe Sandbox · Test transaction</small><?php endif; ?></div>
+                <?php if ($statement['sandbox_payment']): ?><small>Test transaction · No real charge</small><?php endif; ?></div>
                 <span class="wf-billing-history-amount"><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:(int)$statement['amount_cents'])) ?> USD</span>
                 <p class="wf-billing-history-status"><span class="wf-user-badge<?= $statement['paid_at']?' is-active':'' ?>"><?= h(match (true) {
                     $statement['grant_type']==='complimentary' => 'Complimentary',

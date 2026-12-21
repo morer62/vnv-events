@@ -11,7 +11,7 @@ const clubJs = await readFile(new URL('../public/club.js',import.meta.url));
 const policy = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const form = (wait=0) => `<!doctype html><meta charset="utf-8"><title>Membership</title>
     <script defer src="/assets.php?file=script"></script>
-    <form method="post" class="wf-annual-checkout"><input type="hidden" name="action" value="annual-membership-checkout"><button type="submit">Run Stripe test payment</button></form>
+    <form method="post" class="wf-annual-checkout"><input type="hidden" name="action" value="annual-membership-checkout"><button type="submit">Make a test payment</button></form>
     <div role="status" data-wf-checkout-feedback data-wf-retry-after="${wait}"></div>`;
 
 let requests=0;
@@ -48,7 +48,7 @@ try {
                     assert.ok(!page.url().startsWith('https://checkout.stripe.com/'),'old POST redirect is blocked by CSP');
                 }
                 await page.goto(base+'/cooldown');
-                const button=page.getByRole('button',{name:'Run Stripe test payment'});
+                const button=page.getByRole('button',{name:'Make a test payment'});
                 assert.ok(await button.isDisabled());
                 await page.getByText('You can try checkout again now.').waitFor();
                 assert.ok(await button.isEnabled());
@@ -61,7 +61,7 @@ try {
                     return {busy:form.getAttribute('aria-busy'),disabled:control.disabled,label:control.textContent,
                         duplicatePrevented:!form.dispatchEvent(new Event('submit',{cancelable:true}))};
                 });
-                assert.deepEqual(state,{busy:'true',disabled:true,label:'Opening Stripe…',duplicatePrevented:true});
+                assert.deepEqual(state,{busy:'true',disabled:true,label:'Opening checkout…',duplicatePrevented:true});
                 await Promise.race([hit,page.waitForTimeout(6000).then(()=>{throw Error('Checkout did not reach server');})]);
                 const forwarded=page.waitForURL(stripe);
                 finish();
@@ -77,7 +77,8 @@ try {
             await noScript.getByRole('button').click({noWaitAfter:true});
             await Promise.race([hit,noScript.waitForTimeout(6000).then(()=>{throw Error('Manual checkout did not reach server');})]);
             finish();
-            await noScript.getByRole('link',{name:'Continue to Stripe'}).click();
+            assert.doesNotMatch(await noScript.locator('body').innerText(),/Stripe/i,'handoff uses generic customer-facing copy');
+            await noScript.getByRole('link',{name:'Continue to checkout'}).click();
             await noScript.waitForURL(stripe);
             await noScript.close();
             console.log(label+': mobile, desktop, slow checkout, double submit, cooldown and fallback passed.');

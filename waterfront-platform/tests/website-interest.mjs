@@ -244,7 +244,7 @@ try {
             assert.equal(await wizard.isVisible(),false);
             assert.equal(await startApplication.evaluate(button=>document.activeElement===button),true);
             await startApplication.click();
-            assert.equal(await page.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
+            assert.equal(await page.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
             if (program === 'member') {
                 assert.equal(await annual.getByRole('button',{name:'Send application for review'}).count(),0);
                 assert.match(await annual.getByLabel('Phone number').inputValue(),/954.*555.*0110/);
@@ -296,7 +296,7 @@ try {
             await annual.getByRole('button',{name:'Send application for review'}).click();
             await annual.getByText('In review',{exact:true}).waitFor();
             assert.equal(await annual.locator('.wf-onboarding-status').count(),1);
-            assert.equal(await annual.getByRole('button',{name:/Send application|Pay annual|Run Stripe/}).count(),0);
+            assert.equal(await annual.getByRole('button',{name:/Send application|Pay annual|Make a test payment/}).count(),0);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
             await page.setViewportSize({width:1440,height:900});
             await page.screenshot({path:join(dir,`${program}-review-desktop.png`),animations:'disabled'});
@@ -497,7 +497,7 @@ try {
         approvedAmounts.set(program,await paymentCard.locator('.wf-billing-amount').innerText());
         await paymentCard.getByText('Scheduled opening',{exact:true}).waitFor();
         await annual.locator('time').waitFor();
-        assert.equal(await annual.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
+        assert.equal(await annual.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
         assert.match(await annual.getByRole('list',{name:'Membership statements'}).innerText(),program==='sponsor' ? /sponsor membership/ : /founding membership|Waterfront annual membership/i);
         assert.ok(await annual.evaluate(node=>node.getBoundingClientRect().right<=innerWidth+1 && node.scrollWidth<=node.clientWidth+1),'the payment view fits without horizontal scrolling');
         await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
@@ -584,7 +584,7 @@ try {
     await invitePage.waitForURL(/view=dashboard/);
     await invitePage.goto(origin+'/club/index.php?view=profile');
     assert.equal(await invitePage.getByLabel('Organization',{exact:true}).inputValue(),'QA Linked Studio');
-    assert.equal(await invitePage.getByRole('button',{name:/Pay annual|Run Stripe/}).count(),0);
+    assert.equal(await invitePage.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
     await inviteContext.close();
     await admin.setViewportSize({width:1440,height:900});
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors&q=invited-vendor');
