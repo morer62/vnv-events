@@ -64,7 +64,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             ['Hosted Experiences','?view=hosted-experiences','calendar'], ['My Organization','?view=organization','users'],
             ['Club Experiences','?view=experiences','ticket'], ['Sponsor Membership',$billingHref,'card'],
         ] : [
-            ['Upcoming Experiences','?view=experiences','calendar'], ['Member Privileges','?view=my-benefits','crown'],
+            ['This Week','?view=week','calendar'], ['Member Privileges','?view=my-benefits','crown'],
             $communityLink, ['My Membership',$billingHref,'card'],
         ];
     ?>

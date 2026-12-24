@@ -20,6 +20,6 @@ $open=time()<min((int)$e['deadline'],(int)$e['starts_at']);
     </div>
     <?php if ($open && ($contact!=='' || !empty($e['checkout_url'])) && !in_array($rsvpStatus,['requested','confirmed'],true)): ?>
     <p>Opening a link does not confirm your place. Request confirmation here after arranging your booking with the organizer.</p>
-    <?php startForm('request-organizer-confirmation',['experience'=>$e['id']]); button('Request organizer confirmation'); ?>
+    <?php startForm('request-organizer-confirmation',['experience'=>$e['id']]); button('I booked — request confirmation'); ?>
     <?php endif; ?>
 </section>

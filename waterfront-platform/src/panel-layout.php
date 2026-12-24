@@ -78,6 +78,7 @@ function panelNavigation(array $u, array $home): array
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
         ['My Events', '?view=mine', 'ticket', 'mine'],
+        ['This Week', '?view=week', 'calendar', 'week'],
         ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
         ...($u['status'] === 'active' ? [['My Benefit Codes', '?view=my-benefits', 'ticket', 'my-benefits']] : []),
         ...($u['status'] === 'active' ? [['Club sponsors', '?view=sponsors', 'users', 'sponsors']] : []),
@@ -90,6 +91,18 @@ function panelNavigation(array $u, array $home): array
         ...(!empty($home['sponsor_active']) ? [['Hosted Experiences', '?view=hosted-experiences', 'calendar', 'hosted-experiences']] : []),
         ...($u['status'] === 'active' && $u['role'] === 'member' ? [['Notifications', '?view=notices', 'bell', 'notices']] : []),
     ]];
+}
+
+function panelShortcuts(array $groups): array
+{
+    $links = array_column(array_merge(...array_values($groups)), 1, 3);
+    $keys = isset($links['users']) ? ['home','users','membership','events','crm']
+        : ['home','community','profile','experiences',isset($links['hosted-experiences']) ? 'hosted-experiences' : 'week'];
+    if (isset($links['messages'])) $links['community'] = '?view=profile#private-connections';
+    if (isset($links['week'])) $links['profile'] .= '#membership-billing';
+    $shortcuts = [];
+    foreach ($keys as $key) if (isset($links[$key])) $shortcuts[$key] = $links[$key];
+    return $shortcuts;
 }
 
 function openPanel(array $u, array $home, string $view, string $section): void
@@ -106,7 +119,8 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $unread = count(array_filter($home['notices'], static fn($notice) => empty($notice['read_at'])));
     $lounge = $view==='home' && $u['role']==='member';
     ?>
-<div class="wrapper wf-panel<?= $lounge ? ' wf-panel-lounge' : '' ?>" data-panel-shell>
+<div class="wrapper wf-panel<?= $lounge ? ' wf-panel-lounge' : '' ?>" data-panel-shell
+    <?php if (!empty($_SESSION['mobile_panel'])): ?>data-mobile-tabs="<?= h(json_encode(panelShortcuts($groups), JSON_THROW_ON_ERROR)) ?>"<?php endif; ?>>
 <aside class="sidebar vnv-events-sidebar" id="wf-sidebar" aria-label="Club navigation">
   <div class="sidebar-content">
     <div class="wf-sidebar-heading"><a class="sidebar-brand" href="?view=home"><small>The Waterfront Mom Club</small><span>Welcome <?= h($u['name']) ?></span></a>

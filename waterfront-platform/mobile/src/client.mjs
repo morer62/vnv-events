@@ -1,10 +1,8 @@
 export const categories = { 'mom-kids': 'Mom & Kids', family: 'With Family', solo: 'Just for Me' };
 export const baseUrl = (process.env.EXPO_PUBLIC_WATERFRONT_URL || 'https://waterfront.vnvevents.com/club').replace(/\/+$/, '');
 export const activityFilter = (items, selected) => items.filter(item => selected.includes(item.category));
-export function tabsForRole(role, hasMemories = false) {
-  if (role === 'admin') return ['Home','Experiences','Partners','Members','Check-in','Profile'];
-  if (role === 'staff') return ['Home','Experiences','Check-in','Profile'];
-  return ['Home','Discover','My Events', ...(hasMemories ? ['Memories'] : []), 'Profile'];
+export function tabsForRole(role) {
+  return role === 'staff' ? ['Home','Experiences','Check-in','Profile'] : [];
 }
 export function eventRsvp(event, reservation, now = Date.now() / 1000) {
   if (reservation?.checked_in_at) return { label: 'Arrival recorded' };

@@ -1,3 +1,7 @@
+const mobilePanel = document.querySelector('[data-mobile-tabs]');
+if (mobilePanel && window.ReactNativeWebView) {
+    window.ReactNativeWebView.postMessage(mobilePanel.dataset.mobileTabs);
+}
 const stripeHandoff = document.querySelector('a[data-wf-stripe-handoff]');
 if (stripeHandoff && new URL(stripeHandoff.href).origin === 'https://checkout.stripe.com') {
     window.location.replace(stripeHandoff.href);

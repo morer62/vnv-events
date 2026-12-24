@@ -214,9 +214,26 @@ try {
     session_start();
     $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
     $club = new Club(connectClub(), sendClubLink(...));
+    $view = inputText($_GET, 'view') ?: 'home';
+    // Only the initial native home request carries a bearer. The panel uses its normal cookie and CSRF thereafter.
+    if (($_SERVER['HTTP_X_WATERFRONT_PANEL'] ?? '') === '1') {
+        $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? $_SERVER['HTTP_X_WATERFRONT_SESSION'] ?? '';
+        if ($_SERVER['REQUEST_METHOD'] !== 'GET' || $view !== 'home' || isset($_SERVER['HTTP_ORIGIN'])
+            || !preg_match('/\ABearer ([a-f0-9]{64})\z/', $header, $match) || !$club->user($match[1])) {
+            http_response_code(401);
+            exit('Please sign in again.');
+        }
+        session_regenerate_id(true);
+        $_SESSION = ['csrf'=>bin2hex(random_bytes(32)), 'token'=>$match[1], 'mobile_panel'=>true];
+    }
     $token = (string) ($_SESSION['token'] ?? '');
     $u = $club->user($token);
-    $view = inputText($_GET, 'view') ?: 'home';
+    if (!$u && !empty($_SESSION['mobile_panel'])) {
+        $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
+        session_regenerate_id(true);
+        header('Location: index.php?view=login',true,303);
+        exit;
+    }
     if (in_array($view,['chat-feed','chat-inbox'],true)) {
         header('Content-Type: application/json; charset=UTF-8');
         try {
@@ -268,8 +285,13 @@ try {
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
                 $_SESSION['token'] = $result['token'];
             } elseif (in_array($action, ['logout', 'delete', 'reset'], true)) {
+                $mobileExit = !empty($_SESSION['mobile_panel']);
                 $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
                 session_regenerate_id(true);
+                if ($mobileExit) {
+                    header('Location: index.php?view=login', true, 303);
+                    exit;
+                }
             }
             if (in_array($action,['signup','login','logout','delete','reset'],true)) {
                 setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
@@ -325,6 +347,9 @@ try {
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp','request-organizer-confirmation' => '?view=mine',
+                'experience-interest' => $view==='week' ? '?view=week&offset='.(int)inputText($_GET,'offset')
+                    : '?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#discover-details',
+                'mark' => $view==='week' ? '?view=week&offset='.(int)inputText($_GET,'offset').'#ideas' : '?view=home',
                 'read-notices' => '?view=notices',
                 'member-profile' => isChecked($_POST,'community_profile') ? '?view=profile#private-profile'
                     : (($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile'),
@@ -353,6 +378,9 @@ try {
         }
     }
     $home = clubHome($club, $u);
+    if (($u['role'] ?? '')==='member' && $u['status']==='active' && in_array($view,['week','experiences'],true)) {
+        $interests = $club->interests($u);
+    }
     $onboarding = null;
     if (($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && $club->billing()->configuration()) {
         require dirname(__DIR__) . '/src/onboarding-state.php';
@@ -391,12 +419,16 @@ try {
         }
     }
     if ($u && ($u['role'] ?? '')==='member' && $u['status']!=='active'
-        && in_array($view,['experiences','mine','partners','my-benefits','sponsors','organization','memories','notices'],true)) {
+        && in_array($view,['experiences','mine','week','partners','my-benefits','sponsors','organization','memories','notices'],true)) {
         header('Location: index.php?view=profile#membership-billing',true,303);
         exit;
     }
     $allowedSections = $admin ? ['events','roster','users','interest-insights','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings','annual-billing','service-area'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
     if ($staff) $allowedSections[] = 'membership';
+    if ($view === 'week' && (!$u || $u['role'] !== 'member')) {
+        http_response_code(403);
+        $view = 'module-unavailable';
+    }
     if ($u && $view==='operations' && (!$staff || !in_array($section,$allowedSections,true))) {
         http_response_code($staff ? 404 : 403);
         $view='module-unavailable';
@@ -557,7 +589,7 @@ try {
 <label class="choice"><input type="checkbox" name="checked" value="1" <?= in_array($tip['id'], $home['marks'], true) ? 'checked' : '' ?>> I tried this today</label>
 <?php button('Save'); endif; ?></section>
 <?php endif; ?>
-<?php if ($home['activities']): ?>
+<?php if ($home['activities'] && !$u): ?>
 <section><p class="kicker">Things to do in South Florida</p><h2>A little inspiration for your week</h2>
 <p>Ideas you can do on your own schedule. These are suggestions, not bookable club events.</p>
 <fieldset class="filters"><legend>Show activities for</legend>
@@ -725,7 +757,8 @@ $connections=$home['connections']; if ($connections): ?>
 <?php if (!$connections['enabled']): startForm('connection-visibility',['enabled'=>'1']); button('Allow private connections');
 else: ?><details><summary>Turn off connections</summary><p>This removes all existing requests and connections<?= $profileExtras?', including their private messages':'' ?>. You can opt in again later.</p>
 <?php startForm('connection-visibility'); button('Turn off and remove connections'); ?></details>
-<?php foreach (['incoming'=>'Requests for you','accepted'=>'Your connections','suggestions'=>'Fellow attendees','sponsors'=>'Club sponsors','outgoing'=>'Requests you sent'] as $kind=>$heading): ?>
+<?php if (!$connections['accepted']): ?><p>Once a connection is accepted, you can open their profile and send a private message here.</p><?php endif; ?>
+<?php foreach (['accepted'=>'Your connections','incoming'=>'Requests for you','suggestions'=>'Fellow attendees','sponsors'=>'Club sponsors','outgoing'=>'Requests you sent'] as $kind=>$heading): ?>
 <?php if (($connections[$kind] ?? []) || ($kind==='sponsors' && $profileExtras)): ?><h3 id="connection-<?= h($kind) ?>"><?= h($heading) ?></h3>
 <?php if (!$connections[$kind]): ?><p>No eligible sponsors are taking new requests right now. Existing requests and connections stay in their own lists.</p><?php endif; ?>
 <div class="wf-connection-grid"><?php foreach ($connections[$kind] as $person): ?><article class="wf-connection-card">
@@ -782,6 +815,8 @@ if (!$publishedCategories): ?><article class="wf-block"><h2>No partners listed y
 <?php require dirname(__DIR__) . '/src/sponsor-profile-panel.php'; ?></section>
 <?php elseif ($view==='hosted-experiences' && $home['sponsor_active']): ?>
 <?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>
+<?php elseif ($view === 'week'): ?>
+<?php require dirname(__DIR__) . '/src/member-week.php'; ?>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
 <section class="wf-club-events">
 <?php $mine = $view==='mine';
@@ -805,6 +840,11 @@ if ($e): ?><article class="wf-club-event-details" id="discover-details" aria-lab
 <?php if ($u['role'] === 'member'):
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';
+if (in_array($rsvpStatus,['','cancelled'],true)) {
+    $saved = in_array($e['id'],$interests,true);
+    startForm('experience-interest',['experience'=>$e['id'],'checked'=>$saved?'0':'1']);
+    button($saved?'Remove from interests':'I’m interested');
+}
 if ($e['method']==='organizer'): ?>
 <?php require dirname(__DIR__) . '/src/experience-organizer-registration.php';
 elseif (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>

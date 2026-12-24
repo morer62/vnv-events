@@ -1664,7 +1664,32 @@ final class Club
 
     public function marks(array $u): array
     {
-        return $this->query('SELECT item_key FROM club_editorial_marks WHERE user_id=?', [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+        return $this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key NOT LIKE 'experience:%'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    // Reuse private, user-scoped bookmarks, never a reservation or a payment record.
+    public function interests(array $u): array
+    {
+        $keys = $this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key LIKE 'experience:%'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+        return array_map(static fn($key)=>substr($key,11), $keys);
+    }
+
+    public function interest(array $u, string $event, bool $on): void
+    {
+        if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('Member access required.',403);
+        if (!preg_match('/\A[a-f0-9]{32}\z/', $event) || !$this->query(
+            "SELECT id FROM club_experiences WHERE id=? AND status='published' AND ends_at>?", [$event,time()]
+        )->fetchColumn()) throw new ClubError('Experience not available.',404);
+        $this->saveBookmark($u, 'experience:'.$event, $on);
+    }
+
+    public function week(array $u, int $start, int $end): array
+    {
+        if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('Member access required.',403);
+        return $this->query("SELECT e.id,e.title,e.location,e.starts_at,e.ends_at,e.method,r.status,r.checked_in_at
+            FROM club_experiences e LEFT JOIN club_reservations r ON r.experience_id=e.id AND r.user_id=?
+            WHERE e.status='published' AND e.starts_at>=? AND e.starts_at<? ORDER BY e.starts_at,e.id",
+            [$u['id'],$start,$end])->fetchAll();
     }
 
     private function notify(string $user, string $kind, string $title): void
@@ -1686,6 +1711,11 @@ final class Club
     {
         if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('This area is for approved members.', 403);
         if (!in_array($key, Editorial::keys(), true)) throw new ClubError('That activity is not available.', 404);
+        $this->saveBookmark($u,$key,$on);
+    }
+
+    private function saveBookmark(array $u, string $key, bool $on): void
+    {
         if (!$on) {
             $this->query('DELETE FROM club_editorial_marks WHERE user_id=? AND item_key=?', [$u['id'], $key]);
             return;

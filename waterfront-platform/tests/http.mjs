@@ -204,6 +204,24 @@ try {
     assert.equal((await api('courtesy-term-grant',gift,staff.token)).status,403);
     assert.equal((await api('courtesy-term-grant',gift,token)).status,403);
     const adminCookie=await webSession('owner@example.test');
+    const appEntry = (key, cookie='') => fetch(base+'/index.php?view=home', {headers:{
+        Cookie:cookie, 'X-Waterfront-Panel':'1', Authorization:'Bearer '+key
+    }});
+    const appTabs = html => JSON.parse(html.match(/data-mobile-tabs="([^"]+)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
+    assert.equal((await appEntry('0'.repeat(64))).status,401);
+    assert.equal((await api('session')).status,401);
+    const adminPanel = await appEntry(admin.token);
+    const adminMobileCookie = adminPanel.headers.get('set-cookie').split(';')[0];
+    const adminHtml = await adminPanel.text();
+    assert.deepEqual(Object.keys(appTabs(adminHtml)), ['home','users','membership','events','crm']);
+    assert.ok(!adminHtml.includes(admin.token));
+    const memberAppPanel = await appEntry(token,adminMobileCookie);
+    const memberMobileCookie = memberAppPanel.headers.get('set-cookie').split(';')[0];
+    assert.notEqual(memberMobileCookie,adminMobileCookie);
+    assert.ok(!Object.hasOwn(appTabs(await memberAppPanel.text()),'users'));
+    assert.equal((await webRead('view=operations&section=users',memberMobileCookie)).status,403);
+    assert.doesNotMatch(await (await webRead('view=home',adminMobileCookie)).text(),/data-mobile-tabs/);
+    assert.doesNotMatch(await (await webRead('view=home',adminCookie)).text(),/data-mobile-tabs/);
     const billingView='view=operations&section=annual-billing';
     const billingPage=await (await fetch(base+'/index.php?'+billingView+'&edit=1',{headers:{Cookie:adminCookie}})).text();
     assert.match(billingPage,/Membership Pricing &amp; Payments/);
@@ -593,11 +611,25 @@ try {
     assert.match(organizerDetail,/href="https:\/\/tickets\.example\.org\/book\?event=1&amp;offer=2" target="_blank" rel="noopener noreferrer"/);
     assert.match(organizerDetail,/https:\/\/wa\.me\/13055550101/);
     assert.match(organizerDetail,/Opening a link does not confirm your place/);
+    const easternDay = new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'America/New_York'});
+    const weekView = 'view=week&offset=' + (easternDay.format(hostNow)==='Sun' && easternDay.format(hostNow+55*60000)==='Mon' ? 1 : 0);
+    const weekCard = async cookie => (await (await webRead(weekView,cookie)).text())
+        .split('data-event="'+organizerId+'"')[1]?.split('</article>')[0];
+    assert.match(await weekCard(memberMobileCookie),/I’m interested/);
+    assert.equal((await webAction(organizerMember,memberMobileCookie,{action:'experience-interest',experience:organizerId,checked:'1'})).status,303);
+    assert.match(await weekCard(memberCookie),/Remove from interests/);
+    assert.doesNotMatch(await weekCard(sponsorCookie),/Remove from interests/);
+    assert.equal((await api('experience-interest',{experience:organizerId,checked:true},admin.token)).status,403);
+    assert.equal((await api('experience-interest',{experience:organizerId,checked:true},staff.token)).status,403);
+    assert.equal((await api('experience-interest',{experience:'0'.repeat(32),checked:true},token)).status,404);
+    assert.deepEqual(Object.keys(appTabs(await (await webRead(weekView,memberMobileCookie)).text())),['home','community','profile','experiences','week']);
+    assert.deepEqual(Object.keys(appTabs(await (await appEntry(sponsor.token)).text())),['home','community','profile','experiences','hosted-experiences']);
     assert.doesNotMatch(await (await webRead('view=mine',memberCookie)).text(),/QA Organizer Wellness Session/);
     const organizerRoster=hostedView+'&event='+organizerId;
     assert.match(await (await webRead(organizerRoster,sponsorCookie)).text(),/0 confirmed/);
     assert.equal((await webAction(organizerMember,memberCookie,{action:'request-organizer-confirmation',experience:organizerId})).status,303);
     assert.match(await (await webRead('view=mine',memberCookie)).text(),/Awaiting organizer confirmation/);
+    assert.match(await weekCard(memberMobileCookie),/Awaiting organizer confirmation/);
     const organizerRequested=await (await webRead(organizerRoster,sponsorCookie)).text();
     assert.match(organizerRequested,/Awaiting organizer confirmation/);
     assert.doesNotMatch(organizerRequested,/test-local@example\.test/);
@@ -605,6 +637,8 @@ try {
     assert.ok(organizerTicket);
     assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'confirm-organizer-guest',experience:organizerId,reservation:organizerTicket})).status,303);
     assert.match(await (await webRead('view=mine',memberCookie)).text(),/Confirmed by organizer/);
+    assert.match(await weekCard(memberMobileCookie),/Confirmed by organizer/);
+    assert.doesNotMatch(await weekCard(memberMobileCookie),/Paid|Remove from interests/);
     assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'check-in',experience:organizerId,reservation:organizerTicket})).status,303);
     const organizerAdmissions=await (await webRead(organizerAdmin+'&tab=tickets',adminCookie)).text();
     assert.match(organizerAdmissions,/Confirmed by organizer<\/dt><dd>1/);
@@ -847,7 +881,12 @@ try {
                     assert.equal(await home.getByText('Membership active',{exact:true}).count(),1);
                     assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
                     const shortcuts=home.getByRole('navigation',{name:'Club shortcuts'});
-                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['Upcoming Experiences','Member Privileges','Our Community','My Membership']);
+                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['This Week','Member Privileges','Our Community','My Membership']);
+                    await shortcuts.getByRole('link',{name:'This Week'}).click();
+                    await page.locator('.wf-week').waitFor();
+                    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                    await page.goBack();
+                    await shortcuts.waitFor();
                     for (const shortcut of await shortcuts.getByRole('link').all()) {
                         await assertContrast(shortcut);
                         assert.ok((await shortcut.boundingBox()).height>=44);
@@ -1131,6 +1170,13 @@ try {
     assert.doesNotMatch(staffPanel,/Search verified members|Create draft/);
     assert.doesNotMatch(staffPanel,/SMTP Providers|Payment Providers/);
     assert.throws(()=>cli(['bin/club.php','invite-admin',guest.user.email,'Do not change existing member']));
+    const exitPanel=await appEntry(guest.token);
+    const exitCookie=exitPanel.headers.get('set-cookie').split(';')[0];
+    const signOut=await webAction('view=home',exitCookie,{action:'logout'});
+    assert.equal(signOut.status,303);
+    assert.match(signOut.headers.get('location'),/view=login/);
+    assert.equal((await api('session',undefined,guest.token)).status,401);
+    assert.equal((await appEntry(guest.token)).status,401);
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
     console.log('HTTP smoke passed: signup, member and sponsor profiles, sponsor proposals and check-in, courtesy terms and renewal, custom tiers, ticket and check-in, free RSVP/waitlist, private connections and album, admin enrollment and deletion.');

@@ -21,8 +21,11 @@ try {
     $authorized = preg_match('/\ABearer ([a-f0-9]{64})\z/i', $header, $m) === 1;
     $token = $authorized ? $m[1] : '';
     $club = new Club(connectClub(), sendClubLink(...));
-    if ($method === 'GET' && $action === 'home') {
+    if ($method === 'GET' && $action === 'session') {
+        $data = ['user'=>Club::profile(clubAccess($club, $token))];
+    } elseif ($method === 'GET' && $action === 'home') {
         $data = clubHome($club, $header === '' ? null : clubAccess($club, $token));
+        if (!$data['user']) $data['counties'] = $club->serviceArea()->enabled();
     } elseif ($method === 'GET' && $action === 'operations') {
         $data = clubOperations($club, clubAccess($club, $token));
     } elseif ($method === 'GET' && $action === 'members') {

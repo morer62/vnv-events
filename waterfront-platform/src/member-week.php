@@ -1,0 +1,66 @@
+<?php
+$offset = max(-52,min(52,(int)inputText($_GET,'offset')));
+$monday = (new DateTimeImmutable('monday this week', new DateTimeZone('America/New_York')))
+    ->setTime(0,0)->modify($offset.' weeks');
+$next = $monday->modify('+1 week');
+$items = $club->week($u,$monday->getTimestamp(),$next->getTimestamp());
+$states = ['confirmed'=>'Confirmed','requested'=>'Awaiting organizer confirmation',
+    'invited'=>'Invitation','waitlist'=>'Waiting list'];
+$counts = ['My plans'=>0,'Interested'=>0,'Explore'=>0];
+foreach ($items as &$item) {
+    $item['saved'] = in_array($item['id'],$interests,true);
+    $item['group'] = isset($states[$item['status']]) ? 'My plans' : ($item['saved'] ? 'Interested' : 'Explore');
+    $counts[$item['group']]++;
+}
+unset($item);
+?>
+<section class="wf-club-events wf-week">
+<?php panelPageIntro('The Waterfront Mom Club','This Week','calendar',
+    $monday->format('M j').' – '.$next->modify('-1 day')->format('M j, Y').' · Eastern time',
+    ['url'=>'?view=mine','label'=>'My Events']); ?>
+<nav class="wf-club-event-filters" aria-label="Choose a week">
+    <?php if ($offset > -52): ?><a href="?view=week&amp;offset=<?= $offset-1 ?>">Previous week</a><?php endif; ?>
+    <a href="?view=week"<?= $offset===0?' aria-current="page"':'' ?>>This week</a>
+    <?php if ($offset < 52): ?><a href="?view=week&amp;offset=<?= $offset+1 ?>">Next week</a><?php endif; ?>
+</nav>
+<div class="wf-week-counts">
+    <?php foreach ($counts as $label=>$count): ?><span><?= h($label) ?> <strong><?= $count ?></strong></span><?php endforeach; ?>
+</div>
+<?php if (!$items): ?><p>No club experiences this week. <a href="?view=experiences">Browse upcoming experiences</a></p><?php endif; ?>
+<?php $day=''; foreach ($items as $item):
+    $date = $monday->setTimestamp((int)$item['starts_at']);
+    $label = $date->format('l, M j');
+    if ($day!==$label): $day=$label; ?><h2><?= h($day) ?></h2><?php endif;
+    $planned = $item['group']==='My plans';
+    $badge = $item['checked_in_at'] ? 'Arrival recorded' : ($states[$item['status']] ?? $item['group']);
+    if ($item['status']==='confirmed' && $item['method']==='organizer' && !$item['checked_in_at']) $badge='Confirmed by organizer';
+    ?>
+    <article class="wf-club-event-card wf-week-item" data-event="<?= h($item['id']) ?>">
+        <time datetime="<?= h($date->format(DATE_ATOM)) ?>"><?= h($date->format('g:i A')) ?></time>
+        <div><span class="wf-user-badge<?= $item['status']==='confirmed'?' is-active':'' ?>"><?= h($badge) ?></span>
+            <h3><?= h($item['title']) ?></h3><p><?= h($item['location']) ?></p>
+        </div>
+        <div class="wf-club-event-actions">
+            <?php if ((int)$item['ends_at']>time()): ?>
+                <a class="wf-row-action" href="?view=experiences&amp;details=<?= h($item['id']) ?>#discover-details">View experience</a>
+                <?php if (!$planned): startForm('experience-interest',['experience'=>$item['id'],'checked'=>$item['saved']?'0':'1']);
+                    button($item['saved']?'Remove from interests':'I’m interested'); endif; ?>
+            <?php elseif ($planned): ?><a class="wf-row-action" href="?view=mine&amp;tab=history">View history</a><?php endif; ?>
+        </div>
+    </article>
+<?php endforeach; ?>
+<?php if ($home['activities']): ?>
+<section id="ideas"><h2>Ideas for you</h2><p>On your own schedule. No reservation needed.</p>
+    <div class="wf-club-events-grid">
+    <?php foreach ($home['activities'] as $item): ?>
+        <article class="wf-club-event-card">
+            <p class="kicker"><?= h($home['categories'][$item['category']]) ?> · <?= h($item['area']) ?></p>
+            <h3><?= h($item['title']) ?></h3><p><?= h($item['body']) ?></p>
+            <?php $saved = in_array($item['id'],$home['marks'],true);
+            startForm('mark',['item'=>$item['id'],'checked'=>$saved?'0':'1']); button($saved?'Remove saved idea':'Save for later'); ?>
+        </article>
+    <?php endforeach; ?>
+    </div>
+</section>
+<?php endif; ?>
+</section>

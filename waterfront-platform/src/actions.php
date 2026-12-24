@@ -308,6 +308,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             if (!Editorial::enabled()) throw new ClubError('Editorial activity is not available.', 404);
             $club->mark($u, inputText($data, 'item'), in_array($data['checked'] ?? null, ['1', true], true));
             return ['message'=>'Saved.'];
+        case 'experience-interest':
+            $club->interest($u, inputText($data,'experience'), isChecked($data,'checked'));
+            return ['message'=>isChecked($data,'checked') ? 'Saved to your interests. No place has been reserved.' : 'Removed from your interests.'];
         case 'new-experience':
             return ['message'=>'Draft created.','experience'=>$club->newExperience($u,array_filter($data,'is_scalar'))];
         case 'host-experience-save':

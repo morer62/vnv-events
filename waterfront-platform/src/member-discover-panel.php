@@ -27,7 +27,8 @@ $visible=$category===''?$home['experiences']:array_filter($home['experiences'],s
         <p><?= panelIcon('pin') ?><?= h($item['location']) ?></p></div>
     <div class="wf-club-event-actions">
         <span class="wf-user-badge<?= $status==='confirmed'?' is-active':'' ?>"><?= h(match($status) {
-            'confirmed'=>'Confirmed','waitlist'=>'Waitlisted','invited'=>'Invited','requested'=>'Awaiting confirmation',default=>$kind,
+            'confirmed'=>'Confirmed','waitlist'=>'Waitlisted','invited'=>'Invited','requested'=>'Awaiting confirmation',
+            default=>in_array($item['id'],$interests??[],true)?'Interested':$kind,
         }) ?></span>
         <a class="wf-row-action" href="<?= h($discoveryUrl.'&details='.$item['id']) ?>#discover-details" aria-label="<?= h('View experience: '.$item['title']) ?>">View experience <span aria-hidden="true">↗</span></a>
     </div>
