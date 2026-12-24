@@ -1005,7 +1005,8 @@ final class Club
             $this->query('INSERT INTO club_courtesy_tickets (reservation_id,ticket_type_id,stage_id,recorded_by,recorded_at) VALUES (?,?,?,?,?) '.$upsert,
                 [$reservation,$type,$stage,$actor['id'],time()]);
             $this->notify($member, 'rsvp_confirmed', $event['title']);
-            $this->audit($actor['id'], 'complimentary_ticket_granted', $id . ':' . $member);
+            // The reservation identifies both the member and experience and fits the audit subject column.
+            $this->audit($actor['id'], 'complimentary_ticket_granted', $reservation);
         });
     }
 

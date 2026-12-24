@@ -206,6 +206,8 @@ $club->grantComplimentaryTicket($admin,$alba['id'],$ticketEvent);
 $club->grantComplimentaryTicket($admin,$alba['id'],$ticketEvent);
 $assert(count($club->roster($admin,$ticketEvent))===1,'manual complimentary ticket confirms exactly one place');
 $assert((int)$db->query("SELECT COUNT(*) FROM club_audit WHERE action='complimentary_ticket_granted'")->fetchColumn()===1,'manual ticket has one audit record');
+$assert((int)$db->query("SELECT COUNT(*) FROM club_audit a JOIN club_reservations r ON r.id=a.subject
+    WHERE a.action='complimentary_ticket_granted' AND LENGTH(a.subject)<=40")->fetchColumn()===1,'audit references the reservation within the MySQL subject limit');
 $deny(fn()=>$club->grantComplimentaryTicket($admin,$bea['id'],$ticketEvent),409,'manual ticket cannot exceed capacity');
 
 $tip = Editorial::today(new DateTimeImmutable('2026-12-04T04:59:00Z'));
