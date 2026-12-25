@@ -4,12 +4,13 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/src/bootstrap.php';
 require dirname(__DIR__) . '/src/actions.php';
 require dirname(__DIR__) . '/src/panel-layout.php';
+require dirname(__DIR__) . '/src/profile-identity.php';
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
-header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com");
+header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com");
 
 function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function memberInitials(string $name): string
@@ -354,6 +355,11 @@ try {
                 'login' => '?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp','request-organizer-confirmation' => '?view=mine',
+                'external-ticket' => match($view) {
+                    'week' => '?view=week&offset='.(int)inputText($_GET,'offset').'#week-'.rawurlencode(inputText($_POST,'experience')),
+                    'mine' => '?view=mine',
+                    default => '?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#discover-details',
+                },
                 'experience-interest' => $view==='week' ? '?view=week&offset='.(int)inputText($_GET,'offset')
                     : '?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#discover-details',
                 'mark' => $view==='week' ? '?view=week&offset='.(int)inputText($_GET,'offset').'#ideas' : '?view=home',
@@ -502,6 +508,12 @@ try {
             exit;
         }
         if ($view === 'photo') outputClubPhoto($club->community(),clubAccess($club,$token),inputText($_GET,'photo_id'));
+        if ($view === 'experience-photo') {
+            $jpeg=$club->experiencePhoto(clubAccess($club,$token),inputText($_GET,'id'),inputText($_GET,'slot'));
+            header('Content-Type: image/jpeg'); header('Content-Length: '.strlen($jpeg));
+            header('Cross-Origin-Resource-Policy: same-origin'); header('Cache-Control: private, no-store');
+            echo $jpeg; exit;
+        }
         if ($view === 'profile-photo') {
             $jpeg=$club->memberProfiles()->photo(clubAccess($club,$token),inputText($_GET,'id'),MemberProfiles::slot(inputText($_GET,'slot')));
             header('Content-Type: image/jpeg'); header('Content-Length: '.strlen($jpeg));
@@ -533,7 +545,7 @@ try {
         if ($view === 'memories' && $galleryId !== '') $gallery = $club->community()->gallery(clubAccess($club,$token),$galleryId);
     } catch (ClubError $e) {
         http_response_code($e->status);
-        if (in_array($view,['photo','partner-logo','application-photo','profile-photo'],true)) exit('Image not available.');
+        if (in_array($view,['photo','partner-logo','application-photo','profile-photo','experience-photo'],true)) exit('Image not available.');
         $error = $e->getMessage();
         if ($view==='member-profile' || ($view==='messages' && !$chatInbox)) $view='module-unavailable';
     }
@@ -558,6 +570,12 @@ try {
 <title>The Waterfront Mom Club</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><?php if ($u): ?><link rel="stylesheet" href="assets.php?file=vnv-theme"><link rel="stylesheet" href="assets.php?file=vnv-panel"><?php endif; ?>
 <link rel="stylesheet" href="assets.php?file=style"><link rel="stylesheet" href="assets.php?file=panel&amp;v=<?= filemtime(__DIR__.'/panel.css') ?>"><script defer src="assets.php?file=script&amp;v=<?= filemtime(__DIR__.'/club.js') ?>"></script>
 <?php if ($view==='messages'): ?><link rel="stylesheet" href="assets.php?file=messages&amp;v=1"><script defer src="assets.php?file=messages-script&amp;v=<?= filemtime(__DIR__.'/messages.js') ?>"></script><?php endif; ?>
+<?php if ($u): ?>
+<?php foreach (['journal'=>'wf-journal','profiles'=>'wf-profiles','calendar'=>'wf-calendar','experience-media'=>'wf-media'] as $assetKey=>$sheet): ?>
+<link rel="stylesheet" href="assets.php?file=<?= $assetKey ?>&amp;v=<?= filemtime(__DIR__.'/'.$sheet.'.css') ?>">
+<?php endforeach; ?>
+<script defer src="assets.php?file=journal-script&amp;v=<?= filemtime(__DIR__.'/wf-journal.js') ?>"></script>
+<?php endif; ?>
 </head><body<?= $u ? ' class="wf-private"' : '' ?>>
 <a class="skip" href="#main">Skip to content</a>
 <?php if ($u): openPanel($u, $home, $view, $section); else: ?>
@@ -665,8 +683,8 @@ button($names[$view]); ?>
 <?php else: ?>
 <h1>Privacy notice</h1><p>The club uses your name, email, county, optional referral code, sign-in data, preferences and reservation records to operate your account and experiences. A referral is linked to the referring member for club administration; their account details are not shown to you. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
 <p>Membership applications may include a contact number, an introduction and a profile photo. The applicant and Level 1 administrators can see the application material; other members cannot. This does not share your private community bio.</p>
-<p>Your profile photo is private by default. You can choose to show it on your member card. Your other profile and application details stay private. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
-<p>Private connections are optional. If you opt in, eligible attendees from shared events can request to connect. Members can also request a connection with active sponsors who opt in. A member card shows only your display name and, if you choose to share it, your profile photo. There is no public member directory. Only accepted connections can exchange messages. Photo replies go to the uploader’s private conversation, not to the album. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
+<p>Your profile photo, bio, interests and social links are private by default. You can share your photo on eligible member cards. You can separately share your bio, interests and social links with accepted connections or with Level 1 for review. Sharing with Level 1 also includes your profile photo. Your cover, portfolio and private area are not shared. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
+<p>Private connections are optional. If you opt in, eligible attendees from shared events can request to connect. Members can also request a connection with active sponsors who opt in. A member card shows your display name and, if you choose to share it, your profile photo. Only accepted connections can see additional details you choose to share with them. There is no public member directory. Only accepted connections can exchange messages. Photo replies go to the uploader’s private conversation, not to the album. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
 <p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
 <?php endif; ?></section>
 <?php elseif (!$u): ?>
@@ -701,6 +719,7 @@ $profileSlots = $profileExtras['slots'] ?? []; ?>
   <div><p class="kicker">The Waterfront Mom Club</p><h1>Profile</h1><p class="wf-profile-name"><?= h($u['name']) ?></p></div>
 </header>
 <?php require dirname(__DIR__) . '/src/annual-profile.php'; ?>
+<?php if ($profileExtras && $u['status']==='active'): require dirname(__DIR__) . '/src/profile-editor.php'; endif; ?>
 <div class="wf-profile-grid">
   <?php if ($term || !$onboarding || in_array($u['status'],['active','expired'],true)): ?>
   <section class="wf-profile-card wf-profile-access" aria-labelledby="wf-access-title">
@@ -727,7 +746,7 @@ $profileSlots = $profileExtras['slots'] ?? []; ?>
     <?php endif; ?>
   </section>
   <?php endif; ?>
-  <section class="wf-profile-card wf-profile-personal" id="private-profile" aria-labelledby="wf-personal-title">
+  <section class="wf-profile-card wf-profile-personal" id="<?= $profileExtras && $u['status']==='active'?'account-profile':'private-profile' ?>" aria-labelledby="wf-personal-title">
     <p class="kicker">Your account</p><h2 id="wf-personal-title">Account details</h2>
     <details class="wf-profile-editor" <?= $profileErrorAction==='profile' ? 'open' : '' ?>><summary>Edit display name</summary>
       <p class="wf-profile-email"><?= h($u['email']) ?></p>
@@ -849,11 +868,11 @@ if ($e): ?><article class="wf-club-event-details" id="discover-details" aria-lab
 <p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2 id="wf-event-name"><?= h($e['title']) ?></h2>
 <div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$e['starts_at'])) ?>"><?= h(eastern($e['starts_at'])) ?></time></p>
 <p><?= panelIcon('pin') ?><?= h($e['location']) ?></p></div>
-<p class="wf-club-event-description"><?= nl2br(h($e['description'])) ?></p>
+<?php require dirname(__DIR__) . '/src/experience-journal.php'; ?>
 <?php if ($u['role'] === 'member'):
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';
-if (in_array($rsvpStatus,['','cancelled'],true)) {
+if (in_array($rsvpStatus,['','cancelled'],true) && !in_array($e['id'],$home['external_tickets'],true) && empty($e['own_host'])) {
     $saved = in_array($e['id'],$interests,true);
     startForm('experience-interest',['experience'=>$e['id'],'checked'=>$saved?'0':'1']);
     button($saved?'Remove from interests':'I’m interested');
@@ -865,15 +884,18 @@ elseif (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>
 <?php elseif ($rsvpStatus === 'waitlist'): ?><p>On the waiting list</p>
 <?php elseif ($rsvpStatus === 'invited' && time() < (int) $e['starts_at']): startForm('reserve',['experience'=>$e['id']]); button('Accept invitation');
 elseif ($e['method'] === 'free' && time() < (int) $e['deadline']): startForm('reserve',['experience'=>$e['id']]); button('RSVP');
-else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complimentary tickets are issued by the club team.',default=>'Reservation details coming soon'} ?></p><?php endif; endif; ?>
+else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complimentary tickets are issued by the club team.',default=>'Reservation details coming soon'} ?></p><?php endif;
+if (!empty($e['host_organization']) && empty($e['own_host'])) require dirname(__DIR__).'/src/experience-host-chat.php';
+endif; ?>
 </article><?php else: ?>
 <?php require dirname(__DIR__) . '/src/member-discover-panel.php'; ?>
 <?php endif; ?>
 <?php else: ?>
 <?php $eventTab=inputText($_GET,'tab')==='history'?'history':'upcoming';
 $eventNow=time();
-$memberEvents=array_filter($home['reservations'],static fn($r)=>((int)$r['ends_at']<=$eventNow || $r['status']==='cancelled')===($eventTab==='history'));
-if ($eventTab==='upcoming') $memberEvents=array_reverse($memberEvents); ?>
+$memberEvents=$eventTab==='upcoming' ? ExperienceCalendar::upcomingPlans($home,$eventNow)
+    : array_filter($home['reservations'],static fn($r)=>(int)$r['ends_at']<=$eventNow || $r['status']==='cancelled');
+$memberListings=array_column($home['experiences'],null,'id'); ?>
 <nav class="wf-user-tabs" aria-label="My Events"><a href="?view=mine"<?= $eventTab==='upcoming'?' aria-current="page"':'' ?>>Upcoming</a><a href="?view=mine&amp;tab=history"<?= $eventTab==='history'?' aria-current="page"':'' ?>>History</a></nav>
 <?php if (!$memberEvents): ?><article class="wf-block"><h2><?= $eventTab==='upcoming'?'No upcoming reservations':'No past reservations' ?></h2>
 <p><?= $eventTab==='upcoming'?'Your reservations and waiting list entries will appear here.':'Past and cancelled reservations will appear here.' ?></p>
@@ -881,6 +903,7 @@ if ($eventTab==='upcoming') $memberEvents=array_reverse($memberEvents); ?>
 <?php if ($memberEvents): ?><div class="wf-club-events-grid" role="region" aria-label="<?= $eventTab==='history'?'Reservation history':'Upcoming reservations' ?>">
 <?php foreach ($memberEvents as $r): ?><article class="wf-club-event-card">
 <div class="wf-club-event-card-top"><span class="wf-user-badge<?= $r['status']==='confirmed'?' is-active':'' ?>"><?= h(match (true) {
+    $r['status']==='personal'=>'My plans · private note',
     $r['status']==='requested'=>'Awaiting organizer confirmation',
     $r['status']==='confirmed' && $r['method']==='organizer'=>'Confirmed by organizer',
     default=>ucfirst($r['status']),
@@ -888,6 +911,14 @@ if ($eventTab==='upcoming') $memberEvents=array_reverse($memberEvents); ?>
 <h2><?= h($r['title']) ?></h2>
 <div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$r['starts_at'])) ?>"><?= h(eastern($r['starts_at'])) ?></time></p>
 <p><?= panelIcon('pin') ?><?= h($r['location']) ?></p></div>
+<?php if ($r['method']==='organizer' && $eventTab==='upcoming'):
+    $ticketEvent=$memberListings[$r['experience_id']] ?? null;
+    if ($ticketEvent) {
+        $ticketStatus=$r['status'];
+        $ticketView='mine';
+        require dirname(__DIR__).'/src/member-ticket-actions.php';
+    }
+endif; ?>
 <?php if ($r['method']==='organizer' && $r['status']==='requested'): ?>
 <details class="wf-club-event-ref"><summary>Request reference</summary><code><?= h($r['id']) ?></code></details>
 <?php elseif ($r['status']==='confirmed'): ?><details class="wf-club-event-ref"><summary><?= !empty($r['complimentary'])?'Complimentary ticket':'Reservation reference' ?></summary><code><?= h($r['id']) ?></code><?= $r['ticket_type']?' · '.h($r['ticket_type']):'' ?></details><?php endif; ?>
@@ -1113,13 +1144,7 @@ $applicationProfile = $admin && ($annualPath['program'] ?? '')==='member' ? $clu
 ?><article class="wf-membership-entry" id="applicant-<?= h($applicant['id']) ?>"><h2><?= h($applicant['name']) ?></h2>
 <p><?= h($applicant['email']) ?> · <?= h($applicant['county'] ?: 'County not assigned') ?> · <?= h($selected['label']) ?></p>
 <?php if (!empty($annualPath['program'])): ?><p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?><?= $annualPath['program']==='member' && $annualPath['founder_cents']!==null ? ' · Founding rate reserved' : '' ?></p><?php endif; ?>
-<?php if ($applicationProfile): ?>
-<details class="wf-invite-panel" open><summary>View application profile</summary>
-<img src="?view=application-photo&amp;id=<?= h($applicant['id']) ?>" alt="Application photo for <?= h($applicant['name']) ?>" width="140" height="140" style="object-fit:cover;border-radius:12px" loading="lazy">
-<p><?= nl2br(h($applicationProfile['introduction'])) ?></p>
-<p><a href="tel:+<?= h(preg_replace('/\D+/', '', $applicationProfile['phone'])) ?>"><?= h($applicationProfile['phone']) ?></a></p>
-</details>
-<?php endif; ?>
+<?php if ($admin && ($annualPath['program'] ?? '')==='member') wfReviewIdentity($club,$u,$applicant,$applicationProfile); ?>
 <?php if ($queueTab==='history'): ?>
 <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($applicant['id']) ?>#account-details">Open member record</a></p>
 <?php elseif ($annualOffer): require dirname(__DIR__) . '/src/annual-approval.php';
@@ -1229,7 +1254,7 @@ $experienceStatus=static function(array $item):string {
 <?php if (!$selectedExperience):
     if ($admin): ?>
     <details class="wf-invite-panel"><summary>New free experience</summary><p>Create a Waterfront-hosted experience.</p>
-    <?php startForm('new-experience'); $draftExperience=[]; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Create draft'); ?></details>
+    <?php startForm('new-experience',[],true); $draftExperience=[]; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Create draft'); ?></details>
     <?php endif;
     require dirname(__DIR__) . '/src/experience-schedule-panel.php';
 else:
@@ -1262,7 +1287,7 @@ $organizerManaged=!empty($e['checkout_url']) || !empty($e['contact_kind']); ?>
 <?php if (!empty($e['host_review_note'])): ?><p><strong>Waterfront feedback:</strong> <?= h($e['host_review_note']) ?></p><?php endif; ?>
 <?php endif; endif; ?>
 <p class="wf-event-full"><?= h($e['location']) ?> · <?= h(Club::CATEGORIES[$e['category']] ?? '') ?> · <?= (int)$e['capacity'] ?> places</p>
-<p class="wf-event-full"><?= nl2br(h($e['description'])) ?></p>
+<?php require dirname(__DIR__) . '/src/experience-journal.php'; ?>
 <?php if ($admin && $organizerManaged): ?>
 <section class="wf-invite-panel wf-event-full" aria-label="Organizer registration review">
 <h4>Organizer registration</h4>
@@ -1291,7 +1316,7 @@ elseif (array_filter($draftTickets['inventory'],static fn($row)=>(int)$row['quan
 <?php button('Return proposal'); ?></details><?php endif; ?>
 <?php if ($admin && $e['status']==='draft'): $draftFailed=!empty($error) && inputText($_POST,'action')==='update-experience' && inputText($_POST,'experience')===$e['id']; ?>
 <details class="wf-invite-panel"<?= $draftFailed || inputText($_GET,'edit')===$e['id'] ? ' open' : '' ?>><summary>Edit draft</summary>
-<?php startForm('update-experience',['experience'=>$e['id']]); $draftExperience=$e;$draftInput=$draftFailed?$_POST:[];
+<?php startForm('update-experience',['experience'=>$e['id']],true); $draftExperience=$e;$draftInput=$draftFailed?$_POST:[];
 require dirname(__DIR__) . '/src/experience-form-fields.php';
 if ($sponsorHosted) require dirname(__DIR__) . '/src/experience-organizer-fields.php';
 unset($draftInput); button('Save draft'); ?></details><?php endif; ?>
@@ -1302,7 +1327,7 @@ $staleEdit=$publishedEditFailed && inputText($_POST,'revision')!==Club::experien
 <details class="wf-invite-panel wf-event-full" id="edit-published-experience"<?= $publishedEditFailed ? ' open' : '' ?>><summary>Edit published experience</summary>
 <p>Existing reservations and tickets stay in place. If you change the venue, time or registration deadline, we notify the host and affected guests in the club.</p>
 <?php if ($publishedEditFailed): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-<?php startForm('update-published-host-experience',['experience'=>$e['id'],'revision'=>Club::experienceRevision($e)]);
+<?php startForm('update-published-host-experience',['experience'=>$e['id'],'revision'=>Club::experienceRevision($e)],true);
 $draftExperience=$e; $draftInput=$publishedEditFailed && !$staleEdit ? $_POST : []; require dirname(__DIR__) . '/src/experience-form-fields.php'; unset($draftInput); ?>
 <label class="choice"><input type="checkbox" name="confirm_logistics" value="1"> Confirm any changes to the venue, time or registration deadline.</label>
 <?php button('Save published experience'); ?></details>

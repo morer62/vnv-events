@@ -9,6 +9,12 @@ $relation = $peerProfile['relation'];
         <?php else: ?><span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($peerProfile['name'])) ?></span><?php endif; ?>
         <div><p class="kicker">The Waterfront Mom Club</p><h1><?= h($peerProfile['name']) ?></h1></div>
     </header>
+    <?php if ($about=$peerProfile['details']): ?>
+        <section class="wf-profile-card wf-peer-about" aria-label="Shared profile">
+        <p class="kicker">Shared with connections</p>
+        <?php wfProfileAbout($about); ?>
+        </section>
+    <?php endif; ?>
     <div class="wf-profile-card wf-peer-actions">
         <div class="wf-peer-primary">
         <?php if ($relation==='accepted'): ?><p class="wf-profile-status" data-status="active">Connected</p>

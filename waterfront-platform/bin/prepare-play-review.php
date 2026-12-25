@@ -83,7 +83,7 @@ try {
     $experience = static function (string $name, int $days) use ($now): array {
         $start = $now->modify("+$days days")->setTime(10, 0);
         return ['title'=>'Demo · '.$name, 'description'=>'Fictional event for app review only.', 'category'=>'solo',
-            'location'=>'Sample venue, Broward', 'capacity'=>'20', 'starts'=>$start->format('Y-m-d\TH:i'),
+            'location'=>'Sample venue, Broward', 'street_address'=>'10 Example Street, Demo City, FL', 'capacity'=>'20', 'starts'=>$start->format('Y-m-d\TH:i'),
             'ends'=>$start->modify('+3 hours')->format('Y-m-d\TH:i'), 'deadline'=>$start->modify('-1 hour')->format('Y-m-d\TH:i')];
     };
     $event = $club->saveHostedExperience($partner, $experience('Waterfront brunch', 3));

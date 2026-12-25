@@ -38,10 +38,15 @@ final class MemberProfiles
     private function settings(string $id): array
     {
         $row = $this->query('SELECT share_with_attendees,interests,social_links FROM club_profile_details WHERE user_id=?', [$id])->fetch();
+        $links = json_decode($row['social_links'] ?? '[]', true, 8, JSON_THROW_ON_ERROR);
+        $interests = json_decode($row['interests'] ?? '[]', true, 8, JSON_THROW_ON_ERROR);
         return [
             'shared'=>(bool)($row['share_with_attendees'] ?? false),
-            'interests'=>json_decode($row['interests'] ?? '[]', true, 8, JSON_THROW_ON_ERROR),
-            'social'=>json_decode($row['social_links'] ?? '[]', true, 8, JSON_THROW_ON_ERROR),
+            'interests'=>array_values(array_intersect($interests,array_keys(WebsiteRequests::INTERESTS))),
+            'social'=>array_intersect_key($links,self::NETWORKS),
+            // Existing profiles have neither permission. Avatar visibility is independent.
+            'review_visible'=>($links['_visibility']['review'] ?? false) === true,
+            'connections_visible'=>($links['_visibility']['connections'] ?? false) === true,
         ];
     }
 
@@ -60,7 +65,26 @@ final class MemberProfiles
     {
         if (!self::enabled()) throw new ClubError('Community profiles are not available.', 404);
         $peer = $this->club->community()->peer($u,$id);
-        return $peer + ['avatar'=>$this->sharedAvatar($id)];
+        $details = $peer['relation']==='accepted' ? $this->sharedDetails($id,'connections_visible') : null;
+        return $peer + ['avatar'=>$this->sharedAvatar($id), 'details'=>$details];
+    }
+
+    public function forReview(array $admin, string $id): ?array
+    {
+        $this->club->staffOnly($admin,true);
+        if (!self::enabled() || !$this->query("SELECT 1 FROM club_users WHERE id=? AND role='member'
+            AND verified_at IS NOT NULL AND status IN ('pending','active')",[$id])->fetchColumn()) return null;
+        return $this->sharedDetails($id,'review_visible');
+    }
+
+    private function sharedDetails(string $id, string $visibility): ?array
+    {
+        $settings=$this->settings($id);
+        if (!$settings[$visibility]) return null;
+        $bio=$this->query('SELECT bio FROM club_profiles WHERE user_id=?',[$id])->fetchColumn();
+        // Never expose the private area, contact data, application or portfolio.
+        return ['bio'=>(string)$bio,'interests'=>$settings['interests'],'social'=>$settings['social'],
+            'avatar'=>$visibility==='review_visible' && in_array(0,$this->slots($id),true)];
     }
 
     public function sharedAvatar(string $id): bool
@@ -93,19 +117,28 @@ final class MemberProfiles
             $url = trim(inputText($data, 'social_'.$key));
             if ($url === '') continue;
             $parts = parse_url($url);
-            if (strlen($url)>300 || filter_var($url, FILTER_VALIDATE_URL) === false || !$parts || $parts['scheme']!=='https'
+            if (strlen($url)>300 || filter_var($url, FILTER_VALIDATE_URL) === false || !$parts || ($parts['scheme'] ?? '')!=='https'
                 || !in_array(strtolower($parts['host']), $hosts, true) || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
                 || trim($parts['path'] ?? '', '/') === '') {
                 throw new ClubError('Use a valid HTTPS profile link for '.$label.'.');
             }
             $social[$key] = 'https://'.strtolower($parts['host']).$parts['path'];
         }
+        $social['_visibility'] = [
+            'review'=>isChecked($data,'share_with_review'),
+            'connections'=>$u['status']==='active' && isChecked($data,'share_with_connections'),
+        ];
         $shared = $u['status']==='active' && isChecked($data,'share_with_attendees');
         $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
             ? 'ON DUPLICATE KEY UPDATE share_with_attendees=VALUES(share_with_attendees),interests=VALUES(interests),social_links=VALUES(social_links)'
             : 'ON CONFLICT(user_id) DO UPDATE SET share_with_attendees=excluded.share_with_attendees,interests=excluded.interests,social_links=excluded.social_links';
         $this->db->beginTransaction();
         try {
+            // Editing the introduction must not change unrelated photo preferences.
+            if (isChecked($data,'profile_editor')) {
+                $shared=$this->settings($u['id'])['shared'];
+                $tags=(bool)$this->club->community()->profile($u)['tag_opt_in'];
+            }
             $this->club->community()->saveProfile($u,$bio,$area,$tags);
             $this->query('INSERT INTO club_profile_details (user_id,share_with_attendees,interests,social_links) VALUES (?,?,?,?) '.$upsert, [
                 $u['id'],(int)$shared,json_encode(array_values(array_unique($interests)), JSON_THROW_ON_ERROR),json_encode($social, JSON_THROW_ON_ERROR),
@@ -145,6 +178,9 @@ final class MemberProfiles
     public function photo(array $u, string $id, int $slot): string
     {
         if ($id === $u['id']) $this->owner($u);
+        elseif ($u['role']==='admin') {
+            if ($slot!==0 || !($this->forReview($u,$id)['avatar'] ?? false)) throw new ClubError('Photo not found.',404);
+        }
         elseif ($slot!==0 || !$this->peer($u,$id)['avatar']) throw new ClubError('Photo not found.',404);
         $image = $this->query('SELECT jpeg FROM club_profile_images WHERE user_id=? AND slot=?',[$id,$slot])->fetchColumn();
         if (!is_string($image) || $image==='') throw new ClubError('Photo not found.',404);

@@ -26,6 +26,29 @@ final class ExperienceCalendar
             'label'=>$start->format('M j').' – '.$end->modify('-1 day')->format('M j, Y')];
     }
 
+    /** Day-based arithmetic in Eastern time avoids off-by-one weeks across DST switches. */
+    public static function offsetFor(int $timestamp, ?DateTimeImmutable $now=null): int
+    {
+        $zone=new DateTimeZone('America/New_York');
+        $today=($now ?? new DateTimeImmutable('now',$zone))->setTimezone($zone)->modify('monday this week')->setTime(0,0);
+        $eventWeek=$today->setTimestamp($timestamp)->modify('monday this week')->setTime(0,0);
+        return intdiv((int)$today->diff($eventWeek)->format('%r%a'),7);
+    }
+
+    /** A member may have both a private note and an organizer reservation. The reservation takes precedence. */
+    public static function upcomingPlans(array $home, int $now): array
+    {
+        $plans=array_column(array_filter($home['reservations'],static fn(array $r): bool =>
+            (int)$r['ends_at']>$now && $r['experience_status']==='published' && $r['status']!=='cancelled'),null,'experience_id');
+        foreach ($home['experiences'] as $item) {
+            if ($item['method']==='organizer' && (int)$item['ends_at']>$now && in_array($item['id'],$home['external_tickets'],true)) {
+                $plans[$item['id']] ??= ['experience_id'=>$item['id'],'experience_status'=>'published','status'=>'personal','checked_in_at'=>null]+$item;
+            }
+        }
+        usort($plans,static fn($a,$b)=>[(int)$a['starts_at'],$a['experience_id']]<=>[(int)$b['starts_at'],$b['experience_id']]);
+        return $plans;
+    }
+
     public static function group(array $week, array $events): array
     {
         $zone=new DateTimeZone('America/New_York');

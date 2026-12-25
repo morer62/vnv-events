@@ -423,6 +423,20 @@ CREATE TABLE IF NOT EXISTS club_experiences (
     status VARCHAR(12) NOT NULL,
     method VARCHAR(12) NOT NULL
 );
+-- Listing photos are independent of event albums and never give access to attendee photos.
+CREATE TABLE IF NOT EXISTS club_experience_addresses (
+    experience_id CHAR(32) PRIMARY KEY,
+    address VARCHAR(240) NOT NULL,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_experience_images (
+    experience_id CHAR(32) NOT NULL,
+    slot INT NOT NULL,
+    revision CHAR(32) NOT NULL,
+    jpeg MEDIUMBLOB NOT NULL,
+    PRIMARY KEY (experience_id,slot),
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id) ON DELETE CASCADE
+);
 -- A host link classifies an experience even if its host later closes their account.
 CREATE TABLE IF NOT EXISTS club_experience_hosts (
     experience_id CHAR(32) PRIMARY KEY,

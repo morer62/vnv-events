@@ -13,6 +13,16 @@ $fall=ExperienceCalendar::week('2026-11-01',$now);
 $spring=ExperienceCalendar::week('2026-03-08',$now);
 $check($fall['date']==='2026-10-26' && $fall['next']==='2026-11-02','Sunday belongs to the current Monday-based week');
 $check($fall['until']-$fall['first']===169*3600 && $spring['until']-$spring['first']===167*3600,'Eastern DST bounds do not assume a fixed UTC duration');
+$check(ExperienceCalendar::offsetFor($spring['until'],new DateTimeImmutable('2026-03-08 21:00',$timezone))===1
+    && ExperienceCalendar::offsetFor($fall['until'],new DateTimeImmutable('2026-11-01 23:30',$timezone))===1,
+    'Ticket links go to the correct Monday across both Eastern DST changes');
+$listing=['id'=>'test','method'=>'organizer','starts_at'=>101,'ends_at'=>201];
+$plans=['experiences'=>[$listing],'external_tickets'=>['test'],'reservations'=>[]];
+$check(ExperienceCalendar::upcomingPlans($plans,100)[0]['status']==='personal','Personal notes appear in upcoming plans');
+$plans['reservations'][]=['experience_id'=>'test','experience_status'=>'published','status'=>'confirmed','starts_at'=>101,'ends_at'=>201];
+$merged=ExperienceCalendar::upcomingPlans($plans,100);
+$check(count($merged)===1 && $merged[0]['status']==='confirmed','A real reservation takes precedence over a personal note');
+$check(!ExperienceCalendar::upcomingPlans($plans,201),'A finished event is not a future plan');
 $check(ExperienceCalendar::week('2026-02-30',$now)['date']==='2026-12-07','Invalid date falls back to the Eastern current week');
 $db=new PDO('sqlite::memory:',options:[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
 $db->exec('PRAGMA foreign_keys=ON');

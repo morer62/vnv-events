@@ -53,11 +53,31 @@ $attending=$addMember('Confirmed Guest');
 $waitlisted=$addMember('Queued Guest');
 $field=static fn(string $offset)=>$now->modify($offset)->format('Y-m-d\TH:i');
 $details=['title'=>'Hosted wellness session','description'=>'Synthetic practice session.','category'=>'solo','location'=>'Test venue',
+    'street_address'=>'10 Example Street, Test City, FL',
     'capacity'=>1,'starts'=>$field('+45 minutes'),'ends'=>$field('+3 hours'),'deadline'=>$field('+30 minutes')];
 $club->newExperience($admin,array_replace($details,['title'=>'Waterfront brunch']));
 $official=(string)$db->query('SELECT id FROM club_experiences')->fetchColumn();
 $club->publishExperience($admin,$official,true);
-$id=$club->saveHostedExperience($first,$details);
+$deny(fn()=>$club->saveHostedExperience($first,array_diff_key($details,['street_address'=>true])),422,'A sponsor must provide a street address');
+$deny(fn()=>$club->saveHostedExperience($first,array_replace($details,['street_address'=>'Just a venue'])),422,'A venue name alone is not an address');
+$deny(fn()=>$club->saveHostedExperience($first,$details,'',['cover'=>'<svg/>']),422,'Invalid images are rejected');
+$canvas=imagecreatetruecolor(16,16);
+ob_start();
+imagepng($canvas);
+$png=ob_get_clean();
+$id=$club->saveHostedExperience($first,$details,'',['cover'=>$png,'gallery'=>array_fill(0,10,$png)]);
+$media=$club->experienceMedia($first,$id);
+$assert($media['address']===$details['street_address'] && $media['slots']===range(0,10),'The host can upload a cover and ten gallery images');
+$assert(str_starts_with($club->experiencePhoto($admin,$id,'0'),"\xff\xd8"),'Only normalized JPEG is served');
+$deny(fn()=>$club->experiencePhoto($attending,$id,'0'),404,'Members cannot view unpublished photos');
+$deny(fn()=>$club->experienceMedia($other,$id),404,'Another sponsor cannot inspect draft addresses or photos');
+$deny(fn()=>$club->experiencePhoto($staff,$id,'1'),404,'Unassigned staff cannot view draft photos');
+$deny(fn()=>$club->saveHostedExperience($first,$details,$id,['gallery'=>[$png]]),422,'Cannot overflow the gallery');
+$club->saveHostedExperience($first,$details,$id,['remove'=>['1']]);
+$deny(fn()=>$club->experiencePhoto($first,$id,'1'),404,'Removed photo is no longer available');
+$deny(fn()=>$club->saveHostedExperience($first,$details+['media_revision'=>$media['revision']],$id,['gallery'=>[$png]]),409,'Stale media edits cannot overwrite newer changes');
+$club->saveHostedExperience($first,$details,$id,['gallery'=>[$png]]);
+$assert($club->experienceMedia($first,$id)['slots']===range(0,10),'New uploads reuse open slots');
 $otherId=$club->saveHostedExperience($other,array_replace($details,['title'=>'Other sponsor event']));
 $deny(fn()=>$club->saveHostedExperience($pending,$details),403,'Pending sponsor cannot create experiences');
 $deny(fn()=>$club->saveHostedExperience($attending,$details),403,'Regular member cannot create experiences');
@@ -86,6 +106,9 @@ $assert($club->experienceReviewCount($admin)===0 && in_array('experience_changes
 $club->saveHostedExperience($first,array_replace($details,['description'=>'Parking is at the test venue.']),$id);
 $club->submitHostedExperience($first,$id);
 $club->publishExperience($admin,$id,true);
+$assert($club->experienceMedia($attending,$id)['address']===$details['street_address'] && $club->experiencePhoto($attending,$id,'0')!==''
+    && (int)array_column($club->experiences(true),null,'id')[$id]['has_cover']===1,'Members can see the published venue and gallery');
+$deny(fn()=>$club->experiencePhoto($pending,$id,'0'),403,'Pending users cannot view listing photos');
 $assert($club->hostedExperiences($first)[0]['review_state']==='approved'
     && $club->hostedExperiences($first)[0]['status']==='published','Publication approves the proposal and unlocks the host workspace');
 $assert($club->experienceReviewCount($admin)===0 && in_array('experience_published',array_column($club->notices($first),'kind'),true),
@@ -103,6 +126,7 @@ $deny(fn()=>$club->updatePublishedHostedExperience($first,$id,$update),403,'Spon
 $deny(fn()=>$club->updatePublishedHostedExperience($staff,$id,$update),403,'Level 4 cannot change a published event');
 $deny(fn()=>$club->updatePublishedHostedExperience($admin,$official,$update),409,'Live sponsor editor does not change Waterfront-hosted events');
 $deny(fn()=>$club->updatePublishedHostedExperience($admin,$id,array_replace($update,['location'=>'New venue'])),422,'Venue changes require explicit confirmation');
+$deny(fn()=>$club->updatePublishedHostedExperience($admin,$id,array_replace($update,['street_address'=>'20 Example Street, Test City, FL'])),422,'Address changes require explicit confirmation');
 $deny(fn()=>$club->updatePublishedHostedExperience($admin,$id,array_replace($update,['capacity'=>2])),409,'Capacity changes cannot let new RSVPs skip a waitlist');
 $assert($club->updatePublishedHostedExperience($admin,$id,$update),'Level 1 can update published details');
 $assert(!in_array('experience_updated',array_column($club->notices($attending),'kind'),true),'Description adjustments do not alert guests');
@@ -160,6 +184,19 @@ $assert($published['method']==='organizer' && $published['checkout_url']===$exte
     && Club::organizerContactLink($published)==='https://wa.me/13055550101','Published links point to the organizer');
 $assert(!array_key_exists('checkout_url',array_column($club->experiences(),null,'id')[$externalId]),'Unauthorised feeds never get organizer contact fields');
 $deny(fn()=>$club->reserve($attending,$externalId),409,'Free RSVP cannot book an organizer experience');
+$deny(fn()=>$club->setExternalTicket($admin,$externalId,true),403,'Administrators cannot mark a personal ticket');
+$deny(fn()=>$club->setExternalTicket($pending,$externalId,true),403,'Membership is required for a ticket note');
+$deny(fn()=>$club->setExternalTicket($first,$externalId,true),409,'Sponsors cannot mark their own event');
+$deny(fn()=>$club->setExternalTicket($attending,$official,true),409,'Free RSVPs cannot be marked as external tickets');
+$deny(fn()=>$club->setExternalTicket($attending,$otherId,true),409,'Unpublished experiences cannot be marked as purchased');
+$club->setExternalTicket($attending,$externalId,true);
+$club->setExternalTicket($attending,$externalId,true);
+$assert($club->externalTickets($attending)===[$externalId] && !$club->externalTickets($waitlisted)
+    && !$club->marks($attending) && !$club->interests($attending),'External ticket notes are private and idempotent');
+$assert(!isset(array_column($club->myExperiences($attending),null,'experience_id')[$externalId])
+    && !$club->rosterContext($first,$externalId)['organizer_requests'],'A private note does not create an organizer task or reservation');
+$club->setExternalTicket($attending,$externalId,false);
+$assert(!$club->externalTickets($attending),'A member can undo a personal ticket note');
 $assert($club->experienceAdmissions($admin,$externalId)===['confirmed'=>0,'requested'=>0,'checked_in'=>0],'Publishing and viewing do not reserve capacity');
 $assert($club->requestOrganizerConfirmation($attending,$externalId)==='requested'
     && $club->requestOrganizerConfirmation($attending,$externalId)==='requested','A member request is pending and idempotent');
@@ -182,6 +219,7 @@ $emailOnly=$club->saveHostedExperience($first,array_replace($external,['title'=>
     'organizer_contact_kind'=>'email','organizer_contact'=>'studio@example.org']));
 $club->submitHostedExperience($first,$emailOnly);
 $club->publishExperience($admin,$emailOnly,true,false,Club::organizerChannelsRevision($club->workspaceEvent($admin,$emailOnly)));
+$deny(fn()=>$club->setExternalTicket($attending,$emailOnly,true),409,'Contact-only events do not have external tickets');
 $club->requestOrganizerConfirmation($waitlisted,$emailOnly);
 $club->publishExperience($admin,$emailOnly,false);
 $assert(array_column($club->myExperiences($waitlisted),null,'experience_id')[$emailOnly]['status']==='cancelled','Cancelling organizer experience closes pending requests');
@@ -190,4 +228,5 @@ $deny(fn()=>$club->submitHostedExperience($other,$otherId),403,'Expired sponsor 
 $club->setMember($admin,$first['id'],'suspended');
 $deny(fn()=>$club->hostedExperiences($first),403,'Suspension removes the sponsor workspace even with stale identity data');
 $assert(empty(array_column($club->experiences(true),null,'id')[$externalId]['checkout_url']),'Suspended sponsor checkout is no longer advertised');
+$deny(fn()=>$club->setExternalTicket($attending,$externalId,true),409,'Suspended sponsors cannot accept new ticket notes');
 echo "$checks hosted experience checks passed. No external data modified.\n";

@@ -30,6 +30,33 @@ function postedPhoto(array $files): string
     return $bytes;
 }
 
+function postedExperienceMedia(array $data,array $files): array
+{
+    $media=['remove'=>$data['remove_experience_photo'] ?? [],'gallery'=>[]];
+    $cover=$files['experience_cover'] ?? [];
+    $gallery=$files['experience_gallery'] ?? [];
+    $batch=[];
+    if (($cover['error'] ?? UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) $batch['cover']=$cover;
+    $errors=$gallery['error'] ?? [];
+    if (!is_array($errors) || count($errors)>Club::GALLERY_LIMIT) throw new ClubError('Choose up to ten gallery photos.');
+    foreach ($errors as $index=>$error) {
+        if ($error===UPLOAD_ERR_NO_FILE) continue;
+        $batch[]=['error'=>$error, 'tmp_name'=>$gallery['tmp_name'][$index] ?? null, 'size'=>$gallery['size'][$index] ?? null];
+    }
+    if (array_sum(array_column($batch,'size'))>6*1024*1024) {
+        throw new ClubError('Upload up to 6 MB at a time. Save and edit again to add more photos.',413);
+    }
+    foreach ($batch as $kind=>$photo) {
+        if (in_array($photo['error'] ?? null,[UPLOAD_ERR_INI_SIZE,UPLOAD_ERR_FORM_SIZE],true)) {
+            throw new ClubError('Choose a smaller photo and try again.',413);
+        }
+        $bytes=postedPhoto(['photo'=>$photo]);
+        if ($kind==='cover') $media['cover']=$bytes;
+        else $media['gallery'][]=$bytes;
+    }
+    return $media;
+}
+
 function postedSignature(array $files): ?string
 {
     $image = $files['signature_image'] ?? [];
@@ -89,7 +116,8 @@ function clubHome(Club $club, ?array $u): array
         'tip' => $enabled ? Editorial::today() : null,
         'activities' => $enabled ? Editorial::activities() : [],
         'marks' => $enabled && $member ? $club->marks($u) : [],
-        'experiences' => $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id'])) : [],
+        'experiences' => $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id']),$u['id']) : [],
+        'external_tickets' => $member ? $club->externalTickets($u) : [],
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],
         'community_enabled' => Community::enabled(),
@@ -172,7 +200,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             if (MemberProfiles::enabled() && isChecked($data,'community_profile')) {
                 $club->memberProfiles()->save($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'),$data);
             } else $club->community()->saveProfile($u,inputText($data,'bio'),inputText($data,'area'),isChecked($data,'tag_opt_in'));
-            return ['message'=>'Private profile saved.'];
+            return ['message'=>'Profile saved.'];
         case 'photo-tag-preference':
             $club->community()->saveTagPreference($u,isChecked($data,'tag_opt_in'));
             return ['message'=>'Photo tag preference saved.'];
@@ -312,10 +340,16 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'experience-interest':
             $club->interest($u, inputText($data,'experience'), isChecked($data,'checked'));
             return ['message'=>isChecked($data,'checked') ? 'Saved to your interests. No place has been reserved.' : 'Removed from your interests.'];
+        case 'external-ticket':
+            if (!in_array($data['checked'] ?? null,['1','0',true,false],true)) throw new ClubError('Choose whether to save or remove your ticket note.');
+            $club->setExternalTicket($u,inputText($data,'experience'),isChecked($data,'checked'));
+            return ['message'=>isChecked($data,'checked')
+                ? 'Added to your calendar. Keep your ticket from the organizer. This note is private and does not confirm admission.'
+                : 'Your ticket note was removed. This does not cancel any purchase.'];
         case 'new-experience':
-            return ['message'=>'Draft created.','experience'=>$club->newExperience($u,array_filter($data,'is_scalar'))];
+            return ['message'=>'Draft created.','experience'=>$club->newExperience($u,array_filter($data,'is_scalar'),postedExperienceMedia($data,$files))];
         case 'host-experience-save':
-            $id = $club->saveHostedExperience($u,array_filter($data,'is_scalar'),inputText($data,'experience'));
+            $id = $club->saveHostedExperience($u,array_filter($data,'is_scalar'),inputText($data,'experience'),postedExperienceMedia($data,$files));
             return ['message'=>'Draft saved. Send it to Waterfront when it is ready for review.','experience'=>$id];
         case 'host-experience-submit':
             $id = inputText($data,'experience');
@@ -329,10 +363,10 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->saveTicketConfiguration($u,inputText($data,'experience'),inputText($data,'kind'),$data);
             return ['message'=>'Ticket draft saved. Paid sales are not available yet.'];
         case 'update-experience':
-            $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'));
+            $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'),postedExperienceMedia($data,$files));
             return ['message'=>'Draft updated.'];
         case 'update-published-host-experience':
-            $updated=$club->updatePublishedHostedExperience($u,inputText($data,'experience'),array_filter($data,'is_scalar'));
+            $updated=$club->updatePublishedHostedExperience($u,inputText($data,'experience'),array_filter($data,'is_scalar'),postedExperienceMedia($data,$files));
             return ['message'=>$updated?'Published experience updated.':'No changes to save.'];
         case 'duplicate-experience':
             $id = $club->duplicateExperience($u, inputText($data, 'experience'));

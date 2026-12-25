@@ -10,16 +10,20 @@ $open=time()<min((int)$e['deadline'],(int)$e['starts_at']);
     <?php elseif ($rsvpStatus==='requested'): ?><p>Awaiting organizer confirmation. Your place is not confirmed yet.</p>
     <?php elseif ($contact==='' && empty($e['checkout_url'])): ?><p>Organizer registration is not available right now.</p>
     <?php elseif (!$open): ?><p>Registration is closed.</p><?php endif; ?>
+    <?php $ticketEvent=$e; $ticketStatus=$rsvpStatus; $ticketView='details';
+    require __DIR__.'/member-ticket-actions.php'; ?>
     <div class="wf-row-actions">
-        <?php if ($open && !in_array($rsvpStatus,['requested','confirmed'],true) && !empty($e['checkout_url'])): ?>
-        <a class="button" href="<?= h($e['checkout_url']) ?>" target="_blank" rel="noopener noreferrer">Buy with the organizer ↗</a>
-        <?php endif; ?>
         <?php if ($contact!==''): ?>
         <a class="wf-row-action" href="<?= h($contact) ?>"<?= $e['contact_kind']==='whatsapp'?' target="_blank" rel="noopener noreferrer"':'' ?>>Contact the organizer<?= $e['contact_kind']==='whatsapp'?' on WhatsApp':' by email' ?> ↗</a>
         <?php endif; ?>
     </div>
-    <?php if ($open && ($contact!=='' || !empty($e['checkout_url'])) && !in_array($rsvpStatus,['requested','confirmed'],true)): ?>
-    <p>Opening a link does not confirm your place. Request confirmation here after arranging your booking with the organizer.</p>
+    <?php if (empty($e['own_host']) && !empty($e['checkout_url']) && $rsvpStatus!=='confirmed'): ?>
+    <p>Opening a link does not confirm your place. Mark a purchase to add it to your calendar only. No request is sent to the organizer.</p>
+    <?php endif; ?>
+    <?php if ($open && empty($e['own_host']) && ($contact!=='' || !empty($e['checkout_url'])) && !in_array($rsvpStatus,['requested','confirmed'],true)): ?>
+    <?php if (!empty($e['checkout_url'])): ?><details><summary>Request confirmation from the organizer</summary><?php else: ?>
+    <p>Contact the organizer first, then request confirmation here.</p><?php endif; ?>
     <?php startForm('request-organizer-confirmation',['experience'=>$e['id']]); button('I booked — request confirmation'); ?>
+    <?php if (!empty($e['checkout_url'])): ?></details><?php endif; ?>
     <?php endif; ?>
 </section>

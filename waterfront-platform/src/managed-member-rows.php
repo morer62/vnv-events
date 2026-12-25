@@ -45,7 +45,9 @@ foreach ($members as $m):
             startForm('annual-membership-activate',['offer'=>$m['offer_id']]); button('Verify and activate');
         endif; ?>
         <?php if ($m['review_state']==='requested' || $m['review_state']==='offer_pending'): ?>
-            <a href="?view=operations&amp;section=membership#<?= $m['request_kind']==='renewal'?'renewal-'.h($m['request_id']):'applicant-'.h($m['id']) ?>">Open membership review</a>
+            <?php $isRenewal=$m['request_kind']==='renewal'; ?>
+            <a href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'membership','queue'=>$isRenewal?'renewals':'applications',
+                'q'=>$m['email'],'person'=>$isRenewal?$m['request_id']:$m['id']]).'#membership-dossier') ?>">Open membership review</a>
         <?php endif; ?>
         <?php if ($isSponsor): ?><a href="?view=operations&amp;section=sponsors&amp;person=<?= h($m['id']) ?>#sponsor-details">Sponsor &amp; listing</a><?php endif; ?>
         <?php elseif ($m['invited_at']): startForm('member-invite-resend',['member'=>$m['id']]); button('Resend invitation'); endif; ?>

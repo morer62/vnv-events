@@ -9,8 +9,12 @@ final class ClubError extends RuntimeException
     }
 }
 
+require_once __DIR__ . '/ExperienceMedia.php';
+
 final class Club
 {
+    use ExperienceMedia;
+
     public const TERMS = '2026-12-v1';
     public const PASSWORD_MIN_LENGTH = 8;
     public const CATEGORIES = ['mom-kids' => 'Mom & Kids', 'family' => 'With Family', 'solo' => 'Just for Me'];
@@ -810,14 +814,17 @@ final class Club
             [self::issueId(), $actor, $action, $subject, time()]);
     }
 
-    public function experiences(bool $organizerChannels = false): array
+    public function experiences(bool $organizerChannels = false, string $viewer = ''): array
     {
         $hostEligible=self::organizerEligibleSql(time());
-        $channels=$organizerChannels ? ',h.organization AS host_organization,oc.checkout_url,oc.contact_kind,oc.contact_value' : '';
+        $channels=$organizerChannels ? ',h.organization AS host_organization,oc.checkout_url,oc.contact_kind,oc.contact_value,
+            EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover' : '';
+        $ownHost=$organizerChannels && $viewer!=='' ? ',CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host' : '';
         $join=$organizerChannels ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved'
             LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer' AND $hostEligible" : '';
-        return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.method$channels
-            FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? ORDER BY e.starts_at,e.id LIMIT 70", [time()])->fetchAll();
+        return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.method$channels$ownHost
+            FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? ORDER BY e.starts_at,e.id LIMIT 70",
+            $ownHost!=='' ? [$viewer,time()] : [time()])->fetchAll();
     }
 
     private static function organizerEligibleSql(int $now): string
@@ -828,6 +835,24 @@ final class Club
                 EXISTS (SELECT 1 FROM club_sponsor_terms st WHERE st.user_id=owner.id AND st.starts_at<=$now AND st.ends_at>$now)
                 OR EXISTS (SELECT 1 FROM club_complimentary_terms ct WHERE ct.user_id=owner.id AND ct.program='sponsor'
                     AND ct.starts_at<=$now AND ct.ends_at>$now)))";
+    }
+
+    /** No host identifier is exposed unless the existing connection rules allow this peer. */
+    public function experienceHostPeer(array $u, string $id): ?array
+    {
+        if (!Community::connectionsEnabled() || !MemberProfiles::enabled()) return null;
+        $eligible=self::organizerEligibleSql(time());
+        $host=$this->query("SELECT h.user_id FROM club_experience_hosts h
+            JOIN club_experiences e ON e.id=h.experience_id
+            WHERE e.id=? AND e.status='published' AND e.ends_at>? AND h.review_state='approved' AND $eligible",
+            [$id,time()])->fetchColumn();
+        if (!$host || $host===$u['id']) return null;
+        try {
+            return $this->community()->peer($u,$host);
+        } catch (ClubError $error) {
+            if ($error->status!==404) throw $error;
+            return null;
+        }
     }
 
     public function myExperiences(array $u): array
@@ -1149,12 +1174,13 @@ final class Club
             [$u['id']])->fetchAll();
     }
 
-    public function saveHostedExperience(array $u, array $data, string $id = ''): string
+    public function saveHostedExperience(array $u, array $data, string $id = '', array $media=[]): string
     {
         $this->requireExperienceHost($u);
         $this->rate('host-event-edit',$u['id'],30,3600);
         $fields = self::experienceFields($data);
-        return $this->transaction(function () use ($u,$fields,$id,$data): string {
+        $media=self::prepareListingPhotos($media);
+        return $this->transaction(function () use ($u,$fields,$id,$data,$media): string {
             $this->requireExperienceHost($u);
             if ($id==='') {
                 $id = self::issueId();
@@ -1170,6 +1196,7 @@ final class Club
                     [...$fields,$id]);
                 $this->audit($u['id'],'host_experience_draft_updated',$id);
             }
+            $this->saveListingMedia($id,$data,$media,true);
             $this->saveOrganizerChannels($id,$data);
             return $id;
         });
@@ -1265,6 +1292,7 @@ final class Club
             $this->requireExperienceHost($u);
             $event = $this->editableHostedEvent($u,$id);
             if ((int)$event['deadline']<=time()) throw new ClubError('Update the registration deadline before submitting.',409);
+            if ($this->listingMedia($id)['address']==='') throw new ClubError('Add the street address before submitting.');
             $this->query("UPDATE club_experience_hosts SET review_state='submitted',review_note='',submitted_at=?,reviewed_at=NULL,reviewed_by=NULL WHERE experience_id=?",
                 [time(),$id]);
             $this->audit($u['id'],'host_experience_submitted',$id);
@@ -1317,6 +1345,10 @@ final class Club
             $id = self::issueId();
             $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
                 VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $event['title'], $event['description'], $event['category'], $event['location'], $event['starts_at'], $event['ends_at'], $event['deadline'], $event['capacity']]);
+            $this->query('INSERT INTO club_experience_addresses (experience_id,address)
+                SELECT ?,address FROM club_experience_addresses WHERE experience_id=?',[$id,$sourceId]);
+            $this->query('INSERT INTO club_experience_images (experience_id,slot,revision,jpeg)
+                SELECT ?,slot,revision,jpeg FROM club_experience_images WHERE experience_id=?',[$id,$sourceId]);
             $this->audit($u['id'], 'experience_duplicated', $id);
             return $id;
         });
@@ -1355,14 +1387,16 @@ final class Club
         });
     }
 
-    public function newExperience(array $u, array $data): string
+    public function newExperience(array $u, array $data, array $media=[]): string
     {
         $this->staffOnly($u, true);
         [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity] = self::experienceFields($data);
         $id = self::issueId();
-        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity) {
+        $media=self::prepareListingPhotos($media);
+        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $data, $media) {
             $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
                 VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity]);
+            $this->saveListingMedia($id,$data,$media,false);
             $this->audit($u['id'], 'experience_created', $id);
         });
         return $id;
@@ -1433,16 +1467,19 @@ final class Club
         });
     }
 
-    public function updateExperience(array $u, string $id, array $data): void
+    public function updateExperience(array $u, string $id, array $data, array $media=[]): void
     {
         $this->staffOnly($u, true);
         [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity] = self::experienceFields($data);
-        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $data) {
+        $media=self::prepareListingPhotos($media);
+        $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $data, $media) {
             $event = $this->lockEvent($id);
             if ($event['status'] !== 'draft') throw new ClubError('Only an unpublished draft can be edited here.', 409);
             $this->query('UPDATE club_experiences SET title=?,description=?,category=?,location=?,starts_at=?,ends_at=?,deadline=?,capacity=? WHERE id=? AND status=?',
                 [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $id, 'draft']);
-            if ($this->query('SELECT 1 FROM club_experience_hosts WHERE experience_id=?',[$id])->fetchColumn()) {
+            $hosted=(bool)$this->query('SELECT 1 FROM club_experience_hosts WHERE experience_id=?',[$id])->fetchColumn();
+            $this->saveListingMedia($id,$data,$media,$hosted);
+            if ($hosted) {
                 $this->saveOrganizerChannels($id,$data);
             }
             $this->audit($u['id'], 'experience_updated', $id);
@@ -1457,10 +1494,11 @@ final class Club
     private const EXPERIENCE_FIELDS = ['title','description','category','location','starts_at','ends_at','deadline','capacity'];
 
     /** Level 1 can maintain approved sponsor events without replacing reservations or ticket terms. */
-    public function updatePublishedHostedExperience(array $admin, string $id, array $data): bool
+    public function updatePublishedHostedExperience(array $admin, string $id, array $data, array $media=[]): bool
     {
         $this->staffOnly($admin,true);
-        return $this->transaction(function () use ($admin,$id,$data): bool {
+        $media=self::prepareListingPhotos($media);
+        return $this->transaction(function () use ($admin,$id,$data,$media): bool {
             $previous=$this->lockEvent($id);
             $host=$this->query("SELECT user_id FROM club_experience_hosts WHERE experience_id=? AND review_state='approved'",[$id])->fetch();
             if (!$host || $previous['status']!=='published' || !in_array($previous['method'],['free','manual','organizer'],true)
@@ -1474,9 +1512,10 @@ final class Club
             $fields=self::experienceFields($data,(int)$previous['deadline']);
             $next=array_combine(self::EXPERIENCE_FIELDS,$fields);
             $changes=array_filter(self::EXPERIENCE_FIELDS,static fn($field)=>(string)$previous[$field] !== (string)$next[$field]);
-            if (!$changes) return false;
+            $moved=$this->saveListingMedia($id,$data,$media,true,true);
+            if (!$changes && !$moved && !$media['cover'] && !$media['gallery'] && !$media['remove']) return false;
             if ($next['starts_at']<=time()) throw new ClubError('The new start time must be in the future.',409);
-            $logistics=array_intersect($changes,['location','starts_at','ends_at','deadline']);
+            $logistics=$moved || array_intersect($changes,['location','starts_at','ends_at','deadline']);
             $schedule=array_intersect($changes,['location','starts_at','ends_at']);
             if ($logistics && !in_array($data['confirm_logistics'] ?? null,['1',true],true)) {
                 throw new ClubError('Confirm before changing the venue, schedule or registration deadline.',422);
@@ -1558,6 +1597,7 @@ final class Club
                     || !$this->sponsors()->active($host) || !$this->memberAccess()->active($host['id']))) {
                     throw new ClubError('The proposal must be submitted by an active sponsor before publication.',409);
                 }
+                if ($host && $this->listingMedia($id)['address']==='') throw new ClubError('Add a street address before publishing the sponsor experience.');
                 $hasTiers=$this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn();
                 $channels=$this->query('SELECT checkout_url,contact_kind,contact_value FROM club_experience_organizer_channels WHERE experience_id=?',[$id])->fetch();
                 if ($organizerRevision!==null) {
@@ -1667,7 +1707,8 @@ final class Club
 
     public function marks(array $u): array
     {
-        return $this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key NOT LIKE 'experience:%'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+        return $this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key NOT LIKE 'experience:%'
+            AND item_key NOT LIKE 'external-ticket:%'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
     }
 
     // Reuse private, user-scoped bookmarks, never a reservation or a payment record.
@@ -1686,13 +1727,44 @@ final class Club
         $this->saveBookmark($u, 'experience:'.$event, $on);
     }
 
+    /** A personal calendar note: never part of reservations, payments, rosters or check-in. */
+    public function externalTickets(array $u): array
+    {
+        $keys=$this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key LIKE 'external-ticket:%'",
+            [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+        return array_map(static fn(string $key): string=>substr($key,strlen('external-ticket:')), $keys);
+    }
+
+    public function setExternalTicket(array $u, string $id, bool $on): void
+    {
+        if ($u['role']!=='member' || $u['status']!=='active' || !$this->memberAccess()->active($u['id'])) {
+            throw new ClubError('Active club access is required.',403);
+        }
+        if (!preg_match('/\A[a-f0-9]{32}\z/', $id)) throw new ClubError('Experience not available.',404);
+        $this->rate('external-ticket-mark',$u['id'],40,3600);
+        if ($on) {
+            $eligible=self::organizerEligibleSql(time());
+            $host=$this->query("SELECT h.user_id FROM club_experience_hosts h
+                JOIN club_experiences e ON e.id=h.experience_id
+                JOIN club_experience_organizer_channels oc ON oc.experience_id=e.id
+                WHERE e.id=? AND e.status='published' AND e.method='organizer' AND e.starts_at>?
+                  AND h.review_state='approved' AND oc.checkout_url<>'' AND $eligible",[$id,time()])->fetchColumn();
+            if (!$host || $host===$u['id']) throw new ClubError('External tickets are not available for this experience.',409);
+        }
+        $this->saveBookmark($u,'external-ticket:'.$id,$on);
+    }
+
     public function week(array $u, int $start, int $end): array
     {
         if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('Member access required.',403);
-        return $this->query("SELECT e.id,e.title,e.location,e.starts_at,e.ends_at,e.method,r.status,r.checked_in_at
+        $eligible=self::organizerEligibleSql(time());
+        return $this->query("SELECT e.id,e.title,e.location,e.starts_at,e.ends_at,e.deadline,e.method,r.status,r.checked_in_at,
+            oc.checkout_url, CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host
             FROM club_experiences e LEFT JOIN club_reservations r ON r.experience_id=e.id AND r.user_id=?
+            LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved'
+            LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer' AND $eligible
             WHERE e.status='published' AND e.starts_at>=? AND e.starts_at<? ORDER BY e.starts_at,e.id",
-            [$u['id'],$start,$end])->fetchAll();
+            [$u['id'],$u['id'],$start,$end])->fetchAll();
     }
 
     private function notify(string $user, string $kind, string $title): void

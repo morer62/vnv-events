@@ -83,7 +83,7 @@ try {
   await page.goto(`${base}/index.php?view=operations&section=payment-settings`);
   await page.getByRole('heading', { name:'Payment Providers', exact:true, level:1 }).waitFor();
   assert.match(await page.locator('.wf-header-title small').innerText(), /Level 1/i);
-  assert.match(await page.locator('.wf-payment-notice').innerText(), /Membership checkout: Closed/);
+  assert.match(await page.locator('.wf-payment-notice').innerText(), /Legacy agreement checkout: Closed/);
   await noOverflow(page);
   await page.screenshot({ path:join(output,'payment-settings-desktop.png'), fullPage:true });
   await page.setViewportSize({width:390,height:844});
@@ -91,6 +91,7 @@ try {
   await noOverflow(page);
   await page.screenshot({ path:join(output,'payment-settings-mobile.png'), fullPage:true });
   await page.getByRole('button', { name:'Initialize private payment storage' }).click();
+  await page.getByRole('button', {name:'Add Payment Provider',exact:true}).click();
   await page.getByRole('heading', { name:'Add payment provider' }).waitFor();
   await noOverflow(page);
   await page.screenshot({ path:join(output,'payment-provider-form-mobile.png'), fullPage:true });

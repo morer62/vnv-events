@@ -1,6 +1,6 @@
 <section class="wf-profile-card wf-profile-photos" id="profile-photos" aria-labelledby="wf-profile-photo-title">
     <h2 id="wf-profile-photo-title">Profile &amp; portfolio photos</h2>
-    <p>Only your profile photo can appear on your member card, and only if you choose to share it. Your cover, portfolio and application photo stay private.</p>
+    <p>Your cover and portfolio stay private. Choose whether your profile photo appears on eligible member cards below. You can also share it with Level 1 in your profile settings.</p>
     <?php if ($u['status']==='active'): startForm('profile-avatar-sharing'); ?>
     <label class="choice"><input type="checkbox" name="shared" value="1"<?= $profileExtras['shared']?' checked':'' ?>> Show my profile photo to eligible connections</label>
     <?php button('Save photo visibility'); endif; ?>

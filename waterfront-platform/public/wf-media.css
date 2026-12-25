@@ -1,0 +1,79 @@
+.wf-experience-editor .wf-experience-address small {
+    display: block;
+    margin-top: .35rem;
+    color: #4f6562;
+    font-size: .85rem;
+    font-weight: 400;
+}
+.wf-experience-editor .wf-listing-media {
+    min-width: 0;
+    padding: 1rem;
+    margin: 1rem 0;
+    background: #fcfaf4;
+    border: 1px solid #d8ded0;
+    border-radius: 1rem;
+}
+.wf-listing-media legend {
+    width: auto;
+    padding: 0 .6rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #214743;
+}
+.wf-listing-media p {
+    color: #405c57;
+    font-size: .9rem;
+    line-height: 1.5;
+    margin: 0 0 .8rem;
+}
+.wf-listing-media .wf-media-warning {
+    color: #8e3328;
+    margin: .75rem 0 0;
+}
+.wf-listing-upload, .wf-listing-previews {
+    display: grid;
+    gap: .8rem;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
+}
+.wf-listing-upload label, .wf-listing-previews label {
+    min-width: 0;
+    margin: 0;
+}
+.wf-listing-upload input[type=file] {
+    max-width: 100%;
+    min-width: 0;
+    font-size: .9rem;
+    font-weight: 400;
+}
+.wf-listing-previews {
+    margin-top: 1rem;
+    grid-template-columns: repeat(auto-fill,minmax(min(100%,9rem),1fr));
+}
+.wf-listing-previews label {
+    background: white;
+    overflow: hidden;
+    border: 1px solid #d8ded0;
+    border-radius: .8rem;
+    cursor: pointer;
+}
+.wf-listing-previews img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+.wf-listing-previews span {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 44px;
+    padding: .25rem .5rem;
+    font-size: .86rem;
+    font-weight: 500;
+}
+.wf-listing-previews input[type=checkbox] {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    accent-color: #245851;
+}

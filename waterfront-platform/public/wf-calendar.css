@@ -1,0 +1,54 @@
+.wf-panel #content .wf-event-thumb {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: .8rem;
+}
+.wf-panel #content .wf-ticket-options {
+    min-width: 0;
+    display: grid;
+    gap: .65rem;
+    margin-block: .4rem;
+    padding: .8rem 1rem;
+    border-left: 3px solid #b99757;
+    border-radius: .65rem;
+    background: #f5f1e7;
+}
+.wf-panel #content .wf-ticket-note {
+    margin: 0;
+    color: #304d43;
+    font-size: .91rem;
+    line-height: 1.48;
+}
+.wf-panel #content :is(.wf-ticket-links,.wf-host-conversation) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+}
+.wf-panel #content .wf-host-conversation {
+    justify-content: space-between;
+    margin-block: 1rem 0;
+    padding-block: .8rem 0;
+    border-top: 1px solid #ded9cc;
+    font-weight: 600;
+}
+.wf-panel #content :is(.wf-ticket-links,.wf-host-conversation) :is(.wf-row-action,button) {
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+    border-radius: .65rem;
+}
+.wf-panel #content .wf-ticket-links form { margin: 0; }
+.wf-panel #content .wf-ticket-links button { color: white; background: #204c40; }
+.wf-panel #content .wf-ticket-links button:hover { background: #143b31; }
+.wf-panel #content .wf-week .wf-week-item { scroll-margin-top: 5.25rem; }
+.wf-panel #content .wf-week .wf-ticket-options { grid-column: 1 / -1; }
+.wf-panel #content .wf-club-event-card .wf-user-badge { white-space: normal; }
+.wf-panel #content .wf-club-event-details .wf-row-actions { flex-wrap: wrap; }
+.wf-panel #content .wf-club-event-details .wf-row-action { white-space: normal; min-height: 44px; }
+@media (max-width: 600px) {
+    .wf-panel #content .wf-ticket-links > * { flex: 1 1 100%; }
+    .wf-panel #content .wf-ticket-links button { width: 100%; }
+}

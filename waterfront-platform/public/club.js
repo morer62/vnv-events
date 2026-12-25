@@ -336,3 +336,30 @@ document.querySelectorAll('.wf-panel :is(.wf-table-wrap,[data-wf-horizontal])').
     }
     update();
 });
+
+// Prevent a multipart request above PHP's limit from discarding the entire draft.
+document.querySelectorAll('.wf-listing-media').forEach(panel => {
+    const cover = panel.querySelector('[name="experience_cover"]');
+    const gallery = panel.querySelector('[name="experience_gallery[]"]');
+    const warning = panel.querySelector('.wf-media-warning');
+    const validate = () => {
+        const files = [...cover.files, ...gallery.files];
+        const removed = panel.querySelectorAll('input[type=checkbox]:checked:not([value="0"])').length;
+        const space = Number(panel.dataset.remaining) + removed;
+        let error = '';
+        if (files.some(file => file.size > Number(panel.dataset.fileLimit))) {
+            error = 'Choose a smaller photo before saving.';
+        } else if (files.reduce((total,file) => total + file.size,0) > Number(panel.dataset.batchLimit)) {
+            error = 'Choose fewer photos this time. Save the draft and add the rest later.';
+        } else if (gallery.files.length > space) {
+            error = 'Your gallery has room for ' + space + ' more. Remove a photo or select fewer.';
+        }
+        const field = gallery.files.length ? gallery : cover;
+        cover.setCustomValidity('');
+        gallery.setCustomValidity('');
+        field.setCustomValidity(error);
+        warning.textContent = error;
+        warning.hidden = !error;
+    };
+    panel.addEventListener('change',validate);
+});

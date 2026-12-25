@@ -64,7 +64,8 @@ $payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual members
             <?php if ($applicationProfile): ?><img src="?view=application-photo&amp;id=<?= h($u['id']) ?>" width="100" height="100" style="object-fit:cover;border-radius:12px" alt="Your application photo"><?php endif; ?>
             <?php startForm('application-profile-save',[],true); ?>
             <label>Phone number <input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" required value="<?= h(inputText($_POST,'phone') ?: ($applicationProfile['phone'] ?? $club->applicationProfiles()->initialPhone($u))) ?>"></label>
-            <label>Introduce yourself <textarea name="introduction" required minlength="10" maxlength="400" rows="3"><?= h(inputText($_POST,'introduction') ?: ($applicationProfile['introduction'] ?? '')) ?></textarea></label>
+            <div class="wf-profile-intro"><strong>Introduce yourself</strong> <small>10–400 characters</small>
+            <?php wfEditor('introduction',inputText($_POST,'introduction') ?: ($applicationProfile['introduction'] ?? ''),400,3,true,'Introduce yourself'); ?></div>
             <label><?= $applicationProfile ? 'Replace profile photo (optional)' : 'Profile photo (required)' ?> <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"<?= $applicationProfile ? '' : ' required' ?>></label>
             <p class="wf-form-help">JPEG, PNG or WebP, up to 6 MB.</p>
             <?php button($annualStatus ? 'Save application profile' : 'Save and continue'); ?>
@@ -99,7 +100,7 @@ $payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual members
         <?php if ($currentProgram==='member'): ?>
             <dl class="wf-profile-facts"><div><dt>Name</dt><dd><?= h($u['name']) ?></dd></div>
             <div><dt>Phone</dt><dd><?= h($applicationProfile['phone']) ?></dd></div>
-            <div><dt>Introduction</dt><dd><?= nl2br(h($applicationProfile['introduction'])) ?></dd></div></dl>
+            <div><dt>Introduction</dt><dd class="wf-profile-bio"><?= wfRich($applicationProfile['introduction']) ?></dd></div></dl>
             <p>Your saved photo is included in this application.</p>
         <?php else: ?>
             <dl class="wf-profile-facts" data-wf-application-review hidden><div><dt>Organization</dt><dd data-wf-review="organization"></dd></div>

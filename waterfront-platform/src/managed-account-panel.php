@@ -7,7 +7,11 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
 ?>
 <section class="wf-block wf-list-detail" id="account-details" aria-labelledby="account-details-title">
     <a href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'users','tab'=>$userTab,'q'=>$userSearch,'program'=>$userProgram]).'#users-table') ?>">Back to users</a>
-    <h2 id="account-details-title"><?= h($person['name']) ?></h2>
+    <?php if ($isMember): ?>
+        <?php wfReviewIdentity($club,$u,$person,$club->applicationProfiles()->details($u,$person['id'])); ?>
+        <a class="wf-row-action wf-review-trends" href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'interest-insights','county'=>$person['county']])) ?>">See interest trends ↗</a>
+    <?php endif; ?>
+    <h2 id="account-details-title"><?= $isMember?'Account details':h($person['name']) ?></h2>
     <p>Login: <?= h($person['email']) ?> · <?= h(match($person['role']) {'admin'=>'Level 1', 'staff'=>'Level 4', default=>$isSponsor?'Level 5 · Sponsor':'Level 5 · Member'}) ?></p>
     <?php startForm('user-contact-save',['user'=>$person['id'],'return_tab'=>$userTab]); ?>
     <div class="wf-invite-fields">
@@ -27,25 +31,6 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
     <p class="wf-form-help">Login email, role, and payment records are not changed here.</p>
     <?php button('Save account details'); ?>
     <?php if ($isMember): ?>
-        <section class="wf-intake-insights" aria-labelledby="wf-account-interests-title">
-        <div class="wf-insights-heading"><h3 id="wf-account-interests-title">Registration interests</h3>
-            <a class="wf-row-action" href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'interest-insights','county'=>$person['county']])) ?>">See interest trends ↗</a></div>
-        <?php $intakes=$club->websiteRequests()->accountIntake($u,$person['id']);
-        if (!$intakes): ?><p>No matching website request for this verified account.</p><?php endif;
-        foreach ($intakes as $program=>$intake): ?>
-            <p><strong><?= $program==='sponsor'?'Partner proposal':'Member interest form' ?></strong> · <?= h(eastern($intake['received_at'])) ?> · <?= h($intake['city']) ?>, <?= h($intake['county']) ?></p>
-            <?php if ($intake['labels']): ?><ul class="wf-highlight-list"><?php foreach ($intake['labels'] as $label): ?><li><?= h($label) ?></li><?php endforeach; ?></ul><?php else: ?><p>No interests selected.</p><?php endif; ?>
-            <?php if ($intake['partner']): $proposal=$intake['partner']; ?>
-                <p><strong><?= h((string)($proposal['organization'] ?? '')) ?></strong> · <?= h(WebsiteRequests::PARTNER_FORMATS[$proposal['format'] ?? ''] ?? '') ?></p>
-                <p><?= nl2br(h((string)($proposal['proposal'] ?? ''))) ?></p>
-            <?php endif;
-        endforeach; ?>
-        </section>
-        <?php if ($submitted=$club->applicationProfiles()->details($u,$person['id'])): ?>
-        <details><summary>Application profile</summary>
-            <img class="wf-application-photo" width="110" height="110" alt="Application photo for <?= h($person['name']) ?>" loading="lazy" src="?view=application-photo&amp;id=<?= h($person['id']) ?>">
-            <p><?= nl2br(h($submitted['introduction'])) ?></p>
-        </details><?php endif; ?>
         <?php if ($person['verified_at'] && $person['status']!=='suspended'): ?>
         <details><summary>Manage access</summary>
             <?php if ($person['county'] && (!$isSponsor || $person['organization_state']==='approved')) courtesyTermForm($person['id'],$isSponsor?'sponsor':'member'); ?>

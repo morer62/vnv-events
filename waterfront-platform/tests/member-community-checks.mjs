@@ -95,9 +95,31 @@ export async function testMemberProfiles({base,member,guest,memberCookie,guestCo
     assert.equal((await webAction(view,memberCookie,{action:'profile-image-remove',slot:3})).status,303);
     assert.equal((await webRead(photo+3,guestCookie)).status,404);
     assert.equal((await upload(3)).status,303);
+    const rich={...details,profile_editor:'1',bio:'**Hello** <script>alert(1)</script>\n- *Brunch*',
+        'profile_interests[]':'fresh-air',share_with_review:'1',share_with_connections:'1'};
+    const adminView='view=operations&section=users&tab=members&person='+member.id;
+    assert.equal((await webAction(view,memberCookie,rich)).status,303);
+    const review=await (await webRead(adminView,adminCookie)).text();
+    assert.match(review,/<strong>Hello<\/strong> &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.match(review,/<li><em>Brunch<\/em><\/li>/);
+    assert.match(review,/href="https:\/\/instagram.com\/waterfront-test"/);
+    assert.match(review,/Fresh air &amp; water/);
+    assert.equal((await webRead(photo+0,adminCookie)).status,200);
+    assert.equal((await webRead(photo+1,adminCookie)).status,404);
+    assert.doesNotMatch(await (await webRead(peer,guestCookie)).text(),/<strong>Hello<\/strong>/,'Only accepted peers can see opted-in details');
+    assert.equal((await webRead(photo+0,guestCookie)).status,200,'Changing my bio does not reset avatar visibility');
 }
 
 export async function testConnectedChat({base,origin,member,guest,memberCookie,guestCookie,adminCookie,sponsorCookie,webAction,webRead,dir,browser}) {
+    const peer='view=member-profile&member='+member.id;
+    const shared=await (await webRead(peer,guestCookie)).text();
+    assert.match(shared,/<strong>Hello<\/strong>/);
+    assert.match(shared,/href="https:\/\/instagram.com\/waterfront-test"/);
+    assert.doesNotMatch(shared,/Sunrise|Portfolio photo|Application introduction|<script>alert\(1\)/);
+    assert.equal((await webAction('view=profile',memberCookie,{action:'member-profile',community_profile:'1',profile_editor:'1',
+        bio:'**Hello**',area:'Sunrise',social_instagram:'https://instagram.com/waterfront-test'})).status,303);
+    assert.doesNotMatch(await (await webRead(peer,guestCookie)).text(),/<strong>Hello<\/strong>/);
+    assert.equal((await webRead('view=profile-photo&id='+member.id+'&slot=0',adminCookie)).status,404);
     const from = 'view=messages&member='+guest.id;
     const to = 'view=messages&member='+member.id;
     const feed = 'view=chat-feed&member='+member.id;

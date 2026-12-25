@@ -9,7 +9,8 @@ $states = ['confirmed'=>'Confirmed','requested'=>'Awaiting organizer confirmatio
 $counts = ['My plans'=>0,'Interested'=>0,'Explore'=>0];
 foreach ($items as &$item) {
     $item['saved'] = in_array($item['id'],$interests,true);
-    $item['group'] = isset($states[$item['status']]) ? 'My plans' : ($item['saved'] ? 'Interested' : 'Explore');
+    $item['ticket_note'] = $item['method']==='organizer' && in_array($item['id'],$home['external_tickets'],true);
+    $item['group'] = isset($states[$item['status']]) || $item['ticket_note'] ? 'My plans' : ($item['saved'] ? 'Interested' : 'Explore');
     $counts[$item['group']]++;
 }
 unset($item);
@@ -32,10 +33,10 @@ unset($item);
     $label = $date->format('l, M j');
     if ($day!==$label): $day=$label; ?><h2><?= h($day) ?></h2><?php endif;
     $planned = $item['group']==='My plans';
-    $badge = $item['checked_in_at'] ? 'Arrival recorded' : ($states[$item['status']] ?? $item['group']);
+    $badge = $item['checked_in_at'] ? 'Arrival recorded' : ($states[$item['status']] ?? ($item['ticket_note']?'My plans · ticket noted':$item['group']));
     if ($item['status']==='confirmed' && $item['method']==='organizer' && !$item['checked_in_at']) $badge='Confirmed by organizer';
     ?>
-    <article class="wf-club-event-card wf-week-item" data-event="<?= h($item['id']) ?>">
+    <article class="wf-club-event-card wf-week-item" data-event="<?= h($item['id']) ?>" id="week-<?= h($item['id']) ?>">
         <time datetime="<?= h($date->format(DATE_ATOM)) ?>"><?= h($date->format('g:i A')) ?></time>
         <div><span class="wf-user-badge<?= $item['status']==='confirmed'?' is-active':'' ?>"><?= h($badge) ?></span>
             <h3><?= h($item['title']) ?></h3><p><?= h($item['location']) ?></p>
@@ -45,8 +46,10 @@ unset($item);
                 <a class="wf-row-action" href="?view=experiences&amp;details=<?= h($item['id']) ?>#discover-details">View experience</a>
                 <?php if (!$planned): startForm('experience-interest',['experience'=>$item['id'],'checked'=>$item['saved']?'0':'1']);
                     button($item['saved']?'Remove from interests':'I’m interested'); endif; ?>
-            <?php elseif ($planned): ?><a class="wf-row-action" href="?view=mine&amp;tab=history">View history</a><?php endif; ?>
+            <?php elseif ($planned && !$item['ticket_note']): ?><a class="wf-row-action" href="?view=mine&amp;tab=history">View history</a><?php endif; ?>
         </div>
+        <?php $ticketEvent=$item; $ticketView='week'; $ticketStatus=$item['status'] ?? '';
+        require __DIR__.'/member-ticket-actions.php'; ?>
     </article>
 <?php endforeach; ?>
 <?php if ($home['activities']): ?>
