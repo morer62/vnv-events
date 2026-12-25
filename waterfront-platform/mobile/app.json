@@ -18,7 +18,8 @@
     },
     "android": {
       "package": "com.vnvevents.waterfrontmomclub",
-      "versionCode": 9,
+      "version": "1.0.6",
+      "versionCode": 10,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
