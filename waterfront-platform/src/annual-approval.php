@@ -1,6 +1,8 @@
 <?php declare(strict_types=1); ?>
 <p><strong><?= h($annualOffer['concept']) ?> · <?= h(MembershipBilling::dollars((int)$annualOffer['amount_cents'])) ?> USD</strong></p>
-<?php if ($annualOffer['ends_at']): ?>
+<?php if ($annualOffer['sandbox_at']): ?>
+<p>Test payment confirmed. No real charge was made. Access is granted separately by Level 1.</p>
+<?php elseif ($annualOffer['ends_at']): ?>
 <p>Term activated. Ends <?= h(MembershipBilling::date((int)$annualOffer['ends_at'])) ?>.</p>
 <?php elseif ($annualOffer['verified_at']): ?>
 <p>Payment verified <?= h(MembershipBilling::date((int)$annualOffer['verified_at'])) ?>. Awaiting Level 1 activation.</p>

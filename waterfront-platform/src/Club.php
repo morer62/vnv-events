@@ -578,7 +578,7 @@ final class Club
                 WHERE w.email=u.email AND u.verified_at IS NOT NULL AND w.phone<>'' ORDER BY w.received_at DESC,w.id DESC LIMIT 1)) AS phone,
             a.updated_at AS application_profile_at, m.id AS request_id,m.kind AS request_kind,m.state AS review_state,
             o.id AS offer_id,o.state AS offer_state,v.verified_at AS payment_at,
-            CASE WHEN SUBSTR(v.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment,
+            CASE WHEN sb.verified_at IS NOT NULL OR SUBSTR(v.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment,
             t.ends_at AS offer_ends_at,g.grant_type
             FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
             LEFT JOIN club_membership_paths p ON p.user_id=u.id
@@ -591,6 +591,7 @@ final class Club
                 WHERE recent.user_id=u.id ORDER BY recent.created_at DESC,recent.kind DESC,recent.id DESC LIMIT 1)
             LEFT JOIN club_membership_offers o ON o.request_id=m.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
+            LEFT JOIN club_membership_sandbox_payments sb ON sb.offer_id=o.id
             LEFT JOIN club_membership_terms t ON t.offer_id=o.id
             LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
             WHERE u.role='member' AND u.status<>'suspended' AND (?='' OR COALESCE(p.program,i.program)=?)
@@ -758,6 +759,21 @@ final class Club
                 $kind=$member['status']==='pending'?'initial':'renewal';
                 $this->query("UPDATE club_membership_requests SET state='fulfilled',decided_at=?,decided_by=?
                     WHERE user_id=? AND kind=? AND state='requested'",[$now,$actor['id'],$memberId,$kind]);
+            }
+            // A reviewed QA payment may be followed by an explicit Level 1 courtesy grant.
+            // Close only its matching test application; never convert a test into a real receipt.
+            if ($member['status']==='pending') {
+                $testRequest=$this->query("SELECT r.id FROM club_membership_requests r
+                    JOIN club_membership_offers o ON o.request_id=r.id AND o.user_id=r.user_id
+                    JOIN club_membership_offer_programs p ON p.offer_id=o.id AND p.program=?
+                    JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
+                    WHERE r.user_id=? AND r.kind='initial' AND r.state='offer_pending' AND o.state='direct'",
+                    [$program,$memberId])->fetchColumn();
+                if ($testRequest) {
+                    $this->query("UPDATE club_membership_requests SET state='fulfilled',decided_at=?,decided_by=?
+                        WHERE id=? AND state='offer_pending'",[$now,$actor['id'],$testRequest]);
+                    $this->audit($actor['id'],'sandbox_courtesy_fulfilled',$testRequest);
+                }
             }
             $this->audit($actor['id'],'courtesy_'.$program.'_granted',$grant);
             $this->notify($memberId,'access_approved','The club granted you complimentary '.$program.' access.');

@@ -287,11 +287,12 @@ final class PaymentProviders
     /** A hosted QA checkout is independent of the public sale schedule. */
     public function annualSandboxReady(?string $email): bool
     {
-        $allowed = strtolower(trim(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL')));
+        $allowed = array_map('trim',explode(',',strtolower(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL').','.setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS'))));
+        $address = strtolower(trim($email ?? ''));
         if (setting('WATERFRONT_ENV') !== 'production'
             || setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0') !== '0'
-            || filter_var($allowed,FILTER_VALIDATE_EMAIL) === false
-            || strtolower(trim($email ?? '')) !== $allowed) return false;
+            || filter_var($address,FILTER_VALIDATE_EMAIL) === false
+            || !in_array($address,$allowed,true)) return false;
         try {
             $provider = $this->activeCredentials();
             return $provider && $provider['provider_type'] === 'stripe' && $provider['environment'] === 'sandbox'

@@ -10,6 +10,7 @@ final class MembershipBilling
     private const INITIAL_MEMBER_CENTS = 29000;
     private const INITIAL_FOUNDER_CENTS = 10150;
     private const ET = 'America/New_York';
+    public const SANDBOX_SPONSOR_CONCEPT = 'Waterfront sponsor · Sandbox only';
 
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
 
@@ -201,7 +202,7 @@ final class MembershipBilling
             $memberId = $this->q('SELECT user_id FROM club_membership_requests WHERE id=?',[$id])->fetchColumn();
             if ($memberId) $this->q('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
             $this->q('UPDATE club_membership_requests SET state=state WHERE id=?',[$id]);
-            $request = $this->q("SELECT r.user_id,r.state,r.kind,u.status,u.verified_at,p.program,p.founder_cents,p.vendor_title,
+            $request = $this->q("SELECT r.user_id,r.state,r.kind,u.status,u.email,u.verified_at,p.program,p.founder_cents,p.vendor_title,
                 COALESCE(g.county,'') AS county FROM club_membership_requests r
                 JOIN club_users u ON u.id=r.user_id JOIN club_membership_paths p ON p.user_id=r.user_id
                 LEFT JOIN club_member_regions g ON g.user_id=r.user_id WHERE r.id=? AND r.kind IN ('initial','renewal') AND u.role='member'",[$id])->fetch();
@@ -216,17 +217,24 @@ final class MembershipBilling
             if ($program==='member' && $request['kind']==='initial' && !$this->club->applicationProfiles()->details($admin, $request['user_id'])) {
                 throw new ClubError('The member must complete their application profile before approval.',409);
             }
+            $testPrice = null;
             if ($program==='sponsor') {
-                if ($rates['sponsor_cents']===null) throw new ClubError('Set an annual sponsor price first.');
+                if ($rates['sponsor_cents']===null) {
+                    $raw=setting('WATERFRONT_ANNUAL_SANDBOX_SPONSOR_CENTS');
+                    if ($request['kind']!=='initial' || !$this->club->paymentProviders()->annualSandboxReady($request['email'])
+                        || !preg_match('/\A[1-9][0-9]{2,5}\z/D',$raw)) throw new ClubError('Set an annual sponsor price first.');
+                    $testPrice=(int)$raw;
+                }
                 if ($request['vendor_title'] && !$vendorVerified)
                     throw new ClubError('Review the vendor’s first experience and preferential pricing before authorizing payment.');
                 if ($this->q('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$request['user_id']])->fetchColumn()!=='approved')
                     throw new ClubError('Approve the organization in Sponsor profiles first.');
             }
             $founder = $request['kind']==='initial' ? $request['founder_cents'] : null;
-            $price = (int)($program==='sponsor' ? $rates['sponsor_cents'] : ($founder ?? $rates['member_cents']));
+            $price = (int)($program==='sponsor' ? ($testPrice ?? $rates['sponsor_cents']) : ($founder ?? $rates['member_cents']));
             $concept = $program==='sponsor' ? 'Waterfront annual sponsor membership'
                 : ($founder!==null ? 'Waterfront founding membership · 1 year' : 'Waterfront annual membership');
+            if ($testPrice!==null) $concept=self::SANDBOX_SPONSOR_CONCEPT;
             $offerId = Club::issueId();
             $this->q("INSERT INTO club_membership_offers (id,request_id,user_id,concept,amount_cents,agreement_text,state,created_by,created_at,offered_at)
                 VALUES (?,?,?,?,?,'','direct',?,?,?)",[$offerId,$id,$request['user_id'],$concept,$price,$admin['id'],time(),time()]);
@@ -242,13 +250,14 @@ final class MembershipBilling
         $this->member($member);
         return $this->q("SELECT o.id,o.concept,o.state,o.amount_cents,COALESCE(p.program,'member') AS program,
             v.verified_at,t.paid_at,t.starts_at,t.ends_at,g.grant_type,r.state AS request_state,
-            CASE WHEN SUBSTR(c.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment
+            CASE WHEN s.verified_at IS NOT NULL OR SUBSTR(c.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment
             FROM club_membership_offers o JOIN club_membership_requests r ON r.id=o.request_id
             LEFT JOIN club_membership_offer_programs p ON p.offer_id=o.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
             LEFT JOIN club_membership_terms t ON t.offer_id=o.id
             LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
             LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id
+            LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             WHERE o.user_id=? AND (o.state='direct' OR v.offer_id IS NOT NULL OR t.offer_id IS NOT NULL)
             ORDER BY o.created_at DESC LIMIT 100",[$member['id']])->fetchAll();
     }
@@ -262,7 +271,8 @@ final class MembershipBilling
 
     public function offerForRequest(string $id): ?array
     {
-        return $this->q("SELECT o.id,o.concept,o.amount_cents,v.verified_at,t.ends_at FROM club_membership_offers o
+        return $this->q("SELECT o.id,o.concept,o.amount_cents,v.verified_at,t.ends_at,s.verified_at AS sandbox_at FROM club_membership_offers o
+            LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
             LEFT JOIN club_membership_terms t ON t.offer_id=o.id WHERE o.request_id=? AND o.state='direct'",[$id])->fetch() ?: null;
     }
@@ -274,8 +284,8 @@ final class MembershipBilling
         $recipient = $this->q("SELECT u.email,o.amount_cents FROM club_membership_offers o
             JOIN club_users u ON u.id=o.user_id JOIN club_membership_requests r ON r.id=o.request_id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
-            WHERE o.id=? AND o.state='direct' AND r.state='offer_pending' AND u.verified_at IS NOT NULL
-            AND u.status<>'suspended' AND v.offer_id IS NULL",[$offer])->fetch();
+            WHERE o.id=? AND o.state='direct' AND o.concept<>? AND r.state='offer_pending' AND u.verified_at IS NOT NULL
+            AND u.status<>'suspended' AND v.offer_id IS NULL",[$offer,self::SANDBOX_SPONSOR_CONCEPT])->fetch();
         if (!$recipient) throw new ClubError('No approved unpaid membership was found.',409);
         $this->club->rate('annual-payment-email',$offer,3,86400);
         $url = storefrontUrl() . '/index.php?view=profile#membership-billing';

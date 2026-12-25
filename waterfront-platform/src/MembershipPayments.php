@@ -63,6 +63,9 @@ final class MembershipPayments
                 $gate = $this->club->billing()->gate(null,$offer['member_email']);
                 if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Membership checkout is closed.',409);
                 $sandbox = $gate['sandbox'];
+                if ($offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT && !$sandbox) {
+                    throw new ClubError('This test offer cannot be used for live checkout.',409);
+                }
                 if ($this->query('SELECT program FROM club_membership_offer_programs WHERE offer_id=?',[$offerId])->fetchColumn()==='sponsor'
                     && $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$offer['user_id']])->fetchColumn()!=='approved') {
                     throw new ClubError('The sponsor profile is not approved for payment.',409);

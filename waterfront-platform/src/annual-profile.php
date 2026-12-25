@@ -136,12 +136,16 @@ $payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual members
                     $statement['grant_type']==='complimentary' => 'Complimentary',
                     (bool)$statement['paid_at'] => 'Term activated',
                     (bool)$paid => 'Payment verified · Awaiting activation',
+                    (bool)$statement['sandbox_payment'] && $statement['request_state']==='fulfilled' => 'Test complete · Courtesy access',
+                    (bool)$statement['sandbox_payment'] => 'Test payment confirmed',
                     $statement['request_state']!=='offer_pending' => 'No payment due',
                     $canCheckout => 'Awaiting payment', default => 'Waiting for checkout',
                 }) ?></span></p>
                 <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?>
                 <?php if ($statement['ends_at']): ?><small>Membership term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></small><?php endif; ?>
-                <?php if ($canCheckout && !$paid && $statement['state']==='direct' && $statement['request_state']==='offer_pending' && (!$paymentDue || $statement['id']!==$annualDirect['id'])):
+                <?php if ($canCheckout && !$paid && !$statement['sandbox_payment']
+                    && ($annualGate['sandbox'] || $statement['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT)
+                    && $statement['state']==='direct' && $statement['request_state']==='offer_pending' && (!$paymentDue || $statement['id']!==$annualDirect['id'])):
                     annualCheckoutButton($statement['id'],$payLabel); endif; ?>
             </li>
         <?php endforeach; ?>

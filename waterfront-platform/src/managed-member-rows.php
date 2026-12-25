@@ -18,6 +18,7 @@ foreach ($members as $m):
         default => 'Profile incomplete',
     };
     $payment = match (true) {
+        (bool)$m['sandbox_payment'] && !(bool)$m['payment_at'] => 'Test payment confirmed',
         (bool)$m['sandbox_payment'] => 'Stripe test payment',
         (bool)$m['payment_at'] => 'Payment verified',
         $m['grant_type'] === 'external_payment' => 'External payment recorded',

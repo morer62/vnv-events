@@ -126,6 +126,10 @@ $deny(fn()=>$payments->createForMember($member,$offer,'platform'),409);
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
 $deny(fn()=>$payments->createForMember($other,$offer,'platform'),409);
 $deny(fn()=>$payments->createForMember($sponsor,$sponsorOffer['id'],'platform'),409);
+$_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS']=$sponsor['email'].', another@example.test';
+$check($billing->gate(null,$sponsor['email'])['sandbox'] && $billing->gate(null,$member['email'])['sandbox']
+    && !$billing->gate(null,$other['email'])['sandbox'],'Additional private addresses preserve the existing QA account and exclude other members');
+unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS']);
 $link=$payments->createForMember($member,$offer,'platform');
 $check($payments->createForMember($member,$offer,'platform')===$link && count($gateway->rows)===1,'Opening checkout twice reuses the current provider session');
 $session=array_key_first($gateway->rows);
@@ -148,6 +152,29 @@ $check($billing->sandboxTestConfirmed($member,$offer) && !$billing->sandboxTestC
     'Sandbox webhook records the test once, without marking the real offer paid or disclosing the result to another user');
 $deny(fn()=>$club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Test payment cannot activate',''),409);
 $deny(fn()=>$payments->createForMember($member,$offer,'platform'),409);
+$qaSponsor=$user('sandbox-workshop','sponsor');
+$billing->request($qaSponsor,['organization'=>'QA Studio','description'=>'Fictional business for a test of the sponsor workflow.','vendor'=>'0']);
+$club->sponsors()->review($admin,$qaSponsor['id'],true);
+$qaRequest=$db->query("SELECT id FROM club_membership_requests WHERE user_id=".$db->quote($qaSponsor['id']))->fetchColumn();
+$db->exec('UPDATE club_membership_billing SET sponsor_cents=NULL');
+$_ENV['WATERFRONT_ANNUAL_SANDBOX_SPONSOR_CENTS']='100';
+$deny(fn()=>$billing->approve($admin,$qaRequest,false),422);
+$_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS']=$qaSponsor['email'];
+$billing->approve($admin,$qaRequest,false);
+$qaOffer=$billing->statements($qaSponsor)[0];
+$check($qaOffer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT && (int)$qaOffer['amount_cents']===100
+    && $billing->configuration()['sponsor_cents']===null,'Sandbox sponsor approval does not create a commercial price');
+$payments->createForMember($qaSponsor,$qaOffer['id'],'platform');
+$qaSession=array_key_last($gateway->rows);
+$gateway->paid($qaSession);
+$payments->reconcile($qaSession,'platform',true);
+$check(!$club->memberAccess()->active($qaSponsor['id']),'Test charge alone does not activate a sponsor');
+$club->grantCourtesyTerm($admin,$qaSponsor['id'],'sponsor',date('Y-m-d',strtotime('+1 year')),'Sandbox sponsor courtesy access for isolated QA');
+$qaSponsor=$club->user($club->login(['email'=>$qaSponsor['email'],'password'=>'Annual-Presale-Check-654'])['token']);
+$check($club->sponsors()->active($qaSponsor) && $billing->statements($qaSponsor)[0]['request_state']==='fulfilled'
+    && !$billing->statements($qaSponsor)[0]['verified_at'],'Courtesy activation closes only the matching test application');
+unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS'],$_ENV['WATERFRONT_ANNUAL_SANDBOX_SPONSOR_CENTS']);
+$db->exec('UPDATE club_membership_billing SET sponsor_cents=40000');
 unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']);
 $_ENV['WATERFRONT_ENV']='local';
 $db->exec('UPDATE club_membership_billing SET opens_at=1,payments_enabled=1'); // Simulate a reached date in an isolated fixture.

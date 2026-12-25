@@ -17,8 +17,11 @@ foreach ($annualStatements as $statement) {
         break;
     }
 }
-$annualSandboxConfirmed = $annualGate['sandbox'] && $annualDirect
-    && $annualBilling->sandboxTestConfirmed($u,$annualDirect['id']);
+$annualSandboxConfirmed = $annualDirect && $annualBilling->sandboxTestConfirmed($u,$annualDirect['id']);
+if ($annualDirect && ($annualSandboxConfirmed || $annualDirect['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT)) {
+    $annualGate['open']=false;
+    if (!$annualGate['sandbox']) $annualGate['status']='unavailable';
+}
 $program = $annualPath['program'] ?? '';
 $initialProfile = $program==='member' && $u['status']==='pending' && $annualStatus==='requested'
     ? $club->applicationProfiles()->details($u,$u['id']) : null;
