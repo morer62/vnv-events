@@ -152,7 +152,8 @@
         open.hidden = true;
         report(test === '1' ? 'Test payment confirmed. No real charge was made.'
             : 'Payment confirmed. The club team will review your membership.');
-        window.location.replace('index.php?view=profile#membership-billing');
+        // A hash-only navigation leaves the old form on screen. Always re-fetch the server's statement.
+        window.location.replace('index.php?view=profile&refresh='+Date.now()+'#membership-billing');
     }
 
     function pendingPayment() {
