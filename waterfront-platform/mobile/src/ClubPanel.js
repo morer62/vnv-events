@@ -3,10 +3,11 @@ import { BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
-import { destination, homeUrl, panelSource, panelTabs, panelUrl } from './panel.mjs';
+import { destination, homeUrl, isPanelMessage, panelSource, panelTabs, panelUrl } from './panel.mjs';
 
 export function ClubPanel({ token, onExit }) {
   const web = useRef(null);
+  const currentPage = useRef(null);
   const history = useRef(false);
   const source = useMemo(() => panelSource(token), [token]);
   const [tabs, setTabs] = useState([]);
@@ -52,23 +53,33 @@ export function ClubPanel({ token, onExit }) {
         if (req.isTopFrame !== false) open(req.url);
         return false;
       }}
+      onLoadStart={({nativeEvent}) => { currentPage.current = nativeEvent.url; }}
       onOpenWindow={({nativeEvent}) => open(nativeEvent.targetUrl)}
       onMessage={({nativeEvent}) => {
-        if (destination(nativeEvent.url) !== 'panel') return;
+        if (!isPanelMessage(nativeEvent.url, currentPage.current, Platform.OS)) return;
         if (nativeEvent.data === 'session-missing') {
           setTabs([]);
           setError('Your web session expired. Reconnect to the club.');
-        } else setTabs(panelTabs(nativeEvent.data));
+        } else {
+          const nextTabs = panelTabs(nativeEvent.data);
+          if (nextTabs.length) setTabs(nextTabs);
+        }
       }}
       onLoadEnd={({nativeEvent}) => {
         if (destination(nativeEvent.url) !== 'panel') return;
         // A PHP cookie may expire independently of the native session.
-        web.current?.injectJavaScript(`if (!document.querySelector('[data-panel-shell]') &&
-          document.querySelector('a[href="?view=login"]') && !location.search.includes('view=login')) {
+        web.current?.injectJavaScript(`(() => {
+          const panel = document.querySelector('[data-panel-shell]');
+          if (panel?.dataset.mobileTabs) {
+            window.ReactNativeWebView.postMessage(panel.dataset.mobileTabs);
+          } else if (!panel && document.querySelector('a[href="?view=login"]') &&
+            !location.search.includes('view=login')) {
             window.ReactNativeWebView.postMessage('session-missing');
-          } true;`);
+          }
+        })(); true;`);
       }}
       onNavigationStateChange={state => {
+        currentPage.current = state.url;
         if (destination(state.url) !== 'panel') return;
         history.current = state.canGoBack;
         setUrl(state.url);

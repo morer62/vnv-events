@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {panelTabs,panelSource,destination,homeUrl,panelUrl} from '../src/panel.mjs';
+import {panelTabs,panelSource,destination,homeUrl,panelUrl,isPanelMessage} from '../src/panel.mjs';
 
 test('panel bootstrap uses headers only and does not send credentials to third parties', () => {
   const source=panelSource('fixture');
@@ -17,6 +17,27 @@ test('panel bootstrap uses headers only and does not send credentials to third p
   assert.equal(destination('file:///private'),'blocked');
 });
 
+test('Android bridge accepts only the exact panel origin on an active panel page', () => {
+  const origin = new URL(panelUrl).origin;
+  assert.equal(isPanelMessage(origin,homeUrl,'android'),true);
+  assert.equal(isPanelMessage(origin+'/',homeUrl,'android'),true);
+  assert.equal(isPanelMessage(origin,homeUrl,'ios'),false);
+  assert.equal(destination(origin),'external');
+  for (const platform of ['android','ios']) {
+    assert.ok(isPanelMessage(homeUrl,homeUrl,platform));
+    assert.ok(isPanelMessage(panelUrl+'?view=week',homeUrl,platform));
+    for (const bad of [null,undefined,origin+'.invalid',origin+':444',origin+'/other',
+      origin.replace('https:','http:'),origin+'@evil.invalid',origin+'?view=home',
+      panelUrl+'?view=membership-pdf','javascript:alert(1)']) {
+      assert.equal(isPanelMessage(bad,homeUrl,platform),false);
+    }
+    for (const page of [null,origin,origin+'/other','https://example.org',panelUrl+'?view=membership-pdf']) {
+      assert.equal(isPanelMessage(homeUrl,page,platform),false);
+      assert.equal(isPanelMessage(origin,page,platform),false);
+    }
+  }
+});
+
 test('bottom navigation accepts only authorized panel destinations', () => {
   const links=panelTabs(JSON.stringify({home:'?view=home',profile:'?view=profile',settings:'?view=settings',
     crm:'https://example.org',users:'?view=operations&section=users&redirect=evil'}));
@@ -24,4 +45,21 @@ test('bottom navigation accepts only authorized panel destinations', () => {
   assert.deepEqual(panelTabs('not JSON'),[]);
   assert.deepEqual(panelTabs('{"home":"https://example.org"}'),[]);
   assert.equal(panelTabs('{"home":"?view=home","week":"?view=week"}')[1].label,'This Week');
+});
+
+test('member, sponsor and administrator shortcuts remain distinct and cannot be rebound', () => {
+  const member = {home:'?view=home',community:'?view=profile#private-connections',
+    profile:'?view=profile#membership-billing',experiences:'?view=experiences',week:'?view=week'};
+  const {week, ...common} = member;
+  const sponsor = {...common,'hosted-experiences':'?view=hosted-experiences'};
+  const admin = {home:'?view=home',users:'?view=operations&section=users',
+    membership:'?view=operations&section=membership',events:'?view=operations&section=events',
+    crm:'?view=operations&section=crm'};
+  const labels = data => panelTabs(JSON.stringify(data)).map(t=>t.label);
+  assert.deepEqual(labels(member),['Home','Community','Membership','Experiences','This Week']);
+  assert.deepEqual(labels(sponsor),['Home','Community','Membership','Experiences','Hosted']);
+  assert.deepEqual(labels(admin),['Home','Users','Requests','Experiences','CRM']);
+  assert.deepEqual(labels({home:member.home,profile:'?view=logout',community:'?view=profile',
+    week:admin.users,events:'?view=operations&section=payment-settings',crm:admin.users,
+    users:'?view=operations&section=users#other',constructor:'?view=home'}),['Home']);
 });
