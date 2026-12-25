@@ -568,6 +568,11 @@ try {
 <main id="main">
 <?php endif; ?>
 <?php if (PlayReview::enabled()): ?><p class="message" role="status">Review workspace · Sample data only. No payments or emails are sent.</p><?php endif; ?>
+<?php if (PlayReview::enabled() && $u && $u['role']==='admin' && $section==='payment-settings'): ?>
+<p class="message">Local demo: select Stripe, Sandbox, and use pk_test_ReviewDemo, sk_test_ReviewDemo and whsec_ReviewDemo. Never use real keys.</p>
+<?php elseif (PlayReview::enabled() && $u && $u['role']==='admin' && $section==='smtp-settings'): ?>
+<p class="message">Local demo: use smtp.example.invalid, 587, TLS, username demo, password ReviewDemo and demo@example.invalid as sender. Never use real credentials.</p>
+<?php endif; ?>
 <?php if ($notice !== ''): ?><p role="status" class="message"><?= h($notice) ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p role="alert" class="message error"><?= h($error) ?></p><?php endif; ?>
 <?php if ($view === 'home' && $staff): ?>

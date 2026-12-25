@@ -52,6 +52,7 @@ final class Club
     public function smtpSettings(): SmtpSettings { return new SmtpSettings($this->db, $this); }
     public function membershipPayments(?array $provider = null): MembershipPayments
     {
+        if (PlayReview::enabled()) throw new ClubError('External payments are disabled for review.', 403);
         $provider ??= $this->paymentProviders()->activeCredentials();
         if ($provider && empty($provider['legacy'])) {
             if ($provider['provider_type'] !== 'stripe') throw new ClubError('The selected provider is not connected to membership checkout.', 409);

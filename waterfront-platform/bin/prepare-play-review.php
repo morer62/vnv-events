@@ -6,6 +6,12 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 require dirname(__DIR__) . '/src/actions.php';
 
 try {
+    if (($argv[1] ?? '') === '--add-applicant') {
+        PlayReview::select('', 'admin' . PlayReview::DOMAIN);
+        PlayReview::addApplicant();
+        echo "Sample applicant is available.\n";
+        exit;
+    }
     $credentials = json_decode(stream_get_contents(STDIN, 4096), true, 4, JSON_THROW_ON_ERROR);
     if (!is_array($credentials) || array_keys($credentials) !== PlayReview::ROLES || count(array_unique($credentials)) !== 4) {
         throw new RuntimeException('Expected four unique passwords.');
@@ -97,6 +103,8 @@ try {
     unset($club, $community, $db);
     if (!link($file, $target)) throw new RuntimeException('Cannot activate review database without overwriting an existing one.');
     unlink($file);
+    PlayReview::select('', 'admin' . PlayReview::DOMAIN);
+    PlayReview::addApplicant();
     echo "Review workspace ready: 4 roles, 2 published experiences, 1 proposal, 1 reservation, 1 conversation.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, 'Review creation stopped: ' . $e::class . ' at ' . basename($e->getFile()) . ':' . $e->getLine() . PHP_EOL);

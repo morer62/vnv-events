@@ -19,7 +19,7 @@ final class PaymentProviders
 
     private static function keyFile(): string
     {
-        if (PlayReview::enabled()) throw new ClubError('Payment credentials are unavailable in review.', 403);
+        if (PlayReview::enabled()) return dirname(PlayReview::path()) . '/demo-payment.key';
         return setting('WATERFRONT_ENV') === 'local'
             ? setting('WATERFRONT_PAYMENT_SETTINGS_KEY_FILE', dirname(__DIR__) . '/var/payment-settings.key')
             : dirname(__DIR__) . '/var/payment-settings.key';
@@ -38,7 +38,6 @@ final class PaymentProviders
 
     public static function keyReady(): bool
     {
-        if (PlayReview::enabled()) return false;
         try { self::key(); return true; } catch (ClubError) { return false; }
     }
 
@@ -174,12 +173,15 @@ final class PaymentProviders
 
     public function verify(array $operator, string $id): void
     {
-        if (PlayReview::enabled()) throw new ClubError('Provider verification is disabled for review.', 403);
         $this->club->staffOnly($operator, true);
         $provider = $this->row($id) ?? throw new ClubError('Payment provider not found.', 404);
         $secret = self::unseal($provider['secret_cipher']);
         try {
-            if ($this->verifier) {
+            if (PlayReview::enabled()) {
+                if ($secret !== 'sk_test_ReviewDemo' || $provider['environment'] !== 'sandbox') {
+                    throw new RuntimeException('Invalid review fixture.');
+                }
+            } elseif ($this->verifier) {
                 ($this->verifier)($provider, $secret);
             } elseif ($provider['provider_type'] === 'stripe') {
                 $client = new Stripe\StripeClient($secret);

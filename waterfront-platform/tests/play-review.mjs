@@ -73,9 +73,29 @@ try {
         }
         console.log('PASS',role,'API and panel');
     }
-    for (const action of ['payment-provider-save','smtp-settings-save','annual-membership-checkout','member-status','delete','member-invite']) {
+    for (const action of ['payment-provider-save','smtp-settings-save','annual-membership-checkout','delete','member-invite']) {
         assert.equal((await api(action,{},tokens.admin)).status,403,action);
     }
+    const users=(await (await api('members',undefined,tokens.admin)).json()).members;
+    const member=users.find(u=>u.email==='member@waterfront-review.invalid');
+    const sample=users.find(u=>u.email==='applicant@waterfront-review.invalid');
+    assert.equal((await api('member-status',{member:member.id,status:'suspended'},tokens.admin)).status,403);
+    assert.equal((await api('member-status',{member:sample.id,status:'suspended'},tokens.admin)).status,200);
+    assert.equal((await api('payment-provider-key-init',{},tokens.admin)).status,200);
+    assert.equal((await api('smtp-key-init',{},tokens.admin)).status,200);
+    const demoProvider={provider_type:'stripe',environment:'sandbox',provider_name:'Sample provider',
+        public_key:'pk_test_ReviewDemo',secret_key:'sk_test_ReviewDemo',webhook_secret:'whsec_ReviewDemo'};
+    const provider=await api('payment-provider-save',demoProvider,tokens.admin);
+    assert.equal(provider.status,200);
+    const id=cli(['-r',`require 'src/bootstrap.php'; PlayReview::select('', 'admin@waterfront-review.invalid');
+        echo connectClub()->query('SELECT id FROM club_payment_providers')->fetchColumn();`]);
+    assert.match((await (await api('payment-provider-verify',{provider_id:id},tokens.admin)).json()).message,/locally/);
+    const smtp={smtp_host:'smtp.example.invalid',smtp_port:587,smtp_security:'tls',smtp_user:'demo',
+        smtp_password:'ReviewDemo',from_email:'demo@example.invalid',from_name:'Demo'};
+    assert.match((await (await api('smtp-settings-save',smtp,tokens.admin)).json()).message,/locally/);
+    assert.equal((await api('smtp-settings-save',{...smtp,smtp_host:'smtp.example.org'},tokens.admin)).status,403);
+    assert.equal((await api('payment-provider-save',{...demoProvider,environment:'production'},tokens.admin)).status,403);
+    console.log('PASS isolated providers, sample applicant, protected shared accounts');
     assert.equal((await api('login',{email:'admin@waterfront-review.invalid',password:passwords.partner})).status,401);
     assert.equal((await api('login',{email:'admin@waterfront-review.invalid',password:passwords.admin},tokens.member)).status,403);
     assert.equal((await api('signup',{email:'admin@waterfront-review.invalid'})).status,403);

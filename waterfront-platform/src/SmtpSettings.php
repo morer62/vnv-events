@@ -20,14 +20,13 @@ final class SmtpSettings
 
     public static function keyReady(): bool
     {
-        if (PlayReview::enabled()) return false;
         $key = base64_decode(self::encodedKey(), true);
         return $key !== false && strlen($key) === 32;
     }
 
     private static function keyFile(): string
     {
-        if (PlayReview::enabled()) throw new ClubError('SMTP credentials are unavailable in review.', 403);
+        if (PlayReview::enabled()) return dirname(PlayReview::path()) . '/demo-smtp.key';
         return setting('WATERFRONT_ENV') === 'local'
             ? setting('WATERFRONT_SMTP_SETTINGS_KEY_FILE', dirname(__DIR__) . '/var/smtp-settings.key')
             : dirname(__DIR__) . '/var/smtp-settings.key';
@@ -151,7 +150,6 @@ final class SmtpSettings
 
     public function saveAndTest(array $operator, array $input): void
     {
-        if (PlayReview::enabled()) throw new ClubError('SMTP testing is disabled for review.', 403);
         $this->club->staffOnly($operator, true);
         self::key();
         $this->club->rate('smtp-settings', $operator['id'], 3, 3600);
@@ -176,7 +174,9 @@ final class SmtpSettings
         $config = ['host'=>$host,'port'=>$port,'security'=>$security,'user'=>$user,
             'password'=>$password,'from_email'=>$fromEmail,'from_name'=>$fromName];
         try {
-            if ($this->testSender) ($this->testSender)($config, $operator['email']);
+            if (PlayReview::enabled()) {
+                if ($host !== 'smtp.example.invalid' || $password !== 'ReviewDemo') throw new RuntimeException('Invalid review fixture.');
+            } elseif ($this->testSender) ($this->testSender)($config, $operator['email']);
             else {
                 $mail = self::mailer($config);
                 $mail->addAddress($operator['email']);

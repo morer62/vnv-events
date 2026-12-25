@@ -458,7 +458,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'Payment provider saved. Verify its credentials before activation.'];
         case 'payment-provider-verify':
             $club->paymentProviders()->verify($u,inputText($data,'provider_id'));
-            return ['message'=>'Payment provider credentials verified.'];
+            return ['message'=>PlayReview::enabled() ? 'Sample provider validated locally. No payment service was contacted.' : 'Payment provider credentials verified.'];
         case 'payment-provider-activate':
             $club->paymentProviders()->activate($u,inputText($data,'provider_id'));
             return ['message'=>'Payment provider activated. Checkout remains subject to the private server gate.'];
@@ -467,7 +467,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'Payment provider deactivated.'];
         case 'smtp-settings-save':
             $club->smtpSettings()->saveAndTest($u,$data);
-            return ['message'=>'SMTP provider accepted the test email and settings were saved. Confirm receipt in your inbox.'];
+            return ['message'=>PlayReview::enabled() ? 'Sample SMTP settings verified locally. No email was sent.' : 'SMTP provider accepted the test email and settings were saved. Confirm receipt in your inbox.'];
         case 'smtp-key-init':
             $club->smtpSettings()->initializeKey($u);
             return ['message'=>'Private SMTP storage is ready. Back up the private key file before entering credentials.'];

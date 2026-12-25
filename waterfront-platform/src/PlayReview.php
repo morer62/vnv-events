@@ -77,6 +77,22 @@ final class PlayReview
         return $db;
     }
 
+    /** Provision an editable example separately from the four protected sign-in identities. */
+    public static function addApplicant(): void
+    {
+        if (PHP_SAPI !== 'cli' || !self::enabled()) throw new LogicException('Only the review CLI may add fixtures.');
+        $db = self::connect();
+        $email = 'applicant' . self::DOMAIN;
+        $query = $db->prepare('SELECT id FROM club_users WHERE email=?');
+        $query->execute([$email]);
+        if ($query->fetchColumn()) return;
+        $token = '';
+        $club = new Club($db, static function ($to, $purpose, $value) use (&$token) { $token = $value; });
+        $club->signup(['name'=>'Sample applicant','email'=>$email,'password'=>bin2hex(random_bytes(24)),
+            'county'=>'Miami-Dade','program'=>'member','adult_terms'=>true]);
+        $club->confirm(['token'=>$token], true);
+    }
+
     public static function guard(string $action, array $data): void
     {
         if (!self::enabled()) {
@@ -86,16 +102,38 @@ final class PlayReview
         if ($action === 'login' && !self::isEmail($data['email'] ?? null)) {
             throw new ClubError('Invalid review credentials.', 403);
         }
-        // Keep the shared test identities reusable; never send real email, payments or invitations.
+        // Reviewers can edit sample records but cannot invalidate shared sign-in details.
+        if (in_array($action, ['operator-status','member-status','user-contact-save','user-rename','member-county','sponsor-profile-review'], true)) {
+            $id = $data['operator'] ?? $data['user'] ?? $data['member'] ?? '';
+            $query = self::connect()->prepare('SELECT email FROM club_users WHERE id=?');
+            $query->execute([is_string($id) ? $id : '']);
+            $email = $query->fetchColumn();
+            if (self::isEmail($email) && in_array(explode('@', $email, 2)[0], self::ROLES, true)) {
+                throw new ClubError('Keep the shared review accounts active. Use a sample applicant instead.', 403);
+            }
+        }
+        if (in_array($action,['operator-invite','member-invite'],true) && !self::isEmail($data['email'] ?? null)) {
+            throw new ClubError('Use a fictional address ending in @waterfront-review.invalid.',403);
+        }
+        if ($action==='payment-provider-save' && (($data['provider_type'] ?? '') !== 'stripe'
+            || ($data['environment'] ?? '') !== 'sandbox' || ($data['public_key'] ?? '') !== 'pk_test_ReviewDemo'
+            || !in_array($data['secret_key'] ?? '', ['','sk_test_ReviewDemo'], true)
+            || !in_array($data['webhook_secret'] ?? '', ['','whsec_ReviewDemo'], true))) {
+            throw new ClubError('Use only the sample credentials printed in the review panel.',403);
+        }
+        if ($action==='smtp-settings-save' && (($data['smtp_host'] ?? '') !== 'smtp.example.invalid'
+            || ($data['smtp_user'] ?? '') !== 'demo' || ($data['from_email'] ?? '') !== 'demo@example.invalid'
+            || !in_array($data['smtp_password'] ?? '', ['','ReviewDemo'], true))) {
+            throw new ClubError('Use only the sample SMTP settings printed in the review panel.',403);
+        }
+        // An external checkout or a mail delivery must never leave this workspace.
         if (in_array($action, [
             'signup','forgot','resend','reset','verify','activate-admin','activate-staff','activate-member',
-            'delete','operator-invite','member-invite','member-invite-resend','operator-status','member-status',
-            'user-contact-save','user-rename','sponsor-profile-save','sponsor-profile-review','service-county-save',
-            'member-county','membership-path-save','membership-billing-save','membership-billing-toggle',
+            'delete','sponsor-profile-save','service-county-save','membership-path-save',
             'annual-membership-email','annual-membership-checkout','annual-membership-activate',
             'membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant',
-            'payment-settings-save','smtp-settings-save','smtp-key-init','publish-organizer-experience',
-        ], true) || str_starts_with($action, 'payment-provider-')
+            'payment-settings-save','publish-organizer-experience',
+        ], true)
             || ($action === 'host-experience-save' && (!empty($data['organizer_checkout']) || !empty($data['organizer_contact'])))) {
             throw new ClubError('This operation is unavailable in the isolated review workspace.', 403);
         }
