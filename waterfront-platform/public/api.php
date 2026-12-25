@@ -20,6 +20,17 @@ try {
     if ($header === '') $header = (string) ($_SERVER['HTTP_X_WATERFRONT_SESSION'] ?? '');
     $authorized = preg_match('/\ABearer ([a-f0-9]{64})\z/i', $header, $m) === 1;
     $token = $authorized ? $m[1] : '';
+    $body = null;
+    if ($method === 'POST' && $action !== 'photo-upload') {
+        if (!str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) throw new ClubError('Use application/json.', 415);
+        $input = file_get_contents('php://input', false, null, 0, 20001);
+        if ($input === false || strlen($input) > 20000) throw new ClubError('Request too large.', 413);
+        $body = json_decode($input, true, 16, JSON_THROW_ON_ERROR);
+        if (!is_array($body)) throw new ClubError('Expected a JSON object.', 400);
+    }
+    $login = $action === 'login' ? ($body['email'] ?? null) : null;
+    if (PlayReview::isEmail($login) && $header !== '') throw new ClubError('Sign out first.', 403);
+    PlayReview::select($token, $login);
     $club = new Club(connectClub(), sendClubLink(...));
     if ($method === 'GET' && $action === 'session') {
         $data = ['user'=>Club::profile(clubAccess($club, $token))];
@@ -40,11 +51,6 @@ try {
         if (!str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'multipart/form-data')) throw new ClubError('Use multipart/form-data.',415);
         $data = clubAction($club,$action,$_POST,$token,$_FILES);
     } elseif ($method === 'POST') {
-        if (!str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) throw new ClubError('Use application/json.', 415);
-        $input = file_get_contents('php://input', false, null, 0, 20001);
-        if ($input === false || strlen($input) > 20000) throw new ClubError('Request too large.', 413);
-        $body = json_decode($input, true, 16, JSON_THROW_ON_ERROR);
-        if (!is_array($body)) throw new ClubError('Expected a JSON object.', 400);
         $data = clubAction($club, $action, $body, $token);
     } else {
         throw new ClubError('Route not found.', 404);

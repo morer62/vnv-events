@@ -19,6 +19,7 @@ final class PaymentProviders
 
     private static function keyFile(): string
     {
+        if (PlayReview::enabled()) throw new ClubError('Payment credentials are unavailable in review.', 403);
         return setting('WATERFRONT_ENV') === 'local'
             ? setting('WATERFRONT_PAYMENT_SETTINGS_KEY_FILE', dirname(__DIR__) . '/var/payment-settings.key')
             : dirname(__DIR__) . '/var/payment-settings.key';
@@ -37,6 +38,7 @@ final class PaymentProviders
 
     public static function keyReady(): bool
     {
+        if (PlayReview::enabled()) return false;
         try { self::key(); return true; } catch (ClubError) { return false; }
     }
 
@@ -172,6 +174,7 @@ final class PaymentProviders
 
     public function verify(array $operator, string $id): void
     {
+        if (PlayReview::enabled()) throw new ClubError('Provider verification is disabled for review.', 403);
         $this->club->staffOnly($operator, true);
         $provider = $this->row($id) ?? throw new ClubError('Payment provider not found.', 404);
         $secret = self::unseal($provider['secret_cipher']);

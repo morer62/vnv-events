@@ -213,13 +213,18 @@ try {
     session_set_cookie_params(['path' => rtrim(parse_url($url, PHP_URL_PATH) ?? '', '/') . '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
     session_start();
     $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
-    $club = new Club(connectClub(), sendClubLink(...));
     $view = inputText($_GET, 'view') ?: 'home';
     // Only the initial native home request carries a bearer. The panel uses its normal cookie and CSRF thereafter.
     if (($_SERVER['HTTP_X_WATERFRONT_PANEL'] ?? '') === '1') {
         $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? $_SERVER['HTTP_X_WATERFRONT_SESSION'] ?? '';
         if ($_SERVER['REQUEST_METHOD'] !== 'GET' || $view !== 'home' || isset($_SERVER['HTTP_ORIGIN'])
-            || !preg_match('/\ABearer ([a-f0-9]{64})\z/', $header, $match) || !$club->user($match[1])) {
+            || !preg_match('/\ABearer ([a-f0-9]{64})\z/', $header, $match)) {
+            http_response_code(401);
+            exit('Please sign in again.');
+        }
+        PlayReview::select($match[1]);
+        $club = new Club(connectClub(), sendClubLink(...));
+        if (!$club->user($match[1])) {
             http_response_code(401);
             exit('Please sign in again.');
         }
@@ -227,6 +232,8 @@ try {
         $_SESSION = ['csrf'=>bin2hex(random_bytes(32)), 'token'=>$match[1], 'mobile_panel'=>true];
     }
     $token = (string) ($_SESSION['token'] ?? '');
+    PlayReview::select($token);
+    $club ??= new Club(connectClub(), sendClubLink(...));
     $u = $club->user($token);
     if (!$u && !empty($_SESSION['mobile_panel'])) {
         $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
@@ -560,6 +567,7 @@ try {
 </nav></header>
 <main id="main">
 <?php endif; ?>
+<?php if (PlayReview::enabled()): ?><p class="message" role="status">Review workspace · Sample data only. No payments or emails are sent.</p><?php endif; ?>
 <?php if ($notice !== ''): ?><p role="status" class="message"><?= h($notice) ?></p><?php endif; ?>
 <?php if ($error !== ''): ?><p role="alert" class="message error"><?= h($error) ?></p><?php endif; ?>
 <?php if ($view === 'home' && $staff): ?>

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 use PHPMailer\PHPMailer\PHPMailer;
 
+require_once __DIR__ . '/PlayReview.php';
+
 $root = dirname(__DIR__);
 $composer = $root . '/vendor/autoload.php';
 if (is_file($composer)) {
@@ -12,6 +14,7 @@ if (is_file($composer)) {
 
 function setting(string $key, string $fallback = ''): string
 {
+    if (PlayReview::enabled()) return PlayReview::setting($key, $fallback);
     $value = $_ENV[$key] ?? getenv($key);
     return is_string($value) && $value !== '' ? $value : $fallback;
 }
@@ -29,6 +32,7 @@ function storefrontUrl(): string
 
 function connectClub(): PDO
 {
+    if (PlayReview::enabled()) return PlayReview::connect();
     $dsn = setting('WATERFRONT_DSN');
     $local = setting('WATERFRONT_ENV') === 'local';
     $dedicated = preg_match('/(?:^mysql:|;)dbname=[a-z0-9_]*waterfront[a-z0-9_]*(?:;|$)/i', $dsn);
@@ -52,11 +56,13 @@ function connectClub(): PDO
 
 function configuredClubMailer(): PHPMailer
 {
+    if (PlayReview::enabled()) throw new ClubError('Email delivery is disabled for review.', 403);
     return SmtpSettings::mailer(SmtpSettings::transport(connectClub()));
 }
 
 function sendClubLink(string $to, string $action, string $token): void
 {
+    if (PlayReview::enabled()) return;
     $url = storefrontUrl() . '/index.php?' . http_build_query(['view' => $action, 'token' => $token], '', '&', PHP_QUERY_RFC3986);
     if (setting('WATERFRONT_ENV') === 'local') {
         $path = setting('WATERFRONT_CAPTURE_DIR', dirname(__DIR__) . '/var');

@@ -97,6 +97,7 @@ final class Club
 
     private static function email(mixed $value): string
     {
+        if (PlayReview::isEmail($value) && !PlayReview::enabled()) throw new ClubError('Invalid email address.');
         $email = strtolower(trim((string) $value));
         if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new ClubError('Enter a valid email address.');
         return $email;
@@ -123,7 +124,7 @@ final class Club
 
     private function token(string $id, string $purpose, int $seconds): string
     {
-        $value = bin2hex(random_bytes(32));
+        $value = PlayReview::enabled() && $purpose === 'session' ? PlayReview::sessionToken() : bin2hex(random_bytes(32));
         $this->query('INSERT INTO club_tokens (digest,user_id,purpose,expires_at) VALUES (?,?,?,?)',
             [hash('sha256', $value), $id, $purpose, time() + $seconds]);
         return $value;
