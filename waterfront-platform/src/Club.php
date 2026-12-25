@@ -44,6 +44,14 @@ final class Club
     public function manualMemberships(): ManualMembershipGrants { return new ManualMembershipGrants($this->db, $this); }
     public function paymentSettings(): PaymentSettings { return new PaymentSettings($this->db, $this); }
     public function paymentProviders(): PaymentProviders { return new PaymentProviders($this->db, $this); }
+    public function annualCards(): AnnualCardPayments { return new AnnualCardPayments($this->db,$this); }
+    public function verifyMembershipOffer(array $admin,string $id): array
+    {
+        $this->staffOnly($admin,true);
+        $account=$this->query('SELECT provider_account FROM club_membership_checkouts WHERE offer_id=?',[$id])->fetchColumn();
+        if (is_string($account) && str_starts_with($account,'embedded:')) return $this->annualCards()->verify($admin,$id);
+        return $this->membershipPayments()->verifyOffer($admin,$id);
+    }
     public function membershipCheckoutReady(): bool
     {
         $providers = $this->paymentProviders();

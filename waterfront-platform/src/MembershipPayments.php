@@ -85,6 +85,7 @@ final class MembershipPayments
             }
             $prior = $this->query("SELECT provider_account,provider_session,checkout_url FROM $checkoutTable WHERE offer_id=?", [$offerId])->fetch();
             if ($prior) {
+                if (str_starts_with($prior['provider_account'],'embedded:')) throw new ClubError('Continue payment in My Membership.',409);
                 if ($prior['provider_account'] !== $account) throw new ClubError('The payment account cannot change for this offer.', 409);
                 $session = $this->gateway->retrieve($prior['provider_session'], $account);
                 if (($session->status ?? '') === 'open') {
@@ -139,6 +140,7 @@ final class MembershipPayments
         $this->club->staffOnly($operator, true);
         $checkout = $this->query('SELECT provider_session,provider_account FROM club_membership_checkouts WHERE offer_id=?', [$offerId])->fetch();
         if (!$checkout) throw new ClubError('There is no checkout for this offer.', 404);
+        if (str_starts_with($checkout['provider_account'],'embedded:')) return $this->club->annualCards()->verify($operator,$offerId);
         return $this->reconcile($checkout['provider_session'], $checkout['provider_account']);
     }
 

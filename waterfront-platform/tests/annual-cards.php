@@ -1,0 +1,178 @@
+<?php declare(strict_types=1);
+
+// Exercise the production billing, approval and access services only against an in-memory database.
+if (PHP_SAPI !== 'cli') exit(1);
+$_ENV['WATERFRONT_ENV']='local';
+$_ENV['WATERFRONT_PAYMENT_SETTINGS_KEY']=base64_encode(random_bytes(32));
+$_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
+$_ENV['WATERFRONT_TEST_CHECKOUT_ENABLED']='0';
+$_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']='';
+$_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS']='';
+require dirname(__DIR__).'/src/bootstrap.php';
+
+final class CardFixture
+{
+    public int $attempts=0;
+    public int $charges=0;
+    public int $expired=0;
+    public string $state='ready';
+    public bool $decline=false;
+    public bool $loseReply=false;
+    public bool $paidHosted=false;
+    public function __construct(private readonly string $type, private readonly bool $sandbox) {}
+
+    public function prepare(array $offer,bool $sandbox): array
+    {
+        if ($sandbox!==$this->sandbox || (int)$offer['amount_cents']!==10150) throw new RuntimeException('Wrong charge details');
+        $this->attempts++;
+        $id=($this->type==='stripe'?'pi_':'sq_').substr(hash('sha256',$offer['id'].($offer['checkout_attempt']??'1')),0,36);
+        return ['status'=>'ready','reference'=>$id,'client_secret'=>null];
+    }
+
+    public function expirePrior(string $id,array $offer,bool $sandbox): void
+    {
+        if ($this->type!=='stripe' || $sandbox!==$this->sandbox || $this->paidHosted) throw new ClubError('Review',409);
+        $this->expired++;
+    }
+
+    public function retrieve(array $offer,bool $sandbox,string $reference): array
+    {
+        if ($sandbox!==$this->sandbox) throw new RuntimeException('Wrong mode');
+        return ['reference'=>$reference,'status'=>$this->state,'payment'=>$reference];
+    }
+
+    public function charge(array $offer,bool $sandbox,string $reference,string $token): array
+    {
+        if ($this->type!=='square' || $sandbox!==$this->sandbox || $token!=='cnon:fixture') throw new RuntimeException('Unexpected charge');
+        $this->charges++;
+        if ($this->decline) throw new ClubError('Declined',422);
+        $this->state='confirmed';
+        if ($this->loseReply) throw new ClubError('Unknown result',503);
+        return $this->retrieve($offer,$sandbox,$reference);
+    }
+}
+
+function checkCard(bool $ok,string $label): void
+{
+    if (!$ok) throw new RuntimeException("FAIL: $label");
+    echo "PASS: $label\n";
+}
+
+function denyCard(Closure $run,int $status,string $label): void
+{
+    try { $run(); } catch (ClubError $error) { checkCard($error->status===$status,$label); return; }
+    throw new RuntimeException("Expected denial: $label");
+}
+
+function cardSetup(string $type,bool $sandbox): array
+{
+    $_ENV['WATERFRONT_ENV']='local';
+    $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
+    $db=new PDO('sqlite::memory:',options:[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $db->exec('PRAGMA foreign_keys=ON');
+    $db->exec(file_get_contents(dirname(__DIR__).'/database/schema.sql'));
+    MembershipBilling::install($db);
+    $mail=[];
+    $club=new Club($db,static function($email,$purpose,$token) use (&$mail) { $mail[$email]=$token; });
+    $user=static function(string $name,string $role) use ($db,$club,&$mail): array {
+        $email=$name.'@example.test';
+        $password='Synthetic membership fixture 51';
+        $club->signup(['email'=>$email,'name'=>$name,'program'=>'member','password'=>$password,'county'=>'Broward','adult_terms'=>true]);
+        $club->confirm(['token'=>$mail[$email]],true);
+        if ($role!=='member') $db->prepare("UPDATE club_users SET role=?,status='active' WHERE email=?")->execute([$role,$email]);
+        return $club->user($club->login(['email'=>$email,'password'=>$password])['token']);
+    };
+    $admin=$user('admin','admin');
+    $staff=$user('staff','staff');
+    $member=$user('member','member');
+    $other=$user('other','member');
+    // Use the standard annual rate regardless of the machine's founding-period date.
+    $club->billing()->save($admin,'101.50','75','200','2027-01-08T09:30',true);
+    $db->exec('UPDATE club_membership_billing SET opens_at=1');
+    $db->exec('UPDATE club_membership_paths SET founder_cents=NULL');
+    ob_start(); imagepng(imagecreatetruecolor(24,24)); $image=ob_get_clean();
+    $club->applicationProfiles()->save($member,'Test applicant for embedded payment.','9545550100',$image);
+    $club->billing()->request($member,[]);
+    $request=$db->query('SELECT id FROM club_membership_requests')->fetchColumn();
+    $providers=new PaymentProviders($db,$club,static fn()=>null);
+    $environment=$sandbox?'sandbox':'production';
+    $providerId=$providers->save($admin,[
+        'provider_type'=>$type,'provider_name'=>'Offline fixture','environment'=>$environment,
+        'public_key'=>$type==='stripe'?($sandbox?'pk_test_fixture':'pk_live_fixture'):($sandbox?'sandbox-sq0idb-fixture':'sq0idp-fixture'),
+        'secret_key'=>$type==='stripe'?($sandbox?'sk_test_fixture':'sk_live_fixture'):'fixture',
+        'webhook_secret'=>$type==='stripe'?'whsec_fixture':'','location_id'=>'LOCATION1',
+    ]);
+    $providers->verify($admin,$providerId);
+    $providers->activate($admin,$providerId);
+    $_ENV['WATERFRONT_ENV']='production';
+    $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']=$sandbox?'0':'1';
+    $_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']=$sandbox?$member['email']:'';
+    $adapter=new CardFixture($type,$sandbox);
+    $cards=new AnnualCardPayments($db,$club,static function(array $provider) use ($adapter,$type) {
+        if ($provider['provider_type']!==$type) throw new RuntimeException('Wrong provider');
+        return $adapter;
+    });
+    denyCard(fn()=>$cards->prepare($member,$request),403,'A submitted application is not an approved offer');
+    $club->billing()->approve($admin,$request,false);
+    $offer=$club->billing()->statements($member)[0]['id'];
+    return [$db,$club,$admin,$staff,$member,$other,$cards,$adapter,$offer];
+}
+
+[$db,$club,$admin,$staff,$member,$other,$cards,$stripe,$offer]=cardSetup('stripe',true);
+$old='cs_test_previous_link';
+$db->prepare("INSERT INTO club_membership_sandbox_checkouts VALUES (?, 'platform', ?, 'https://checkout.stripe.com/fixture', ?)")->execute([$offer,$old,time()]);
+denyCard(fn()=>$cards->prepare($other,$offer),403,'Another account cannot start the payment');
+$stripe->paidHosted=true;
+denyCard(fn()=>$cards->prepare($member,$offer),409,'A paid hosted session cannot be replaced');
+$stripe->paidHosted=false;
+$ready=$cards->prepare($member,$offer);
+$ref=$ready['reference'];
+$again=$cards->prepare($member,$offer);
+$row=$db->query('SELECT * FROM club_membership_sandbox_checkouts')->fetchAll();
+checkCard(count($row)===1 && $row[0]['provider_session']===$ref && $row[0]['checkout_url']===''
+    && $ref===$again['reference'] && $stripe->expired===1 && $stripe->attempts===1,'Replace an unpaid hosted session once and reuse the intent');
+denyCard(fn()=>$cards->confirm($other,$offer,$ref,''),403,'Another account cannot confirm the payment');
+denyCard(fn()=>$cards->confirm($member,$offer,$old,''),409,'Reject an obsolete reference');
+$result=$cards->confirm($member,$offer,$ref,'');
+checkCard($result['status']==='pending' && !$club->memberAccess()->active($member['id'])
+    && !$db->query('SELECT 1 FROM club_membership_sandbox_payments')->fetchColumn(),'Browser confirmation cannot fake a successful charge');
+$stripe->state='confirmed';
+$cards->confirm($member,$offer,$ref,'');
+$cards->confirm($member,$offer,$ref,'');
+$cards->webhook($club->paymentProviders()->activeCredentials(),$offer,$ref,true);
+checkCard((int)$db->query('SELECT COUNT(*) FROM club_membership_sandbox_payments')->fetchColumn()===1
+    && !$db->query('SELECT 1 FROM club_membership_verified_payments')->fetchColumn()
+    && !$club->memberAccess()->active($member['id']),'Sandbox and webhook replays record exactly one test payment and grant no access');
+denyCard(fn()=>$club->manualMemberships()->grant($admin,$offer,'verified_checkout','','No activation from test payments',''),409,'A test payment cannot activate a paid term');
+
+[$db,$club,$admin,$staff,$member,$other,$cards,$square,$offer]=cardSetup('square',true);
+$ref=$cards->prepare($member,$offer)['reference'];
+denyCard(fn()=>$cards->confirm($member,$offer,$ref,''),422,'A Square payment requires a token');
+$square->decline=true;
+denyCard(fn()=>$cards->confirm($member,$offer,$ref,'cnon:fixture'),422,'A declined card is not paid');
+$new=$cards->prepare($member,$offer)['reference'];
+checkCard($new!==$ref && $square->attempts===2,'Rotate the Square reference only on a definitive decline');
+denyCard(fn()=>$cards->confirm($member,$offer,$ref,'cnon:fixture'),409,'A declined reference is no longer chargeable');
+$square->decline=false;
+$square->loseReply=true;
+denyCard(fn()=>$cards->confirm($member,$offer,$new,'cnon:fixture'),503,'Uncertain Square result is not treated as a decline');
+$result=$cards->confirm($member,$offer,$new,'cnon:fixture');
+$cards->confirm($member,$offer,$new,'cnon:fixture');
+checkCard($result['status']==='confirmed' && $square->charges===2 && $square->attempts===2
+    && (int)$db->query('SELECT COUNT(*) FROM club_membership_sandbox_payments')->fetchColumn()===1,
+    'Reconcile a lost Square response without charging again');
+
+foreach (['stripe','square'] as $type) {
+    [$db,$club,$admin,$staff,$member,$other,$cards,$provider,$offer]=cardSetup($type,false);
+    $ref=$cards->prepare($member,$offer)['reference'];
+    if ($type==='stripe') $provider->state='confirmed';
+    $cards->confirm($member,$offer,$ref,$type==='square'?'cnon:fixture':'');
+    checkCard(!$club->memberAccess()->active($member['id']) && $club->billing()->statements($member)[0]['verified_at']!==null,
+        "$type: a verified payment alone does not grant access");
+    denyCard(fn()=>$cards->verify($staff,$offer),403,"$type: only Level 1 can verify for activation");
+    $cards->verify($admin,$offer);
+    $club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Annual membership reviewed and activated.','');
+    checkCard($club->memberAccess()->active($member['id']) && (int)$db->query('SELECT COUNT(*) FROM club_membership_terms')->fetchColumn()===1
+        && (int)$db->query('SELECT COUNT(*) FROM club_membership_verified_payments')->fetchColumn()===1,
+        "$type: Level 1 activates exactly one verified annual term");
+}

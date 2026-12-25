@@ -423,24 +423,15 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'annual-membership-approve':
             $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
             return ['message'=>'Annual amount reserved in the account. No charge was made.'];
+        case 'annual-card-prepare':
+            return $club->annualCards()->prepare($u,inputText($data,'offer'));
+        case 'annual-card-confirm':
+            return $club->annualCards()->confirm($u,inputText($data,'offer'),inputText($data,'reference'),inputText($data,'square_token'));
         case 'annual-membership-checkout':
-            $gate = $club->billing()->gate(null,$u['email'] ?? null);
-            if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Membership checkout is closed.',409);
-            $provider = $club->paymentProviders()->activeCredentials();
-            if (!$provider || ($gate['sandbox'] && $provider['environment']!=='sandbox')
-                || (!$gate['sandbox'] && !$club->paymentProviders()->annualReady())) {
-                throw new ClubError('Membership payments are temporarily unavailable.',409);
-            }
-            try {
-                return ['checkout_url'=>$club->membershipPayments($provider)->createForMember($u,inputText($data,'offer'),'platform')];
-            } catch (\Stripe\Exception\ApiErrorException $error) {
-                error_log('Waterfront Stripe checkout: '.get_class($error));
-                throw new ClubError('Checkout could not open. Wait a moment, then use the same payment button to retry.',503);
-            }
+            throw new ClubError('Refresh My Membership to use the secure card form.',409);
         case 'annual-membership-activate':
             $club->staffOnly($u,true);
-            $provider = $club->paymentProviders()->activeCredentials();
-            $club->membershipPayments($provider)->verifyOffer($u,inputText($data,'offer'));
+            $club->verifyMembershipOffer($u,inputText($data,'offer'));
             $club->manualMemberships()->grant($u,inputText($data,'offer'),'verified_checkout','','Annual payment reviewed and activated.','');
             return ['message'=>'Payment verified and annual access activated.'];
         case 'annual-membership-email':
@@ -475,8 +466,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
                 inputText($data,'external_reference'),inputText($data,'reason'),inputText($data,'expiry_date'));
             return ['message'=>'Level 1 activated the annual membership. The signed agreement, payment evidence and audit record remain available.'];
         case 'membership-payment-verify':
-            $provider = $club->paymentProviders()->activeCredentials();
-            $club->membershipPayments($provider)->verifyOffer($u,inputText($data,'offer'));
+            $club->verifyMembershipOffer($u,inputText($data,'offer'));
             return ['message'=>'Provider payment verified. Level 1 must still activate the annual membership.'];
         case 'service-county-save':
             $club->serviceArea()->save($u,inputText($data,'county'),isChecked($data,'enabled'));

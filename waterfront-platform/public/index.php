@@ -44,21 +44,16 @@ function startForm(string $action, array $state = [], bool $upload = false, stri
     foreach ($state as $k => $v) echo '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
 }
 function button(string $label): void { echo '<button>' . h($label) . '</button></form>'; }
-function annualCheckoutButton(string $offer, string $label): void
+function annualCardPolicy(array $provider): void
 {
-    startForm('annual-membership-checkout',['offer'=>$offer],false,'wf-annual-checkout');
-    echo '<button type="submit">' . h($label) . '</button></form>';
-}
-function stripeCheckoutHandoff(string $url): never
-{
-    if (!str_starts_with($url,'https://checkout.stripe.com/')) {
-        throw new ClubError('The payment page is not available. Please try again.',503);
-    }
-    // Chromium applies form-action to cross-origin redirects of form POSTs.
-    // Keep the POST same-origin and navigate using a normal, safe Stripe link.
-    session_write_close();
-    require dirname(__DIR__).'/src/checkout-handoff.php';
-    exit;
+    $stripe=$provider['type']==='stripe';
+    $sdk=$stripe?'https://js.stripe.com https://*.js.stripe.com':
+        ($provider['environment']==='sandbox'?'https://sandbox.web.squarecdn.com':'https://web.squarecdn.com');
+    $frames=$stripe?$sdk.' https://hooks.stripe.com':$sdk;
+    $connections=$stripe?'https://api.stripe.com https://r.stripe.com https://m.stripe.network':
+        $sdk.' '.($provider['environment']==='sandbox'?'https://pci-connect.squareupsandbox.com':'https://pci-connect.squareup.com');
+    $squareAssets=$stripe?'':"; style-src 'self' $sdk; font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net";
+    header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps $frames; script-src 'self' $sdk; connect-src 'self' $connections; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com".$squareAssets);
 }
 function membershipWorkspaceUrl(array $changes = []): string
 {
@@ -283,11 +278,17 @@ try {
     $error = '';
     $checkoutRetryAfter = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $cardRequest=in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm'],true);
         try {
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
+            if ($cardRequest && $view!=='profile') throw new ClubError('Use your membership page.',403);
             $result = clubAction($club, $action, $_POST, $token, $_FILES);
-            if ($action === 'annual-membership-checkout') stripeCheckoutHandoff((string)($result['checkout_url'] ?? ''));
+            if ($cardRequest) {
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode($result,JSON_THROW_ON_ERROR);
+                exit;
+            }
             if ($action === 'login') {
                 session_regenerate_id(true);
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -380,6 +381,12 @@ try {
             exit;
         } catch (ClubError $e) {
             http_response_code($e->status);
+            if ($cardRequest) {
+                header('Content-Type: application/json; charset=UTF-8');
+                if ($e->retryAfter!==null) header('Retry-After: '.$e->retryAfter);
+                echo json_encode(['message'=>$e->getMessage(),'retry_after'=>$e->retryAfter],JSON_THROW_ON_ERROR);
+                exit;
+            }
             $error = $e->getMessage();
             if ($e->retryAfter !== null) {
                 header('Retry-After: ' . $e->retryAfter);
@@ -398,6 +405,10 @@ try {
     if (($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && $club->billing()->configuration()) {
         require dirname(__DIR__) . '/src/onboarding-state.php';
         $home['onboarding_program'] = $onboarding['program'];
+        if ($view==='profile' && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
+            $profileCardProvider=$club->paymentProviders()->annualPublicConfig($u['email']);
+            if ($profileCardProvider) annualCardPolicy($profileCardProvider);
+        }
     }
     $signupDraft = [];
     $signupFromRequest = false;
@@ -575,6 +586,10 @@ try {
 <link rel="stylesheet" href="assets.php?file=<?= $assetKey ?>&amp;v=<?= filemtime(__DIR__.'/'.$sheet.'.css') ?>">
 <?php endforeach; ?>
 <script defer src="assets.php?file=journal-script&amp;v=<?= filemtime(__DIR__.'/wf-journal.js') ?>"></script>
+<?php if (!empty($profileCardProvider)): ?>
+<link rel="stylesheet" href="assets.php?file=billing&amp;v=<?= filemtime(__DIR__.'/wf-billing.css') ?>">
+<script defer src="assets.php?file=billing-script&amp;v=<?= filemtime(__DIR__.'/wf-billing.js') ?>"></script>
+<?php endif; ?>
 <?php endif; ?>
 </head><body<?= $u ? ' class="wf-private"' : '' ?>>
 <a class="skip" href="#main">Skip to content</a>
@@ -1039,8 +1054,8 @@ panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
 <td data-label="Actions"><?php if (!$p['is_active']): ?><a href="?view=operations&amp;section=payment-settings&amp;edit=<?= h($p['id']) ?>#provider-form">Edit</a><?php else: ?>Active provider<?php endif; ?>
 <?php startForm('payment-provider-verify',['provider_id'=>$p['id']]); button('Test'); ?>
 <?php if ($p['is_active']): startForm('payment-provider-deactivate',['provider_id'=>$p['id']]); button('Deactivate');
-elseif ($p['is_verified'] && $p['provider_type']==='stripe' && $p['has_webhook']): startForm('payment-provider-activate',['provider_id'=>$p['id']]); button('Activate');
-else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':($p['is_verified']?'Add the webhook secret in Edit to activate':'Test before activating') ?><?php endif; ?></td></tr>
+elseif ($p['is_verified'] && ($p['provider_type']==='square' || $p['has_webhook'])): startForm('payment-provider-activate',['provider_id'=>$p['id']]); button('Activate');
+else: ?><?= $p['is_verified']?'Add the webhook secret in Edit to activate':'Test before activating' ?><?php endif; ?></td></tr>
 <?php endforeach; ?>
 <?php if (!$providerRows): ?><tr><td colspan="7">No Waterfront payment provider configured yet.</td></tr><?php endif; ?>
 </tbody></table></div>
@@ -1054,8 +1069,8 @@ else: ?><?= $p['provider_type']==='square'?'Square checkout not connected':($p['
 <label>Secret key / Square access token <input name="secret_key" type="password" autocomplete="new-password" maxlength="1024"<?= $editing?'':' required' ?> placeholder="<?= $editing?'Leave blank to keep existing secret':'Required for a new provider' ?>"></label>
 <label>Webhook signing secret (Stripe only) <input name="webhook_secret" type="password" autocomplete="new-password" maxlength="1024" placeholder="<?= $editing?'Leave blank to keep existing secret':'Add before activating Stripe' ?>"></label>
 <label>Square location ID (Square only) <input name="location_id" maxlength="100" value="<?= h($editing['location_id']??'') ?>"></label>
-<p class="wf-provider-help">You can save and test a provider now. Before activating Stripe, create a separate webhook endpoint in the matching Stripe test or live environment for <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Subscribe to <code>checkout.session.completed</code> and <code>checkout.session.async_payment_succeeded</code>, then edit this provider and paste that endpoint's <code>whsec_...</code> signing secret. This is not your Stripe API secret key. Saved secrets are never displayed again.</p>
-<p>Square credentials can be stored and tested here, but Square membership checkout is not connected yet and cannot be activated. Do not send members to Square from this screen.</p>
+<p class="wf-provider-help">Stripe: add <code>payment_intent.succeeded</code> to the Waterfront endpoint in the matching environment. Keep <code>checkout.session.completed</code> and <code>checkout.session.async_payment_succeeded</code> for older links. Endpoint: <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Use its signing secret, not the API key. Saved secrets are never displayed again.</p>
+<p>Square: enter the application ID, access token and location ID for the same environment. Test the location before activating. Only the active, verified provider appears on the membership page.</p>
 <?php button($editing?'Save provider changes':'Add provider'); ?>
 <button type="button" class="wf-provider-cancel" data-close-payment-provider>Cancel</button>
 </dialog>

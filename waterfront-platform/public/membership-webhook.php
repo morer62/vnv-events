@@ -38,6 +38,23 @@ try {
     http_response_code(503);
     exit;
 }
+if ($event->type==='payment_intent.succeeded' && ($event->data->object->metadata->waterfront_flow ?? '')==='embedded') {
+    $intent=$event->data->object;
+    $program=$intent->metadata->waterfront_program ?? '';
+    $sandbox=$program==='membership_sandbox';
+    if (!in_array($program,['membership','membership_sandbox'],true) || !empty($event->account)
+        || ($event->livemode ?? null)!==!$sandbox || ($matched['environment'] ?? '')!==($sandbox?'sandbox':'production')) {
+        http_response_code(400);
+        exit;
+    }
+    try {
+        $club->annualCards()->webhook($matched,(string)$intent->metadata->offer_id,(string)$intent->id,$sandbox);
+    } catch (Throwable $error) {
+        error_log('Waterfront annual card reconciliation failed ('.get_class($error).').');
+        http_response_code(503);
+        exit;
+    }
+}
 if (in_array($event->type, ['checkout.session.completed','checkout.session.async_payment_succeeded'],true)) {
     $session = $event->data->object;
     $program = $session->metadata->waterfront_program ?? '';

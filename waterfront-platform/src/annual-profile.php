@@ -17,6 +17,8 @@ $reopenApplication = inputText($_GET,'application')==='continue'
 $paymentDue = $annualDirect && !$annualDirect['verified_at'] && !$annualDirect['paid_at'];
 $canCheckout = $annualGate['open'] || ($annualGate['sandbox'] && !$annualSandboxConfirmed);
 $payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual membership';
+$cardProvider = $paymentDue && $canCheckout ? $club->paymentProviders()->annualPublicConfig($u['email']) : null;
+$canCheckout = $canCheckout && $cardProvider !== null;
 ?>
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker"><?= h($currentProgram === 'sponsor' ? 'Vendor / Sponsor' : 'Waterfront membership') ?></p><h2 id="wf-annual-title">My membership</h2>
@@ -25,10 +27,14 @@ $payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual members
     <?php if ($paymentDue): ?>
     <section class="wf-billing-card" aria-labelledby="wf-pay-next">
         <div><p class="kicker">Approved membership</p><h3 id="wf-pay-next"><?= h($annualDirect['concept']) ?></h3>
-        <p><?= $annualGate['sandbox'] ? 'Test mode · No real charge will be made.' : ($annualGate['open'] ? 'Your payment is ready. Continue to secure checkout.' : 'No payment is due yet. Your approved price is reserved.') ?></p></div>
+        <p><?= $annualGate['sandbox'] ? 'Test mode · No real charge will be made.' : ($canCheckout ? 'One year of membership. Pay securely here.' : 'No payment is due yet. Your approved price is reserved.') ?></p></div>
         <p class="wf-billing-amount"><?= h(MembershipBilling::dollars((int)$annualDirect['amount_cents'])) ?> <small>USD</small></p>
         <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Test payment confirmed</strong><p>No real payment was recorded and your membership was not activated.</p></div><?php endif; ?>
-        <?php if ($canCheckout): ?><div class="wf-billing-next"><?php annualCheckoutButton($annualDirect['id'],$payLabel); ?></div><?php endif; ?>
+        <?php if ($canCheckout): ?>
+            <?php require __DIR__ . '/embedded-payment-panel.php'; ?>
+        <?php elseif ($annualGate['open'] && !$annualSandboxConfirmed): ?>
+            <p class="wf-billing-notice">The card form is temporarily unavailable. Your approved price is unchanged.</p>
+        <?php endif; ?>
         <?php require __DIR__ . '/annual-payment-status.php'; ?>
     </section>
     <?php else: ?><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
@@ -143,10 +149,9 @@ $payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual members
                 }) ?></span></p>
                 <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?>
                 <?php if ($statement['ends_at']): ?><small>Membership term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></small><?php endif; ?>
-                <?php if ($canCheckout && !$paid && !$statement['sandbox_payment']
-                    && ($annualGate['sandbox'] || $statement['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT)
-                    && $statement['state']==='direct' && $statement['request_state']==='offer_pending' && (!$paymentDue || $statement['id']!==$annualDirect['id'])):
-                    annualCheckoutButton($statement['id'],$payLabel); endif; ?>
+                <?php if ($canCheckout && $statement['id']===$annualDirect['id']): ?>
+                    <a href="#wf-payment-form">Go to payment</a>
+                <?php endif; ?>
             </li>
         <?php endforeach; ?>
         </ul>

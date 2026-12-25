@@ -103,8 +103,11 @@ final class PaymentProviders
 
     private function hasPendingCheckouts(): bool
     {
-        return (int)$this->query('SELECT COUNT(*) FROM club_membership_checkouts c LEFT JOIN club_membership_terms t
-            ON t.offer_id=c.offer_id WHERE t.offer_id IS NULL')->fetchColumn() > 0;
+        return (int)$this->query("SELECT COUNT(*) FROM club_membership_checkouts c LEFT JOIN club_membership_terms t
+            ON t.offer_id=c.offer_id WHERE t.offer_id IS NULL")->fetchColumn() > 0
+            || (int)$this->query("SELECT COUNT(*) FROM club_membership_sandbox_checkouts c
+                LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=c.offer_id
+                WHERE c.provider_account LIKE 'embedded:%' AND s.offer_id IS NULL")->fetchColumn() > 0;
     }
 
     public function save(array $operator, array $data): string
@@ -187,15 +190,7 @@ final class PaymentProviders
                 $client = new Stripe\StripeClient($secret);
                 $client->balance->retrieve();
             } elseif ($provider['provider_type'] === 'square') {
-                $base = $provider['environment'] === 'production'
-                    ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com';
-                $ch = curl_init($base . '/v2/locations/' . rawurlencode($provider['location_id']));
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15,
-                    CURLOPT_HTTPHEADER=>['Authorization: Bearer ' . $secret]]);
-                $result = curl_exec($ch);
-                $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
-                if ($result === false || $status < 200 || $status >= 300) throw new RuntimeException('Square verification failed.');
+                EmbeddedSquare::verifyProvider($provider + ['secret_key'=>$secret]);
             }
         } catch (Throwable) {
             $this->query('UPDATE club_payment_providers SET is_verified=0,last_verified_at=NULL WHERE id=?', [$id]);
@@ -211,12 +206,10 @@ final class PaymentProviders
         $this->club->staffOnly($operator, true);
         $provider = $this->row($id) ?? throw new ClubError('Payment provider not found.', 404);
         if ((int)$provider['is_active'] === 1) return;
-        if ((int)$provider['is_verified'] !== 1 || $provider['webhook_cipher'] === '') {
+        if ((int)$provider['is_verified'] !== 1 || ($provider['provider_type']==='stripe' && $provider['webhook_cipher'] === '')) {
             throw new ClubError('Verify credentials and add the Waterfront webhook signing secret first.', 409);
         }
-        if ($provider['provider_type'] !== 'stripe') {
-            throw new ClubError('Square membership checkout is not connected yet; it cannot be activated.', 409);
-        }
+        if (!in_array($provider['provider_type'],['stripe','square'],true)) throw new ClubError('Unsupported provider.',409);
         if ($this->hasPendingCheckouts()) {
             throw new ClubError('Resolve outstanding membership checkouts before changing the active provider.', 409);
         }
@@ -251,7 +244,7 @@ final class PaymentProviders
         $row = $this->query('SELECT * FROM club_payment_providers WHERE is_active=1 AND is_verified=1 LIMIT 1')->fetch();
         if (!$row) return null;
         $row['secret_key'] = self::unseal($row['secret_cipher']);
-        $row['webhook_secret'] = self::unseal($row['webhook_cipher']);
+        $row['webhook_secret'] = $row['webhook_cipher']==='' ? '' : self::unseal($row['webhook_cipher']);
         unset($row['secret_cipher'], $row['webhook_cipher']);
         return $row;
     }
@@ -276,7 +269,7 @@ final class PaymentProviders
     {
         try {
             $provider = $this->activeCredentials();
-            if (!$provider || $provider['provider_type'] !== 'stripe' || !str_starts_with($provider['webhook_secret'],'whsec_')) return false;
+            if (!self::cardReady($provider)) return false;
             if ($provider['environment'] === 'production') return setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0') === '1';
             return setting('WATERFRONT_ENV') === 'local' && setting('WATERFRONT_TEST_CHECKOUT_ENABLED','0') === '1';
         } catch (Throwable) {
@@ -295,12 +288,32 @@ final class PaymentProviders
             || !in_array($address,$allowed,true)) return false;
         try {
             $provider = $this->activeCredentials();
-            return $provider && $provider['provider_type'] === 'stripe' && $provider['environment'] === 'sandbox'
-                && str_starts_with($provider['secret_key'],'sk_test_')
-                && str_starts_with($provider['webhook_secret'],'whsec_');
+            return self::cardReady($provider) && $provider['environment'] === 'sandbox';
         } catch (Throwable) {
             return false;
         }
+    }
+
+    private static function cardReady(?array $provider): bool
+    {
+        if (!$provider || $provider['currency']!=='USD' || PlayReview::enabled()) return false;
+        return match ($provider['provider_type']) {
+            'stripe'=>str_starts_with($provider['webhook_secret'],'whsec_')
+                && str_starts_with($provider['public_key'],$provider['environment']==='sandbox'?'pk_test_':'pk_live_')
+                && str_starts_with($provider['secret_key'],$provider['environment']==='sandbox'?'sk_test_':'sk_live_'),
+            'square'=>$provider['location_id']!=='' && $provider['public_key']!=='' && $provider['secret_key']!=='',
+            default=>false,
+        };
+    }
+
+    public function annualPublicConfig(string $email): ?array
+    {
+        $gate=$this->club->billing()->gate(null,$email);
+        if (!$gate['open'] && !$gate['sandbox']) return null;
+        $provider=$this->activeCredentials();
+        if (!self::cardReady($provider) || ($gate['sandbox'] && $provider['environment']!=='sandbox')) return null;
+        return ['type'=>$provider['provider_type'],'key'=>$provider['public_key'],
+            'location'=>$provider['location_id'],'environment'=>$provider['environment']];
     }
 
     /** Keep inactive provider webhook keys available for late, already-issued payment events. */

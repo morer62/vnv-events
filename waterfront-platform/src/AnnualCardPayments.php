@@ -1,0 +1,156 @@
+<?php declare(strict_types=1);
+
+/** The annual offer is the source of truth. Never accept an amount, provider or payment result from the browser. */
+final class AnnualCardPayments
+{
+    public function __construct(private readonly PDO $db, private readonly Club $club, private readonly ?Closure $adapterFactory=null) {}
+
+    private function q(string $sql, array $args): PDOStatement
+    {
+        $s=$this->db->prepare($sql);
+        $s->execute($args);
+        return $s;
+    }
+
+    public function prepare(array $user, string $id): array
+    {
+        return $this->process($id,$user,false,'','');
+    }
+
+    public function confirm(array $user, string $id, string $reference, string $token): array
+    {
+        return $this->process($id,$user,true,$reference,$token);
+    }
+
+    public function verify(array $admin, string $id): array
+    {
+        $this->club->staffOnly($admin,true);
+        return $this->process($id,null,true,'','',false);
+    }
+
+    public function webhook(array $provider, string $id, string $intent, bool $sandbox): void
+    {
+        $this->process($id,null,true,$intent,'',$sandbox,$provider);
+    }
+
+    private function process(string $id, ?array $user, bool $confirm, string $reference, string $token,
+        ?bool $reconcile=null, ?array $signedProvider=null): array
+    {
+        if (PlayReview::enabled() || !preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Payment is unavailable.',403);
+        if ($user!==null) {
+            if ($user['role']!=='member' || empty($user['verified_at'])) throw new ClubError('Sign in to pay.',403);
+            $this->club->rate($confirm?'annual-card-confirm':'annual-checkout',$user['id'],8,300);
+        }
+        $this->db->beginTransaction();
+        try {
+            $this->q('UPDATE club_membership_offers SET state=state WHERE id=?',[$id]);
+            $offer=$this->q("SELECT o.*,u.email AS member_email,u.status AS member_status,u.verified_at,r.state AS request_state,
+                r.kind,p.program,COALESCE(g.county,'') AS county FROM club_membership_offers o
+                JOIN club_users u ON u.id=o.user_id AND u.role='member'
+                JOIN club_membership_requests r ON r.id=o.request_id AND r.user_id=u.id
+                JOIN club_membership_offer_programs p ON p.offer_id=o.id
+                LEFT JOIN club_member_regions g ON g.user_id=u.id WHERE o.id=?",[$id])->fetch();
+            if (!$offer || $offer['state']!=='direct' || !$offer['verified_at'] || ($user && $offer['user_id']!==$user['id'])) {
+                throw new ClubError('This membership payment is unavailable.',403);
+            }
+            $sandbox=$reconcile;
+            if ($sandbox===null) {
+                $gate=$this->club->billing()->gate(null,$offer['member_email']);
+                if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Payment is not open for this account.',409);
+                $sandbox=$gate['sandbox'] || setting('WATERFRONT_ENV')==='local';
+            }
+            if (!$sandbox && $offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT) throw new ClubError('Test only.',409);
+            $provider=$signedProvider ?? $this->club->paymentProviders()->activeCredentials();
+            if (!$provider || $provider['environment']!==($sandbox?'sandbox':'production')) throw new ClubError('Payment provider is not ready.',409);
+            $stripe=$provider['provider_type']==='stripe';
+            if (!$stripe && $provider['provider_type']!=='square') throw new ClubError('Unsupported provider.',409);
+            $account='embedded:'.$provider['id'];
+            $checkouts=$sandbox?'club_membership_sandbox_checkouts':'club_membership_checkouts';
+            $payments=$sandbox?'club_membership_sandbox_payments':'club_membership_verified_payments';
+            $prior=$this->q("SELECT * FROM $checkouts WHERE offer_id=?",[$id])->fetch();
+            $paid=$this->q("SELECT * FROM $payments WHERE offer_id=?",[$id])->fetch();
+            if ($paid && $user) {
+                $this->db->commit();
+                return ['status'=>'confirmed'];
+            }
+            if ($reconcile===null) {
+                if ($offer['request_state']!=='offer_pending' || $offer['member_status']!==($offer['kind']==='initial'?'pending':'active')
+                    || $this->q('SELECT 1 FROM club_membership_terms WHERE offer_id=?',[$id])->fetchColumn()
+                    || $this->q('SELECT 1 FROM club_membership_verified_payments WHERE offer_id=?',[$id])->fetchColumn()
+                    || $this->q('SELECT 1 FROM club_membership_sandbox_payments WHERE offer_id=?',[$id])->fetchColumn()) {
+                    throw new ClubError('This membership is no longer payable.',409);
+                }
+                if ($offer['program']==='sponsor' && $this->q('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$offer['user_id']])->fetchColumn()!=='approved') {
+                    throw new ClubError('The sponsor profile needs approval.',409);
+                }
+                $this->club->guardAnnualCapacity($offer['county'],$offer['user_id']);
+            }
+            $adapter=$this->adapterFactory ? ($this->adapterFactory)($provider) : ($stripe?new EmbeddedStripe($provider):new EmbeddedSquare($provider));
+            if ($prior && $prior['provider_account']==='platform' && !$confirm && $stripe) {
+                $adapter->expirePrior($prior['provider_session'],$offer,$sandbox);
+                $offer['checkout_attempt']=hash('sha256',$prior['provider_session']);
+                $prior=false;
+            }
+            if ($prior && $prior['provider_account']!==$account) throw new ClubError('An earlier payment needs review.',409);
+            if ($confirm && (!$prior || ($reference!=='' && !hash_equals($prior['provider_session'],$reference)))) {
+                throw new ClubError('The payment reference is out of date. Refresh your profile.',409);
+            }
+            if (!$prior) {
+                $result=$adapter->prepare($offer,$sandbox);
+                if (isset($offer['checkout_attempt'])) {
+                    $this->q("UPDATE $checkouts SET provider_account=?,provider_session=?,checkout_url='',created_at=? WHERE offer_id=?",
+                        [$account,$result['reference'],time(),$id]);
+                } else {
+                    $this->q("INSERT INTO $checkouts (offer_id,provider_account,provider_session,checkout_url,created_at)
+                        VALUES (?,?,?,?,?)",[$id,$account,$result['reference'],'',time()]);
+                }
+                $this->club->audit($user['id'],'annual_card_prepared',$id);
+            } elseif ($stripe || $prior['checkout_url']==='pending') {
+                $offer['attempted_at']=(int)$prior['created_at'];
+                $result=$adapter->retrieve($offer,$sandbox,$prior['provider_session']);
+            } elseif (!$confirm) {
+                $result=['status'=>'ready','reference'=>$prior['provider_session'],'client_secret'=>null];
+            } else {
+                if (!$user || $reference==='' || $token==='' || strlen($token)>512) throw new ClubError('A new card token is required.',422);
+                // Persist the in-flight state before calling Square. A lost reply can only be reconciled, never charged again.
+                $this->q("UPDATE $checkouts SET checkout_url='pending' WHERE offer_id=?",[$id]);
+                $this->db->commit();
+                $offer['attempted_at']=(int)$prior['created_at'];
+                try {
+                    $result=$adapter->charge($offer,$sandbox,$reference,$token);
+                } catch (ClubError $e) {
+                    if ($e->status===422) {
+                        $offer['checkout_attempt']=Club::issueId();
+                        $next=$adapter->prepare($offer,$sandbox);
+                        $this->q("UPDATE $checkouts SET provider_session=?,checkout_url='',created_at=?
+                            WHERE offer_id=? AND provider_session=? AND checkout_url='pending'",[$next['reference'],time(),$id,$reference]);
+                    }
+                    throw $e;
+                }
+                $this->db->beginTransaction();
+                $this->q('UPDATE club_membership_offers SET state=state WHERE id=?',[$id]);
+                $paid=$this->q("SELECT * FROM $payments WHERE offer_id=?",[$id])->fetch();
+            }
+            if ($prior && $result['reference']!==$prior['provider_session']) throw new ClubError('Payment reference conflict.',409);
+            if ($result['status']==='confirmed') {
+                if ($paid && ($paid['provider_payment']!==$result['payment'] || $paid['provider_session']!==$result['reference']
+                    || (int)$paid['amount_cents']!==(int)$offer['amount_cents'])) throw new ClubError('Payment reference conflict.',409);
+                if (!$paid) {
+                    $this->q("INSERT INTO $payments (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at)
+                        VALUES (?,?,?,?,?,?)",[$id,$result['reference'],$result['payment'],$offer['amount_cents'],'USD',time()]);
+                    $this->club->audit(null,$sandbox?'membership_sandbox_payment_verified':'membership_payment_verified',$id);
+                }
+            } elseif ($reconcile!==null) {
+                throw new ClubError('The payment has not been confirmed.',409);
+            }
+            $this->db->commit();
+            if ($confirm) return ['status'=>$result['status']==='confirmed'?'confirmed':'pending'];
+            return $result;
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            if ($error instanceof ClubError) throw $error;
+            error_log('Waterfront annual card payment: '.get_class($error));
+            throw new ClubError('Unable to verify the payment. Check your status before trying again.',503);
+        }
+    }
+}

@@ -7,10 +7,11 @@ $active = null;
 foreach ($club->paymentProviders()->list($u) as $providerRow) {
     if (!empty($providerRow['is_active'])) { $active=$providerRow; break; }
 }
-$liveProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='production';
-$sandboxProvider = ($active['provider_type'] ?? '')==='stripe' && ($active['environment'] ?? '')==='sandbox';
-$configuredTestAccount = filter_var(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'), FILTER_VALIDATE_EMAIL)!==false;
-$sandboxReady = $configuredTestAccount && $club->paymentProviders()->annualSandboxReady(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL'));
+$testAccounts = array_filter(array_map('trim',explode(',',setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL').','.setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS'))));
+$configuredTestAccount = (bool)$testAccounts;
+$sandboxReady = $configuredTestAccount && $club->paymentProviders()->annualSandboxReady(reset($testAccounts));
+$providerLabel = !$active ? 'No active provider' : ucfirst($active['provider_type']).' · '.ucfirst($active['environment'])
+    .(!empty($active['is_verified'])?' · Verified':' · Needs verification');
 $billingEditorUrl = '?view=operations&section=annual-billing&edit=1#billing-editor';
 $isBillingRetry = inputText($_POST,'action')==='membership-billing-save';
 $billingInput = static fn (string $key, string $saved): string => $isBillingRetry ? inputText($_POST,$key) : $saved;
@@ -25,7 +26,7 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
     <dl class="wf-billing-checklist">
         <div><dt>Opening time (Eastern)</dt><dd><?= $gate['opens_at']?h(MembershipBilling::date($gate['opens_at'])):'Not set' ?></dd></div>
         <div><dt>Checkout switch</dt><dd><?= !empty($rates['payments_enabled'])?'On':'Off' ?></dd></div>
-        <div><dt>Payment provider</dt><dd><?= $liveProvider ? (!empty($active['is_verified'])&&!empty($active['has_webhook'])?'Live Stripe configured':'Live Stripe needs verification or a webhook') : ($sandboxProvider?'Stripe Sandbox · Testing only':'No active live Stripe provider') ?></dd></div>
+        <div><dt>Payment provider</dt><dd><?= h($providerLabel) ?></dd></div>
         <div><dt>Live server setting</dt><dd><?= setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0')==='1'?'Enabled':'Disabled' ?></dd></div>
     </dl>
     <div class="wf-billing-next">
@@ -36,8 +37,8 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
         <?php button(!empty($rates['payments_enabled'])?'Close membership checkout':'Enable scheduled checkout'); ?>
     <?php endif; ?>
     </div>
-    <p class="wf-form-help">Closing prevents new checkout access from Waterfront. A checkout already open at Stripe can still finish until it expires.</p>
-    <details class="wf-invite-panel"><summary>Stripe Sandbox testing</summary>
+    <p class="wf-form-help">Closing prevents new payments. A payment already in progress may still complete.</p>
+    <details class="wf-invite-panel"><summary>Sandbox testing</summary>
         <p><?= $sandboxReady?'Test checkout is open for the authorized test account. No opening date is required.':($configuredTestAccount?'The test account is configured, but Sandbox checkout is not ready.':'No test account has been authorized yet.') ?> Sandbox checkout does not open real payments or activate memberships.</p>
     </details>
 </section>

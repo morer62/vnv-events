@@ -1,0 +1,42 @@
+.wf-panel #content .wf-embedded-payment {display:block;min-width:0;margin-top:.35rem}
+.wf-panel #content .wf-embedded-payment form {display:block;max-width:none;scroll-margin-top:6rem}
+.wf-panel #content .wf-embedded-payment [data-wf-card-open]:not([hidden]),
+.wf-panel #content .wf-embedded-payment [data-wf-card-submit] {
+    display:flex;align-items:center;justify-content:center;gap:.55rem;padding:.78rem 1rem;
+    border:1px solid #1d5140;border-radius:2rem;background:#214e40;color:#fff!important;
+    width:100%;min-height:48px;text-align:center;white-space:normal;line-height:1.35;
+    font-size:1rem;font-weight:650;font-variant-numeric:tabular-nums;
+}
+.wf-panel #content .wf-embedded-payment button:disabled {cursor:default;opacity:.72}
+.wf-panel #content .wf-embedded-payment #wf-card-body {
+    border:1px solid #d8dfd2;padding:clamp(.72rem,2vw,1.2rem);border-radius:1rem;
+    background:#fffdf8;box-shadow:0 .4rem 1.1rem #183b3510;
+}
+.wf-card-heading {display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-bottom:.7rem}
+.wf-panel #content .wf-card-heading h4 {font:400 1.45rem/1.16 var(--serif,Georgia,serif);color:#153a32;margin:0}
+.wf-panel #content .wf-card-heading button[type=button] {
+    background:#f4f0e6;color:#183d35!important;border:1px solid #dad3bf;
+    display:grid;place-items:center;min-width:44px;width:44px;height:44px;padding:0;border-radius:50%;font-size:1.4rem;
+}
+.wf-panel #content .wf-card-heading button[type=button]:hover {background:#e4e9df;color:#183d35!important}
+.wf-card-fields {min-width:0;max-width:100%;background:#fff}
+[data-provider=stripe] .wf-card-fields {border:1px solid #b8c8bd;border-radius:.55rem;padding:1rem .68rem}
+[data-provider=stripe] .wf-card-fields.StripeElement--focus {border-color:#896122;box-shadow:0 0 0 2px #b08d4f35}
+[data-provider=stripe] .wf-card-fields.StripeElement--invalid {border-color:#a64d3e}
+.wf-panel #content .wf-embedded-payment .wf-card-help {font-size:.88rem;color:#385b4d;margin:.7rem 0 .82rem}
+.wf-panel #content .wf-embedded-payment .wf-card-provider {
+    display:flex;align-items:center;gap:.4rem;justify-content:center;font-size:.82rem;
+    color:#36554a;margin:.7rem 0 .08rem;
+}
+.wf-card-provider svg {color:#92681f}
+.wf-panel #content .wf-embedded-payment .wf-card-status:not(:empty) {
+    padding:.67rem .9rem;margin-top:.65rem;border-radius:.6rem;background:#e6efe6;color:#21493d;
+}
+.wf-panel #content .wf-embedded-payment .wf-card-status.is-error:not(:empty) {background:#fff0ea;color:#902e26}
+.wf-panel #content #wf-payment-form button:focus-visible {outline:3px solid #946c2f;outline-offset:3px}
+@media(max-width:530px) {
+    .wf-panel #content .wf-billing-card:has(.wf-embedded-payment) {grid-template-columns:minmax(0,1fr)}
+    .wf-panel #content .wf-embedded-payment #wf-card-body {padding:.7rem}
+    .wf-panel #content .wf-embedded-payment [data-wf-card-submit] {padding:.72rem .4rem}
+    [data-provider=stripe] .wf-card-fields {padding:.85rem .45rem}
+}

@@ -219,7 +219,7 @@ try {
             await page.getByLabel('Email address').fill(email);
             await page.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
             await page.getByRole('button',{name:'Sign in'}).click();
-            await page.getByRole('heading',{name:'Welcome, Website QA '+width}).waitFor();
+            await page.getByRole('heading',{name:'Welcome, Website',exact:true}).waitFor();
             const signedInSignup=await page.request.get(origin+'/club/index.php?view=signup',{maxRedirects:0});
             assert.equal(signedInSignup.status(),303);
             assert.equal(signedInSignup.headers().location,'index.php?view=dashboard');
@@ -530,9 +530,12 @@ try {
         for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
             await page.setViewportSize(viewport);
             await button.waitFor();
-            await page.waitForFunction(()=>getComputedStyle(document.querySelector('#membership-billing .wf-billing-next button')).minHeight==='44px');
+            await page.waitForFunction(()=>parseFloat(getComputedStyle(document.querySelector('#membership-billing .wf-billing-next button')).minHeight)>=44);
             assert.equal(await annual.getByRole('button',{name:'Pay annual membership',exact:true}).count(),1);
-            assert.equal(await card.locator('input[name=action]').inputValue(),'annual-membership-checkout');
+            assert.equal(await card.locator('input[name=action]').inputValue(),'annual-card-prepare');
+            assert.equal(await card.locator('[data-wf-card]').getAttribute('data-provider'),'stripe');
+            assert.equal(await card.locator('[data-wf-card]').getAttribute('data-environment'),'sandbox');
+            assert.ok(await button.isEnabled());
             assert.match(await card.locator('input[name=offer]').inputValue(),/^[a-f0-9]{32}$/);
             assert.equal(await card.locator('.wf-billing-amount').innerText(),approvedAmounts.get(program),'opening checkout preserves the approved amount');
             assert.ok((await button.boundingBox()).height>=44);
