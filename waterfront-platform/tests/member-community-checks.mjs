@@ -156,9 +156,21 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
         try {
             const receiver=await pageFor(memberCookie,1440);
             const sender=await pageFor(guestCookie,390);
+            await receiver.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
+            const portfolio=receiver.getByRole('dialog',{name:'Private portfolio'});
+            await receiver.locator('.wf-portfolio-strip a').first().click();
+            await portfolio.getByText('1 / 5').waitFor();
+            await receiver.keyboard.press('ArrowLeft');
+            await portfolio.getByText('5 / 5').waitFor();
+            await receiver.keyboard.press('Escape');
+            await portfolio.waitFor({state:'hidden'});
+            await receiver.locator('.wf-portrait-header img[src*="slot=1"]').waitFor();
+            assert.equal(await receiver.locator('.wf-portrait-landscape small').count(),0);
             await receiver.goto(base+'/index.php?'+from,{waitUntil:'domcontentloaded'});
             await sender.goto(base+'/index.php?view=member-profile&member='+member.id,{waitUntil:'domcontentloaded'});
             await sender.getByRole('heading',{name:member.name,exact:true}).waitFor();
+            assert.equal(await sender.locator('.wf-portrait-landscape img').getAttribute('src'),'assets.php?file=home-terrace');
+            assert.equal(await sender.locator('img[src*="slot=1"]').count(),0);
             assert.equal(await sender.getByRole('link',{name:/Instagram/}).count(),0);
             assert.equal(await sender.getByRole('img',{name:/Portfolio photo/}).count(),0);
             assert.ok(await sender.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

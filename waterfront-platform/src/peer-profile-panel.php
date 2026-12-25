@@ -4,17 +4,19 @@ $relation = $peerProfile['relation'];
 ?>
 <section class="wf-member-profile wf-peer-profile" aria-label="Member profile">
     <p class="wf-peer-back"><a href="?view=profile#private-connections">← Private connections</a></p>
-    <header class="wf-profile-hero">
-        <?php if ($peerProfile['avatar']): ?><img class="wf-profile-monogram wf-profile-avatar" src="?view=profile-photo&amp;id=<?= h($peerId) ?>&amp;slot=0" alt="">
-        <?php else: ?><span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($peerProfile['name'])) ?></span><?php endif; ?>
-        <div><p class="kicker">The Waterfront Mom Club</p><h1><?= h($peerProfile['name']) ?></h1></div>
+    <header class="wf-portrait-header">
+        <div class="wf-portrait-landscape">
+            <img src="assets.php?file=home-terrace" alt="">
+            <small>Concept image</small>
+        </div>
+        <div class="wf-portrait-identity">
+            <div class="wf-portrait-avatar">
+                <?php if ($peerProfile['avatar']): ?><img src="?view=profile-photo&amp;id=<?= h($peerId) ?>&amp;slot=0" alt="">
+                <?php else: ?><span aria-hidden="true"><?= h(memberInitials($peerProfile['name'])) ?></span><?php endif; ?>
+            </div>
+            <div class="wf-portrait-heading"><p class="kicker">The Waterfront Mom Club</p><h1><?= h($peerProfile['name']) ?></h1></div>
+        </div>
     </header>
-    <?php if ($about=$peerProfile['details']): ?>
-        <section class="wf-profile-card wf-peer-about" aria-label="Shared profile">
-        <p class="kicker">Shared with connections</p>
-        <?php wfProfileAbout($about); ?>
-        </section>
-    <?php endif; ?>
     <div class="wf-profile-card wf-peer-actions">
         <div class="wf-peer-primary">
         <?php if ($relation==='accepted'): ?><p class="wf-profile-status" data-status="active">Connected</p>
@@ -33,4 +35,10 @@ $relation = $peerProfile['relation'];
             <?php startForm('connection-block',['member'=>$peerId]); button('Block member'); ?>
         </details>
     </div>
+    <?php if ($about=$peerProfile['details']): ?>
+        <section class="wf-profile-card wf-peer-about" aria-label="Shared profile">
+        <p class="kicker">Shared with connections</p>
+        <?php wfProfileAbout($about); ?>
+        </section>
+    <?php endif; ?>
 </section>

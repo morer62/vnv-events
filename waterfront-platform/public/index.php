@@ -712,7 +712,7 @@ button($names[$view]); ?>
 <?php require dirname(__DIR__) . '/src/member-chat-panel.php'; ?>
 <?php elseif ($view === 'profile' || $view === 'delete'): ?>
 <?php $isMemberProfile = $view === 'profile' && $u['role'] === 'member'; ?>
-<section class="<?= $isMemberProfile ? 'wf-member-profile' : 'narrow' ?>">
+<section class="<?= $isMemberProfile ? 'wf-member-profile wf-atelier-page' : 'narrow' ?>">
 <?php if ($view === 'profile'): ?>
 <?php if (!$isMemberProfile): ?><p class="kicker">Your account</p>
 <h1>Profile</h1><p><?= h($u['email']) ?></p>
@@ -727,40 +727,14 @@ $profileErrorAction = !empty($error) ? inputText($_POST,'action') : '';
 $memberProfile = $home['member_profile'];
 $profileExtras = $memberProfile && MemberProfiles::enabled() ? $club->memberProfiles()->own($u) : null;
 $profileSlots = $profileExtras['slots'] ?? []; ?>
-<header class="wf-profile-hero wf-profile-atelier<?= in_array(1,$profileSlots,true)?' has-cover':'' ?>">
-  <?php if (in_array(1,$profileSlots,true)): ?><img class="wf-profile-cover" src="?view=profile-photo&amp;id=<?= h($u['id']) ?>&amp;slot=1" alt=""><?php endif; ?>
-  <?php if (in_array(0,$profileSlots,true)): ?><img class="wf-profile-monogram wf-profile-avatar" src="?view=profile-photo&amp;id=<?= h($u['id']) ?>&amp;slot=0" alt="Your profile photo">
-  <?php else: ?><span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($u['name'])) ?></span><?php endif; ?>
-  <div><p class="kicker">The Waterfront Mom Club</p><h1>Profile</h1><p class="wf-profile-name"><?= h($u['name']) ?></p></div>
-</header>
-<?php require dirname(__DIR__) . '/src/annual-profile.php'; ?>
+<?php require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
+<div class="wf-portrait-overview<?= $profileExtras && $u['status']==='active'?' has-personal':'' ?>">
 <?php if ($profileExtras && $u['status']==='active'): require dirname(__DIR__) . '/src/profile-editor.php'; endif; ?>
+<?php require dirname(__DIR__) . '/src/annual-profile.php'; ?>
+<?php if (!$onboarding): ?><section class="wf-profile-card"><?php require dirname(__DIR__) . '/src/profile-access.php'; ?></section><?php endif; ?>
+</div>
+<?php if ($profileExtras): require dirname(__DIR__) . '/src/profile-photos-panel.php'; endif; ?>
 <div class="wf-profile-grid">
-  <?php if ($term || !$onboarding || in_array($u['status'],['active','expired'],true)): ?>
-  <section class="wf-profile-card wf-profile-access" aria-labelledby="wf-access-title">
-    <h2 id="wf-access-title">Club access</h2>
-    <?php if (!empty($term['complimentary'])): ?><p class="wf-profile-status">Complimentary</p><?php endif; ?>
-    <?php if ($term): ?><dl class="wf-profile-facts">
-      <?php if ($term['state']==='scheduled'): ?><div><dt>Starts</dt><dd><?= h(profileDate($term['starts_at'])) ?></dd></div><?php endif; ?>
-      <div><dt><?= $term['state']==='expired' ? 'Ended' : 'Valid through' ?></dt><dd><?= h(profileDate($term['ends_at']-1)) ?></dd></div>
-      <?php if ($term['state']==='active' && ($latestRenewal['state'] ?? '')==='fulfilled' && ($nextExpiry=$club->memberAccess()->nextExpiry($u['id'],$term['ends_at']))): ?>
-        <div><dt>Next term valid through</dt><dd><?= h(profileDate($nextExpiry-1)) ?></dd></div>
-      <?php endif; ?>
-    </dl><?php elseif ($u['status']==='pending'): ?><p>Club access starts after the Waterfront team activates your membership.</p><?php endif; ?>
-    <?php if ($region=$home['member_region']): ?><dl class="wf-profile-facts">
-      <div><dt>County</dt><dd><?= h($region['county'] ?: 'Not assigned yet') ?></dd></div>
-      <?php if ($region['referral_code']): ?><div><dt>Your referral code</dt><dd><code><?= h($region['referral_code']) ?></code></dd></div>
-      <div><dt>Verified referrals</dt><dd><?= h($region['referrals']) ?></dd></div><?php endif; ?>
-    </dl><?php endif; ?>
-    <?php if (in_array($u['status'],['active','expired'],true)): ?>
-      <?php if ($latestRenewal): ?><p class="wf-profile-renewal">Renewal: <?= h(match($latestRenewal['state']) {
-          'requested'=>'Request received', 'offer_pending'=>'In review', 'fulfilled'=>'Completed', 'declined'=>'Declined', default=>'In review'
-      }) ?>.</p><?php endif; ?>
-      <?php if (!in_array($latestRenewal['state'] ?? '', ['requested','offer_pending'], true)):
-          startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
-    <?php endif; ?>
-  </section>
-  <?php endif; ?>
   <section class="wf-profile-card wf-profile-personal" id="<?= $profileExtras && $u['status']==='active'?'account-profile':'private-profile' ?>" aria-labelledby="wf-personal-title">
     <p class="kicker">Your account</p><h2 id="wf-personal-title">Account details</h2>
     <details class="wf-profile-editor" <?= $profileErrorAction==='profile' ? 'open' : '' ?>><summary>Edit display name</summary>
@@ -776,7 +750,6 @@ $profileSlots = $profileExtras['slots'] ?? []; ?>
     <?php endif; ?>
   </section>
 </div>
-<?php if ($profileExtras): require dirname(__DIR__) . '/src/profile-photos-panel.php'; endif; ?>
 <?php endif;
 if ($membershipEnabled && $isMemberProfile && $home['membership_offers']): ?>
 <h2>Membership agreements</h2>
@@ -856,9 +829,10 @@ if (!$publishedCategories): ?><article class="wf-block"><h2>No partners listed y
 <?php elseif ($view === 'my-benefits' && $u['role'] === 'member'): ?>
 <?php require dirname(__DIR__) . '/src/member-benefits-panel.php'; ?>
 <?php elseif ($view === 'organization' && $u['role'] === 'member' && (($home['onboarding_program']??'')==='sponsor' || $home['sponsor_profile'])): ?>
-<section><p class="kicker">Vendor / Sponsor Area</p><h1>My Organization</h1>
-<p><a href="?view=profile#membership-billing">View membership and payments</a></p>
-<?php if ($home['sponsor_active']): ?><p><a class="button wf-secondary" href="?view=hosted-experiences">Hosted Experiences</a></p><?php endif; ?>
+<section class="wf-member-profile wf-atelier-page">
+<?php $profileExtras=MemberProfiles::enabled()?$club->memberProfiles()->own($u):null;
+$profileSlots=$profileExtras['slots'] ?? [];
+require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
 <?php require dirname(__DIR__) . '/src/sponsor-profile-panel.php'; ?></section>
 <?php elseif ($view==='hosted-experiences' && $home['sponsor_active']): ?>
 <?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>

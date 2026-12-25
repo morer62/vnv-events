@@ -379,7 +379,7 @@ try {
     assert.equal(sponsored.sponsor_active,true);
     assert.equal(sponsored.sponsor_term.complimentary,true);
     const sponsorCookie=await webSession('courtesy-sponsor@example.test');
-    assert.match(await (await webRead('view=organization',sponsorCookie)).text(),/<h1>My Organization<\/h1>[\s\S]*QA Courtesy Studio/);
+    assert.match(await (await webRead('view=organization',sponsorCookie)).text(),/<h1>QA Courtesy Studio<\/h1>[\s\S]*Synthetic sponsor for the manual approval rehearsal/);
     assert.deepEqual(memberAccess.sponsor_directory,[]);
     assert((await (await api('home',undefined,token)).json()).sponsor_directory.some(p=>p.organization==='QA Courtesy Studio'));
     assert.equal((await (await api('home',undefined,token)).json()).member_region.county,'Broward');
@@ -726,13 +726,20 @@ try {
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?view=organization',{waitUntil:'domcontentloaded'});
                     const profile=page.getByRole('region',{name:'Sponsor profile',exact:true});
+                    await page.getByRole('heading',{name:'QA Courtesy Studio',level:1}).waitFor();
+                    await assertPrimary(page.locator('.wf-portrait-primary'));
+                    assert.equal(await profile.getByRole('link',{name:'Visit website'}).getAttribute('href'),'https://example.test/');
                     await profile.getByRole('heading',{name:'Sponsor profile',exact:true}).waitFor();
                     assert.match(await profile.locator('dl > div').filter({hasText:'Profile review'}).innerText(),/Approved/);
                     assert.match(await profile.locator('dl > div').filter({hasText:'Sponsor access'}).innerText(),/Active/);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.screenshot({path:join(dir,'sponsor-organization-'+viewport.width+'.png'),animations:'disabled'});
-                    await profile.getByText('Edit sponsor profile',{exact:true}).click();
+                    await page.getByRole('link',{name:'Edit organization',exact:true}).click();
                     await assertPrimary(profile.getByRole('button',{name:'Send updated profile for review'}));
+                    await page.getByRole('link',{name:'My profile',exact:true}).click();
+                    await page.locator('.wf-portrait-primary').getByText('My Organization',{exact:true}).waitFor();
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+                    await page.screenshot({path:join(dir,'level5-sponsor-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                 });
                 await checkPanel(memberCookie,viewport,async page => {
                     await page.goto(base+'/index.php?'+organizerMember,{waitUntil:'domcontentloaded'});
@@ -972,7 +979,9 @@ try {
                     await page.locator('.wf-profile-access').getByText('Complimentary',{exact:true}).waitFor();
                     assert.equal(await page.locator('input[name="organization"]').count(),0);
                     const personal=page.getByRole('region',{name:'About me'});
-                    await personal.locator('summary').click();
+                    await assertPrimary(page.locator('.wf-portrait-primary'));
+                    await page.locator('#membership-billing').getByText('Valid through',{exact:true}).waitFor();
+                    await page.getByRole('link',{name:'Edit profile',exact:true}).click();
                     await personal.getByLabel('My bio',{exact:true}).waitFor();
                     const bio=personal.getByLabel('My bio',{exact:true});
                     await bio.fill('Fresh air');
@@ -998,6 +1007,9 @@ try {
                     await page.keyboard.press('Enter');
                     assert.equal(await page.getByLabel('Display name',{exact:true}).isVisible(),false);
                     await page.screenshot({path:join(dir,'level5-profile-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
+                    await page.getByRole('link',{name:'Manage cover and profile photos'}).click();
+                    assert.equal(await page.locator('#wf-edit-photos select').inputValue(),'1');
+                    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?view=mine',{waitUntil:'domcontentloaded'});
                     const reservations=page.getByRole('region',{name:'Upcoming reservations'});
                     assert.equal(await reservations.getByRole('table').count(),0);
@@ -1156,7 +1168,7 @@ try {
     assert.match(guide,/Preferred Partners/);
     assert.match(guide,/QA Local Partner/);
     assert.doesNotMatch(memberPanel,/section=users/);
-    for (const [view, heading] of [['experiences','Discover'],['mine','My Events'],['profile','Profile'],['notices','Notifications']]) {
+    for (const [view, heading] of [['experiences','Discover'],['mine','My Events'],['profile',signup.name],['notices','Notifications']]) {
         const page = await fetch(base + '/index.php?view=' + view,{headers:{Cookie:loggedCookie}});
         assert.equal(page.status,200);
         assert.match(await page.text(),new RegExp('<h1[^>]*>' + heading + '</h1>','i'));

@@ -106,6 +106,22 @@ for (const gallery of document.querySelectorAll('[data-wf-gallery]')) {
     });
 }
 
+// Profile shortcuts also work when opened across views (organization → owner).
+function openProfileEditor(id, slot) {
+    const details = document.getElementById(id);
+    if (!details?.matches('.wf-atelier-page details.wf-profile-editor')) return;
+    details.open = true;
+    if (slot && id === 'wf-edit-photos') details.querySelector('select[name="slot"]').value = slot;
+    details.querySelector('summary').focus({preventScroll:true});
+}
+for (const link of document.querySelectorAll('.wf-atelier-page [data-wf-open]')) {
+    link.addEventListener('click', event => {
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
+            openProfileEditor(link.dataset.wfOpen, link.dataset.wfSlot);
+    });
+}
+if (location.hash === '#wf-edit-photos') openProfileEditor('wf-edit-photos','1');
+
 for (const button of document.querySelectorAll('[data-wf-map]')) {
     button.hidden = false;
     button.addEventListener('click', () => {

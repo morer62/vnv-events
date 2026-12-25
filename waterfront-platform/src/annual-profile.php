@@ -37,8 +37,10 @@ $canCheckout = $canCheckout && $cardProvider !== null;
         <?php endif; ?>
         <?php require __DIR__ . '/annual-payment-status.php'; ?>
     </section>
-    <?php else: ?><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong><p><?= h($onboarding['next']) ?></p></div>
+    <?php else: ?><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong>
+        <?php if ($u['status']!=='active'): ?><p><?= h($onboarding['next']) ?></p><?php endif; ?></div>
     <?php endif; ?>
+    <?php require __DIR__ . '/profile-access.php'; ?>
     <?php if ($canApply): ?>
     <details class="wf-invite-panel wf-application-guide" id="membership-onboarding" data-wf-onboarding="<?= $firstStep ?>"
         <?= $reopenApplication ? 'open data-wf-onboarding-resume' : '' ?>>
@@ -127,12 +129,14 @@ $canCheckout = $canCheckout && $cardProvider !== null;
         <?php if ($reopenApplication && $profileErrorAction): ?><p class="wf-payment-notice" role="alert"><?= h($error) ?></p><?php endif; ?>
         </div>
     </dialog><?php endif; ?>
-    <?php if ($currentProgram==='sponsor' && $annualStatus && $home['sponsor_profile']): $org=$home['sponsor_profile']; ?>
+    <?php if ($currentProgram==='sponsor' && $annualStatus && $home['sponsor_profile'] && $u['status']!=='active'): $org=$home['sponsor_profile']; ?>
         <dl class="wf-profile-facts"><div><dt>Organization</dt><dd><?= h($org['organization']) ?></dd></div>
         <?php if ($annualPath['vendor_title']): ?><div><dt>First experience</dt><dd><?= h($annualPath['vendor_title']) ?></dd></div><?php endif; ?></dl>
     <?php endif; ?>
     <?php if ($statements): ?>
-        <h3 id="wf-statements-title">Membership statements</h3>
+        <?php $collapseStatements=$u['status']==='active' && !$paymentDue; ?>
+        <?php if ($collapseStatements): ?><details class="wf-profile-editor"><summary id="wf-statements-title">Membership statements</summary>
+        <?php else: ?><h3 id="wf-statements-title">Membership statements</h3><?php endif; ?>
         <ul class="wf-billing-history" aria-labelledby="wf-statements-title">
         <?php foreach ($statements as $statement): $paid = $statement['paid_at'] ?? $statement['verified_at']; ?>
             <li><div><strong><?= h($statement['concept']) ?></strong>
@@ -155,5 +159,6 @@ $canCheckout = $canCheckout && $cardProvider !== null;
             </li>
         <?php endforeach; ?>
         </ul>
-    <?php elseif ($u['status']!=='pending'): ?><p>No membership payments recorded yet.</p><?php endif; ?>
+        <?php if ($collapseStatements): ?></details><?php endif; ?>
+    <?php elseif ($u['status']==='expired'): ?><p>No membership payments recorded yet.</p><?php endif; ?>
 </section>

@@ -17,7 +17,7 @@ $hasDetails=$memberProfile['bio']!=='' || $profileExtras['interests'] || $profil
             Shared with <?= $profileExtras['review_visible']?'Level 1':'' ?><?= $profileExtras['review_visible'] && $profileExtras['connections_visible']?' and ':'' ?><?= $profileExtras['connections_visible']?'accepted connections':'' ?>
         <?php else: ?>Only you can see these details<?php endif; ?>
     </div>
-    <details class="wf-profile-editor"<?= $retry?' open':'' ?>>
+    <details id="wf-edit-personal" class="wf-profile-editor"<?= $retry?' open':'' ?>>
         <summary><?= $hasDetails?'Edit my profile':'Create my profile' ?></summary>
         <?php startForm('member-profile',['community_profile'=>'1','profile_editor'=>'1']); ?>
         <div class="wf-profile-intro"><strong>My bio</strong> <small>Up to 400 characters</small>
