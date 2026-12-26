@@ -77,6 +77,27 @@ final class GourmetLandingAttributionService
         };
     }
 
+    /** Only carry click metadata. A form submission never sets lead quality or payment status. */
+    public static function modalMetadata(string $source, array $services, array $fields): array
+    {
+        if (!CateringLandingProductService::isGourmetRequest($source, $services)) {
+            return [];
+        }
+        if (($fields['vnv_test'] ?? '') === '1') {
+            return ['is_test' => true];
+        }
+        $values = array_filter($fields, 'is_string');
+        $ids = array_filter(array_intersect_key($values, array_flip(['gclid', 'gbraid', 'wbraid'])), 'strlen');
+        if (count($ids) !== 1 || !preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.~+-]{0,254}$/D', reset($ids))
+            || !in_array(strtolower(trim($values['utm_source'] ?? '')), ['', 'google', 'googleads', 'google_ads'], true)) {
+            return [];
+        }
+        return [
+            'attribution' => self::sanitize($values),
+            'conversion_time' => self::conversionTime(),
+        ];
+    }
+
     /** @return array{in_area:bool|null,status:string,county:?string,zip:string} */
     public static function classifyZip(string $zip): array
     {

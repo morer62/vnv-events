@@ -8,12 +8,12 @@ $page = [
     'slug' => 'taco-station-catering-south-florida',
     'meta_keywords' => 'taco station catering South Florida, taco bar Miami, Mexican catering Broward, live taco chef event',
     'eyebrow' => 'Live Taco & Burrito Station',
-    'h1' => 'A colorful taco station customized by every guest',
-    'hero_copy' => 'Fresh on-site preparation, recognizable choices and fast guest flow make this one of the easiest stations to enjoy at social and corporate events.',
+    'h1' => 'A live taco bar for your next team lunch or party',
+    'hero_copy' => 'Pick two proteins and three sides or toppings. Our chefs prepare tacos and burritos on site for two hours. For large groups, tell us how long you have for lunch.',
     'hero_image' => 'assets/images/service_photos/tacos.webp',
     'secondary_image' => 'assets/images/service_photos/tacos.webp',
     'image_alt' => 'Live taco and burrito catering station by VNV Events',
-    'section_title' => 'Bold flavor without a complicated guest experience',
+    'section_title' => 'Build your taco station',
     'section_copy' => 'Guests build tacos or burritos from a focused set of proteins, sides and toppings while the chefs handle fresh preparation.',
     'included' => [
         'Taco and burrito bar',
@@ -39,8 +39,8 @@ $page = [
         ['question' => 'What sides can we choose?', 'answer' => 'The published list includes rice, beans, cheese, guacamole, onion, cilantro and pico de gallo, with three selections included.'],
         ['question' => 'Are chefs included?', 'answer' => 'Yes. The published package includes two hours of live chefs preparing customized dishes for guests.'],
     ],
-    'cta_title' => 'Build a taco bar people will keep coming back to',
-    'cta_copy' => 'Start with guest count and protein choices; VNV will help organize the rest.',
+    'cta_title' => 'Plan your taco bar',
+    'cta_copy' => 'Share your date, location, guest count and preferred proteins so we can check availability.',
 ];
 
 $router = new Router();

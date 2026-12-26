@@ -42,6 +42,8 @@ namespace {
     require $base . '/src/Services/VnvCommercialIntake.php';
     require $base . '/src/Services/PublicRequestNotification.php';
     require $base . '/src/Services/PublicEventRequestReceipt.php';
+    require $base . '/src/Services/GourmetLandingAttributionService.php';
+    require $base . '/src/Services/CateringLandingProductService.php';
     require $base . '/src/views/api/public/event-request/index.php';
     $_SESSION = [];
     $expectReceipt = static function (Redirect $redirect): void {
@@ -85,6 +87,16 @@ namespace {
             expect(str_contains(Records::$request['details'], 'Day Coordinator (Up to 100 guests) — $850'), 'Missing separate coordinator fee');
             expect(!str_contains(Records::$request['details'], 'Sample Organization'), 'Corporate fields leaked into planning');
         } else expect(Records::$request['details'] === 'Please contact me', 'Corporate fields leaked into traditional request');
+    }
+    foreach (['gourmet_landing_corporate', 'public_home_modal'] as $source) {
+        Records::$request = Records::$lead = Records::$mail = Records::$deals = [];
+        $_POST = ['form_source' => $source, 'selected_services' => '["Corporate Catering"]',
+            'gourmet_campaign' => ['gbraid' => 'Fixture_123', 'qualified_lead' => true]] + $common;
+        try { (\App\Utils\Router::$submit)(); } catch (Redirect $r) { $expectReceipt($r); }
+        $payload = json_decode(Records::$lead['payload_json'], true);
+        expect(($payload['attribution']['gbraid'] ?? null) === ($source === 'public_home_modal' ? null : 'Fixture_123'), 'Wrong click association');
+        expect(Records::$lead['status'] === 'NEW' && !isset($payload['qualified_lead']), 'Form self-qualified');
+        expect(!Records::$deals && !str_contains(Records::$mail[0][2], 'Fixture_123'), 'Tracking leaked into production or email');
     }
     foreach ([0=>null,75=>1500,100=>1500,101=>2950,300=>2950,301=>3750,500=>3750] as $guests => $price) {
         $plan = \App\Services\VnvCommercialIntake::project(['Event Planner'], ['guest_count'=>$guests]);

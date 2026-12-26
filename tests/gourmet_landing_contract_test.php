@@ -105,8 +105,52 @@ foreach (['Google Click ID', 'Conversion Name', 'Conversion Currency', 'QA-GCLID
     $assert(str_contains($csv, $needle), 'Offline CSV is missing: ' . $needle);
 }
 
+$modalSource = 'gourmet_landing_corporate';
+$modalServices = ['Corporate Catering'];
+$modalClick = ['gclid' => 'ABC_Fixture-001', 'utm_source' => 'google', 'qualified_lead' => '1', 'phone' => 'test'];
+$meta = GourmetLandingAttributionService::modalMetadata($modalSource, $modalServices, $modalClick);
+$assert(isset($meta['conversion_time']) && $meta['attribution']['gclid'] === 'ABC_Fixture-001', 'Missing corporate click or timestamp.');
+$assert(!isset($meta['qualified_lead']) && !isset($meta['attribution']['phone']), 'User-supplied qualification or unknown details leaked.');
+foreach (['public_home_modal', 'corporate_events', 'gourmet_landing_unknown'] as $source) {
+    $assert(GourmetLandingAttributionService::modalMetadata($source, $modalServices, $modalClick) === [], 'Unrelated form attributed.');
+}
+foreach ([[], ['Wedding Planner']] as $services) {
+    $assert(GourmetLandingAttributionService::modalMetadata($modalSource, $services, $modalClick) === [], 'Unrelated service attributed.');
+}
+foreach ([[], ['gclid' => ['array']], ['gclid' => '=invalid'], ['wbraid' => 'X', 'gclid' => 'Y'], ['gclid' => 'Z', 'utm_source' => 'facebook']] as $invalid) {
+    $assert(GourmetLandingAttributionService::modalMetadata($modalSource, $modalServices, $invalid) === [], 'Invalid or ambiguous click recorded.');
+}
+$assert(GourmetLandingAttributionService::modalMetadata($modalSource, $modalServices, ['vnv_test' => '1'] + $modalClick) === ['is_test' => true], 'Test clicks must be excluded.');
+foreach (['gbraid', 'wbraid'] as $type) {
+    $other = GourmetLandingAttributionService::modalMetadata('gourmet_comparison_landing', ['Crepes Station'], [$type => 'ID_other']);
+    $assert($other['attribution'][$type] === 'ID_other', 'Comparison page lost its click.');
+}
+$modalPayload = ['source' => $modalSource, 'selected_services' => $modalServices] + $meta;
+$request = ['id' => 202, 'source' => 'public_multistep', 'status' => 'NEW', 'payload_json' => json_encode($modalPayload)];
+$qualified = ['status' => 'QUALIFIED', 'availability_checked_at' => '2026-12-21 15:00:00+00:00'] + $request;
+$booked = ['id' => 203, 'converted_order_id' => 502] + $request;
+$candidateRows = GourmetOfflineConversionExporter::candidates([
+    $request,
+    $qualified,
+    $booked,
+    ['id' => 204] + $booked,
+    ['id' => 205, 'source' => 'manychat'] + $qualified,
+    ['id' => 206, 'payload_json' => json_encode(['source' => 'corporate_events'] + $modalPayload)] + $qualified,
+    ['id' => 207, 'payload_json' => json_encode(['qualified_lead' => true] + $modalPayload)] + $request,
+    ['id' => 208, 'payload_json' => json_encode(['is_test' => true] + $modalPayload)] + $qualified,
+], $snapshot);
+$assert(array_column($candidateRows, 'order_id') === ['lead-202-qualified', 'order-502-booked'], 'Wrong CRM eligibility or duplicate paid order.');
+$assert(array_column($candidateRows, 'lead_id') === [202, 203], 'Wrong lead attributed.');
+$assert($candidateRows[0]['conversion_time'] === '2026-12-21 10:00:00-05:00', 'Qualification time was replaced by the form submission time.');
+$assert(GourmetOfflineConversionExporter::candidates([$booked], static fn(int $id): array => ['totals' => ['net_paid' => 0]]) === [], 'Unpaid order exported.');
+$assert(GourmetOfflineConversionExporter::candidates([$booked], static fn(int $id): array => ['order' => ['status' => 'CANCELLED'], 'totals' => ['net_paid' => 500]]) === [], 'Cancelled order exported.');
+
+$campaign = file_get_contents(dirname(__DIR__) . '/src/views/templates/components/gourmetCampaign.js.twig');
+foreach (['gclid', 'gbraid', 'wbraid', 'SameSite=Lax', 'vnv_ads_session', 'gourmet_campaign['] as $needle) {
+    $assert(str_contains($campaign, $needle), 'Missing Gourmet campaign contract: ' . $needle);
+}
 $template = file_get_contents(dirname(__DIR__) . '/src/views/templates/pages/cateringServiceLanding.twig');
-foreach (['call_click', 'whatsapp_click', 'gclid', 'gbraid', 'wbraid', 'SameSite=Lax', 'vnv_ads_session', 'data-vnv-open-request'] as $needle) {
+foreach (['call_click', 'whatsapp_click', 'gourmetCampaign.js.twig', 'data-vnv-open-request'] as $needle) {
     $assert(str_contains($template, $needle), 'Landing template missing contract: ' . $needle);
 }
 $assert(!str_contains($template, 'data-cl-form') && !str_contains($template, '/api/public/gourmet-lead'), 'Catering landings must not render the retired short form.');
@@ -118,17 +162,19 @@ $assert(
     'Organic Gourmet landings must load the New Request modal used by the shared header.'
 );
 $comparison = file_get_contents(dirname(__DIR__) . '/src/views/public/pages/catering-stations-south-florida/index.twig');
-foreach (['data-vnv-open-request', 'vnv_ads_session', 'vnvRequestModal'] as $needle) {
+foreach (['data-vnv-open-request', 'gourmetCampaign.js.twig', 'vnvRequestModal'] as $needle) {
     $assert(str_contains($comparison, $needle), 'Comparison Ads mode missing contract: ' . $needle);
 }
 $assert(!str_contains($comparison, 'data-cs-form') && !str_contains($comparison, '/api/public/gourmet-lead'), 'Comparison landing must not render the retired short form.');
 $assert(
     str_contains($comparison, 'templates/components/publicEventRequestModal.html.twig')
-    && str_contains($comparison, "request_form_source: 'gourmet_comparison_landing'"),
+    && str_contains($comparison, "request_form_source: large_event|default(false) ? 'gourmet_large_events' : 'gourmet_comparison_landing'"),
     'Organic comparison landing must load the New Request modal used by the shared header.'
 );
 $assert(is_file(dirname(__DIR__) . '/src/views/public/pages/appetizer-catering-south-florida/index.php'), 'Appetizer landing is missing.');
 
+$assert(CateringLandingProductService::isGourmetRequest('gourmet_large_events', ['Catering']), 'Missing large event attribution.');
+$assert(!CateringLandingProductService::isGourmetRequest('gourmet_large_events', ['DJ & Karaoke']), 'Mismatched attribution.');
 $levelOneHome = file_get_contents(dirname(__DIR__) . '/src/views/panel/level1/home/index.php');
 foreach (["metadata['conversion_time']", "DateTimeZone('America/New_York')", " . ' ET'"] as $needle) {
     $assert(str_contains($levelOneHome, $needle), 'Level 1 request timestamps must use the authoritative Eastern Time conversion: ' . $needle);
@@ -145,7 +191,7 @@ foreach (['vnvTrackMarketingEvent', "window.gtag('event', eventName, payload)", 
     $assert(str_contains($baseTemplate, $needle), 'Global marketing measurement missing contract: ' . $needle);
 }
 $eventRequestEndpoint = file_get_contents(dirname(__DIR__) . '/src/views/api/public/event-request/index.php');
-foreach (["'lead' => 'success'", "'lead_id' => \$requestId", "'lead_form' => 'public_event_request'", "'source' => mb_substr"] as $needle) {
+foreach (['PublicEventRequestReceipt::issue($_SESSION, $requestId, $formSource)', '?receipt=', 'GourmetLandingAttributionService::modalMetadata(', "'source' => 'public_multistep'"] as $needle) {
     $assert(str_contains($eventRequestEndpoint, $needle), 'Public event request conversion redirect missing contract: ' . $needle);
 }
 $clickEndpoint = file_get_contents(dirname(__DIR__) . '/src/views/api/public/gourmet-track/index.php');

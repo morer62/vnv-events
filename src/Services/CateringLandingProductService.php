@@ -121,6 +121,24 @@ final class CateringLandingProductService
         return array_column(self::SERVICES, 'landing_slug');
     }
 
+    /** The shared modal can be opened from any page and the customer may change services. */
+    public static function isGourmetRequest(string $source, array $services): bool
+    {
+        if (!in_array($source, ['gourmet_comparison_landing', 'gourmet_large_events'], true)
+            && !(str_starts_with($source, 'gourmet_landing_')
+                && isset(self::SERVICES[substr($source, strlen('gourmet_landing_'))]))) {
+            return false;
+        }
+        // The request catalog uses these two shorter labels for the station products.
+        $allowed = [...array_column(self::SERVICES, 'name'), 'Appetizers', 'Desserts', 'Corporate Boxed Meals', 'Catering'];
+        foreach ($services as $service) {
+            if (in_array($service, $allowed, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function hydrate(array $page): array
     {
         $serviceKey = self::serviceKeyForPage($page);
@@ -264,14 +282,14 @@ final class CateringLandingProductService
         ];
     }
 
-    public static function comparisonSchema(array $catalog): array
+    public static function comparisonSchema(array $catalog, string $name = 'Live Catering Stations in South Florida', string $url = 'https://vnvevents.com/catering-stations-south-florida/'): array
     {
         return [
             '@context' => 'https://schema.org',
             '@graph' => [[
                 '@type' => 'Service',
-                'name' => 'Live Catering Stations in South Florida',
-                'url' => 'https://vnvevents.com/catering-stations-south-florida/',
+                'name' => $name,
+                'url' => $url,
                 'provider' => ['@type' => 'LocalBusiness', 'name' => 'VNV Events', 'telephone' => '+1-305-204-5427'],
                 'areaServed' => self::AREA_SERVED,
                 'serviceType' => array_values(array_map(fn(array $item): string => $item['name'], $catalog)),
@@ -295,7 +313,7 @@ final class CateringLandingProductService
                 'itemListElement' => [
                     ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => 'https://vnvevents.com/'],
                     ['@type' => 'ListItem', 'position' => 2, 'name' => 'VNV Gourmet', 'item' => 'https://vnvevents.com/vnv-gourmet/'],
-                    ['@type' => 'ListItem', 'position' => 3, 'name' => 'Catering Stations', 'item' => 'https://vnvevents.com/catering-stations-south-florida/'],
+                    ['@type' => 'ListItem', 'position' => 3, 'name' => $name, 'item' => $url],
                 ],
             ]],
         ];
@@ -395,7 +413,7 @@ final class CateringLandingProductService
                 break;
             case 'pasta':
                 $page['meta_title'] = 'Live Pasta Station Catering South Florida | From ' . $price . ' | VNV';
-                $page['meta_description'] = 'Live pasta station catering in South Florida from ' . $price . ' per guest, with a ' . $minimum . '-guest minimum and selections from the current VNV Store menu.';
+                $page['meta_description'] = 'Live pasta station catering in South Florida from ' . $price . ' per guest, with a ' . $minimum . '-guest minimum for weddings and corporate events.';
                 $page['price_note'] = 'The main station begins at the published ' . $price . ' per-guest price. Product variations and add-ons are priced separately.';
                 break;
             case 'appetizer':
@@ -411,13 +429,13 @@ final class CateringLandingProductService
                 break;
             case 'taco':
                 $page['meta_title'] = 'Live Taco Station Catering South Florida | From ' . $price . ' | VNV';
-                $page['meta_description'] = 'Book a live taco and burrito station in South Florida from ' . $price . ' per guest with a ' . $minimum . '-guest minimum and current VNV Store selections.';
+                $page['meta_description'] = 'Book a live taco and burrito station in South Florida from ' . $price . ' per guest with a ' . $minimum . '-guest minimum and two hours of live cooking.';
                 $page['price_note'] = 'The published menu starts at ' . $price . ' per guest. Appetizers, desserts and other combinations are priced separately.';
                 break;
             case 'corporate':
                 $mealBoxValue = (float)($page['meal_box_price_value'] ?? 0);
                 $mealBoxPrice = $mealBoxValue > 0 ? self::money($mealBoxValue) : null;
-                $page['meta_description'] = 'Corporate catering in South Florida with staffed food stations from ' . $price . ' per guest for ' . $minimum . '+ guests.'
+                $page['meta_description'] = 'Corporate catering in South Florida for teams of 50 to 500+. Live stations from ' . $price . ' per guest.'
                     . ($mealBoxPrice !== null ? ' Separate meal boxes start at ' . $mealBoxPrice . '.' : '');
                 $page['price_note'] = 'Staffed stations from ' . $price . ' and meal boxes are separate service formats. Taxes, delivery, staffing, packaging and menu upgrades may affect the final total.';
                 if ($mealBoxPrice !== null && isset($page['faqs'][0])) {

@@ -288,6 +288,11 @@ class SeoFilesGeneratorService
         return $this->publishVnvPageSitemap(VnvRecruitment::PATH, (new \DateTimeImmutable('now', new \DateTimeZone('America/New_York')))->format('Y-m-d'));
     }
 
+    public function publishLargeEventCateringSitemap(): array
+    {
+        return $this->publishVnvPageSitemap('/large-event-catering-south-florida/', (new \DateTimeImmutable('now', new \DateTimeZone('America/New_York')))->format('Y-m-d'));
+    }
+
     private function publishVnvPageSitemap(string $route, string $lastModified): array
     {
         if (SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY || SiteContext::publicBaseUrl() !== 'https://vnvevents.com') {

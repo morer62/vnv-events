@@ -20,7 +20,9 @@ final class GourmetOfflineConversionExporter
     /** @return array<int,array<string,mixed>> */
     public function pending(int $ownerId): array
     {
-        $this->db->query("SELECT * FROM lead_intake WHERE id_owner=:owner AND source='gourmet_landing' AND created_at >= UTC_TIMESTAMP() - INTERVAL 90 DAY ORDER BY id");
+        $this->db->query("SELECT id, source, status, availability_status, availability_checked_at, payload_json, created_at, converted_order_id
+            FROM lead_intake WHERE id_owner=:owner AND source IN ('gourmet_landing', 'public_multistep')
+            AND created_at >= UTC_TIMESTAMP() - INTERVAL 90 DAY ORDER BY id");
         $this->db->bind(':owner', $ownerId);
         $leads = $this->db->fetchAll();
 
@@ -62,7 +64,17 @@ final class GourmetOfflineConversionExporter
                 }
             }
             $payload = json_decode((string)($lead['payload_json'] ?? ''), true);
-            if (!is_array($payload) || !empty($payload['is_test']) || strtoupper((string)($lead['status'] ?? '')) === 'TEST') {
+            $status = strtoupper((string)($lead['status'] ?? ''));
+            if (!is_array($payload) || !empty($payload['is_test']) || in_array($status, ['TEST', 'SPAM', 'REJECTED'], true)) {
+                continue;
+            }
+            $source = $lead['source'] ?? 'gourmet_landing';
+            if ($source === 'public_multistep') {
+                if (!is_string($payload['source'] ?? null) || !is_array($payload['selected_services'] ?? null)
+                    || !CateringLandingProductService::isGourmetRequest($payload['source'], $payload['selected_services'])) {
+                    continue;
+                }
+            } elseif ($source !== 'gourmet_landing') {
                 continue;
             }
             $attribution = is_array($payload['attribution'] ?? null) ? $payload['attribution'] : [];
@@ -73,12 +85,27 @@ final class GourmetOfflineConversionExporter
 
             $leadId = (int)($lead['id'] ?? 0);
             $conversionTime = self::normalizeTime((string)($payload['conversion_time'] ?? $lead['created_at'] ?? 'now'));
-            $qualified = !empty($payload['qualified_lead']) || strtoupper((string)($lead['availability_status'] ?? '')) === 'QUALIFIED';
+            $qualified = $source === 'public_multistep'
+                ? $status === 'QUALIFIED'
+                : (!empty($payload['qualified_lead']) || strtoupper((string)($lead['availability_status'] ?? '')) === 'QUALIFIED');
             if ($qualified && $leadId > 0) {
                 $orderId = 'lead-' . $leadId . '-qualified';
                 $action = (string)($_ENV['GOOGLE_ADS_QUALIFIED_LEAD_ACTION'] ?? 'VNV Gourmet - Qualified Lead');
                 if (empty($existing[$action . '|' . $orderId])) {
-                    $rows[] = self::row($leadId, $action, $orderId, $clickType, $clickId, $conversionTime, 0.0);
+                    $qualifiedAt = $conversionTime;
+                    if ($source === 'public_multistep' && !empty($lead['availability_checked_at'])) {
+                        // Level 1 records the qualification check in the web kernel's local time.
+                        try {
+                            $checked = new DateTimeImmutable((string)$lead['availability_checked_at'], new \DateTimeZone($_ENV['APP_TIMEZONE'] ?? 'UTC'));
+                            if ($checked->getTimestamp() > 0) {
+                                $qualifiedAt = GourmetLandingAttributionService::conversionTime($checked);
+                            }
+                        } catch (Throwable) {
+                            // Retain the existing request timestamp if a historical check is unreadable.
+                        }
+                    }
+                    $rows[] = self::row($leadId, $action, $orderId, $clickType, $clickId, $qualifiedAt, 0.0);
+                    $existing[$action . '|' . $orderId] = true;
                 }
             }
 
@@ -125,6 +152,7 @@ final class GourmetOfflineConversionExporter
                     self::normalizeTime($paidAt ?? $conversionTime),
                     (float)($totals['total'] ?? $totals['net_paid'])
                 );
+                $existing[$bookedAction . '|' . $orderKey] = true;
             }
         }
         return $rows;

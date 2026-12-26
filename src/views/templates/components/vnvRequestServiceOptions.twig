@@ -1,6 +1,6 @@
 {% set groups = {
     'gourmet-hospitality': [
-        {title: 'Catering Menus', options: {'appetizers': 'Appetizers', 'brunch-stations': 'Brunch Stations', 'entr-es-sides': 'Entrées & Sides', 'sushi-boat-packages': 'Sushi Boat Packages'}, legacy: {'catering': 'Catering Menus'}},
+        {title: 'Catering Menus', options: {'corporate-catering': 'Corporate Catering', 'appetizers': 'Appetizers', 'brunch-stations': 'Brunch Stations', 'entr-es-sides': 'Entrées & Sides', 'sushi-boat-packages': 'Sushi Boat Packages'}, legacy: {'catering': 'Catering Menus'}},
         {title: 'Live Food Stations', options: {'pasta-station': 'Pasta', 'taco-station': 'Taco', 'pizza-station': 'Pizza', 'paella-station': 'Paella', 'crepes-station': 'Crepes', 'artisan-burger-station': 'Artisan Burger', 'shawarma-station': 'Shawarma', 'salad-station': 'Salad', 'dessert-station': 'Desserts'}},
         {options: {'corporate-boxed-meals': 'Corporate Boxed Meals'}},
         {options: {'gourmet-to-go': 'Gourmet To Go'}},
@@ -76,7 +76,7 @@
                        data-vnv-request-service="bartenders" data-vnv-request-product="Mobile Bar">Mobile Bar</a>
                 {% endif %}
                 {% if group.legacy is defined %}
-                    <span hidden>
+                    <span{% if request_form_source|default('') not in ['gourmet_large_events','gourmet_comparison_landing'] %} hidden{% endif %}>
                         {% for key, label in group.legacy %}
                             {{ _self.pill(key, label, requests) }}
                         {% endfor %}

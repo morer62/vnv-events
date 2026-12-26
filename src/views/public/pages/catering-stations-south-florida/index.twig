@@ -4,10 +4,10 @@
 {% set skip_public_gtm_initial = true %}
 {% set gourmet_lead_ref_code = ref_code %}
 
-{% block title %}Live Catering Stations in South Florida | VNV Events{% endblock %}
-{% block meta_description %}Compare live catering stations in South Florida, from pasta, tacos and pizza to paella, crepes, shawarma and artisan burgers.{% endblock %}
+{% block title %}{{ seo.title }}{% endblock %}
+{% block meta_description %}{{ seo.description }}{% endblock %}
 {% block meta_keywords %}live catering stations South Florida, appetizer catering Miami, pasta station Broward, crepe station, taco station Palm Beach{% endblock %}
-{% block canonical %}https://vnvevents.com/catering-stations-south-florida/{% endblock %}
+{% block canonical %}{{ seo.canonical }}{% endblock %}
 {% block head %}
 <link rel="preload" as="image" href="{{ asset_for('assets/images/service_photos/pasta_station_1.webp') }}" fetchpriority="high">
 {% if not vnv_commitment_service_note|default(false) %}<script type="application/ld+json">{{ comparison_schema|json_encode|raw }}</script>{% endif %}
@@ -17,57 +17,118 @@
 <style>
 :root{--ink:#0a0c0c;--mint:#5ec6c4;--gold:#c5a059;--paper:#f4f7f8;--bar-space:86px}*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{margin:0;background:var(--ink);color:#fff;font-family:"Trebuchet MS","Segoe UI",sans-serif;line-height:1.65}.cs-wrap{width:min(1160px,calc(100% - 32px));margin:auto}.cs-hero{min-height:72vh;display:grid;align-items:center;padding:130px 0 86px;background:linear-gradient(90deg,rgba(6,9,9,.95),rgba(6,9,9,.58)),url('{{ asset_for('assets/images/service_photos/pasta_station_1.webp') }}') center/cover}.cs-eyebrow{color:var(--mint);font-size:.76rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase}.cs-hero h1,.cs-heading h2,.cs-card h2,.cs-corporate h2{font-family:Georgia,serif;overflow-wrap:anywhere}.cs-hero h1{font-size:clamp(2.7rem,7vw,5.4rem);line-height:1.02;max-width:920px;margin:16px 0}.cs-hero p{max-width:760px;font-size:1.12rem;color:rgba(255,255,255,.8)}.cs-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}.cs-btn{min-height:48px;display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border-radius:999px;border:0;text-decoration:none;font:inherit;font-weight:900;background:var(--gold);color:#111;cursor:pointer}.cs-btn.alt{background:transparent;color:var(--mint);border:2px solid var(--mint)}.cs-btn.dark{background:#087e79;color:#fff}.cs-btn:focus-visible,.cs-input:focus-visible{outline:3px solid #111;outline-offset:3px}.cs-section{padding:88px 0}.cs-light{background:var(--paper);color:#121819}.cs-heading{max-width:800px;margin-bottom:38px}.cs-heading h2{font-size:clamp(2.1rem,5vw,3.8rem);line-height:1.08;margin:10px 0}.cs-heading p,.cs-card p{color:#526063}.cs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.cs-card{background:#fff;border:1px solid #dae2e3;border-radius:26px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.08)}.cs-card img{width:100%;height:280px;object-fit:cover;display:block}.cs-card-body{padding:27px}.cs-rank{display:flex;justify-content:space-between;gap:14px;color:#526063;font-size:.82rem;text-transform:uppercase;font-weight:900}.cs-price{color:#087e79;text-align:right}.cs-card h2{font-size:2rem;margin:10px 0}.cs-corporate{background:linear-gradient(135deg,#151a1b,#20292a);border:1px solid rgba(94,198,196,.22);border-radius:30px;padding:clamp(28px,6vw,56px)}.cs-corporate h2{font-size:clamp(2.2rem,5vw,3.8rem);margin:10px 0}.cs-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:28px}.cs-option{background:rgba(255,255,255,.06);padding:23px;border-radius:18px}.cs-option strong{display:block;color:var(--mint);font-size:1.25rem}.cs-more{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.cs-more a{color:var(--mint);border:1px solid var(--mint);border-radius:999px;padding:9px 14px;text-decoration:none;font-weight:800}.cs-bottom{text-align:center;padding:82px 16px}.cs-bottom h2{font:clamp(2.2rem,5vw,4rem)/1.08 Georgia,serif;max-width:820px;margin:0 auto 14px}.cs-bottom p{color:rgba(255,255,255,.75)}.cs-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:clamp(24px,5vw,44px);border-radius:28px;background:#fff;border:1px solid #dde4e5;box-shadow:0 18px 55px rgba(0,0,0,.08)}.cs-field label{display:block;font-weight:900;margin-bottom:6px}.cs-field.full{grid-column:1/-1}.cs-input{width:100%;min-height:48px;border:1px solid #829699;border-radius:12px;padding:11px 13px;background:#fff;color:#111;font:inherit}.cs-help{font-size:.88rem;color:#536164}.cs-notice{padding:15px 18px;border-radius:12px;margin-bottom:22px;background:#e5f5ef;color:#17513d}.cs-notice.error{background:#fde8e8;color:#741b1b}.cs-honeypot{position:absolute!important;left:-9999px!important}.cs-mobile-bar{display:none}
 @media(max-width:760px){body.cs-ads{padding-bottom:calc(var(--bar-space) + env(safe-area-inset-bottom))}.cs-grid,.cs-options,.cs-form{grid-template-columns:1fr}.cs-field.full{grid-column:auto}.cs-card img{height:230px}.cs-section{padding:68px 0}.cs-btn{width:100%}.cs-rank{display:block}.cs-price{display:block;text-align:left;margin-top:5px}.cs-hero{min-height:auto;padding:62px 0 96px}.cs-hero h1{font-size:clamp(2.15rem,10.5vw,3.8rem);margin:8px 0 10px}.cs-hero .cs-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.cs-hero .cs-actions .cs-btn{width:auto;min-height:48px;padding:9px 5px;font-size:.82rem}.cs-mobile-bar{position:fixed;display:grid;grid-template-columns:1fr 1fr;left:0;right:0;bottom:0;z-index:1000;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0c1112;border-top:1px solid rgba(255,255,255,.15);gap:8px}.cs-mobile-bar a{min-height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:900}.cs-mobile-call{background:#fff;color:#111}.cs-mobile-wa{background:#1f9d64;color:#fff}}
+{% if large_event|default(false) %}
+#service-plan{scroll-margin-top:80px;padding-block:clamp(36px,5vw,68px)}
+#service-plan .cs-eyebrow{color:#09655f}
+.cs-pace,.cs-scenarios,.cs-pace-fields{display:grid;gap:clamp(18px,3vw,36px)}
+.cs-pace{background:#102d2c;color:#fff;border-radius:24px;padding:clamp(22px,4vw,44px);grid-template-columns:1fr 1fr;align-items:center}
+.cs-pace-fields{grid-template-columns:2fr 3fr;gap:12px}
+.cs-pace label{display:grid;gap:8px;min-width:0;font-size:.97rem}
+.cs-pace input,.cs-pace select,.cs-examples button{font:inherit;min-height:46px;border:1px solid #a9cfcb;border-radius:10px;padding:8px 10px;color:#152827;background:white;width:100%;min-width:0}
+.cs-examples{display:flex;gap:8px;margin-top:12px}
+.cs-examples button{cursor:pointer;color:#fff;background:transparent}
+.cs-examples button:hover,.cs-examples button[aria-pressed=true]{color:#102d2c;background:#a7ddd8}
+.cs-pace strong{display:block;color:#abebe2;font:normal clamp(1.75rem,3.3vw,2.7rem)/1.1 Georgia,serif;margin:8px 0}
+.cs-pace output{display:block;color:white}
+.cs-pace p,.cs-scenarios p,.cs-note{line-height:1.55}
+.cs-pace p{color:#e4efee}
+.cs-scenarios{grid-template-columns:repeat(3,minmax(0,1fr));margin:30px 0 10px}
+.cs-scenarios article{border-top:2px solid #bc9b60}
+.cs-scenarios h3{font:700 1.4rem/1.22 Georgia,serif;margin:16px 0 8px}
+.cs-scenarios p,.cs-note{color:#415553;margin:0}
+.cs-note{margin-top:20px;font-size:.95rem}
+@media(max-width:760px){.cs-pace,.cs-scenarios{grid-template-columns:1fr}.cs-examples button{padding-inline:4px}.cs-pace-fields{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.cs-pace input,.cs-pace select{padding-inline:5px;font-size:16px}}
+{% endif %}
 </style>
 {% endblock %}
 
 {% block body %}
 {% if not ads_mode %}{% include "templates/layout/publicHeaderVnv.html.twig" %}{% endif %}
 <main>
-<section class="cs-hero"><div class="cs-wrap"><span class="cs-eyebrow">VNV Gourmet · South Florida</span><h1>Live food stations for South Florida events</h1><p>Explore menus and starting prices for on-site food stations, then check availability for your guest count and venue.</p><div class="cs-actions"><a class="cs-btn" href="#services">Compare services</a><a class="cs-btn alt" href="tel:{{ phone_number }}" data-cs-call>Call VNV</a>{% if ads_mode %}<a class="cs-btn dark" href="https://wa.me/{{ whatsapp_number }}" target="_blank" rel="noopener" data-cs-whatsapp>WhatsApp</a><a class="cs-btn alt" href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request>Get a quote</a>{% endif %}</div></div></section>
+{% if large_event|default(false) %}
+<section class="cs-hero"><div class="cs-wrap">
+  <span class="cs-eyebrow">VNV Gourmet · Miami-Dade, Broward &amp; Palm Beach</span>
+  <h1>Large event catering in South Florida</h1>
+  <p>Planning for 100 or more guests? From live cooking stations to coordinated buffet service, our culinary team designs the menu, staffing and logistics around your guest count and schedule.</p>
+  <div class="cs-actions">
+    <a class="cs-btn" href="#service-plan">Plan your service</a>
+    <a class="cs-btn alt" href="{{ path('') }}?request_service=catering#vnvRequestModal" data-vnv-open-request data-vnv-request-service="catering">Get a quote</a>
+    <a class="cs-btn dark" href="tel:{{ phone_number }}" data-cs-call>Call VNV</a>
+    <a class="cs-btn alt" href="https://wa.me/{{ whatsapp_number }}" target="_blank" rel="noopener" data-cs-whatsapp>WhatsApp</a>
+  </div>
+</div></section>
+{% include 'public/pages/large-event-catering-south-florida/plan.twig' %}
+{% else %}
+<section class="cs-hero"><div class="cs-wrap"><span class="cs-eyebrow">VNV Gourmet · South Florida</span><h1>Live food stations for South Florida events</h1><p>Compare menus and prices for weddings, corporate lunches and private parties. Planning for 100 or more? See how we organize multiple stations around your schedule.</p><div class="cs-actions"><a class="cs-btn" href="#services">Compare services</a><a class="cs-btn alt" href="{{ path('large-event-catering-south-florida/') }}">Plan for 100+ guests</a><a class="cs-btn alt" href="tel:{{ phone_number }}" data-cs-call>Call VNV</a>{% if ads_mode %}<a class="cs-btn dark" href="https://wa.me/{{ whatsapp_number }}" target="_blank" rel="noopener" data-cs-whatsapp>WhatsApp</a><a class="cs-btn alt" href="{{ path('') }}?request_service=catering#vnvRequestModal" data-vnv-open-request data-vnv-request-service="catering">Get a quote</a>{% endif %}</div></div></section>
 
+{% endif %}
 <section class="cs-section cs-light" id="services"><div class="cs-wrap"><div class="cs-heading"><h2>Explore the stations</h2></div><div class="cs-grid">
 {% for station in gourmet_catalog %}<article class="cs-card" data-station-card="{{ station.key }}" data-price="{{ station.price }}">{% if station.image %}<img loading="lazy" decoding="async" src="{{ asset_for(station.image) }}" alt="{{ station.name }} by VNV Events{{ station.key == 'burger' ? ' (AI concept)' : '' }}" width="700" height="520">{% endif %}<div class="cs-card-body"><div class="cs-rank"><span class="cs-price">{{ station.price }} · {{ station.minimum }}</span></div><h3>{{ station.name }}</h3><p>{{ station.summary }}</p>{% if station.key == 'burger' %}<small>AI concept of the poolside setup</small>{% endif %}<div class="cs-actions"><a class="cs-btn" href="{{ path(station.landing_url) }}">Explore service</a>{% if not ads_mode %}<a class="cs-btn alt" style="color:#087e79;border-color:#087e79" href="{{ station.product_url }}">Menu &amp; options</a>{% endif %}</div></div></article>{% endfor %}
 </div></div></section>
 
-<section class="cs-section"><div class="cs-wrap"><div class="cs-corporate"><span class="cs-eyebrow">Corporate &amp; holiday occasions</span><h2>Bring these catering stations to company events</h2><p>VNV can build a company-event proposal around Pasta, Appetizers, Crepes or Taco while keeping live stations and meal boxes as clearly separate formats.</p><div class="cs-options"><div class="cs-option"><strong>{{ corporate_overview.station_price }} per guest</strong><p>Published corporate station format for 50 or more guests.</p></div>{% if corporate_overview.meal_box_price %}<div class="cs-option"><strong>{{ corporate_overview.meal_box_price }}</strong><p>A separate breakfast or lunch format, not the price of a live station.</p></div>{% endif %}</div><div class="cs-actions"><a class="cs-btn" href="{{ path(corporate_overview.landing_url) }}">Corporate options</a></div></div>
+<section class="cs-section"><div class="cs-wrap"><div class="cs-corporate"><span class="cs-eyebrow">Employee appreciation &amp; conferences</span><h2>Bring these catering stations to company events</h2><p>Plan a staffed lunch around pasta or tacos, add appetizers for a mixer or serve crepes for dessert. For a short break between sessions, ask about individually packed meals.</p><div class="cs-options"><div class="cs-option"><strong>{{ corporate_overview.station_price }} per guest</strong><p>Published corporate station format for 50 or more guests.</p></div>{% if corporate_overview.meal_box_price %}<div class="cs-option"><strong>{{ corporate_overview.meal_box_price }}</strong><p>A separate breakfast or lunch format, not the price of a live station.</p></div>{% endif %}</div><div class="cs-actions"><a class="cs-btn" href="{{ path(corporate_overview.landing_url) }}">Corporate options</a></div></div>
 <div class="cs-more"><a href="{{ path('gourmet-to-go') }}">Prepared menus for groups under 25</a><a href="{{ path('corporate-boxed-meals-south-florida/') }}">Corporate Boxed Meals</a><a href="{{ path('store-categories/') }}">Full catalog</a></div></div></section>
 
 {% if vnv_commitment_service_note|default(false) %}{% include 'templates/components/vnvCommitmentNote.twig' %}{% set vnv_commitment_placed = true %}{% endif %}
 
-<section class="cs-section cs-light" id="quote"><div class="cs-wrap"><div class="cs-heading"><span class="cs-eyebrow">New Request</span><h2>Check availability with VNV</h2><p>Tell us the event date, guest count and the stations you are considering. Our team will confirm the menu and service plan.</p><a class="cs-btn" href="{{ path('') }}?request_service=general#vnvRequestModal" data-vnv-open-request>Open New Request</a></div></div></section>
+<section class="cs-section cs-light" id="quote"><div class="cs-wrap"><div class="cs-heading"><span class="cs-eyebrow">New Request</span><h2>Check availability with VNV</h2><p>Tell us the event date, guest count and the stations you are considering. Our team will confirm the menu and service plan.</p><a class="cs-btn" href="{{ path('') }}?request_service=catering#vnvRequestModal" data-vnv-open-request data-vnv-request-service="catering">Open New Request</a></div></div></section>
 
 <section class="cs-bottom"><h2>Choose a service and request availability</h2><p>Each service page offers Call, WhatsApp and the New Request popup.</p><div class="cs-actions" style="justify-content:center"><a class="cs-btn" href="{{ path('/pasta-station-catering-south-florida/') }}?request_service=pasta-station#vnvRequestModal">Start with Pasta</a><a class="cs-btn alt" href="{{ path('/appetizer-catering-south-florida/') }}?request_service=appetizers#vnvRequestModal">Start with Appetizers</a></div></section>
 </main>
 {% if not ads_mode %}{% include "templates/layout/publicFooterVnv.html.twig" %}{% endif %}
 {% if ads_mode %}<div class="cs-mobile-bar" aria-label="Quick contact"><a class="cs-mobile-call" href="tel:{{ phone_number }}" data-cs-call>Call</a><a class="cs-mobile-wa" href="https://wa.me/{{ whatsapp_number }}" target="_blank" rel="noopener" data-cs-whatsapp>WhatsApp</a></div>{% endif %}
 {% include "templates/components/publicEventRequestModal.html.twig" with {
-  request_form_source: 'gourmet_comparison_landing'
+  request_form_source: large_event|default(false) ? 'gourmet_large_events' : 'gourmet_comparison_landing'
 } %}
 {% endblock %}
 
 {% block scripts %}
-{% if ads_mode %}
 <script>
 (function(){
-  document.body.classList.add('cs-ads');
-  const q=new URLSearchParams(location.search),secure=location.protocol==='https:'?'; Secure':'';
-  if(q.get('gclid')||q.get('gbraid')||q.get('wbraid')||(q.get('utm_source')||'').toLowerCase()==='google'){
-    document.cookie='vnv_ads_session=1; Path=/; SameSite=Lax'+secure;
+  {% include 'templates/components/gourmetCampaign.js.twig' %}
+  const count = document.getElementById('cs-count'), duration = document.getElementById('cs-window');
+  const examples = document.querySelectorAll('[data-guests]');
+  const valid = () => count.value !== '' && count.validity.valid && Number.isSafeInteger(count.valueAsNumber);
+  function updatePace() {
+    const n = valid() ? count.valueAsNumber : 200;
+    const rate = n / Number(duration.value);
+    document.getElementById('cs-result').textContent = (valid() ? '' : 'Example · ') + n.toLocaleString('en-US') + (n === 1 ? ' guest in ' : ' guests in ') + duration.value + ' minutes';
+    document.getElementById('cs-rate').textContent = (rate < 0.1 ? 'Under 0.1' : rate.toLocaleString('en-US', {maximumFractionDigits: 1})) + (rate === 1 ? ' guest' : ' guests') + ' per minute';
+    examples.forEach(btn => btn.setAttribute('aria-pressed', String(count.value === btn.dataset.guests)));
   }
-  ['gclid','gbraid','wbraid','utm_source','utm_medium','utm_campaign','utm_term','utm_content'].forEach(function(key){
-    const value=q.get(key);
-    if(value) document.cookie='vnv_'+key+'='+encodeURIComponent(value)+'; Max-Age=7776000; Path=/; SameSite=Lax'+secure;
-  });
+  if (count && duration) {
+    examples.forEach(btn => btn.addEventListener('click', () => { count.value = btn.dataset.guests; updatePace(); }));
+    count.addEventListener('input', updatePace);
+    duration.addEventListener('change', updatePace);
+    updatePace();
+    let priorCount = '', priorTime = '';
+    document.getElementById('cs-plan-quote').addEventListener('click', function (event) {
+      if (count.value && !valid()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        count.reportValidity();
+        return;
+      }
+      const guests = document.getElementById('vnv_guest_count'), details = document.getElementById('vnv_details');
+      if (guests && (!guests.value || guests.value === priorCount)) {
+        guests.value = priorCount = count.value;
+        guests.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (details && (!details.value || details.value === priorTime)) {
+        details.value = priorTime = valid() ? 'Requested serving window: ' + duration.value + ' minutes.' : '';
+      }
+    }, true);
+  }
+  {% if ads_mode %}document.body.classList.add('cs-ads');{% endif %}
   document.querySelectorAll('[data-cs-call]').forEach(function(link){
     link.addEventListener('click',function(){window.vnvTrackMarketingEvent?.('call_click',{method:'phone',landing_url:location.pathname});});
   });
   document.querySelectorAll('[data-cs-whatsapp]').forEach(function(link){
     link.addEventListener('click',function(){
-      link.href='https://wa.me/{{ whatsapp_number|e('js') }}?text='+encodeURIComponent('Hi VNV Events, I am comparing live food stations for an event.');
+      link.href='https://wa.me/{{ whatsapp_number|e('js') }}?text='+encodeURIComponent(count ? 'Hi VNV Events, I need a catering plan for ' + (valid() ? count.value + ' guests in ' + duration.value + ' minutes.' : 'a large event in South Florida.') : 'Hi VNV Events, I am comparing live food stations for an event.');
       window.vnvTrackMarketingEvent?.('whatsapp_click',{method:'whatsapp',landing_url:location.pathname});
     });
   });
 })();
 </script>
-{% endif %}
 {% endblock %}

@@ -1,0 +1,32 @@
+<section class="cs-section cs-light" id="service-plan" aria-labelledby="service-heading">
+  <div class="cs-wrap">
+    <div class="cs-heading">
+      <span class="cs-eyebrow">Service planning</span>
+      <h2 id="service-heading">How many guests need to eat at once?</h2>
+      <p>Two hundred employees on the same break need a different setup from two hundred wedding guests called up by table. Try your numbers below.</p>
+    </div>
+    <div class="cs-pace">
+      <div>
+        <div class="cs-pace-fields">
+          <label>Guests<input type="number" min="1" step="1" id="cs-count" inputmode="numeric" placeholder="200"></label>
+          <label>Serving time<select id="cs-window">{% for mins in [20,30,40,45,60,90,120] %}<option value="{{ mins }}"{% if mins == 40 %} selected{% endif %}>{{ mins }} minutes</option>{% endfor %}</select></label>
+        </div>
+        <div class="cs-examples" aria-label="Sample guest counts">
+          {% for count in [100,200,300,500] %}<button type="button" data-guests="{{ count }}">{{ count }}</button>{% endfor %}
+        </div>
+      </div>
+      <div>
+        <output id="cs-result" for="cs-count cs-window" aria-live="polite">Example · 200 guests in 40 minutes</output>
+        <strong id="cs-rate">5 guests per minute</strong>
+        <p>That’s the average pace needed across the room. We’ll check the menu, layout and staffing before confirming what’s feasible.</p>
+        <a class="cs-btn" href="{{ path('') }}?request_service=catering#vnvRequestModal" data-vnv-open-request data-vnv-request-service="catering" id="cs-plan-quote">Request a service plan</a>
+      </div>
+    </div>
+    <div class="cs-scenarios">
+      <article><h3>Company lunch</h3><p>If everyone breaks at noon, consider separate pasta and taco lines. Give each line its own space and keep the route back to the meeting room open.</p></article>
+      <article><h3>Wedding or banquet</h3><p>Start with appetizers during cocktail hour. For dinner, ask about running pasta, carving and a salad bar in parallel. Carving is subject to availability.</p></article>
+      <article><h3>Brunch or appreciation day</h3><p>Pair a live omelet station with fruit or a salad bar so guests can start eating while the chef cooks. A crepe station can open later for dessert.</p></article>
+    </div>
+    <p class="cs-note">These are sample layouts. Your quote confirms the number of stations, equipment, service time and any additional staffing.</p>
+  </div>
+</section>

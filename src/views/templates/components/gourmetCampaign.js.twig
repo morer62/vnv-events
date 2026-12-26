@@ -1,0 +1,37 @@
+{# Shared by station landings and the comparison page. Snapshot this tab's click before submission. #}
+const q = new URLSearchParams(location.search);
+const clicks = ['gclid', 'gbraid', 'wbraid'];
+const keys = [...clicks, 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+const secure = location.protocol === 'https:' ? '; Secure' : '';
+const newClick = clicks.some(key => q.get(key));
+const newCampaign = newClick || q.has('utm_source') || q.has('utm_campaign') || q.has('fbclid');
+const campaignForm = document.getElementById('vnvRequestForm');
+function campaignField(key, value) {
+    if (!campaignForm || !value) return;
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'gourmet_campaign[' + key + ']';
+    input.value = value;
+    campaignForm.appendChild(input);
+}
+if (q.get('vnv_test') === '1') {
+    campaignField('vnv_test', '1');
+} else {
+    if (newClick || (q.get('utm_source') || '').toLowerCase() === 'google') {
+        document.cookie = 'vnv_ads_session=1; Path=/; SameSite=Lax' + secure;
+    }
+    keys.forEach(function (key) {
+        let value = q.get(key);
+        if (newCampaign) {
+            // Replace the full previous campaign, including any older click of a different type.
+            document.cookie = 'vnv_' + key + '=' + encodeURIComponent(value || '') +
+                '; Max-Age=' + (value ? 7776000 : 0) + '; Path=/; SameSite=Lax' + secure;
+        } else {
+            const cookie = document.cookie.match(new RegExp('(?:^|; *)vnv_' + key + '=([^;]*)'));
+            if (cookie) {
+                try { value = decodeURIComponent(cookie[1]); } catch { return; }
+            }
+        }
+        campaignField(key, value);
+    });
+}

@@ -6,21 +6,21 @@ use App\Utils\TemplateResponse;
 
 $page = [
     'slug' => 'corporate-catering-south-florida',
-    'meta_title' => 'Corporate Food Stations & Meal Boxes South Florida | VNV Events',
+    'meta_title' => 'Corporate Catering for Large Groups in South Florida | VNV',
     'meta_keywords' => 'corporate catering South Florida, office catering Miami, boxed lunches Broward, employee appreciation catering, corporate food stations',
     'eyebrow' => 'Corporate Catering',
-    'h1' => 'Corporate food stations for teams, meetings and company events',
-    'hero_copy' => 'Choose Pasta, Appetizers, Crepes or Taco for a polished staffed experience. Corporate station pricing begins at 50 guests.',
+    'h1' => '200 guests. One lunch break.',
+    'hero_copy' => 'Tell us your headcount and lunch window. We’ll plan the stations, staffing and guest flow for your team. Corporate station pricing starts at 50 guests.',
     'hero_image' => 'assets/images/service_photos/pasta_station_2_lite.webp',
     'secondary_image' => 'assets/images/service_photos/brunch_tation_lite.webp',
     'image_alt' => 'Professional corporate catering setup by VNV Events',
-    'section_title' => 'A focused corporate station program',
-    'section_copy' => 'Build the main experience around Pasta or Taco, then use Appetizers or Crepes as complementary stations when the event needs another service moment.',
+    'section_title' => 'How we plan a company lunch',
+    'section_copy' => 'When everyone breaks at noon, we plan where each line starts, how chefs will replenish food and when the next session begins. Pasta or tacos can anchor lunch, with appetizers on arrival or crepes for dessert.',
     'included' => [
         'Corporate station program for 50 or more guests',
         'Choice of Pasta, Appetizers, Crepes or Taco',
         'Professional station presentation',
-        'Published inclusions from the selected Store service',
+        'A service plan based on your headcount, venue and schedule',
     ],
     'inclusion_note' => 'Final menu, service hours, equipment, delivery and dietary accommodations are confirmed in the proposal.',
     'best_for' => [
@@ -37,16 +37,20 @@ $page = [
     'faqs' => [
         ['question' => 'How much are corporate meal boxes?', 'answer' => 'The current published meal-box price appears above when configured. Final pricing depends on menu, quantity, packaging and delivery.'],
         ['question' => 'How much is the corporate food-station package?', 'answer' => 'The current Store price and minimum appear above.'],
+        ['question' => 'Can you plan lunch for 100, 200 or 500 employees?', 'answer' => 'Yes. Send the headcount, venue layout and break schedule. We’ll recommend how many serving points to use and confirm the staffing, equipment and cost in your proposal.'],
         ['question' => 'What if we have 25 to 49 guests?', 'answer' => 'Choose the regular Pasta, Appetizer, Crepes or Taco station program. Corporate station pricing begins at 50 guests.'],
         ['question' => 'Can breakfast and lunch boxes be customized?', 'answer' => 'Yes. Meal boxes are a separate format; final selections, quantities, packaging, delivery and dietary needs must be approved in advance.'],
     ],
-    'cta_title' => 'Create a focused food program for your team',
-    'cta_copy' => 'Send the headcount, schedule and preferred station, and VNV can build the appropriate company proposal.',
+    'cta_title' => 'When does your team break for lunch?',
+    'cta_copy' => 'Share the date, venue, headcount and time available for service. We’ll confirm the menu, staffing and setup in your proposal.',
 ];
 
 $router = new Router();
 $router->get(function () use ($page) {
-    $page['campaign_stations'] = CateringLandingProductService::catalog();
+    $page['campaign_stations'] = array_filter(
+        CateringLandingProductService::catalog(),
+        static fn(array $station): bool => in_array($station['key'], ['pasta', 'taco', 'appetizer', 'crepes'], true)
+    );
     return TemplateResponse::render(
         dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'templates' . DIRECTORY_SEPARATOR . 'pages' . DIRECTORY_SEPARATOR . 'cateringServiceLanding.twig',
         CateringLandingProductService::viewData($page)

@@ -238,7 +238,7 @@
 
                         <div id="vnvGeneralGuestField">
                             <label class="vnv-request-label" for="vnv_guest_count">Guest count</label>
-                            <input id="vnv_guest_count" name="guest_count" type="number" min="1" class="vnv-request-input" placeholder="e.g., 120">
+                            <input id="vnv_guest_count" name="guest_count" type="number" min="1" {% if request_form_source starts with 'gourmet_' %}required{% endif %} class="vnv-request-input" placeholder="e.g., 120">
                             <p id="vnvSmallGroup" hidden>Serving fewer than 25 guests? <a href="{{ path('gourmet-to-go') }}">Explore prepared menus</a> or ask about a customized menu.</p>
                         </div>
 
@@ -1346,6 +1346,7 @@ body.vnv-request-lock{
             if (!validateDateField()) return false;
             if (!validateTimeField()) return false;
             if (!validatePhoneField()) return false;
+            if (guestCountInput?.required && !guestCountInput.disabled && !guestCountInput.reportValidity()) return false;
             for (const group of productionCounts) {
                 const input = group.querySelector('input');
                 if (!input.disabled && !input.reportValidity()) return false;

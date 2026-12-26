@@ -5,7 +5,10 @@ const vm = require('node:vm');
 
 // Exercise the actual inline analytics scripts together, without a server or Google tags.
 function trackingScripts(relativePath) {
-  const template = fs.readFileSync(path.join(__dirname, '../src/views', relativePath), 'utf8');
+  const campaign = fs.readFileSync(path.join(__dirname, '../src/views/templates/components/gourmetCampaign.js.twig'), 'utf8');
+  const template = fs.readFileSync(path.join(__dirname, '../src/views', relativePath), 'utf8')
+    .replace("{% include 'templates/components/gourmetCampaign.js.twig' %}", () => campaign.replace(/{#[\s\S]*?#}/g, ''))
+    .replace(/{% if ads_mode %}([\s\S]*?){% endif %}/g, '$1');
   return Array.from(template.matchAll(/<script>([\s\S]*?)<\/script>/g), (match) => match[1])
     .filter((script) => /vnvTrackMarketingEvent|generate_lead/.test(script))
     .map((script) => script.replace(/{{[\s\S]*?}}/g, (tag) => tag.includes('ref_code') ? 'GA-QA-123' : tag.includes('public_event_request_receipt') ? 'null' : ''));

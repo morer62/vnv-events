@@ -4,6 +4,7 @@ use App\Repositories\EventRequestRepository;
 use App\Repositories\LeadIntakeRepository;
 use App\Repositories\CommercialPartnershipRepository;
 use App\Services\EmailService;
+use App\Services\GourmetLandingAttributionService;
 use App\Services\PublicRequestNotification;
 use App\Services\PublicEventRequestReceipt;
 use App\Services\LoginService;
@@ -317,6 +318,9 @@ $router->post(function () {
         ];
         if ($commercial['peak_daily_guests'] !== null) $leadPayload['peak_daily_guests'] = $commercial['peak_daily_guests'];
         if ($commercial['event_days'] !== null) $leadPayload['event_days'] = $commercial['event_days'];
+        if (is_array($_POST['gourmet_campaign'] ?? null)) {
+            $leadPayload += GourmetLandingAttributionService::modalMetadata($formSource, $services, $_POST['gourmet_campaign']);
+        }
 
         (new LeadIntakeRepository())->upsert($ownerId, [
             'source' => 'public_multistep',

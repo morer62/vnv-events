@@ -190,7 +190,7 @@ $subdivisions = [
             'url' => 'vnv-gourmet/',
             'card' => ['store-category-catering.jpg', 'A catered buffet with several dishes', 'Full-service menus for weddings, private parties and corporate gatherings.', 'View catering menus', 'hors-doeuvres-21-77-per-guest-min-25', 'Appetizers'],
             'products' => ['hors-doeuvres-21-77-per-guest-min-25', 'brunch-specials', 'corporate-team-appreciation-catering-22-5-p-p-min-50', 'vnv-events-entree-sides-from-18-00-per-guest-min-25', 'seasonal-holiday-catering-minimum-15-guests-pricing-is-per-person', 'luxury-caviar-bar-experience', 'candy-cart'],
-            'request' => [['catering', 'Catering'], ['appetizers', 'Appetizers'], ['brunch-stations', 'Brunch Stations'], ['entr-es-sides', 'Entrées & Sides'], ['sushi-boat-packages', 'Sushi Boat Packages']],
+            'request' => [['catering', 'Catering'], ['corporate-catering', 'Corporate Catering'], ['appetizers', 'Appetizers'], ['brunch-stations', 'Brunch Stations'], ['entr-es-sides', 'Entrées & Sides'], ['sushi-boat-packages', 'Sushi Boat Packages']],
         ],
         'live-food-stations' => [
             'name' => 'Live Food Stations',

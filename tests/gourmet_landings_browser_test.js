@@ -11,6 +11,7 @@ const services = {
   'pizza-station-catering-south-florida': ['pizza-station', 'Pizza Station'],
   'paella-catering-south-florida': ['paella-station', 'Paella Station'],
   'shawarma-station-catering-south-florida': ['shawarma-station', 'Shawarma Station'],
+  'artisan-burger-station-south-florida': ['artisan-burger-station', 'Artisan Burger Station'],
 };
 const modes = {
   organic: {},
@@ -52,6 +53,8 @@ function pageUrl(route, params = {}) {
           await page.locator('.cl-hero [data-vnv-open-request]').click();
           assert.equal(await page.locator('#vnvRequestModal').getAttribute('aria-hidden'), 'false', `${label}: modal did not open`);
           assert((await page.locator('#vnvSelectedServicesInput').inputValue()).includes(serviceName), `${label}: service not preselected`);
+          assert.equal(await page.locator(`#vnvRequestModal [data-service-key="${serviceKey}"]`).getAttribute('aria-pressed'), 'true', `${label}: selected service not highlighted`);
+          assert.equal(await page.locator('#vnvRequestForm').evaluate(form => new FormData(form).get('gourmet_campaign[gclid]')), params.gclid || null, `${label}: missing or stale click`);
           await page.keyboard.press('Escape');
           assert.equal(await page.locator('#vnvRequestModal').getAttribute('aria-hidden'), 'true', `${label}: modal did not close`);
           if (mode === 'paid') {
@@ -75,9 +78,47 @@ function pageUrl(route, params = {}) {
       await page.locator('[data-vnv-open-request]:visible').first().click();
       assert.equal(await page.locator('#vnvRequestModal').getAttribute('aria-hidden'), 'false', `${route} / ${mode}: modal did not open`);
       assert(await page.locator('a[href="tel:+13052045427"]').count(), `${route} / ${mode}: phone CTA missing`);
-      assert(await page.locator('a[data-cs-whatsapp]').count(), `${route} / ${mode}: WhatsApp CTA missing`);
+      assert.equal(await page.locator('#vnvRequestForm').evaluate(form => new FormData(form).get('gourmet_campaign[gclid]')), modes[mode].gclid || null, `${route}: wrong click`);
+      if (mode === 'paid') {
+        assert(await page.locator('a[data-cs-whatsapp]').count(), `${route} / ${mode}: WhatsApp CTA missing`);
+        await page.goto(pageUrl('corporate-catering-south-florida', { wbraid: 'QA-SECOND' }), { waitUntil: 'domcontentloaded' });
+        const clickFields = () => page.locator('#vnvRequestForm').evaluate(form =>
+          Array.from(new FormData(form)).filter(([key]) => key.startsWith('gourmet_campaign[')));
+        assert.deepEqual(await clickFields(), [['gourmet_campaign[wbraid]', 'QA-SECOND']]);
+        await page.goto(pageUrl(route), { waitUntil: 'domcontentloaded' });
+        assert.deepEqual(await clickFields(), [['gourmet_campaign[wbraid]', 'QA-SECOND']]);
+        await page.goto(pageUrl(route, { vnv_test: '1', gclid: 'QA-IGNORED' }), { waitUntil: 'domcontentloaded' });
+        assert.deepEqual(await clickFields(), [['gourmet_campaign[vnv_test]', '1']]);
+        await page.goto(pageUrl(route, { utm_source: 'instagram' }), { waitUntil: 'domcontentloaded' });
+        assert.deepEqual(await clickFields(), [['gourmet_campaign[utm_source]', 'instagram']]);
+      }
       checked++;
       await context.close();
+    }
+    for (const params of Object.values(modes)) {
+      for (const width of [360, 1440]) {
+        const ctx = await browser.newContext({ viewport: { width, height: 860 } });
+        const page = await ctx.newPage();
+        const route = 'large-event-catering-south-florida';
+        const response = await page.goto(pageUrl(route, params), { waitUntil: 'domcontentloaded' });
+        assert.equal(response.status(), 200);
+        assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://vnvevents.com/' + route + '/');
+        assert.equal(await page.locator('h1').count(), 1);
+        assert.equal(await page.locator('#vnvRequestForm [name=form_source]').inputValue(), 'gourmet_large_events');
+        assert.equal(await page.locator('#vnv_guest_count').inputValue(), '');
+        await page.locator('[data-guests="300"]').click();
+        await page.locator('#cs-window').selectOption('60');
+        assert.equal(await page.locator('#cs-rate').textContent(), '5 guests per minute');
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+        await page.locator('#cs-plan-quote').click();
+        assert.equal(await page.locator('#vnvRequestModal').getAttribute('aria-hidden'), 'false');
+        assert.equal(await page.locator('#vnv_guest_count').inputValue(), '300');
+        assert((await page.locator('#vnvSelectedServicesInput').inputValue()).includes('Catering'));
+        assert((await page.locator('#vnv_details').inputValue()).includes('60 minutes'));
+        assert.equal(await page.locator('#vnvRequestForm').evaluate(f => new FormData(f).get('gourmet_campaign[gclid]')), params.gclid || null);
+        await ctx.close();
+        checked++;
+      }
     }
   } finally {
     await browser.close();
