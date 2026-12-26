@@ -53,10 +53,12 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
             if ((int)$item['min_cents']!==(int)$item['max_cents']) $range.=' – '.MembershipBilling::dollars((int)$item['max_cents']);
         ?>
         <article>
-            <button type="button" class="wf-service-card" data-wf-request-open="service-<?= h($id) ?>" aria-haspopup="dialog">
-                <img src="<?= h($photo) ?>" alt="" loading="lazy">
-                <strong><?= h($item['title']) ?></strong><span><?= h($range) ?></span>
-            </button>
+            <div class="wf-service-card">
+                <img src="<?= h($photo) ?>" alt="<?= h($item['title']) ?>" loading="lazy">
+                <button type="button" data-wf-request-open="service-<?= h($id) ?>" aria-haspopup="dialog">
+                    <strong><?= h($item['title']) ?></strong><span><?= h($range) ?></span>
+                </button>
+            </div>
             <?php if ($manage): ?><div class="wf-actions">
                 <a class="wf-row-action" href="?view=<?= h($view) ?>&amp;service=<?= h($id) ?>#service-editor">Edit</a>
                 <?php startForm('sponsor-service-remove',['service'=>$id]); ?>
@@ -64,7 +66,7 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
             </div><?php endif; ?>
             <dialog id="service-<?= h($id) ?>" class="wf-service-dialog" aria-labelledby="service-title-<?= h($id) ?>">
                 <button type="button" aria-label="Close service" data-wf-request-close>×</button>
-                <img src="<?= h($photo) ?>" alt="" loading="lazy">
+                <img src="<?= h($photo) ?>" alt="<?= h($item['title']) ?>" loading="lazy">
                 <div class="wf-service-copy">
                     <h3 id="service-title-<?= h($id) ?>"><?= h($item['title']) ?></h3>
                     <strong><?= h($range) ?></strong>

@@ -38,12 +38,18 @@
 .wf-journal-address a {display:inline-flex;align-items:center;min-height:44px;color:#165e4c;font-weight:600}
 .wf-panel #content .wf-journal-venue button:not([hidden]) {width:100%;margin:0;min-height:48px;border:0;border-radius:0;color:white!important;background:#225647}
 .wf-journal-venue iframe {border:0;width:100%;height:15rem;display:block}
-.wf-journal-lightbox {padding:0;border:0;border-radius:1rem;background:#122d27;color:white;width:min(94vw,65rem);max-height:93dvh}
-.wf-journal-lightbox::backdrop {background:#091d1ae0}
-.wf-journal-lightbox figure {position:relative;margin:0;padding:.6rem}
-.wf-panel #content .wf-journal-lightbox img {width:100%;height:min(72dvh,44rem);object-fit:contain;display:block}
+.wf-panel #content :is(img[aria-haspopup=dialog],a[data-wf-photo],.chat-card img) {cursor:zoom-in}
+.wf-panel #content :is(img[aria-haspopup=dialog],a[data-wf-photo]):focus-visible {outline:3px solid #b28734;outline-offset:2px}
+.wf-panel #content .wf-journal-lightbox {padding:0;border:0;border-radius:1rem;background:#0c1f21;color:white;width:min(95vw,78rem);max-height:94dvh;overflow:hidden}
+.wf-journal-lightbox::backdrop {background:#061715e6;backdrop-filter:blur(7px)}
+.wf-journal-lightbox figure {position:relative;margin:0;padding:.55rem}
+.wf-panel #content .wf-journal-lightbox img {width:100%;height:calc(92dvh - 1.1rem);object-fit:contain;display:block;border-radius:0}
+.wf-panel #content .wf-journal-lightbox figure:has(figcaption:not([hidden])) img {height:calc(92dvh - 5.15rem)}
+.wf-panel #content .wf-journal-lightbox [data-photo-error] {position:absolute;inset:45% 0 auto;color:white;text-align:center}
 .wf-panel #content .wf-journal-lightbox button[type=button] {margin:0;padding:0;min-width:44px;min-height:44px;width:44px;height:44px;background:#fbf8ef;color:#173d32!important;border:0;border-radius:50%;font-size:1.35rem}
-.wf-journal-lightbox [data-close] {position:absolute;right:.8rem;top:.8rem}
+.wf-journal-lightbox [data-close] {position:absolute;right:.8rem;top:.8rem;z-index:1;box-shadow:0 3px 14px #0005}
+.wf-journal-lightbox [data-close]:hover {background:white}
+.wf-journal-navigation[hidden] {display:none}
 .wf-journal-navigation {display:flex;justify-content:center;align-items:center;gap:1.2rem;margin:.65rem 0 .1rem}
 .wf-journal-navigation span {color:#fff}
 @media (min-width:940px) {

@@ -28,13 +28,13 @@ $listingFileLimit=$listingFileLimit>0?min($listingFileLimit,$listingBatchLimit):
     </div>
     <p role="status" class="wf-media-warning" hidden></p>
     <?php if ($listing['slots']): ?>
-    <div class="wf-listing-previews">
+    <div class="wf-listing-previews" data-wf-gallery aria-label="Experience photos">
         <?php foreach ($listing['slots'] as $slot): ?>
-        <label>
+        <div>
             <img loading="lazy" src="?view=experience-photo&amp;id=<?= h($listingId) ?>&amp;slot=<?= $slot ?>"
                  alt="<?= $slot===0?'Current cover':'Gallery photo '.$slot ?>">
-            <span><input name="remove_experience_photo[]" type="checkbox" value="<?= $slot ?>"> Remove <?= $slot===0?'cover':'photo '.$slot ?></span>
-        </label>
+            <label><input name="remove_experience_photo[]" type="checkbox" value="<?= $slot ?>"> Remove <?= $slot===0?'cover':'photo '.$slot ?></label>
+        </div>
         <?php endforeach; ?>
     </div>
     <?php endif; ?>

@@ -18,7 +18,7 @@ $visible=$category===''?$home['experiences']:array_filter($home['experiences'],s
     $kind=match($item['method']) {'free'=>'Free RSVP','organizer'=>'Organizer registration','manual'=>'Complimentary tickets',default=>'Registration details'};
 ?>
 <article class="wf-club-event-card">
-    <?php if (!empty($item['has_cover'])): ?><img class="wf-event-thumb" src="?view=experience-photo&amp;id=<?= h($item['id']) ?>&amp;slot=0" alt="" loading="lazy"><?php endif; ?>
+    <?php if (!empty($item['has_cover'])): ?><img class="wf-event-thumb" src="?view=experience-photo&amp;id=<?= h($item['id']) ?>&amp;slot=0" alt="<?= h($item['title']) ?>" loading="lazy"><?php endif; ?>
     <div class="wf-club-event-card-top">
         <span class="wf-club-event-date" aria-hidden="true"><span><?= h($date->format('M')) ?></span><strong><?= h($date->format('j')) ?></strong></span>
         <span class="wf-club-event-category"><?= h($home['categories'][$item['category']] ?? '') ?></span>

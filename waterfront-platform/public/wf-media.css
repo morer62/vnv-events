@@ -49,12 +49,11 @@
     margin-top: 1rem;
     grid-template-columns: repeat(auto-fill,minmax(min(100%,9rem),1fr));
 }
-.wf-listing-previews label {
+.wf-listing-previews > div {
     background: white;
     overflow: hidden;
     border: 1px solid #d8ded0;
     border-radius: .8rem;
-    cursor: pointer;
 }
 .wf-listing-previews img {
     display: block;
@@ -62,7 +61,8 @@
     aspect-ratio: 4 / 3;
     object-fit: cover;
 }
-.wf-listing-previews span {
+.wf-listing-previews label {
+    cursor: pointer;
     display: flex;
     align-items: center;
     gap: .4rem;

@@ -1047,7 +1047,7 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <?php elseif (MemberProfiles::enabled() && $memoryTab==='mine'): ?>
 <?php $ownPhotos=$club->community()->myEventPhotos($u); ?>
 <?php if (!$ownPhotos): ?><p>Your event photos will appear here when you upload them to a private album.</p><?php endif; ?>
-<div class="activity-grid album"><?php foreach ($ownPhotos as $photo): ?>
+<div class="activity-grid album" data-wf-gallery aria-label="My event photos"><?php foreach ($ownPhotos as $photo): ?>
 <article><img loading="lazy" src="?view=photo&amp;photo_id=<?= h($photo['id']) ?>" alt="Your event photo">
 <p class="kicker"><?= h($photo['state']==='pending'?'Awaiting review':$photo['state']) ?></p>
 <a class="wf-row-action" href="?view=memories&amp;experience=<?= h($photo['experience_id']) ?>#event-photo-<?= h($photo['id']) ?>"><?= h($photo['title']) ?></a></article>
@@ -1073,7 +1073,7 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <label class="choice"><input required name="photo_consent" value="1" type="checkbox"> I accept the photo guidelines and have permission to share this image. No identifiable children appear in it.</label>
 <?php button('Send for review'); ?></details>
 <?php if (!$gallery['photos']): ?><p>There are no photos in this album yet.</p><?php endif; ?>
-<div class="activity-grid album"><?php foreach ($gallery['photos'] as $photo): $state=['experience'=>$galleryId,'photo_id'=>$photo['id']]; ?>
+<div class="activity-grid album" data-wf-gallery aria-label="Event album"><?php foreach ($gallery['photos'] as $photo): $state=['experience'=>$galleryId,'photo_id'=>$photo['id']]; ?>
 <article id="event-photo-<?= h($photo['id']) ?>"><img loading="lazy" src="?view=photo&amp;photo_id=<?= h($photo['id']) ?>" alt="A photo from this private event">
 <?php if ($photo['post_id']): ?><p class="kicker">Club post</p><?php if ($photo['caption']): ?><p><?= h($photo['caption']) ?></p><?php endif; endif; ?>
 <?php if ($photo['own']): ?>
@@ -1330,7 +1330,7 @@ membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 <?php if ($section === 'moderation' && $admin && Community::enabled()): ?>
 <h2>Photo review</h2>
 <?php $queue=$club->community()->pending($u); if (!$queue): ?><p>No photos awaiting moderation.</p><?php endif; ?>
-<div class="activity-grid album"><?php foreach ($queue as $item): ?><article>
+<div class="activity-grid album" data-wf-gallery aria-label="Photo review"><?php foreach ($queue as $item): ?><article>
 <img loading="lazy" src="?view=photo&amp;photo_id=<?= h($item['id']) ?>" alt="Photo awaiting moderation">
 <h3><?= h($item['event_title']) ?></h3><p><?= h($item['uploader']) ?> · <?= h($item['state']) ?></p>
 <p><?= $item['post_id']?'Club profile and timeline':'Event album only' ?></p>
@@ -1498,7 +1498,20 @@ $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experie
 <?php endif; ?></article><?php endif; endif; ?></section>
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>
-<?php if ($u): closePanel(); else: ?></main>
+<?php if ($u): ?>
+<dialog id="wf-photo-viewer" class="wf-journal-lightbox" aria-label="Photo viewer">
+    <figure>
+        <button type="button" data-close aria-label="Close photo" autofocus>×</button>
+        <img alt="">
+        <p data-photo-error hidden>Photo unavailable.</p>
+        <figcaption class="wf-journal-navigation">
+            <button type="button" data-slide="-1" aria-label="Previous photo">←</button>
+            <span aria-live="polite"></span>
+            <button type="button" data-slide="1" aria-label="Next photo">→</button>
+        </figcaption>
+    </figure>
+</dialog>
+<?php closePanel(); else: ?></main>
 <footer class="wf-public-footer"><a class="brand" href="https://waterfront.vnvevents.com/"><span>The Waterfront</span><small>Mom Club</small></a><p>A VNV Events experience in South Florida.</p><nav aria-label="Support"><a href="?view=privacy">Privacy</a><a href="?view=terms">Terms</a><a href="?view=guidelines">Community guidelines</a><a href="?view=delete">Account deletion</a><a href="mailto:contact@vnvevents.com">Contact</a></nav></footer>
 <?php endif; ?>
 </body></html>

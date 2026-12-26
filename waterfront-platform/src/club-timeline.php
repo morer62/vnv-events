@@ -14,7 +14,7 @@ $friends=array_column($home['connections']['accepted'] ?? [],null,'id');
     <?php if (!$posts): ?>
         <p><?= $postId?'This post is unavailable.':($timelineOwner?'No club posts yet.':'Photos shared with the club will appear here after review.') ?></p>
     <?php else: ?>
-    <div class="wf-post-grid">
+    <div class="wf-post-grid" data-wf-gallery aria-label="Club photos">
         <?php foreach ($posts as $post):
             $authorId=$post['uploader_id'];
             $ownPost=$authorId===$u['id'];
@@ -26,7 +26,7 @@ $friends=array_column($home['connections']['accepted'] ?? [],null,'id');
                 <a href="<?= h($profileLink) ?>"><?= h($post['author']) ?></a>
                 <time datetime="<?= h(gmdate(DATE_ATOM,(int)$post['created_at'])) ?>"><?= h(ExperienceCalendar::localDate($post['created_at'])) ?></time>
             </header>
-            <a class="wf-post-image" href="?view=photo&amp;photo_id=<?= h($post['id']) ?>" target="_blank" rel="noopener" aria-label="Open photo from <?= h($post['title']) ?>">
+            <a class="wf-post-image" href="?view=photo&amp;photo_id=<?= h($post['id']) ?>" data-wf-photo="<?= h($post['title']) ?>" aria-label="Open photo from <?= h($post['title']) ?>">
                 <img loading="lazy" src="?view=photo&amp;photo_id=<?= h($post['id']) ?>" alt="<?= h($post['title']) ?>">
             </a>
             <div class="wf-post-copy">

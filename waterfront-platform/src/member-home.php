@@ -154,7 +154,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     ?>
     <section class="wf-lounge-feature" aria-labelledby="wf-home-next">
         <div class="wf-lounge-feature-art">
-            <img src="<?= h($featuredPhoto ?: 'assets.php?file=home-'.($categoryArtwork[$featuredCategory] ?? 'morning-terrace')) ?>" width="496" height="864" loading="lazy" decoding="async" alt="">
+            <img src="<?= h($featuredPhoto ?: 'assets.php?file=home-'.($categoryArtwork[$featuredCategory] ?? 'morning-terrace')) ?>" width="496" height="864" loading="lazy" decoding="async" alt="<?= $featuredPhoto?h($featured['title']):'' ?>">
             <?php if (!$featuredPhoto): ?><small>Concept image</small><?php endif; ?>
         </div>
         <div class="wf-lounge-feature-copy">
@@ -177,8 +177,14 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         <?php if (in_array('',array_column($horizon,3),true)): ?><p class="wf-lounge-art-note"><?= $showConcepts ? 'Explore by interest · Concept images' : (count(array_filter(array_column($horizon,3)))?'Some images are illustrative':'Concept images') ?></p><?php endif; ?>
         <ul>
             <?php foreach ($horizon as [$label,$href,$image,$photo]): ?>
-            <li><a href="<?= h($href) ?>">
-                <img src="<?= h($photo ?: 'assets.php?file=home-'.$image) ?>" width="496" height="864" loading="lazy" decoding="async" alt="">
+            <li<?= $photo?' class="wf-horizon-photo"':'' ?>>
+                <?php if ($photo): ?>
+                    <a href="<?= h($photo) ?>" data-wf-photo="<?= h($label) ?>" aria-label="Enlarge photo of <?= h($label) ?>">
+                        <img src="<?= h($photo) ?>" width="496" height="864" loading="lazy" decoding="async" alt="">
+                    </a>
+                <?php endif; ?>
+                <a href="<?= h($href) ?>">
+                <?php if (!$photo): ?><img src="<?= h('assets.php?file=home-'.$image) ?>" width="496" height="864" loading="lazy" decoding="async" alt=""><?php endif; ?>
                 <span><?= h($label) ?> <?= panelIcon('arrow') ?></span>
             </a></li>
             <?php endforeach; ?>

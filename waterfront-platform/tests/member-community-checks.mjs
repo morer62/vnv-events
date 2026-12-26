@@ -193,9 +193,9 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
             await editor.locator('summary').click();
             const portfolio=receiver.getByRole('dialog',{name:'Private portfolio'});
             await receiver.locator('.wf-portfolio-strip a').first().click();
-            await portfolio.getByText('1 / 5').waitFor();
+            await portfolio.getByText('1 / 7').waitFor();
             await receiver.keyboard.press('ArrowLeft');
-            await portfolio.getByText('5 / 5').waitFor();
+            await portfolio.getByText('7 / 7').waitFor();
             await receiver.keyboard.press('Escape');
             await portfolio.waitFor({state:'hidden'});
             await receiver.locator('.wf-portrait-header img[src*="slot=1"]').waitFor();

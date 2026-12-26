@@ -4,21 +4,21 @@ $freeSlots=array_diff(range(2,6),$portfolio);
 $defaultSlot = (string)(reset($freeSlots) ?: 0);
 $selectedSlot = $profileErrorAction==='profile-image-save' ? inputText($_POST,'slot') : $defaultSlot;
 ?>
-<section class="wf-profile-card wf-profile-photos" id="profile-photos" aria-labelledby="wf-profile-photo-title" data-wf-gallery>
+<section class="wf-profile-card wf-profile-photos" id="profile-photos" aria-labelledby="wf-profile-photo-title">
     <div class="wf-space-head">
         <div><p class="kicker">Private collection</p><h2 id="wf-profile-photo-title">My portfolio</h2></div>
         <a class="wf-portfolio-add" href="#wf-edit-photos" data-wf-open="wf-edit-photos" data-wf-slot="<?= h($defaultSlot) ?>"><?= panelIcon('image') ?> <?= $freeSlots?'Add photos':'Manage photos' ?></a>
     </div>
     <?php if ($profileSlots): ?>
-        <ul class="wf-portfolio-strip">
+        <ul class="wf-portfolio-strip" data-wf-gallery aria-label="Private portfolio">
         <?php foreach ($profileSlots as $slot):
             $label = MemberProfiles::SLOTS[$slot];
             $url = '?view=profile-photo&id='.rawurlencode($u['id']).'&slot='.$slot;
         ?>
             <li>
-                <?php if ($slot >= 2): ?><a href="<?= h($url) ?>" data-wf-photo="<?= h($label) ?>"><?php endif; ?>
+                <a href="<?= h($url) ?>" data-wf-photo="<?= h($label) ?>">
                 <img src="<?= h($url) ?>" alt="<?= h($label) ?>" loading="lazy">
-                <?php if ($slot >= 2): ?></a><?php endif; ?>
+                </a>
                 <div class="wf-photo-caption">
                     <span><?= h($label) ?></span>
                     <?php startForm('profile-image-remove',['slot'=>$slot]); ?>
@@ -29,19 +29,6 @@ $selectedSlot = $profileErrorAction==='profile-image-save' ? inputText($_POST,'s
         <?php endforeach; ?>
         </ul>
     <?php else: ?><p>Keep up to five favorite photos here, just for you.</p><?php endif; ?>
-    <?php if ($portfolio): ?>
-        <dialog class="wf-journal-lightbox" aria-label="Private portfolio">
-            <figure>
-                <button type="button" data-close aria-label="Close gallery" autofocus>×</button>
-                <img alt="">
-                <figcaption class="wf-journal-navigation">
-                    <?php if (count($portfolio)>1): ?><button type="button" data-slide="-1" aria-label="Previous photo">←</button><?php endif; ?>
-                    <span aria-live="polite"></span>
-                    <?php if (count($portfolio)>1): ?><button type="button" data-slide="1" aria-label="Next photo">→</button><?php endif; ?>
-                </figcaption>
-            </figure>
-        </dialog>
-    <?php endif; ?>
     <details id="wf-edit-photos" class="wf-profile-editor"<?= in_array($profileErrorAction,['profile-avatar-sharing','profile-image-save','profile-image-remove'],true)?' open':'' ?>>
     <summary>Profile &amp; portfolio photos</summary>
     <?php if (!empty($business)): ?>

@@ -30,8 +30,8 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
             <header class="chat-topbar">
                 <a class="chat-back" href="?view=messages">← All conversations</a>
                 <div class="wf-chat-person">
-                    <span class="chat-avatar" aria-hidden="true">
-                        <?php if ($club->memberProfiles()->sharedAvatar($activePeer['id'])): ?><img src="?view=profile-photo&amp;id=<?= h($activePeer['id']) ?>&amp;slot=0" alt="">
+                    <span class="chat-avatar">
+                        <?php if ($club->memberProfiles()->sharedAvatar($activePeer['id'])): ?><img src="?view=profile-photo&amp;id=<?= h($activePeer['id']) ?>&amp;slot=0" alt="<?= h($activePeer['name']) ?>">
                         <?php else: ?><?= h(memberInitials($activePeer['name'])) ?><?php endif; ?>
                     </span>
                     <h3><a href="?view=member-profile&amp;member=<?= h($activePeer['id']) ?>"><?= h($activePeer['name']) ?></a></h3>

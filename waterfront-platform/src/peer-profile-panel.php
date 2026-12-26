@@ -14,7 +14,7 @@ $clubPreview=$relation==='self';
         </div>
         <div class="wf-portrait-identity">
             <div class="wf-portrait-avatar">
-                <?php if ($peerProfile['avatar']): ?><img src="?view=profile-photo&amp;id=<?= h($peerId) ?>&amp;slot=0" alt="">
+                <?php if ($peerProfile['avatar']): ?><img src="?view=profile-photo&amp;id=<?= h($peerId) ?>&amp;slot=0" alt="<?= h($peerProfile['name']) ?>">
                 <?php else: ?><span aria-hidden="true"><?= h(memberInitials($peerProfile['name'])) ?></span><?php endif; ?>
             </div>
             <div class="wf-portrait-heading"><p class="kicker">The Waterfront Mom Club</p><h1><?= h($peerProfile['name']) ?></h1></div>

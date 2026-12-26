@@ -14,7 +14,7 @@ $journalPhoto = static fn(int $slot): string => '?view=experience-photo&id='.raw
 ?>
 <div class="wf-journal wf-event-full">
     <?php if ($journalSlots): ?>
-    <section data-wf-gallery aria-label="Experience photographs">
+    <section data-wf-gallery aria-label="Experience gallery">
         <?php foreach ($journalSlots as $journalIndex=>$journalSlot):
             $journalLabel = $e['title'].' · Photo '.($journalIndex+1);
             if ($journalIndex===1): ?><div class="wf-journal-strip"><?php endif; ?>
@@ -23,17 +23,6 @@ $journalPhoto = static fn(int $slot): string => '?view=experience-photo&id='.raw
                 <?php if (!$journalIndex && count($journalSlots)>1): ?><span>View gallery · <?= count($journalSlots) ?> photos</span><?php endif; ?>
             </a>
         <?php endforeach; if (count($journalSlots)>1): ?></div><?php endif; ?>
-        <dialog class="wf-journal-lightbox" aria-label="Experience gallery">
-            <figure>
-                <button type="button" data-close aria-label="Close gallery" autofocus>×</button>
-                <img alt="">
-                <figcaption class="wf-journal-navigation">
-                    <?php if (count($journalSlots)>1): ?><button type="button" data-slide="-1" aria-label="Previous photo">←</button><?php endif; ?>
-                    <span aria-live="polite"></span>
-                    <?php if (count($journalSlots)>1): ?><button type="button" data-slide="1" aria-label="Next photo">→</button><?php endif; ?>
-                </figcaption>
-            </figure>
-        </dialog>
     </section>
     <?php endif; ?>
     <div class="wf-journal-info<?= $journalAddress!==''?' has-venue':'' ?>">

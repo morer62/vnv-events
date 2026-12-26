@@ -13,7 +13,7 @@ $roleLabel=$partner?'Waterfront Partner Circle':'The Waterfront Mom Club';
 ?>
 <header class="wf-portrait-header<?= $organizationPage?' is-organization':'' ?>">
     <div class="wf-portrait-landscape">
-        <img alt="" src="<?= h($coverUrl) ?>" fetchpriority="high">
+        <img alt="<?= $ownerCover?'Your cover photo':'' ?>" src="<?= h($coverUrl) ?>" fetchpriority="high">
         <?php if (!$ownerCover): ?><small>Concept image</small><?php endif; ?>
         <?php if ($profileExtras): ?>
             <a href="<?= $organizationPage?'?view=profile#wf-edit-photos':'#profile-photos' ?>" data-wf-open="wf-edit-photos" data-wf-slot="1" class="wf-cover-action" aria-label="Manage cover and profile photos"><?= panelIcon('image') ?> Photos</a>

@@ -109,6 +109,9 @@ function wfReviewIdentity(Club $club, array $admin, array $person, ?array $appli
                 <div class="wf-profile-bio"><?= wfRich($application['introduction']) ?></div>
                 <a class="wf-review-phone" href="tel:+<?= h(preg_replace('/\D+/', '', $application['phone'])) ?>"><?= h($application['phone']) ?></a>
                 <?php if ($application['preferences'] ?? null) wfApplicationPreferences($application['preferences']); ?>
+                <?php if (!$application['preferences']): ?>
+                    <p class="wf-review-meta">No additional interests, outing preferences or social profiles were submitted with this application.</p>
+                <?php endif; ?>
             <?php endif; ?>
             <?php if ($details && ($details['bio']!=='' || $details['social'] || $details['interests'])): ?>
                 <h4>Shared with Level 1</h4>

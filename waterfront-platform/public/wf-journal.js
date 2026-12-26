@@ -89,32 +89,83 @@ for (const editor of document.querySelectorAll('[data-wf-editor]')) {
     });
 }
 
-for (const gallery of document.querySelectorAll('[data-wf-gallery]')) {
-    const dialog = gallery.querySelector('dialog');
-    if (!dialog?.showModal) continue;
+const photoViewer = document.getElementById('wf-photo-viewer');
+if (photoViewer?.showModal) {
+    const dialog = photoViewer;
     const image = dialog.querySelector('img');
     const caption = dialog.querySelector('[aria-live]');
-    const photos = Array.from(gallery.querySelectorAll('a[data-wf-photo]'));
+    const error = dialog.querySelector('[data-photo-error]');
+    const navigation = dialog.querySelector('figcaption');
+    const photoSelector = [
+        'a[data-wf-photo]', 'img[data-wf-photo-preview]', 'img.wf-partner-image', 'img.wf-partner-logo',
+        'img[src^="?view=application-photo&"]', 'img[src^="?view=profile-photo&"]',
+        'img[src^="?view=sponsor-photo&"]', 'img[src^="?view=service-photo&"]',
+        'img[src^="?view=experience-photo&"]', 'img[src^="?view=photo&"]'
+    ].join(',');
+    let photos = [];
     let current = 0;
+    let startX = null;
+    function triggerFor(element) {
+        return element.closest('a[data-wf-photo]') || element.closest(photoSelector);
+    }
+    for (const item of document.querySelectorAll(photoSelector)) {
+        if (triggerFor(item) !== item || item.closest('.chat-card')) continue;
+        item.setAttribute('aria-haspopup', 'dialog');
+        if (item.tagName === 'IMG') {
+            item.tabIndex = 0;
+            item.title = 'Enlarge photo';
+        }
+    }
     function show(index) {
         current = (index + photos.length) % photos.length;
-        image.src = photos[current].href;
-        image.alt = photos[current].dataset.wfPhoto;
+        const selected = photos[current];
+        image.alt = selected.dataset.wfPhoto || selected.alt || 'Club photo';
+        error.hidden = true;
+        image.src = selected.href || selected.currentSrc || selected.src;
         caption.textContent = (current + 1) + ' / ' + photos.length;
     }
-    photos.forEach((photo, index) => photo.addEventListener('click', event => {
+    function open(event) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const photo = triggerFor(event.target);
+        if (!photo || photo.hidden || (!photo.href && !photo.getAttribute('src'))) return;
+        if (event.type === 'keydown' && (photo.tagName !== 'IMG' || !['Enter', ' '].includes(event.key))) return;
         event.preventDefault();
-        show(index);
+        event.stopPropagation();
+        const gallery = photo.closest('[data-wf-gallery]');
+        photos = gallery ? Array.from(gallery.querySelectorAll(photoSelector)).filter(item => triggerFor(item) === item) : [photo];
+        dialog.setAttribute('aria-label', gallery?.getAttribute('aria-label') || 'Photo viewer');
+        navigation.hidden = photos.length < 2;
+        show(photos.indexOf(photo));
         dialog.showModal();
-    }));
+    }
+    document.addEventListener('click', open, true);
+    document.addEventListener('keydown', open, true);
+    image.addEventListener('error', () => { error.hidden = false; });
     dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', event => {
         if (event.target === dialog) dialog.close();
     });
+    dialog.addEventListener('close', () => {
+        image.removeAttribute('src');
+        image.alt = '';
+        photos = [];
+        startX = null;
+    });
     dialog.querySelectorAll('[data-slide]').forEach(button => button.addEventListener('click', () => show(current + Number(button.dataset.slide))));
     dialog.addEventListener('keydown', event => {
-        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') show(current + (event.key === 'ArrowRight' ? 1 : -1));
+        if (photos.length > 1 && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+            event.preventDefault();
+            show(current + (event.key === 'ArrowRight' ? 1 : -1));
+        }
+    });
+    image.addEventListener('touchstart', event => {
+        startX = event.touches.length === 1 ? event.touches[0].clientX : null;
+    }, {passive: true});
+    image.addEventListener('touchend', event => {
+        if (startX === null || photos.length < 2) return;
+        const distance = event.changedTouches[0].clientX - startX;
+        startX = null;
+        if (Math.abs(distance) > 50) show(current + (distance < 0 ? 1 : -1));
     });
 }
 

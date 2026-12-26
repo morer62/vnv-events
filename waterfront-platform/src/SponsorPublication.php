@@ -50,7 +50,7 @@ trait SponsorPublication
                 throw new ClubError('Review the organization and its first experience before publishing.',409);
             }
             if ($first && !$verified) throw new ClubError('Review the first experience and preferred pricing before publishing.');
-            if ($first && MembershipBilling::parseDollars($row['vendor_price'] ?? '')>0 && !$this->club->workspaceEvent($admin,$first)['checkout_url']) {
+            if ($first && !$this->club->workspaceEvent($admin,$first)['checkout_url'] && MembershipBilling::displayVendorPrice($row['vendor_price'] ?? '')!=='$0.00') {
                 throw new ClubError('A paid experience needs an external booking link before publication.',409);
             }
             if ($row['state']==='pending') {

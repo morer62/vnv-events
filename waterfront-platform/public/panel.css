@@ -827,6 +827,10 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-lounge-horizon li{min-width:0}
 .wf-panel #content .wf-lounge-horizon li>a{display:flex;align-items:flex-end;position:relative;isolation:isolate;min-height:clamp(6.5rem,20vw,12.5rem);overflow:hidden;border-radius:.66rem;background:var(--lounge-green);color:#fff;text-decoration:none}
 .wf-lounge-horizon li img{object-position:center 59%;z-index:-1}
+.wf-lounge-horizon .wf-horizon-photo {position:relative}
+.wf-panel #content .wf-lounge-horizon .wf-horizon-photo > a:last-child {
+    position:absolute;inset:auto 0 0;min-height:44px;background:transparent;
+}
 .wf-lounge-horizon li span{display:flex;flex:1;align-items:flex-end;justify-content:space-between;gap:.14rem;min-width:0;padding:1.25rem .45rem .5rem;background:linear-gradient(transparent,#17281df0 49%);font:400 clamp(.81rem,2vw,1.18rem)/1.05 var(--lounge-serif);overflow-wrap:anywhere}
 .wf-lounge-horizon li svg{width:13px;height:13px}
 @media(max-width:600px){

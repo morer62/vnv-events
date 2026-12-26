@@ -15,7 +15,7 @@ if ($sponsorId!==''):
     </label><?php endif; ?>
     <?php if ($sponsor && $business): ?>
         <section class="wf-profile-card wf-business-profile<?= $business['photo']?' has-photo':'' ?>">
-            <?php if ($business['photo']): ?><img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($sponsorId) ?>" alt=""><?php endif; ?>
+            <?php if ($business['photo']): ?><img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($sponsorId) ?>" alt="<?= h($sponsor['organization']) ?>"><?php endif; ?>
             <div class="wf-business-intro">
             <h2><?= h($sponsor['organization']) ?></h2>
             <?php wfBusinessDetails($sponsor,$business); ?>

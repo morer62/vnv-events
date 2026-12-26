@@ -697,6 +697,12 @@ try {
             await review.getByText('Sailing',{exact:true}).waitFor();
             assert.doesNotMatch(await review.innerText(),/100 N Andrews/);
             const photo=await review.getByRole('img',{name:/Application photo/}).getAttribute('src');
+            await review.getByRole('img',{name:/Application photo/}).click();
+            const viewer=admin.getByRole('dialog',{name:'Photo viewer'});
+            await viewer.getByRole('button',{name:'Close photo'}).waitFor();
+            assert.equal(await viewer.locator('img').getAttribute('src'),new URL(photo,admin.url()).href);
+            await viewer.getByRole('button',{name:'Close photo'}).click();
+            await viewer.waitFor({state:'hidden'});
             assert.match((await admin.request.get(origin+'/club/index.php'+photo)).headers()['content-type'],/^image\/jpeg/);
             const visitor = await browser.newContext();
             assert.equal((await visitor.request.get(origin+'/club/index.php'+photo)).status(),401);

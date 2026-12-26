@@ -5,6 +5,7 @@ $business=$club->sponsors()->details($u,$serviceOwner);
 $publicationApproved=$club->sponsors()->publication($serviceOwner);
 $canAuthorizeSponsor=!empty($annualBillingReady['sponsor_cents']) || $club->billing()->gate(null,$applicant['email'])['sandbox'];
 $reviewExperience=null;
+$reviewPrice=MembershipBilling::displayVendorPrice($annualPath['vendor_price'] ?? '');
 if (!empty($business['first_experience_id'])) {
     $candidate=$club->workspaceEvent($u,$business['first_experience_id']);
     if ($candidate['host_user_id']===$serviceOwner) $reviewExperience=$candidate;
@@ -25,12 +26,12 @@ if (!empty($business['first_experience_id'])) {
 <article class="wf-profile-card wf-review-experience">
     <p class="kicker">First experience</p>
     <h3><?= h($reviewExperience['title'] ?? $annualPath['vendor_title']) ?></h3>
-    <p>Preferred member price · <?= h(MembershipBilling::displayVendorPrice($annualPath['vendor_price'] ?? '')) ?></p>
+    <p>Preferred member price · <?= h($reviewPrice ?: 'Not provided') ?></p>
     <?php if ($reviewExperience): $e=$reviewExperience; ?>
         <p><?= h(ExperienceCalendar::localDate($e['starts_at'])) ?> · <?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?> · <?= h($e['location']) ?> · <?= (int)$e['capacity'] ?> places</p>
         <?php require __DIR__.'/experience-journal.php'; ?>
         <?php if ($e['checkout_url']): ?><p><a href="<?= h($e['checkout_url']) ?>" target="_blank" rel="noopener noreferrer">Review external booking link ↗</a></p><?php endif; ?>
-        <?php if (!$e['checkout_url'] && MembershipBilling::parseDollars($annualPath['vendor_price'] ?? '')>0): ?>
+        <?php if (!$e['checkout_url'] && $reviewPrice!=='' && $reviewPrice!=='$0.00'): ?>
             <p>Before publishing, add the organizer’s booking link in the experience details.</p>
         <?php endif; ?>
         <a class="wf-row-action" href="?view=operations&amp;section=events&amp;details=<?= h($e['id']) ?>">Open experience</a>
