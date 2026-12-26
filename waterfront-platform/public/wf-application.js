@@ -120,6 +120,7 @@
     const social = form.querySelector('[data-wf-social]');
     const socialEntry = social.querySelector('[data-wf-social-entry]');
     const socialInput = social.querySelector('#wf-social-input');
+    const supportedNetworks = social.querySelector('#wf-social-networks strong').textContent;
     const socialList = social.querySelector('[data-wf-social-list]');
     const feedback = social.querySelector('[data-wf-social-feedback]');
     const fields = [...social.querySelectorAll('[data-hosts]')];
@@ -148,7 +149,7 @@
         const valid = input && url.protocol === 'https:' && !url.username && !url.password && !url.port
             && url.pathname.replaceAll('/', '') && url.href.length <= 300;
         if (!valid) {
-            socialInput.setCustomValidity('Paste a complete HTTPS profile link from one of the four supported networks.');
+            socialInput.setCustomValidity('Use an HTTPS profile link from ' + supportedNetworks + '.');
             socialInput.reportValidity();
             return false;
         }

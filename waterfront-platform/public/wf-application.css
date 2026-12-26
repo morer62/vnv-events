@@ -264,6 +264,8 @@ body:has(.wf-application-invite[open]) { overflow: hidden; }
 .wf-outings input:checked + span { color: #fff; background: #174f46; border-color: #174f46; }
 .wf-outings input:focus-visible + span { outline: 3px solid #b4995d; outline-offset: 2px; }
 .wf-application-social p { margin: .3rem 0; color: #53665e; font-size: .91rem; }
+#wf-social-networks { grid-column: 1 / -1; margin: 0; }
+#wf-social-networks strong { color: var(--application-ink); font-weight: 600; }
 @media(max-width:600px) {
     .wf-application-invite[open] { grid-template-columns: 1fr; width: min(92vw, 460px); }
     .wf-invite-art { height: clamp(115px, 24dvh, 215px); }

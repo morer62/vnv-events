@@ -5,6 +5,8 @@ $interests = $retry ? ($_POST['application_interests'] ?? []) : ($preferences['i
 $outings = $retry ? ($_POST['outings'] ?? []) : ($preferences['outings'] ?? []);
 $interests = is_array($interests) ? array_slice(array_filter($interests, 'is_string'), 0, ApplicationProfiles::MAX_INTERESTS) : [];
 $outings = is_array($outings) ? $outings : [];
+$networks = array_column(MemberProfiles::NETWORKS, 0);
+$lastNetwork = array_pop($networks);
 ?>
 <div data-wf-application-step="3">
     <h3>What would you love to do?</h3>
@@ -41,7 +43,7 @@ $outings = is_array($outings) ? $outings : [];
     </fieldset>
     <div class="wf-application-social" data-wf-social>
         <label for="wf-social-input"><span>Social profiles <small>(optional)</small></span></label>
-        <p>Paste a full Instagram, Facebook, LinkedIn or TikTok profile link. Only you and the club administrators can see it here.</p>
+        <p>Only you and the club administrators can see your links.</p>
         <div data-wf-social-fields>
             <?php foreach (MemberProfiles::NETWORKS as $key=>[$label,$hosts]): ?>
                 <label><?= h($label) ?><input name="social_<?= h($key) ?>" maxlength="300" data-hosts="<?= h(implode(',',$hosts)) ?>"
@@ -50,7 +52,8 @@ $outings = is_array($outings) ? $outings : [];
         </div>
         <div class="wf-chip-list" data-wf-social-list></div>
         <div class="wf-entry-line" data-wf-social-entry hidden>
-            <input id="wf-social-input" type="text" inputmode="url" autocomplete="off" maxlength="300" placeholder="Paste a profile link">
+            <p id="wf-social-networks">Paste a profile link from <strong><?= h(implode(', ', $networks).' or '.$lastNetwork) ?></strong>.</p>
+            <input id="wf-social-input" type="text" inputmode="url" autocomplete="off" maxlength="300" placeholder="Paste a profile link" aria-describedby="wf-social-networks">
             <button type="button" data-wf-add-social>Add link</button>
         </div>
         <p data-wf-social-feedback role="status"></p>
