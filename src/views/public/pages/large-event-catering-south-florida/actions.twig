@@ -1,0 +1,50 @@
+// Without JS, all service plans and station cards remain visible.
+  const picks = document.querySelector('.le-picks');
+  const buttons = Array.from(picks.querySelectorAll('button'));
+  function chooseFormat(active) {
+    buttons.forEach(button => {
+      const selected = button === active;
+      button.setAttribute('aria-pressed', String(selected));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+    });
+  }
+  buttons.forEach(button => button.addEventListener('click', () => chooseFormat(button)));
+  chooseFormat(buttons[0]);
+  picks.hidden = false;
+  const more = document.querySelector('.le-more');
+  if (more) {
+    const label = more.textContent;
+    const additional = Array.from(document.querySelectorAll('#le-menu .cs-card')).slice(3);
+    function expandMenu(open) {
+      additional.forEach(card => { card.hidden = !open; });
+      more.textContent = open ? 'Show fewer stations' : label;
+      more.setAttribute('aria-expanded', String(open));
+    }
+    more.addEventListener('click', () => {
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      expandMenu(open);
+      if (open) additional[0].querySelector('a')?.focus();
+      else document.getElementById('services').scrollIntoView({block:'start'});
+    });
+    expandMenu(false);
+    more.hidden = false;
+  }
+  // Replace only lines inserted by this page. Never discard a guest's edits.
+  const generatedLines = new Map();
+  function applyPlanDetail(key, value) {
+    const field = document.getElementById('vnv_details');
+    if (!field) return;
+    const old = generatedLines.get(key);
+    const lines = field.value.split('\n');
+    const index = old ? lines.indexOf(old) : -1;
+    const line = value ? key + ': ' + value : '';
+    if (index !== -1) lines.splice(index, 1);
+    if (line && !lines.some(text => text.trim().startsWith(key + ':'))) {
+      lines.unshift(line);
+      generatedLines.set(key, line);
+    }
+    field.value = lines.join('\n').replace(/^\n|\n$/g, '');
+  }
+  document.querySelectorAll('[data-le-format]').forEach(link => {
+    link.addEventListener('click', () => applyPlanDetail('Event format', link.dataset.leFormat), true);
+  });

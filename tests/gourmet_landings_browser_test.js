@@ -106,6 +106,24 @@ function pageUrl(route, params = {}) {
         assert.equal(await page.locator('h1').count(), 1);
         assert.equal(await page.locator('#vnvRequestForm [name=form_source]').inputValue(), 'gourmet_large_events');
         assert.equal(await page.locator('#vnv_guest_count').inputValue(), '');
+        assert.equal(await page.locator('.le-picks button').count(), 4);
+        for (const name of ['Brunches', 'Galas & fundraisers', 'Weddings & social events', 'Corporate events']) {
+          const choice = page.getByRole('button', { name, exact: true });
+          await choice.click();
+          assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+          assert.equal(await page.locator('.le-format:visible').count(), 1);
+          assert.equal(await page.locator('.le-format:visible').getAttribute('id'), await choice.getAttribute('aria-controls'));
+        }
+        await page.locator('.le-format:visible [data-le-format]').click();
+        assert.equal(await page.locator('#vnv_details').inputValue(), 'Event format: Corporate event');
+        await page.keyboard.press('Escape');
+        if (await page.locator('.le-more').count()) {
+          const cards = page.locator('#le-menu [data-station-card]');
+          assert.equal(await page.locator('#le-menu [data-station-card]:visible').count(), 3);
+          await page.locator('.le-more').click();
+          assert.equal(await page.locator('#le-menu [data-station-card]:visible').count(), await cards.count());
+          await page.locator('.le-more').click();
+        }
         await page.locator('[data-guests="300"]').click();
         await page.locator('#cs-window').selectOption('60');
         assert.equal(await page.locator('#cs-rate').textContent(), '5 guests per minute');
@@ -115,6 +133,7 @@ function pageUrl(route, params = {}) {
         assert.equal(await page.locator('#vnv_guest_count').inputValue(), '300');
         assert((await page.locator('#vnvSelectedServicesInput').inputValue()).includes('Catering'));
         assert((await page.locator('#vnv_details').inputValue()).includes('60 minutes'));
+        assert((await page.locator('#vnv_details').inputValue()).includes('Event format: Corporate event'));
         assert.equal(await page.locator('#vnvRequestForm').evaluate(f => new FormData(f).get('gourmet_campaign[gclid]')), params.gclid || null);
         await ctx.close();
         checked++;

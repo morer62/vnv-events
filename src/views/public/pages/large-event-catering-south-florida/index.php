@@ -17,11 +17,11 @@ $router->get(function () {
         'comparison_schema' => CateringLandingProductService::comparisonSchema($catalog, $title, $canonical),
         'seo' => [
             'title' => $title . ' | VNV Events',
-            'description' => 'Planning for 100 or more guests? Compare live food stations and plan timing, staffing and layout for a company lunch, banquet or wedding in South Florida.',
+            'description' => 'South Florida catering for galas, weddings, private celebrations and corporate events. Plan your menu, service staff and event timeline with VNV Events.',
             'canonical' => $canonical,
             'og_type' => 'website',
-            'og_image' => 'https://vnvevents.com/assets/images/service_photos/pasta_station_1.webp',
-            'og_image_alt' => 'Live pasta catering by VNV Events',
+            'og_image' => 'https://vnvevents.com/assets/images/commitment/reception.webp',
+            'og_image_alt' => 'Reception tables set for dinner under chandeliers',
         ],
     ]);
 });

@@ -1,0 +1,82 @@
+<section class="cs-hero le-hero" aria-labelledby="le-title">
+  <img class="le-room" src="{{ asset_for('assets/images/commitment/reception.webp') }}" fetchpriority="high" alt="A reception with formal place settings and a buffet along the far wall">
+  <div class="cs-wrap">
+    <span class="cs-eyebrow">VNV Gourmet · South Florida · 100+ guests</span>
+    <h1 id="le-title">Catering for galas, weddings <em>&amp; large events</em></h1>
+    <p>By the first toast, you should be at your table with your guests. We coordinate chefs, servers and station openings with your venue and planner so dinner fits the evening.</p>
+    <div class="cs-actions">
+      <a class="cs-btn" href="{{ path('') }}?request_service=catering#vnvRequestModal" data-vnv-open-request data-vnv-request-service="catering">Request a proposal</a>
+      <a class="cs-btn alt" href="#service-examples">See service plans</a>
+    </div>
+    <div class="le-contact">
+      <a href="tel:{{ phone_number }}" data-cs-call>Call (305) 204-5427</a>
+      <a href="https://wa.me/{{ whatsapp_number }}" target="_blank" rel="noopener" data-cs-whatsapp>WhatsApp</a>
+    </div>
+  </div>
+</section>
+<div class="le-strip">
+  <div class="cs-wrap"><strong>200+</strong><span>events a year across VNV Events, from private celebrations to corporate productions</span><span>Miami-Dade · Broward · Palm Beach</span></div>
+</div>
+{% set formats = [
+  {name:'Galas & fundraisers', subject:'Gala or fundraiser', title:'Dinner before the first award', image:'productions/vanguard-business-gala-hero.jpg', alt:'Gala tables and glassware under violet stage lighting',
+    steps:[
+      ['Before doors open','We walk the room with your venue team, checking where staff can replenish the buffet without crossing the stage or the main aisle.'],
+      ['Cocktail hour','We position appetizers away from check-in so guests can greet one another while arrivals continue.'],
+      ['Dinner & awards','We invite tables to dinner in groups and agree with the emcee when to pause clearing so the room is quiet for the first speaker.']
+    ]},
+  {name:'Weddings & social events', subject:'Wedding or private celebration', title:'From the first toast to the last dance', image:'service_photos/appetizers_lite.webp', alt:'Hors d’oeuvres arranged at different heights for a cocktail reception',
+    steps:[
+      ['Arrival','For a wedding, quinceañera or milestone birthday, we match the presentation to the room and keep the entrance clear for family and photos.'],
+      ['The main course','We can pair a carving station with pasta and a salad bar, placing the lines away from the dance floor. Carving is subject to availability.'],
+      ['Cake & dessert','We coordinate the cake cutting with your planner and photographer, then open the crepe station while guests return to the dance floor.']
+    ]},
+  {name:'Corporate events', subject:'Corporate event', title:'A full room on one lunch break', image:'vnv-gourmet-corporate.webp', alt:'A guest selecting fresh vegetables at a catered buffet',
+    steps:[
+      ['Before the session ends','We confirm how many people will leave the room at once and map a clear route from the meeting space to lunch.'],
+      ['Lunch service','We can open parallel serving lines, assign staff to replenish each one and position drinks separately so guests can keep moving.'],
+      ['Back to the program','We plan clearing around the next presentation. For a tight turnaround, ask about individually packed meals or a separate pickup area.']
+    ]},
+  {name:'Brunches', subject:'Brunch', title:'A relaxed brunch, even at peak arrival', image:'service_photos/brunch_tation_lite.webp', alt:'A catered brunch station with a selection of breakfast dishes',
+    steps:[
+      ['The first arrivals','We set up coffee and cold drinks away from the live cooking line so early guests can settle in.'],
+      ['The busiest hour','Pair a live omelet station with ready-to-serve fruit and pastries. Guests can start eating while the chef prepares each order.'],
+      ['A sweet finish','We time a crepe station around your final toast and plan equipment pickup with the venue before the event begins.']
+    ]}
+] %}
+<section class="le-examples" id="service-examples" aria-labelledby="le-examples-title">
+  <div class="cs-wrap">
+    <span class="cs-eyebrow">Sample service plans</span>
+    <h2 id="le-examples-title">How we serve your guests</h2>
+    <div class="le-picks" role="group" aria-label="Choose an event format" hidden>
+      {% for format in formats %}<button type="button" aria-controls="le-plan-{{ loop.index }}" aria-pressed="{{ loop.first ? 'true' : 'false' }}">{{ format.name }}</button>{% endfor %}
+    </div>
+    {% for format in formats %}
+    <article class="le-format" id="le-plan-{{ loop.index }}" aria-labelledby="le-name-{{ loop.index }}">
+      <img src="{{ asset_for('assets/images/' ~ format.image) }}" width="800" height="720" alt="{{ format.alt }}" loading="lazy" decoding="async">
+      <div>
+        <h3 id="le-name-{{ loop.index }}">{{ format.title }}</h3>
+        <ol>{% for step in format.steps %}<li><strong>{{ step[0] }}</strong><p>{{ step[1] }}</p></li>{% endfor %}</ol>
+        <a class="le-link" href="{{ path('') }}?request_service=catering#vnvRequestModal" data-vnv-open-request data-vnv-request-service="catering" data-le-format="{{ format.subject }}">Request a similar plan <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+    {% endfor %}
+    <p class="cs-note">Your proposal specifies the menu, number of serving points, staffing and equipment. We also agree on setup access, service times and breakdown with your venue. <a href="#service-plan">Check the pace for your guest count ↓</a></p>
+  </div>
+</section>
+<section class="le-work" aria-labelledby="le-work-title">
+  <div class="cs-wrap">
+    <div>
+      <span class="cs-eyebrow">Behind the scenes</span>
+      <h2 id="le-work-title">Our work in South Florida</h2>
+      <h3>Shake-A-Leg Miami</h3>
+      <p>VNV provided catering and event décor for this Miami nonprofit.</p>
+      <h3>Victoria Venezuela Foundation</h3>
+      <p>For the charity golf tournament at The Club at Weston Hills, we coordinated guest check-in, wristbands, sound, audiovisual support and décor. The foundation’s website and app shared one guest list, so the welcome team could track arrivals at the door.</p>
+      <a class="le-link" href="{{ path('nonprofit-partnerships/') }}#event-stories">See the projects and photo gallery <span aria-hidden="true">↗</span></a>
+    </div>
+    <figure>
+      <img src="{{ asset_for('assets/images/case-studies/victoria-venezuela-2026-P4189.webp') }}" alt="The registration team at work at the Victoria Venezuela Foundation golf tournament" width="1200" height="800" loading="lazy" decoding="async">
+      <figcaption>Victoria Venezuela Foundation · Weston, FL · November 2026</figcaption>
+    </figure>
+  </div>
+</section>

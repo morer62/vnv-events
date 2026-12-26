@@ -11,6 +11,9 @@ function trackingScripts(relativePath) {
     .replace(/{% if ads_mode %}([\s\S]*?){% endif %}/g, '$1');
   return Array.from(template.matchAll(/<script>([\s\S]*?)<\/script>/g), (match) => match[1])
     .filter((script) => /vnvTrackMarketingEvent|generate_lead/.test(script))
+    // This fixture visits the station comparison page. The large-event variant
+    // and its interactive quote details run in gourmet_landings_browser_test.js.
+    .map((script) => script.replace(/{% if large_event\|default\(false\) %}[\s\S]*?{% endif %}/g, ''))
     .map((script) => script.replace(/{{[\s\S]*?}}/g, (tag) => tag.includes('ref_code') ? 'GA-QA-123' : tag.includes('public_event_request_receipt') ? 'null' : ''));
 }
 
