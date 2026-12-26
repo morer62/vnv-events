@@ -10,7 +10,8 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
-$pagePolicy = "Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com";
+$fontPolicy = "style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com";
+$pagePolicy = "Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com; $fontPolicy";
 header($pagePolicy);
 
 function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -51,7 +52,7 @@ function startForm(string $action, array $state = [], bool $upload = false, stri
     foreach ($state as $k => $v) echo '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
 }
 function button(string $label): void { echo '<button>' . h($label) . '</button></form>'; }
-function annualCardPolicy(array $provider): void
+function annualCardPolicy(array $provider, string $fontPolicy): void
 {
     $stripe=$provider['type']==='stripe';
     $sdk=$stripe?'https://js.stripe.com https://*.js.stripe.com':
@@ -59,8 +60,8 @@ function annualCardPolicy(array $provider): void
     $frames=$stripe?$sdk.' https://hooks.stripe.com':$sdk;
     $connections=$stripe?'https://api.stripe.com https://r.stripe.com https://m.stripe.network':
         $sdk.' '.($provider['environment']==='sandbox'?'https://pci-connect.squareupsandbox.com':'https://pci-connect.squareup.com');
-    $squareAssets=$stripe?'':"; style-src 'self' $sdk; font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net";
-    header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps $frames; script-src 'self' $sdk; connect-src 'self' $connections; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com".$squareAssets);
+    $assets=$stripe?$fontPolicy:"style-src 'self' https://fonts.googleapis.com $sdk; font-src 'self' https://fonts.gstatic.com https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net";
+    header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps $frames; script-src 'self' $sdk; connect-src 'self' $connections; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com; $assets");
 }
 function membershipWorkspaceUrl(array $changes = []): string
 {
@@ -475,7 +476,7 @@ try {
         }
         if ($view==='billing' && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
             $profileCardProvider=$club->paymentProviders()->annualPublicConfig($u['email']);
-            if ($profileCardProvider) annualCardPolicy($profileCardProvider);
+            if ($profileCardProvider) annualCardPolicy($profileCardProvider, $fontPolicy);
         }
     }
     $signupDraft = [];
