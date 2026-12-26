@@ -725,6 +725,8 @@ try {
     assert.match(homeMap,/id="community"/);
     const places=JSON.parse(homeMap.match(/data-map="([^"]+)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
     assert.equal(places.profiles.find(p=>p.name===organizerTitle).city,'Miami Beach');
+    const organizerDay=places.profiles.find(p=>p.name===organizerTitle).day;
+    assert.match(organizerDay,/^\d{4}-\d{2}-\d{2}$/);
     assert.ok(places.profiles.find(p=>p.name===organizerTitle).following);
     assert.ok(places.unplaced.some(p=>p.name===hostTitle));
     assert.equal(places.unplaced.find(p=>p.name===hostTitle).photo,'?view=experience-photo&id='+hostEventId+'&slot=0');
@@ -989,6 +991,13 @@ try {
                     await map.locator('[data-center]').selectOption('Miami');
                     await map.locator('[data-category]').selectOption('solo');
                     await map.locator('[data-followed]').check();
+                    assert.equal(await map.locator('[data-kind=all]').getAttribute('aria-pressed'),'true');
+                    const dateFilter=map.locator('[data-date]');
+                    await dateFilter.fill('2099-01-01');
+                    assert.equal(await map.locator('[data-profiles] a, [data-unplaced-list] a, .wf-map-marker').count(),0);
+                    await dateFilter.fill(organizerDay);
+                    assert.equal(await map.locator('[data-kind=experience]').getAttribute('aria-pressed'),'true');
+                    assert.equal(await map.locator('[data-profiles] .sponsor').count(),0);
                     await map.locator('[data-profiles]').getByRole('link',{name:new RegExp(organizerTitle)}).waitFor();
                     const bubble=map.locator('.wf-map-marker.experience').first();
                     await bubble.click();
@@ -1001,11 +1010,20 @@ try {
                     assert.ok(await preview.isVisible());
                     await page.keyboard.press('Escape');
                     assert.ok(await preview.isHidden());
+                    await map.locator('[data-clear-date]').click();
+                    assert.equal(await dateFilter.inputValue(),'');
+                    assert.ok(await map.locator('[data-followed]').isChecked());
                     await map.locator('[data-radius]').selectOption('25');
                     await map.locator('[data-kind=sponsor]').click();
+                    assert.ok(await dateFilter.isHidden());
                     await map.locator('[data-profiles]').getByRole('link',{name:/QA Courtesy Studio/}).waitFor();
                     await map.locator('[data-kind=member]').click();
                     assert.equal(await map.locator('[data-profiles] .sponsor').count(),0);
+                    assert.ok(await map.locator('[data-category]').isHidden());
+                    await map.locator('[data-reset]').click();
+                    assert.equal(await map.locator('[data-radius]').inputValue(),'10');
+                    assert.equal(await map.locator('[data-kind=all]').getAttribute('aria-pressed'),'true');
+                    assert.ok(await map.locator('[data-unplaced-list]').getByRole('link',{name:new RegExp(hostTitle)}).isVisible());
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
                     for (const shortcut of await shortcuts.getByRole('link').all()) {
                         await assertContrast(shortcut);

@@ -108,6 +108,7 @@ final class CommunityMap
                 if ($host) $hostCategories[$host['user_id']][$event['category']]=true;
                 $entry=['name'=>$event['title'],'type'=>'experience','category'=>$event['category'],
                     'photo'=>!empty($event['has_cover']) ? '?view=experience-photo&id='.$eventId.'&slot=0' : '',
+                    'day'=>ExperienceCalendar::localTime($event['starts_at'])->format('Y-m-d'),
                     'date'=>ExperienceCalendar::localDate($event['starts_at']),
                     'following'=>(bool)($host['following']??false),
                     'url'=>'?view=experiences&details='.$eventId.'#discover-details'];

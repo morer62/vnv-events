@@ -85,7 +85,7 @@
 .wf-home-event:hover strong { text-decoration:underline; }
 .wf-home-calendar footer { margin-top:.65rem; }
 .wf-home-calendar footer a { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; }
-.wf-community-top, .wf-map-controls, .wf-map-controls [role=group] {
+.wf-community-top, .wf-map-toolbar, .wf-map-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -118,24 +118,73 @@
 .wf-map-preference form + form { margin-top: .65rem; }
 .wf-map-preference p { margin: .75rem 0; font-size: .93rem; }
 .wf-map-controls { margin-bottom: 1rem; }
-.wf-map-controls [role=group] { margin-right: auto; gap: .35rem; }
-.wf-map-controls label { margin: 0; font-size: .88rem; font-weight: 650; }
-.wf-map-controls .wf-map-followed { display:flex; align-items:center; min-height:44px; gap:.5rem; }
-.wf-map-followed input { width:1.1rem; height:1.1rem; accent-color:var(--green); }
-.wf-map-controls select:disabled, .wf-map-followed:has(input:disabled) { opacity:.6; }
-.wf-panel #content .wf-map-controls button, .wf-map-controls select {
-    border: 1px solid #afc4b9;
-    background: #fffcf6;
+.wf-map-toolbar { justify-content: space-between; margin-bottom: .85rem; }
+.wf-map-toolbar [role=group] {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: .25rem;
+    background: #edf1e9;
+    border: 1px solid #dde4d9;
+    padding: .25rem;
+    border-radius: 1.6rem;
+    flex: 1 1 26rem;
+    max-width: 36rem;
+    min-width: 0;
+}
+.wf-map-actions { justify-content: space-between; gap: .6rem 1.2rem; }
+.wf-map-controls label { margin: 0; font-size: .88rem; font-weight: 650; min-width: 0; }
+.wf-map-controls .wf-map-followed { display:flex; align-items:center; min-height:44px; gap:.5rem; cursor:pointer; }
+.wf-map-followed input { width:1.15rem; height:1.15rem; margin:0; accent-color:var(--green); }
+.wf-panel #content .wf-map-controls button {
+    border: 0;
+    background: transparent;
     color: var(--green);
     min-height: 44px;
-    font-size: .93rem;
-    padding: .5rem .85rem;
-    border-radius: 2rem;
+    font-size: .9rem;
+    padding: .5rem .6rem;
+    border-radius: 1.5rem;
     margin: 0;
 }
-.wf-map-controls select { width: auto; margin-left: .2rem; }
-.wf-panel #content .wf-map-controls button:hover { background: #dfece4; }
-.wf-panel #content .wf-map-controls button[aria-pressed=true] { color: white; background: var(--green); }
+.wf-panel #content .wf-map-controls button:hover { background: #dbe8de; }
+.wf-panel #content .wf-map-toolbar [data-kind] {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+}
+.wf-panel #content .wf-map-controls button[aria-pressed=true] {
+    color: white;
+    background: var(--green);
+    box-shadow: 0 2px 6px #13362921;
+}
+.wf-panel #content .wf-map-controls [data-reset] { padding-inline: .4rem; text-decoration: underline; text-underline-offset: .2rem; }
+.wf-map-fields {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    align-items: end;
+    gap: .75rem;
+}
+.wf-map-fields:has([data-date-field][hidden]) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.wf-map-fields:has([data-category-field][hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.wf-map-date { min-width: 0; }
+.wf-panel #content .wf-map-date label { display: block; }
+.wf-map-date label span { color: #536d66; font-weight: 400; }
+.wf-map-date > div { display:flex; align-items:center; margin-top: .3rem; gap: .25rem; }
+.wf-panel #content .wf-map-fields :is(select,input) {
+    display:block;
+    min-width: 0;
+    width: 100%;
+    height: 46px;
+    border: 1px solid #afc4b9;
+    background: #fff;
+    color: var(--green);
+    font: inherit;
+    font-size: .94rem;
+    padding: .45rem .7rem;
+    border-radius: .7rem;
+    margin: .3rem 0 0;
+}
+.wf-panel #content .wf-map-fields input { margin: 0; }
+.wf-panel #content .wf-map-date [data-clear-date] { flex: 0 0 44px; font-size: 1.4rem; line-height: 1; }
 .wf-map-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(245px, 29%);
@@ -277,14 +326,21 @@
     .wf-map-layout { grid-template-columns: minmax(0, 1fr); }
     #wf-map { height: clamp(310px, 48dvh, 500px); }
     .wf-map-directory { max-height: none; padding: 1rem; }
-    .wf-map-controls [role=group] { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .wf-map-controls label { flex: 1 1 40%; min-width: 0; }
-    .wf-map-controls select { width: 100%; display: block; margin: .2rem 0 0; }
-    .wf-panel #content .wf-map-controls select { padding-inline:.5rem; }
+    .wf-map-toolbar [role=group] { max-width: none; }
+    .wf-map-actions { width: 100%; }
+    .wf-map-fields, .wf-map-fields:has([data-date-field][hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .wf-map-fields:has([data-date-field][hidden]) [data-category-field] { grid-column: 1 / -1; }
     .wf-map-preference > div { position: static; max-width: 100%; box-shadow: none; margin-top: .6rem; }
-    .wf-panel #content .wf-map-controls button { width:100%; font-size:.87rem; padding-inline:.65rem; }
     .wf-community-home #wf-map { height:clamp(295px,42dvh,440px); }
     .wf-community-home .wf-map-directory { height:auto; max-height:24rem; }
+}
+@container (max-width: 540px) {
+    .wf-map-toolbar [role=group] { grid-template-columns: repeat(2,minmax(0,1fr)); border-radius: 1.25rem; }
+    .wf-map-actions { gap: .3rem; }
+    .wf-panel #content .wf-map-controls button, .wf-map-controls .wf-map-followed { font-size: .85rem; }
+    .wf-panel #content .wf-map-fields :is(select,input) { padding-inline:.5rem; font-size: .9rem; }
+    .wf-map-date label span { display: none; }
+    .wf-map-fields:has([data-clear-date]:not([hidden])) :is(.wf-map-date, [data-category-field]) { grid-column: 1 / -1; }
 }
 @container (max-width: 450px) {
     .wf-map-preview .wf-map-profile { padding: .5rem; gap: .45rem; }
@@ -294,6 +350,8 @@
     .wf-map-preview .wf-map-profile::after { display: none; }
 }
 @container (max-width: 320px) {
+    .wf-map-fields :is(.wf-map-date,[data-category-field]) { grid-column: 1 / -1; }
     .wf-panel #content .wf-map-controls button { padding-inline: .5rem; font-size: .8rem; }
-    .wf-panel #content .wf-map-controls select { font-size:.84rem; }
+    .wf-map-controls .wf-map-followed { font-size:.79rem; }
+    .wf-panel #content .wf-map-fields :is(select,input) { font-size:.85rem; }
 }

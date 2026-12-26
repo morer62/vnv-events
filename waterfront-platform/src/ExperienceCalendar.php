@@ -6,9 +6,14 @@ final class ExperienceCalendar
 {
     public const STATUSES=['published'=>'Published','proposals'=>'All sponsor proposals','review'=>'Awaiting review','draft'=>'Draft','cancelled'=>'Cancelled'];
 
+    public static function localTime(int|string $timestamp): DateTimeImmutable
+    {
+        return (new DateTimeImmutable('@'.$timestamp))->setTimezone(new DateTimeZone('America/New_York'));
+    }
+
     public static function localDate(int|string $timestamp): string
     {
-        return (new DateTimeImmutable('@'.$timestamp))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y · g:i A');
+        return self::localTime($timestamp)->format('M j, Y · g:i A');
     }
 
     public static function durationLabel(int $minutes): string
@@ -63,10 +68,9 @@ final class ExperienceCalendar
 
     public static function group(array $week, array $events): array
     {
-        $zone=new DateTimeZone('America/New_York');
         $days=$week['days'];
         foreach ($events as $event) {
-            $key=(new DateTimeImmutable('@'.(int)$event['starts_at']))->setTimezone($zone)->format('Y-m-d');
+            $key=self::localTime($event['starts_at'])->format('Y-m-d');
             if (isset($days[$key])) $days[$key]['events'][]=$event;
         }
         return $days;

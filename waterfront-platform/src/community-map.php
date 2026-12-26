@@ -31,29 +31,43 @@
         <?php endif; ?>
     </div>
     <div class="wf-map-controls">
-        <div role="group" aria-label="Explore by type">
-            <button type="button" data-kind="all" aria-pressed="true">All</button>
-            <button type="button" data-kind="experience" aria-pressed="false">Experiences</button>
-            <button type="button" data-kind="member" aria-pressed="false">Members</button>
-            <button type="button" data-kind="sponsor" aria-pressed="false">Vendors</button>
+        <div class="wf-map-toolbar">
+            <div role="group" aria-label="Explore by type">
+                <button type="button" data-kind="all" aria-pressed="true">All</button>
+                <button type="button" data-kind="experience" aria-pressed="false">Experiences</button>
+                <button type="button" data-kind="member" aria-pressed="false">Members</button>
+                <button type="button" data-kind="sponsor" aria-pressed="false">Vendors</button>
+            </div>
+            <div class="wf-map-actions">
+                <label class="wf-map-followed"><input type="checkbox" data-followed> <span>Vendors I follow</span></label>
+                <button type="button" data-reset>Reset filters</button>
+            </div>
         </div>
-        <label>Category <select data-category>
-            <option value="">All categories</option>
-            <?php foreach (Club::CATEGORIES as $category=>$title): ?>
-                <option value="<?= h($category) ?>"><?= h($title) ?></option>
-            <?php endforeach; ?>
-        </select></label>
-        <label>Center <select data-center>
-            <?php foreach ($map['cities'] as $city=>[$county]): ?>
-                <option <?= $map['center']===$city?'selected':'' ?>><?= h($city) ?></option>
-            <?php endforeach; ?>
-        </select></label>
-        <label>Radius <select data-radius>
-            <option value="10">10 miles</option><option value="25">25 miles</option>
-            <option value="50">50 miles</option><option value="100">100 miles</option>
-            <option value="0">Visible area</option>
-        </select></label>
-        <label class="wf-map-followed"><input type="checkbox" data-followed> Vendors I follow</label>
+        <div class="wf-map-fields">
+            <label>Center <select data-center>
+                <?php foreach ($map['cities'] as $city=>[$county]): ?>
+                    <option <?= $map['center']===$city?'selected':'' ?>><?= h($city) ?></option>
+                <?php endforeach; ?>
+            </select></label>
+            <label>Radius <select data-radius>
+                <option value="10">10 miles</option><option value="25">25 miles</option>
+                <option value="50">50 miles</option><option value="100">100 miles</option>
+                <option value="0">Visible area</option>
+            </select></label>
+            <label data-category-field>Category <select data-category>
+                <option value="">All categories</option>
+                <?php foreach (Club::CATEGORIES as $category=>$title): ?>
+                    <option value="<?= h($category) ?>"><?= h($title) ?></option>
+                <?php endforeach; ?>
+            </select></label>
+            <div class="wf-map-date" data-date-field>
+                <label for="wf-map-date">Event date <span>· Miami time</span></label>
+                <div>
+                    <input id="wf-map-date" type="date" data-date>
+                    <button type="button" data-clear-date aria-label="Clear event date" hidden>×</button>
+                </div>
+            </div>
+        </div>
     </div>
     <div class="wf-map-layout">
         <div class="wf-map-stage">
@@ -83,7 +97,7 @@
             <noscript><p><a href="?view=experiences">Browse experiences</a> · <a href="?view=sponsors">Browse club sponsors</a></p></noscript>
         </div>
     </div>
-    <p class="wf-map-note">Tap a bubble to see who’s nearby. Drag or zoom to explore. Distances are approximate, between city centers.</p>
+    <p class="wf-map-note">Tap a bubble to see who’s nearby. Drag or zoom to explore. Dates use Miami time. Distances are approximate, between city centers.</p>
     <div class="wf-map-links">
         <?php if ($view==='home'): ?><a href="?view=community">Open full map <?= panelIcon('arrow') ?></a><?php endif; ?>
         <?php if (Community::connectionsEnabled() && empty($home['connections']['enabled'])): ?>

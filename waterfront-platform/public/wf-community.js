@@ -4,8 +4,11 @@
     const page = canvas.closest('.wf-community');
     const { cities, profiles, unplaced, categories } = JSON.parse(canvas.dataset.map);
     const center = page.querySelector('[data-center]');
+    const initialCenter = center.value;
     const radius = page.querySelector('[data-radius]');
     const category = page.querySelector('[data-category]');
+    const date = page.querySelector('[data-date]');
+    const clearDate = page.querySelector('[data-clear-date]');
     const followed = page.querySelector('[data-followed]');
     const buttons = page.querySelectorAll('[data-kind]');
     const list = page.querySelector('[data-profiles]');
@@ -111,6 +114,7 @@
     function matches(entry) {
         if (kind !== 'all' && entry.type !== kind) return false;
         if (followed.checked && !entry.following) return false;
+        if (date.value && entry.day !== date.value) return false;
         if (!category.value) return true;
         return entry.type === 'sponsor' ? entry.categories.includes(category.value) : entry.category === category.value;
     }
@@ -136,8 +140,12 @@
         groups.forEach(addMarker);
         list.replaceChildren(...visible.map(profileLink));
         page.querySelector('[data-count]').textContent = visible.length + (visible.length === 1 ? ' match' : ' matches') + ' nearby';
-        page.querySelector('[data-empty]').hidden = visible.length !== 0;
         const other = unplaced.filter(matches);
+        const empty = page.querySelector('[data-empty]');
+        empty.hidden = visible.length !== 0 || other.length !== 0;
+        empty.querySelector('p').textContent = date.value
+            ? 'No experiences match this date and your filters. Try another day or clear the filters.'
+            : 'No matches in this area. Try a wider radius or reset your filters.';
         page.querySelector('[data-unplaced]').hidden = other.length === 0;
         page.querySelector('[data-unplaced-list]').replaceChildren(...other.map(profileLink));
     }
@@ -181,18 +189,35 @@
     });
     center.addEventListener('change', fit);
     radius.addEventListener('change', fit);
-    function selectKind(value) {
+    function selectKind(value, resetArea = false) {
         kind = value;
         buttons.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.kind === kind)));
-        if (kind === 'member') {
+        if (kind !== 'experience') date.value = '';
+        if (kind === 'member' || kind === 'all') {
             category.value = '';
             followed.checked = false;
         }
-        category.disabled = followed.disabled = kind === 'member';
-        refresh();
+        page.querySelector('[data-date-field]').hidden = kind === 'member' || kind === 'sponsor';
+        page.querySelector('[data-category-field]').hidden = kind === 'member';
+        followed.closest('label').hidden = kind === 'member';
+        followed.nextElementSibling.textContent = kind === 'experience' ? 'From vendors I follow' : 'Vendors I follow';
+        clearDate.hidden = !date.value;
+        if (resetArea) fit();
+        else refresh();
     }
     buttons.forEach(button => button.addEventListener('click', () => selectKind(button.dataset.kind)));
-    category.addEventListener('change', () => selectKind(kind === 'all' && category.value ? 'experience' : kind));
+    category.addEventListener('change', refresh);
+    date.addEventListener('change', () => selectKind(date.value ? 'experience' : kind));
+    clearDate.addEventListener('click', () => {
+        date.value = '';
+        date.focus({ preventScroll: true });
+        selectKind(kind);
+    });
+    page.querySelector('[data-reset]').addEventListener('click', () => {
+        center.value = initialCenter;
+        radius.value = '10';
+        selectKind('all', true);
+    });
     followed.addEventListener('change', refresh);
     new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(canvas);
 })();
