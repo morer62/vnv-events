@@ -327,7 +327,7 @@ try {
                 'gallery-toggle','staff-assignment','host-experience-return'
                     => experienceUrl(['details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'invite','complimentary-ticket' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
-                'host-experience-save' => '?view=hosted-experiences&edit=' . rawurlencode($result['experience']) . '#host-' . rawurlencode($result['experience']),
+                'host-experience-save' => '?view=hosted-experiences&saved=' . rawurlencode($result['experience']) . '#hosted-table',
                 'host-experience-submit' => '?view=hosted-experiences&details=' . rawurlencode($result['experience']) . '#host-' . rawurlencode($result['experience']),
                 'host-contact-save','host-contact-remove' => '?view=guest-crm',
                 'invite-previous-guests' => '?view=hosted-experiences&event='.rawurlencode(inputText($_POST,'experience')).'#roster-results',

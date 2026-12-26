@@ -1402,7 +1402,7 @@ final class Club
                 $this->query('INSERT INTO club_experience_images (experience_id,slot,revision,jpeg)
                     SELECT ?,slot,revision,jpeg FROM club_experience_images WHERE experience_id=?',[$id,$source]);
             }
-            $this->saveListingMedia($id,$data,$media,true);
+            $this->saveListingMedia($id,$data,$media);
             if (isset($data['event_date']) && isset($data['vendor_price']) && MembershipBilling::parseDollars($data['vendor_price'])>0
                 && trim((string)($data['organizer_checkout'] ?? ''))==='') {
                 throw new ClubError('Add your external booking link for this paid experience.');
@@ -1503,7 +1503,6 @@ final class Club
             $this->requireExperienceHost($u);
             $event = $this->editableHostedEvent($u,$id);
             if ((int)$event['deadline']<=time()) throw new ClubError('Choose a new date and start time before submitting.',409);
-            if ($this->listingMedia($id)['address']==='') throw new ClubError('Add the street address before submitting.');
             $this->query("UPDATE club_experience_hosts SET review_state='submitted',review_note='',submitted_at=?,reviewed_at=NULL,reviewed_by=NULL WHERE experience_id=?",
                 [time(),$id]);
             $this->audit($u['id'],'host_experience_submitted',$id);
@@ -1607,7 +1606,7 @@ final class Club
         $this->transaction(function () use ($u, $id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $data, $media) {
             $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
                 VALUES (?,?,?,?,?,?,?,?,?,'draft','free')", [$id, $title, $description, $cat, $loc, $start, $end, $deadline, $capacity]);
-            $this->saveListingMedia($id,$data,$media,false);
+            $this->saveListingMedia($id,$data,$media);
             $this->audit($u['id'], 'experience_created', $id);
         });
         return $id;
@@ -1688,7 +1687,7 @@ final class Club
             $this->query('UPDATE club_experiences SET title=?,description=?,category=?,location=?,starts_at=?,ends_at=?,deadline=?,capacity=? WHERE id=? AND status=?',
                 [$title, $description, $cat, $loc, $start, $end, $deadline, $capacity, $id, 'draft']);
             $hosted=(bool)$this->query('SELECT 1 FROM club_experience_hosts WHERE experience_id=?',[$id])->fetchColumn();
-            $this->saveListingMedia($id,$data,$media,$hosted);
+            $this->saveListingMedia($id,$data,$media);
             if ($hosted) {
                 $this->saveOrganizerChannels($id,$data);
             }
@@ -1722,7 +1721,7 @@ final class Club
             $fields=self::experienceFields($data,$previous);
             $next=array_combine(self::EXPERIENCE_FIELDS,$fields);
             $changes=array_filter(self::EXPERIENCE_FIELDS,static fn($field)=>(string)$previous[$field] !== (string)$next[$field]);
-            $moved=$this->saveListingMedia($id,$data,$media,true,true);
+            $moved=$this->saveListingMedia($id,$data,$media,true);
             if (!$changes && !$moved && !$media['cover'] && !$media['gallery'] && !$media['remove']) return false;
             if ($next['starts_at']<=time()) throw new ClubError('The new start time must be in the future.',409);
             $logistics=$moved || array_intersect($changes,['location','starts_at','ends_at','deadline']);
@@ -1816,7 +1815,6 @@ final class Club
                     || !$this->sponsors()->active($host) || !$this->memberAccess()->active($host['id']))) {
                     throw new ClubError('The proposal must be submitted by an active sponsor before publication.',409);
                 }
-                if ($host && $this->listingMedia($id)['address']==='') throw new ClubError('Add a street address before publishing the sponsor experience.');
                 $hasTiers=$this->query('SELECT 1 FROM club_event_ticket_types WHERE experience_id=? LIMIT 1',[$id])->fetchColumn();
                 $channels=$this->query('SELECT checkout_url,contact_kind,contact_value FROM club_experience_organizer_channels WHERE experience_id=?',[$id])->fetch();
                 if ($organizerRevision!==null) {

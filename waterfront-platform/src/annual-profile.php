@@ -39,6 +39,7 @@ $canCheckout = $canCheckout && $cardProvider !== null;
     <?php endif; ?>
     <?php if ($currentProgram==='sponsor' && $canApply && $business && $business['categories']): ?>
         <?php if ($needsFirstExperience): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;draft=first#new-host-experience">Add first experience</a><?php endif; ?>
+        <?php if (!empty($home['sponsor_drafts']) && !empty($business['first_experience_id'])): ?><a class="wf-row-action" href="?view=hosted-experiences#hosted-table">Your experiences</a><?php endif; ?>
         <a class="wf-row-action" href="#sponsor-services">My services</a>
     <?php endif; ?>
     <?php if ($statements): ?>

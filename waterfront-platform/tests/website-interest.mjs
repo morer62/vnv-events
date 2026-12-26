@@ -389,7 +389,11 @@ try {
                 await experience.getByLabel('Title',{exact:true}).fill('QA January brunch');
                 await experience.getByLabel('Venue name').fill('QA test venue');
                 await experience.getByLabel('Capacity').fill('15');
-                await experience.getByLabel('Street address').fill('100 N Andrews Ave, Fort Lauderdale, FL');
+                const venue='Tao Sawgrass, North Flamingo Road, Sunrise, FL';
+                await page.route('**/index.php?view=address-suggestions',route=>route.fulfill({json:{suggestions:[{value:venue}]}}));
+                await experience.getByLabel('Venue address').fill('Tao Sawgrass');
+                await experience.getByRole('option',{name:venue}).click();
+                assert.equal(await experience.getByLabel('Venue address').inputValue(),venue);
                 await experience.getByLabel('Description',{exact:true}).fill('A fictional monthly waterfront group brunch.');
                 const memberPrice=experience.getByLabel('Preferred pricing for members');
                 await memberPrice.pressSequentially('23');
@@ -403,7 +407,12 @@ try {
                 await experience.getByLabel('External booking link').fill('https://tickets.example.org/brunch');
                 assert.equal(await experience.locator('input[name=deadline]').count(),0);
                 await experience.getByRole('button',{name:'Save experience and send application'}).click();
-                await page.waitForURL(/view=hosted-experiences&edit=/);
+                await page.waitForURL(/view=hosted-experiences&saved=/);
+                const savedRow=page.locator('#hosted-table tr').filter({hasText:'QA January brunch'});
+                await savedRow.getByText('Saved',{exact:true}).waitFor();
+                assert.equal(await experience.evaluate(el=>el.open),false);
+                await savedRow.getByRole('link',{name:'Edit',exact:true}).click();
+                assert.equal(await page.locator('.wf-list-detail').getByLabel('Venue address').inputValue(),venue);
                 assert.equal(await page.getByRole('button',{name:'Send for Waterfront review'}).count(),0);
                 await page.goto(origin+'/club/index.php?view=profile');
             } else await annual.getByRole('button',{name:'Send application for review'}).click();
@@ -471,7 +480,7 @@ try {
                 assert.equal(await draft.getByLabel('Title',{exact:true}).inputValue(),'QA January brunch');
                 await draft.getByLabel('Description',{exact:true}).fill('Updated monthly waterfront brunch.');
                 await draft.getByRole('button',{name:'Save changes',exact:true}).click();
-                await page.waitForURL(/view=hosted-experiences&edit=/);
+                await page.waitForURL(/view=hosted-experiences&saved=/);
                 await page.goto(origin+'/club/index.php?view=profile');
                 await annual.getByText('In review',{exact:true}).waitFor();
                 const portfolio=page.locator('#sponsor-services');

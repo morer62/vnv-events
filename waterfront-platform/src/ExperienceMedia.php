@@ -51,14 +51,12 @@ trait ExperienceMedia
         return $image;
     }
 
-    private static function listingAddress(array $data,bool $hosted): ?string
+    private static function listingAddress(array $data): ?string
     {
-        if (!$hosted && !array_key_exists('street_address',$data)) return null;
-        $address=trim((string)($data['street_address'] ?? ''));
-        if ($address==='' && !$hosted) return '';
-        if (!preg_match('/\A[^\p{C}]{6,240}\z/uD',$address) || !preg_match('/\p{L}/u',$address)
-            || !preg_match('/[0-9]/',$address)) {
-            throw new ClubError('Enter the full street address for the experience, including the street number and city.');
+        if (!array_key_exists('street_address',$data)) return null;
+        $address=trim((string)$data['street_address']);
+        if (!preg_match('/\A[^\p{C}]{0,240}\z/uD',$address)) {
+            throw new ClubError('Use a single line of up to 240 characters for the venue address.');
         }
         return $address;
     }
@@ -80,9 +78,9 @@ trait ExperienceMedia
     }
 
     /** Invoked only inside the authorized create/edit transaction, with the experience row locked. */
-    private function saveListingMedia(string $id,array $data,array $media,bool $hosted,bool $published=false): bool
+    private function saveListingMedia(string $id,array $data,array $media,bool $published=false): bool
     {
-        $address=self::listingAddress($data,$hosted);
+        $address=self::listingAddress($data);
         $old=$this->listingMedia($id);
         if (isset($data['media_revision']) && !hash_equals($old['revision'],(string)$data['media_revision'])) {
             throw new ClubError('The venue or pictures changed. Reload the experience before saving.',409);

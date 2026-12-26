@@ -38,7 +38,9 @@ $journalPhoto = static fn(int $slot): string => '?view=experience-photo&id='.raw
     <?php endif; ?>
     <div class="wf-journal-info<?= $journalAddress!==''?' has-venue':'' ?>">
         <div class="wf-rich wf-club-event-description"><?= wfRich($e['description']) ?></div>
-        <?php if ($journalAddress!==''): ?>
+        <?php if ($journalAddress==='' && $u['role']==='admin' && !empty($e['host_organization'])): ?>
+        <p>Venue provided without a map address. Check the location before publishing.</p>
+        <?php elseif ($journalAddress!==''): ?>
         <aside class="wf-journal-venue" aria-label="Venue">
             <div class="wf-journal-address">
                 <span><?= panelIcon('pin') ?></span>

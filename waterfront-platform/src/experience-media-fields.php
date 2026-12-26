@@ -2,17 +2,16 @@
 $listingId=$draftExperience['id'] ?? '';
 $listing=$listingId ? $club->experienceMedia($u,$listingId) : ['slots'=>[],'address'=>''];
 if (!$listingId && !empty($repeatSource)) $listing['address']=$club->experienceMedia($u,$repeatSource['id'])['address'];
-$listingHosted=$u['role']==='member' || !empty($draftExperience['host_review_state']);
 $listingCount=count(array_diff($listing['slots'],[0]));
 $listingPostLimit=ini_parse_quantity((string)ini_get('post_max_size'));
 $listingFileLimit=ini_parse_quantity((string)ini_get('upload_max_filesize'));
 $listingBatchLimit=min(6*1024*1024,$listingPostLimit>0?max(1,$listingPostLimit-65536):PHP_INT_MAX);
 $listingFileLimit=$listingFileLimit>0?min($listingFileLimit,$listingBatchLimit):$listingBatchLimit;
 ?>
-<label class="wf-experience-address">Street address<?= $listingHosted?'':' (optional)' ?>
-    <input name="street_address" type="text" maxlength="240" data-wf-address autocomplete="off" placeholder="Street number, street, city, state and ZIP"
-           value="<?= h($draftValue('street_address',$listing['address'])) ?>"<?= $listingHosted?' required':'' ?>>
-    <small>Members will see this address on the experience map.</small>
+<label class="wf-experience-address">Venue address (optional)
+    <input name="street_address" type="text" maxlength="240" data-wf-address autocomplete="off" placeholder="Search for a place or address"
+           value="<?= h($draftValue('street_address',$listing['address'])) ?>">
+    <small>Choose a place from Google Maps or type the address. Members will see it on the map after publication.</small>
 </label>
 <?php if ($listingId): ?><input type="hidden" name="media_revision" value="<?= h($listing['revision']) ?>"><?php endif; ?>
 <fieldset class="wf-listing-media" data-batch-limit="<?= $listingBatchLimit ?>" data-file-limit="<?= $listingFileLimit ?>"

@@ -58,8 +58,8 @@ $details=['title'=>'Hosted wellness session','description'=>'Synthetic practice 
 $club->newExperience($admin,array_replace($details,['title'=>'Waterfront brunch']));
 $official=(string)$db->query('SELECT id FROM club_experiences')->fetchColumn();
 $club->publishExperience($admin,$official,true);
-$deny(fn()=>$club->saveHostedExperience($first,array_diff_key($details,['street_address'=>true])),422,'A sponsor must provide a street address');
-$deny(fn()=>$club->saveHostedExperience($first,array_replace($details,['street_address'=>'Just a venue'])),422,'A venue name alone is not an address');
+$deny(fn()=>$club->saveHostedExperience($first,array_replace($details,['street_address'=>"Two\nlines"])),422,'Venue addresses stay on a single line');
+$deny(fn()=>$club->saveHostedExperience($first,array_replace($details,['street_address'=>str_repeat('a',241)])),422,'Venue addresses respect the storage limit');
 $deny(fn()=>$club->saveHostedExperience($first,$details,'',['cover'=>'<svg/>']),422,'Invalid images are rejected');
 $canvas=imagecreatetruecolor(16,16);
 ob_start();
@@ -78,7 +78,8 @@ $deny(fn()=>$club->experiencePhoto($first,$id,'1'),404,'Removed photo is no long
 $deny(fn()=>$club->saveHostedExperience($first,$details+['media_revision'=>$media['revision']],$id,['gallery'=>[$png]]),409,'Stale media edits cannot overwrite newer changes');
 $club->saveHostedExperience($first,$details,$id,['gallery'=>[$png]]);
 $assert($club->experienceMedia($first,$id)['slots']===range(0,10),'New uploads reuse open slots');
-$otherId=$club->saveHostedExperience($other,array_replace($details,['title'=>'Other sponsor event']));
+$otherId=$club->saveHostedExperience($other,array_replace($details,['title'=>'Other sponsor event','street_address'=>'']));
+$assert($club->experienceMedia($other,$otherId)['address']==='','A venue can be saved without a separate street address');
 $deny(fn()=>$club->saveHostedExperience($pending,$details),403,'Pending sponsor cannot create experiences');
 $deny(fn()=>$club->saveHostedExperience($attending,$details),403,'Regular member cannot create experiences');
 $deny(fn()=>$club->saveHostedExperience($other,$details,$id),403,'Another sponsor cannot edit a draft');

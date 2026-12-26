@@ -228,6 +228,9 @@
 .wf-host-guide ol,.wf-experience-history{display:grid;gap:.55rem;padding-inline-start:1.25rem}
 .wf-panel .wf-host-guide .wf-row-action{min-height:44px}
 #new-host-experience,#edit-published-experience{scroll-margin-top:5rem}
+#hosted-table{scroll-margin-top:6rem}
+.wf-panel #hosted-table .wf-host-saved td{background:#e6f4ee}
+.wf-panel #hosted-table .wf-row-actions{flex-wrap:wrap}
 .wf-admissions-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin:0 0 .7rem}
 .wf-admissions-counts div{padding:.65rem;border:1px solid #d5e3da;border-radius:.55rem;background:#f2f7ef}
 .wf-admissions-counts dt{font-weight:500}.wf-admissions-counts dd{margin:0;color:#214c42;font-size:1.25rem;font-weight:700}

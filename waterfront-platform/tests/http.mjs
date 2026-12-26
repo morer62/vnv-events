@@ -566,7 +566,8 @@ try {
         description:'An isolated test proposal.',category:'solo',location:'Test venue',street_address:'10 Example Street, Test City, FL',capacity:'12',
         starts:easternLocal(new Date(hostNow+45*60000)),ends:easternLocal(new Date(hostNow+180*60000)),
         deadline:easternLocal(new Date(hostNow+30*60000))};
-    assert.match(guided,/name="street_address"[^>]*required/);
+    assert.match(guided,/name="street_address"[^>]*data-wf-address/);
+    assert.doesNotMatch(guided,/name="street_address"[^>]*required/);
     assert.match(guided,/name="experience_gallery\[\]"[^>]*multiple/);
     const hostForm=new FormData();
     const hostCsrf=guided.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
@@ -576,7 +577,7 @@ try {
     for (let i=1;i<=10;i++) hostForm.append('experience_gallery[]',hostPhoto,'listing-'+i+'.png');
     const hosted=await fetch(base+'/index.php?'+hostedView,{method:'POST',redirect:'manual',headers:{Cookie:sponsorCookie},body:hostForm});
     assert.equal(hosted.status,303);
-    const hostEventId=new URL(hosted.headers.get('location'),base).searchParams.get('edit');
+    const hostEventId=new URL(hosted.headers.get('location'),base).searchParams.get('saved');
     assert.match(hostEventId,/^[a-f0-9]{32}$/);
     const listingPhoto='view=experience-photo&id='+hostEventId+'&slot=10';
     assert.equal((await webRead(listingPhoto,memberCookie)).status,404);
@@ -629,7 +630,7 @@ try {
         organizer_contact_kind:'whatsapp',organizer_contact:'(305) 555-0101'};
     const organizerSaved=await webAction(hostedView,sponsorCookie,{action:'host-experience-save',...organizerDraft});
     assert.equal(organizerSaved.status,303);
-    const organizerId=new URL(organizerSaved.headers.get('location'),base).searchParams.get('edit');
+    const organizerId=new URL(organizerSaved.headers.get('location'),base).searchParams.get('saved');
     assert.match(organizerId,/^[a-f0-9]{32}$/);
     const organizerMember='view=experiences&details='+organizerId;
     const organizerAdmin=eventsView+'&details='+organizerId;
