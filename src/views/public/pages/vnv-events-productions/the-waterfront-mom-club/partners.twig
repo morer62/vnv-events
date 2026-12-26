@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Host an Experience | Waterfront Mom Club Partnerships</title>
 <link rel="icon" type="image/svg+xml" sizes="any" href="{{ club_url }}/favicon.svg">
-<meta name="description" content="Partner with The Waterfront Mom Club to host monthly experiences for South Florida moms and families. Send your first idea for review.">
+<meta name="description" content="Join The Waterfront Mom Club as a sponsor. Introduce your business to South Florida families and host experiences whenever you’re ready.">
 <link rel="canonical" href="{{ club_url }}/partners/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Host an experience with The Waterfront Mom Club">
@@ -25,7 +25,8 @@
         <div>
             <p class="eyebrow">For South Florida businesses</p>
             <h1>Host an experience<br><em>worth sharing.</em></h1>
-            <p>Bring what you do best to The Waterfront Mom Club. Propose an experience for local moms and families, and offer it to members at a preferred rate.</p>
+            <p>Join The Waterfront Mom Club as a sponsor. Share your services with local moms and families, and host experiences whenever you’re ready.</p>
+            <a class="button" href="/club/index.php?view=signup&amp;program=sponsor">Join as a sponsor <span aria-hidden="true">↗</span></a>
             <a class="button" href="#propose">Propose an experience <span aria-hidden="true">↗</span></a>
         </div>
         <figure>
@@ -35,10 +36,10 @@
     </section>
     <section class="wf-partner-rhythm wrap" aria-labelledby="wf-partner-rhythm-title">
         <p class="eyebrow">How the partnership works</p>
-        <h2 id="wf-partner-rhythm-title">From your first idea to a monthly gathering.</h2>
+        <h2 id="wf-partner-rhythm-title">Your business, at your own pace.</h2>
         <ol>
-            <li><span aria-hidden="true">01</span><h3>Propose your first experience</h3><p>Tell us what you’d host, where, and who it’s for. Our team reviews each proposal and follows up with you directly.</p></li>
-            <li><span aria-hidden="true">02</span><h3>Host at least once a month</h3><p>Experience partners commit to at least one club experience a month, from a small workshop to a group outing.</p></li>
+            <li><span aria-hidden="true">01</span><h3>Create a sponsor profile</h3><p>Introduce your organization and share your services. You can apply with or without an experience.</p></li>
+            <li><span aria-hidden="true">02</span><h3>Host when you’re ready</h3><p>Choose a date for a workshop, a group outing or a special event. Our team reviews each experience before it appears in the club.</p></li>
             <li><span aria-hidden="true">03</span><h3>Offer a member rate</h3><p>You can sell tickets to our community or host a complimentary experience. Paid experiences must include a preferred price for club members.</p></li>
         </ol>
     </section>
@@ -79,7 +80,7 @@
                 </fieldset>
                 <label>How would guests attend? <select name="format" required><option value="">Choose an option</option>{% for key, title in formats %}<option value="{{ key }}" {{ key == draft.format|default('') ? 'selected' : '' }}>{{ title }}</option>{% endfor %}</select></label>
                 <label>Your first experience <textarea name="proposal" rows="4" required minlength="15" maxlength="1600" placeholder="What would guests do? Where could you host it? What would the member price be, if known?">{{ draft.proposal|default('') }}</textarea></label>
-                <label class="wf-partner-check"><input type="checkbox" name="commitment" value="1" required {{ draft.commitment|default(false) ? 'checked' : '' }}> If selected, I can host at least one club experience a month and offer preferred pricing on paid experiences.</label>
+                <p class="fine">For paid experiences, offer a preferred rate to club members.</p>
                 <div class="wf-interest-actions">
                     <button type="button" class="wf-interest-quiet" data-vnv-back>← Back</button>
                     <button type="button" class="button" data-vnv-next>Continue →</button>

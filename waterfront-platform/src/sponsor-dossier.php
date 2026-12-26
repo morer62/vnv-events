@@ -55,7 +55,7 @@ require __DIR__.'/sponsor-profile.php';
 <?php elseif ($publicationApproved && $queueTab==='applications'): ?>
     <p class="wf-space-status">Approved for club members. Membership access requires separate activation.</p>
 <?php elseif ($queueTab==='applications' && $applicant['request_id'] && in_array($sponsor['state'] ?? '',['pending','approved'],true)
-    && ($reviewExperience || empty($annualPath['vendor_title']))): ?>
+    && ($reviewExperience || empty($business['first_experience_id']))): ?>
     <section class="wf-profile-card">
         <h3>Publish for club members</h3>
         <p>Approve the organization<?= $reviewExperience?' and its first experience':'' ?> for the club. Only active members can see the listing. Membership access stays pending.</p>

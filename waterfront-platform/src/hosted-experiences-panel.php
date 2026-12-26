@@ -4,10 +4,11 @@ $firstProposal=!$hostEvents;
 $firstIdea=$firstProposal ? ($club->billing()->path($u) ?? []) : [];
 $hasFirstIdea=!empty($firstIdea['vendor_title']) && !empty($firstIdea['vendor_plan']);
 $prefillFirstIdea=$hasFirstIdea && ($pendingDraft || inputText($_GET,'draft')==='intake');
-$firstRequired=$pendingDraft && !$business['first_experience_id'];
+$firstDraft=$pendingDraft && !$business['first_experience_id'];
+$sendWithApplication=$firstDraft && empty($annualStatus);
 $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experience-save' && !inputText($_POST,'experience');
 $repeatId=$newProposalError ? inputText($_POST,'repeat_from') : inputText($_GET,'repeat');
-$repeatSource=$repeatId!=='' && !$firstRequired ? (array_column($hostEvents,null,'id')[$repeatId] ?? null) : null;
+$repeatSource=$repeatId!=='' && !$firstDraft ? (array_column($hostEvents,null,'id')[$repeatId] ?? null) : null;
 $showNew=$newProposalError || $repeatSource || in_array(inputText($_GET,'draft'),['first','new','intake'],true);
 $saved=inputText($_GET,'saved');
 $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==='draft' && in_array($item['review_state'],['draft','changes'],true);
@@ -15,7 +16,7 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
 <section class="wf-panel-page wf-operations-page">
     <?php panelPageIntro('Vendor / Sponsor workspace','Hosted Experiences','calendar',
         $pendingDraft ? 'Your drafts stay private. Once your membership is active, you can send them for publication review.' : 'Track proposals and open guest lists for published experiences.',
-        ['url'=>'?view=hosted-experiences&draft=new#new-host-experience','label'=>$firstRequired?'Add first experience':'New proposal','primary'=>true]); ?>
+        ['url'=>'?view=hosted-experiences&draft=new#new-host-experience','label'=>$firstDraft?'Add first experience':'New proposal','primary'=>true]); ?>
     <?php if ($pendingDraft): ?><p><a href="?view=profile#membership-billing">← Profile &amp; Membership</a> · <a href="?view=profile#sponsor-services">My services</a></p><?php endif; ?>
     <?php if (!empty($home['host_crm'])): ?><p><a class="wf-row-action" href="?view=guest-crm">Guest CRM ↗</a></p><?php endif; ?>
     <?php if ($rosterContext): $hostRoster=true; require __DIR__ . '/roster-panel.php'; endif; ?>
@@ -41,7 +42,7 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
         <td><div class="wf-row-actions">
             <a class="wf-row-action" href="?view=hosted-experiences&amp;details=<?= h($item['id']) ?>#host-<?= h($item['id']) ?>">Open details</a>
             <?php if ($canEdit($item)): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;edit=<?= h($item['id']) ?>#host-<?= h($item['id']) ?>">Edit</a><?php endif; ?>
-            <?php if (!$firstRequired): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;repeat=<?= h($item['id']) ?>#new-host-experience">Repeat</a><?php endif; ?>
+            <?php if (!$firstDraft): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;repeat=<?= h($item['id']) ?>#new-host-experience">Repeat</a><?php endif; ?>
             <?php if (!$item['archived_at'] && $item['status']==='published'): ?>
             <a class="wf-row-action" href="?view=hosted-experiences&amp;event=<?= h($item['id']) ?>#roster-results">Guest list &amp; check-in</a>
             <?php endif; ?>
@@ -49,7 +50,7 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
             <a class="wf-row-action" href="?view=memories&amp;experience=<?= h($item['id']) ?>">Event photos</a>
             <?php endif; ?>
         </div></td>
-    </tr><?php endforeach; if (!$hostEvents): ?><tr><td colspan="4">Your saved experiences will appear here. Use <?= $firstRequired?'Add first experience':'New proposal' ?> to get started.</td></tr><?php endif; ?>
+    </tr><?php endforeach; if (!$hostEvents): ?><tr><td colspan="4">Your saved experiences will appear here. Use <?= $firstDraft?'Add first experience':'New proposal' ?> to get started.</td></tr><?php endif; ?>
     </tbody></table></div>
     <?php if ($e): $editable=$canEdit($e); ?>
     <article id="host-<?= h($e['id']) ?>" class="wf-experience-card wf-list-detail">
@@ -83,10 +84,10 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
         <a class="wf-row-action" href="?view=hosted-experiences&amp;draft=new#new-host-experience">Start a draft</a>
     </details>
     <details id="new-host-experience" class="wf-invite-panel"<?= $showNew ? ' open' : '' ?>>
-        <summary><?= $repeatSource?'Repeat on a new date':($firstRequired?'Your first experience':'Propose an experience') ?></summary>
+        <summary><?= $repeatSource?'Repeat on a new date':($firstDraft?'Your first experience':'Propose an experience') ?></summary>
         <p><a href="?view=hosted-experiences#hosted-table">Back to your experiences</a></p>
         <?php if ($repeatSource): ?><p>Pick a new date for <?= h($repeatSource['title']) ?>. We’ll reuse the photos unless you upload replacements. Add a fresh booking link for paid events.</p><?php endif; ?>
-        <?php if ($firstRequired): ?><p>Tell us what members will do, when and where you’ll host them, and the price they’ll receive. Saving this draft sends your membership application for review.</p><?php endif; ?>
+        <?php if ($sendWithApplication): ?><p>You can send this experience with your application or <a href="?view=profile&amp;application=continue#membership-billing">submit your profile on its own</a>.</p><?php endif; ?>
         <p>Include what members will do, where it will happen, and any conditions Waterfront should review.</p>
         <?php if ($hasFirstIdea && !$prefillFirstIdea): ?>
         <p><a class="wf-row-action" href="?view=hosted-experiences&amp;draft=intake#new-host-experience">Use my first experience idea</a></p>
@@ -98,6 +99,6 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
         $draftExperience=$repeatSource ? array_diff_key($repeatSource,array_flip(['id','checkout_url','contact_kind','contact_value']))
             : ($prefillFirstIdea ? ['title'=>$firstIdea['vendor_title'],'description'=>$firstIdea['vendor_plan']] : []);
         $draftInput=$newProposalError ? $_POST : [];
-        require __DIR__ . '/experience-form-fields.php'; require __DIR__ . '/experience-organizer-fields.php'; unset($draftInput); button($firstRequired?'Save experience and send application':($repeatSource?'Save new date as draft':'Save as draft')); ?>
+        require __DIR__ . '/experience-form-fields.php'; require __DIR__ . '/experience-organizer-fields.php'; unset($draftInput); button($sendWithApplication?'Save experience and send application':($repeatSource?'Save new date as draft':'Save as draft')); ?>
     </details>
 </section>

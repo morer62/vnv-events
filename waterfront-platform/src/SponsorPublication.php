@@ -44,7 +44,7 @@ trait SponsorPublication
         try {
             $this->query('UPDATE club_users SET status=status WHERE id=(SELECT user_id FROM club_membership_requests WHERE id=?)',[$request]);
             $this->query('UPDATE club_membership_requests SET state=state WHERE id=?',[$request]);
-            $row=$this->query("SELECT u.id,p.state,m.vendor_title,m.vendor_price,d.vendor,d.first_experience_id,d.categories
+            $row=$this->query("SELECT u.id,p.state,m.vendor_price,d.first_experience_id,d.categories
                 FROM club_membership_requests r JOIN club_users u ON u.id=r.user_id
                 JOIN club_membership_paths m ON m.user_id=u.id AND m.program='sponsor'
                 JOIN club_sponsor_profiles p ON p.user_id=u.id LEFT JOIN club_sponsor_details d ON d.user_id=u.id
@@ -53,8 +53,8 @@ trait SponsorPublication
             if (!$row || $this->publication($row['id'])) throw new ClubError('This sponsor is unavailable or already published.',409);
             $owner=$row['id'];
             $first=$row['first_experience_id'];
-            if ($row['categories']==='[]' || (($row['vendor'] || $row['vendor_title']) && !$first)) {
-                throw new ClubError('Review the organization and its first experience before publishing.',409);
+            if ($row['categories']==='[]') {
+                throw new ClubError('Review the organization before publishing.',409);
             }
             if ($first && !$verified) throw new ClubError('Review the first experience and preferred pricing before publishing.');
             if ($first && !$this->club->workspaceEvent($admin,$first)['checkout_url'] && MembershipBilling::displayVendorPrice($row['vendor_price'] ?? '')!=='$0.00') {

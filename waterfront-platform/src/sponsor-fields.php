@@ -1,6 +1,5 @@
 <?php declare(strict_types=1);
 $org=$home['sponsor_profile'] ?? [];
-$vendor=$fieldValue('vendor',$business ? (string)$business['vendor'] : (!empty($annualPath['vendor_title'])?'1':''));
 ?>
 <div class="wf-application-person">
     <div class="wf-application-photo-box">
@@ -20,8 +19,5 @@ $vendor=$fieldValue('vendor',$business ? (string)$business['vendor'] : (!empty($
 <?php wfSponsorEditor($fieldValue('description',$org['description'] ?? '')); ?>
 <?php require __DIR__.'/application-contact.php'; ?>
 <?php if ($canApply): ?>
-<fieldset><legend>Will you offer club experiences?</legend>
-    <label class="choice"><input type="radio" name="vendor" value="1" required<?= $vendor==='1'?' checked':'' ?>> Yes, I’m applying as a vendor</label>
-    <label class="choice"><input type="radio" name="vendor" value="0" required<?= $vendor==='0'?' checked':'' ?>> No, I’m applying as a sponsor only</label>
-</fieldset>
+    <p class="wf-review-note">Every sponsor can offer experiences. Add one now or host whenever you’re ready.</p>
 <?php endif; ?>

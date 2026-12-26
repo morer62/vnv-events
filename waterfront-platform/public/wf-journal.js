@@ -106,6 +106,8 @@ if (photoViewer?.showModal) {
     let current = 0;
     let startX = null;
     function triggerFor(element) {
+        // Map portraits belong to the bubble or profile link.
+        if (element.closest('.wf-map-face')) return null;
         return element.closest('a[data-wf-photo]') || element.closest(photoSelector);
     }
     for (const item of document.querySelectorAll(photoSelector)) {

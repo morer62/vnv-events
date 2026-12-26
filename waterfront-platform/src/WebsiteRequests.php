@@ -70,7 +70,6 @@ final class WebsiteRequests
         }
         $summary['interests'] = self::partnerInterests($data) ?? [];
         $summary['consent'] = ($data['consent'] ?? '')==='1';
-        $summary['commitment'] = ($data['commitment'] ?? '')==='1';
         return $summary;
     }
 
@@ -93,7 +92,6 @@ final class WebsiteRequests
         if (mb_strlen($proposal)<15 || mb_strlen($proposal)>1600) throw new ClubError('Describe your first experience in 15 to 1,600 characters.');
         if (!$interests) throw new ClubError('Choose at least one experience category from the list.');
         if (!isset(self::PARTNER_FORMATS[$format])) throw new ClubError('Choose how you’d like to offer the experience.');
-        if (($data['commitment'] ?? '')!=='1') throw new ClubError('Please confirm the monthly experience and member pricing commitment.');
         $contact['interests'] = ['type'=>'partner_proposal_v1','organization'=>$organization,'proposal'=>$proposal,'format'=>$format,'categories'=>$interests];
         $this->submit($id,$location,$contact);
     }

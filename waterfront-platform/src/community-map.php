@@ -56,13 +56,25 @@
         <label class="wf-map-followed"><input type="checkbox" data-followed> Vendors I follow</label>
     </div>
     <div class="wf-map-layout">
-        <div id="wf-map" role="region" aria-label="Community map. Drag or zoom to explore." data-map="<?= h(json_encode([
-            'cities'=>$map['cities'],'profiles'=>$map['profiles'],'unplaced'=>$map['unplaced'],'categories'=>Club::CATEGORIES
-        ],JSON_THROW_ON_ERROR)) ?>"></div>
+        <div class="wf-map-stage">
+            <div id="wf-map" role="region" aria-label="Community map. Drag or zoom to explore. Select a bubble for details." data-map="<?= h(json_encode([
+                'cities'=>$map['cities'],'profiles'=>$map['profiles'],'unplaced'=>$map['unplaced'],'categories'=>Club::CATEGORIES
+            ],JSON_THROW_ON_ERROR)) ?>"></div>
+            <button type="button" data-recenter hidden>Back to 10 miles</button>
+            <section class="wf-map-preview" aria-label="Selected listings" id="wf-map-preview" hidden>
+                <button type="button" aria-label="Close preview" data-close-preview>×</button>
+                <div data-preview-list></div>
+            </section>
+        </div>
         <div class="wf-map-directory">
             <h3 data-count aria-live="polite">Nearby</h3>
             <div data-profiles></div>
-            <p data-empty hidden>No matches in this area. Try another city or a wider radius.</p>
+            <div data-empty hidden>
+                <p>No matches in this area. Try another city or a wider radius.</p>
+                <?php if (!$map['city'] && (!$home['sponsor_profile'] || $map['sponsor'])): ?>
+                    <button type="button" data-share-city>Add my city</button>
+                <?php endif; ?>
+            </div>
             <section data-unplaced hidden>
                 <h3>Location unavailable</h3>
                 <p>These listings have no confirmed city for a distance estimate.</p>
@@ -71,7 +83,7 @@
             <noscript><p><a href="?view=experiences">Browse experiences</a> · <a href="?view=sponsors">Browse club sponsors</a></p></noscript>
         </div>
     </div>
-    <p class="wf-map-note">Distances are approximate, between city centers. Drag or zoom to see what’s in view.</p>
+    <p class="wf-map-note">Tap a bubble to see who’s nearby. Drag or zoom to explore. Distances are approximate, between city centers.</p>
     <div class="wf-map-links">
         <?php if ($view==='home'): ?><a href="?view=community">Open full map <?= panelIcon('arrow') ?></a><?php endif; ?>
         <?php if (Community::connectionsEnabled() && empty($home['connections']['enabled'])): ?>

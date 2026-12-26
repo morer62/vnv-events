@@ -24,7 +24,7 @@ $inviteProgram = inputText($draftInvite,'program') ?: ($userProgram==='sponsor'?
         <label>Organization <input name="organization" maxlength="140" data-wf-required value="<?= h(inputText($draftInvite,'organization')) ?>"></label>
         <?php wfSponsorEditor(inputText($draftInvite,'description'), 'About the business'); ?>
         <label>HTTPS website (optional) <input type="url" name="website" maxlength="300" value="<?= h(inputText($draftInvite,'website')) ?>"></label>
-        <p>Vendors enter their first experience and confirm the monthly commitment in their own account before submitting.</p>
+        <p>Sponsors can submit their profile and add experiences whenever they’re ready.</p>
     </fieldset>
     <?php button('Send account invitation'); ?>
 </details>

@@ -335,21 +335,13 @@ try {
                 assert.equal(await editor.locator('.wf-rich-preview li em').innerText(),'Workshops');
                 assert.equal(await editor.locator('.wf-rich-preview img').count(),0);
                 await editor.getByRole('button',{name:'Preview'}).click();
-                const sponsorOnly = wizard.getByRole('radio',{name:/No, I/});
-                const vendor = wizard.getByRole('radio',{name:/Yes, I/});
+                assert.equal(await wizard.locator('input[name=vendor]').count(),0);
                 for (const viewport of [{width:320,height:740},{width,height},{width:1440,height:900}]) {
                     await page.setViewportSize(viewport);
-                    const dimensions=await sponsorOnly.evaluate(input=>{
-                        const control=input.getBoundingClientRect(),label=input.closest('label').getBoundingClientRect();
-                        return {width:control.width,height:control.height,labelHeight:label.height,inline:getComputedStyle(input.closest('label')).display==='flex'};
-                    });
-                    assert.ok(dimensions.inline && dimensions.width<=24 && dimensions.height<=24 && dimensions.labelHeight>=44,
-                        `Sponsor choice stays inline with a full-size tap area at ${viewport.width}px: ${JSON.stringify(dimensions)}`);
                     assert.ok(await wizard.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Sponsor application fits its dialog');
                 }
                 await page.setViewportSize({width,height});
                 assert.equal(await annual.getByLabel('Preferred pricing for members').count(),0);
-                await sponsorOnly.check();
                 await wizard.getByLabel('Profile photo (required)').setInputFiles({name:'qa-business.png',mimeType:'image/png',
                     buffer:execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})});
                 await wizard.locator('[data-wf-photo-preview]').evaluate(img=>img.decode());
@@ -358,8 +350,6 @@ try {
                 await wizard.getByLabel(/Let approved members call/).check();
                 await wizard.getByLabel(/Show this photo/).check();
                 await editor.scrollIntoViewIfNeeded();
-                await page.screenshot({path:join(dir,'sponsor-only-application-mobile.png'),animations:'disabled'});
-                await vendor.check();
                 await page.screenshot({path:join(dir,'vendor-application-mobile.png'),animations:'disabled'});
                 await wizard.getByRole('button',{name:'Save and continue'}).click();
                 await wizard.getByText('Step 3 of 4').waitFor();
@@ -383,6 +373,7 @@ try {
             assert.ok(desktopDialog && desktopDialog.width < 800 && desktopDialog.x > 0);
             await page.screenshot({path:join(dir,`${program}-profile-desktop.png`),animations:'disabled'});
             if (program==='sponsor') {
+                assert.ok(await wizard.getByRole('button',{name:'Send application for review'}).isVisible());
                 await wizard.getByRole('link',{name:'Add first experience'}).click();
                 await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
                 const experience=page.locator('#new-host-experience');
@@ -400,7 +391,7 @@ try {
                 assert.equal(await memberPrice.inputValue(),'$23.00');
                 await memberPrice.pressSequentially('45.67');
                 assert.equal(await memberPrice.inputValue(),'$2,345.67');
-                await experience.getByRole('checkbox',{name:/one experience each month/}).check();
+                assert.equal(await experience.locator('[name=monthly_commitment]').count(),0);
                 await experience.getByLabel('Event date').fill('2030-01-10');
                 await experience.getByLabel('Start time').fill('10:00');
                 await experience.getByLabel('Duration').selectOption('120');
@@ -550,6 +541,10 @@ try {
     await partner.getByRole('heading',{name:/Host an experience/}).waitFor();
     assert.ok(await partner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const partnerForm=partner.locator('#waterfront-partner-form');
+    const sponsorSignup=await partner.getByRole('link',{name:/Join as a sponsor/}).getAttribute('href');
+    await partner.goto(origin+sponsorSignup);
+    assert.ok(await partner.locator('input[name=program][value=sponsor]').isChecked());
+    await partner.goBack();
     const locationStep=partnerForm.locator('[data-vnv-step="1"]');
     const locationInput=locationStep.getByRole('combobox');
     const locationNext=locationStep.getByRole('button',{name:/Continue/});
@@ -573,7 +568,7 @@ try {
     await partnerForm.getByLabel('Family experiences').check();
     await partnerForm.getByLabel('How would guests attend?').selectOption('paid');
     await partnerForm.getByRole('textbox',{name:'Your first experience',exact:true}).fill('A local QA workshop for moms and their kids.');
-    await partnerForm.getByLabel(/I can host at least one/).check();
+    assert.equal(await partnerForm.locator('[name=commitment]').count(),0);
     await proposalStep.getByRole('button',{name:/Continue/}).click();
     const contactStep=partnerForm.locator('[data-vnv-step="3"]');
     await contactStep.getByRole('button',{name:/Back/}).click();

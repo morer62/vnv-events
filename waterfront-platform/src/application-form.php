@@ -82,7 +82,6 @@ $stepLabels = $currentProgram === 'sponsor'
         <?php endif; ?>
         <?php if ($currentProgram==='sponsor'): ?>
             <div data-wf-application-step="2"><h3>Organization details</h3>
-                <p>Vendors offer at least one experience a month with preferred pricing for members. You’ll plan the first one after your profile review.</p>
                 <?php startForm('application-sponsor-save',[],true); require __DIR__.'/sponsor-fields.php'; ?>
                 <div class="wf-application-actions">
                     <?php if (($org['state'] ?? '')!=='approved'): ?><button type="button" data-wf-application-back="1" class="button wf-secondary" hidden>Back</button><?php endif; ?>
@@ -101,7 +100,7 @@ $stepLabels = $currentProgram === 'sponsor'
             <?php endif; ?>
         <?php endif; ?>
         <?php if ($currentProgram==='sponsor' ? !empty($business['categories']) : $preferences !== null): ?>
-            <?php if ($currentProgram==='sponsor') startForm('application-sponsor-submit');
+            <?php if (!$editingApplication && $currentProgram==='sponsor') startForm('application-sponsor-submit');
                 elseif (!$editingApplication) startForm('annual-membership-request'); ?>
             <div data-wf-application-step="<?= count($stepLabels) ?>">
                 <h3>Review your application</h3>
@@ -122,18 +121,19 @@ $stepLabels = $currentProgram === 'sponsor'
                         <button type="button" data-wf-application-back="2" class="wf-application-link" hidden>Edit organization</button>
                     </div>
                     <?php wfBusinessDetails($org,$business); ?>
-                    <?php if ($needsFirstExperience): ?><p>Next, add your first experience in Hosted Experiences. Saving it sends your application to the club team for review.</p><?php endif; ?>
+                    <p>Hosting is optional. You can submit your profile today and add an experience later in Hosted Experiences.</p>
                 <?php endif; ?>
                 <p class="wf-review-note"><?= $editingApplication ? 'Your application is in review. The club team sees your saved changes automatically.' : 'The club team will review your application. There’s no payment at this step.' ?></p>
                 <div class="wf-application-actions">
                     <button type="button" data-wf-application-back="3" class="button wf-secondary" hidden><?= $currentProgram==='member'?'Edit preferences':'Edit categories' ?></button>
-                    <?php if ($needsFirstExperience): ?><a class="button" href="?view=hosted-experiences&amp;draft=first#new-host-experience">Add first experience</a>
-                    <?php elseif (!$editingApplication): ?><button type="submit">Send application for review</button>
-                    <?php elseif ($currentProgram==='sponsor' && !$business['vendor']): ?><button type="submit">Save changes</button>
-                    <?php elseif ($currentProgram==='sponsor'): ?><a class="button" href="?view=hosted-experiences&amp;edit=<?= h($business['first_experience_id']) ?>#host-<?= h($business['first_experience_id']) ?>">Edit first experience</a>
+                    <?php if (!$editingApplication): ?><button type="submit">Send application for review</button>
                     <?php else: ?><button type="button" data-wf-onboarding-close hidden>Done</button><?php endif; ?>
+                    <?php if ($currentProgram==='sponsor' && !empty($home['sponsor_drafts'])): ?>
+                        <?php if ($business['first_experience_id']): ?><a class="button wf-secondary" href="?view=hosted-experiences&amp;edit=<?= h($business['first_experience_id']) ?>#host-<?= h($business['first_experience_id']) ?>">Edit first experience</a>
+                        <?php else: ?><a class="button wf-secondary" href="?view=hosted-experiences&amp;draft=first#new-host-experience">Add first experience</a><?php endif; ?>
+                    <?php endif; ?>
                 </div>
-            </div><?php if (!$editingApplication || $currentProgram==='sponsor'): ?></form><?php endif; ?>
+            </div><?php if (!$editingApplication): ?></form><?php endif; ?>
         <?php endif; ?>
     </div>
 </details>

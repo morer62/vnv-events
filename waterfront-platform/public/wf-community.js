@@ -9,6 +9,11 @@
     const followed = page.querySelector('[data-followed]');
     const buttons = page.querySelectorAll('[data-kind]');
     const list = page.querySelector('[data-profiles]');
+    const preview = page.querySelector('#wf-map-preview');
+    const previewList = preview.querySelector('[data-preview-list]');
+    const closePreview = preview.querySelector('[data-close-preview]');
+    const recenter = page.querySelector('[data-recenter]');
+    let selected = null;
     const map = L.map(canvas, { zoomSnap: .25, zoomDelta: .5, minZoom: 5, maxZoom: 17, scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -20,6 +25,21 @@
 
     function position(city) {
         return L.latLng(cities[city][1], cities[city][2]);
+    }
+
+    function portrait(profile) {
+        const face = document.createElement('span');
+        face.className = 'wf-map-face ' + profile.type;
+        face.setAttribute('aria-hidden', 'true');
+        face.textContent = profile.name.trim().slice(0, 1).toUpperCase();
+        if (profile.photo) {
+            const image = document.createElement('img');
+            image.alt = '';
+            image.addEventListener('error', () => image.remove(), { once: true });
+            image.src = profile.photo;
+            face.append(image);
+        }
+        return face;
     }
 
     function profileLink(profile) {
@@ -35,28 +55,57 @@
         const label = document.createElement('small');
         const place = profile.city ? profile.city + ' · ' + profile.miles.toFixed(1) + ' mi' : '';
         label.textContent = [profile.date, place].filter(Boolean).join(' · ');
-        link.append(title, name);
-        if (label.textContent) link.append(label);
+        const details = document.createElement('span');
+        details.className = 'wf-map-details';
+        details.append(title, name);
+        if (label.textContent) details.append(label);
+        link.append(portrait(profile), details);
         return link;
     }
 
-    function addMarker(city, group) {
-        const single = group.length === 1;
+    function dismissPreview(restoreFocus = false) {
+        if (!selected) return;
+        selected.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) selected.focus({ preventScroll: true });
+        selected = null;
+        preview.hidden = true;
+        previewList.replaceChildren();
+    }
+
+    function addMarker({ city, group }) {
         const type = group.every(p => p.type === group[0].type) ? group[0].type : 'mixed';
-        const text = document.createElement('span');
-        text.textContent = single ? (type === 'experience' ? '✦' : group[0].name.trim().slice(0, 1).toUpperCase()) : String(group.length);
-        const icon = L.divIcon({ className: 'wf-map-marker ' + type, html: text, iconSize: [46, 46] });
-        const label = single ? group[0].name : group.length + ' listings in ' + city;
-        const marker = L.marker(position(city), { icon, title: label }).addTo(markers);
-        marker.getElement().setAttribute('aria-label', label);
-        if (single) {
-            marker.on('click', () => window.location.assign(group[0].url));
-        } else {
-            const popup = document.createElement('div');
-            popup.className = 'wf-map-group';
-            popup.append(...group.map(profileLink));
-            marker.bindPopup(popup, { maxHeight: 220, maxWidth: 240, autoPan: false });
+        const bubble = document.createElement('span');
+        bubble.className = 'wf-map-bubble';
+        bubble.append(portrait(group[0]));
+        if (group.length > 1) {
+            const count = document.createElement('span');
+            count.className = 'wf-map-count';
+            count.textContent = group.length;
+            bubble.append(count);
         }
+        const icon = L.divIcon({ className: 'wf-map-marker ' + type, html: bubble, iconSize: [52, 52] });
+        const label = group.length === 1 ? group[0].name : group.length + ' nearby listings';
+        const marker = L.marker(position(city), { icon, title: label, autoPanOnFocus: false }).addTo(markers);
+        const element = marker.getElement();
+        element.setAttribute('aria-label', label);
+        element.setAttribute('aria-controls', preview.id);
+        element.setAttribute('aria-expanded', 'false');
+        marker.on('click', () => {
+            if (selected === element) return dismissPreview(true);
+            dismissPreview();
+            selected = element;
+            selected.setAttribute('aria-expanded', 'true');
+            previewList.replaceChildren(...group.map(profileLink));
+            preview.hidden = false;
+            previewList.scrollTop = 0;
+            previewList.querySelector('a').focus({ preventScroll: true });
+        });
+        element.addEventListener('keydown', event => {
+            if (event.key === ' ') {
+                event.preventDefault();
+                marker.fire('click');
+            }
+        });
     }
 
     function matches(entry) {
@@ -68,18 +117,23 @@
 
     function refresh() {
         const bounds = map.getBounds();
-        const groups = new Map();
+        const groups = [];
+        dismissPreview();
+        recenter.hidden = radius.value !== '0';
         const origin = radius.value === '0' ? map.getCenter() : position(center.value);
         const visible = profiles.filter(matches).map(profile => ({
             ...profile, miles: origin.distanceTo(position(profile.city)) / 1609.344
         })).filter(profile => bounds.contains(position(profile.city)) && (radius.value === '0' || profile.miles <= Number(radius.value)))
             .sort((a, b) => a.miles - b.miles);
         markers.clearLayers();
+        // Keep nearby city centers tappable even on a narrow phone.
         for (const profile of visible) {
-            if (!groups.has(profile.city)) groups.set(profile.city, []);
-            groups.get(profile.city).push(profile);
+            const point = map.latLngToContainerPoint(position(profile.city));
+            const nearby = groups.find(item => item.point.distanceTo(point) < 62);
+            if (nearby) nearby.group.push(profile);
+            else groups.push({ city: profile.city, point, group: [profile] });
         }
-        groups.forEach((group, city) => addMarker(city, group));
+        groups.forEach(addMarker);
         list.replaceChildren(...visible.map(profileLink));
         page.querySelector('[data-count]').textContent = visible.length + (visible.length === 1 ? ' match' : ' matches') + ' nearby';
         page.querySelector('[data-empty]').hidden = visible.length !== 0;
@@ -96,7 +150,7 @@
             map.setView(point, map.getZoom(), { animate: false });
         } else {
             circle.setLatLng(point).setRadius(Number(radius.value) * 1609.344).addTo(map);
-            map.fitBounds(circle.getBounds(), { padding: [24, 24], animate: false });
+            map.fitBounds(circle.getBounds(), { padding: [32, 32], animate: false });
         }
         fitting = false;
         refresh();
@@ -110,6 +164,21 @@
         circle.remove();
     });
     map.on('moveend', () => { if (!fitting) refresh(); });
+    map.on('click dragstart zoomstart', () => dismissPreview());
+    closePreview.addEventListener('click', () => dismissPreview(true));
+    page.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && selected) dismissPreview(true);
+    });
+    recenter.addEventListener('click', () => {
+        radius.value = '10';
+        fit();
+    });
+    page.querySelector('[data-share-city]')?.addEventListener('click', () => {
+        const preference = page.querySelector('.wf-map-preference');
+        preference.open = true;
+        preference.scrollIntoView({ block: 'nearest' });
+        preference.querySelector('select').focus();
+    });
     center.addEventListener('change', fit);
     radius.addEventListener('change', fit);
     function selectKind(value) {

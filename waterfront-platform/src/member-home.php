@@ -62,7 +62,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
                 <p class="kicker">The Waterfront Mom Club</p>
                 <h2 id="wf-invite-title">Welcome, <em><?= h($firstName) ?>.</em></h2>
                 <p><?= h(match (true) {
-                    $program === 'sponsor' => 'Tell us about your business and the experiences you’d like to bring to the club.',
+                    $program === 'sponsor' => 'Introduce your business. You can add experiences whenever you’re ready.',
                     $applicationStep === 4 => 'Your application is ready. Take a look before sending it to the club team.',
                     $applicationStep === 3 => 'Your profile is saved. Tell us what you love doing and who you’d bring along.',
                     default => 'A morning on the water, a day with your kids or an evening just for you. Let’s get to know you.',

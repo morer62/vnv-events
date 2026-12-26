@@ -5,7 +5,7 @@ $visitor=!$clubPreview && $sponsorId!==$u['id'];
 $upcoming=$visible ? $club->experiences(true,$u['id'],$sponsorId) : [];
 $serviceOwner=$sponsorId;
 $reviewPage=$reviewing;
-$roleLabel='The Waterfront Mom Club · '.(!empty($business['vendor'])?'Experience host':'Sponsor');
+$roleLabel='The Waterfront Mom Club · Sponsor';
 $photo=!empty($business['photo'])?'?view=sponsor-photo&id='.$sponsorId:'';
 $actions=$reviewPage?[['?view=operations&section=users&tab=members&person='.$sponsorId.'#account-details','Edit profile','user','']]:[];
 $subtitle=$reviewPage?'Hosted by '.$applicant['name']:'';

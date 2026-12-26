@@ -15,7 +15,7 @@ $draftValue=static fn(string $key,string $saved=''): string=>isset($draftInput) 
 <div class="wf-description-field"><strong>Description</strong>
     <?php wfEditor('description', $draftValue('description',$draftExperience['description'] ?? ''), 3000, 5, true); ?>
 </div>
-<?php if (!empty($pendingDraft) && ($firstRequired || ($draftExperience['id'] ?? '')===$business['first_experience_id'])): ?>
+<?php if (!empty($pendingDraft) && ($firstDraft || ($draftExperience['id'] ?? '')===$business['first_experience_id'])): ?>
     <?php
     $previousPrice=$annualPath['vendor_price'] ?? '';
     try { $savedPrice=$previousPrice===''?'':MembershipBilling::dollars(MembershipBilling::parseDollars($previousPrice)); }
@@ -23,7 +23,6 @@ $draftValue=static fn(string $key,string $saved=''): string=>isset($draftInput) 
     ?>
     <label>Preferred pricing for members <?= wfMoneyInput('vendor_price',$draftValue('vendor_price',$savedPrice)) ?></label>
     <?php if ($previousPrice!=='' && $savedPrice===''): ?><p>Previous pricing note: <?= h($previousPrice) ?></p><?php endif; ?>
-    <label class="choice"><input type="checkbox" name="monthly_commitment" value="1" required<?= $draftValue('monthly_commitment',$annualPath['vendor_title']?'1':'')==='1'?' checked':'' ?>> I will offer at least one experience each month at preferred member pricing.</label>
 <?php endif; ?>
 <?php
 $startLocal=isset($draftExperience['starts_at']) ? easternInput($draftExperience['starts_at']) : '';

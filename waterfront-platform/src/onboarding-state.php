@@ -32,7 +32,6 @@ $canApply = $u['status']==='pending' && (!$annualStatus || $editingApplication)
     && ($home['access_term']['state'] ?? '')!=='scheduled';
 $mayCompleteProfile = $program==='member' && $canApply;
 $business = $program==='sponsor' || ($program==='' && $home['sponsor_profile']) ? $club->sponsors()->details($u,$u['id']) : null;
-$needsFirstExperience = $canApply && !empty($business['vendor']) && !empty($business['categories']) && !$business['first_experience_id'];
 $applicationStep = match (true) {
     $program === '' => 1,
     $program === 'sponsor' => !$business ? 2 : ($business['categories'] ? 4 : 3),
@@ -56,7 +55,7 @@ $state = match (true) {
     $annualStatus !== '' => ['In review','You can update your application until the Waterfront team approves it.','Edit application', $applicationStep],
     $program === '' => ['Choose your profile type','Select Member or Vendor / Sponsor to continue.','Continue my application', 1],
     $program === 'sponsor' && $applicationStep===3 => ['Organization saved','Choose your business categories and add your social profiles.','Continue my application',3],
-    $program === 'sponsor' && $applicationStep===4 => ['Profile ready','Review your organization'.($needsFirstExperience?' and add your first experience.':' before submitting it.'),'Review my application',4],
+    $program === 'sponsor' && $applicationStep===4 => ['Profile ready','Review your organization and send your application. You can add an experience now or later.','Review my application',4],
     $program === 'sponsor' => ['Sponsor application not submitted','Add your organization details and send your application for review.','Continue my application', 2],
     $applicationStep === 3 => ['Your profile is saved','Choose your interests and the outings you’d love to join.','Continue my application', 3],
     $applicationStep === 4 => ['Ready for review','Check your application before sending it to the club team.','Review my application', 4],

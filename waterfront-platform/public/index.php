@@ -462,6 +462,8 @@ try {
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach (['name','email','county','program','referral_code'] as $key) $signupDraft[$key] = inputText($_POST,$key);
+        } elseif (!$signupFromRequest && inputText($_GET,'program')==='sponsor') {
+            $signupDraft['program']='sponsor';
         }
     }
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';

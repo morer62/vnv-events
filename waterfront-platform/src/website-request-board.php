@@ -75,7 +75,6 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
                             <div><dt>Categories</dt><dd><?= h(implode(' · ', array_map(static fn($category) => WebsiteRequests::PARTNER_INTERESTS[$category] ?? '', $proposal['categories']))) ?></dd></div>
                             <div><dt>Admission</dt><dd><?= h(WebsiteRequests::PARTNER_FORMATS[$proposal['format']] ?? 'Not provided') ?></dd></div>
                             <div><dt>Proposed experience</dt><dd><?= nl2br(h($proposal['proposal'])) ?></dd></div>
-                            <div><dt>Monthly commitment</dt><dd>Confirmed, including preferred pricing for paid member experiences.</dd></div>
                             <?php else: ?><div><dt>Interests</dt><dd><?= h($interestLabels ? implode(' · ', $interestLabels) : 'None selected') ?></dd></div><?php endif; ?>
                         </dl>
                         <div class="wf-actions">

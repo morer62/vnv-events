@@ -131,12 +131,11 @@ $check($billing->statements($giftMember)[0]['request_state']==='fulfilled'
     && $club->memberAccess()->term($giftMember['id'])['complimentary'],'Complimentary access closes an unpaid member authorization');
 $vendor=['organization'=>'Fixture Vendor','description'=>'Fixture business','vendor'=>'1','vendor_title'=>'Waterfront morning',
     'vendor_plan'=>'Monthly small-group wellness experience','vendor_price'=>'$15.00'];
-$deny(fn()=>$billing->request($sponsor,array_diff_key($vendor,['vendor'=>true])),422);
+$deny(fn()=>$billing->request($sponsor,array_diff_key($vendor,['vendor_title'=>true])),422);
 $sponsorOnly=$user('sponsor-only','sponsor');
 $billing->request($sponsorOnly,['organization'=>'Fixture Sponsor','description'=>'Sponsor without vendor commitments.','vendor'=>'0']);
 $check($billing->path($sponsorOnly)['vendor_title']===null,'Sponsors can submit without a vendor experience');
-$deny(fn()=>$billing->request($sponsor,$vendor),422);
-$billing->request($sponsor,$vendor+['monthly_commitment'=>'1']);
+$billing->request($sponsor,array_diff_key($vendor,['vendor'=>true]));
 $deny(fn()=>$billing->approve($admin,$find($sponsor),true),422);
 $billing->save($admin,'310','400','2027-01-08T09:30',true);
 $deny(fn()=>$billing->save($staff,'500','250','2027-01-08T09:30',true),403);
@@ -267,7 +266,7 @@ $org=['organization'=>'Studio QA','description'=>'A local business.','phone'=>'9
 $sponsors->saveOrganization($business,$org,$profilePhoto);
 $deny(fn()=>$sponsors->savePreferences($business,['categories'=>['unknown']]),422);
 $sponsors->savePreferences($business,['categories'=>['dining-social'],'social_instagram'=>'https://instagram.com/testqa']);
-$deny(fn()=>$billing->submitSponsor($business),422);
+$check($sponsors->canDraft($business),'All organizations can draft after completing their profile');
 $deny(fn()=>$sponsors->review($admin,$business['id'],true),409);
 $deny(fn()=>$sponsors->details($other,$business['id']),404);
 $service=['title'=>'Workshop','min_price'=>'$75.00','max_price'=>'150','description'=>str_repeat('a',2000)];
@@ -280,9 +279,9 @@ $check($listing['max_cents']==15000 && $listing['min_cents']==7500,'Portfolio pr
 $event=['title'=>'Monthly brunch','description'=>'An experience for the family.','location'=>'QA venue','category'=>'family',
     'capacity'=>'16','starts'=>'2030-01-10T10:00','ends'=>'2030-01-10T12:00','deadline'=>'2030-01-09T10:00',
     'street_address'=>'100 Main Street, Fort Lauderdale, FL','vendor_price'=>'$1,234.56'];
-$deny(fn()=>$club->saveHostedExperience($business,$event),422);
-$check(!$club->hostedExperiences($business),'Missing commitment rolls back the entire experience');
-$id=$club->saveHostedExperience($business,$event+['monthly_commitment'=>'1']);
+$deny(fn()=>$club->saveHostedExperience($business,array_replace($event,['vendor_price'=>'invalid'])),422);
+$check(!$club->hostedExperiences($business),'Invalid pricing rolls back the entire experience');
+$id=$club->saveHostedExperience($business,$event);
 $check($billing->path($business)['vendor_price']==='$1,234.56','The first experience keeps USD grouping and exact cents');
 $check(MembershipBilling::parseDollars('23')===2300 && MembershipBilling::parseDollars('0.01')===1 && MembershipBilling::dollars(123456)==='$1,234.56','Whole dollars, cents and grouped prices agree');
 $check(MembershipBilling::displayVendorPrice('$15 for members; $25 regular')==='$15 for members; $25 regular','Historical pricing notes are preserved');
@@ -303,7 +302,8 @@ $only=$user('organization-only','sponsor');
 $sponsors->saveOrganization($only,array_replace($org,['vendor'=>'0']),$profilePhoto);
 $sponsors->savePreferences($only,['categories'=>['fitness-lifestyle']]);
 $billing->submitSponsor($only);
-$check(!$sponsors->canDraft($only) && $sponsors->profile($only)['state']==='pending','Sponsor-only application does not require an event');
+$check($sponsors->canDraft($only) && $sponsors->profile($only)['state']==='pending'
+    && !$sponsors->details($only,$only['id'])['first_experience_id'],'Sponsors can apply without an event and add one later');
 $onlyId=$club->membership()->workspace($admin,'applications',$only['email'],1)['rows'][0]['request_id'];
 $deny(fn()=>$sponsors->approvePublication($viewer,$onlyId,false),403);
 $sponsors->approvePublication($admin,$onlyId,false);
@@ -312,10 +312,21 @@ $check(isset(array_column($sponsors->directory($viewer),null,'user_id')[$only['i
 $deny(fn()=>$sponsors->approvePublication($admin,$onlyId,false),409);
 $club->membership()->review($admin,$only['id'],'initial','declined');
 $deny(fn()=>$sponsors->details($viewer,$only['id']),404);
+$later=$user('host-later','sponsor');
+$sponsors->saveOrganization($later,array_diff_key($org,['vendor'=>true]),$profilePhoto);
+$sponsors->savePreferences($later,['categories'=>['dining-social']]);
+$billing->submitSponsor($later);
+$club->grantCourtesyTerm($admin,$later['id'],'sponsor','2027-12-31','QA sponsor membership',true,false);
+$later['status']='active';
+$laterId=$club->saveHostedExperience($later,array_replace($event,['title'=>'First event after activation']));
+$deny(fn()=>$club->publishExperience($admin,$laterId,true),409);
+$club->submitHostedExperience($later,$laterId);
+$check($club->hostedExperiences($later)[0]['review_state']==='submitted','A sponsor who joined without an event can host after activation');
 $giftSponsor=$user('complimentary-sponsor','sponsor');
 $sponsors->saveOrganization($giftSponsor,$org,$profilePhoto);
 $sponsors->savePreferences($giftSponsor,['categories'=>['dining-social']]);
-$draft=$event+['monthly_commitment'=>'1','organizer_checkout'=>'https://example.com/booking'];
+$billing->submitSponsor($giftSponsor);
+$draft=$event+['organizer_checkout'=>'https://example.com/booking'];
 $first=$club->saveHostedExperience($giftSponsor,$draft);
 $second=$club->saveHostedExperience($giftSponsor,array_replace($draft,['title'=>'Second brunch']));
 $deny(fn()=>$club->grantCourtesyTerm($admin,$giftSponsor['id'],'sponsor','2027-12-31','Sponsor courtesy for QA',true,false),422);

@@ -727,6 +727,7 @@ try {
     assert.equal(places.profiles.find(p=>p.name===organizerTitle).city,'Miami Beach');
     assert.ok(places.profiles.find(p=>p.name===organizerTitle).following);
     assert.ok(places.unplaced.some(p=>p.name===hostTitle));
+    assert.equal(places.unplaced.find(p=>p.name===hostTitle).photo,'?view=experience-photo&id='+hostEventId+'&slot=0');
     assert.doesNotMatch(JSON.stringify(places),/Example Street|tickets\.example|@example\.test/);
     assert.doesNotMatch(pendingHome,/id="wf-map"/);
     if (process.argv.includes('--browser')) {
@@ -989,6 +990,17 @@ try {
                     await map.locator('[data-category]').selectOption('solo');
                     await map.locator('[data-followed]').check();
                     await map.locator('[data-profiles]').getByRole('link',{name:new RegExp(organizerTitle)}).waitFor();
+                    const bubble=map.locator('.wf-map-marker.experience').first();
+                    await bubble.click();
+                    const preview=map.locator('#wf-map-preview');
+                    assert.match(await preview.getByRole('link',{name:new RegExp(organizerTitle)}).getAttribute('href'),new RegExp(organizerId));
+                    await preview.getByRole('button',{name:'Close preview'}).click();
+                    assert.ok(await preview.isHidden());
+                    await bubble.focus();
+                    await page.keyboard.press('Space');
+                    assert.ok(await preview.isVisible());
+                    await page.keyboard.press('Escape');
+                    assert.ok(await preview.isHidden());
                     await map.locator('[data-radius]').selectOption('25');
                     await map.locator('[data-kind=sponsor]').click();
                     await map.locator('[data-profiles]').getByRole('link',{name:/QA Courtesy Studio/}).waitFor();

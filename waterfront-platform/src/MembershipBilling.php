@@ -214,9 +214,8 @@ final class MembershipBilling
                 if ($this->club->sponsors()->details($member,$member['id'])) {
                     throw new ClubError('Finish your application from the profile review step.',409);
                 }
-                if (!in_array($input['vendor'] ?? null, ['0','1'], true)) throw new ClubError('Choose vendor or sponsor only.');
                 $this->club->sponsors()->save($member,array_filter(array_intersect_key($input,array_flip(['organization','description','website'])), 'is_string'));
-                if (($input['vendor'] ?? '') === '1') {
+                if (inputText($input,'vendor_title')!=='' || inputText($input,'vendor_plan')!=='' || inputText($input,'vendor_price')!=='') {
                     $values = [];
                     foreach (['vendor_title'=>140,'vendor_plan'=>600] as $key=>$length) {
                         $value = is_string($input[$key] ?? null) ? trim($input[$key]) : '';
@@ -225,10 +224,7 @@ final class MembershipBilling
                         $values[] = $value;
                     }
                     $values[]=self::dollars(self::parseDollars(inputText($input,'vendor_price')));
-                    if (($input['monthly_commitment'] ?? '') !== '1') throw new ClubError('Confirm your monthly experience commitment.');
                     $this->q('UPDATE club_membership_paths SET vendor_title=?,vendor_plan=?,vendor_price=? WHERE user_id=?',[...$values,$member['id']]);
-                } else {
-                    $this->q('UPDATE club_membership_paths SET vendor_title=NULL,vendor_plan=NULL,vendor_price=NULL WHERE user_id=?',[$member['id']]);
                 }
             }
             if ($edit) {
@@ -258,20 +254,16 @@ final class MembershipBilling
         if (!$details || !$details['categories'] || !$details['phone'] || !$this->club->memberRegion($member)['county']) {
             throw new ClubError('Finish your organization and categories before continuing.');
         }
-        if ($details['vendor']) {
+        if ($experience!=='') {
             $first=$details['first_experience_id'];
-            if ($experience==='' || ($first && $first!==$experience)) throw new ClubError('Add your first experience to continue.');
+            if ($first && $first!==$experience) throw new ClubError('This application already has a first experience.',409);
             $proposal=$this->q("SELECT e.title,e.description FROM club_experiences e JOIN club_experience_hosts h ON h.experience_id=e.id
                 WHERE e.id=? AND h.user_id=? AND e.status='draft' AND h.review_state='draft'",[$experience,$id])->fetch();
             if (!$proposal) throw new ClubError('Choose a draft from your own organization.',403);
             $price=self::dollars(self::parseDollars(inputText($data,'vendor_price')));
-            if (!isChecked($data,'monthly_commitment')) throw new ClubError('Confirm your monthly experience commitment.');
             $this->q('UPDATE club_sponsor_details SET first_experience_id=? WHERE user_id=?',[$experience,$id]);
             $this->q('UPDATE club_membership_paths SET vendor_title=?,vendor_plan=?,vendor_price=? WHERE user_id=?',
                 [$proposal['title'],mb_substr($proposal['description'],0,600),$price,$id]);
-        } else {
-            $this->q('UPDATE club_membership_paths SET vendor_title=NULL,vendor_plan=NULL,vendor_price=NULL WHERE user_id=?',[$id]);
-            $this->q('UPDATE club_sponsor_details SET first_experience_id=NULL WHERE user_id=?',[$id]);
         }
         $this->q("UPDATE club_sponsor_profiles SET state='pending',updated_at=? WHERE user_id=? AND state='draft'",[time(),$id]);
         if ($state==='') $this->recordApplication($member);
@@ -320,8 +312,8 @@ final class MembershipBilling
             $concept = $program==='sponsor' ? 'Waterfront annual sponsor membership' : 'Waterfront annual membership';
             if ($program==='sponsor') {
                 $business=$this->club->sponsors()->details($admin,$request['user_id']);
-                if ($business && (!$business['categories'] || ($business['vendor'] && !$business['first_experience_id']))) {
-                    throw new ClubError('The sponsor needs to complete the profile and first experience before approval.',409);
+                if ($business && !$business['categories']) {
+                    throw new ClubError('The sponsor needs to complete the profile before approval.',409);
                 }
                 if ($price===null) {
                     $raw=setting('WATERFRONT_ANNUAL_SANDBOX_SPONSOR_CENTS');

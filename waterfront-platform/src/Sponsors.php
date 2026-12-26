@@ -94,7 +94,7 @@ final class Sponsors
                 throw new ClubError('Sponsor profile not available.',404);
             }
         }
-        $row = $this->query('SELECT d.vendor,d.categories,d.social_links,d.business_address,d.show_address,d.show_phone,
+        $row = $this->query('SELECT d.categories,d.social_links,d.business_address,d.show_address,d.show_phone,
             d.show_social,d.show_photo,d.first_experience_id,c.phone FROM club_sponsor_details d
             LEFT JOIN club_user_contacts c ON c.user_id=d.user_id WHERE d.user_id=?',[$id])->fetch();
         if (!$row) return null;
@@ -127,8 +127,6 @@ final class Sponsors
         if (mb_strlen($address)>240 || preg_match('/\p{C}/u',$address) || ($address==='' && isChecked($data,'show_address'))) {
             throw new ClubError('Enter a business address before sharing it.');
         }
-        $vendor=$application ? inputText($data,'vendor') : (string)(int)($existing['vendor'] ?? !empty($this->club->billing()->path($member)['vendor_title']));
-        if (!in_array($vendor,['0','1'],true)) throw new ClubError('Choose vendor or sponsor only.');
         if (!$existing && $image===null) throw new ClubError('Add a profile photo for your organization.');
         $jpeg=$image===null ? null : Community::normalizePhoto($image);
         $this->db->beginTransaction();
@@ -137,13 +135,13 @@ final class Sponsors
             if (!$application && ($member['status']!=='active' || !$this->club->memberAccess()->active($id) || !$this->profile($member))) throw new ClubError('Sponsor access required.',403);
             $this->club->saveApplicationContact($member,$data,$phone);
             $this->save($member,$data,$state==='');
-            $fields=[(int)$vendor,$address,(int)isChecked($data,'show_address'),(int)isChecked($data,'show_phone'),(int)isChecked($data,'show_photo')];
+            $fields=[$address,(int)isChecked($data,'show_address'),(int)isChecked($data,'show_phone'),(int)isChecked($data,'show_photo')];
             if ($existing) {
-                $this->query('UPDATE club_sponsor_details SET vendor=?,business_address=?,show_address=?,show_phone=?,show_photo=?,
+                $this->query('UPDATE club_sponsor_details SET business_address=?,show_address=?,show_phone=?,show_photo=?,
                     photo=COALESCE(?,photo) WHERE user_id=?',[...$fields,$jpeg,$id]);
             } else {
                 $this->query("INSERT INTO club_sponsor_details (vendor,business_address,show_address,show_phone,show_photo,photo,user_id,categories,social_links)
-                    VALUES (?,?,?,?,?,?,?,'[]','[]')",[...$fields,$jpeg,$id]);
+                    VALUES (0,?,?,?,?,?,?,'[]','[]')",[...$fields,$jpeg,$id]);
             }
             if (!$application) $this->updatePreferences($id,$data);
             $this->db->commit();
@@ -188,7 +186,7 @@ final class Sponsors
     {
         if (($member['role'] ?? '')!=='member' || ($member['status'] ?? '')!=='pending' || empty($member['verified_at'])) return false;
         return (bool)$this->query("SELECT 1 FROM club_users u JOIN club_membership_paths m ON m.user_id=u.id AND m.program='sponsor'
-            JOIN club_sponsor_details d ON d.user_id=u.id AND d.vendor=1 AND d.categories<>'[]'
+            JOIN club_sponsor_details d ON d.user_id=u.id AND d.categories<>'[]'
             LEFT JOIN club_membership_requests r ON r.user_id=u.id AND r.kind='initial'
             WHERE u.id=? AND u.status='pending' AND u.verified_at IS NOT NULL AND (r.state IS NULL OR r.state='requested')
             AND NOT EXISTS (SELECT 1 FROM club_sponsor_publications pub WHERE pub.user_id=u.id)",
