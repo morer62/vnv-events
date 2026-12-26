@@ -79,7 +79,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     </section>
     <?php else:
         $communityLink = match(true) {
-            MemberProfiles::enabled()=>['Our Community','?view=community','users'],
+            isset($map)=>['Our Community','#community','users'],
             !empty($home['connections'])=>['Our Community','?view=profile#private-connections','users'],
             !empty($home['community_enabled'])=>['Our Community','?view=memories','users'],
             default=>['My Events','?view=mine','ticket'],
@@ -89,7 +89,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             ['Club Experiences','?view=experiences','ticket'],
             $home['host_crm'] ? ['Guest CRM','?view=guest-crm','users'] : ['Sponsor Membership',$billingHref,'card'],
         ] : [
-            ['This Week','?view=week','calendar'], ['Member Privileges','?view=my-benefits','crown'],
+            ['This Week',isset($map)?'#my-calendar':'?view=week','calendar'], ['Member Privileges','?view=my-benefits','crown'],
             $communityLink, ['My Membership',$billingHref,'card'],
         ];
     ?>
@@ -110,6 +110,12 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             'changes'=>'Changes requested', 'submitted'=>'In Waterfront review', default=>'Draft',
         };
     ?>
+    <?php if (isset($map)): ?>
+        <div class="wf-sponsor-home-links">
+            <a href="#my-calendar"><?= panelIcon('calendar') ?> Your calendar</a>
+            <a href="#community"><?= panelIcon('pin') ?> Our Community</a>
+        </div>
+    <?php endif; ?>
     <section class="wf-lounge-feature" aria-labelledby="wf-home-hosted">
         <div class="wf-lounge-feature-art">
             <img src="assets.php?file=home-morning-terrace" width="496" height="864" loading="lazy" decoding="async" alt=""><small>Concept image</small>
@@ -191,5 +197,10 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         </ul>
         <?php if ($home['galleries']): ?><a class="wf-lounge-text-link" href="?view=memories">Recent memories <?= panelIcon('arrow') ?></a><?php endif; ?>
     </section>
-    <?php endif; endif; ?>
+    <?php endif; ?>
+    <?php if (isset($map)): ?>
+        <?php require __DIR__.'/home-calendar.php'; ?>
+        <?php require __DIR__.'/community-map.php'; ?>
+    <?php endif; ?>
+    <?php endif; ?>
 </section>

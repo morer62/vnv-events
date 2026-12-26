@@ -637,6 +637,7 @@ try {
     const organizerCheckout='https://tickets.example.org/book?event=1&offer=2';
     const organizerTitle='QA Organizer Wellness Session';
     const organizerDraft={...hostDraft,title:organizerTitle,starts:easternLocal(new Date(hostNow+55*60000)),organizer_checkout:organizerCheckout,
+        street_address:'10 Example Street, Miami Beach, FL',
         organizer_contact_kind:'whatsapp',organizer_contact:'(305) 555-0101'};
     const organizerSaved=await webAction(hostedView,sponsorCookie,{action:'host-experience-save',...organizerDraft});
     assert.equal(organizerSaved.status,303);
@@ -717,6 +718,17 @@ try {
     assert.match(organizerAdmissions,/Confirmed by organizer<\/dt><dd>1/);
     assert.match(organizerAdmissions,/Checked in<\/dt><dd>1/);
     assert.match(organizerAdmissions,/Guests pay the organizer directly/);
+    assert.equal((await api('community-location',{city:'Miami'},sponsor.token)).status,200);
+    assert.equal((await api('sponsor-follow',{sponsor:sponsor.user.id,enabled:true},token)).status,200);
+    const homeMap=await (await webRead('view=home',memberCookie)).text();
+    assert.match(homeMap,/id="my-calendar"/);
+    assert.match(homeMap,/id="community"/);
+    const places=JSON.parse(homeMap.match(/data-map="([^"]+)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));
+    assert.equal(places.profiles.find(p=>p.name===organizerTitle).city,'Miami Beach');
+    assert.ok(places.profiles.find(p=>p.name===organizerTitle).following);
+    assert.ok(places.unplaced.some(p=>p.name===hostTitle));
+    assert.doesNotMatch(JSON.stringify(places),/Example Street|tickets\.example|@example\.test/);
+    assert.doesNotMatch(pendingHome,/id="wf-map"/);
     if (process.argv.includes('--browser')) {
         const { chromium } = await import('playwright');
         const browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
@@ -965,10 +977,24 @@ try {
                     const shortcuts=home.getByRole('navigation',{name:'Club shortcuts'});
                     assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['This Week','Member Privileges','Our Community','My Membership']);
                     await shortcuts.getByRole('link',{name:'This Week'}).click();
+                    await home.locator('#my-calendar').getByRole('link',{name:'Open weekly agenda'}).click();
                     await page.locator('.wf-week').waitFor();
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
                     await page.goBack();
                     await shortcuts.waitFor();
+                    await shortcuts.getByRole('link',{name:'Our Community'}).click();
+                    const map=home.locator('#community');
+                    await map.locator('.leaflet-control-zoom-in').waitFor();
+                    await map.locator('[data-center]').selectOption('Miami');
+                    await map.locator('[data-category]').selectOption('solo');
+                    await map.locator('[data-followed]').check();
+                    await map.locator('[data-profiles]').getByRole('link',{name:new RegExp(organizerTitle)}).waitFor();
+                    await map.locator('[data-radius]').selectOption('25');
+                    await map.locator('[data-kind=sponsor]').click();
+                    await map.locator('[data-profiles]').getByRole('link',{name:/QA Courtesy Studio/}).waitFor();
+                    await map.locator('[data-kind=member]').click();
+                    assert.equal(await map.locator('[data-profiles] .sponsor').count(),0);
+                    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
                     for (const shortcut of await shortcuts.getByRole('link').all()) {
                         await assertContrast(shortcut);
                         assert.ok((await shortcut.boundingBox()).height>=44);

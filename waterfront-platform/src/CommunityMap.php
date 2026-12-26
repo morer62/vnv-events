@@ -47,7 +47,20 @@ final class CommunityMap
         }
     }
 
-    public function data(array $viewer,array $directory): array
+    /** Only share a known city center. Venue names and private addresses are never coordinates. */
+    private static function cityFor(string $address, array $cities): ?string
+    {
+        $parts=array_reverse(explode(',',$address));
+        foreach ($parts as $part) {
+            $part=trim($part);
+            foreach ($cities as $city=>$_) {
+                if (strcasecmp($city,$part)===0) return $city;
+            }
+        }
+        return null;
+    }
+
+    public function data(array $viewer,array $directory,array $experiences=[]): array
     {
         $this->requireMember($viewer);
         $id=$viewer['id'];
@@ -72,6 +85,32 @@ final class CommunityMap
         }
         $sponsors=array_column($directory,null,'user_id');
         $unplaced=[];
+        $events=[];
+        $hostCategories=[];
+        if ($experiences) {
+            // Limit the lookup to the member's published discovery feed, never the host's drafts.
+            $ids=array_column($experiences,'id');
+            $in=implode(',',array_fill(0,count($ids),'?'));
+            $addresses=$this->query("SELECT e.id,a.address FROM club_experiences e
+                LEFT JOIN club_experience_addresses a ON a.experience_id=e.id
+                LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
+                WHERE e.id IN ($in) AND e.status='published' AND e.ends_at>? AND ar.experience_id IS NULL",
+                [...$ids,time()])->fetchAll(PDO::FETCH_KEY_PAIR);
+            foreach ($experiences as $event) {
+                $eventId=$event['id'];
+                if (!array_key_exists($eventId,$addresses)) continue;
+                $place=self::cityFor((string)$addresses[$eventId],$cities) ?? self::cityFor($event['location'],$cities);
+                $host=$sponsors[$event['host_id']??'']??null;
+                if ($host) $hostCategories[$host['user_id']][$event['category']]=true;
+                $entry=['name'=>$event['title'],'type'=>'experience','category'=>$event['category'],
+                    'date'=>ExperienceCalendar::localDate($event['starts_at']),
+                    'following'=>(bool)($host['following']??false),
+                    'url'=>'?view=experiences&details='.$eventId.'#discover-details'];
+                $events[]=$event;
+                if ($place) $profiles[]=$entry+['city'=>$place];
+                else $unplaced[]=$entry;
+            }
+        }
         if ($sponsors) {
             $params=array_keys($sponsors);
             $in=implode(',',array_fill(0,count($params),'?'));
@@ -82,20 +121,17 @@ final class CommunityMap
             foreach ($locations as $row) {
                 $place=$row['city'];
                 // A sponsor can override or hide a pin derived from its shared business address.
-                if ($place===null && $row['address']) {
-                    foreach (array_reverse(explode(',',$row['address'])) as $part) {
-                        $candidate=trim($part);
-                        if (isset($cities[$candidate])) { $place=$candidate; break; }
-                    }
-                }
+                if ($place===null && $row['address']) $place=self::cityFor($row['address'],$cities);
                 if ($row['id']===$id && isset($cities[$place])) $city=$center=$place;
                 $entry=['name'=>$sponsors[$row['id']]['organization'],'type'=>'sponsor',
+                    'following'=>(bool)$sponsors[$row['id']]['following'],
+                    'categories'=>array_keys($hostCategories[$row['id']]??[]),
                     'url'=>MemberProfiles::url($row['id'])];
                 if (isset($cities[$place])) $profiles[]=$entry+['city'=>$place];
                 else $unplaced[]=$entry;
             }
         }
         ksort($cities);
-        return compact('cities','center','city','profiles','unplaced')+['sponsor'=>isset($sponsors[$id])];
+        return compact('cities','center','city','profiles','unplaced','events')+['sponsor'=>isset($sponsors[$id])];
     }
 }

@@ -392,7 +392,7 @@ try {
                     : (($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile'),
                 'profile-image-save','profile-image-remove','profile-avatar-sharing' => '?view=profile#profile-photos',
                 'profile-link' => MemberProfiles::url($u['id']),
-                'community-location' => '?view=community',
+                'community-location' => $view==='home'?'?view=home#community':'?view=community',
                 'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member')),
                 'connection-request','connection-response' => $view==='member-profile'
                     ? MemberProfiles::url(inputText($_POST,'member')) : '?view=profile#private-connections',
@@ -588,8 +588,8 @@ try {
             header('Cross-Origin-Resource-Policy: same-origin'); header('Cache-Control: private, no-store');
             echo $jpeg; exit;
         }
-        if ($u && $view==='community') {
-            $map=$club->communityMap()->data($u,$home['sponsor_directory']);
+        if ($u && ($view==='community' || ($view==='home' && $u['role']==='member' && $u['status']==='active' && MemberProfiles::enabled()))) {
+            $map=$club->communityMap()->data($u,$home['sponsor_directory'],$home['experiences']);
             header(str_replace("img-src 'self'", "img-src 'self' https://tile.openstreetmap.org", $pagePolicy));
             header('Referrer-Policy: origin');
             header('Cache-Control: private, no-store');
@@ -656,7 +656,7 @@ try {
 <meta name="theme-color" content="#142f3a"><meta name="description" content="A private South Florida experiences club for mothers, hosted by VNV Events.">
 <title>The Waterfront Mom Club</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><?php if ($u): ?><link rel="stylesheet" href="assets.php?file=vnv-theme"><link rel="stylesheet" href="assets.php?file=vnv-panel"><?php endif; ?>
 <link rel="stylesheet" href="assets.php?file=style"><link rel="stylesheet" href="assets.php?file=panel&amp;v=<?= filemtime(__DIR__.'/panel.css') ?>"><script defer src="assets.php?file=script&amp;v=<?= filemtime(__DIR__.'/club.js') ?>"></script>
-<?php if ($view==='community' && isset($map)): ?>
+<?php if (isset($map)): ?>
 <link rel="stylesheet" href="assets.php?file=leaflet-style&amp;v=1.9.4">
 <link rel="stylesheet" href="assets.php?file=community-style&amp;v=<?= filemtime(__DIR__.'/wf-community.css') ?>">
 <script defer src="assets.php?file=leaflet&amp;v=1.9.4"></script>
