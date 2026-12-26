@@ -255,6 +255,13 @@ try {
     profileForm.set('introduction','A fictitious introduction for application QA.');
     profileForm.set('photo',new Blob([execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})],{type:'image/png'}),'qa-profile.png');
     assert.equal((await fetch(base+'/index.php?'+accountView,{method:'POST',redirect:'manual',headers:{Cookie:annualCookie},body:profileForm})).status,303);
+    assert.equal((await webAction(accountView,annualCookie,{action:'application-preferences-save',
+        'application_interests[]':'Sunset painting','outings[]':'daughter',social_instagram:'https://www.instagram.com/waterfront.qa/'})).status,303);
+    const review = await (await webRead(accountView,annualCookie)).text();
+    assert.match(review,/Sunset painting/);
+    assert.match(review,/With my daughter/);
+    assert.match(review,/https:\/\/www.instagram.com\/waterfront.qa\//);
+    assert.doesNotMatch(await (await webRead(accountView,memberCookie)).text(),/Sunset painting/);
     assert.equal((await webAction(accountView,annualCookie,{action:'annual-membership-request'})).status,303);
     const membershipRequest=cli(['-r','require "src/bootstrap.php"; $q=connectClub()->prepare("SELECT id FROM club_membership_requests WHERE user_id=?"); $q->execute([$argv[1]]); echo $q->fetchColumn();',annualQA.user.id]);
     const queueView='view=operations&section=membership&q=annual-qa';

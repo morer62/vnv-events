@@ -10,7 +10,8 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
-header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com");
+$pagePolicy = "Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.google.com/maps; img-src 'self' https://waterfront.vnvevents.com https://res.cloudinary.com; media-src 'self' https://waterfront.vnvevents.com";
+header($pagePolicy);
 
 function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function memberInitials(string $name): string
@@ -293,6 +294,7 @@ try {
                 session_regenerate_id(true);
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
                 $_SESSION['token'] = $result['token'];
+                $_SESSION['wf_application_invite'] = true;
             } elseif (in_array($action, ['logout', 'delete', 'reset'], true)) {
                 $mobileExit = !empty($_SESSION['mobile_panel']);
                 $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
@@ -331,6 +333,7 @@ try {
                 'membership-billing-save','membership-billing-toggle' => '?view=operations&section=annual-billing',
                 'service-county-save' => '?view=operations&section=service-area',
                 'membership-path-save','application-profile-save' => '?view=profile&application=continue#membership-billing',
+                'application-preferences-save' => '?view=profile&application=continue#membership-billing',
                 'annual-membership-request' => '?view=profile#membership-billing',
                 'website-interest-transition' => '?view=home&requests=' . rawurlencode((string)($result['request_tab'] ?? 'new')) . '#website-requests',
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
@@ -402,9 +405,14 @@ try {
         $interests = $club->interests($u);
     }
     $onboarding = null;
+    $showApplicationInvite = $view === 'home' && !empty($_SESSION['wf_application_invite']);
+    if ($view === 'home') unset($_SESSION['wf_application_invite']);
     if (($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && $club->billing()->configuration()) {
         require dirname(__DIR__) . '/src/onboarding-state.php';
         $home['onboarding_program'] = $onboarding['program'];
+        if ($view==='profile' && $mayCompleteProfile) {
+            header(str_replace("img-src 'self'", "img-src 'self' blob:", $pagePolicy));
+        }
         if ($view==='profile' && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
             $profileCardProvider=$club->paymentProviders()->annualPublicConfig($u['email']);
             if ($profileCardProvider) annualCardPolicy($profileCardProvider);
@@ -586,6 +594,12 @@ try {
 <link rel="stylesheet" href="assets.php?file=<?= $assetKey ?>&amp;v=<?= filemtime(__DIR__.'/'.$sheet.'.css') ?>">
 <?php endforeach; ?>
 <script defer src="assets.php?file=journal-script&amp;v=<?= filemtime(__DIR__.'/wf-journal.js') ?>"></script>
+<?php if (!empty($canApply) && in_array($view, ['home','profile'], true)): ?>
+<link rel="stylesheet" href="assets.php?file=application&amp;v=<?= filemtime(__DIR__.'/wf-application.css') ?>">
+<?php if ($view==='profile' && $initialProfile && !$annualStatus): ?>
+<script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
+<?php endif; ?>
+<?php endif; ?>
 <?php if (!empty($profileCardProvider)): ?>
 <link rel="stylesheet" href="assets.php?file=billing&amp;v=<?= filemtime(__DIR__.'/wf-billing.css') ?>">
 <script defer src="assets.php?file=billing-script&amp;v=<?= filemtime(__DIR__.'/wf-billing.js') ?>"></script>
@@ -697,7 +711,7 @@ button($names[$view]); ?>
 <p>For help, urgent privacy concerns or removal requests, <a href="mailto:contact@vnvevents.com">contact club support</a>.</p>
 <?php else: ?>
 <h1>Privacy notice</h1><p>The club uses your name, email, county, optional referral code, sign-in data, preferences and reservation records to operate your account and experiences. A referral is linked to the referring member for club administration; their account details are not shown to you. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
-<p>Membership applications may include a contact number, an introduction and a profile photo. The applicant and Level 1 administrators can see the application material; other members cannot. This does not share your private community bio.</p>
+<p>Membership applications may include a contact number, an introduction, a profile photo, interests, outing preferences and social links. The applicant and Level 1 administrators can see the application material; other members cannot. This does not share your private community bio.</p>
 <p>Your profile photo, bio, interests and social links are private by default. You can share your photo on eligible member cards. You can separately share your bio, interests and social links with accepted connections or with Level 1 for review. Sharing with Level 1 also includes your profile photo. Your cover, portfolio and private area are not shared. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
 <p>Private connections are optional. If you opt in, eligible attendees from shared events can request to connect. Members can also request a connection with active sponsors who opt in. A member card shows your display name and, if you choose to share it, your profile photo. Only accepted connections can see additional details you choose to share with them. There is no public member directory. Only accepted connections can exchange messages. Photo replies go to the uploader’s private conversation, not to the album. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
 <p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>

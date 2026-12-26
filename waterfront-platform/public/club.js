@@ -78,10 +78,22 @@ if (vendorFields && vendorChoices.length) {
     syncVendorForm();
 }
 
+const invite = document.querySelector('[data-wf-application-invite]');
+if (invite && typeof invite.showModal === 'function') {
+    const entry = document.querySelector('[data-wf-application-entry]');
+    invite.querySelectorAll('[data-wf-invite-close]').forEach(button => {
+        button.addEventListener('click', () => invite.close());
+    });
+    invite.addEventListener('close', () => entry?.focus({preventScroll: true}));
+    invite.showModal();
+}
+
 const guide = document.querySelector('[data-wf-onboarding]');
 const applicationDialog = document.getElementById('wf-application-dialog');
 if (guide && applicationDialog && typeof applicationDialog.showModal === 'function') {
     const content = guide.querySelector('[data-wf-onboarding-content]');
+    const navigation = [...applicationDialog.querySelectorAll('[data-wf-step-link]')];
+    const rate = content.querySelector('[data-wf-application-rate]');
     const progress = applicationDialog.querySelector('[data-wf-application-progress]');
     const close = applicationDialog.querySelector('[data-wf-onboarding-close]');
     const steps = [...content.querySelectorAll('[data-wf-application-step]')];
@@ -101,22 +113,47 @@ if (guide && applicationDialog && typeof applicationDialog.showModal === 'functi
         if (!step) return;
         current = number;
         for (const item of steps) item.hidden = item !== step;
-        const changeType = content.querySelector('[data-wf-application-back="1"]');
-        if (changeType) changeType.hidden = number === '1';
-        progress.textContent = `Step ${number} of 3`;
+        if (rate) rate.hidden = number === '1';
+        for (const link of navigation) {
+            const index = link.dataset.wfStepLink;
+            const available = steps.some(item => item.dataset.wfApplicationStep === index);
+            link.disabled = !available || Number(index) >= Number(number);
+            link.closest('li').classList.toggle('is-done', Number(index) < Number(number));
+            if (index === number) link.closest('li').setAttribute('aria-current', 'step');
+            else link.closest('li').removeAttribute('aria-current');
+        }
+        progress.textContent = `Step ${number} of ${navigation.length}`;
         applicationDialog.scrollTop = 0;
         const heading = step.querySelector('h3');
         heading.tabIndex = -1;
         heading.focus({preventScroll: true});
     }
     function openApplication() {
-        applicationDialog.showModal();
+        if (!applicationDialog.open) applicationDialog.showModal();
         showStep(current);
     }
     trigger.addEventListener('click', openApplication);
     close.addEventListener('click', () => applicationDialog.close());
     applicationDialog.addEventListener('close', () => trigger.focus({preventScroll: true}));
-    for (const back of content.querySelectorAll('[data-wf-application-back="2"]')) back.hidden = false;
+    for (const link of navigation) link.addEventListener('click', () => showStep(link.dataset.wfStepLink));
+    for (const back of content.querySelectorAll('[data-wf-application-back]')) back.hidden = false;
+    const file = content.querySelector('input[name="photo"]');
+    if (file) {
+        const preview = content.querySelector('[data-wf-photo-preview]');
+        const placeholder = content.querySelector('[data-wf-photo-placeholder]');
+        const original = preview.getAttribute('src');
+        let objectUrl;
+        file.addEventListener('change', () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            const photo = file.files[0];
+            const valid = photo && photo.size <= 6 * 1024 * 1024 && ['image/png','image/jpeg','image/webp'].includes(photo.type);
+            file.setCustomValidity(photo && !valid ? 'Choose a JPEG, PNG or WebP image up to 6 MB.' : '');
+            objectUrl = valid ? URL.createObjectURL(photo) : null;
+            if (objectUrl || original) preview.src = objectUrl || original;
+            preview.hidden = !(original || objectUrl);
+            placeholder.hidden = !preview.hidden;
+        });
+    }
     content.addEventListener('click', event => {
         const back = event.target.closest('[data-wf-application-back]');
         if (back) showStep(back.dataset.wfApplicationBack);

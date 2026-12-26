@@ -1,0 +1,290 @@
+/* Waterfront application and sign-in invitation */
+body:has(.wf-application-invite[open]) { overflow: hidden; }
+.wf-application-invite, #wf-application-dialog {
+    --wf-primary: #174f46;
+    --wf-primary-hover: #103d36;
+    --wf-on-primary: #fff;
+    --application-ink: #163d37;
+    --application-gold: #936c32;
+    --application-soft: #eef3ea;
+    --application-line: #d9dfd2;
+    color: var(--application-ink);
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    background: #fffdf8;
+    border: 0;
+    border-radius: 1.45rem;
+    box-shadow: 0 26px 90px #092a324d;
+    font: 1rem/1.5 var(--sans, "DM Sans", sans-serif);
+    max-height: 92dvh;
+    overscroll-behavior: contain;
+    padding: 0;
+}
+.wf-application-invite::backdrop, #wf-application-dialog::backdrop {
+    background: #0a272d9c;
+    backdrop-filter: blur(6px);
+}
+.wf-application-invite[open] {
+    display: grid;
+    width: min(850px, 93vw);
+    grid-template-columns: 42% 1fr;
+}
+.wf-invite-art { position: relative; min-height: 100%; }
+.wf-invite-art img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: 12% center; }
+.wf-invite-copy {
+    position: relative;
+    padding: clamp(2rem, 5vw, 3.6rem);
+    min-width: 0;
+    align-self: center;
+    overflow-wrap: anywhere;
+}
+.wf-panel #content .wf-invite-copy h2 {
+    color: var(--application-ink);
+    font: 400 clamp(2.45rem, 4vw, 3.6rem)/1.04 var(--serif, "Baskervville", Georgia, serif);
+    letter-spacing: -.035em;
+    margin: .7rem 0 1rem;
+}
+.wf-invite-copy h2 em { display: block; font-weight: 400; }
+.wf-invite-copy p { max-width: 34ch; line-height: 1.65; margin: 0 0 1.5rem; }
+.wf-invite-copy .kicker, #wf-application-dialog .kicker {
+    color: #795520;
+    font: 700 .72rem/1.45 var(--sans, "DM Sans", sans-serif);
+    letter-spacing: .145em;
+    margin: 0;
+}
+.wf-panel #content .wf-invite-copy .button {
+    display: inline-flex;
+    gap: .8rem;
+    border-radius: 2rem;
+    padding: .85rem 1.45rem;
+    min-height: 50px;
+}
+.wf-panel #content .wf-invite-copy .wf-invite-close {
+    position: absolute;
+    top: .75rem;
+    right: .75rem;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #f2f0e7;
+    font: 400 1.6rem/1 sans-serif;
+    color: var(--application-ink);
+}
+.wf-panel #content .wf-invite-copy .wf-invite-later {
+    display: flex;
+    padding: .2rem 0;
+    margin-top: .45rem;
+    background: transparent;
+    color: #3f6057;
+    font-size: .9rem;
+}
+.wf-invite-copy .wf-invite-later:hover { text-decoration: underline; }
+
+#wf-application-dialog { width: min(93vw, 770px); }
+#content #wf-application-dialog .wf-provider-dialog-head {
+    padding: 1.1rem clamp(1.15rem, 3vw, 2.35rem);
+    background: #f2f5ec;
+    border-color: var(--application-line);
+}
+#content #wf-application-dialog .wf-provider-dialog-head h3 {
+    margin: .25rem 0 0;
+    font: 400 clamp(1.35rem, 2.5vw, 1.85rem)/1.1 var(--serif, "Baskervville", Georgia, serif);
+}
+#content #wf-application-dialog .wf-provider-dialog-head button {
+    border-radius: 50%;
+    background: #fffdf8;
+    color: #18453a;
+    font: 400 1.6rem/1 sans-serif;
+}
+#content #wf-application-dialog .wf-application-body { padding: 1.2rem clamp(1.15rem, 4vw, 2.35rem) max(1.55rem, env(safe-area-inset-bottom)); }
+#content #wf-application-dialog nav { display: block; }
+#content #wf-application-dialog .wf-onboarding-steps {
+    display: flex;
+    gap: .65rem;
+    margin: 0 0 .6rem;
+}
+#content #wf-application-dialog .wf-onboarding-steps li {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    border-bottom: 2px solid var(--application-line);
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+}
+#content #wf-application-dialog .wf-onboarding-steps li:is([aria-current], .is-done) { border-color: var(--application-gold); }
+#content #wf-application-dialog .wf-onboarding-steps button {
+    padding: .15rem 0 .55rem;
+    width: 100%;
+    gap: .45rem;
+    justify-content: flex-start;
+    background: none;
+    color: #56685e;
+    font: 600 .85rem/1.2 var(--sans, "DM Sans", sans-serif);
+    text-align: left;
+    opacity: 1;
+}
+#content #wf-application-dialog .wf-onboarding-steps [aria-current] button { color: var(--application-ink); }
+#content #wf-application-dialog .wf-onboarding-steps li[aria-current] span { background: #174f46; color: #fff; }
+#content #wf-application-dialog .wf-onboarding-steps button:enabled:hover { color: #174f46; text-decoration: underline; }
+#content #wf-application-dialog .wf-application-progress {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font-size: .83rem;
+    color: #53665e;
+}
+#content #wf-application-dialog .wf-application-rate {
+    margin: .65rem 0 1rem;
+    padding: .65rem .95rem;
+    border-radius: .7rem;
+    background: #f6f0e3;
+    font-size: .9rem;
+    color: #654820;
+}
+#content #wf-application-dialog [data-wf-application-step] > h3 {
+    margin: .35rem 0 .6rem;
+    color: var(--application-ink);
+    font: 400 clamp(1.8rem, 3vw, 2.45rem)/1.1 var(--serif, "Baskervville", Georgia, serif);
+    letter-spacing: -.035em;
+    outline: 0;
+}
+#content #wf-application-dialog [data-wf-application-step] > p { color: #496057; margin: 0 0 .9rem; }
+#content #wf-application-dialog form { gap: 1rem; margin: 0; }
+#content #wf-application-dialog label, #content #wf-application-dialog legend { color: #1c453b; font-weight: 600; }
+#content #wf-application-dialog :is(input:not([type=radio],[type=checkbox]), textarea) {
+    min-width: 0;
+    min-height: 46px;
+    border-radius: .65rem;
+    border-color: #b8c9bc;
+    font-size: 1rem;
+    color: #163d37;
+    background: #fff;
+}
+#content #wf-application-dialog small { color: #576c62; font-size: .84rem; font-weight: 400; }
+#content #wf-application-dialog .wf-application-actions {
+    justify-content: space-between;
+    gap: .7rem;
+    border-top: 1px solid var(--application-line);
+    padding-top: 1.1rem;
+    margin-top: .6rem;
+}
+@media (min-height: 660px) {
+    #content #wf-application-dialog [data-wf-application-step="4"] .wf-application-actions {
+        position: sticky;
+        bottom: 0;
+        background: #fffdf8;
+        margin-bottom: -1.55rem;
+        padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        padding-top: .8rem;
+    }
+}
+#content #wf-application-dialog form :is(button[type=submit], button:not([type]), [data-wf-application-next],.wf-secondary) {
+    padding: .75rem 1.4rem;
+    min-height: 48px;
+    border-radius: 2rem;
+    font-weight: 600;
+    font-size: .98rem;
+}
+#content #wf-application-dialog form .wf-secondary { background: #e8f0e8; color: #16443d!important; }
+#content #wf-application-dialog form .wf-secondary:hover { background: #d5e7dc; }
+#content #wf-application-dialog .wf-type-options label { padding: 1.1rem; border-radius: .9rem; }
+.wf-type-options small, .wf-review-member span { display: block; }
+.wf-application-person, .wf-review-member { display: flex; align-items: center; gap: 1rem; }
+.wf-application-person label { flex: 1; }
+.wf-application-photo-box, .wf-review-member img {
+    width: 78px;
+    height: 78px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--application-soft);
+    border: 1px solid #c9b686;
+    object-fit: cover;
+    overflow: hidden;
+}
+.wf-application-photo-box { display: grid; place-items: center; }
+.wf-application-photo-box img { width: 100%; height: 100%; object-fit: cover; }
+.wf-application-photo-box svg { width: 32px; height: 32px; }
+.wf-review-member div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wf-review-member strong { font-size: 1.25rem; }
+#content #wf-application-dialog .wf-application-link { background: none; color: #16443d!important; text-decoration: underline; }
+#content #wf-application-dialog .wf-application-answer h4 { color: #1a4539; font-size: 1rem; margin: .45rem 0; }
+.wf-application-answer :is(.wf-interest-tags, .wf-social-links) { margin: .35rem 0; flex-wrap: wrap; }
+.wf-application-answer .wf-social-links a { border-radius: .75rem; flex-wrap: wrap; overflow-wrap: anywhere; max-width: 100%; }
+.wf-application-answer .wf-social-links a span { font-size: .86rem; font-weight: 400; min-width: 0; }
+#content #wf-application-dialog .wf-review-note { margin: .45rem 0 0; font-size: .93rem; }
+.wf-interest-heading, .wf-chip-list, .wf-suggestions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.wf-interest-heading { justify-content: space-between; }
+.wf-interest-heading span { font-size: .88rem; color: #486052; }
+.wf-chip-list:not(:empty), .wf-suggestions:not(:empty) { margin: .55rem 0; }
+.wf-selected-chip, .wf-outings label span {
+    display: inline-flex;
+    align-items: center;
+    padding: .35rem .85rem;
+    border-radius: 2rem;
+    font-size: .92rem;
+    font-weight: 500;
+    color: var(--application-ink);
+    background: #e5efe6;
+    border: 1px solid #c0d3c4;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+}
+#content #wf-application-dialog .wf-selected-chip { padding: 0 0 0 .85rem; }
+#content #wf-application-dialog .wf-selected-chip button {
+    width: 36px;
+    min-height: 38px;
+    padding: 0;
+    background: transparent;
+    color: #1c543d!important;
+    font-size: 1.25rem;
+    border-radius: 50%;
+}
+#content #wf-application-dialog .wf-selected-chip button:hover { background: #c9dfce; }
+#content #wf-application-dialog .wf-suggestions button {
+    padding: .35rem .6rem;
+    min-height: 36px;
+    background: transparent;
+    border: 1px solid #d8d9c9;
+    color: #42594c!important;
+    border-radius: 1.35rem;
+    font-size: .86rem;
+    font-weight: 500;
+}
+#content #wf-application-dialog .wf-suggestions button:hover { background: #f5eedf; color: #72501d!important; }
+.wf-entry-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; margin-top: .4rem; }
+#content #wf-application-dialog .wf-entry-line button { min-height: 46px; border-radius: .65rem; font-size: .95rem; }
+#content #wf-application-dialog .wf-outings { padding: 0; border: 0; }
+#content #wf-application-dialog .wf-outings legend { padding: 0; font-size: 1rem; }
+#content #wf-application-dialog .wf-outings label { display: block; position: relative; cursor: pointer; }
+#content #wf-application-dialog .wf-outings input { opacity: 0; position: absolute; width: 1px; height: 1px; }
+.wf-outings label span { min-height: 42px; background: #fff; }
+.wf-outings input:checked + span { color: #fff; background: #174f46; border-color: #174f46; }
+.wf-outings input:focus-visible + span { outline: 3px solid #b4995d; outline-offset: 2px; }
+.wf-application-social p { margin: .3rem 0; color: #53665e; font-size: .91rem; }
+@media(max-width:600px) {
+    .wf-application-invite[open] { grid-template-columns: 1fr; width: min(92vw, 460px); }
+    .wf-invite-art { height: clamp(115px, 24dvh, 215px); }
+    .wf-invite-art img { object-position: center 58%; }
+    .wf-invite-copy { padding: 1.65rem; }
+    .wf-panel #content .wf-invite-copy h2 { font-size: 2.35rem; }
+    .wf-invite-copy p { margin-bottom: 1.1rem; }
+    .wf-panel #content .wf-invite-copy .wf-invite-close { top: -3.5rem; }
+    #wf-application-dialog { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+    #content #wf-application-dialog .wf-provider-dialog-head { padding: .85rem 1rem; }
+    #content #wf-application-dialog .wf-application-body { padding: 1rem 1rem max(1.5rem, env(safe-area-inset-bottom)); }
+    #content #wf-application-dialog .wf-onboarding-steps { gap: .4rem; }
+    #content #wf-application-dialog .wf-onboarding-steps button { flex-direction: column; gap: .3rem; font-size: .76rem; text-align: center; }
+    #content #wf-application-dialog .wf-application-actions { flex-direction: column-reverse; }
+    .wf-application-person, .wf-review-member { gap: .65rem; flex-wrap: wrap; }
+    .wf-application-photo-box, .wf-review-member img { width: 56px; height: 56px; }
+    .wf-application-person label { min-width: min(12rem, 100%); }
+    #content #wf-application-dialog .wf-application-link { padding: 0; font-size: .85rem; }
+    #content #wf-application-dialog .wf-entry-line button { padding: .55rem .75rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .wf-application-invite[open], #wf-application-dialog[open] { animation: wf-application-enter .22s ease-out; }
+    @keyframes wf-application-enter { from { opacity: 0; transform: translateY(10px); } }
+}

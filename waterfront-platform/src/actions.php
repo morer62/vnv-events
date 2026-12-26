@@ -420,6 +420,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $image = (($files['photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) ? null : postedPhoto($files);
             $club->applicationProfiles()->save($u,inputText($data,'introduction'),inputText($data,'phone'),$image);
             return ['message'=>'Application profile saved. The club team can review it with your application.'];
+        case 'application-preferences-save':
+            $club->applicationProfiles()->savePreferences($u, $data);
+            return ['message'=>'Your preferences have been saved.'];
         case 'annual-membership-approve':
             $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
             return ['message'=>'Annual amount reserved in the account. No charge was made.'];

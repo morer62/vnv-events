@@ -23,8 +23,18 @@ if ($annualDirect && ($annualSandboxConfirmed || $annualDirect['concept']===Memb
     if (!$annualGate['sandbox']) $annualGate['status']='unavailable';
 }
 $program = $annualPath['program'] ?? '';
-$initialProfile = $program==='member' && $u['status']==='pending' && $annualStatus==='requested'
+$initialProfile = $program==='member' && $u['status']==='pending'
     ? $club->applicationProfiles()->details($u,$u['id']) : null;
+$mayCompleteProfile = $program==='member' && $u['status']==='pending'
+    && (!$annualStatus || ($annualStatus==='requested' && !$initialProfile));
+$canApply = $u['status']==='pending' && (!$annualStatus || $mayCompleteProfile)
+    && ($home['access_term']['state'] ?? '')!=='scheduled';
+$applicationStep = match (true) {
+    $program === '' => 1,
+    !$initialProfile => 2,
+    $initialProfile['preferences'] === null => 3,
+    default => 4,
+};
 $state = match (true) {
     $u['status'] === 'active' => ['Membership active','Your club access is active.','View membership', 4],
     $u['status'] === 'expired' => ['Membership expired','Review your renewal options to regain club access.','View renewal options', 4],
@@ -38,8 +48,10 @@ $state = match (true) {
     $annualStatus === 'offer_pending' => ['Application approved','Check your membership agreements for the next step.','View membership', 4],
     $annualStatus === 'requested' && $program==='member' && !$initialProfile => ['Profile incomplete','Add your photo and introduction so the club team can review your application.','Continue my application', 2],
     $annualStatus !== '' => ['In review','The Waterfront team is reviewing your application. No payment is due yet.','View application status', 3],
-    $program === '' => ['Choose your profile type','Select Member or Vendor / Sponsor to continue.','Continue my application', 2],
+    $program === '' => ['Choose your profile type','Select Member or Vendor / Sponsor to continue.','Continue my application', 1],
     $program === 'sponsor' => ['Sponsor application not submitted','Add your organization details and send your application for review.','Continue my application', 2],
+    $applicationStep === 3 => ['Your profile is saved','Choose your interests and the outings you’d love to join.','Continue my application', 3],
+    $applicationStep === 4 => ['Ready for review','Check your application before sending it to the club team.','Review my application', 4],
     default => ['Membership application not submitted','Complete your profile and send your application for review.','Continue my application', 2],
 };
 $onboarding = ['program'=>$program, 'label'=>$state[0], 'next'=>$state[1], 'cta'=>$state[2], 'step'=>$state[3]];

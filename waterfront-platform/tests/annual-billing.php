@@ -76,6 +76,21 @@ $deny(fn()=>$billing->request($member,[]),422);
 ob_start(); imagepng(imagecreatetruecolor(20,20)); $profilePhoto=(string)ob_get_clean();
 $club->applicationProfiles()->save($member,'A fictitious member for application QA.','9545550110',$profilePhoto);
 $check((bool)$club->applicationProfiles()->details($admin,$member['id']),'Level 1 can read the application profile');
+$profiles = $club->applicationProfiles();
+$deny(fn()=>$profiles->savePreferences($member,['application_interests'=>array_fill(0,9,'Yoga')]),422);
+$deny(fn()=>$profiles->savePreferences($member,['application_interests'=>['Yoga',' yoga ']]),422);
+$deny(fn()=>$profiles->savePreferences($member,['social_instagram'=>'https://example.test/profile']),422);
+$deny(fn()=>$profiles->savePreferences($member,['outings'=>['unknown']]),422);
+$profiles->savePreferences($member, [
+    'application_interests'=>['Yoga','Sailing','Picnics','Pottery','Brunch','Jazz','Cooking','Custom interest'],
+    'outings'=>['son','partner'], 'social_facebook'=>'https://www.facebook.com/profile.php?id=123',
+]);
+$preferences = $profiles->details($admin,$member['id'])['preferences'];
+$check(count($preferences['interests'])===8 && $preferences['outings']===['son','partner']
+    && $preferences['social']['facebook']==='https://www.facebook.com/profile.php?id=123',
+    'Application preferences retain custom interests, companions and full social links');
+$deny(fn()=>$profiles->details($staff,$member['id']),403);
+$deny(fn()=>$profiles->details($other,$member['id']),403);
 $deny(fn()=>$club->applicationProfiles()->photo($staff,$member['id']),403);
 $deny(fn()=>$club->applicationProfiles()->photo($other,$member['id']),403);
 $billing->request($member,[]);

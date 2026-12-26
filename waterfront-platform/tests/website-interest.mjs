@@ -220,6 +220,12 @@ try {
             await page.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
             await page.getByRole('button',{name:'Sign in'}).click();
             await page.getByRole('heading',{name:'Welcome, Website',exact:true}).waitFor();
+            const invite = page.locator('[data-wf-application-invite]');
+            await invite.getByRole('link',{name:'Continue my application'}).waitFor();
+            await page.screenshot({path:join(dir,program+'-invite.png'),animations:'disabled'});
+            await invite.getByRole('button',{name:'Maybe later'}).click();
+            await page.reload();
+            assert.equal(await invite.isVisible(),false,'Dismissing the invitation lasts for the session');
             const signedInSignup=await page.request.get(origin+'/club/index.php?view=signup',{maxRedirects:0});
             assert.equal(signedInSignup.status(),303);
             assert.equal(signedInSignup.headers().location,'index.php?view=dashboard');
@@ -237,7 +243,7 @@ try {
             const startApplication = annual.getByRole('button',{name:'Continue my application'});
             await startApplication.click();
             const wizard = annual.getByRole('dialog');
-            await wizard.getByText('Step 2 of 3').waitFor();
+            await wizard.getByText(program==='member'?'Step 2 of 4':'Step 2 of 3').waitFor();
             const bounds = await wizard.boundingBox();
             assert.ok(bounds && bounds.width === width && bounds.x === 0);
             await page.keyboard.press('Escape');
@@ -251,12 +257,48 @@ try {
                 await annual.getByLabel('Introduce yourself').fill('A fictional member for the browser test.');
                 await annual.getByLabel('Profile photo (required)').setInputFiles({name:'qa-photo.png',mimeType:'image/png',
                     buffer:execFileSync('php',['-r','imagepng(imagecreatetruecolor(20,20));'],{env,windowsHide:true})});
+                await wizard.locator('[data-wf-photo-preview]').evaluate(img=>img.decode());
                 await annual.getByRole('button',{name:'Save and continue'}).click();
-                await wizard.getByText('Step 3 of 3').waitFor();
-                await wizard.locator('dd').getByText('A fictional member for the browser test.',{exact:true}).waitFor();
+                await wizard.getByText('Step 3 of 4').waitFor();
+                await wizard.getByLabel('My interests').fill('pil');
+                await wizard.getByRole('button',{name:'Pilates',exact:true}).click();
+                await wizard.getByLabel('My interests').fill('Cuban cooking');
+                await wizard.getByLabel('My interests').press('Enter');
+                await wizard.getByRole('button',{name:'Remove Cuban cooking'}).click();
+                await wizard.getByLabel('My interests').fill('Sunset sketching');
+                await wizard.getByLabel('My interests').press('Enter');
+                for (const name of ['Sailing','Kayaking','Yoga','Brunch','Tennis','Baking']) {
+                    await wizard.getByLabel('My interests').fill(name);
+                    await wizard.getByLabel('My interests').press('Enter');
+                }
+                assert.equal(await wizard.getByText('8 / 8',{exact:true}).isVisible(),true);
+                assert.equal(await wizard.getByLabel('My interests').isVisible(),false);
+                for (const name of ['Sailing','Kayaking','Yoga','Brunch','Tennis','Baking']) {
+                    await wizard.getByRole('button',{name:'Remove '+name,exact:true}).click();
+                }
+                assert.equal(await wizard.getByLabel('My interests').isVisible(),true);
+                await wizard.getByText('With my daughter',{exact:true}).click();
+                await wizard.getByText('Date night with my partner',{exact:true}).click();
+                await wizard.getByLabel('Social profiles').fill('https://www.instagram.com/qa.waterfront/');
+                await wizard.getByRole('button',{name:'Add link'}).click();
+                await wizard.getByLabel('Social profiles').fill('https://www.linkedin.com/in/waterfront-qa');
+                await wizard.getByRole('button',{name:'Add link'}).click();
+                await wizard.getByRole('button',{name:'Remove LinkedIn'}).click();
+                await page.screenshot({path:join(dir,'member-preferences-mobile.png'),animations:'disabled'});
+                await wizard.getByRole('button',{name:'Save and review'}).click();
+                await wizard.getByText('Step 4 of 4').waitFor();
+                await wizard.getByRole('button',{name:'Edit preferences'}).click();
+                await wizard.getByText('Step 3 of 4').waitFor();
+                await wizard.getByRole('button',{name:'Remove Sunset sketching'}).waitFor();
+                await wizard.getByRole('button',{name:'Save and review'}).click();
+                await wizard.getByText('Step 4 of 4').waitFor();
+                await wizard.locator('.wf-profile-bio').getByText('A fictional member for the browser test.',{exact:true}).waitFor();
+                await wizard.getByText('Sunset sketching',{exact:true}).waitFor();
+                await wizard.locator('.wf-application-answer').getByText('With my daughter',{exact:true}).waitFor();
+                assert.equal(await wizard.getByRole('link',{name:/Instagram/}).getAttribute('href'),'https://www.instagram.com/qa.waterfront/');
                 await page.reload();
                 await startApplication.click();
-                await wizard.getByText('Step 3 of 3').waitFor();
+                await wizard.getByText('Step 4 of 4').waitFor();
                 assert.equal(await annual.getByLabel('Organization').count(),0);
             } else {
                 await annual.getByLabel('Organization').fill('QA Waterfront Vendor');

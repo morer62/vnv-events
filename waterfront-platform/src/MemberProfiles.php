@@ -103,6 +103,25 @@ final class MemberProfiles
         $this->query("INSERT INTO club_profile_details (user_id,share_with_attendees,interests,social_links) VALUES (?,?,'[]','[]') ".$upsert,[$u['id'],(int)$enabled]);
     }
 
+    public static function socialLinks(array $data, bool $fullLinks = false): array
+    {
+        $social = [];
+        foreach (self::NETWORKS as $key=>[$label,$hosts]) {
+            $url = is_string($data['social_'.$key] ?? null) ? trim($data['social_'.$key]) : '';
+            if ($url === '') continue;
+            if ($fullLinks && !str_contains($url, '://')) $url = 'https://'.$url;
+            $parts = parse_url($url);
+            if (strlen($url)>300 || filter_var($url, FILTER_VALIDATE_URL) === false || !$parts || ($parts['scheme'] ?? '')!=='https'
+                || !in_array(strtolower($parts['host']), $hosts, true) || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+                || trim($parts['path'] ?? '', '/') === '') {
+                throw new ClubError('Use a valid HTTPS profile link for '.$label.'.');
+            }
+            $social[$key] = 'https://'.strtolower($parts['host']).$parts['path'];
+            if ($fullLinks && isset($parts['query'])) $social[$key] .= '?'.$parts['query'];
+        }
+        return $social;
+    }
+
     public function save(array $u, string $bio, string $area, bool $tags, array $data): void
     {
         $this->owner($u);
@@ -112,18 +131,7 @@ final class MemberProfiles
         foreach ($interests as $value) {
             if (!is_string($value) || !isset(WebsiteRequests::INTERESTS[$value])) throw new ClubError('Choose interests from the list.');
         }
-        $social = [];
-        foreach (self::NETWORKS as $key=>[$label,$hosts]) {
-            $url = trim(inputText($data, 'social_'.$key));
-            if ($url === '') continue;
-            $parts = parse_url($url);
-            if (strlen($url)>300 || filter_var($url, FILTER_VALIDATE_URL) === false || !$parts || ($parts['scheme'] ?? '')!=='https'
-                || !in_array(strtolower($parts['host']), $hosts, true) || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
-                || trim($parts['path'] ?? '', '/') === '') {
-                throw new ClubError('Use a valid HTTPS profile link for '.$label.'.');
-            }
-            $social[$key] = 'https://'.strtolower($parts['host']).$parts['path'];
-        }
+        $social = self::socialLinks($data);
         $social['_visibility'] = [
             'review'=>isChecked($data,'share_with_review'),
             'connections'=>$u['status']==='active' && isChecked($data,'share_with_connections'),

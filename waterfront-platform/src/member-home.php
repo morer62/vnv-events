@@ -13,7 +13,9 @@ $statusDetail = ($sponsorTerm['state'] ?? '')==='active'
 if (!$memberActive && ($annualDirect ?? null) && $statusCopy==='Application approved') {
     $statusDetail = 'Waiting for payment to open';
 }
-$primaryHref = !$memberActive ? $billingHref : ($sponsorHome ? '?view=hosted-experiences' : '?view=experiences');
+$primaryHref = !$memberActive
+    ? (!empty($canApply) ? '?view=profile&application=continue#membership-billing' : $billingHref)
+    : ($sponsorHome ? '?view=hosted-experiences' : '?view=experiences');
 $primaryLabel = !$memberActive ? ($onboarding['cta'] ?? 'Profile & membership')
     : ($sponsorHome ? 'Manage Experiences' : 'Explore Experiences');
 $categoryArtwork = [
@@ -39,7 +41,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             <p class="kicker"><?= $sponsorHome ? 'The Waterfront Partner Circle' : 'The Waterfront Mom Club' ?></p>
             <h1 id="wf-home-title"><?= h($sponsorHome ? 'Your sponsor workspace' : 'Welcome, '.$firstName) ?></h1>
             <p><?= $sponsorHome ? 'Bring your next experience to the Waterfront community.' : 'Curated moments for mothers: time with your kids, time with your family and time that’s yours.' ?></p>
-            <a class="button wf-lounge-button" href="<?= h($primaryHref) ?>"><?= h($primaryLabel) ?> <?= panelIcon('arrow') ?></a>
+            <a class="button wf-lounge-button" href="<?= h($primaryHref) ?>"<?= !empty($canApply) ? ' data-wf-application-entry' : '' ?>><?= h($primaryLabel) ?> <?= panelIcon('arrow') ?></a>
         </div>
         <small class="wf-lounge-image-credit">Concept image</small>
     </header>
@@ -52,6 +54,24 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     </section>
 
     <?php if (!$memberActive): ?>
+    <?php if (!empty($canApply) && $showApplicationInvite): ?>
+        <dialog class="wf-application-invite" aria-labelledby="wf-invite-title" data-wf-application-invite>
+            <div class="wf-invite-art"><img src="assets.php?file=home-terrace" alt="" width="1440" height="960"></div>
+            <div class="wf-invite-copy">
+                <button class="wf-invite-close" type="button" aria-label="Close" data-wf-invite-close>×</button>
+                <p class="kicker">The Waterfront Mom Club</p>
+                <h2 id="wf-invite-title">Welcome, <em><?= h($firstName) ?>.</em></h2>
+                <p><?= h(match (true) {
+                    $program === 'sponsor' => 'Tell us about your business and the experiences you’d like to bring to the club.',
+                    $applicationStep === 4 => 'Your application is ready. Take a look before sending it to the club team.',
+                    $applicationStep === 3 => 'Your profile is saved. Tell us what you love doing and who you’d bring along.',
+                    default => 'A morning on the water, a day with your kids or an evening just for you. Let’s get to know you.',
+                }) ?></p>
+                <a class="button" href="<?= h($primaryHref) ?>"><?= h($applicationStep === 1 ? 'Start my application' : $primaryLabel) ?> <?= panelIcon('arrow') ?></a>
+                <button type="button" class="wf-invite-later" data-wf-invite-close>Maybe later</button>
+            </div>
+        </dialog>
+    <?php endif; ?>
     <section class="wf-home-card wf-onboarding-home" aria-labelledby="wf-home-application">
         <h2 id="wf-home-application">Your next step</h2>
         <p><?= h($onboarding['next'] ?? ($u['status']==='expired' ? 'Review your renewal options to regain club access.' : 'Open your account to view your profile and membership.')) ?></p>

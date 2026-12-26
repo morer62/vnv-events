@@ -44,6 +44,30 @@ function wfProfileAbout(array $details): void
     </ul><?php endif;
 }
 
+function wfApplicationPreferences(array $preferences): void
+{
+    $outings = array_intersect_key(ApplicationProfiles::OUTINGS, array_flip($preferences['outings']));
+    foreach (['Interests'=>$preferences['interests'], 'Outings'=>$outings] as $title=>$values) {
+        if (!$values) continue; ?>
+        <div class="wf-application-answer">
+            <h4><?= h($title) ?></h4>
+            <ul class="wf-interest-tags"><?php foreach ($values as $value): ?><li><?= h($value) ?></li><?php endforeach; ?></ul>
+        </div>
+    <?php }
+    if ($preferences['social']): ?>
+        <div class="wf-application-answer"><h4>Social profiles</h4>
+            <ul class="wf-social-links">
+                <?php foreach ($preferences['social'] as $network=>$url):
+                    if (!isset(MemberProfiles::NETWORKS[$network]) || !is_string($url)) continue;
+                    [$label,$hosts] = MemberProfiles::NETWORKS[$network];
+                    if (!str_starts_with($url, 'https://') || !in_array(parse_url($url, PHP_URL_HOST), $hosts, true)) continue; ?>
+                    <li><a href="<?= h($url) ?>" rel="noopener noreferrer" target="_blank"><?= wfProfileIcon($network) ?><?= h($label) ?> <span><?= h($url) ?></span></a></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif;
+}
+
 /** One review card for the membership dossier and the account directory. */
 function wfReviewIdentity(Club $club, array $admin, array $person, ?array $application): void
 {
@@ -65,6 +89,7 @@ function wfReviewIdentity(Club $club, array $admin, array $person, ?array $appli
                 <h4>Application introduction</h4>
                 <div class="wf-profile-bio"><?= wfRich($application['introduction']) ?></div>
                 <a class="wf-review-phone" href="tel:+<?= h(preg_replace('/\D+/', '', $application['phone'])) ?>"><?= h($application['phone']) ?></a>
+                <?php if ($application['preferences'] ?? null) wfApplicationPreferences($application['preferences']); ?>
             <?php endif; ?>
             <?php if ($details && ($details['bio']!=='' || $details['social'] || $details['interests'])): ?>
                 <h4>Shared with Level 1</h4>

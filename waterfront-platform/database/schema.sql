@@ -54,6 +54,15 @@ CREATE TABLE IF NOT EXISTS club_application_profiles (
     updated_at BIGINT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
 );
+-- Optional application answers are private to the applicant and Level 1.
+CREATE TABLE IF NOT EXISTS club_application_preferences (
+    user_id CHAR(32) PRIMARY KEY,
+    interests TEXT NOT NULL,
+    outings TEXT NOT NULL,
+    social_links TEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_application_profiles(user_id) ON DELETE CASCADE
+);
 -- Public interest is independent of registration and paid membership.
 CREATE TABLE IF NOT EXISTS club_website_requests (
     id CHAR(32) PRIMARY KEY,
