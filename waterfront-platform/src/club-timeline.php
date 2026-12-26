@@ -4,10 +4,11 @@ $postId=$view==='memories' ? inputText($_GET,'post') : '';
 $sponsorActivity=$sponsorActivity ?? false;
 $posts=[];
 if (!$sponsorActivity) {
-    $posts=$club->community()->timeline($u,$timelineOwner,$postId);
+    $posts=$u['role']==='admin' ? $club->community()->profilePreviewPosts($u,$timelineOwner)
+        : $club->community()->timeline($u,$timelineOwner,$postId);
 } elseif ($visible) {
     if ($home['community_enabled'] && MemberProfiles::enabled()) {
-        $posts=$reviewing ? $club->community()->sponsorPreviewPosts($u,$timelineOwner)
+        $posts=$reviewing ? $club->community()->profilePreviewPosts($u,$timelineOwner)
             : ($u['status']==='active' ? $club->community()->timeline($u,$timelineOwner) : []);
     }
     foreach ($upcoming as $event) {
@@ -43,12 +44,12 @@ $friends=array_column($home['connections']['accepted'] ?? [],null,'id');
             <?php continue; endif;
             $authorId=$post['uploader_id'];
             $ownPost=$authorId===$u['id'];
-            $profileLink=$ownPost?'?view=club-profile':($post['sponsor']?'?view=sponsors&person=':'?view=member-profile&member=').$authorId;
+            $profileLink=MemberProfiles::url($authorId);
             $state=['photo_id'=>$post['id'],'experience'=>$post['experience_id'],'timeline'=>'1'];
         ?>
         <article class="wf-club-post" id="event-photo-<?= h($post['id']) ?>">
             <header>
-                <?php if ($sponsorActivity): ?><strong>Event photo</strong><?php else: ?><a href="<?= h($profileLink) ?>"><?= h($post['author']) ?></a><?php endif; ?>
+                <?php if ($timelineOwner): ?><strong>Event photo</strong><?php else: ?><a href="<?= h($profileLink) ?>"><?= h($post['author']) ?></a><?php endif; ?>
                 <time datetime="<?= h(gmdate(DATE_ATOM,(int)$post['created_at'])) ?>"><?= h(ExperienceCalendar::localDate($post['created_at'])) ?></time>
             </header>
             <a class="wf-post-image" href="?view=photo&amp;photo_id=<?= h($post['id']) ?>" data-wf-photo="<?= h($post['title']) ?>" aria-label="Open photo from <?= h($post['title']) ?>">
@@ -61,8 +62,6 @@ $friends=array_column($home['connections']['accepted'] ?? [],null,'id');
                     <a class="wf-row-action" href="?view=memories&amp;experience=<?= h($post['experience_id']) ?>#event-photo-<?= h($post['id']) ?>">Manage photo</a>
                 <?php elseif (isset($friends[$authorId])): ?>
                     <a class="wf-row-action" href="?view=messages&amp;member=<?= h($authorId) ?>&amp;photo_id=<?= h($post['id']) ?>"><?= panelIcon('chat') ?> Reply privately</a>
-                <?php elseif (!$timelineOwner): ?>
-                    <a class="wf-row-action" href="<?= h($profileLink) ?>">View profile</a>
                 <?php endif; ?>
                 <?php if (!$ownPost && $u['role']==='member'): ?>
                 <details><summary>Report or block</summary>

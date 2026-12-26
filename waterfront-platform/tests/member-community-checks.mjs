@@ -87,17 +87,19 @@ export async function testMemberProfiles({base,member,guest,memberCookie,guestCo
     assert.ok(!shown.includes(member.email),'directory markup must not disclose the other member’s email');
     assert.equal((await webRead(photo+0,guestCookie)).status,200);
     for (const slot of [1,2,3,4,5,6]) assert.equal((await webRead(photo+slot,guestCookie)).status,404);
-    for (const cookie of [sponsorCookie,adminCookie]) {
-        assert.ok((await webRead(peer,cookie)).status>=400);
-        assert.ok((await webRead(photo+0,cookie)).status>=400);
-    }
+    assert.ok((await webRead(peer,sponsorCookie)).status>=400);
+    assert.ok((await webRead(photo+0,sponsorCookie)).status>=400);
+    const adminProfile=await webRead(peer,adminCookie);
+    assert.equal(adminProfile.status,200);
+    assert.ok(!(await adminProfile.text()).includes(details.bio),'Opening a profile as Level 1 respects private community fields');
+    assert.equal((await webRead(photo+0,adminCookie)).status,404);
     assert.ok((await webRead('view=chat-feed&member='+guest.id,memberCookie)).status>=400);
     assert.equal((await webAction(view,memberCookie,{action:'profile-image-remove',slot:3})).status,303);
     assert.equal((await webRead(photo+3,guestCookie)).status,404);
     assert.equal((await upload(3)).status,303);
     const rich={...details,profile_editor:'1',bio:'**Hello** <script>alert(1)</script>\n- *Brunch*',
         'profile_interests[]':'fresh-air',share_with_review:'1',share_with_connections:'1'};
-    const adminView='view=operations&section=users&tab=members&person='+member.id;
+    const adminView='view=member-profile&member='+member.id;
     assert.equal((await webAction(view,memberCookie,rich)).status,303);
     const review=await (await webRead(adminView,adminCookie)).text();
     assert.match(review,/<strong>Hello<\/strong> &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
@@ -106,6 +108,9 @@ export async function testMemberProfiles({base,member,guest,memberCookie,guestCo
     assert.match(review,/Fresh air &amp; water/);
     assert.equal((await webRead(photo+0,adminCookie)).status,200);
     assert.equal((await webRead(photo+1,adminCookie)).status,404);
+    const preview=await (await webRead(peer,memberCookie)).text();
+    assert.match(preview,/<strong>Hello<\/strong>/);
+    assert.doesNotMatch(preview,/Sunrise|Portfolio photo|slot=1/);
     assert.doesNotMatch(await (await webRead(peer,guestCookie)).text(),/<strong>Hello<\/strong>/,'Only accepted peers can see opted-in details');
     assert.equal((await webRead(photo+0,guestCookie)).status,200,'Changing my bio does not reset avatar visibility');
 }

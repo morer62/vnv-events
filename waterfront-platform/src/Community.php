@@ -398,11 +398,11 @@ final class Community
         return $this->approvedPosts($u,$author,$photo);
     }
 
-    public function sponsorPreviewPosts(array $admin,string $sponsor): array
+    public function profilePreviewPosts(array $admin,string $owner): array
     {
         $this->admin($admin);
-        if ($sponsor==='') return [];
-        return $this->approvedPosts($admin,$sponsor,'');
+        if ($owner==='') return [];
+        return $this->approvedPosts($admin,$owner,'');
     }
 
     private function approvedPosts(array $u,string $author,string $photo): array

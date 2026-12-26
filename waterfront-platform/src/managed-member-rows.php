@@ -42,10 +42,7 @@ foreach ($members as $m):
     <td data-label="Payment"><?= h($payment) ?><?php if ($m['payment_at']): ?><br><small><?= h(MembershipBilling::date((int)$m['payment_at'])) ?></small><?php endif; ?></td>
     <td data-label="Actions"><div class="wf-user-actions">
         <?php if ($m['verified_at']): ?>
-        <?php $isRenewal=$m['request_kind']==='renewal' && in_array($m['review_state'],['requested','offer_pending'],true);
-        $queue=$isRenewal?'renewals':($m['status']==='pending' && $m['review_state']!=='declined'?'applications':'history'); ?>
-        <a href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'membership','queue'=>$queue,
-            'q'=>$m['email'],'person'=>$isRenewal?$m['request_id']:$m['id']]).'#membership-dossier') ?>">Open membership review</a>
+        <a href="<?= h(MemberProfiles::url($m['id'])) ?>">View profile</a>
         <?php elseif ($m['invited_at']): startForm('member-invite-resend',['member'=>$m['id']]); button('Resend invitation'); endif; ?>
         <?php managedUserEdit($m,$userTab); ?>
     </div></td>

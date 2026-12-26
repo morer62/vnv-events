@@ -78,12 +78,20 @@ final class MemberProfiles
         $this->query($sql,[$u['id']]);
     }
 
+    public static function url(string $id): string
+    {
+        return '?view=member-profile&member='.rawurlencode($id);
+    }
+
     public function peer(array $u, string $id): array
     {
         if (!self::enabled()) throw new ClubError('Community profiles are not available.', 404);
         if ($u['id']===$id) {
             $this->owner($u);
-            return ['id'=>$id,'name'=>$u['name'],'relation'=>'self','avatar'=>$this->sharedAvatar($id),'details'=>null,
+            $active=$this->club->memberAccess()->active($id);
+            return ['id'=>$id,'name'=>$u['name'],'relation'=>'self','avatar'=>$active && $this->sharedAvatar($id),
+                'details'=>$active ? $this->sharedDetails($id,'connections_visible') : null,
+                'county'=>$active ? $this->sharedCounty($id) : '',
                 'link'=>(bool)$this->query('SELECT 1 FROM club_profile_links WHERE user_id=?',[$id])->fetchColumn()];
         }
         try {
@@ -94,14 +102,20 @@ final class MemberProfiles
             $name=$this->query("SELECT a.name FROM club_profile_links l JOIN club_users a ON a.id=l.user_id
                 WHERE a.id=? AND $active AND NOT EXISTS (SELECT 1 FROM club_blocks b
                 WHERE (b.actor_id=a.id AND b.blocked_id=?) OR (b.actor_id=? AND b.blocked_id=a.id))",[$id,$u['id'],$u['id']])->fetchColumn();
-            if ($name!==false) return ['id'=>$id,'name'=>$name,'relation'=>'private','avatar'=>$this->sharedAvatar($id),'details'=>null];
+            if ($name!==false) return ['id'=>$id,'name'=>$name,'relation'=>'private','avatar'=>$this->sharedAvatar($id),'details'=>null,'county'=>$this->sharedCounty($id)];
             if (!Community::enabled()) throw $error;
             $posts=$this->club->community()->timeline($u,$id);
             if (!$posts || $posts[0]['sponsor']) throw $error;
             return ['id'=>$id,'name'=>$posts[0]['author'],'relation'=>'private','avatar'=>false,'details'=>null];
         }
         $details = $peer['relation']==='accepted' ? $this->sharedDetails($id,'connections_visible') : null;
-        return $peer + ['avatar'=>$this->sharedAvatar($id), 'details'=>$details];
+        return $peer + ['avatar'=>$this->sharedAvatar($id), 'details'=>$details,'county'=>$this->sharedCounty($id)];
+    }
+
+    private function sharedCounty(string $id): string
+    {
+        if (!$this->settings($id)['show_county']) return '';
+        return (string)$this->query('SELECT county FROM club_member_regions WHERE user_id=?',[$id])->fetchColumn();
     }
 
     public function forReview(array $admin, string $id): ?array

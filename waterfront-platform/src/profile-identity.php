@@ -21,6 +21,41 @@ function wfProfileIcon(string $key): string
     return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'.$shape.'</svg>';
 }
 
+/** The caller supplies only the photo and fields this viewer is allowed to see. */
+function wfProfileHeader(string $name,string $role,string $photo='',string $subtitle='',array $actions=[],string $cover='',bool $managePhotos=false,string $alt=''): void
+{
+    ?>
+    <header class="wf-portrait-header">
+        <div class="wf-portrait-landscape">
+            <img src="<?= h($cover ?: 'assets.php?file=home-terrace') ?>" alt="<?= $cover?'Your cover photo':'' ?>" fetchpriority="high">
+            <?php if (!$cover): ?><small>Concept image</small><?php endif; ?>
+            <?php if ($managePhotos): ?>
+                <a href="#wf-edit-photos" data-wf-open="wf-edit-photos" data-wf-slot="1" class="wf-cover-action" aria-label="Manage cover and profile photos"><?= panelIcon('image') ?> Photos</a>
+            <?php endif; ?>
+        </div>
+        <div class="wf-portrait-identity">
+            <div class="wf-portrait-avatar">
+                <?php if ($photo): ?><img src="<?= h($photo) ?>" alt="<?= h($alt ?: $name) ?>">
+                <?php else: ?><span aria-hidden="true"><?= h(memberInitials($name)) ?></span><?php endif; ?>
+            </div>
+            <div class="wf-portrait-heading">
+                <p class="kicker"><?= h($role) ?></p>
+                <h1><?= h($name) ?></h1>
+                <?php if ($subtitle): ?><p><?= h($subtitle) ?></p><?php endif; ?>
+            </div>
+            <?php if ($actions): ?><div class="wf-portrait-actions">
+                <?php foreach ($actions as [$url,$label,$icon,$editor]): ?>
+                    <a class="<?= $icon==='eye'?'wf-portrait-preview':'wf-portrait-primary' ?>" href="<?= h($url) ?>"
+                        <?php if ($editor==='application'): ?>data-wf-edit-application<?php elseif ($editor): ?>data-wf-open="<?= h($editor) ?>"<?php endif; ?>>
+                        <?= panelIcon($icon) ?> <?= h($label) ?>
+                    </a>
+                <?php endforeach; ?>
+            </div><?php endif; ?>
+        </div>
+    </header>
+    <?php
+}
+
 function wfProfileInterests(array $labels): void
 {
     if (!$labels) return;
@@ -87,46 +122,48 @@ function wfApplicationPreferences(array $preferences,bool $compact=false): void
     <?php endif;
 }
 
-/** One review card for the membership dossier and the account directory. */
-function wfReviewIdentity(Club $club, array $admin, array $person, ?array $application): void
+/** Saved application data is available to its author and Level 1 only. */
+function wfReviewIdentity(Club $club, array $viewer, array $person, ?array $application): void
 {
     $id=$person['id'];
-    $details=$club->memberProfiles()->forReview($admin,$id);
-    $intake=$club->websiteRequests()->accountIntake($admin,$id);
-    $photo=$application ? '?view=application-photo&id='.$id : (!empty($details['avatar']) ? '?view=profile-photo&id='.$id.'&slot=0' : '');
+    $reviewing=$viewer['role']==='admin';
+    $details=$reviewing?$club->memberProfiles()->forReview($viewer,$id):null;
+    $intake=$reviewing?$club->websiteRequests()->accountIntake($viewer,$id):[];
+    $photo=!empty($details['avatar']) ? '?view=profile-photo&id='.$id.'&slot=0' : ($application ? '?view=application-photo&id='.$id : '');
+    $actions=$reviewing?[['?view=operations&section=users&tab=members&person='.$id.'#account-details','Edit profile','user','']]:[];
+    $alt=(!empty($details['avatar'])?'Profile':'Application').' photo for '.$person['name'];
+    wfProfileHeader($person['name'],'The Waterfront Mom Club · Member',$photo,!empty($person['county'])?$person['county'].' County':'',$actions,'',false,$alt);
     ?>
-    <section class="wf-review-identity" aria-label="Member profile">
-        <div class="wf-review-portrait">
-            <?php if ($photo): ?><img src="<?= h($photo) ?>" alt="<?= $application?'Application':'Profile' ?> photo for <?= h($person['name']) ?>" loading="lazy">
-            <?php else: ?><span class="wf-profile-monogram" aria-hidden="true"><?= h(memberInitials($person['name'])) ?></span><?php endif; ?>
-        </div>
-        <div class="wf-review-copy">
-            <p class="kicker">The Waterfront Mom Club</p>
-            <h3><?= h($person['name']) ?></h3>
-            <?php if ($person['county']): ?><p class="wf-review-place"><?= panelIcon('pin') ?><?= h($person['county']) ?></p><?php endif; ?>
+    <section class="wf-profile-spread" aria-label="Member profile">
             <?php if ($application): ?>
-                <h4>Application introduction</h4>
+                <section class="wf-profile-card wf-profile-story">
+                <h2>About me</h2>
                 <div class="wf-profile-bio"><?= wfRich($application['introduction']) ?></div>
                 <a class="wf-review-phone" href="tel:+<?= h(preg_replace('/\D+/', '', $application['phone'])) ?>"><?= h($application['phone']) ?></a>
-                <?php if ($application['preferences'] ?? null) wfApplicationPreferences($application['preferences']); ?>
-                <?php if (!$application['preferences']): ?>
-                    <p class="wf-review-meta">No additional interests, outing preferences or social profiles were submitted with this application.</p>
+                </section>
+                <?php if ($application['preferences'] ?? null): ?>
+                    <section class="wf-profile-card wf-profile-preferences">
+                        <?php wfApplicationPreferences($application['preferences'],true); ?>
+                    </section>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if ($details && ($details['bio']!=='' || $details['social'] || $details['interests'])): ?>
-                <h4>Shared with Level 1</h4>
+                <section class="wf-profile-card wf-profile-story">
+                <h2>Shared with Level 1</h2>
                 <?php wfProfileAbout($details); ?>
+                </section>
             <?php elseif (!$application): ?><p>No introduction shared yet.</p><?php endif; ?>
             <?php foreach ($intake as $program=>$entry): ?>
-                <h4><?= $program==='sponsor'?'Partner proposal':'Registration interests' ?></h4>
+                <section class="wf-profile-card wf-profile-intake">
+                <h2><?= $program==='sponsor'?'Partner proposal':'Registration interests' ?></h2>
                 <p class="wf-review-meta"><?= h(eastern($entry['received_at'])) ?> · <?= h($entry['city']) ?>, <?= h($entry['county']) ?></p>
                 <?php wfProfileInterests($entry['labels']); ?>
                 <?php if ($proposal=$entry['partner']): ?>
                     <p><strong><?= h((string)($proposal['organization'] ?? '')) ?></strong> · <?= h(WebsiteRequests::PARTNER_FORMATS[$proposal['format'] ?? ''] ?? '') ?></p>
                     <p><?= nl2br(h((string)($proposal['proposal'] ?? ''))) ?></p>
                 <?php endif; ?>
+                </section>
             <?php endforeach; ?>
-        </div>
     </section>
     <?php
 }

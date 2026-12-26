@@ -68,7 +68,7 @@ final class CommunityMap
         foreach ($people as $person) {
             if (!isset($cities[$person['city']])) continue;
             $profiles[]=['name'=>$person['name'],'city'=>$person['city'],'type'=>'member',
-                'url'=>$person['id']===$id?'?view=club-profile':'?view=member-profile&member='.$person['id']];
+                'url'=>MemberProfiles::url($person['id'])];
         }
         $sponsors=array_column($directory,null,'user_id');
         $unplaced=[];
@@ -90,7 +90,7 @@ final class CommunityMap
                 }
                 if ($row['id']===$id && isset($cities[$place])) $city=$center=$place;
                 $entry=['name'=>$sponsors[$row['id']]['organization'],'type'=>'sponsor',
-                    'url'=>'?view=sponsors&person='.$row['id']];
+                    'url'=>MemberProfiles::url($row['id'])];
                 if (isset($cities[$place])) $profiles[]=$entry+['city'=>$place];
                 else $unplaced[]=$entry;
             }

@@ -180,12 +180,12 @@ $deny(fn()=>$club->rosterContext($first,$id),403,'Archived roster remains staff-
 $community=$club->community();
 $deny(fn()=>$community->upload($other,$id,$png,true,true),404,'Another host cannot post to this event');
 $hostPhoto=$community->upload($first,$id,$png,true,true,'A club memory');
-$assert(!$community->sponsorPreviewPosts($admin,$first['id']),'The member preview excludes photos waiting for moderation');
-$deny(fn()=>$community->sponsorPreviewPosts($staff,$first['id']),403,'Level 4 cannot access an administrator preview');
+$assert(!$community->profilePreviewPosts($admin,$first['id']),'The member preview excludes photos waiting for moderation');
+$deny(fn()=>$community->profilePreviewPosts($staff,$first['id']),403,'Level 4 cannot access an administrator preview');
 $assert(!$community->timeline($waitlisted) && !$community->gallery($attending,$id)['photos'],'A host post stays private until approved');
 $deny(fn()=>$community->image($waitlisted,$hostPhoto),404,'A pending post cannot be opened by ID');
 $community->moderate($admin,$hostPhoto,'approve');
-$assert(array_column($community->sponsorPreviewPosts($admin,$first['id']),'id')===[$hostPhoto],'The approved sponsor photo appears in the member preview');
+$assert(array_column($community->profilePreviewPosts($admin,$first['id']),'id')===[$hostPhoto],'The approved sponsor photo appears in the member preview');
 $assert($community->timeline($waitlisted,$first['id'])[0]['caption']==='A club memory'
     && $community->image($waitlisted,$hostPhoto)!=='','Approved club posts are visible to members outside the album');
 $deny(fn()=>$community->gallery($waitlisted,$id),404,'A club post does not grant access to the private album');

@@ -1,34 +1,27 @@
 <?php
 $peerId = $peerProfile['id'];
 $relation = $peerProfile['relation'];
-$organization=array_column($home['sponsor_directory'],null,'user_id')[$peerId] ?? null;
 $clubPreview=$relation==='self';
 ?>
 <section class="wf-member-profile wf-peer-profile" aria-label="Member profile">
     <p class="wf-peer-back"><a href="<?= $clubPreview?'?view=profile':'?view=memories&amp;tab=timeline' ?>"><?= $clubPreview?'← My profile':'← Club timeline' ?></a></p>
     <?php if ($u['status']==='active'): ?><a class="wf-row-action" href="?view=community">Community map</a><?php endif; ?>
-    <header class="wf-portrait-header">
-        <div class="wf-portrait-landscape">
-            <img src="assets.php?file=home-terrace" alt="">
-            <small>Concept image</small>
-        </div>
-        <div class="wf-portrait-identity">
-            <div class="wf-portrait-avatar">
-                <?php if ($peerProfile['avatar']): ?><img src="?view=profile-photo&amp;id=<?= h($peerId) ?>&amp;slot=0" alt="<?= h($peerProfile['name']) ?>">
-                <?php else: ?><span aria-hidden="true"><?= h(memberInitials($peerProfile['name'])) ?></span><?php endif; ?>
-            </div>
-            <div class="wf-portrait-heading"><p class="kicker">The Waterfront Mom Club</p><h1><?= h($peerProfile['name']) ?></h1></div>
-        </div>
-    </header>
+    <?php if ($clubPreview && $u['status']==='pending'): ?>
+        <p class="wf-preview-note">Application preview · Only you and Level 1 can see these details.</p>
+        <?php wfReviewIdentity($club,$u,$u+['county'=>$home['member_region']['county']??''],$club->applicationProfiles()->details($u,$peerId)); ?>
+    <?php else:
+        $photo=$peerProfile['avatar']?'?view=profile-photo&id='.$peerId.'&slot=0':'';
+        wfProfileHeader($peerProfile['name'],'The Waterfront Mom Club · Member',$photo,$peerProfile['county']??'');
+    endif; ?>
+    <?php if (!$clubPreview || $u['status']==='active'): ?>
     <div class="wf-profile-card wf-peer-actions">
         <div class="wf-peer-primary">
-        <?php if ($organization): ?><a class="wf-row-action" href="?view=sponsors&amp;person=<?= h($peerId) ?>#sponsor-services">View <?= h($organization['organization']) ?> services</a><?php endif; ?>
         <?php if ($clubPreview): ?>
-            <p>Club profile preview. <?= $u['status']!=='active'?'Your profile is private while your membership is pending.':'Your club profile shows your display name, any photo you choose to share and your club posts.' ?></p>
+            <p>Club profile preview. Members see your name, shared photo and posts. Only accepted connections can see the details you share with them.</p>
             <?php if ($u['status']==='active'): ?>
                 <?php if ($peerProfile['link']): ?>
                 <label class="wf-profile-url">Share this link with club members
-                    <input type="text" readonly value="<?= h(storefrontUrl().'/index.php?view=member-profile&member='.$peerId) ?>">
+                    <input type="text" readonly value="<?= h(storefrontUrl().'/index.php'.MemberProfiles::url($peerId)) ?>">
                 </label>
                 <?php startForm('profile-link'); button('Disable profile link'); ?>
                 <?php else: startForm('profile-link',['enabled'=>'1']); button('Enable club profile link'); endif; ?>
@@ -53,9 +46,10 @@ $clubPreview=$relation==='self';
             <?php startForm('connection-block',['member'=>$peerId]); button('Block member'); ?>
         </details><?php endif; ?>
     </div>
+    <?php endif; ?>
     <?php if ($about=$peerProfile['details']): ?>
         <section class="wf-profile-card wf-peer-about" aria-label="Shared profile">
-        <p class="kicker">Shared with connections</p>
+        <h2>About me</h2>
         <?php wfProfileAbout($about); ?>
         </section>
     <?php endif; ?>

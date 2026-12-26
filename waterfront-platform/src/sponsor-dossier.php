@@ -12,24 +12,19 @@ if (!empty($business['first_experience_id'])) {
 }
 $proposals=$club->workspaceEvents($u,false,$serviceOwner,'proposals',null,1)['items'];
 ?>
-<section class="wf-profile-card wf-business-profile<?= $business?' has-photo':'' ?>" aria-label="Sponsor application">
-    <?php if ($business): ?><img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($serviceOwner) ?>" alt="Organization photo"><?php endif; ?>
-    <div class="wf-business-intro">
-        <p class="kicker">Vendor / Sponsor · <?= h($sponsor['state'] ?? 'Incomplete') ?></p>
-        <h3><?= h($sponsor['organization'] ?? 'Organization details pending') ?></h3>
-        <?php if ($business && $sponsor): wfBusinessDetails($sponsor,$business);
-        elseif ($sponsor): ?><div class="wf-profile-bio"><?= wfRich($sponsor['description'] ?? '') ?></div><?php endif; ?>
-        <a class="wf-row-action" href="?view=operations&amp;section=sponsors&amp;person=<?= h($serviceOwner) ?>#sponsor-details">Manage sponsor profile</a>
-    </div>
-</section>
-<?php if ($business): require __DIR__.'/sponsor-services.php'; endif; ?>
+<?php
+$sponsorId=$serviceOwner;
+$clubPreview=true;
+$visible=$club->sponsors()->listedForClub($u,$sponsorId);
+require __DIR__.'/sponsor-profile.php';
+?>
 <?php if ($proposals): ?>
-<section class="wf-profile-card">
-    <h3>Experience proposals</h3>
+<section class="wf-profile-card wf-review-proposals" id="experience-proposals">
+    <h2>Experience proposals</h2>
     <ul class="wf-sponsor-review-list">
         <?php foreach ($proposals as $proposal): ?>
             <li><a href="?view=operations&amp;section=events&amp;details=<?= h($proposal['id']) ?>"><?= h($proposal['title']) ?></a>
-                <span><?= $proposal['id']===($business['first_experience_id']??null)?'First experience · ':'' ?><?= h(match($proposal['host_review_state']) {
+                <span><?= h(ExperienceCalendar::localDate($proposal['starts_at'])) ?> · <?= $proposal['id']===($business['first_experience_id']??null)?'First experience · ':'' ?><?= h(match($proposal['host_review_state']) {
                     'submitted'=>'Awaiting review','changes'=>'Changes requested',default=>'Draft'
                 }) ?></span>
             </li>
@@ -41,7 +36,7 @@ $proposals=$club->workspaceEvents($u,false,$serviceOwner,'proposals',null,1)['it
 <?php if ($reviewExperience || !empty($annualPath['vendor_title'])): ?>
 <article class="wf-profile-card wf-review-experience">
     <p class="kicker">First experience</p>
-    <h3><?= h($reviewExperience['title'] ?? $annualPath['vendor_title']) ?></h3>
+    <h2><?= h($reviewExperience['title'] ?? $annualPath['vendor_title']) ?></h2>
     <p>Preferred member price · <?= h($reviewPrice ?: 'Not provided') ?></p>
     <?php if ($reviewExperience): $e=$reviewExperience; ?>
         <p><?= h(ExperienceCalendar::localDate($e['starts_at'])) ?> · <?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?> · <?= h($e['location']) ?> · <?= (int)$e['capacity'] ?> places</p>

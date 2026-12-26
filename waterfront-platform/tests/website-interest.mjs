@@ -675,15 +675,14 @@ try {
     assert.equal((await verifyArea('/partners/',areaToken,'Tampa')).status(),422);
     await areaContext.close();
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors');
-    await admin.getByRole('row').filter({hasText:'QA Waterfront Vendor'}).getByRole('link',{name:'Open profile'}).click();
+    await admin.getByRole('row').filter({hasText:'QA Waterfront Vendor'}).getByRole('link',{name:'View profile'}).click();
     assert.equal(await admin.locator('#sponsor-about .wf-profile-bio strong').innerText(),'Studio');
     assert.equal(await admin.locator('#sponsor-experiences article').count(),0);
-    assert.equal(await admin.locator('#sponsor-management .wf-sponsor-review-list li').count(),1);
+    assert.equal(await admin.locator('#membership-dossier .wf-sponsor-review-list li').count(),1);
     assert.ok((await admin.locator('#sponsor-services .wf-service-card img').boundingBox()).height<=170);
-    assert.equal(await admin.locator('#sponsor-details .wf-service-dialog strong').last().innerText(),'Includes');
-    assert.equal(await admin.locator('#sponsor-details .wf-profile-bio img').count(),0);
-    assert.equal(await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).count(),0);
-    await admin.locator('#sponsor-details').getByRole('link',{name:'Open membership application'}).click();
+    assert.equal(await admin.locator('#membership-dossier .wf-service-dialog strong').last().innerText(),'Includes');
+    assert.equal(await admin.locator('#membership-dossier .wf-profile-bio img').count(),0);
+    assert.equal(await admin.locator('#membership-dossier').getByRole('link',{name:'Edit profile',exact:true}).count(),1);
     await admin.locator('#membership-dossier').getByText('Grant complimentary access',{exact:true}).first().waitFor();
     const approvedAmounts = new Map();
     for (const {page,email,program} of profiles) {
@@ -691,7 +690,7 @@ try {
         assert.equal(await admin.locator('#membership-dossier').count(),0);
         await admin.setViewportSize({width:390,height:844});
         assert.ok(await admin.getByRole('region',{name:'Membership requests'}).evaluate(node=>node.scrollWidth>node.clientWidth && getComputedStyle(node).overflowX==='auto'));
-        await admin.getByRole('link',{name:/View details for Website QA/}).click();
+        await admin.getByRole('link',{name:/View profile for Website QA/}).click();
         const review = admin.locator('#membership-dossier');
         await admin.setViewportSize({width:1440,height:900});
         if (program === 'sponsor') await review.getByRole('checkbox',{name:/First experience and preferred pricing verified/}).check();
@@ -819,13 +818,14 @@ try {
     await inviteContext.close();
     await admin.setViewportSize({width:1440,height:900});
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors&q=invited-vendor');
-    await invitedRow.getByRole('link',{name:'Open profile'}).click();
+    await invitedRow.getByRole('link',{name:'View profile'}).click();
+    await admin.getByRole('link',{name:'Manage listing'}).click();
     const partnerEditor=admin.locator('#partner-editor');
-    await partnerEditor.getByText('Add member-facing listing',{exact:true}).click();
+    await partnerEditor.getByText('Add member-facing listing',{exact:true}).waitFor();
     assert.equal(await partnerEditor.getByLabel('Name',{exact:true}).inputValue(),'QA Linked Studio');
     await partnerEditor.getByRole('button',{name:'Create partner draft'}).click();
     await partnerEditor.getByRole('button',{name:'Save partner',exact:true}).waitFor();
-    await admin.locator('#sponsor-details').getByRole('link',{name:/Edit account/}).waitFor();
+    await admin.locator('#sponsor-details').getByRole('link',{name:'View profile'}).waitFor();
     await admin.screenshot({path:join(dir,'linked-partner-desktop.png'),animations:'disabled'});
     await adminContext.close();
 console.log('Invitation, six experience reels, partner intake, Level 1 follow-up, and member/sponsor onboarding passed. Browser QA verified scheduled/open/paused checkout without submitting a payment. Screenshots: '+dir);

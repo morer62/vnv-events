@@ -79,7 +79,7 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
                             <?php if ($peer && $peer['relation']==='accepted'): ?>
                                 <a href="?view=messages&amp;member=<?= h($serviceOwner) ?>">Open chat</a>
                             <?php elseif ($peer): ?>
-                                <a href="?view=member-profile&amp;member=<?= h($serviceOwner) ?>"><?= $peer['relation']==='available'?'Connect to chat':'View connection request' ?></a>
+                                <a href="#sponsor-actions"><?= $peer['relation']==='available'?'Connect to chat':'View connection request' ?></a>
                             <?php endif; ?>
                         </details>
                     <?php elseif (!$own && $u['role']==='member' && empty($home['connections']['enabled']) && Community::connectionsEnabled() && MemberProfiles::enabled()): ?>

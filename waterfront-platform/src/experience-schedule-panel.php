@@ -90,7 +90,7 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
 <td><span class="wf-user-badge<?= $item['status']==='published'?' is-active':'' ?>"><?= h($experienceStatus($item)) ?></span></td>
 <td><a class="wf-row-action" href="<?= h($selectionLink($item['id'])) ?>">Open details</a>
     <?php if ($proposals && $item['host_user_id'] && $item['host_review_state']==='draft'): ?>
-        <a class="wf-row-action" href="?view=operations&amp;section=membership&amp;queue=<?= $item['host_account_status']==='pending'?'applications':'history' ?>&amp;person=<?= h($item['host_user_id']) ?>#membership-dossier">View membership</a>
+        <a class="wf-row-action" href="<?= h(MemberProfiles::url($item['host_user_id'])) ?>">View profile</a>
     <?php endif; ?>
 </td></tr>
 <?php endforeach; if (!$events): ?><tr><td colspan="<?= ($admin?6:5)+(int)$reviewQueue ?>"><?= $reviewQueue?'No proposals match your filters.':'No experiences to display.' ?></td></tr><?php endif; ?>

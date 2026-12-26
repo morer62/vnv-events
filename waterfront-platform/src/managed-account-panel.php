@@ -8,10 +8,10 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
 <section class="wf-block wf-list-detail" id="account-details" aria-labelledby="account-details-title">
     <a href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'users','tab'=>$userTab,'q'=>$userSearch,'program'=>$userProgram]).'#users-table') ?>">Back to users</a>
     <?php if ($isMember): ?>
-        <?php wfReviewIdentity($club,$u,$person,$club->applicationProfiles()->details($u,$person['id'])); ?>
+        <a class="wf-row-action" href="<?= h(MemberProfiles::url($person['id'])) ?>">View profile</a>
         <a class="wf-row-action wf-review-trends" href="<?= h('?'.http_build_query(['view'=>'operations','section'=>'interest-insights','county'=>$person['county']])) ?>">See interest trends ↗</a>
     <?php endif; ?>
-    <h2 id="account-details-title"><?= $isMember?'Account details':h($person['name']) ?></h2>
+    <h2 id="account-details-title"><?= $isMember?'Edit profile · ':'' ?><?= h($person['name']) ?></h2>
     <p>Login: <?= h($person['email']) ?> · <?= h(match($person['role']) {'admin'=>'Level 1', 'staff'=>'Level 4', default=>$isSponsor?'Level 5 · Sponsor':'Level 5 · Member'}) ?></p>
     <?php startForm('user-contact-save',['user'=>$person['id'],'return_tab'=>$userTab]); ?>
     <div class="wf-invite-fields">
@@ -32,7 +32,6 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
     <?php button('Save account details'); ?>
     <?php if ($isMember): ?>
         <?php if ($person['verified_at'] && $person['status']!=='suspended'): ?>
-        <a class="wf-row-action" href="?view=operations&amp;section=membership&amp;queue=<?= $person['status']==='pending'?'applications':'history' ?>&amp;person=<?= h($person['id']) ?>#membership-dossier">Open membership review</a>
         <?php if ($person['status']==='active'): startForm('member-status',['member'=>$person['id'],'status'=>'suspended']); button('Suspend'); endif; ?>
         <?php endif; ?>
     <?php endif; ?>

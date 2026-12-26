@@ -192,6 +192,7 @@ for (const link of document.querySelectorAll('.wf-atelier-page [data-wf-open]'))
     });
 }
 if (location.hash === '#wf-edit-photos') openProfileEditor('wf-edit-photos','1');
+if (location.hash === '#wf-edit-organization') openProfileEditor('wf-edit-organization');
 
 for (const button of document.querySelectorAll('[data-wf-map]')) {
     button.hidden = false;

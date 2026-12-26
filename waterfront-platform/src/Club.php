@@ -1336,11 +1336,10 @@ final class Club
     }
 
     private const EXPERIENCE_WORKSPACE_SQL = "SELECT e.*,g.enabled AS gallery_enabled,ar.archived_at,h.organization AS host_organization,
-        h.user_id AS host_user_id,host_account.status AS host_account_status,h.review_state AS host_review_state,h.review_note AS host_review_note,h.submitted_at AS host_submitted_at,
+        h.user_id AS host_user_id,h.review_state AS host_review_state,h.review_note AS host_review_note,h.submitted_at AS host_submitted_at,
         oc.checkout_url,oc.contact_kind,oc.contact_value
         FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id
         LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id
-        LEFT JOIN club_users host_account ON host_account.id=h.user_id
         LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id";
 
     /** Scope, dates and status are filtered in SQL before any page cap. */

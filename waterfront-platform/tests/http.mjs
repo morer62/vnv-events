@@ -318,10 +318,11 @@ try {
     const onboardingRecord = usersView+'&person='+dashboard.user.id;
     cli(['-r','require "src/bootstrap.php"; $db=connectClub(); $contact=WebsiteRequests::contact(["name"=>"QA Member","email"=>$argv[1],"phone"=>"9545550135","consent"=>"1","interests"=>["move-together","fresh-air"]]); (new Club($db,sendClubLink(...)))->websiteRequests()->submit(Club::issueId(),["city"=>"Sunrise","county"=>"Broward"],$contact);',signup.email]);
     const editPage=await (await webRead(onboardingRecord,adminCookie)).text();
-    assert.match(editPage,/Open membership review/);
+    assert.match(editPage,/View profile/);
     assert.doesNotMatch(editPage,/Grant complimentary access/);
-    assert.match(editPage,/Move together[\s\S]*Fresh air &amp; water/);
-    assert.doesNotMatch(editPage,/Brunch on the water/);
+    const profilePage = await (await webRead('view=member-profile&member='+dashboard.user.id,adminCookie)).text();
+    assert.match(profilePage,/Move together[\s\S]*Fresh air &amp; water/);
+    assert.doesNotMatch(profilePage,/Brunch on the water/);
     assert.equal((await webRead(onboardingRecord,memberCookie)).status,403);
     const insightsView='view=operations&section=interest-insights';
     const interests=await webRead(insightsView+'&county=Broward',adminCookie);
@@ -375,7 +376,7 @@ try {
     assert.equal((await api('courtesy-term-grant',renewal,staff.token)).status,403);
     const manualRenewal=await webAction(membershipView,adminCookie,{action:'courtesy-term-grant',...renewal});
     assert.equal(manualRenewal.status,303);
-    assert.match(manualRenewal.headers.get('location'),/section=membership/);
+    assert.equal(manualRenewal.headers.get('location'),'index.php?view=member-profile&member='+dashboard.user.id+'#membership-dossier');
     const renewedProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
     assert.match(renewedProfile,/Renewal: Completed/);
     assert.match(renewedProfile,/Next term valid through/);
@@ -772,10 +773,10 @@ try {
                     assert.match(await profile.locator('dl > div').filter({hasText:'Sponsor access'}).innerText(),/Active/);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.screenshot({path:join(dir,'sponsor-organization-'+viewport.width+'.png'),animations:'disabled'});
-                    await page.getByRole('link',{name:'Edit organization',exact:true}).click();
+                    await page.getByRole('link',{name:'Edit profile',exact:true}).click();
                     await assertPrimary(profile.getByRole('button',{name:'Send updated profile for review'}));
                     await page.getByRole('link',{name:'My profile',exact:true}).click();
-                    await page.locator('.wf-portrait-primary').getByText('My Organization',{exact:true}).waitFor();
+                    await page.getByRole('link',{name:'Preview profile',exact:true}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.screenshot({path:join(dir,'level5-sponsor-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                 });
@@ -822,8 +823,8 @@ try {
                         await page.waitForFunction(({id,previous})=>document.getElementById(id).scrollLeft<previous,{id:'users-table',previous:previousPosition});
                     }
                     await usersRegion.getByRole('link',{name:'Edit '+signup.name,exact:true}).click();
+                    await page.locator('#account-details').getByRole('link',{name:'View profile'}).click();
                     await page.getByText('Move together',{exact:true}).waitFor();
-                    await page.locator('#account-details').getByRole('link',{name:'Open membership review'}).click();
                     await page.locator('#membership-dossier summary').filter({hasText:/^Grant complimentary access$/}).click();
                     await page.locator('#membership-dossier').getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
                     await page.goto(base+'/index.php?'+onboardingRecord);

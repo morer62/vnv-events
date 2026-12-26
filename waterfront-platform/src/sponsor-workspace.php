@@ -37,34 +37,8 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
 ?>
 <section class="wf-block wf-list-detail" id="sponsor-details">
     <a href="<?= h($directoryUrl) ?>">Back to sponsor directory</a>
-    <?php $sponsorId=$personId;
-    $clubPreview=true;
-    $business=$club->sponsors()->details($u,$personId,true);
-    $visible=$club->sponsors()->listedForClub($u,$personId);
-    require __DIR__.'/sponsor-profile.php';
-    $business=$club->sponsors()->details($u,$personId);
-    $reviewEvents=$club->workspaceEvents($u,false,$personId,'',null,1); ?>
-    <section id="sponsor-management" class="wf-sponsor-management">
-    <p class="kicker">Level 1</p><h2>Sponsor details</h2>
-    <p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?> · <?= h($sponsorFilters[$sponsor['state']] ?? '') ?></p>
-    <?php if ($business): ?><details><summary>Submitted business details</summary>
-        <img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($personId) ?>" alt="Organization photo">
-        <?php wfBusinessDetails($sponsor,$business); ?>
-    </details><?php endif; ?>
-    <?php if ($reviewEvents['items']): ?>
-        <h3>Experiences for review</h3>
-        <ul class="wf-sponsor-review-list">
-            <?php foreach ($reviewEvents['items'] as $event): ?>
-            <li><a href="?view=operations&amp;section=events&amp;details=<?= h($event['id']) ?>"><?= h($event['title']) ?></a>
-                <span><?= h($event['host_review_state']==='submitted'?'Awaiting review':ucfirst($event['status'])) ?></span>
-            </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-    <?php if ($sponsor['status']!=='suspended'): ?>
-    <p><a href="?view=operations&amp;section=membership&amp;queue=<?= $sponsor['status']==='pending'?'applications':'history' ?>&amp;person=<?= h($personId) ?>#membership-dossier">Open membership application</a></p>
-    <?php endif; ?>
-    <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($personId) ?>#account-details">Edit account and view registration interests</a></p>
+    <h2><?= h($sponsor['organization']) ?></h2>
+    <p><a href="<?= h(MemberProfiles::url($personId)) ?>">View profile</a></p>
     <details class="wf-partner-editor" id="partner-editor"<?= $openListing?' open':'' ?>>
         <summary><?= $listing?'Edit member-facing listing':'Add member-facing listing' ?></summary>
         <?php if ($sponsor['status']!=='suspended' || $listing): ?>
@@ -72,7 +46,6 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
             <?php partnerForm($listing,[$sponsor],$personId,true); ?>
         <?php else: ?><p>Restore this account before adding a listing.</p><?php endif; ?>
     </details>
-    </section>
 </section>
 <?php endif; else: ?>
 <p>Review sponsor profiles and manage their member-facing listings in the same place.</p>
@@ -89,7 +62,7 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
 <tr><td><strong><?= h($item['organization']) ?></strong></td><td><?= h($item['name']) ?><br><small><?= h($item['email']) ?></small></td>
 <td><?= h($sponsorFilters[$item['state']] ?? '') ?><?= $item['status']==='suspended'?' · Account suspended':'' ?></td>
 <td><?= h($item['listing_status']?ucfirst($item['listing_status']):'No listing') ?></td>
-<td><a class="wf-row-action" href="<?= h($sponsorUrl(['tab'=>$sponsorFilter,'q'=>$sponsorSearch,'person'=>$item['user_id']]).'#sponsor-details') ?>">Open profile</a></td></tr>
+<td><a class="wf-row-action" href="<?= h(MemberProfiles::url($item['user_id'])) ?>">View profile</a></td></tr>
 <?php endforeach; if (!$sponsorQueue): ?><tr><td colspan="5">No matching sponsor profiles.</td></tr><?php endif; ?>
 </tbody></table></div>
 <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;program=sponsor#invite-member">Invite a sponsor in Users</a>

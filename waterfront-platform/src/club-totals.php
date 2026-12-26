@@ -34,10 +34,7 @@ $link=static fn(string $key,int $page=1):string=>'?view=home&total='.$key.'&tota
             <?php foreach ($rows as $row): ?>
                 <tr>
                     <?php if ($total!=='upcoming'): ?>
-                    <?php $personUrl=$total==='pending'
-                        ? '?view=operations&section=membership&queue=applications&person='.$row['user_id'].'#membership-dossier'
-                        : '?view=operations&section=users&tab=members&person='.$row['user_id'].'#account-details'; ?>
-                    <td><a href="<?= h($personUrl) ?>"><?= h($row['name']) ?></a>
+                    <td><a href="<?= h(MemberProfiles::url($row['user_id'])) ?>"><?= h($row['name']) ?></a>
                         <?php if (!$event): ?><br><small><?= h($row['email']) ?> · <?= h(MembershipBilling::PROGRAMS[$row['program']??'']??'Profile type not selected') ?></small><?php endif; ?>
                     </td>
                     <?php endif; ?>

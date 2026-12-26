@@ -39,9 +39,7 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
                     $state==='requested'=>'Application in review',
                     default=>'Registered · Application incomplete',
                 };
-                $queue=($accountStatus==='pending' && !in_array($state,['declined','fulfilled'],true))?'applications':'history';
-                $profileUrl=$accountStatus==='suspended' ? '?view=operations&section=users&tab=members&person='.$accountId.'#account-details'
-                    : '?view=operations&section=membership&queue='.$queue.'&person='.$accountId.'#membership-dossier';
+                $profileUrl=$accountId?MemberProfiles::url($accountId):'';
                 if ($proposal) $interests = [];
                 $interestLabels = array_map(static fn ($key) => WebsiteRequests::INTERESTS[$key][0],
                     array_filter($interests, static fn ($key) => is_string($key) && isset(WebsiteRequests::INTERESTS[$key])));
@@ -56,7 +54,7 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
                     <div><small><?= h($request['city'] . ' · ' . $request['county']) ?></small><?= h(ExperienceCalendar::localDate($request['received_at'])) ?></div>
                     <div class="wf-request-actions">
                         <?php if ($accountId): ?><a class="button" href="<?= h($profileUrl) ?>">View profile</a><?php endif; ?>
-                        <button type="button" class="<?= $accountId?'wf-secondary':'button' ?>" data-wf-request-open="request-<?= h($request['id']) ?>">View details</button>
+                        <button type="button" class="<?= $accountId?'wf-secondary':'button' ?>" data-wf-request-open="request-<?= h($request['id']) ?>"><?= $accountId?'Website inquiry':'View details' ?></button>
                     </div>
                     <dialog id="request-<?= h($request['id']) ?>" class="wf-request-details" aria-labelledby="title-<?= h($request['id']) ?>">
                         <header>
@@ -81,8 +79,7 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
                             <?php else: ?><div><dt>Interests</dt><dd><?= h($interestLabels ? implode(' · ', $interestLabels) : 'None selected') ?></dd></div><?php endif; ?>
                         </dl>
                         <div class="wf-actions">
-                            <?php if ($accountId): ?><a class="button" href="<?= h($profileUrl) ?>">View <?= h(MembershipBilling::PROGRAMS[$request['program'] ?? ''] ?? 'account') ?> profile</a>
-                            <?php else: ?><p>No verified account matches this email yet.</p><?php endif; ?>
+                            <?php if (!$accountId): ?><p>No verified account matches this email yet.</p><?php endif; ?>
                             <?php foreach ($actions as $action) {
                                 startForm('website-interest-transition', ['request'=>$request['id'], 'transition'=>$action]);
                                 button($labels[$action]);
