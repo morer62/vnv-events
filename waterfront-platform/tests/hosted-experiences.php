@@ -107,9 +107,13 @@ $assert($club->experienceReviewCount($admin)===0 && in_array('experience_changes
     'Returning a proposal removes it from the queue and notifies its host');
 $club->saveHostedExperience($first,array_replace($details,['description'=>'Parking is at the test venue.']),$id);
 $club->submitHostedExperience($first,$id);
+$assert(!$club->experiences(true,$attending['id'],$first['id']),'A sponsor profile excludes unapproved drafts');
 $club->sponsors()->follow($attending,$first['id'],true);
 $club->sponsors()->follow($attending,$first['id'],true);
 $club->publishExperience($admin,$id,true);
+$published=$club->experiences(true,$attending['id'],$first['id']);
+$assert(array_column($published,'id')===[$id] && $published[0]['published_at']>0
+    && !$club->experiences(true,$attending['id'],$other['id']),'Profile activity uses the publishing date and stays scoped to its host');
 $assert(count(array_filter($club->notices($attending),fn($n)=>$n['kind']==='sponsor_event'))===1,'A follower receives one notification per publication');
 $club->sponsors()->follow($attending,$first['id'],false);
 $assert($club->experienceMedia($attending,$id)['address']===$details['street_address'] && $club->experiencePhoto($attending,$id,'0')!==''
@@ -172,9 +176,12 @@ $deny(fn()=>$club->rosterContext($first,$id),403,'Archived roster remains staff-
 $community=$club->community();
 $deny(fn()=>$community->upload($other,$id,$png,true,true),404,'Another host cannot post to this event');
 $hostPhoto=$community->upload($first,$id,$png,true,true,'A club memory');
+$assert(!$community->sponsorPreviewPosts($admin,$first['id']),'The member preview excludes photos waiting for moderation');
+$deny(fn()=>$community->sponsorPreviewPosts($staff,$first['id']),403,'Level 4 cannot access an administrator preview');
 $assert(!$community->timeline($waitlisted) && !$community->gallery($attending,$id)['photos'],'A host post stays private until approved');
 $deny(fn()=>$community->image($waitlisted,$hostPhoto),404,'A pending post cannot be opened by ID');
 $community->moderate($admin,$hostPhoto,'approve');
+$assert(array_column($community->sponsorPreviewPosts($admin,$first['id']),'id')===[$hostPhoto],'The approved sponsor photo appears in the member preview');
 $assert($community->timeline($waitlisted,$first['id'])[0]['caption']==='A club memory'
     && $community->image($waitlisted,$hostPhoto)!=='','Approved club posts are visible to members outside the album');
 $deny(fn()=>$community->gallery($waitlisted,$id),404,'A club post does not grant access to the private album');

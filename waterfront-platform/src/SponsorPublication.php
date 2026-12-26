@@ -30,6 +30,12 @@ trait SponsorPublication
         return (bool)$this->query('SELECT 1 FROM club_sponsor_publications WHERE user_id=?',[$owner])->fetchColumn();
     }
 
+    public function listedForClub(array $admin,string $owner): bool
+    {
+        $this->club->staffOnly($admin,true);
+        return $this->visibleTo($admin,$owner);
+    }
+
     public function approvePublication(array $admin,string $request,bool $verified,bool $authorize=false): void
     {
         $this->club->staffOnly($admin,true);

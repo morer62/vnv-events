@@ -395,6 +395,18 @@ final class Community
     public function timeline(array $u,string $author='',string $photo=''): array
     {
         $this->member($u);
+        return $this->approvedPosts($u,$author,$photo);
+    }
+
+    public function sponsorPreviewPosts(array $admin,string $sponsor): array
+    {
+        $this->admin($admin);
+        if ($sponsor==='') return [];
+        return $this->approvedPosts($admin,$sponsor,'');
+    }
+
+    private function approvedPosts(array $u,string $author,string $photo): array
+    {
         if (!MemberProfiles::enabled()) return [];
         $active=MemberAccess::activeSql('a',time());
         $sponsor=self::sponsorSql('a',time());

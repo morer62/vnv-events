@@ -13,7 +13,7 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
 ?>
 <section class="wf-profile-card wf-service-portfolio" id="sponsor-services" aria-labelledby="wf-service-title">
     <div class="wf-space-head">
-        <div><p class="kicker">Portfolio</p><h2 id="wf-service-title"><?= $manage?'My services':'Services' ?></h2></div>
+        <div><h2 id="wf-service-title"><?= $manage?'My services':'Services' ?></h2></div>
         <?php if ($manage): ?><a class="wf-portfolio-add" href="?view=<?= h($view) ?>&amp;add_service=1#service-editor">Add service</a><?php endif; ?>
     </div>
     <?php if ($manage && ($service || $serviceError || inputText($_GET,'add_service')==='1')):

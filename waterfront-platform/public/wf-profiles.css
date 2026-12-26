@@ -63,7 +63,7 @@
 .wf-service-editor .wf-annual-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
 .wf-service-editor .wf-annual-fields input { width:100%; min-width:0; }
 .wf-service-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr)); gap:1.1rem; margin-top:1rem; }
-.wf-panel #content .wf-service-grid article { min-width:0; padding:0; background:transparent; border:0; box-shadow:none; }
+.wf-panel #content .wf-service-grid article { width:100%; max-width:19rem; min-width:0; padding:0; background:transparent; border:0; box-shadow:none; }
 .wf-panel #content .wf-service-card {
     width:100%; padding:0 0 1rem; display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; overflow:hidden; text-align:left;
     background:#fff; color:#173d36!important; border:1px solid #d0ddd3; border-radius:1.15rem;
@@ -75,8 +75,9 @@
     color:#173d36; text-align:left; width:100%; min-height:44px;
 }
 .wf-panel #content .wf-service-card button:hover strong { text-decoration:underline; }
-.wf-panel #content :is(.wf-service-card,.wf-service-dialog) img {
-    display:block; width:100%; height:10.5rem; object-fit:contain; background:#f0f3ee;
+.wf-panel #content .wf-service-portfolio :is(.wf-service-card,.wf-service-dialog) img {
+    display:block; width:100%; height:10rem; max-height:10rem; object-fit:contain; background:#f0f3ee;
+    aspect-ratio:auto; border-radius:0;
 }
 .wf-service-card strong,.wf-service-card span { margin-inline:1rem; overflow-wrap:anywhere; }
 .wf-service-card strong { font:400 1.45rem/1.25 var(--serif,Georgia,serif); }
@@ -85,7 +86,7 @@
 .wf-service-grid .wf-actions form { margin:0; }
 .wf-service-dialog { padding:0; border:0; border-radius:1.4rem; width:min(92vw,560px); max-height:90dvh; background:#fffdf7; color:#173d36; }
 .wf-service-dialog::backdrop { background:#0c282bc2; backdrop-filter:blur(5px); }
-.wf-panel #content .wf-service-dialog img { height:min(15rem,34dvh); }
+.wf-panel #content .wf-service-portfolio .wf-service-dialog img { height:min(15rem,34dvh); max-height:15rem; }
 .wf-panel #content .wf-service-dialog [data-wf-request-close] { position:absolute; top:.85rem; right:.85rem; border-radius:50%; width:44px; height:44px; padding:0; background:#fffdf7; color:#173d36!important; font-size:1.5rem; }
 .wf-service-copy { padding:clamp(1.1rem,4vw,1.85rem); overflow-wrap:anywhere; }
 .wf-service-copy .wf-profile-bio { margin-block:1rem; }
@@ -110,6 +111,87 @@
 .wf-panel #content .wf-business-profile.has-photo { display:grid; grid-template-columns:auto minmax(0,1fr); gap:1.4rem; align-items:start; }
 .wf-business-profile .wf-business-intro { min-width:0; overflow-wrap:anywhere; }
 .wf-business-profile .wf-business-intro h2 { margin-top:0; }
+.wf-sponsor-page { display:grid; gap:1rem; min-width:0; overflow-wrap:anywhere; margin-top:1rem; container-type:inline-size; }
+.wf-sponsor-sections { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; align-items:start; }
+@container (min-width:760px) {
+    .wf-sponsor-sections { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
+    .wf-sponsor-sections > .wf-profile-card:only-child { grid-column:1/-1; }
+    .wf-sponsor-sections .wf-service-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr)); }
+}
+.wf-sponsor-page > * { min-width:0; }
+.wf-sponsor-page :is(.wf-profile-card,.wf-business-profile) { margin:0; }
+.wf-sponsor-page .wf-profile-card { border:1px solid #dee5dc; padding:clamp(1rem,2.2vw,1.65rem); }
+.wf-sponsor-page .wf-service-grid { margin-top:.65rem; }
+.wf-sponsor-page .wf-service-portfolio .wf-space-head { margin-bottom:.5rem; }
+.wf-sponsor-page :is(#sponsor-about,#sponsor-services,#sponsor-experiences,#club-timeline),
+#sponsor-management { scroll-margin-top:6.5rem; }
+.wf-sponsor-preview, .wf-sponsor-actions, .wf-sponsor-nav {
+    display:flex; align-items:center; flex-wrap:wrap; gap:.65rem 1rem;
+}
+.wf-sponsor-preview { justify-content:space-between; color:#35594d; font-weight:600; font-size:.9rem; }
+.wf-sponsor-preview label { min-width:0; max-width:100%; width:24rem; margin:0; }
+.wf-sponsor-preview input { width:100%; min-width:0; }
+.wf-sponsor-preview a, .wf-sponsor-nav a { display:inline-flex; align-items:center; min-height:44px; }
+.wf-sponsor-heading {
+    position:relative; display:flex; align-items:center; gap:clamp(1rem,3vw,2.5rem);
+    padding:clamp(1.25rem,4vw,3.2rem); border-radius:1.25rem;
+    background:linear-gradient(115deg,#112f34,#1e5145); color:#fffdf6;
+    box-shadow:0 .55rem 1.6rem #142f3a15;
+}
+.wf-sponsor-heading .wf-sponsor-photo, .wf-sponsor-monogram {
+    display:grid; place-items:center; width:clamp(5.8rem,12vw,8.75rem); flex:none;
+    height:auto; aspect-ratio:1; border-radius:1.25rem; object-fit:contain;
+    background:#fffdf6; color:#214d43; border:3px solid #f1e4c7;
+    font:400 2.3rem/1 var(--serif,Georgia,serif);
+}
+.wf-panel #content .wf-sponsor-heading .kicker { color:#f0d6a4; margin:0; font-size:.74rem; letter-spacing:.12em; }
+.wf-panel #content .wf-sponsor-heading h2 {
+    margin:.3rem 0 0; font:400 clamp(2rem,4.5vw,3.8rem)/1.08 var(--serif,Georgia,serif); color:#fffdf6;
+}
+.wf-sponsor-heading .wf-business-intro::after { content:""; display:block; width:3rem; height:2px; margin-top:1.1rem; background:#d4ae69; }
+.wf-sponsor-heading .wf-business-intro:has(.wf-sponsor-actions)::after { display:none; }
+.wf-sponsor-actions { margin-top:1.15rem; }
+.wf-sponsor-actions form { margin:0; }
+.wf-panel #content .wf-sponsor-actions form button,
+.wf-panel #content .wf-sponsor-actions form button:not(:disabled):hover {
+    background:#fff3d9; color:#143b34!important; min-height:44px; border-radius:2rem; padding:.6rem 1rem;
+}
+.wf-panel #content .wf-sponsor-actions form button:not(:disabled):hover { background:#eed5a5; }
+.wf-panel #content .wf-sponsor-actions a { color:#fff; min-height:44px; display:inline-flex; align-items:center; gap:.5rem; }
+.wf-sponsor-nav { gap:.4rem; }
+.wf-panel #content .wf-sponsor-nav a {
+    padding:.55rem 1.15rem; background:#fffdf8; color:#214c42;
+    border:1px solid #d0ded4; border-radius:2rem; text-decoration:none; font-size:.94rem; font-weight:650;
+}
+.wf-panel #content .wf-sponsor-nav a:hover { background:#e2eee5; }
+.wf-sponsor-page .wf-profile-bio { max-width:76ch; }
+.wf-sponsor-page .wf-social-links { margin-bottom:0; }
+.wf-sponsor-events { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr)); }
+.wf-panel #content .wf-sponsor-events article {
+    background:#fff; border:1px solid #d6e0d7; border-radius:1rem; box-shadow:none; padding:0; overflow:hidden; min-width:0;
+}
+.wf-panel #content .wf-sponsor-events img { width:100%; height:10rem; max-height:10rem; object-fit:contain; background:#eef2eb; }
+.wf-sponsor-events article > div { padding:1rem; }
+.wf-sponsor-events time { font-size:.86rem; color:#496b61; }
+.wf-panel #content .wf-sponsor-events h3 { margin:.45rem 0; font:400 1.45rem/1.25 var(--serif,Georgia,serif); }
+.wf-sponsor-events p { margin:.2rem 0 .7rem; }
+.wf-sponsor-page .wf-post-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr)); }
+.wf-sponsor-page .wf-club-post { max-width:23rem; }
+.wf-sponsor-page .wf-club-post header { flex-wrap:wrap; gap:.3rem; }
+.wf-sponsor-page .wf-sponsor-announcement { background:#eff5ee; }
+.wf-sponsor-management { margin-top:1.5rem; padding-top:1.5rem; border-top:1px solid #c9d5cc; overflow-wrap:anywhere; }
+.wf-sponsor-review-list { padding:0; list-style:none; }
+.wf-sponsor-review-list li { display:flex; justify-content:space-between; gap:1rem; border-bottom:1px solid #dae1d9; padding:.65rem 0; }
+.wf-sponsor-review-list span { font-size:.9rem; color:#496b61; }
+@media(max-width:620px) {
+    .wf-sponsor-heading { flex-direction:column; align-items:flex-start; }
+    .wf-sponsor-heading .wf-sponsor-photo, .wf-sponsor-monogram { width:5.4rem; }
+    .wf-sponsor-actions { gap:.35rem; }
+    .wf-sponsor-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .wf-panel #content .wf-sponsor-nav a { justify-content:center; padding:.45rem; font-size:.88rem; }
+    .wf-panel #content .wf-sponsor-page .wf-profile-card { padding:1rem; }
+    .wf-panel #content #sponsor-details { padding:1rem; }
+}
 @media(max-width:600px) {
     .wf-panel #content .wf-business-profile.has-photo { grid-template-columns:minmax(0,1fr); gap:.9rem; }
 }

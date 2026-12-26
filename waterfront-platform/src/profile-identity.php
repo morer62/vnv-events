@@ -44,7 +44,7 @@ function wfProfileAbout(array $details): void
     </ul><?php endif;
 }
 
-function wfBusinessDetails(array $org,array $business): void
+function wfBusinessDetails(array $org,array $business,bool $compact=false): void
 {
     $categories=[];
     foreach ($business['categories'] as $key) {
@@ -60,10 +60,10 @@ function wfBusinessDetails(array $org,array $business): void
             <a href="https://www.google.com/maps/search/?api=1&amp;query=<?= h(rawurlencode($business['business_address'])) ?>" target="_blank" rel="noopener noreferrer"><?= panelIcon('pin') ?> <?= h($business['business_address']) ?></a>
         <?php endif; ?>
     </div>
-    <?php wfApplicationPreferences(['outings'=>[],'interests'=>[],'social'=>$business['social']]);
+    <?php wfApplicationPreferences(['outings'=>[],'interests'=>[],'social'=>$business['social']],$compact);
 }
 
-function wfApplicationPreferences(array $preferences): void
+function wfApplicationPreferences(array $preferences,bool $compact=false): void
 {
     $outings = array_intersect_key(ApplicationProfiles::OUTINGS, array_flip($preferences['outings']));
     foreach (['Interests'=>$preferences['interests'], 'Outings'=>$outings] as $title=>$values) {
@@ -74,13 +74,13 @@ function wfApplicationPreferences(array $preferences): void
         </div>
     <?php }
     if ($preferences['social']): ?>
-        <div class="wf-application-answer"><h4>Social profiles</h4>
+        <div class="wf-application-answer"><?php if (!$compact): ?><h4>Social profiles</h4><?php endif; ?>
             <ul class="wf-social-links">
                 <?php foreach ($preferences['social'] as $network=>$url):
                     if (!isset(MemberProfiles::NETWORKS[$network]) || !is_string($url)) continue;
                     [$label,$hosts] = MemberProfiles::NETWORKS[$network];
                     if (!str_starts_with($url, 'https://') || !in_array(parse_url($url, PHP_URL_HOST), $hosts, true)) continue; ?>
-                    <li><a href="<?= h($url) ?>" rel="noopener noreferrer" target="_blank"><?= wfProfileIcon($network) ?><?= h($label) ?> <span><?= h($url) ?></span></a></li>
+                    <li><a href="<?= h($url) ?>" rel="noopener noreferrer" target="_blank"><?= wfProfileIcon($network) ?><?= h($label) ?><?php if (!$compact): ?> <span><?= h($url) ?></span><?php endif; ?></a></li>
                 <?php endforeach; ?>
             </ul>
         </div>

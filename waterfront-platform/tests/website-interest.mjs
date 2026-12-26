@@ -676,7 +676,10 @@ try {
     await areaContext.close();
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors');
     await admin.getByRole('row').filter({hasText:'QA Waterfront Vendor'}).getByRole('link',{name:'Open profile'}).click();
-    assert.equal(await admin.locator('#sponsor-details > .wf-profile-bio strong').innerText(),'Studio');
+    assert.equal(await admin.locator('#sponsor-about .wf-profile-bio strong').innerText(),'Studio');
+    assert.equal(await admin.locator('#sponsor-experiences article').count(),0);
+    assert.equal(await admin.locator('#sponsor-management .wf-sponsor-review-list li').count(),1);
+    assert.ok((await admin.locator('#sponsor-services .wf-service-card img').boundingBox()).height<=170);
     assert.equal(await admin.locator('#sponsor-details .wf-service-dialog strong').last().innerText(),'Includes');
     assert.equal(await admin.locator('#sponsor-details .wf-profile-bio img').count(),0);
     await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).click();

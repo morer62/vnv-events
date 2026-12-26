@@ -900,8 +900,11 @@ if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['membe
 </div>
 </section>
 <?php elseif ($view === 'sponsors' && $u['role'] === 'member'): ?>
-<section><p class="kicker">The Waterfront Mom Club</p><h1>Club sponsors</h1>
+<section class="wf-member-profile wf-atelier-page">
+<?php if (inputText($_GET,'person')===''): ?>
+<p class="kicker">The Waterfront Mom Club</p><h1>Club sponsors</h1>
 <?php if ($u['status']==='active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?><p><a class="wf-row-action" href="?view=profile#<?= !empty($home['connections']['enabled'])?'connection-sponsors':'private-connections' ?>">Connect with a sponsor</a></p><?php endif; ?>
+<?php endif; ?>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending.</p>
 <?php elseif (!$home['sponsor_directory']): ?><p>No active sponsors are listed yet.</p>
 <?php else: require dirname(__DIR__).'/src/sponsor-directory.php'; endif; ?></section>

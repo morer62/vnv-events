@@ -36,17 +36,32 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
 ?>
 <section class="wf-block wf-list-detail" id="sponsor-details">
     <a href="<?= h($directoryUrl) ?>">Back to sponsor directory</a>
-    <h2><?= h($sponsor['organization']) ?></h2>
+    <?php $sponsorId=$personId;
+    $clubPreview=true;
+    $business=$club->sponsors()->details($u,$personId,true);
+    $visible=$club->sponsors()->listedForClub($u,$personId);
+    require __DIR__.'/sponsor-profile.php';
+    $business=$club->sponsors()->details($u,$personId);
+    $reviewEvents=$club->workspaceEvents($u,false,$personId,'',null,1); ?>
+    <section id="sponsor-management" class="wf-sponsor-management">
+    <p class="kicker">Level 1</p><h2>Profile review</h2>
     <p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?> · <?= h($sponsorFilters[$sponsor['state']] ?? '') ?></p>
-    <?php $business=$club->sponsors()->details($u,$personId);
-    if ($business): ?>
+    <?php if ($business): ?><details><summary>Submitted business details</summary>
         <img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($personId) ?>" alt="Organization photo">
         <?php wfBusinessDetails($sponsor,$business); ?>
-        <?php if ($business['first_experience_id']): ?><p><a href="?view=operations&amp;section=events&amp;details=<?= h($business['first_experience_id']) ?>">Review first experience</a></p><?php endif; ?>
-        <?php $serviceOwner=$personId; require __DIR__.'/sponsor-services.php'; ?>
-    <?php else: ?>
-        <?php if ($sponsor['description']): ?><div class="wf-profile-bio"><?= wfRich($sponsor['description']) ?></div><?php endif; ?>
-        <?php if ($sponsor['website']): ?><p><a href="<?= h($sponsor['website']) ?>" rel="nofollow noopener noreferrer" target="_blank">Organization website</a></p><?php endif; ?>
+    </details><?php endif; ?>
+    <?php if ($reviewEvents['items']): ?>
+        <h3>Experiences for review</h3>
+        <ul class="wf-sponsor-review-list">
+            <?php foreach ($reviewEvents['items'] as $event): ?>
+            <li><a href="?view=operations&amp;section=events&amp;details=<?= h($event['id']) ?>"><?= h($event['title']) ?></a>
+                <span><?= h($event['host_review_state']==='submitted'?'Awaiting review':ucfirst($event['status'])) ?></span>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+    <?php if ($sponsor['status']!=='suspended'): ?>
+    <p><a href="?view=operations&amp;section=membership&amp;queue=<?= $sponsor['status']==='pending'?'applications':'history' ?>&amp;person=<?= h($personId) ?>#membership-dossier">Open membership application</a></p>
     <?php endif; ?>
     <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($personId) ?>#account-details">Edit account and view registration interests</a></p>
     <?php if ($sponsor['state']==='pending' && $sponsor['status']!=='suspended'): ?>
@@ -60,6 +75,7 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
             <?php partnerForm($listing,[$sponsor],$personId,true); ?>
         <?php else: ?><p>Restore this account before adding a listing.</p><?php endif; ?>
     </details>
+    </section>
 </section>
 <?php endif; else: ?>
 <p>Review sponsor profiles and manage their member-facing listings in the same place.</p>

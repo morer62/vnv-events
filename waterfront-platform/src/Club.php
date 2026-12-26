@@ -983,20 +983,27 @@ final class Club
             [self::issueId(), $actor, $action, $subject, time()]);
     }
 
-    public function experiences(bool $organizerChannels = false, string $viewer = ''): array
+    public function experiences(bool $organizerChannels = false, string $viewer = '', string $hostId = ''): array
     {
         $hostEligible=self::organizerEligibleSql(time());
         $listingVisible="NOT EXISTS (SELECT 1 FROM club_sponsor_publications pub
             JOIN club_experience_hosts h ON h.experience_id=pub.first_experience_id
             WHERE pub.first_experience_id=e.id AND NOT $hostEligible)";
-        $channels=$organizerChannels ? ',h.user_id AS host_id,h.organization AS host_organization,oc.checkout_url,oc.contact_kind,oc.contact_value,
+        $channels=$organizerChannels ? ',h.user_id AS host_id,h.organization AS host_organization,h.reviewed_at AS published_at,oc.checkout_url,oc.contact_kind,oc.contact_value,
             EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover' : '';
         $ownHost=$organizerChannels && $viewer!=='' ? ',CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host' : '';
         $join=$organizerChannels ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved' AND $hostEligible
             LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer' AND $hostEligible" : '';
+        $args=$ownHost!=='' ? [$viewer,time()] : [time()];
+        $scope='';
+        if ($hostId!=='') {
+            if (!$organizerChannels) throw new InvalidArgumentException('Host listings require organizer access.');
+            $scope=' AND h.user_id=? AND NOT EXISTS (SELECT 1 FROM club_archived_experiences ar WHERE ar.experience_id=e.id)';
+            $args[]=$hostId;
+        }
         return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.method$channels$ownHost
-            FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? AND $listingVisible ORDER BY e.starts_at,e.id LIMIT 70",
-            $ownHost!=='' ? [$viewer,time()] : [time()])->fetchAll();
+            FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? AND $listingVisible $scope ORDER BY e.starts_at,e.id LIMIT 70",
+            $args)->fetchAll();
     }
 
     private static function organizerEligibleSql(int $now): string
