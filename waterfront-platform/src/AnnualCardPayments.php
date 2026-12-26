@@ -12,9 +12,9 @@ final class AnnualCardPayments
         return $s;
     }
 
-    public function prepare(array $user, string $id, string $interval=''): array
+    public function prepare(array $user, string $id, string $interval='', string $methodId=''): array
     {
-        return $this->process($id,$user,false,'','',interval:$interval);
+        return $this->process($id,$user,false,'','',interval:$interval,methodId:$methodId);
     }
 
     public function confirm(array $user, string $id, string $reference, string $token): array
@@ -34,7 +34,7 @@ final class AnnualCardPayments
     }
 
     private function process(string $id, ?array $user, bool $confirm, string $reference, string $token,
-        ?bool $reconcile=null, ?array $signedProvider=null, string $interval=''): array
+        ?bool $reconcile=null, ?array $signedProvider=null, string $interval='', string $methodId=''): array
     {
         if (PlayReview::enabled() || !preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Payment is unavailable.',403);
         if ($user!==null) {
@@ -64,6 +64,11 @@ final class AnnualCardPayments
             if (!$provider || $provider['environment']!==($sandbox?'sandbox':'production')) throw new ClubError('Payment provider is not ready.',409);
             $stripe=$provider['provider_type']==='stripe';
             if (!$stripe && $provider['provider_type']!=='square') throw new ClubError('Unsupported provider.',409);
+            if ($methodId!=='') {
+                if (!$stripe || !$user) throw new ClubError('The saved card is unavailable.',409);
+                $method=$this->club->paymentMethods()->forPayment($user['id'],$provider['id'],$methodId);
+                $offer['customer']=$method['provider_customer_id'];
+            }
             $account='embedded:'.$provider['id'];
             $checkouts=$sandbox?'club_membership_sandbox_checkouts':'club_membership_checkouts';
             $payments=$sandbox?'club_membership_sandbox_payments':'club_membership_verified_payments';
@@ -164,6 +169,7 @@ final class AnnualCardPayments
             }
             $this->db->commit();
             if ($confirm) return ['status'=>$result['status']==='confirmed'?'confirmed':'pending'];
+            if (isset($method) && $result['status']==='ready') $result['payment_method']=$method['provider_payment_method_id'];
             return $result;
         } catch (Throwable $error) {
             if ($this->db->inTransaction()) $this->db->rollBack();

@@ -41,6 +41,22 @@ try {
 if (in_array($event->type,['checkout.session.completed','checkout.session.expired','payment_intent.succeeded'],true)) {
     $object=$event->data->object;
     $metadata=$object->metadata;
+    if (($metadata->waterfront_program ?? '')==='saved_card' && $object->object==='checkout.session') {
+        if (!empty($event->account) || !isset($matched['environment']) || ($event->livemode ?? null)!==($matched['environment']==='production')
+            || !preg_match('/\A[a-f0-9]{32}\z/D',$metadata->card_setup ?? '')) {
+            http_response_code(400);
+            exit;
+        }
+        try {
+            $club->paymentMethods()->sync($metadata->card_setup,$matched,(string)$object->id);
+        } catch (Throwable $error) {
+            error_log('Waterfront saved card reconciliation failed ('.get_class($error).').');
+            http_response_code(503);
+            exit;
+        }
+        http_response_code(204);
+        exit;
+    }
     if (($metadata->waterfront_program ?? '')==='renewal') {
         if (!empty($event->account) || !isset($matched['environment']) || ($event->livemode ?? null)!==($matched['environment']==='production')
             || !preg_match('/\A[a-f0-9]{32}\z/D',$metadata->enrollment ?? '')) {

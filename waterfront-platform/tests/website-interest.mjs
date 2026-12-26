@@ -743,7 +743,7 @@ try {
         $providers->verify($operator,$provider); $providers->activate($operator,$provider);`]);
     for (const {page,program} of profiles) {
         await page.goto(origin+'/club/index.php?view=dashboard');
-        await page.getByRole('link',{name:'View test checkout',exact:true}).click();
+        await page.getByRole('link',{name:'Make a test payment',exact:true}).click();
         await page.waitForLoadState('load');
         const annual=page.locator('#membership-billing');
         const card=annual.locator('.wf-billing-card');

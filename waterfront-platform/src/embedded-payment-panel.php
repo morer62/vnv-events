@@ -22,6 +22,16 @@ $cardProviderName = $cardProvider['type']==='stripe' ? 'Stripe' : 'Square';
                 <h4>Card details</h4>
                 <button type="button" data-wf-card-close aria-label="Close card form">×</button>
             </div>
+            <?php if ($cardProvider['type']==='stripe' && !empty($savedCards)): ?>
+                <label>Payment method
+                    <select name="saved_method">
+                        <?php foreach ($savedCards as $saved): ?>
+                        <option value="<?= h($saved['id']) ?>"><?= h(ucfirst($saved['brand']).' •••• '.$saved['last4']) ?><?= $saved['is_default']?' · Default':'' ?></option>
+                        <?php endforeach; ?>
+                        <option value="">Use a different card</option>
+                    </select>
+                </label>
+            <?php endif; ?>
             <div class="wf-card-fields" role="group" aria-label="Card information" data-wf-card-fields></div>
             <p class="wf-card-help"><?= $annualGate['sandbox'] ? 'Use a test card only.' : 'Your access starts after the club team reviews your payment.' ?></p>
             <button type="submit" data-wf-card-submit disabled><?= $annualGate['sandbox']?'Test payment':'Pay now' ?> · <?= h($cardAmount) ?> USD</button>

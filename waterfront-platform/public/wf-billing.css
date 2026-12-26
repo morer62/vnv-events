@@ -1,4 +1,26 @@
 .wf-panel #content .wf-embedded-payment {display:block;min-width:0;margin-top:.35rem}
+.wf-billing-links,.wf-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+.wf-billing-links{margin:1rem 0 1.25rem}
+.wf-panel #content .wf-saved-cards{overflow-wrap:anywhere}
+.wf-card-list{list-style:none;padding:0;margin:1rem 0;display:grid;gap:.85rem}
+.wf-card-list li{padding:1rem;border:1px solid #d2ddcf;border-radius:1rem;background:#fffdf8}
+.wf-card-list small{display:block;margin-top:.35rem;color:#426154}
+.wf-card-actions{margin-top:1rem;align-items:flex-start}
+.wf-panel #content .wf-card-actions form{margin:0}
+.wf-panel #content .wf-card-actions :is(button,summary),.wf-panel #content .wf-saved-cards button{
+    min-height:44px;border-radius:.6rem;font:600 .9rem/1.35 var(--sans,"DM Sans",sans-serif);
+}
+.wf-panel #content .wf-card-actions form:has(input[value="remove"]) button{
+    color:#84362a!important;background:#fffdf8;border:1px solid #d3a69e;
+}
+.wf-panel #content .wf-card-actions form:has(input[value="remove"]) button:is(:hover,:active){background:#fff0ea}
+.wf-saved-cards .choice{display:flex;align-items:flex-start;gap:.65rem;margin:.8rem 0;line-height:1.5}
+.wf-saved-cards .choice input{flex:0 0 1.2rem;height:1.2rem;accent-color:#23554e}
+.wf-panel #content .wf-card-actions details[open]{flex-basis:100%}
+.wf-panel #content .wf-card-actions .wf-row-action{cursor:pointer}
+@media(max-width:540px){
+    .wf-card-actions>:is(form,details),.wf-card-actions button,.wf-card-actions summary{width:100%;justify-content:center}
+}
 .wf-panel #content .wf-renewal { margin: 1.5rem 0; }
 .wf-panel #content .wf-renewal-plan {
     padding: 1.2rem;

@@ -117,6 +117,7 @@ require_once __DIR__ . '/MemberAccess.php';
 require_once __DIR__ . '/MembershipRequests.php';
 require_once __DIR__ . '/MembershipBilling.php';
 require_once __DIR__ . '/MembershipSubscriptions.php';
+require_once __DIR__ . '/ClientPaymentMethods.php';
 require_once __DIR__ . '/WebsiteRequests.php';
 require_once __DIR__ . '/MembershipOffers.php';
 require_once __DIR__ . '/MembershipPayments.php';

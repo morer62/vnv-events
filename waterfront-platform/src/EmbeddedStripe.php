@@ -53,6 +53,7 @@ final class EmbeddedStripe
             'amount' => (int)$offer['amount_cents'],
             'currency' => 'usd',
             'payment_method_types' => ['card'],
+            ...(!empty($offer['customer']) ? ['customer'=>$offer['customer']] : []),
             'capture_method' => 'automatic',
             'confirmation_method' => 'automatic',
             'metadata' => self::metadata($offer, $sandbox),
@@ -71,6 +72,9 @@ final class EmbeddedStripe
             throw new ClubError('Invalid payment reference.', 409);
         }
         $intent = $this->client->paymentIntents->retrieve($reference, ['expand'=>['latest_charge']]);
+        if (!empty($offer['customer']) && $intent->customer!==$offer['customer']) {
+            throw new ClubError('Use the card entered for this checkout.',409);
+        }
         $amount = (int)$offer['amount_cents'];
         $metadata = $intent->metadata ?? null;
         if (($intent->id ?? null) !== $reference || ($intent->livemode ?? null) !== !$sandbox

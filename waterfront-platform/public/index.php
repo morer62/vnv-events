@@ -282,9 +282,10 @@ try {
     if ($view === 'dashboard') $view = $u ? 'home' : 'login';
     $billingAction = in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm',
         'annual-membership-checkout','membership-renewal-request','membership-offer-sign',
-        'subscription-start','subscription-manage','subscription-cancel'],true);
-    if (($view==='billing' && ($mobilePanel || ($u && $u['role']!=='member')))
-        || ($billingAction && ($mobilePanel || $view!=='billing'))) {
+        'subscription-start','subscription-manage','subscription-cancel','card-add','card-change'],true);
+    $cardAction=in_array(inputText($_POST,'action'),['card-add','card-change'],true);
+    if ((in_array($view,['billing','payment-methods'],true) && ($mobilePanel || ($u && $u['role']!=='member')))
+        || ($billingAction && ($mobilePanel || $view!==($cardAction?'payment-methods':'billing')))) {
         http_response_code(403);
         exit('This section is unavailable.');
     }
@@ -370,6 +371,7 @@ try {
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign','subscription-cancel' => '?view=billing',
+                'card-change' => '?view=payment-methods',
                 'sponsor-profile-save' => $view==='organization' ? '?view=organization' : '?view=profile#sponsor-organization',
                 'sponsor-profile-review' => membershipWorkspaceUrl().'#membership-dossier',
                 'sponsor-publication' => membershipWorkspaceUrl().'#membership-dossier',
@@ -457,6 +459,26 @@ try {
     if ($view === 'home') unset($_SESSION['wf_application_invite']);
     if (($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && $club->billing()->configuration()) {
         require dirname(__DIR__) . '/src/onboarding-state.php';
+        $home['billing_access']=!$mobilePanel && !PlayReview::enabled()
+            && ($annualDirect || in_array($u['status'],['active','expired'],true));
+        if ($view==='payment-methods' && !$home['billing_access']) {
+            http_response_code(403);
+            exit('An approved membership is required.');
+        }
+        if ($home['billing_access'] && in_array($view,['billing','payment-methods'],true)) {
+            header(str_replace("form-action 'self'", "form-action 'self' https://checkout.stripe.com", $pagePolicy));
+            $activeProvider=$club->paymentProviders()->activeCredentials();
+            $savedCards=[];
+            if (($activeProvider['provider_type'] ?? '')==='stripe') {
+                $methods=$club->paymentMethods();
+                if ($view==='payment-methods' && inputText($_GET,'saved')!=='') {
+                    try {
+                        $methods->sync(inputText($_GET,'saved'),$activeProvider,owner:$u['id']);
+                    } catch (ClubError $e) { $error=$e->getMessage(); }
+                }
+                $savedCards=$methods->list($u['id'],$activeProvider['id']);
+            }
+        }
         if (!$mobilePanel && in_array($view,['home','billing'],true) && in_array($u['status'],['active','expired'],true)) {
             $subscriptions=$club->subscriptions();
             $subscription=$subscriptions->running($u['id']);
@@ -703,7 +725,7 @@ try {
 <?php if (in_array($view,['profile','organization'],true)): ?>
 <script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
 <?php endif; ?>
-<?php if ($view==='billing'): ?>
+<?php if (in_array($view,['billing','payment-methods'],true)): ?>
 <link rel="stylesheet" href="assets.php?file=billing&amp;v=<?= filemtime(__DIR__.'/wf-billing.css') ?>">
 <?php if (!empty($profileCardProvider)): ?>
 <script defer src="assets.php?file=billing-script&amp;v=<?= filemtime(__DIR__.'/wf-billing.js') ?>"></script>
@@ -852,6 +874,8 @@ button($names[$view]); ?>
 <?php require dirname(__DIR__) . '/src/account-settings.php'; ?>
 <?php elseif ($view === 'billing'): ?>
 <?php require dirname(__DIR__) . '/src/billing-panel.php'; ?>
+<?php elseif ($view === 'payment-methods'): ?>
+<?php require dirname(__DIR__) . '/src/payment-methods-panel.php'; ?>
 <?php elseif ($view === 'profile'): ?>
 <?php $isMemberProfile = $view === 'profile' && $u['role'] === 'member'; ?>
 <section class="<?= $isMemberProfile ? 'wf-member-profile wf-atelier-page' : 'narrow' ?>">
@@ -1372,6 +1396,7 @@ if (!empty($annualPath['program'])):
         if ($annualPath['vendor_title']): ?>
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
         button('Authorize and allow to pay');
+        if ($paymentGate['sandbox']): ?><p>After approval, the applicant can make a test payment from Home.</p><?php endif;
     endif;
 elseif ($membershipEnabled && !$isSponsorApplication): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');

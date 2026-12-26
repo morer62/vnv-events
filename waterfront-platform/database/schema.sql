@@ -307,6 +307,27 @@ CREATE TABLE IF NOT EXISTS club_payment_providers (
     updated_at BIGINT NOT NULL,
     FOREIGN KEY (updated_by) REFERENCES club_users(id)
 );
+-- Provider tokens and display details only. Each card has its own renewal authorization.
+CREATE TABLE IF NOT EXISTS club_client_saved_payment_methods (
+    id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32) NOT NULL,
+    provider_id CHAR(32) NOT NULL,
+    provider_customer_id VARCHAR(190) NOT NULL,
+    provider_payment_method_id VARCHAR(190),
+    setup_checkout_id VARCHAR(190) UNIQUE,
+    brand VARCHAR(32),
+    last4 CHAR(4),
+    exp_month INT,
+    exp_year INT,
+    is_default INT NOT NULL DEFAULT 0,
+    authorized_at BIGINT,
+    revoked_at BIGINT,
+    state VARCHAR(16) NOT NULL,
+    created_at BIGINT NOT NULL,
+    UNIQUE (provider_id,provider_payment_method_id),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (provider_id) REFERENCES club_payment_providers(id)
+);
 -- Waterfront schedules each renewal. Stripe stores the card, identified by its payment method ID.
 CREATE TABLE IF NOT EXISTS club_membership_subscriptions (
     id CHAR(32) PRIMARY KEY,
@@ -329,6 +350,17 @@ CREATE TABLE IF NOT EXISTS club_membership_subscriptions (
     created_at BIGINT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES club_users(id),
     FOREIGN KEY (provider_id) REFERENCES club_payment_providers(id)
+);
+-- A declined card may be tried only once per renewal period.
+CREATE TABLE IF NOT EXISTS club_membership_renewal_attempts (
+    id CHAR(32) PRIMARY KEY,
+    plan_id CHAR(32) NOT NULL,
+    due_at BIGINT NOT NULL,
+    method_id CHAR(32) NOT NULL,
+    intent_id VARCHAR(190) NOT NULL UNIQUE,
+    state VARCHAR(16) NOT NULL,
+    created_at BIGINT NOT NULL,
+    FOREIGN KEY (plan_id) REFERENCES club_membership_subscriptions(id)
 );
 -- Waterfront's own SMTP settings become active after a successful Level 1 test.
 -- The encryption key is private server configuration, never stored here.

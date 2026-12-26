@@ -31,7 +31,7 @@ try {
             $sql = preg_replace('/^[ \t]*--[^\r\n]*\r?$/m', '', $sql);
             foreach (explode(';', $sql) as $i => $statement) {
                 if (!trim($statement)) continue;
-                if ($command==='migrate-subscriptions' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_membership_subscriptions\s*\(/',$statement)) continue;
+                if ($command==='migrate-subscriptions' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_(membership_subscriptions|membership_renewal_attempts|client_saved_payment_methods)\s*\(/',$statement)) continue;
                 if ($command==='migrate-annual-sandbox' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_membership_sandbox_(checkouts|payments)\s*\(/',$statement)) continue;
                 if ($command==='migrate-sponsor-portfolio' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_sponsor_(details|services)\s*\(/',$statement)) continue;
                 if ($command==='migrate-host-guests' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_host_(guests|contacts)\s*\(/',$statement)) continue;

@@ -72,8 +72,13 @@ function panelNavigation(array $u, array $home): array
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
     $settings = ['Settings', '?view=settings', 'settings', 'settings'];
+    $payments = !empty($home['billing_access']) ? [
+        ['Membership & Payments','?view=billing','ticket','billing'],
+        ['Payment Methods','?view=payment-methods','card','payment-methods'],
+    ] : [];
     if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
         $links=[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile']];
+        array_push($links,...$payments);
         if (!empty($home['sponsor_drafts'])) $links[]=['Hosted Experiences','?view=hosted-experiences','calendar','hosted-experiences'];
         $links[]=$settings;
         return ['My club'=>$links];
@@ -90,6 +95,7 @@ function panelNavigation(array $u, array $home): array
         ...(MemberProfiles::enabled() && Community::connectionsEnabled() ? [['Messages', '?view=messages', 'chat', 'messages']] : []),
     ], 'Account'=>[
         ['Profile & Membership', '?view=profile', 'user', 'profile'],
+        ...$payments,
         $settings,
         ...($u['status']==='active' && (($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']))
             ? [['My Organization', '?view=organization', 'users', 'organization']] : []),

@@ -456,6 +456,17 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'user-contact-save':
             $club->updateManagedAccount($u,inputText($data,'user'),$data);
             return ['message'=>'Account details saved.'];
+        case 'card-add':
+            if (!isChecked($data,'save_card')) throw new ClubError('Confirm that you want to save this card.');
+            return ['billing_url'=>$club->paymentMethods()->add($u,isChecked($data,'renewal_consent'))];
+        case 'card-change':
+            $change=inputText($data,'change');
+            if ($change==='authorize' && !isChecked($data,'renewal_consent')) throw new ClubError('Authorize this card for renewals first.');
+            $club->paymentMethods()->change($u,inputText($data,'method'),$change);
+            return ['message'=>match($change) {
+                'default'=>'Default card updated.', 'remove'=>'Card removed.',
+                'authorize'=>'Renewal authorization enabled.', 'revoke'=>'Renewal authorization revoked.',
+            }];
         case 'subscription-start':
             return ['billing_url'=>$club->subscriptions()->start($u,inputText($data,'interval'),
                 inputText($data,'price'),inputText($data,'due'),isChecked($data,'automatic_renewal'))];
@@ -513,7 +524,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             if (isset($data['environment']) && inputText($data,'environment')!==($club->paymentProviders()->annualPublicConfig($u['email'])['environment'] ?? '')) {
                 throw new ClubError('The payment mode changed. Reload your membership page.',409);
             }
-            return $club->annualCards()->prepare($u,inputText($data,'offer'),inputText($data,'interval'));
+            return $club->annualCards()->prepare($u,inputText($data,'offer'),inputText($data,'interval'),inputText($data,'saved_method'));
         case 'annual-card-confirm':
             return $club->annualCards()->confirm($u,inputText($data,'offer'),inputText($data,'reference'),inputText($data,'square_token'));
         case 'annual-membership-checkout':

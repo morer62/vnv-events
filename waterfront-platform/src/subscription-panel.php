@@ -9,7 +9,7 @@ $waiting=$subscription && $subscription['state']==='checkout';
 $canRenew=$subscriptions->canStart();
 $testRenewal=($subscription['environment'] ?? '')==='sandbox' || $annualGate['sandbox'];
 ?>
-<section class="wf-renewal" aria-labelledby="wf-renewal-title">
+<section class="wf-renewal" id="renewals" aria-labelledby="wf-renewal-title">
     <h2 id="wf-renewal-title">Automatic renewal</h2>
     <?php if ($testRenewal): ?><p class="wf-billing-notice">Test mode · Use a test card. The first scheduled payment is a simulation and does not extend access.</p><?php endif; ?>
     <?php if (!$subscription && ($subscriptions->latest($u['id'])['state'] ?? '')==='test_complete'): ?>
@@ -34,7 +34,7 @@ $testRenewal=($subscription['environment'] ?? '')==='sandbox' || $annualGate['sa
             <p>Automatic renewal is on. Waterfront will charge your saved payment method every <?= h($period) ?>.</p>
         <?php endif; ?>
         <?php if ($status!=='processing'): ?><div class="wf-billing-next">
-            <?php startForm('subscription-manage'); button($status==='past_due'?'Update card and retry':'Update payment method'); ?>
+            <a class="wf-row-action" href="?view=payment-methods"><?= $status==='past_due'?'Update card and retry':'Manage payment methods' ?></a>
             <?php startForm('subscription-cancel'); button('Turn off automatic renewal'); ?>
         </div><?php endif; ?>
     <?php else: ?>
@@ -58,7 +58,7 @@ $testRenewal=($subscription['environment'] ?? '')==='sandbox' || $annualGate['sa
                         <?php startForm('subscription-start',['interval'=>$period,'price'=>(string)$amount,'due'=>(string)$due]); ?>
                         <label class="choice">
                             <input type="checkbox" name="automatic_renewal" value="1" required>
-                            <span>I authorize Waterfront to save my card with Stripe and charge <?= h(MembershipBilling::dollars($amount)) ?> every <?= h($period) ?> until I cancel.</span>
+                            <span>I authorize Waterfront to charge <?= h(MembershipBilling::dollars($amount)) ?> every <?= h($period) ?> until I cancel. Use my default authorized card first, then my authorized backups.</span>
                         </label>
                         <?php button($period==='month'?'Choose monthly':'Choose annual'); ?>
                     <?php endif; ?>

@@ -11,7 +11,7 @@ $sponsorTerm = $sponsorHome ? ($home['sponsor_term'] ?? null) : ($home['access_t
 $statusDetail = ($sponsorTerm['state'] ?? '')==='active'
     ? 'Valid through '.profileDate($sponsorTerm['ends_at']-1) : '';
 if (!$memberActive && ($annualDirect ?? null) && $statusCopy==='Application approved') {
-    $statusDetail = 'Checkout temporarily unavailable';
+    $statusDetail = 'Payment temporarily unavailable';
 }
 $primaryHref = !$memberActive
     ? (!empty($canApply) ? '?view=profile&application=continue#membership-billing' : $billingHref)

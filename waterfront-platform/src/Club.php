@@ -40,6 +40,7 @@ final class Club
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
     public function billing(): MembershipBilling { return new MembershipBilling($this->db, $this); }
     public function subscriptions(): MembershipSubscriptions { return new MembershipSubscriptions($this->db,$this); }
+    public function paymentMethods(): ClientPaymentMethods { return new ClientPaymentMethods($this->db,$this); }
     public function websiteRequests(): WebsiteRequests { return new WebsiteRequests($this->db, $this); }
     public function serviceArea(): ServiceArea { return new ServiceArea($this->db, $this); }
     public function applicationProfiles(): ApplicationProfiles { return new ApplicationProfiles($this->db, $this); }
@@ -1021,6 +1022,7 @@ final class Club
             }
             if ($status === 'suspended') {
                 $this->subscriptions()->cancelForRemoval($id);
+                $this->query("UPDATE club_client_saved_payment_methods SET revoked_at=?,state='removed',is_default=0 WHERE user_id=? AND state IN ('active','pending')",[time(),$id]);
                 $this->query('DELETE FROM club_tokens WHERE user_id=?', [$id]);
                 // A suspended attendee must not regain old private connections on restoration.
                 $this->query('DELETE FROM club_connections WHERE member_a=? OR member_b=?', [$id,$id]);

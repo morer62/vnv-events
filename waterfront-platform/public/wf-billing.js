@@ -11,6 +11,7 @@
     const close = form.querySelector('[data-wf-card-close]');
     const body = form.querySelector('#wf-card-body');
     const fields = form.querySelector('[data-wf-card-fields]');
+    const saved = form.querySelector('[name="saved_method"]');
     const submit = form.querySelector('[data-wf-card-submit]');
     const status = form.querySelector('[data-wf-card-status]');
     const label = submit.textContent;
@@ -65,14 +66,24 @@
                     '::placeholder':{color:'#566b65'}}, invalid:{color:'#963d33'}},
                 disableLink: true,
             });
+            let cardComplete = false;
+            const selectCard = () => {
+                fields.hidden = Boolean(saved?.value);
+                ready = Boolean(saved?.value) || cardComplete;
+                update();
+            };
             card.on('change', event => {
                 if (checking) return;
-                ready = event.complete;
+                cardComplete = event.complete;
+                selectCard();
                 if (busy) return;
                 report(event.error?.message || '', Boolean(event.error));
-                update();
             });
             card.mount(fields);
+            if (saved) {
+                saved.addEventListener('change',selectCard);
+                selectCard();
+            }
         } else {
             card = await window.Square.payments(key,locationId).card({
                 style: {input: {fontSize:'16px', color:'#163f34'}, '.input-container': {borderColor:'#c2d2c6'}},
@@ -184,7 +195,7 @@
                 transmitted = true;
                 const result = prepared.action_required
                     ? await stripe.confirmCardPayment(prepared.client_secret)
-                    : await stripe.confirmCardPayment(prepared.client_secret, {payment_method:{card}});
+                    : await stripe.confirmCardPayment(prepared.client_secret, {payment_method:prepared.payment_method || {card}});
                 if (result.error) {
                     if (['card_error','validation_error'].includes(result.error.type)) {
                         checking = false;

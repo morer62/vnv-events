@@ -9,7 +9,13 @@ foreach ($home['membership_requests'] as $request) {
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker">The Waterfront Mom Club</p>
     <h1 id="wf-annual-title">Membership &amp; Payments</h1>
-    <p><a href="?view=profile#membership-billing">← Profile &amp; Membership</a></p>
+    <div class="wf-billing-links">
+        <a href="?view=profile#membership-billing">← Profile &amp; Membership</a>
+        <?php if (!empty($home['billing_access'])): ?>
+        <a class="wf-row-action" href="?view=payment-methods">Payment Methods</a>
+        <a class="wf-row-action" href="#renewals">Renewals</a>
+        <?php endif; ?>
+    </div>
     <?php if ($onboarding):
         $statements = $annualStatements;
         $paymentDue = $annualDirect && !$annualDirect['verified_at'] && !$annualDirect['paid_at'];
@@ -50,6 +56,12 @@ foreach ($home['membership_requests'] as $request) {
     <?php if ($term): ?><p><?= $term['state']==='expired'?'Access ended':'Current term ends' ?> <?= h(MembershipBilling::date($term['ends_at'])) ?></p><?php endif; ?>
     <?php if (in_array($u['status'],['active','expired'],true) && $onboarding): ?>
         <?php require __DIR__ . '/subscription-panel.php'; ?>
+    <?php elseif (!empty($home['billing_access'])): ?>
+        <section class="wf-renewal" id="renewals">
+            <h2>Automatic renewal</h2>
+            <p>Save your payment methods now. Once your membership is active, you can choose monthly or annual renewal and see the next payment date here.</p>
+            <a class="wf-row-action" href="?view=payment-methods">Manage payment methods</a>
+        </section>
     <?php endif; ?>
     <?php if (in_array($u['status'],['active','expired'],true) && empty($subscription)): ?>
       <?php if ($latestRenewal): ?><p class="wf-profile-renewal">Renewal: <?= h(match($latestRenewal['state']) {

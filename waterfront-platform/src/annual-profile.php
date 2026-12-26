@@ -14,6 +14,7 @@ $annualRate = MembershipBilling::rate($annualRates,$currentProgram);
         <?php endif; ?>
     <?php if (!$mobilePanel && !$canApply): ?>
         <a class="wf-row-action" href="?view=billing"><?= $annualDirect && $annualGate['provider_ready'] && !$annualSandboxConfirmed && !$annualDirect['verified_at'] ? ($annualGate['sandbox']?'Make a test payment':'Pay membership') : 'Membership &amp; Payments' ?> ↗</a>
+        <?php if (!empty($home['billing_access'])): ?><a class="wf-row-action" href="?view=payment-methods">Payment Methods</a><?php endif; ?>
     <?php endif; ?>
     <?php require __DIR__ . '/profile-access.php'; ?>
     <?php if ($canApply) require __DIR__ . '/application-form.php'; ?>

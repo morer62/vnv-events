@@ -299,7 +299,7 @@ try {
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
     assert.doesNotMatch(approvedAnnual,/Continue my application|Send application for review/);
     const approvedHome=await (await webRead('view=home',annualCookie)).text();
-    assert.match(approvedHome,/Membership Status[\s\S]*Application approved[\s\S]*Checkout temporarily unavailable/);
+    assert.match(approvedHome,/Membership Status[\s\S]*Application approved[\s\S]*Payment temporarily unavailable/);
     assert.doesNotMatch(approvedHome,/Club shortcuts|Featured experience|Pay annual membership/);
     // Separate the synthetic signup/authorization scenario from the large
     // operations suite that also uses the exact same loopback IP.
