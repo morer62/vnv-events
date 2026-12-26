@@ -480,11 +480,8 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-profile-editor label+label{margin-top:.5rem}
 .wf-profile-photo-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
 .wf-profile-photo-fields label,.wf-profile-photo-fields input{min-width:0}
-.wf-portrait-grid,.wf-social-links{list-style:none;margin:.7rem 0;padding:0}
-.wf-portrait-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:.65rem}
-.wf-portrait-grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:.55rem;background:#edf4ee}
-.wf-portrait-grid form,.wf-peer-actions form{margin:0}
-.wf-portrait-grid form button{margin-top:.35rem}
+.wf-social-links{list-style:none;margin:.7rem 0;padding:0}
+.wf-peer-actions form{margin:0}
 .wf-peer-actions,.wf-social-links{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
 .wf-peer-actions p{margin:0}
 .wf-panel #content .wf-peer-manage{flex:1 0 100%;margin:.1rem 0 0;padding:.1rem 0;border:0;border-radius:0;background:none}

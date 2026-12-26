@@ -106,6 +106,14 @@ for (const gallery of document.querySelectorAll('[data-wf-gallery]')) {
     });
 }
 
+for (const button of document.querySelectorAll('[data-wf-remove-photo]')) {
+    button.form.addEventListener('submit', event => {
+        if (!window.confirm('Remove ' + button.dataset.wfRemovePhoto.toLowerCase() + ' from your profile?')) {
+            event.preventDefault();
+        }
+    });
+}
+
 // Profile shortcuts also work when opened across views (organization → owner).
 function openProfileEditor(id, slot) {
     const details = document.getElementById(id);

@@ -157,6 +157,40 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
             const receiver=await pageFor(memberCookie,1440);
             const sender=await pageFor(guestCookie,390);
             await receiver.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
+            const gallery=receiver.locator('#profile-photos');
+            const editor=gallery.locator('#wf-edit-photos');
+            const remove=gallery.getByRole('button',{name:'Remove portfolio photo 1'});
+            assert.equal(await editor.locator('select').isVisible(),false);
+            for (const width of [390,1440]) {
+                await receiver.setViewportSize({width,height:880});
+                await gallery.scrollIntoViewIfNeeded();
+                assert.equal(await gallery.locator('[data-wf-remove-photo]:visible').count(),7);
+                const sizes=await gallery.locator('.wf-portfolio-strip img').evaluateAll(images =>
+                    images.map(image => [image.clientWidth,image.clientHeight]));
+                assert.equal(sizes.length,7);
+                assert.ok(sizes.every(([w,h]) => w===sizes[0][0] && h===sizes[0][1] && w>0 && w<=210));
+                assert.ok(await receiver.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                await gallery.screenshot({path:join(dir,'profile-photos-'+width+'.png'),animations:'disabled'});
+            }
+            receiver.once('dialog',dialog=>dialog.dismiss());
+            await remove.click();
+            assert.equal(await remove.isVisible(),true);
+            const savedPhoto=await webRead('view=profile-photo&id='+member.id+'&slot=2',memberCookie);
+            const buffer=Buffer.from(await savedPhoto.arrayBuffer());
+            receiver.once('dialog',dialog=>dialog.accept());
+            await remove.click();
+            await remove.waitFor({state:'detached'});
+            assert.equal(await gallery.locator('[data-wf-remove-photo]').count(),6);
+            await gallery.locator('.wf-portfolio-add').click();
+            assert.equal(await editor.locator('img').count(),0);
+            assert.equal(await editor.locator('select').inputValue(),'2');
+            assert.equal(await editor.locator('option').filter({hasText:'(replace)'}).count(),6);
+            await editor.locator('input[type=file]').setInputFiles({name:'photo.jpg',mimeType:'image/jpeg',buffer});
+            await editor.getByRole('button',{name:'Save photo',exact:true}).click();
+            await remove.waitFor();
+            await gallery.locator('.wf-portfolio-add').click();
+            assert.equal(await editor.locator('option').filter({hasText:'(replace)'}).count(),7);
+            await editor.locator('summary').click();
             const portfolio=receiver.getByRole('dialog',{name:'Private portfolio'});
             await receiver.locator('.wf-portfolio-strip a').first().click();
             await portfolio.getByText('1 / 5').waitFor();

@@ -1,21 +1,35 @@
 <?php
 $portfolio=array_filter($profileSlots,static fn(int $slot):bool=>$slot>=2);
 $freeSlots=array_diff(range(2,6),$portfolio);
-$selectedSlot=$profileErrorAction==='profile-image-save' ? inputText($_POST,'slot') : (string)(reset($freeSlots) ?: 0);
+$defaultSlot = (string)(reset($freeSlots) ?: 0);
+$selectedSlot = $profileErrorAction==='profile-image-save' ? inputText($_POST,'slot') : $defaultSlot;
 ?>
 <section class="wf-profile-card wf-profile-photos" id="profile-photos" aria-labelledby="wf-profile-photo-title" data-wf-gallery>
     <div class="wf-space-head">
         <div><p class="kicker">Private collection</p><h2 id="wf-profile-photo-title">My portfolio</h2></div>
-        <a class="wf-portfolio-add" href="#wf-edit-photos" data-wf-open="wf-edit-photos"><?= panelIcon('image') ?> <?= $freeSlots?'Add photos':'Manage photos' ?></a>
+        <a class="wf-portfolio-add" href="#wf-edit-photos" data-wf-open="wf-edit-photos" data-wf-slot="<?= h($defaultSlot) ?>"><?= panelIcon('image') ?> <?= $freeSlots?'Add photos':'Manage photos' ?></a>
     </div>
-    <?php if ($portfolio): ?>
-        <div class="wf-portfolio-strip">
-        <?php foreach ($portfolio as $slot): $url='?view=profile-photo&id='.rawurlencode($u['id']).'&slot='.$slot; ?>
-            <a href="<?= h($url) ?>" data-wf-photo="<?= h(MemberProfiles::SLOTS[$slot]) ?>">
-                <img src="<?= h($url) ?>" alt="<?= h(MemberProfiles::SLOTS[$slot]) ?>" loading="lazy">
-            </a>
+    <?php if ($profileSlots): ?>
+        <ul class="wf-portfolio-strip">
+        <?php foreach ($profileSlots as $slot):
+            $label = MemberProfiles::SLOTS[$slot];
+            $url = '?view=profile-photo&id='.rawurlencode($u['id']).'&slot='.$slot;
+        ?>
+            <li>
+                <?php if ($slot >= 2): ?><a href="<?= h($url) ?>" data-wf-photo="<?= h($label) ?>"><?php endif; ?>
+                <img src="<?= h($url) ?>" alt="<?= h($label) ?>" loading="lazy">
+                <?php if ($slot >= 2): ?></a><?php endif; ?>
+                <div class="wf-photo-caption">
+                    <span><?= h($label) ?></span>
+                    <?php startForm('profile-image-remove',['slot'=>$slot]); ?>
+                        <button type="submit" data-wf-remove-photo="<?= h($label) ?>" aria-label="Remove <?= h(strtolower($label)) ?>">Remove</button>
+                    </form>
+                </div>
+            </li>
         <?php endforeach; ?>
-        </div>
+        </ul>
+    <?php else: ?><p>Keep up to five favorite photos here, just for you.</p><?php endif; ?>
+    <?php if ($portfolio): ?>
         <dialog class="wf-journal-lightbox" aria-label="Private portfolio">
             <figure>
                 <button type="button" data-close aria-label="Close gallery" autofocus>×</button>
@@ -27,22 +41,13 @@ $selectedSlot=$profileErrorAction==='profile-image-save' ? inputText($_POST,'slo
                 </figcaption>
             </figure>
         </dialog>
-    <?php else: ?><p>Keep up to five favorite photos here, just for you.</p><?php endif; ?>
+    <?php endif; ?>
     <details id="wf-edit-photos" class="wf-profile-editor"<?= in_array($profileErrorAction,['profile-avatar-sharing','profile-image-save','profile-image-remove'],true)?' open':'' ?>>
     <summary>Profile &amp; portfolio photos</summary>
     <p>Your cover and portfolio stay private. Choose whether your profile photo appears on eligible member cards below. You can also share it with Level 1 in your profile settings.</p>
     <?php if ($u['status']==='active'): startForm('profile-avatar-sharing'); ?>
     <label class="choice"><input type="checkbox" name="shared" value="1"<?= $profileExtras['shared']?' checked':'' ?>> Show my profile photo to eligible connections</label>
     <?php button('Save photo visibility'); endif; ?>
-    <?php if ($profileSlots): ?>
-        <ul class="wf-portrait-grid">
-        <?php foreach ($profileSlots as $slot): ?>
-            <li><img src="?view=profile-photo&amp;id=<?= h($u['id']) ?>&amp;slot=<?= $slot ?>" alt="<?= h(MemberProfiles::SLOTS[$slot]) ?>" loading="lazy">
-                <?php startForm('profile-image-remove',['slot'=>$slot]); ?><button aria-label="Remove <?= h(strtolower(MemberProfiles::SLOTS[$slot])) ?>">Remove</button></form>
-            </li>
-        <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
     <?php startForm('profile-image-save',[],true); ?>
     <div class="wf-profile-photo-fields">
         <label>Photo slot <select name="slot" required><?php foreach (MemberProfiles::SLOTS as $slot=>$label): ?>
