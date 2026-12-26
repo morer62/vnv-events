@@ -460,10 +460,11 @@ try {
         if (!$mobilePanel && in_array($view,['home','billing'],true) && in_array($u['status'],['active','expired'],true)) {
             $subscriptions=$club->subscriptions();
             $subscription=$subscriptions->running($u['id']);
-            if ($subscription && $view==='billing' && (inputText($_GET,'confirmed')==='1'
-                || $subscription['state']==='past_due' || (int)$subscription['due_at']<=time())) {
+            if ($subscription && $view==='billing' && ($subscription['state']==='checkout'
+                || $subscription['setup_checkout_id'] || $subscription['state']==='processing')) {
                 try {
-                    $subscriptions->sync($subscription['id'],$club->paymentProviders()->subscriptionProvider($subscription['provider_id']));
+                    $provider=$club->paymentProviders()->activeCredentials();
+                    if ($provider) $subscriptions->sync($subscription['id'],$provider);
                     $subscription=$subscriptions->running($u['id']);
                     $annualStatements=$annualBilling->statements($u);
                     $home['access_term']=$club->memberAccess()->term($u['id']);
@@ -474,7 +475,7 @@ try {
         if ($view==='profile' && $canApply) {
             header(str_replace("img-src 'self'", "img-src 'self' blob:", $pagePolicy));
         }
-        if ($view==='billing' && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
+        if ($view==='billing' && $annualGate['provider_ready'] && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
             $profileCardProvider=$club->paymentProviders()->annualPublicConfig($u['email']);
             if ($profileCardProvider) annualCardPolicy($profileCardProvider, $fontPolicy);
         }
@@ -1168,8 +1169,13 @@ if (!$profileReview) panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
 ?>
 <section class="wf-block"><h2>Payment providers</h2>
 <p>Manage Waterfront's own payment accounts. Credentials are kept in its private vault, separate from VNV Events. Only Level 1 can configure and activate a provider.</p>
-<p class="wf-payment-notice" role="status">Legacy agreement checkout: <?= $club->membershipCheckoutReady() ? h($club->membershipPaymentEnvironment()==='production'?'Production provider ready':'Sandbox provider ready') : 'Closed' ?>.</p>
-<p>For annual member and sponsor payments without an estimate, manage the rates and checkout switch in <a href="?view=operations&amp;section=annual-billing">Membership Pricing &amp; Payments</a>.</p>
+<p class="wf-payment-notice" role="status"><?= h(match($club->billing()->gate()['status']) {
+    'sandbox'=>'Test payments available for approved members and sponsors.',
+    'open'=>'Live payments available for approved members and sponsors.',
+    'paused'=>'New membership payments are paused.',
+    default=>'Check the active provider and membership payment settings.',
+}) ?></p>
+<p>Manage member and sponsor rates in <a href="?view=operations&amp;section=annual-billing">Membership Pricing &amp; Payments</a>.</p>
 <?php if (!PaymentProviders::keyReady()): ?>
 <p>Initialize private encrypted storage before entering provider credentials. Back up the generated key with Waterfront's database; losing it makes saved credentials unreadable.</p>
 <?php startForm('payment-provider-key-init'); button('Initialize private payment storage'); ?>
@@ -1208,7 +1214,7 @@ else: ?><small><?= $p['is_verified']?'Add the webhook secret in Edit to activate
 <label>Secret key / Square access token <input name="secret_key" type="password" autocomplete="new-password" maxlength="1024"<?= $editing?'':' required' ?> placeholder="<?= $editing?'Leave blank to keep existing secret':'Required for a new provider' ?>"></label>
 <label>Webhook signing secret (Stripe only) <input name="webhook_secret" type="password" autocomplete="new-password" maxlength="1024" placeholder="<?= $editing?'Leave blank to keep existing secret':'Add before activating Stripe' ?>"></label>
 <label>Square location ID (Square only) <input name="location_id" maxlength="100" value="<?= h($editing['location_id']??'') ?>"></label>
-<p class="wf-provider-help">Stripe webhook <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Enable <code>payment_intent.succeeded</code>, <code>checkout.session.completed</code>, <code>checkout.session.expired</code>, <code>checkout.session.async_payment_succeeded</code>, <code>invoice.paid</code>, <code>invoice.payment_failed</code>, <code>invoice.payment_action_required</code>, <code>customer.subscription.updated</code> and <code>customer.subscription.deleted</code>. Enable payment method updates in the Stripe customer portal. Use the endpoint signing secret. Saved secrets are never displayed again.</p>
+<p class="wf-provider-help">Stripe webhook <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Enable <code>payment_intent.succeeded</code>, <code>checkout.session.completed</code>, <code>checkout.session.expired</code> and <code>checkout.session.async_payment_succeeded</code>. Use the endpoint signing secret. Saved secrets are never displayed again.</p>
 <p>Square: enter the application ID, access token and location ID for the same environment. Test the location before activating. Only the active, verified provider appears on the membership page.</p>
 <?php button($editing?'Save provider changes':'Add provider'); ?>
 <button type="button" class="wf-provider-cancel" data-close-payment-provider>Cancel</button>
@@ -1251,7 +1257,7 @@ if ($profileReview && !$membershipQueue['rows'] && $queueTab==='applications') {
     $membershipQueue=$club->membership()->workspace($u,$queueTab,'',0,$focus);
 }
 $annualBillingReady = $club->billing()->configuration();
-$checkoutOpen = $club->billing()->gate()['open'];
+$paymentGate = $club->billing()->gate();
 $selected = null;
 if (!$profileReview):
 ?>
@@ -1280,7 +1286,7 @@ foreach ($membershipQueue['rows'] as $row):
         $row['review_state']==='declined' => 'Declined',
         $row['review_state']==='fulfilled' => 'Term granted',
         !empty($row['verified_at']) => 'Payment verified · Awaiting activation',
-        $row['offer_state']==='direct' => $checkoutOpen ? 'Awaiting payment' : 'Approved · Checkout closed',
+        $row['offer_state']==='direct' => MembershipBilling::paymentStatus($paymentGate,$row),
         $row['review_state']==='offer_pending' => 'Approved · Agreement',
         $row['published_at']!==null => isset($annualBillingReady['sponsor_cents']) ? 'Published · Awaiting authorization' : 'Published · Set sponsor rate',
         !$row['request_id'] => 'Not submitted',
@@ -1331,7 +1337,13 @@ $applicationProfile = $admin && !$isSponsorApplication ? $club->applicationProfi
     <p>Contact email · <a href="mailto:<?= h($contactEmail) ?>"><?= h($contactEmail) ?></a></p>
 <?php endif; ?>
 <?php if (!empty($annualPath['program'])): $rate=MembershipBilling::rate($annualBillingReady,$annualPath['program']); ?>
-    <p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?><?= !$annualOffer && $rate!==null ? ' · '.h(MembershipBilling::dollars($rate)).' USD per year' : '' ?></p>
+    <p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?>
+    <?php if (!$annualOffer && $rate!==null): ?>
+        · <?= h(MembershipBilling::dollars($rate)) ?> USD per year
+        <?php if ($monthlyRate=MembershipBilling::rate($annualBillingReady,$annualPath['program'],'month')): ?>
+            · <?= h(MembershipBilling::dollars($monthlyRate)) ?> USD per month
+        <?php endif; ?>
+    <?php endif; ?></p>
 <?php endif; ?>
 <?php if ($admin && $applicant['review_state']!=='declined'):
     $program=$isSponsorApplication?'sponsor':'member';
@@ -1359,7 +1371,7 @@ if (!empty($annualPath['program'])):
     <?php elseif ($admin && (!$isSponsorApplication || $publicationApproved)): startForm('annual-membership-approve',['request'=>$applicant['request_id']]);
         if ($annualPath['vendor_title']): ?>
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
-        button('Authorize annual payment');
+        button('Authorize and allow to pay');
     endif;
 elseif ($membershipEnabled && !$isSponsorApplication): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');
@@ -1387,7 +1399,7 @@ if (!empty($annualPath['program'])):
         <p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?> · <?= h(MembershipBilling::dollars($rate)) ?> USD per year</p>
         <?php startForm('annual-membership-approve',['request'=>$renewal['id']]);
         if ($annualPath['vendor_title']): ?><label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> Vendor participation and preferential pricing reviewed.</label><?php endif;
-        button('Authorize annual renewal payment');
+        button('Authorize and allow to pay');
     endif;
 elseif ($membershipEnabled): startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'offer_pending']); button('Approve for contract'); endif;
 startForm('membership-review',['member'=>$renewal['user_id'],'kind'=>'renewal','decision'=>'declined']); button('Decline renewal');

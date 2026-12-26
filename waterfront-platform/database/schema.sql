@@ -118,6 +118,8 @@ CREATE TABLE IF NOT EXISTS club_membership_offers (
 CREATE TABLE IF NOT EXISTS club_membership_offer_programs (
     offer_id CHAR(32) PRIMARY KEY,
     program VARCHAR(12) NOT NULL,
+    monthly_cents INT,
+    interval_unit VARCHAR(8) NOT NULL DEFAULT 'year',
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id) ON DELETE CASCADE
 );
 -- Membership pricing. opens_at is retained for legacy installations only.
@@ -219,6 +221,7 @@ CREATE TABLE IF NOT EXISTS club_membership_sandbox_checkouts (
     provider_session VARCHAR(190) NOT NULL UNIQUE,
     checkout_url VARCHAR(1000) NOT NULL,
     created_at BIGINT NOT NULL,
+    interval_unit VARCHAR(8) NOT NULL DEFAULT 'year',
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id)
 );
 CREATE TABLE IF NOT EXISTS club_membership_sandbox_payments (
@@ -304,7 +307,7 @@ CREATE TABLE IF NOT EXISTS club_payment_providers (
     updated_at BIGINT NOT NULL,
     FOREIGN KEY (updated_by) REFERENCES club_users(id)
 );
--- One enrollment per checkout. The provider stores the card and bills each cycle.
+-- Waterfront schedules each renewal. Stripe stores the card, identified by its payment method ID.
 CREATE TABLE IF NOT EXISTS club_membership_subscriptions (
     id CHAR(32) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,
@@ -315,6 +318,12 @@ CREATE TABLE IF NOT EXISTS club_membership_subscriptions (
     checkout_id VARCHAR(190) NOT NULL UNIQUE,
     subscription_id VARCHAR(190) UNIQUE,
     customer_id VARCHAR(190),
+    payment_method_id VARCHAR(190),
+    cycle_anchor BIGINT,
+    intent_id VARCHAR(190),
+    attempt_id CHAR(32),
+    setup_checkout_id VARCHAR(190),
+    environment VARCHAR(12) NOT NULL DEFAULT 'production',
     state VARCHAR(24) NOT NULL,
     due_at BIGINT NOT NULL,
     created_at BIGINT NOT NULL,

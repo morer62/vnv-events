@@ -130,6 +130,7 @@ final class MembershipRequests
             LEFT JOIN club_member_invites i ON i.user_id=u.id
             LEFT JOIN club_membership_offers o ON o.request_id=m.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
+            LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             WHERE u.role='member' AND u.verified_at IS NOT NULL AND ($where)";
         $params = [$kind];
         if ($focus!=='' && $search==='' && $page<1 && $tab!=='renewals') {
@@ -147,7 +148,8 @@ final class MembershipRequests
         $rows = $this->query("SELECT u.id AS user_id,u.name,u.email,u.status AS account_status,COALESCE(r.county,'') AS county,
             m.id AS request_id,m.state AS review_state,COALESCE(m.created_at,u.created_at) AS created_at,
             COALESCE(p.program,i.program,CASE WHEN sp.user_id IS NOT NULL THEN 'sponsor' END) AS program,sp.organization,
-            CASE WHEN a.user_id IS NULL THEN 0 ELSE 1 END AS has_profile,o.state AS offer_state,v.verified_at,pub.approved_at AS published_at
+            CASE WHEN a.user_id IS NULL THEN 0 ELSE 1 END AS has_profile,o.state AS offer_state,o.concept,
+            v.verified_at,s.verified_at AS sandbox_at,pub.approved_at AS published_at
             $from ORDER BY CASE WHEN m.state IN ('requested','offer_pending') THEN 0 ELSE 1 END,
                 COALESCE(m.created_at,u.created_at) DESC,COALESCE(m.id,u.id) DESC LIMIT 20 OFFSET $offset",$params)->fetchAll();
         return ['rows'=>$rows,'page'=>$page,'pages'=>$pages];

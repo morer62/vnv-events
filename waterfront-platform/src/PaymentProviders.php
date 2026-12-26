@@ -103,7 +103,7 @@ final class PaymentProviders
 
     private function hasPendingCheckouts(): bool
     {
-        return (bool)$this->query("SELECT 1 FROM club_membership_subscriptions WHERE state NOT IN ('canceled','expired') LIMIT 1")->fetchColumn()
+        return (bool)$this->query("SELECT 1 FROM club_membership_subscriptions WHERE state NOT IN ('canceled','expired','test_complete') LIMIT 1")->fetchColumn()
             || (int)$this->query("SELECT COUNT(*) FROM club_membership_checkouts c LEFT JOIN club_membership_terms t
             ON t.offer_id=c.offer_id WHERE t.offer_id IS NULL")->fetchColumn() > 0
             || (int)$this->query("SELECT COUNT(*) FROM club_membership_sandbox_checkouts c
@@ -250,16 +250,6 @@ final class PaymentProviders
         return $row;
     }
 
-    public function subscriptionProvider(string $id): array
-    {
-        $provider = $this->row($id);
-        if (!$provider || $provider['provider_type']!=='stripe' || $provider['environment']!=='production') {
-            throw new ClubError('The original subscription provider is unavailable.',409);
-        }
-        $provider['secret_key']=self::unseal($provider['secret_cipher']);
-        return $provider;
-    }
-
     public function checkoutReady(): bool
     {
         if (!MembershipRequests::enabled()) return false;
@@ -276,19 +266,19 @@ final class PaymentProviders
         return $this->activeCredentials();
     }
 
-    public function annualReady(): bool
+    public function membershipMode(): ?string
     {
         try {
             $provider = $this->activeCredentials();
-            if (!self::cardReady($provider)) return false;
-            if ($provider['environment'] === 'production') return setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0') === '1';
-            return setting('WATERFRONT_ENV') === 'local' && setting('WATERFRONT_TEST_CHECKOUT_ENABLED','0') === '1';
+            if (!self::cardReady($provider)) return null;
+            if ($provider['environment'] === 'sandbox') return 'sandbox';
+            return setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0') === '1' ? 'production' : null;
         } catch (Throwable) {
-            return false;
+            return null;
         }
     }
 
-    /** A hosted QA checkout is independent of the public sale schedule. */
+    /** Private testing is available for designated accounts while checkout is paused. */
     public function annualSandboxReady(?string $email): bool
     {
         $allowed = array_map('trim',explode(',',strtolower(setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL').','.setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS'))));
@@ -322,7 +312,7 @@ final class PaymentProviders
         $gate=$this->club->billing()->gate($email);
         if (!$gate['open'] && !$gate['sandbox']) return null;
         $provider=$this->activeCredentials();
-        if (!self::cardReady($provider) || ($gate['sandbox'] && $provider['environment']!=='sandbox')) return null;
+        if (!self::cardReady($provider) || $provider['environment']!==($gate['sandbox']?'sandbox':'production')) return null;
         return ['type'=>$provider['provider_type'],'key'=>$provider['public_key'],
             'location'=>$provider['location_id'],'environment'=>$provider['environment']];
     }

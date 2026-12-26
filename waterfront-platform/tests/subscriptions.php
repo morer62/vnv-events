@@ -10,28 +10,32 @@ require dirname(__DIR__).'/src/bootstrap.php';
 final class StripeRenewalFixture
 {
     public object $checkout;
-    public object $subscriptions;
-    public object $invoices;
+    public object $customers;
+    public object $setupIntents;
     public object $paymentIntents;
-    public object $billingPortal;
     public array $objects=[];
     public array $requests=[];
+    public int $charges=0;
+    public bool $loseReply=false;
+    public bool $decline=false;
+    public bool $live=true;
 
     public function __construct()
     {
         $this->checkout=(object)['sessions'=>$this];
-        $this->subscriptions=$this->invoices=$this->paymentIntents=$this;
-        $this->billingPortal=(object)['sessions'=>$this];
+        $this->customers=$this->setupIntents=$this->paymentIntents=$this;
     }
 
     public function create(array $data,array $options=[]): object
     {
-        if (isset($data['flow_data'])) return (object)['url'=>'https://billing.stripe.com/p/session/fixture'];
         $n=count($this->requests)+1;
         $this->requests[]=$data;
-        $id='cs_live_fixture'.$n;
-        return $this->objects[$id]=(object)['id'=>$id,'mode'=>'subscription','status'=>'open',
-            'metadata'=>(object)$data['metadata'],'url'=>'https://checkout.stripe.com/c/pay/'.$id,'livemode'=>true];
+        $type=isset($data['email'])?'cus_':(isset($data['mode'])?($this->live?'cs_live_':'cs_test_'):'pi_');
+        $id=$type.'fixture'.$n;
+        return $this->objects[$id]=(object)([
+            'id'=>$id,'livemode'=>$this->live,'metadata'=>(object)$data['metadata'],
+            'status'=>isset($data['mode'])?'open':'requires_confirmation','url'=>'https://checkout.stripe.com/c/pay/'.$id,
+        ]+$data);
     }
 
     public function retrieve(string $id,array $params=[]): object
@@ -39,7 +43,7 @@ final class StripeRenewalFixture
         return $this->objects[$id];
     }
 
-    public function cancel(string $id,array $params=[]): object
+    public function cancel(string $id): object
     {
         $this->objects[$id]->status='canceled';
         return $this->objects[$id];
@@ -51,41 +55,38 @@ final class StripeRenewalFixture
         return $this->objects[$id];
     }
 
-    public function confirm(array $plan): object
+    public function saveCard(string $sessionId): void
     {
-        $session=$this->objects[$plan['checkout_id']];
+        $session=$this->objects[$sessionId];
         $session->status='complete';
-        $session->subscription='sub_'.$plan['id'];
-        $session->customer='cus_'.$plan['id'];
-        $price=(object)['unit_amount'=>(int)$plan['amount_cents'],'currency'=>'usd',
-            'recurring'=>(object)['interval'=>$plan['interval_unit'],'interval_count'=>1]];
-        return $this->objects[$session->subscription]=(object)[
-            'id'=>$session->subscription,'customer'=>$session->customer,'livemode'=>true,
-            'metadata'=>$session->metadata,'collection_method'=>'charge_automatically',
-            'items'=>(object)['data'=>[(object)['price'=>$price,'quantity'=>1]]],
-            'status'=>'trialing','cancel_at_period_end'=>false,
-            'current_period_end'=>(int)$plan['due_at'],'latest_invoice'=>null,
+        $session->setup_intent='seti_'.$sessionId;
+        $method=(object)['id'=>'pm_'.$sessionId,'type'=>'card','customer'=>$session->customer,'livemode'=>$this->live];
+        $this->objects[$session->setup_intent]=(object)[
+            'id'=>$session->setup_intent,'status'=>'succeeded','usage'=>'off_session','payment_method'=>$method,
+            'customer'=>$session->customer,'metadata'=>$session->metadata,'livemode'=>$this->live,
         ];
     }
 
-    public function invoice(object $sub,string $id,int $start,int $end,bool $paid): object
+    public function confirm(string $id,array $params,array $options): object
     {
-        $sub->status=$paid?'active':'past_due';
-        $sub->latest_invoice='in_'.$id;
-        $sub->current_period_end=$end;
-        $price=$sub->items->data[0]->price;
-        $cents=$price->unit_amount;
-        $intent='pi_'.$id;
-        $this->objects[$intent]=(object)['id'=>$intent,'customer'=>$sub->customer,'livemode'=>true,'currency'=>'usd',
-            'status'=>'succeeded','amount_received'=>$cents,'latest_charge'=>(object)['paid'=>true,'amount_refunded'=>0,'disputed'=>false]];
-        $line=(object)['price'=>$price,'amount'=>$cents,'type'=>'subscription','period'=>(object)['start'=>$start,'end'=>$end]];
-        return $this->objects[$sub->latest_invoice]=(object)['id'=>$sub->latest_invoice,'subscription'=>$sub->id,
-            'customer'=>$sub->customer,'livemode'=>true,'currency'=>'usd','status'=>$paid?'paid':'open','paid'=>$paid,
-            'amount_paid'=>$paid?$cents:0,'amount_due'=>$cents,'total'=>$cents,'paid_out_of_band'=>false,'payment_intent'=>$intent,
-            'lines'=>(object)['data'=>[$line]],'status_transitions'=>(object)['paid_at'=>time()],
-            'hosted_invoice_url'=>'https://invoice.stripe.com/i/fixture'];
+        if (!$params['off_session'] || !str_starts_with($options['idempotency_key'],'wf-renewal-confirm-')) {
+            throw new RuntimeException('Missing off-session confirmation details.');
+        }
+        $this->charges++;
+        $intent=$this->objects[$id];
+        if ($this->decline) {
+            $intent->status='requires_payment_method';
+            return $intent;
+        }
+        $intent->status='succeeded';
+        $intent->amount_received=$intent->amount;
+        $intent->latest_charge=(object)['paid'=>true,'captured'=>true,'amount_captured'=>$intent->amount,
+            'amount_refunded'=>0,'disputed'=>false,'created'=>time()];
+        if ($this->loseReply) throw new RuntimeException('Simulated network interruption.');
+        return $intent;
     }
 }
+
 function expectCheck(bool $ok,string $message): void
 {
     if (!$ok) throw new RuntimeException($message);
@@ -138,38 +139,52 @@ denied(fn()=>$subs->start($member,'month','100',(string)$due,true),409);
 denied(fn()=>$subs->start($member,'month','2900','0',true),409);
 $link=$subs->start($member,'month','2900',(string)$due,true);
 $plan=$subs->running($member['id']);
-expectCheck($fake->requests[0]['subscription_data']['trial_end']===$due
-    && $fake->requests[0]['payment_method_collection']==='always'
-    && $fake->requests[0]['line_items'][0]['price_data']['recurring']['interval']==='month','Collect a card now and start monthly billing after existing access');
-expectCheck($subs->start($member,'month','2900',(string)$due,true)===$link && count($fake->requests)===1,'Repeated checkout uses one session');
+expectCheck($fake->requests[1]['mode']==='setup' && !isset($fake->requests[1]['subscription_data'],$fake->requests[1]['line_items']),
+    'Card setup creates no Stripe subscription or charge');
+expectCheck($subs->start($member,'month','2900',(string)$due,true)===$link && count($fake->requests)===2,'Repeated checkout uses one session');
 denied(fn()=>$club->membership()->requestRenewal($member),409);
 denied(fn()=>$club->grantCourtesyTerm($admin,$member['id'],'member',date('Y-m-d',time()+86400*70),'QA duplicate membership'),409);
 $subs->sync($plan['id'],$provider);
 expectCheck(!$billing->statements($member),'An open checkout does not create a term');
-$sub=$fake->confirm($plan);
+$fake->saveCard($plan['checkout_id']);
 $subs->sync($plan['id'],$provider);
-expectCheck($subs->running($member['id'])['state']==='scheduled' && !$billing->statements($member),'Setup alone does not add paid access');
+$subs->runDue();
+expectCheck($subs->running($member['id'])['state']==='scheduled' && !$billing->statements($member) && !$fake->charges,
+    'A saved card cannot collect before the current term ends');
 $billing->save($admin,'310','600','32','60');
-$end=$due+86400*31;
-$invoice=$fake->invoice($sub,'first',$due,$end,false);
-$subs->sync($plan['id'],$provider,$invoice->id);
-expectCheck($subs->running($member['id'])['state']==='past_due' && !$billing->statements($member)
-    && str_starts_with($subs->manage($member),'https://invoice.stripe.com/'),'Unpaid invoice offers recovery without extending access');
-$invoice=$fake->invoice($sub,'first',$due,$end,true);
-$invoice->amount_paid=100;
-denied(fn()=>$subs->sync($plan['id'],$provider,$invoice->id),409);
-$invoice->amount_paid=2900;
-$fake->objects[$invoice->payment_intent]->latest_charge->amount_refunded=100;
-denied(fn()=>$subs->sync($plan['id'],$provider,$invoice->id),409);
-$fake->objects[$invoice->payment_intent]->latest_charge->amount_refunded=0;
-$subs->sync($plan['id'],$provider,$invoice->id);
-$subs->sync($plan['id'],$provider,$invoice->id);
-expectCheck(count($billing->statements($member))===1 && $subs->dueDate($member['id'])===$end
-    && (int)$billing->statements($member)[0]['amount_cents']===2900,'A verified invoice extends one term once at the agreed rate');
-expectCheck(str_starts_with($subs->manage($member),'https://billing.stripe.com/'),'Payment updates use the member’s Stripe customer');
+$expire=static function(array $user)use($db):int{
+    $due=time()-10;
+    $db->prepare('UPDATE club_complimentary_terms SET ends_at=? WHERE user_id=?')->execute([$due,$user['id']]);
+    $db->prepare('UPDATE club_membership_subscriptions SET due_at=?,cycle_anchor=? WHERE user_id=?')->execute([$due,$due,$user['id']]);
+    return $due;
+};
+$due=$expire($member);
+$fake->decline=true;
+$subs->runDue();
+$subs->runDue();
+expectCheck($subs->running($member['id'])['state']==='past_due' && !$billing->statements($member) && $fake->charges===1,
+    'A declined card does not grant access or trigger repeated charges');
 denied(fn()=>$subs->manage($other),403);
+$subs->manage($member);
+$plan=$subs->running($member['id']);
+$fake->saveCard($plan['setup_checkout_id']);
+$subs->sync($plan['id'],$provider,$plan['setup_checkout_id']);
+$fake->decline=false;
+$fake->loseReply=true;
+$subs->runDue();
+$plan=$subs->running($member['id']);
+expectCheck($plan['state']==='processing' && !$billing->statements($member),'An uncertain result preserves the intent for reconciliation');
+$fake->objects[$plan['intent_id']]->latest_charge->amount_refunded=100;
+denied(fn()=>$subs->sync($plan['id'],$provider,$plan['intent_id']),409);
+$fake->objects[$plan['intent_id']]->latest_charge->amount_refunded=0;
+$subs->runDue();
+$subs->sync($plan['id'],$provider,$plan['intent_id']);
+$subs->runDue();
+$end=MembershipSubscriptions::nextPeriod($due,'month',$due);
+expectCheck(count($billing->statements($member))===1 && $subs->dueDate($member['id'])===$end && $fake->charges===2
+    && (int)$billing->statements($member)[0]['amount_cents']===2900,'A lost response and webhook replay produce a single term at the original price');
 $subs->cancel($member);
-expectCheck(!$subs->running($member['id']) && $subs->dueDate($member['id'])===$end && $sub->status==='canceled','Cancellation preserves the paid period and stops future charges');
+expectCheck(!$subs->running($member['id']) && $subs->dueDate($member['id'])===$end,'Cancellation preserves paid access');
 $sponsor=$add('sponsor','sponsor');
 $club->sponsors()->save($sponsor,['organization'=>'QA partner','description'=>'A local business supporting the community.']);
 $club->sponsors()->review($admin,$sponsor['id'],true);
@@ -178,12 +193,33 @@ $sponsor['status']='active';
 $due=$subs->dueDate($sponsor['id']);
 $subs->start($sponsor,'year','60000',(string)$due,true);
 $plan=$subs->running($sponsor['id']);
-$sub=$fake->confirm($plan);
-$invoice=$fake->invoice($sub,'annual',$due,$due+86400*365,true);
-$subs->sync($plan['id'],$provider,$invoice->id);
+$fake->saveCard($plan['checkout_id']);
+$fake->loseReply=false;
+$due=$expire($sponsor);
+$subs->runDue();
 expectCheck((int)$db->query('SELECT COUNT(*) FROM club_sponsor_terms')->fetchColumn()===1
-    && $billing->statements($sponsor)[0]['program']==='sponsor','Annual sponsor payment extends both the club and sponsor ledgers');
+    && $billing->statements($sponsor)[0]['program']==='sponsor'
+    && $subs->dueDate($sponsor['id'])===MembershipSubscriptions::nextPeriod($due,'year',$due),
+    'Annual sponsor payments extend both ledgers');
 $subs->cancel($sponsor);
 $billing->toggle($admin,false);
 denied(fn()=>$subs->start($member,'year','31000',(string)$end,true),409);
-echo "Subscription checks passed with simulated Stripe objects. No payments were made.\n";
+$billing->toggle($admin,true);
+$testId=$providers->save($admin,['provider_name'=>'Sandbox simulation','provider_type'=>'stripe','environment'=>'sandbox',
+    'public_key'=>'pk_test_fixture123','secret_key'=>'sk_test_fixture123','webhook_secret'=>'whsec_fixture123']);
+$providers->verify($admin,$testId);
+$providers->activate($admin,$testId);
+$fake->live=false;
+$subs->start($member,'month','3200',(string)$end,true);
+$fake->saveCard($subs->running($member['id'])['checkout_id']);
+$db->prepare('UPDATE club_membership_terms SET ends_at=? WHERE user_id=?')->execute([time()-20,$member['id']]);
+$expire($member);
+$subs->runDue();
+expectCheck($subs->latest($member['id'])['state']==='test_complete' && count($billing->statements($member))===1
+    && !$club->memberAccess()->active($member['id']),'Sandbox renewal does not generate paid access');
+$anchor=strtotime('2027-01-31 09:00 America/New_York');
+$feb=MembershipSubscriptions::nextPeriod($anchor,'month',$anchor);
+expectCheck($feb===strtotime('2027-02-28 09:00 America/New_York')
+    && MembershipSubscriptions::nextPeriod($feb,'month',$anchor)===strtotime('2027-03-31 09:00 America/New_York'),
+    'Monthly renewals retain the intended day through February and daylight saving time');
+echo "Renewal checks passed with simulated Stripe objects. No payments were made.\n";

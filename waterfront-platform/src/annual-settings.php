@@ -7,9 +7,6 @@ $active = null;
 foreach ($club->paymentProviders()->list($u) as $providerRow) {
     if (!empty($providerRow['is_active'])) { $active=$providerRow; break; }
 }
-$testAccounts = array_filter(array_map('trim',explode(',',setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL').','.setting('WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS'))));
-$configuredTestAccount = (bool)$testAccounts;
-$sandboxReady = $configuredTestAccount && $club->paymentProviders()->annualSandboxReady(reset($testAccounts));
 $providerLabel = !$active ? 'No active provider' : ucfirst($active['provider_type']).' · '.ucfirst($active['environment'])
     .(!empty($active['is_verified'])?' · Verified':' · Needs verification');
 $billingEditorUrl = '?view=operations&section=annual-billing&edit=1#billing-editor';
@@ -18,27 +15,29 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
 ?>
 <section class="wf-block wf-billing-admin" id="annual-gateway" data-state="<?= h($gate['status']) ?>" aria-labelledby="annual-gateway-title">
     <h2 id="annual-gateway-title">Membership payment gateway</h2>
-    <p role="status"><strong><?= $gate['open'] ? 'Open' : 'Closed' ?></strong> · <?= h(match ($gate['status']) {
-        'open'=>'Members and sponsors with authorized payments can pay.',
-        'paused'=>'The checkout switch is off.',
-        default=>'Activate a verified live payment provider to accept real payments.',
+    <p role="status"><strong><?= h(match ($gate['status']) {
+        'sandbox'=>'Test payments', 'open'=>'Live payments', 'paused'=>'Payments paused', default=>'Payment setup required',
+    }) ?></strong> · <?= h(match ($gate['status']) {
+        'open'=>'Approved members and sponsors can pay.',
+        'sandbox'=>'Approved members and sponsors can use a test card. No real charges or automatic access.',
+        'paused'=>'Turn on membership payments to accept new payments.',
+        default=>'Activate a verified payment provider and check its settings.',
     }) ?></p>
     <dl class="wf-billing-checklist">
         <div><dt>Checkout switch</dt><dd><?= !empty($rates['payments_enabled'])?'On':'Off' ?></dd></div>
         <div><dt>Payment provider</dt><dd><?= h($providerLabel) ?></dd></div>
+        <?php if (($active['environment'] ?? '')==='production'): ?>
         <div><dt>Live server setting</dt><dd><?= setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0')==='1'?'Enabled':'Disabled' ?></dd></div>
+        <?php endif; ?>
     </dl>
     <div class="wf-billing-next">
         <a class="wf-row-action" href="?view=operations&amp;section=payment-settings">Payment Providers</a>
     <?php if ($rates): ?>
         <?php startForm('membership-billing-toggle',['enabled'=>empty($rates['payments_enabled'])?'1':'0']); ?>
-        <?php button(!empty($rates['payments_enabled'])?'Close membership checkout':'Open membership checkout'); ?>
+        <?php button(!empty($rates['payments_enabled'])?'Pause new payments':'Allow payments'); ?>
     <?php endif; ?>
     </div>
-    <p class="wf-form-help">Closing checkout stops new purchases. Existing automatic renewals continue until canceled.</p>
-    <details class="wf-invite-panel"><summary>Sandbox testing</summary>
-        <p><?= $sandboxReady?'Test checkout is open for the authorized test account. ':($configuredTestAccount?'The test account is configured, but Sandbox checkout is not ready.':'No test account has been authorized yet.') ?> Sandbox checkout does not open real payments or activate memberships.</p>
-    </details>
+    <p class="wf-form-help">The active provider determines the payment mode. Pausing new payments leaves authorized renewals in place.</p>
 </section>
 <section class="wf-block wf-billing-admin" aria-labelledby="annual-rates-title">
 <div class="wf-billing-rates-heading"><h2 id="annual-rates-title">Membership rates</h2>
@@ -70,7 +69,7 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
                 <?php endforeach; ?>
             <?php endforeach; ?>
         </div>
-        <p class="wf-form-help">New approvals and subscriptions use these rates. Existing payment authorizations and subscriptions keep their agreed amounts.</p>
+        <p class="wf-form-help">New approvals and renewal plans use these rates. Existing authorizations keep their agreed amounts.</p>
         <?php button('Save rates'); ?>
     </div><?php endif; ?>
 <?php endif; ?></section>

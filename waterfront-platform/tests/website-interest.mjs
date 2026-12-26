@@ -708,7 +708,7 @@ try {
         }
         const action=program==='sponsor'?'sponsor-publication':'annual-membership-approve';
         await review.locator('form').filter({has:admin.locator('input[value='+action+']')}).getByRole('button').click();
-        await admin.getByText(program==='sponsor'?'Profile published and annual payment authorized.':'Annual amount reserved in the account. No charge was made.').waitFor();
+        await admin.getByText(program==='sponsor'?'Profile published and payment authorized.':'Payment authorized in the applicant’s account. No charge was made.').waitFor();
         await page.setViewportSize({width:390,height:844});
         await page.goto(origin+'/club/index.php?view=dashboard');
         await page.getByRole('link',{name:'View payment status'}).click();
@@ -743,16 +743,16 @@ try {
         $providers->verify($operator,$provider); $providers->activate($operator,$provider);`]);
     for (const {page,program} of profiles) {
         await page.goto(origin+'/club/index.php?view=dashboard');
-        await page.getByRole('link',{name:'View payment',exact:true}).click();
+        await page.getByRole('link',{name:'View test checkout',exact:true}).click();
         await page.waitForLoadState('load');
         const annual=page.locator('#membership-billing');
         const card=annual.locator('.wf-billing-card');
-        const button=card.getByRole('button',{name:'Pay annual membership',exact:true});
+        const button=card.getByRole('button',{name:'Make a test payment',exact:true});
         for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
             await page.setViewportSize(viewport);
             await button.waitFor();
             await page.waitForFunction(()=>parseFloat(getComputedStyle(document.querySelector('#membership-billing .wf-billing-next button')).minHeight)>=44);
-            assert.equal(await annual.getByRole('button',{name:'Pay annual membership',exact:true}).count(),1);
+            assert.equal(await annual.getByRole('button',{name:'Make a test payment',exact:true}).count(),1);
             assert.equal(await card.locator('input[name=action]').inputValue(),'annual-card-prepare');
             assert.equal(await card.locator('[data-wf-card]').getAttribute('data-provider'),'stripe');
             assert.equal(await card.locator('[data-wf-card]').getAttribute('data-environment'),'sandbox');
@@ -772,7 +772,7 @@ try {
         await page.reload();
         const card=page.locator('#membership-billing .wf-billing-card');
         await card.locator('[data-state=paused]').waitFor();
-        assert.equal(await card.getByRole('button',{name:'Pay annual membership',exact:true}).count(),0);
+        assert.equal(await card.getByRole('button',{name:'Make a test payment',exact:true}).count(),0);
         await context.close();
     }
     const database = JSON.parse(php(['-r','require "src/bootstrap.php"; $db=connectClub(); echo json_encode($db->query("SELECT (SELECT COUNT(*) FROM club_users) AS accounts, (SELECT COUNT(*) FROM club_membership_offers) AS statements, (SELECT COUNT(*) FROM club_membership_terms) AS terms, (SELECT COUNT(*) FROM club_membership_checkouts) AS checkouts")->fetch());']));

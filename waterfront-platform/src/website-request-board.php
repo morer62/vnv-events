@@ -33,7 +33,7 @@ $queueLink = static fn (string $tab, int $page = 1): string => '?view=home&reque
                     $accountStatus==='expired'=>'Expired membership',
                     $state==='declined'=>'Declined',
                     $request['payment_verified']!==null=>'Payment verified · Awaiting activation',
-                    $request['offer_state']==='direct'=>$websiteRequests['checkout_open']?'Approved · Awaiting payment':'Approved · Checkout closed',
+                    $request['offer_state']==='direct'=>MembershipBilling::paymentStatus($websiteRequests['payment_gate'],$request),
                     $state==='offer_pending'=>'Approved · Agreement pending',
                     $request['published_at']!==null=>$websiteRequests['sponsor_rate_set']?'Published · Awaiting authorization':'Published · Set sponsor rate',
                     $state==='requested'=>'Application in review',

@@ -147,7 +147,7 @@ final class WebsiteRequests
         $offset = ($page - 1) * 25;
         $query = $this->db->prepare("SELECT w.*,u.id AS account_id,u.status AS account_status,p.program,
             r.state AS application_state,o.state AS offer_state,v.verified_at AS payment_verified, reviewer.name AS reviewer_name,
-            pub.approved_at AS published_at
+            pub.approved_at AS published_at,o.concept,s.verified_at AS sandbox_at
             FROM club_website_requests w
             LEFT JOIN club_users u ON u.email=w.email AND u.role='member' AND u.verified_at IS NOT NULL
             LEFT JOIN club_membership_paths p ON p.user_id=u.id
@@ -156,11 +156,12 @@ final class WebsiteRequests
             LEFT JOIN club_membership_offers o ON o.request_id=r.id
             LEFT JOIN club_sponsor_publications pub ON pub.request_id=r.id AND pub.user_id=u.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
+            LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             LEFT JOIN club_users reviewer ON reviewer.id=w.updated_by
             WHERE w.status=? ORDER BY w.received_at DESC,w.id DESC LIMIT 25 OFFSET $offset");
         $query->execute([$tab]);
         return ['items'=>$query->fetchAll(), 'counts'=>$counts, 'tab'=>$tab, 'page'=>$page, 'pages'=>$pages,
-            'checkout_open'=>$this->club->billing()->gate()['open'],
+            'payment_gate'=>$this->club->billing()->gate(),
             'sponsor_rate_set'=>isset($this->club->billing()->configuration()['sponsor_cents'])];
     }
 

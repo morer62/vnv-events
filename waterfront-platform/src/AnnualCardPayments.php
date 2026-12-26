@@ -12,9 +12,9 @@ final class AnnualCardPayments
         return $s;
     }
 
-    public function prepare(array $user, string $id): array
+    public function prepare(array $user, string $id, string $interval=''): array
     {
-        return $this->process($id,$user,false,'','');
+        return $this->process($id,$user,false,'','',interval:$interval);
     }
 
     public function confirm(array $user, string $id, string $reference, string $token): array
@@ -34,7 +34,7 @@ final class AnnualCardPayments
     }
 
     private function process(string $id, ?array $user, bool $confirm, string $reference, string $token,
-        ?bool $reconcile=null, ?array $signedProvider=null): array
+        ?bool $reconcile=null, ?array $signedProvider=null, string $interval=''): array
     {
         if (PlayReview::enabled() || !preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Payment is unavailable.',403);
         if ($user!==null) {
@@ -45,7 +45,7 @@ final class AnnualCardPayments
         try {
             $this->q('UPDATE club_membership_offers SET state=state WHERE id=?',[$id]);
             $offer=$this->q("SELECT o.*,u.email AS member_email,u.status AS member_status,u.verified_at,r.state AS request_state,
-                r.kind,p.program,COALESCE(g.county,'') AS county FROM club_membership_offers o
+                r.kind,p.program,p.interval_unit,p.monthly_cents,COALESCE(g.county,'') AS county FROM club_membership_offers o
                 JOIN club_users u ON u.id=o.user_id AND u.role='member'
                 JOIN club_membership_requests r ON r.id=o.request_id AND r.user_id=u.id
                 JOIN club_membership_offer_programs p ON p.offer_id=o.id
@@ -57,7 +57,7 @@ final class AnnualCardPayments
             if ($sandbox===null) {
                 $gate=$this->club->billing()->gate($offer['member_email']);
                 if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Payment is not open for this account.',409);
-                $sandbox=$gate['sandbox'] || setting('WATERFRONT_ENV')==='local';
+                $sandbox=$gate['sandbox'];
             }
             if (!$sandbox && $offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT) throw new ClubError('Test only.',409);
             $provider=$signedProvider ?? $this->club->paymentProviders()->activeCredentials();
@@ -69,6 +69,7 @@ final class AnnualCardPayments
             $payments=$sandbox?'club_membership_sandbox_payments':'club_membership_verified_payments';
             $prior=$this->q("SELECT * FROM $checkouts WHERE offer_id=?",[$id])->fetch();
             $paid=$this->q("SELECT * FROM $payments WHERE offer_id=?",[$id])->fetch();
+            $selected=$sandbox ? ($prior['interval_unit'] ?? 'year') : $offer['interval_unit'];
             if ($paid && $user) {
                 $this->db->commit();
                 return ['status'=>'confirmed'];
@@ -77,13 +78,28 @@ final class AnnualCardPayments
                 if ($offer['request_state']!=='offer_pending' || $offer['member_status']!==($offer['kind']==='initial'?'pending':'active')
                     || $this->q('SELECT 1 FROM club_membership_terms WHERE offer_id=?',[$id])->fetchColumn()
                     || $this->q('SELECT 1 FROM club_membership_verified_payments WHERE offer_id=?',[$id])->fetchColumn()
-                    || $this->q('SELECT 1 FROM club_membership_sandbox_payments WHERE offer_id=?',[$id])->fetchColumn()) {
+                    || ($sandbox && $this->q('SELECT 1 FROM club_membership_sandbox_payments WHERE offer_id=?',[$id])->fetchColumn())) {
                     throw new ClubError('This membership is no longer payable.',409);
                 }
                 if ($offer['program']==='sponsor' && $this->q('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$offer['user_id']])->fetchColumn()!=='approved') {
                     throw new ClubError('The sponsor profile needs approval.',409);
                 }
                 $this->club->guardAnnualCapacity($offer['county'],$offer['user_id']);
+                if (!$confirm && $interval!=='' && $interval!==$selected) {
+                    if ($interval!=='month' || !$offer['monthly_cents'] || $prior
+                        || $this->q('SELECT 1 FROM club_membership_checkouts WHERE offer_id=?',[$id])->fetchColumn()) {
+                        throw new ClubError('The payment plan is already set. Refresh your membership page.',409);
+                    }
+                    $selected='month';
+                }
+            }
+            if ($selected==='month') {
+                $offer['amount_cents']=(int)$offer['monthly_cents'];
+                $offer['concept']=$offer['program']==='sponsor'?'Waterfront monthly sponsor membership':'Waterfront monthly membership';
+                if (!$sandbox && $offer['interval_unit']!=='month') {
+                    $this->q('UPDATE club_membership_offers SET amount_cents=?,concept=? WHERE id=?',[$offer['amount_cents'],$offer['concept'],$id]);
+                    $this->q("UPDATE club_membership_offer_programs SET interval_unit='month' WHERE offer_id=?",[$id]);
+                }
             }
             $adapter=$this->adapterFactory ? ($this->adapterFactory)($provider) : ($stripe?new EmbeddedStripe($provider):new EmbeddedSquare($provider));
             if ($prior && $prior['provider_account']==='platform' && !$confirm && $stripe) {
@@ -103,6 +119,9 @@ final class AnnualCardPayments
                 } else {
                     $this->q("INSERT INTO $checkouts (offer_id,provider_account,provider_session,checkout_url,created_at)
                         VALUES (?,?,?,?,?)",[$id,$account,$result['reference'],'',time()]);
+                    if ($sandbox && $selected==='month') {
+                        $this->q("UPDATE club_membership_sandbox_checkouts SET interval_unit='month' WHERE offer_id=?",[$id]);
+                    }
                 }
                 $this->club->audit($user['id'],'annual_card_prepared',$id);
             } elseif ($stripe || $prior['checkout_url']==='pending') {

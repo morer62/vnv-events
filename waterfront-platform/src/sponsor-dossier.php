@@ -3,7 +3,7 @@ $serviceOwner=$applicant['id'];
 $sponsor=$club->sponsors()->workspace($u,person:$serviceOwner)[0] ?? null;
 $business=$club->sponsors()->details($u,$serviceOwner);
 $publicationApproved=$club->sponsors()->publication($serviceOwner);
-$canAuthorizeSponsor=MembershipBilling::rate($annualBillingReady,'sponsor')!==null || $club->billing()->gate($applicant['email'])['sandbox'];
+$canAuthorizeSponsor=MembershipBilling::rate($annualBillingReady,'sponsor')!==null || $club->paymentProviders()->annualSandboxReady($applicant['email']);
 $reviewExperience=null;
 $reviewPrice=MembershipBilling::displayVendorPrice($annualPath['vendor_price'] ?? '');
 if (!empty($business['first_experience_id'])) {
@@ -63,8 +63,8 @@ require __DIR__.'/sponsor-profile.php';
         startForm('sponsor-publication',['request'=>$applicant['request_id'],'authorize'=>$authorize?'1':'0']); ?>
         <?php if ($reviewExperience): ?><label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif; ?>
         <?php if ($annualOffer || $canAuthorizeSponsor): ?>
-            <p><?= $checkoutOpen?'The payment option is available in the sponsor’s account.':'The payment button will appear once checkout opens.' ?></p>
+            <p><?= $paymentGate['sandbox']?'The sponsor can make a test payment after approval.':($paymentGate['open']?'The sponsor can pay after approval.':'Check the payment provider before accepting payments.') ?></p>
         <?php endif; ?>
-        <?php button($authorize?'Approve, publish & authorize payment':'Approve & publish'); ?>
+        <?php button($authorize?'Authorize and allow to pay':'Approve & publish'); ?>
     </section>
 <?php endif; ?>

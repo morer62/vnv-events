@@ -62,7 +62,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <?php if (!$mobilePanel && (($subscription['state'] ?? '')==='past_due' || ($u['status']==='expired' && !$annualDirect))): ?>
         <section class="wf-home-card wf-onboarding-home" role="status">
             <h2><?= ($subscription['state'] ?? '')==='past_due' ? 'Your renewal payment needs attention' : 'Your membership has expired' ?></h2>
-            <p><?= ($subscription['state'] ?? '')==='past_due' ? 'Review your invoice and update your payment method to complete your renewal.' : 'Choose a renewal plan to regain access to the club.' ?></p>
+            <p><?= ($subscription['state'] ?? '')==='past_due' ? 'Review your payment method to complete your renewal.' : 'Choose a renewal plan to regain access to the club.' ?></p>
             <a class="button" href="?view=billing"><?= ($subscription['state'] ?? '')==='past_due' ? 'Review payment' : 'Renew membership' ?></a>
         </section>
     <?php endif; ?>

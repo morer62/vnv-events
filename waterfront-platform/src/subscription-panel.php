@@ -7,9 +7,14 @@ $monthlyPrice=MembershipBilling::rate($rates,$program,'month');
 $pendingRenewal=in_array($latestRenewal['state'] ?? '',['requested','offer_pending'],true);
 $waiting=$subscription && $subscription['state']==='checkout';
 $canRenew=$subscriptions->canStart();
+$testRenewal=($subscription['environment'] ?? '')==='sandbox' || $annualGate['sandbox'];
 ?>
 <section class="wf-renewal" aria-labelledby="wf-renewal-title">
     <h2 id="wf-renewal-title">Automatic renewal</h2>
+    <?php if ($testRenewal): ?><p class="wf-billing-notice">Test mode · Use a test card. The first scheduled payment is a simulation and does not extend access.</p><?php endif; ?>
+    <?php if (!$subscription && ($subscriptions->latest($u['id'])['state'] ?? '')==='test_complete'): ?>
+        <p role="status">Test renewal confirmed. No real charge was made.</p>
+    <?php endif; ?>
     <?php if ($subscription && !$waiting):
         $status=$subscription['state'];
         $price=MembershipBilling::dollars((int)$subscription['amount_cents']);
@@ -17,29 +22,29 @@ $canRenew=$subscriptions->canStart();
     ?>
         <dl class="wf-billing-checklist">
             <div><dt>Plan</dt><dd><?= h(MembershipBilling::PROGRAMS[$program]) ?> · <?= h($price) ?> per <?= h($period) ?></dd></div>
-            <div><dt><?= $status==='past_due'?'Payment due':($status==='canceling'?'Renewal ends':'Next payment') ?></dt>
+            <div><dt><?= $status==='past_due'?'Payment due':'Next payment' ?></dt>
                 <dd><?= h(MembershipBilling::date((int)$subscription['due_at'])) ?></dd>
             </div>
         </dl>
         <?php if ($status==='past_due'): ?>
-            <p class="wf-billing-notice" role="alert">Your renewal payment needs attention. Review the invoice to finish your payment.</p>
-        <?php elseif ($status==='canceling'): ?>
-            <p>Automatic renewal is off. Your paid access continues until the current term ends.</p>
+            <p class="wf-billing-notice" role="alert">Your renewal payment needs attention. Confirm a payment method to retry.</p>
+        <?php elseif ($status==='processing'): ?>
+            <p role="status">Your payment is being verified. Refresh this page to check its status.</p>
         <?php else: ?>
-            <p>Automatic renewal is on. Stripe charges your saved payment method every <?= h($period) ?>.</p>
+            <p>Automatic renewal is on. Waterfront will charge your saved payment method every <?= h($period) ?>.</p>
         <?php endif; ?>
-        <div class="wf-billing-next">
-            <?php startForm('subscription-manage'); button($status==='past_due'?'Pay outstanding invoice':'Update payment method'); ?>
-            <?php if ($status!=='canceling'): startForm('subscription-cancel'); button('Turn off automatic renewal'); endif; ?>
-        </div>
+        <?php if ($status!=='processing'): ?><div class="wf-billing-next">
+            <?php startForm('subscription-manage'); button($status==='past_due'?'Update card and retry':'Update payment method'); ?>
+            <?php startForm('subscription-cancel'); button('Turn off automatic renewal'); ?>
+        </div><?php endif; ?>
     <?php else: ?>
         <p>Choose your <?= $program==='sponsor'?'sponsor':'member' ?> plan.</p>
         <?php if ($due>time()): ?>
             <p>Your next payment is due when your current access ends on <?= h(MembershipBilling::date($due)) ?>.</p>
         <?php else: ?>
-            <p>Your first payment is due when you complete checkout.</p>
+            <p>Your first payment is due as soon as you confirm your card.</p>
         <?php endif; ?>
-        <?php if ($waiting): ?><p>Complete your Stripe checkout to confirm automatic renewal.</p><?php endif; ?>
+        <?php if ($waiting): ?><p>Complete your secure card setup to confirm automatic renewal.</p><?php endif; ?>
         <?php if ($pendingRenewal): ?><p>Finish your existing renewal request before choosing a new plan.</p>
         <?php elseif (!$canRenew): ?><p>Online checkout is temporarily unavailable. You can review rates here.</p><?php endif; ?>
         <div class="wf-annual-fields">
@@ -53,7 +58,7 @@ $canRenew=$subscriptions->canStart();
                         <?php startForm('subscription-start',['interval'=>$period,'price'=>(string)$amount,'due'=>(string)$due]); ?>
                         <label class="choice">
                             <input type="checkbox" name="automatic_renewal" value="1" required>
-                            <span>I authorize Stripe to save my payment method and charge <?= h(MembershipBilling::dollars($amount)) ?> every <?= h($period) ?> until I cancel.</span>
+                            <span>I authorize Waterfront to save my card with Stripe and charge <?= h(MembershipBilling::dollars($amount)) ?> every <?= h($period) ?> until I cancel.</span>
                         </label>
                         <?php button($period==='month'?'Choose monthly':'Choose annual'); ?>
                     <?php endif; ?>

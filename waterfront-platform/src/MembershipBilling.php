@@ -50,6 +50,27 @@ final class MembershipBilling
         foreach (['member_monthly_cents','sponsor_monthly_cents'] as $column) {
             if (!in_array($column,$columns,true)) $db->exec("ALTER TABLE club_membership_billing ADD COLUMN $column INT NULL");
         }
+        $columns = $db->query($mysql ? 'SHOW COLUMNS FROM club_membership_offer_programs' : 'PRAGMA table_info(club_membership_offer_programs)')
+            ->fetchAll(PDO::FETCH_COLUMN, $mysql ? 0 : 1);
+        if (!in_array('interval_unit',$columns,true)) {
+            $db->exec("ALTER TABLE club_membership_offer_programs ADD COLUMN interval_unit VARCHAR(8) NOT NULL DEFAULT 'year'");
+        }
+        if (!in_array('monthly_cents',$columns,true)) {
+            $db->exec('ALTER TABLE club_membership_offer_programs ADD COLUMN monthly_cents INT NULL');
+            // Keep approved annual amounts and offer the monthly alternative only before any checkout.
+            $db->exec("UPDATE club_membership_offer_programs SET monthly_cents=(
+                SELECT CASE WHEN program='sponsor' THEN sponsor_monthly_cents ELSE member_monthly_cents END
+                FROM club_membership_billing WHERE id=1)
+                WHERE offer_id IN (SELECT o.id FROM club_membership_offers o JOIN club_membership_requests r ON r.id=o.request_id
+                    WHERE o.state='direct' AND r.state='offer_pending' AND o.concept<>'Waterfront sponsor · Sandbox only')
+                AND offer_id NOT IN (SELECT offer_id FROM club_membership_checkouts)
+                AND offer_id NOT IN (SELECT offer_id FROM club_membership_sandbox_checkouts)");
+        }
+        $columns = $db->query($mysql ? 'SHOW COLUMNS FROM club_membership_sandbox_checkouts' : 'PRAGMA table_info(club_membership_sandbox_checkouts)')
+            ->fetchAll(PDO::FETCH_COLUMN, $mysql ? 0 : 1);
+        if (!in_array('interval_unit',$columns,true)) {
+            $db->exec("ALTER TABLE club_membership_sandbox_checkouts ADD COLUMN interval_unit VARCHAR(8) NOT NULL DEFAULT 'year'");
+        }
         // Existing installations require this legacy column at insert time.
         $db->prepare("$prefix INTO club_membership_billing (id,member_cents,founder_cents,updated_at) VALUES (1,?,?,?)")
             ->execute([self::INITIAL_MEMBER_CENTS,self::INITIAL_MEMBER_CENTS,time()]);
@@ -107,16 +128,24 @@ final class MembershipBilling
     {
         $settings = $this->configuration();
         $enabled = !empty($settings['payments_enabled']);
-        $provider = $enabled && $this->club->paymentProviders()->annualReady();
-        $sandbox = $memberEmail !== null && $this->club->paymentProviders()->annualSandboxReady($memberEmail);
-        $open = $enabled && $provider;
+        $providers = $this->club->paymentProviders();
+        $mode = $enabled ? $providers->membershipMode() : null;
+        $sandbox = $mode==='sandbox' || (!$enabled && $memberEmail!==null && $providers->annualSandboxReady($memberEmail));
+        $open = $mode==='production';
         $status = match (true) {
             $open => 'open',
             $sandbox => 'sandbox',
             !$enabled => 'paused',
             default => 'unavailable',
         };
-        return ['open'=>$open,'provider_ready'=>$provider,'sandbox'=>$sandbox,'status'=>$status];
+        return ['open'=>$open,'provider_ready'=>$open || $sandbox,'sandbox'=>$sandbox,'status'=>$status];
+    }
+
+    public static function paymentStatus(array $gate, array $row): string
+    {
+        if ($gate['sandbox']) return !empty($row['sandbox_at']) ? 'Test payment confirmed' : 'Approved · Test payment available';
+        if ($gate['open'] && ($row['concept'] ?? '')!==self::SANDBOX_SPONSOR_CONCEPT) return 'Approved · Awaiting payment';
+        return 'Approved · Payment unavailable';
     }
 
     public function toggle(array $admin, bool $enabled): void
@@ -329,7 +358,8 @@ final class MembershipBilling
             $offerId = Club::issueId();
             $this->q("INSERT INTO club_membership_offers (id,request_id,user_id,concept,amount_cents,agreement_text,state,created_by,created_at,offered_at)
                 VALUES (?,?,?,?,?,'','direct',?,?,?)",[$offerId,$id,$request['user_id'],$concept,$price,$admin['id'],time(),time()]);
-            $this->q('INSERT INTO club_membership_offer_programs (offer_id,program) VALUES (?,?)',[$offerId,$program]);
+            $monthly=$concept===self::SANDBOX_SPONSOR_CONCEPT ? null : self::rate($rates,$program,'month');
+            $this->q('INSERT INTO club_membership_offer_programs (offer_id,program,monthly_cents) VALUES (?,?,?)',[$offerId,$program,$monthly]);
             $this->q("UPDATE club_membership_requests SET state='offer_pending',decided_at=?,decided_by=? WHERE id=?", [time(),$admin['id'],$id]);
             $this->club->audit($admin['id'],'annual_payment_authorized',$offerId);
             if ($ownTransaction) $this->db->commit();
@@ -340,7 +370,9 @@ final class MembershipBilling
     {
         $this->member($member);
         return $this->q("SELECT o.id,o.concept,o.state,o.amount_cents,COALESCE(p.program,'member') AS program,
-            v.verified_at,t.paid_at,t.starts_at,t.ends_at,g.grant_type,r.state AS request_state,
+            v.verified_at,t.paid_at,t.starts_at,t.ends_at,g.grant_type,r.state AS request_state,p.interval_unit,p.monthly_cents,
+            CASE WHEN c.offer_id IS NULL THEN p.monthly_cents END AS monthly_option,
+            sc.interval_unit AS test_interval,s.amount_cents AS test_amount,
             CASE WHEN s.verified_at IS NOT NULL OR SUBSTR(c.provider_session,1,8)='cs_test_' THEN 1 ELSE 0 END AS sandbox_payment
             FROM club_membership_offers o JOIN club_membership_requests r ON r.id=o.request_id
             LEFT JOIN club_membership_offer_programs p ON p.offer_id=o.id
@@ -348,6 +380,7 @@ final class MembershipBilling
             LEFT JOIN club_membership_terms t ON t.offer_id=o.id
             LEFT JOIN club_manual_membership_grants g ON g.offer_id=o.id
             LEFT JOIN club_membership_checkouts c ON c.offer_id=o.id
+            LEFT JOIN club_membership_sandbox_checkouts sc ON sc.offer_id=o.id
             LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             WHERE o.user_id=? AND (o.state='direct' OR v.offer_id IS NOT NULL OR t.offer_id IS NOT NULL)
             ORDER BY o.created_at DESC LIMIT 100",[$member['id']])->fetchAll();
@@ -363,7 +396,7 @@ final class MembershipBilling
     public function offerForRequest(string $id): ?array
     {
         return $this->q("SELECT o.id,o.concept,o.amount_cents,v.verified_at,t.ends_at,s.verified_at AS sandbox_at,
-            op.program, EXISTS (SELECT 1 FROM club_membership_checkouts c WHERE c.offer_id=o.id) AS has_checkout,
+            op.program,op.interval_unit,op.monthly_cents, EXISTS (SELECT 1 FROM club_membership_checkouts c WHERE c.offer_id=o.id) AS has_checkout,
             EXISTS (SELECT 1 FROM club_membership_sandbox_checkouts c WHERE c.offer_id=o.id) AS has_test_checkout
             FROM club_membership_offers o
             LEFT JOIN club_membership_offer_programs op ON op.offer_id=o.id
@@ -381,13 +414,16 @@ final class MembershipBilling
     public function notify(array $admin, string $offer): void
     {
         $this->club->staffOnly($admin,true);
-        if (!$this->gate()['open']) throw new ClubError('The membership payment gateway is closed.',409);
         $recipient = $this->q("SELECT u.email,o.amount_cents FROM club_membership_offers o
             JOIN club_users u ON u.id=o.user_id JOIN club_membership_requests r ON r.id=o.request_id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
             WHERE o.id=? AND o.state='direct' AND o.concept<>? AND r.state='offer_pending' AND u.verified_at IS NOT NULL
             AND u.status<>'suspended' AND v.offer_id IS NULL",[$offer,self::SANDBOX_SPONSOR_CONCEPT])->fetch();
         if (!$recipient) throw new ClubError('No approved unpaid membership was found.',409);
+        $gate=$this->gate($recipient['email']);
+        if (!$gate['provider_ready'] || ($gate['sandbox'] && $this->q('SELECT 1 FROM club_membership_sandbox_payments WHERE offer_id=?',[$offer])->fetchColumn())) {
+            throw new ClubError('No payment is due in the current payment mode.',409);
+        }
         $this->club->rate('annual-payment-email',$offer,3,86400);
         $url = storefrontUrl() . '/index.php?view=billing';
         if (setting('WATERFRONT_ENV') === 'local') {
@@ -399,8 +435,8 @@ final class MembershipBilling
             $mail = configuredClubMailer();
             $mail->addAddress($recipient['email']);
             $mail->Subject = 'Your Waterfront membership payment is ready';
-            $mail->Body = "Your annual membership payment of " . self::dollars((int)$recipient['amount_cents'])
-                . " USD is ready. Sign in to your private Waterfront account to pay: \n" . $url . "\n\nWaterfront will verify payment before activating your term.";
+            $mail->Body = ($gate['sandbox'] ? 'Your test payment is available. Use a test card only. No real charge will be made.' : 'Your membership is approved for payment.')
+                . "\nSign in to your private Waterfront account to view your payment options.\n" . $url;
             $mail->send();
         }
         $this->club->audit($admin['id'],'annual_payment_notice_sent',$offer);

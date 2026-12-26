@@ -60,7 +60,7 @@ for (const email of emails) {
         ['?view=operations&section=users&tab=members', 'id="users-table"'],
         ['?view=operations&section=crm', 'aria-label="CRM leads"'],
         ['?view=operations&section=smtp-settings', 'aria-label="SMTP provider status"'],
-        ['?view=operations&section=annual-billing', 'aria-label="Membership rates and schedule"'],
+        ['?view=operations&section=annual-billing', 'aria-label="Membership rates"'],
       ] : []),
       ...(process.argv.includes('--users') ? [['?view=operations&section=users&tab=members', 'Add Member or Partner']] : []),
       ...(process.argv.includes('--service-area') ? [['?view=operations&section=service-area', 'Accepted Florida counties']] : []),
@@ -70,10 +70,9 @@ for (const email of emails) {
       const page = await response.text();
       assert.ok(page.includes(marker) && !page.includes('The club is temporarily unavailable.'), `Private page ${view} is incomplete`);
       if (process.argv.includes('--opening') && view.includes('section=annual-billing&edit=1') && email === emails[0]) {
-        const status = page.match(/id="annual-gateway"[\s\S]*?<p role="status"><strong>(Open|Closed)<\/strong>/)?.[1];
-        const opens = page.match(/name="opens_at"[^>]*value="([0-9T:-]*)"/)?.[1];
-        assert.ok(status && opens !== undefined, 'Membership opening settings unavailable');
-        console.log(`Live annual checkout: ${status}; Eastern opening ${opens || 'not configured'}.`);
+        const status = page.match(/id="annual-gateway"[\s\S]*?<p role="status"><strong>(Test payments|Live payments|Payments paused|Payment setup required)<\/strong>/)?.[1];
+        assert.ok(status && !page.includes('name="opens_at"'), 'Membership payment settings unavailable');
+        console.log(`Membership payments: ${status}.`);
       }
       if (process.argv.includes('--interest') && view === '?view=dashboard') {
         assert.ok(page.includes('id="website-requests"') && page.includes('Pending follow-up')

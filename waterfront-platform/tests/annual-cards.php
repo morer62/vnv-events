@@ -23,7 +23,7 @@ final class CardFixture
 
     public function prepare(array $offer,bool $sandbox): array
     {
-        if ($sandbox!==$this->sandbox || (int)$offer['amount_cents']!==10150) throw new RuntimeException('Wrong charge details');
+        if ($sandbox!==$this->sandbox || (int)$offer['amount_cents']!==($offer['concept']==='Waterfront monthly membership'?2900:10150)) throw new RuntimeException('Wrong charge details');
         $this->attempts++;
         $id=($this->type==='stripe'?'pi_':'sq_').substr(hash('sha256',$offer['id'].($offer['checkout_attempt']??'1')),0,36);
         return ['status'=>'ready','reference'=>$id,'client_secret'=>null];
@@ -118,7 +118,7 @@ function cardSetup(string $type,bool $sandbox): array
 
 [$db,$club,$admin,$staff,$member,$other,$cards,$stripe,$offer]=cardSetup('stripe',true);
 $old='cs_test_previous_link';
-$db->prepare("INSERT INTO club_membership_sandbox_checkouts VALUES (?, 'platform', ?, 'https://checkout.stripe.com/fixture', ?)")->execute([$offer,$old,time()]);
+$db->prepare("INSERT INTO club_membership_sandbox_checkouts (offer_id,provider_account,provider_session,checkout_url,created_at) VALUES (?, 'platform', ?, 'https://checkout.stripe.com/fixture', ?)")->execute([$offer,$old,time()]);
 denyCard(fn()=>$cards->prepare($other,$offer),403,'Another account cannot start the payment');
 $stripe->paidHosted=true;
 denyCard(fn()=>$cards->prepare($member,$offer),409,'A paid hosted session cannot be replaced');
@@ -162,7 +162,7 @@ checkCard($result['status']==='confirmed' && $square->charges===2 && $square->at
 
 foreach (['stripe','square'] as $type) {
     [$db,$club,$admin,$staff,$member,$other,$cards,$provider,$offer]=cardSetup($type,false);
-    $ref=$cards->prepare($member,$offer)['reference'];
+    $ref=$cards->prepare($member,$offer,$type==='stripe'?'month':'year')['reference'];
     if ($type==='stripe') $provider->state='confirmed';
     $cards->confirm($member,$offer,$ref,$type==='square'?'cnon:fixture':'');
     checkCard(!$club->memberAccess()->active($member['id']) && $club->billing()->statements($member)[0]['verified_at']!==null,
@@ -172,5 +172,9 @@ foreach (['stripe','square'] as $type) {
     $club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Annual membership reviewed and activated.','');
     checkCard($club->memberAccess()->active($member['id']) && (int)$db->query('SELECT COUNT(*) FROM club_membership_terms')->fetchColumn()===1
         && (int)$db->query('SELECT COUNT(*) FROM club_membership_verified_payments')->fetchColumn()===1,
-        "$type: Level 1 activates exactly one verified annual term");
+        "$type: Level 1 activates exactly one verified term");
+    $statement=$club->billing()->statements($member)[0];
+    checkCard((int)$statement['amount_cents']===($type==='stripe'?2900:10150)
+        && (int)$statement['ends_at']===MembershipSubscriptions::nextPeriod((int)$statement['starts_at'],$type==='stripe'?'month':'year',(int)$statement['starts_at']),
+        "$type: the selected price and calendar term match");
 }

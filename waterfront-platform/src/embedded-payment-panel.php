@@ -1,16 +1,18 @@
 <?php declare(strict_types=1);
-$cardAmount = MembershipBilling::dollars((int)$annualDirect['amount_cents']);
+$cardAmount = MembershipBilling::dollars($paymentAmount);
 $cardProviderName = $cardProvider['type']==='stripe' ? 'Stripe' : 'Square';
 ?>
 <div class="wf-billing-next wf-embedded-payment">
     <form method="post" action="index.php?view=billing" id="wf-payment-form" data-wf-card
           data-provider="<?= h($cardProvider['type']) ?>" data-key="<?= h($cardProvider['key']) ?>"
           data-location="<?= h($cardProvider['location'] ?? '') ?>" data-environment="<?= h($cardProvider['environment']) ?>"
-          data-amount="<?= h(number_format((int)$annualDirect['amount_cents']/100,2,'.','')) ?>"
+          data-amount="<?= h(number_format($paymentAmount/100,2,'.','')) ?>"
           data-test="<?= $annualGate['sandbox']?'1':'0' ?>">
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="annual-card-prepare">
         <input type="hidden" name="offer" value="<?= h($annualDirect['id']) ?>">
+        <input type="hidden" name="interval" value="<?= h($interval) ?>">
+        <input type="hidden" name="environment" value="<?= h($cardProvider['environment']) ?>">
         <button type="button" data-wf-card-open aria-expanded="false" aria-controls="wf-card-body" disabled>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h5"/></svg>
             <?= h($payLabel) ?>

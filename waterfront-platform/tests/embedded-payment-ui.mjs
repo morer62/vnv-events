@@ -11,6 +11,8 @@ const fixture = type => execFileSync('php',['-r',`
     require 'src/MembershipBilling.php';
     function h($s){return htmlspecialchars($s,ENT_QUOTES);}
     $annualDirect=['id'=>str_repeat('a',32),'amount_cents'=>10150];
+    $paymentAmount=10150;
+    $interval='year';
     $annualGate=['sandbox'=>true];
     $cardProvider=['type'=>'${type}','key'=>'public_fixture','location'=>'fixture','environment'=>'sandbox'];
     $payLabel='Make a test payment';
@@ -111,7 +113,7 @@ try {
                 }
                 status='confirmed';
                 await submit.click();
-                await page.waitForURL(/view=profile&refresh=\d+#membership-billing/);
+                await page.waitForURL(/view=billing&refresh=\d+#membership-billing/);
                 assert.equal(requests.at(-1).action,'annual-card-prepare');
                 assert.deepEqual(errors,[]);
                 await page.close();

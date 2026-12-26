@@ -7,6 +7,10 @@ try {
     $db = connectClub();
     $command = $argv[1] ?? '';
     switch ($command) {
+        case 'renew-memberships':
+            $result = (new Club($db,sendClubLink(...)))->subscriptions()->runDue();
+            echo json_encode($result,JSON_THROW_ON_ERROR).PHP_EOL;
+            exit($result['errors'] ? 1 : 0);
         case 'migrate-billing':
             MembershipBilling::install($db);
             echo "Waterfront membership pricing available.\n";
@@ -36,7 +40,11 @@ try {
                 $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
                 $db->exec($statement . ($mysql ? ' ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci' : ''));
             }
-            if ($command==='migrate-subscriptions') { echo "Waterfront subscriptions available.\n"; break; }
+            if ($command==='migrate-subscriptions') {
+                MembershipSubscriptions::install($db);
+                echo "Waterfront renewals available.\n";
+                break;
+            }
             if ($command==='migrate-annual-sandbox') { echo "Waterfront Sandbox payment tables available.\n"; break; }
             if ($command==='migrate-sponsor-portfolio') { echo "Waterfront sponsor portfolio tables available.\n"; break; }
             if ($command==='migrate-host-guests') { echo "Waterfront organizer guest tables available.\n"; break; }
@@ -45,6 +53,7 @@ try {
             WaterfrontIdentityRepository::install($db);
             Sponsors::install($db);
             MembershipBilling::install($db);
+            MembershipSubscriptions::install($db);
             Crm::install($db);
             ServiceArea::install($db);
             echo "Waterfront schema available.\n";
@@ -81,7 +90,7 @@ try {
             }
             echo "Expired Waterfront tokens and rate records removed.\n";
             break;
-        default: throw new InvalidArgumentException('Available commands: migrate, migrate-billing, migrate-subscriptions, migrate-sponsor-descriptions, migrate-sponsor-portfolio, migrate-host-guests, migrate-photo-posts, migrate-community, grant, invite-admin, test-email, assign, purge-expired.');
+        default: throw new InvalidArgumentException('Available commands: migrate, migrate-billing, migrate-subscriptions, renew-memberships, migrate-sponsor-descriptions, migrate-sponsor-portfolio, migrate-host-guests, migrate-photo-posts, migrate-community, grant, invite-admin, test-email, assign, purge-expired.');
     }
 } catch (Throwable $e) {
     fwrite(STDERR, ($e instanceof PDOException ? 'Waterfront database operation failed.' : $e->getMessage()) . PHP_EOL);

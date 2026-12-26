@@ -2,7 +2,7 @@
 
 use Stripe\StripeClient;
 
-/** Stripe owns recurring billing and card storage. Only a verified invoice can extend a term. */
+/** Waterfront owns the schedule. Stripe stores the card and processes individual PaymentIntents. */
 final class MembershipSubscriptions
 {
     public function __construct(private readonly PDO $db, private readonly Club $club,
@@ -18,7 +18,6 @@ final class MembershipSubscriptions
     private function client(array $provider): object
     {
         if ($this->clientFactory) return ($this->clientFactory)($provider);
-        // Use the same invoice shape for every event, independently of the webhook's version.
         return new StripeClient(['api_key'=>$provider['secret_key'],'stripe_version'=>'2024-06-20']);
     }
 
@@ -32,7 +31,7 @@ final class MembershipSubscriptions
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             if ($e instanceof ClubError) throw $e;
-            error_log('Waterfront subscription error: '.get_class($e));
+            error_log('Waterfront renewal error: '.get_class($e));
             throw new ClubError('Unable to confirm this billing request. Please try again or contact the club.',503);
         }
     }
@@ -44,7 +43,7 @@ final class MembershipSubscriptions
 
     public function running(string $id): ?array
     {
-        return $this->q("SELECT * FROM club_membership_subscriptions WHERE user_id=? AND state NOT IN ('canceled','expired') LIMIT 1",[$id])->fetch() ?: null;
+        return $this->q("SELECT * FROM club_membership_subscriptions WHERE user_id=? AND state NOT IN ('canceled','expired','test_complete') LIMIT 1",[$id])->fetch() ?: null;
     }
 
     private function account(array $user): array
@@ -79,74 +78,97 @@ final class MembershipSubscriptions
         ) periods',[$id,$id,$id])->fetchColumn();
     }
 
+    public static function install(PDO $db): void
+    {
+        $mysql=$db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql';
+        $columns=$db->query($mysql?'SHOW COLUMNS FROM club_membership_subscriptions':'PRAGMA table_info(club_membership_subscriptions)')
+            ->fetchAll(PDO::FETCH_COLUMN,$mysql?0:1);
+        if (!in_array('cycle_anchor',$columns,true) && $db->query("SELECT 1 FROM club_membership_subscriptions
+            WHERE state NOT IN ('canceled','expired') LIMIT 1")->fetchColumn()) {
+            throw new RuntimeException('Reconcile existing Stripe subscriptions before enabling Waterfront renewals.');
+        }
+        foreach ([
+            'payment_method_id'=>'VARCHAR(190)', 'cycle_anchor'=>'BIGINT', 'intent_id'=>'VARCHAR(190)',
+            'attempt_id'=>'CHAR(32)', 'setup_checkout_id'=>'VARCHAR(190)',
+            'environment'=>"VARCHAR(12) NOT NULL DEFAULT 'production'",
+        ] as $column=>$type) {
+            if (!in_array($column,$columns,true)) $db->exec("ALTER TABLE club_membership_subscriptions ADD COLUMN $column $type");
+        }
+    }
+
+    /** Preserve the original day of the month across short months and local clock changes. */
+    public static function nextPeriod(int $start,string $interval,int $anchor): int
+    {
+        $zone=new DateTimeZone('America/New_York');
+        $date=(new DateTimeImmutable('@'.$start))->setTimezone($zone);
+        $day=(int)(new DateTimeImmutable('@'.$anchor))->setTimezone($zone)->format('j');
+        $next=$date->modify('first day of next month');
+        if ($interval==='year') $next=$next->modify('+11 months');
+        return $next->setDate((int)$next->format('Y'),(int)$next->format('n'),min($day,(int)$next->format('t')))->getTimestamp();
+    }
+
     public function canStart(): bool
     {
-        if (!$this->club->billing()->gate()['open'] || PlayReview::enabled()) return false;
-        $provider=$this->club->paymentProviders()->activeCredentials();
-        return $provider && $provider['provider_type']==='stripe' && $provider['environment']==='production';
+        return $this->club->billing()->gate()['provider_ready']
+            && $this->club->paymentProviders()->activeCredentials()['provider_type']==='stripe';
+    }
+
+    private function provider(array $plan): array
+    {
+        $providers=$this->club->paymentProviders();
+        $provider=$providers->activeCredentials();
+        if (!$provider || $provider['id']!==$plan['provider_id'] || $provider['provider_type']!=='stripe'
+            || $providers->membershipMode()!==$plan['environment'] || !$plan['cycle_anchor'] || $plan['subscription_id']) {
+            throw new ClubError('The original payment provider needs review.',409);
+        }
+        return $provider;
     }
 
     private static function metadata(array $plan): array
     {
-        return ['waterfront_program'=>'subscription','enrollment'=>$plan['id'],
-            'user_id'=>$plan['user_id'],'program'=>$plan['program']];
+        return ['waterfront_program'=>'renewal','enrollment'=>$plan['id'],'user_id'=>$plan['user_id'],
+            'program'=>$plan['program'],'interval'=>$plan['interval_unit'],'amount_cents'=>(string)$plan['amount_cents']];
     }
 
-    private static function validateMetadata(object $source,array $plan): void
+    private static function validate(object $source,array $plan): void
     {
         foreach (self::metadata($plan) as $key=>$value) {
-            if (($source->metadata->$key ?? null)!==$value) throw new ClubError('Subscription reference mismatch.',409);
+            if (($source->metadata->$key ?? null)!==$value) throw new ClubError('Renewal reference mismatch.',409);
         }
-        if (($source->livemode ?? false)!==true) throw new ClubError('Only live subscriptions can extend access.',409);
+        if (($source->livemode ?? null)!==($plan['environment']==='production') || ($source->customer ?? null)!==$plan['customer_id']) {
+            throw new ClubError('Renewal account or payment mode mismatch.',409);
+        }
     }
 
-    private static function stripeUrl(string $url,string $domain): string
+    private static function link(object $session): string
     {
-        if (!str_starts_with($url,'https://'.$domain.'/') || preg_match('/[\r\n]/',$url)) {
-            throw new ClubError('The provider did not return a secure payment link.',409);
-        }
-        return $url;
+        if ($session->status!=='open' || !str_starts_with((string)$session->url,'https://checkout.stripe.com/')
+            || preg_match('/[\r\n]/',$session->url)) throw new ClubError('The secure card form is unavailable.',409);
+        return $session->url;
     }
 
-    private function checkout(object $client,array $account,array $plan): string
+    private function setup(object $client,array $plan): object
     {
-        $meta=self::metadata($plan);
-        $subscription=['metadata'=>$meta];
-        $now=time();
-        $due=(int)$plan['due_at'];
-        // Stripe Checkout requires a 48-hour lead for trial_end. For shorter remaining
-        // terms, start the first full period at the existing expiry without proration.
-        if ($due>$now+49*3600) {
-            $subscription['trial_end']=$due;
-        } elseif ($due>$now) {
-            $subscription['billing_cycle_anchor']=$due;
-            $subscription['proration_behavior']='none';
-        }
         $url=storefrontUrl().'/index.php?view=billing';
-        $params=[
-            'mode'=>'subscription','payment_method_types'=>['card'],'payment_method_collection'=>'always',
-            'client_reference_id'=>$plan['id'],'customer_email'=>$account['email'],
-            'success_url'=>$url.'&confirmed=1','cancel_url'=>$url,
-            'metadata'=>$meta,'subscription_data'=>$subscription,
-            'line_items'=>[['quantity'=>1,'price_data'=>[
-                'currency'=>'usd','unit_amount'=>(int)$plan['amount_cents'],
-                'recurring'=>['interval'=>$plan['interval_unit']],
-                'product_data'=>['name'=>'Waterfront '.MembershipBilling::PROGRAMS[$plan['program']].' membership'],
-            ]]],
-        ];
-        if ($due>$now+1900) $params['expires_at']=min($due-60,$now+86400);
-        $session=$client->checkout->sessions->create($params,['idempotency_key'=>'wf-subscription-'.$plan['id']]);
-        self::validateMetadata($session,$plan);
-        if ($session->mode!=='subscription' || $session->status!=='open' || !str_starts_with($session->id,'cs_live_')) {
-            throw new ClubError('The checkout could not be started.',409);
+        $meta=self::metadata($plan);
+        $session=$client->checkout->sessions->create([
+            'mode'=>'setup','payment_method_types'=>['card'],'currency'=>'usd','customer'=>$plan['customer_id'],
+            'client_reference_id'=>$plan['id'],'success_url'=>$url.'&confirmed=1','cancel_url'=>$url,
+            'metadata'=>$meta,'setup_intent_data'=>['metadata'=>$meta],
+        ]);
+        self::validate($session,$plan);
+        if ($session->mode!=='setup' || !str_starts_with($session->id,$plan['environment']==='sandbox'?'cs_test_':'cs_live_')) {
+            throw new ClubError('Unexpected card setup session.',409);
         }
-        $link=self::stripeUrl((string)$session->url,'checkout.stripe.com');
-        $this->q("INSERT INTO club_membership_subscriptions
-            (id,user_id,provider_id,program,interval_unit,amount_cents,checkout_id,state,due_at,created_at)
-            VALUES (?,?,?,?,?,?,?,'checkout',?,?)",[$plan['id'],$account['id'],$plan['provider_id'],$plan['program'],
-            $plan['interval_unit'],$plan['amount_cents'],$session->id,$due,$now]);
-        $this->club->audit($account['id'],'subscription_authorized',$plan['id']);
-        return $link;
+        return $session;
+    }
+
+    private function session(object $client,array $plan,string $id): object
+    {
+        $session=$client->checkout->sessions->retrieve($id);
+        self::validate($session,$plan);
+        if ($session->id!==$id || $session->mode!=='setup') throw new ClubError('Unexpected card setup reference.',409);
+        return $session;
     }
 
     public function start(array $user,string $interval,string $price,string $date,bool $consent): string
@@ -158,7 +180,7 @@ final class MembershipSubscriptions
         return $this->transaction(function() use ($user,$interval,$price,$date) {
             $this->q('UPDATE club_users SET status=status WHERE id=?',[$user['id']]);
             $account=$this->account($user);
-            if (!$this->canStart()) throw new ClubError('Live membership checkout is unavailable.',409);
+            if (!$this->canStart()) throw new ClubError('Automatic renewal is unavailable.',409);
             $provider=$this->club->paymentProviders()->activeCredentials();
             $amount=MembershipBilling::rate($this->club->billing()->configuration(),$account['program'],$interval);
             $due=$this->dueDate($account['id']);
@@ -176,117 +198,236 @@ final class MembershipSubscriptions
                 if ($prior['state']!=='checkout' || $prior['provider_id']!==$provider['id']) {
                     throw new ClubError('This membership already has a renewal plan.',409);
                 }
-                $session=$client->checkout->sessions->retrieve($prior['checkout_id']);
-                self::validateMetadata($session,$prior);
+                $session=$this->session($client,$prior,$prior['checkout_id']);
                 if ($session->status==='open' && $prior['interval_unit']===$interval
                     && (int)$prior['amount_cents']===$amount && (int)$prior['due_at']===$due) {
-                    return self::stripeUrl($session->url,'checkout.stripe.com');
+                    return self::link($session);
                 }
-                if ($session->status==='open') $session=$client->checkout->sessions->expire($prior['checkout_id']);
-                if ($session->status!=='expired') throw new ClubError('Your last checkout is being confirmed. Refresh this page.',409);
+                if ($session->status==='open') $session=$client->checkout->sessions->expire($session->id);
+                if ($session->status!=='expired') throw new ClubError('Your last card setup is being confirmed. Refresh this page.',409);
                 $this->q("UPDATE club_membership_subscriptions SET state='expired' WHERE id=?",[$prior['id']]);
             }
+            $now=time();
+            $created=max($now,(int)($this->latest($account['id'])['created_at'] ?? 0)+1);
             $plan=['id'=>Club::issueId(),'provider_id'=>$provider['id'],'user_id'=>$account['id'],'program'=>$account['program'],
-                'amount_cents'=>$amount,'interval_unit'=>$interval,'due_at'=>$due];
-            return $this->checkout($client,$account,$plan);
+                'amount_cents'=>$amount,'interval_unit'=>$interval,'due_at'=>max($due,$now),'environment'=>$provider['environment']];
+            $customer=$client->customers->create(['email'=>$account['email'],'metadata'=>self::metadata($plan)]);
+            if (!str_starts_with($customer->id,'cus_') || $customer->livemode!==($plan['environment']==='production')) {
+                throw new ClubError('Invalid payment customer.',409);
+            }
+            $plan['customer_id']=$customer->id;
+            $session=$this->setup($client,$plan);
+            $link=self::link($session);
+            $this->q("INSERT INTO club_membership_subscriptions
+                (id,user_id,provider_id,program,interval_unit,amount_cents,checkout_id,customer_id,environment,state,due_at,cycle_anchor,created_at)
+                VALUES (?,?,?,?,?,?,?,?,?,'checkout',?,?,?)",[$plan['id'],$account['id'],$plan['provider_id'],$plan['program'],
+                $interval,$amount,$session->id,$customer->id,$plan['environment'],$plan['due_at'],$plan['due_at'],$created]);
+            $this->club->audit($account['id'],'renewal_authorized',$plan['id']);
+            return $link;
         });
     }
 
-    private function validateSubscription(object $subscription,array $plan): void
+    private function lock(string $id): ?array
     {
-        self::validateMetadata($subscription,$plan);
-        $items=$subscription->items->data ?? [];
-        $price=$items[0]->price ?? null;
-        if (count($items)!==1 || $items[0]->quantity!==1 || $price->unit_amount!==(int)$plan['amount_cents']
-            || $price->currency!=='usd' || $price->recurring->interval!==$plan['interval_unit']
-            || ($price->recurring->interval_count ?? 1)!==1 || $subscription->collection_method!=='charge_automatically'
-            || !str_starts_with((string)$subscription->id,'sub_') || !str_starts_with((string)$subscription->customer,'cus_')
-            || ($plan['subscription_id'] && $plan['subscription_id']!==$subscription->id)
-            || ($plan['customer_id'] && $plan['customer_id']!==$subscription->customer)) {
-            throw new ClubError('Subscription terms need review.',409);
-        }
+        $owner=$this->q('SELECT user_id FROM club_membership_subscriptions WHERE id=?',[$id])->fetchColumn();
+        if (!$owner) return null;
+        $this->q('UPDATE club_users SET status=status WHERE id=?',[$owner]);
+        return $this->q('SELECT * FROM club_membership_subscriptions WHERE id=?',[$id])->fetch() ?: null;
     }
 
-    /** Re-fetch provider objects so a return URL, a duplicate or a stale event cannot grant access. */
-    public function sync(string $id,array $provider,?string $invoiceId=null): void
+    /** A return URL or webhook can only reconcile an existing setup or charge. */
+    public function sync(string $id,array $provider,?string $reference=null): void
     {
-        if (PlayReview::enabled() || ($provider['environment']??'')!=='production') return;
-        $this->transaction(function() use ($id,$provider,$invoiceId) {
-            $owner=$this->q('SELECT user_id FROM club_membership_subscriptions WHERE id=? AND provider_id=?',[$id,$provider['id']])->fetchColumn();
-            if (!$owner) throw new ClubError('Unknown subscription.',409);
-            $this->q('UPDATE club_users SET status=status WHERE id=?',[$owner]);
-            $plan=$this->q('SELECT * FROM club_membership_subscriptions WHERE id=?',[$id])->fetch();
+        if (PlayReview::enabled()) return;
+        $this->transaction(function() use ($id,$provider,$reference) {
+            $plan=$this->lock($id);
+            if (!$plan || $plan['provider_id']!==$provider['id'] || $plan['environment']!==$provider['environment']
+                || in_array($plan['state'],['expired','canceled','test_complete'],true)) return;
             $client=$this->client($provider);
-            $subscriptionId=$plan['subscription_id'];
-            if (!$subscriptionId) {
-                $session=$client->checkout->sessions->retrieve($plan['checkout_id']);
-                self::validateMetadata($session,$plan);
-                if ($session->id!==$plan['checkout_id'] || $session->mode!=='subscription') throw new ClubError('Unexpected checkout.',409);
+            $setup=$plan['state']==='checkout' ? $plan['checkout_id'] : $plan['setup_checkout_id'];
+            if ($setup && (!$reference || $reference===$setup)) {
+                $session=$this->session($client,$plan,$setup);
                 if ($session->status==='expired') {
-                    $this->q("UPDATE club_membership_subscriptions SET state='expired' WHERE id=?",[$id]);
+                    $this->q("UPDATE club_membership_subscriptions SET state=?,setup_checkout_id=NULL WHERE id=?",
+                        [$plan['state']==='checkout'?'expired':$plan['state'],$id]);
                     return;
                 }
-                if ($session->status!=='complete' || !$session->subscription) {
-                    if ($invoiceId) throw new ClubError('Waiting for subscription confirmation.',409);
-                    return;
+                if ($session->status!=='complete') return;
+                $intent=$client->setupIntents->retrieve($session->setup_intent,['expand'=>['payment_method']]);
+                self::validate($intent,$plan);
+                $method=$intent->payment_method;
+                if ($intent->id!==$session->setup_intent || $intent->status!=='succeeded' || $intent->usage!=='off_session'
+                    || !is_object($method) || $method->type!=='card' || $method->customer!==$plan['customer_id']
+                    || !str_starts_with($method->id,'pm_') || $method->livemode!==$intent->livemode) {
+                    throw new ClubError('The saved card could not be confirmed.',409);
                 }
-                $subscriptionId=$session->subscription;
+                $this->q("UPDATE club_membership_subscriptions SET payment_method_id=?,state='scheduled',
+                    setup_checkout_id=NULL,intent_id=NULL,attempt_id=NULL WHERE id=?",[$method->id,$id]);
+                $this->club->audit($plan['user_id'],'renewal_card_saved',$id);
+            } elseif ($plan['intent_id'] && (!$reference || $reference===$plan['intent_id'])) {
+                $this->reconcile($client,$plan);
             }
-            $sub=$client->subscriptions->retrieve($subscriptionId);
-            $this->validateSubscription($sub,$plan);
-            if ($sub->id!==$subscriptionId || (isset($session) && $session->customer!==$sub->customer)) {
-                throw new ClubError('Invalid subscription owner.',409);
-            }
-            $state=match ($sub->status) {
-                'trialing'=>'scheduled', 'active'=>'active',
-                'past_due','unpaid','incomplete','paused'=>'past_due',
-                'canceled','incomplete_expired'=>'canceled',
-                default=>throw new ClubError('Unknown subscription status.',409),
-            };
-            if ($sub->cancel_at_period_end && $state==='active') $state='canceling';
-            $due=(int)$sub->current_period_end;
-            $invoiceId ??= $sub->latest_invoice;
-            if ($invoiceId && ($state!=='canceled' || $plan['state']!=='canceled')) {
-                $invoice=$client->invoices->retrieve($invoiceId);
-                if ($invoice->id!==$invoiceId || $invoice->subscription!==$sub->id || $invoice->customer!==$sub->customer
-                    || !$invoice->livemode) throw new ClubError('Invoice ownership mismatch.',409);
-                if ($invoice->status==='paid' && $invoice->amount_paid>0) {
-                    $this->recordInvoice($client,$plan,$invoice);
-                } elseif ($state!=='canceled' && $invoice->status==='open' && $invoice->amount_due>0 && $invoiceId===$sub->latest_invoice) {
-                    $state='past_due';
-                    $due=(int)$invoice->lines->data[0]->period->start;
-                }
-            }
-            $this->q('UPDATE club_membership_subscriptions SET subscription_id=?,customer_id=?,state=?,due_at=? WHERE id=?',
-                [$sub->id,$sub->customer,$state,$due,$id]);
         });
     }
 
-    private function recordInvoice(object $client,array $plan,object $invoice): void
+    public function manage(array $user): string
     {
-        if ($this->q('SELECT 1 FROM club_membership_verified_payments WHERE provider_session=?',[$invoice->id])->fetchColumn()) return;
-        $line=$invoice->lines->data[0] ?? null;
-        $cents=(int)$plan['amount_cents'];
-        if (!$invoice->paid || $invoice->paid_out_of_band || $invoice->currency!=='usd' || $invoice->amount_paid!==$cents
-            || $invoice->total!==$cents || !$invoice->payment_intent || count($invoice->lines->data)!==1
-            || $line->type!=='subscription' || $line->amount!==$cents || $line->price->recurring->interval!==$plan['interval_unit']
-            || $line->period->end<=$line->period->start) throw new ClubError('Invoice amount or period needs review.',409);
-        $intent=$client->paymentIntents->retrieve($invoice->payment_intent,['expand'=>['latest_charge']]);
-        $charge=$intent->latest_charge;
-        if ($intent->id!==$invoice->payment_intent || $intent->customer!==$invoice->customer || !$intent->livemode
-            || $intent->currency!=='usd' || $intent->status!=='succeeded' || $intent->amount_received!==$cents
-            || !$charge || !$charge->paid || $charge->amount_refunded!==0 || $charge->disputed) {
-            throw new ClubError('The provider has not confirmed this payment.',409);
+        $this->club->rate('subscription-manage',$user['id'],8,300);
+        return $this->transaction(function() use ($user) {
+            $this->q('UPDATE club_users SET status=status WHERE id=?',[$user['id']]);
+            $this->account($user);
+            $plan=$this->running($user['id']);
+            if (!$plan || !$plan['payment_method_id'] || $plan['state']==='processing') {
+                throw new ClubError('Review the current payment status before changing the card.',409);
+            }
+            $client=$this->client($this->provider($plan));
+            if ($plan['setup_checkout_id']) {
+                $session=$this->session($client,$plan,$plan['setup_checkout_id']);
+                if ($session->status==='open') return self::link($session);
+                if ($session->status==='complete') throw new ClubError('Refresh your membership page to confirm this card.',409);
+            }
+            if ($plan['intent_id']) {
+                $intent=$this->intent($client,$plan);
+                if (in_array($intent->status,['requires_payment_method','requires_action','requires_confirmation'],true)) {
+                    $intent=$client->paymentIntents->cancel($intent->id);
+                }
+                if ($intent->status!=='canceled') throw new ClubError('The previous payment needs review.',409);
+            }
+            $session=$this->setup($client,$plan);
+            $this->q('UPDATE club_membership_subscriptions SET setup_checkout_id=? WHERE id=?',[$session->id,$plan['id']]);
+            return self::link($session);
+        });
+    }
+
+    private function intent(object $client,array $plan): object
+    {
+        $intent=$client->paymentIntents->retrieve($plan['intent_id'],['expand'=>['latest_charge']]);
+        self::validate($intent,$plan);
+        if ($intent->id!==$plan['intent_id'] || $intent->currency!=='usd' || $intent->amount!==(int)$plan['amount_cents']
+            || ($intent->metadata->due_at ?? '')!==(string)$plan['due_at']
+            || ($intent->metadata->attempt ?? '')!==$plan['attempt_id']
+            || ($intent->payment_method && $intent->payment_method!==$plan['payment_method_id'])) {
+            throw new ClubError('Renewal payment details need review.',409);
         }
-        $id=$plan['user_id'];
-        $account=$this->account(['id'=>$id,'role'=>'member','status'=>'active']);
-        if ($account['program']!==$plan['program']) throw new ClubError('The membership program changed.',409);
-        $start=(int)$line->period->start;
-        $end=(int)$line->period->end;
-        if ($start<$this->dueDate($id)) throw new ClubError('This period overlaps an existing membership.',409);
-        $this->club->guardAnnualCapacity($account['county'],$id);
+        return $intent;
+    }
+
+    /** Persist an unconfirmed intent before attempting a charge. A retry always uses the same intent. */
+    private function prepare(string $id,int $now): void
+    {
+        $this->transaction(function() use ($id,$now) {
+            $plan=$this->lock($id);
+            if (!$plan || !in_array($plan['state'],['scheduled','active'],true) || $plan['setup_checkout_id']
+                || $plan['intent_id'] || (int)$plan['due_at']>$now) return;
+            $account=$this->account(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
+            if ($plan['program']!==$account['program'] || $this->dueDate($account['id'])>(int)$plan['due_at']
+                || !$plan['payment_method_id']) throw new ClubError('The renewal is no longer eligible.',409);
+            $this->club->guardAnnualCapacity($account['county'],$account['id']);
+            $client=$this->client($this->provider($plan));
+            $attempt=Club::issueId();
+            $intent=$client->paymentIntents->create([
+                'amount'=>(int)$plan['amount_cents'],'currency'=>'usd','customer'=>$plan['customer_id'],
+                'payment_method'=>$plan['payment_method_id'],'payment_method_types'=>['card'],
+                'description'=>'Waterfront '.$plan['program'].' membership renewal',
+                'metadata'=>self::metadata($plan)+['due_at'=>(string)$plan['due_at'],'attempt'=>$attempt],
+            ],['idempotency_key'=>'wf-renewal-create-'.$attempt]);
+            self::validate($intent,$plan);
+            if (!str_starts_with($intent->id,'pi_') || $intent->status!=='requires_confirmation') {
+                throw new ClubError('Unable to prepare the renewal payment.',409);
+            }
+            $this->q("UPDATE club_membership_subscriptions SET intent_id=?,attempt_id=?,state='processing' WHERE id=?",
+                [$intent->id,$attempt,$id]);
+        });
+    }
+
+    private function charge(string $id,int $now): void
+    {
+        $this->transaction(function() use ($id,$now) {
+            $plan=$this->lock($id);
+            if (!$plan || $plan['state']!=='processing' || (int)$plan['due_at']>$now) return;
+            $client=$this->client($this->provider($plan));
+            $intent=$this->intent($client,$plan);
+            if ($intent->status==='requires_confirmation') {
+                $account=$this->account(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
+                if ($account['program']!==$plan['program'] || $this->dueDate($account['id'])>(int)$plan['due_at']) {
+                    throw new ClubError('The renewal period changed.',409);
+                }
+                $this->club->guardAnnualCapacity($account['county'],$account['id']);
+                try {
+                    $client->paymentIntents->confirm($intent->id,['off_session'=>true],
+                        ['idempotency_key'=>'wf-renewal-confirm-'.$plan['attempt_id']]);
+                } catch (\Stripe\Exception\CardException $e) {
+                    // A decline or authentication requirement is handled using the provider's current state.
+                }
+            }
+            $this->reconcile($client,$plan);
+        });
+    }
+
+    private function reconcile(object $client,array $plan): void
+    {
+        $intent=$this->intent($client,$plan);
+        if (in_array($intent->status,['requires_payment_method','requires_action','canceled'],true)) {
+            $this->q("UPDATE club_membership_subscriptions SET state='past_due' WHERE id=?",[$plan['id']]);
+            $this->club->audit(null,'renewal_payment_needs_attention',$plan['id']);
+            return;
+        }
+        if ($intent->status==='processing' || $intent->status==='requires_confirmation') return;
+        $charge=$intent->latest_charge;
+        $amount=(int)$plan['amount_cents'];
+        if ($intent->status!=='succeeded' || $intent->amount_received!==$amount || $intent->payment_method!==$plan['payment_method_id']
+            || !$charge || !$charge->paid || !$charge->captured || $charge->amount_captured!==$amount
+            || $charge->amount_refunded!==0 || $charge->disputed) {
+            throw new ClubError('The renewal payment needs review.',409);
+        }
+        if ($plan['environment']==='sandbox') {
+            $this->q("UPDATE club_membership_subscriptions SET state='test_complete' WHERE id=?",[$plan['id']]);
+            $this->club->audit(null,'renewal_test_confirmed',$plan['id']);
+            return;
+        }
+        $start=(int)$plan['due_at'];
+        $end=self::nextPeriod($start,$plan['interval_unit'],(int)$plan['cycle_anchor']);
+        $paidAt=(int)$charge->created;
+        if ($paidAt>=$end) {
+            $start=$paidAt;
+            $end=self::nextPeriod($start,$plan['interval_unit'],$start);
+        }
+        $this->recordPayment($plan,$intent->id,$paidAt,$start,$end);
+        $this->q("UPDATE club_membership_subscriptions SET state='active',due_at=?,intent_id=NULL,attempt_id=NULL WHERE id=?",
+            [$end,$plan['id']]);
+    }
+
+    public function runDue(): array
+    {
+        if (PlayReview::enabled()) throw new ClubError('Renewals are unavailable in review mode.',403);
         $now=time();
-        $paidAt=(int)$invoice->status_transitions->paid_at;
+        $result=['setups'=>0,'due'=>0,'errors'=>0];
+        $plans=$this->q("SELECT * FROM club_membership_subscriptions WHERE state='checkout' OR setup_checkout_id IS NOT NULL
+            OR (state IN ('scheduled','active','processing') AND due_at<=?) ORDER BY due_at,id",[$now])->fetchAll();
+        foreach ($plans as $plan) {
+            try {
+                if ($plan['state']==='checkout' || $plan['setup_checkout_id']) {
+                    $this->sync($plan['id'],$this->provider($plan));
+                    $result['setups']++;
+                }
+                if ((int)$plan['due_at']>$now) continue;
+                $this->prepare($plan['id'],$now);
+                $this->charge($plan['id'],$now);
+                $result['due']++;
+            } catch (Throwable $error) {
+                $result['errors']++;
+                error_log('Waterfront renewal '.$plan['id'].' needs review ('.get_class($error).').');
+            }
+        }
+        return $result;
+    }
+
+    private function recordPayment(array $plan,string $payment,int $paidAt,int $start,int $end): void
+    {
+        $id=$plan['user_id'];
+        $cents=(int)$plan['amount_cents'];
+        if ($start<$this->dueDate($id)) throw new ClubError('This period overlaps an existing membership.',409);
+        $now=time();
         $request=Club::issueId();
         $offer=Club::issueId();
         $concept='Waterfront '.($plan['interval_unit']==='month'?'monthly':'annual').' '.$plan['program'].' renewal';
@@ -294,47 +435,18 @@ final class MembershipSubscriptions
             VALUES (?,?,'renewal','fulfilled',?,?)",[$request,$id,$now,$now]);
         $this->q("INSERT INTO club_membership_offers (id,request_id,user_id,concept,amount_cents,agreement_text,state,created_by,created_at,offered_at)
             VALUES (?,?,?,?,?,?,'direct',?,?,?)",[$offer,$request,$id,$concept,$cents,'Automatic renewal authorized by the member.',$id,$now,$now]);
-        $this->q('INSERT INTO club_membership_offer_programs (offer_id,program) VALUES (?,?)',[$offer,$plan['program']]);
+        $this->q('INSERT INTO club_membership_offer_programs (offer_id,program,interval_unit) VALUES (?,?,?)',[$offer,$plan['program'],$plan['interval_unit']]);
+        $reference='renewal_'.$plan['attempt_id'];
         $this->q("INSERT INTO club_membership_checkouts (offer_id,provider_account,provider_session,checkout_url,created_at)
-            VALUES (?,?,?,'',?)",[$offer,'subscription:'.$plan['provider_id'],$invoice->id,$now]);
+            VALUES (?,?,?,'',?)",[$offer,'renewal:'.$plan['provider_id'],$reference,$now]);
         $this->q("INSERT INTO club_membership_verified_payments (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at)
-            VALUES (?,?,?,?,'USD',?)",[$offer,$invoice->id,$intent->id,$cents,$now]);
+            VALUES (?,?,?,?,'USD',?)",[$offer,$reference,$payment,$cents,$now]);
         $this->q("INSERT INTO club_membership_terms (id,offer_id,user_id,provider_session,provider_payment,amount_cents,currency,paid_at,starts_at,ends_at)
-            VALUES (?,?,?,?,?,?,'USD',?,?,?)",[Club::issueId(),$offer,$id,$invoice->id,$intent->id,$cents,$paidAt,$start,$end]);
+            VALUES (?,?,?,?,?,?,'USD',?,?,?)",[Club::issueId(),$offer,$id,$reference,$payment,$cents,$paidAt,$start,$end]);
         if ($plan['program']==='sponsor') {
             $this->q('INSERT INTO club_sponsor_terms (offer_id,user_id,starts_at,ends_at) VALUES (?,?,?,?)',[$offer,$id,$start,$end]);
         }
-        $this->club->audit(null,'subscription_payment_verified',$offer);
-    }
-
-    public function manage(array $user): string
-    {
-        try {
-            return $this->paymentLink($user);
-        } catch (\Stripe\Exception\ApiErrorException $e) {
-            throw new ClubError('Stripe could not open the billing page. Please try again.',503);
-        }
-    }
-
-    private function paymentLink(array $user): string
-    {
-        $this->account($user);
-        $plan=$this->running($user['id']);
-        if (!$plan || !$plan['customer_id']) throw new ClubError('No saved payment method is available.',409);
-        $provider=$this->club->paymentProviders()->subscriptionProvider($plan['provider_id']);
-        $client=$this->client($provider);
-        $sub=$client->subscriptions->retrieve($plan['subscription_id']);
-        $this->validateSubscription($sub,$plan);
-        if ($plan['state']==='past_due' && $sub->latest_invoice) {
-            $invoice=$client->invoices->retrieve($sub->latest_invoice);
-            if ($invoice->status==='open' && $invoice->customer===$plan['customer_id'] && $invoice->subscription===$sub->id
-                && $invoice->livemode && $invoice->currency==='usd' && $invoice->amount_due===(int)$plan['amount_cents']) {
-                return self::stripeUrl($invoice->hosted_invoice_url,'invoice.stripe.com');
-            }
-        }
-        $session=$client->billingPortal->sessions->create(['customer'=>$plan['customer_id'],
-            'return_url'=>storefrontUrl().'/index.php?view=billing','flow_data'=>['type'=>'payment_method_update']]);
-        return self::stripeUrl($session->url,'billing.stripe.com');
+        $this->club->audit(null,'renewal_payment_verified',$offer);
     }
 
     public function cancel(array $user): void
@@ -350,22 +462,10 @@ final class MembershipSubscriptions
     {
         $plan=$this->running($userId);
         if (!$plan) return;
-        $client=$this->client($this->club->paymentProviders()->subscriptionProvider($plan['provider_id']));
-        $id=$plan['subscription_id'];
-        if (!$id) {
-            $session=$client->checkout->sessions->retrieve($plan['checkout_id']);
-            self::validateMetadata($session,$plan);
-            if ($session->status==='open') $session=$client->checkout->sessions->expire($session->id);
-            if ($session->status==='complete') $id=$session->subscription;
-            elseif ($session->status!=='expired') throw new ClubError('The checkout could not be closed.',409);
+        if ($plan['state']==='processing') {
+            throw new ClubError('A renewal is being processed. Review its status before cancelling.',409);
         }
-        if ($id) {
-            $sub=$client->subscriptions->retrieve($id);
-            $this->validateSubscription($sub,$plan);
-            if ($sub->status!=='canceled') $sub=$client->subscriptions->cancel($id,['invoice_now'=>false,'prorate'=>false]);
-            if ($sub->status!=='canceled') throw new ClubError('The cancellation could not be confirmed.',409);
-        }
-        $this->q("UPDATE club_membership_subscriptions SET state='canceled' WHERE id=?",[$plan['id']]);
-        $this->club->audit($userId,'subscription_canceled',$plan['id']);
+        $this->q("UPDATE club_membership_subscriptions SET state='canceled',setup_checkout_id=NULL,payment_method_id=NULL WHERE id=?",[$plan['id']]);
+        $this->club->audit($userId,'renewal_canceled',$plan['id']);
     }
 }

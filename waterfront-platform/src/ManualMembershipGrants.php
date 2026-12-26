@@ -79,7 +79,8 @@ final class ManualMembershipGrants
             $start = max($now, (int)$prior, (int)$priorCourtesy);
             $tz = new DateTimeZone('America/New_York');
             if ($direct) {
-                $end = (new DateTimeImmutable('@'.$start))->setTimezone($tz)->modify('+1 year')->getTimestamp();
+                $interval = $this->query('SELECT interval_unit FROM club_membership_offer_programs WHERE offer_id=?',[$offerId])->fetchColumn();
+                $end = MembershipSubscriptions::nextPeriod($start,$interval==='month'?'month':'year',$start);
             } else {
                 $date = DateTimeImmutable::createFromFormat('!Y-m-d',$expiryDate,$tz);
                 if (!$date || $date->format('Y-m-d') !== $expiryDate) throw new ClubError('Choose a valid expiry date.');
@@ -108,7 +109,9 @@ final class ManualMembershipGrants
                 if ($profileState !== 'approved') throw new ClubError('The sponsor profile must be approved at activation.', 409);
                 $priorSponsorEnd = $this->query('SELECT MAX(ends_at) FROM club_sponsor_terms WHERE user_id=?', [$offer['user_id']])->fetchColumn();
                 $priorSponsorCourtesy=$this->query("SELECT MAX(ends_at) FROM club_complimentary_terms WHERE user_id=? AND program='sponsor'",[$offer['user_id']])->fetchColumn();
-                [$sponsorStart,$sponsorEnd] = MembershipRequests::renewalDates($now,max((int)$priorSponsorEnd,(int)$priorSponsorCourtesy));
+                $sponsorStart=max($start,(int)$priorSponsorEnd,(int)$priorSponsorCourtesy);
+                $sponsorEnd=$direct ? MembershipSubscriptions::nextPeriod($sponsorStart,$interval==='month'?'month':'year',$sponsorStart)
+                    : MembershipRequests::renewalDates($now,$sponsorStart)[1];
                 $this->query('INSERT INTO club_sponsor_terms (offer_id,user_id,starts_at,ends_at) VALUES (?,?,?,?)',
                     [$offerId,$offer['user_id'],$sponsorStart,$sponsorEnd]);
             }

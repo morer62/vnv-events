@@ -156,7 +156,7 @@ $providerId=$providers->save($admin,['provider_type'=>'stripe','provider_name'=>
     'environment'=>'sandbox','public_key'=>'pk_test_fixture123','secret_key'=>'sk_test_fixture123','webhook_secret'=>'whsec_fixture123']);
 $providers->verify($admin,$providerId); $providers->activate($admin,$providerId);
 $db->exec('UPDATE club_membership_billing SET opens_at=2051875800');
-$check($billing->gate()['open'],'The legacy opening date cannot block checkout');
+$check($billing->gate()['sandbox'],'The legacy opening date cannot block test checkout');
 $gateway=new AnnualFixtureGateway();
 $payments=new MembershipPayments($db,$club,$gateway);
 $deny(fn()=>$payments->createForMember($giftMember,$giftOffer['id'],'platform'),409);
@@ -221,7 +221,13 @@ unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS'],$_ENV['WATERFRONT_ANNUAL_SAND
 $db->exec('UPDATE club_membership_billing SET sponsor_cents=40000');
 unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']);
 $_ENV['WATERFRONT_ENV']='local';
+$_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='1';
+$live=$providers->save($admin,['provider_type'=>'stripe','provider_name'=>'Simulated live account',
+    'environment'=>'production','public_key'=>'pk_live_fixture123','secret_key'=>'sk_live_fixture123','webhook_secret'=>'whsec_fixture123']);
+$providers->verify($admin,$live);
+$providers->activate($admin,$live);
 $db->exec('UPDATE club_membership_billing SET payments_enabled=1');
+$check($billing->gate()['open'],'The active production provider accepts live payments independently of previous test results.');
 $payments->createForMember($member,$offer,'platform');
 $session=array_key_last($gateway->rows);
 $gateway->paid($session);

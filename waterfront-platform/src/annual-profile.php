@@ -10,10 +10,10 @@ $annualRate = MembershipBilling::rate($annualRates,$currentProgram);
     <div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong>
         <?php if ($u['status']!=='active'): ?><p><?= h($onboarding['next']) ?></p><?php endif; ?></div>
         <?php if (!$mobilePanel && $publishedSponsor && $annualStatus==='requested' && $annualRate!==null): ?>
-            <p><?= h(MembershipBilling::dollars($annualRate)) ?> USD per year · Awaiting payment authorization</p>
+            <p>Awaiting payment authorization</p>
         <?php endif; ?>
     <?php if (!$mobilePanel && !$canApply): ?>
-        <a class="wf-row-action" href="?view=billing">Membership &amp; Payments ↗</a>
+        <a class="wf-row-action" href="?view=billing"><?= $annualDirect && $annualGate['provider_ready'] && !$annualSandboxConfirmed && !$annualDirect['verified_at'] ? ($annualGate['sandbox']?'Make a test payment':'Pay membership') : 'Membership &amp; Payments' ?> ↗</a>
     <?php endif; ?>
     <?php require __DIR__ . '/profile-access.php'; ?>
     <?php if ($canApply) require __DIR__ . '/application-form.php'; ?>

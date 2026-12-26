@@ -38,19 +38,17 @@ try {
     http_response_code(503);
     exit;
 }
-if (in_array($event->type,['checkout.session.completed','checkout.session.expired','customer.subscription.updated',
-    'customer.subscription.deleted','invoice.paid','invoice.payment_failed','invoice.payment_action_required'],true)) {
+if (in_array($event->type,['checkout.session.completed','checkout.session.expired','payment_intent.succeeded'],true)) {
     $object=$event->data->object;
-    $invoice=str_starts_with($event->type,'invoice.');
-    $metadata=$invoice ? ($object->parent->subscription_details->metadata ?? $object->subscription_details->metadata ?? null) : $object->metadata;
-    if (($metadata->waterfront_program ?? '')==='subscription') {
-        if (!empty($event->account) || ($event->livemode ?? false)!==true || ($matched['environment'] ?? '')!=='production'
+    $metadata=$object->metadata;
+    if (($metadata->waterfront_program ?? '')==='renewal') {
+        if (!empty($event->account) || !isset($matched['environment']) || ($event->livemode ?? null)!==($matched['environment']==='production')
             || !preg_match('/\A[a-f0-9]{32}\z/D',$metadata->enrollment ?? '')) {
             http_response_code(400);
             exit;
         }
         try {
-            $club->subscriptions()->sync($metadata->enrollment,$matched,$invoice?(string)$object->id:null);
+            $club->subscriptions()->sync($metadata->enrollment,$matched,(string)$object->id);
         } catch (Throwable $error) {
             error_log('Waterfront renewal reconciliation failed ('.get_class($error).').');
             http_response_code(503);

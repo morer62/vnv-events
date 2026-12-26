@@ -237,7 +237,7 @@ try {
     assert.match(billingPage,/Membership Pricing &amp; Payments/);
     assert.match(billingPage,/value="\$290\.00"/);
     assert.doesNotMatch(billingPage,/founder_price|Founding member/);
-    assert.match(billingPage,/>Closed<\/strong>/);
+    assert.match(billingPage,/>Payments paused<\/strong>/);
     assert.doesNotMatch(billingPage,/wf-table-wrap[^>]+Membership rates and schedule/);
     const rateRetry=await webAction(billingView+'&edit=1',adminCookie,{action:'membership-billing-save',
         member_price:'$303.25',sponsor_price:'$499.00',member_monthly_price:'$0.50'});
@@ -281,7 +281,7 @@ try {
     assert.doesNotMatch(reviewQueue,/A fictitious introduction|application-photo/);
     const dossier=await (await webRead(queueView+'&person='+annualQA.user.id,adminCookie)).text();
     assert.match(dossier,/A fictitious introduction/);
-    assert.match(dossier,/Authorize annual payment/);
+    assert.match(dossier,/Authorize and allow to pay/);
     assert.equal((await webRead(queueView+'&person='+annualQA.user.id,annualCookie)).status,403);
     assert.equal((await webAction('view=operations&section=membership',adminCookie,{action:'annual-membership-approve',request:membershipRequest})).status,303);
     const approvedAnnual = await (await webRead('view=billing',annualCookie)).text();
@@ -1323,7 +1323,7 @@ try {
     assert.match(paymentPage,/Payment providers/);
     assert.match(paymentPage,/Initialize private payment storage|Add payment provider/);
     assert.match(paymentPage,/Level 1 \/ Administrator/);
-    assert.match(paymentPage,/Legacy agreement checkout: Closed/);
+    assert.match(paymentPage,/Check the active provider and membership payment settings/);
     const memberDirectory = await (await adminGet('view=operations&section=users&tab=members&q=QA%20Member')).text();
     assert.match(memberDirectory,/test-local@example.test/);
     assert.match(memberDirectory,/Club capacity by county/);

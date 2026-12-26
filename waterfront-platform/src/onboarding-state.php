@@ -17,8 +17,8 @@ foreach ($annualStatements as $statement) {
         break;
     }
 }
-$annualSandboxConfirmed = $annualDirect && $annualBilling->sandboxTestConfirmed($u,$annualDirect['id']);
-if ($annualDirect && ($annualSandboxConfirmed || $annualDirect['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT)) {
+$annualSandboxConfirmed = $annualDirect && $annualGate['sandbox'] && $annualBilling->sandboxTestConfirmed($u,$annualDirect['id']);
+if ($annualDirect && $annualDirect['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT) {
     $annualGate['open']=false;
     if (!$annualGate['sandbox']) $annualGate['status']='unavailable';
 }

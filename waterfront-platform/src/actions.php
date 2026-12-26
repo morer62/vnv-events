@@ -505,12 +505,15 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'sponsor-publication':
             $authorize=isChecked($data,'authorize');
             $club->sponsors()->approvePublication($u,inputText($data,'request'),isChecked($data,'vendor_verified'),$authorize);
-            return ['message'=>$authorize?'Profile published and annual payment authorized.':'Profile published. Membership access is still pending.'];
+            return ['message'=>$authorize?'Profile published and payment authorized.':'Profile published. Membership access is still pending.'];
         case 'annual-membership-approve':
             $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
-            return ['message'=>'Annual amount reserved in the account. No charge was made.'];
+            return ['message'=>'Payment authorized in the applicant’s account. No charge was made.'];
         case 'annual-card-prepare':
-            return $club->annualCards()->prepare($u,inputText($data,'offer'));
+            if (isset($data['environment']) && inputText($data,'environment')!==($club->paymentProviders()->annualPublicConfig($u['email'])['environment'] ?? '')) {
+                throw new ClubError('The payment mode changed. Reload your membership page.',409);
+            }
+            return $club->annualCards()->prepare($u,inputText($data,'offer'),inputText($data,'interval'));
         case 'annual-card-confirm':
             return $club->annualCards()->confirm($u,inputText($data,'offer'),inputText($data,'reference'),inputText($data,'square_token'));
         case 'annual-membership-checkout':
@@ -518,8 +521,8 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'annual-membership-activate':
             $club->staffOnly($u,true);
             $club->verifyMembershipOffer($u,inputText($data,'offer'));
-            $club->manualMemberships()->grant($u,inputText($data,'offer'),'verified_checkout','','Annual payment reviewed and activated.','');
-            return ['message'=>'Payment verified and annual access activated.'];
+            $club->manualMemberships()->grant($u,inputText($data,'offer'),'verified_checkout','','Membership payment reviewed and activated.','');
+            return ['message'=>'Payment verified and membership activated.'];
         case 'annual-membership-email':
             $club->billing()->notify($u,inputText($data,'offer'));
             return ['message'=>'The email service accepted the private membership notice. No payment was initiated.'];
