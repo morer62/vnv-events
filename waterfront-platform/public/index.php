@@ -237,6 +237,7 @@ try {
     PlayReview::select($token);
     $club ??= new Club(connectClub(), sendClubLink(...));
     $u = $club->user($token);
+    $mobilePanel = !empty($_SESSION['mobile_panel']) || str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'WaterfrontClub');
     if (!$u && !empty($_SESSION['mobile_panel'])) {
         $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
         session_regenerate_id(true);
@@ -278,6 +279,14 @@ try {
         exit;
     }
     if ($view === 'dashboard') $view = $u ? 'home' : 'login';
+    $billingAction = in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm',
+        'annual-membership-checkout','membership-renewal-request','membership-offer-sign',
+        'subscription-start','subscription-manage','subscription-cancel'],true);
+    if (($view==='billing' && ($mobilePanel || ($u && $u['role']!=='member')))
+        || ($billingAction && ($mobilePanel || $view!=='billing'))) {
+        http_response_code(403);
+        exit('This section is unavailable.');
+    }
     $deletionLogin = $view==='login' && inputText($_GET,'next')==='delete';
     if ($u && in_array($view,['signup','signup-sent','login','activate-member'],true)) {
         setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
@@ -293,7 +302,6 @@ try {
         try {
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
-            if ($cardRequest && $view!=='profile') throw new ClubError('Use your membership page.',403);
             $result = clubAction($club, $action, $_POST, $token, $_FILES);
             if ($cardRequest) {
                 header('Content-Type: application/json; charset=UTF-8');
@@ -356,7 +364,7 @@ try {
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
-                'membership-renewal-request','membership-offer-sign' => '?view=profile',
+                'membership-renewal-request','membership-offer-sign' => '?view=billing',
                 'sponsor-profile-save' => $view==='organization' ? '?view=organization' : '?view=profile#sponsor-organization',
                 'sponsor-profile-review' => membershipWorkspaceUrl().'#membership-dossier',
                 'sponsor-publication' => membershipWorkspaceUrl().'#membership-dossier',
@@ -448,7 +456,7 @@ try {
         if ($view==='profile' && $canApply) {
             header(str_replace("img-src 'self'", "img-src 'self' blob:", $pagePolicy));
         }
-        if ($view==='profile' && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
+        if ($view==='billing' && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
             $profileCardProvider=$club->paymentProviders()->annualPublicConfig($u['email']);
             if ($profileCardProvider) annualCardPolicy($profileCardProvider);
         }
@@ -676,9 +684,11 @@ try {
 <?php if (in_array($view,['profile','organization'],true)): ?>
 <script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
 <?php endif; ?>
-<?php if (!empty($profileCardProvider)): ?>
+<?php if ($view==='billing'): ?>
 <link rel="stylesheet" href="assets.php?file=billing&amp;v=<?= filemtime(__DIR__.'/wf-billing.css') ?>">
+<?php if (!empty($profileCardProvider)): ?>
 <script defer src="assets.php?file=billing-script&amp;v=<?= filemtime(__DIR__.'/wf-billing.js') ?>"></script>
+<?php endif; ?>
 <?php endif; ?>
 <?php endif; ?>
 </head><body<?= $u ? ' class="wf-private"' : '' ?>>
@@ -821,6 +831,8 @@ button($names[$view]); ?>
 <?php require dirname(__DIR__) . '/src/member-chat-panel.php'; ?>
 <?php elseif (in_array($view,['settings','delete'],true)): ?>
 <?php require dirname(__DIR__) . '/src/account-settings.php'; ?>
+<?php elseif ($view === 'billing'): ?>
+<?php require dirname(__DIR__) . '/src/billing-panel.php'; ?>
 <?php elseif ($view === 'profile'): ?>
 <?php $isMemberProfile = $view === 'profile' && $u['role'] === 'member'; ?>
 <section class="<?= $isMemberProfile ? 'wf-member-profile wf-atelier-page' : 'narrow' ?>">
@@ -866,21 +878,6 @@ $profileSlots = $profileExtras['slots'] ?? []; ?>
     <?php endif; ?>
   </section>
 </div>
-<?php endif;
-if ($membershipEnabled && $isMemberProfile && $home['membership_offers']): ?>
-<h2>Membership agreements</h2>
-<?php foreach ($home['membership_offers'] as $offer): ?><article class="wf-block"><h3><?= h($offer['concept']) ?></h3>
-<p><?= h($offer['program']==='sponsor'?'Annual sponsor offer':'Annual club membership offer') ?> · <?= h(MembershipBilling::dollars((int)$offer['amount_cents'])) ?> USD · <?= h($offer['paid_at'] ? 'Activated by the club' : ($offer['verified_at'] ? 'Payment verified; awaiting Level 1 activation' : ($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature'))) ?></p>
-<details><summary>Read the exact agreement</summary><div><?= nl2br(h($offer['agreement_text'])) ?></div></details>
-<?php if ($offer['state']==='offered'): startForm('membership-offer-sign',['offer'=>$offer['id']],true); ?>
-<label>Type your full signature name <input name="signature_name" required maxlength="120" autocomplete="name"></label>
-<label>Or upload a signature image <input name="signature_image" type="file" accept="image/png,image/jpeg"></label>
-<label class="choice"><input type="checkbox" name="esign_consent" value="1" required> I have read this exact agreement and agree to sign it electronically.</label>
-<?php button('Sign membership agreement'); ?>
-<?php else: ?><p><a href="?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p>
-<?php if (!$offer['paid_at'] && !$offer['verified_at'] && $club->membershipCheckoutReady() && $offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')): ?>
-<p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open <?= $club->membershipPaymentEnvironment()==='production'?'private':'TEST' ?> checkout</a></p>
-<?php endif; endif; ?></article><?php endforeach; ?>
 <?php endif;
 if ($isMemberProfile && ($home['blocked_members'] || $home['connections'])): ?>
 <section class="wf-profile-card wf-profile-privacy" id="private-connections"><p class="kicker">Privacy &amp; preferences</p>
@@ -1154,7 +1151,7 @@ if (!$profileReview) panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
 <section class="wf-block"><h2>Payment providers</h2>
 <p>Manage Waterfront's own payment accounts. Credentials are kept in its private vault, separate from VNV Events. Only Level 1 can configure and activate a provider.</p>
 <p class="wf-payment-notice" role="status">Legacy agreement checkout: <?= $club->membershipCheckoutReady() ? h($club->membershipPaymentEnvironment()==='production'?'Production provider ready':'Sandbox provider ready') : 'Closed' ?>.</p>
-<p>For annual member and sponsor payments without an estimate, manage the prices and opening schedule in <a href="?view=operations&amp;section=annual-billing">Membership Pricing &amp; Payments</a>.</p>
+<p>For annual member and sponsor payments without an estimate, manage the rates and checkout switch in <a href="?view=operations&amp;section=annual-billing">Membership Pricing &amp; Payments</a>.</p>
 <?php if (!PaymentProviders::keyReady()): ?>
 <p>Initialize private encrypted storage before entering provider credentials. Back up the generated key with Waterfront's database; losing it makes saved credentials unreadable.</p>
 <?php startForm('payment-provider-key-init'); button('Initialize private payment storage'); ?>

@@ -86,8 +86,8 @@ function cardSetup(string $type,bool $sandbox): array
     $staff=$user('staff','staff');
     $member=$user('member','member');
     $other=$user('other','member');
-    $club->billing()->save($admin,'101.50','200','2027-01-08T09:30',true);
-    $db->exec('UPDATE club_membership_billing SET opens_at=1');
+    $club->billing()->save($admin,'101.50','200','29','40');
+    $club->billing()->toggle($admin,true);
     ob_start(); imagepng(imagecreatetruecolor(24,24)); $image=ob_get_clean();
     $club->applicationProfiles()->save($member,'Test applicant for embedded payment.','9545550100',$image);
     $club->billing()->request($member,[]);

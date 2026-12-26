@@ -717,8 +717,8 @@ try {
         const paymentCard=annual.getByRole('region',{name:program==='sponsor'?/annual sponsor membership/:/annual membership/i});
         await paymentCard.getByText('Approved membership',{exact:true}).waitFor();
         approvedAmounts.set(program,await paymentCard.locator('.wf-billing-amount').innerText());
-        await paymentCard.getByText('Scheduled opening',{exact:true}).waitFor();
-        await annual.locator('time').waitFor();
+        await paymentCard.locator('[data-state=unavailable]').waitFor();
+        assert.equal(await annual.locator('time').count(),0);
         assert.equal(await annual.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
         assert.match(await annual.getByRole('list',{name:'Membership statements'}).innerText(),program==='sponsor' ? /sponsor membership/ : /Waterfront annual membership/i);
         assert.ok(await annual.evaluate(node=>node.getBoundingClientRect().right<=innerWidth+1 && node.scrollWidth<=node.clientWidth+1),'the payment view fits without horizontal scrolling');
@@ -732,7 +732,7 @@ try {
         await page.waitForURL(/view=profile#membership-billing$/);
         assert.equal(await page.getByRole('link',{name:'My Events'}).count(),0,'There is no private event access before activation');
     }
-    // Simulate the opening time in this disposable SQLite database. The provider verifier
+    // The provider verifier
     // and credentials are synthetic; no checkout is submitted and no Stripe API is called.
     php(['-r',`require 'src/bootstrap.php'; $db=connectClub();
         $club=new Club($db,sendClubLink(...));
@@ -740,8 +740,7 @@ try {
         $providers=new PaymentProviders($db,$club,static fn()=>null);
         $provider=$providers->save($operator,['provider_type'=>'stripe','provider_name'=>'Local opening fixture',
             'environment'=>'sandbox','public_key'=>'pk_test_browseropening123','secret_key'=>'sk_test_browseropening123','webhook_secret'=>'whsec_browseropening123']);
-        $providers->verify($operator,$provider); $providers->activate($operator,$provider);
-        $db->prepare('UPDATE club_membership_billing SET opens_at=? WHERE id=1')->execute([time()-60]);`]);
+        $providers->verify($operator,$provider); $providers->activate($operator,$provider);`]);
     for (const {page,program} of profiles) {
         await page.goto(origin+'/club/index.php?view=dashboard');
         await page.getByRole('link',{name:'View payment',exact:true}).click();
@@ -823,7 +822,7 @@ try {
     await admin.locator('#sponsor-details').getByRole('link',{name:'View profile'}).waitFor();
     await admin.screenshot({path:join(dir,'linked-partner-desktop.png'),animations:'disabled'});
     await adminContext.close();
-console.log('Invitation, six experience reels, partner intake, Level 1 follow-up, and member/sponsor onboarding passed. Browser QA verified scheduled/open/paused checkout without submitting a payment. Screenshots: '+dir);
+console.log('Invitation, six experience reels, partner intake, Level 1 follow-up, and member/sponsor onboarding passed. Browser QA verified unavailable/open/paused checkout without submitting a payment. Screenshots: '+dir);
 } catch (error) {
     if (serverErrors.length) console.error(serverErrors.join('\n'));
     console.error('Browser fixture screenshots: '+dir);

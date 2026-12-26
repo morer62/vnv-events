@@ -19,52 +19,58 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
 <section class="wf-block wf-billing-admin" id="annual-gateway" data-state="<?= h($gate['status']) ?>" aria-labelledby="annual-gateway-title">
     <h2 id="annual-gateway-title">Membership payment gateway</h2>
     <p role="status"><strong><?= $gate['open'] ? 'Open' : 'Closed' ?></strong> · <?= h(match ($gate['status']) {
-        'open'=>'Members and sponsors with authorized payments can pay.', 'scheduled'=>'The opening time has not arrived.',
-        'unscheduled'=>'No opening time has been set.', 'paused'=>'The checkout switch is off.',
-        default=>'The live payment provider or server configuration is not ready.',
+        'open'=>'Members and sponsors with authorized payments can pay.',
+        'paused'=>'The checkout switch is off.',
+        default=>'Activate a verified live payment provider to accept real payments.',
     }) ?></p>
     <dl class="wf-billing-checklist">
-        <div><dt>Opening time (Eastern)</dt><dd><?= $gate['opens_at']?h(MembershipBilling::date($gate['opens_at'])):'Not set' ?></dd></div>
         <div><dt>Checkout switch</dt><dd><?= !empty($rates['payments_enabled'])?'On':'Off' ?></dd></div>
         <div><dt>Payment provider</dt><dd><?= h($providerLabel) ?></dd></div>
         <div><dt>Live server setting</dt><dd><?= setting('WATERFRONT_LIVE_CHECKOUT_ENABLED','0')==='1'?'Enabled':'Disabled' ?></dd></div>
     </dl>
     <div class="wf-billing-next">
-        <?php if ($rates): ?><a class="wf-row-action" href="<?= h($billingEditorUrl) ?>"><?= $gate['opens_at']?'Edit opening time':'Set opening time' ?></a><?php endif; ?>
         <a class="wf-row-action" href="?view=operations&amp;section=payment-settings">Payment Providers</a>
-    <?php if ($rates && (!empty($rates['payments_enabled']) || $gate['opens_at'])): ?>
+    <?php if ($rates): ?>
         <?php startForm('membership-billing-toggle',['enabled'=>empty($rates['payments_enabled'])?'1':'0']); ?>
-        <?php button(!empty($rates['payments_enabled'])?'Close membership checkout':'Enable scheduled checkout'); ?>
+        <?php button(!empty($rates['payments_enabled'])?'Close membership checkout':'Open membership checkout'); ?>
     <?php endif; ?>
     </div>
-    <p class="wf-form-help">Closing prevents new payments. A payment already in progress may still complete.</p>
+    <p class="wf-form-help">Closing checkout stops new purchases. Existing automatic renewals continue until canceled.</p>
     <details class="wf-invite-panel"><summary>Sandbox testing</summary>
-        <p><?= $sandboxReady?'Test checkout is open for the authorized test account. No opening date is required.':($configuredTestAccount?'The test account is configured, but Sandbox checkout is not ready.':'No test account has been authorized yet.') ?> Sandbox checkout does not open real payments or activate memberships.</p>
+        <p><?= $sandboxReady?'Test checkout is open for the authorized test account. ':($configuredTestAccount?'The test account is configured, but Sandbox checkout is not ready.':'No test account has been authorized yet.') ?> Sandbox checkout does not open real payments or activate memberships.</p>
     </details>
 </section>
 <section class="wf-block wf-billing-admin" aria-labelledby="annual-rates-title">
-<div class="wf-billing-rates-heading"><h2 id="annual-rates-title">Annual membership rates</h2>
+<div class="wf-billing-rates-heading"><h2 id="annual-rates-title">Membership rates</h2>
 <?php if ($rates): ?><a class="wf-row-action" href="<?= h($billingEditorUrl) ?>">Edit rates</a><?php endif; ?></div>
 <?php if (!$rates): ?><p>Membership settings are unavailable until the Waterfront migration runs.</p>
 <?php else: ?>
-    <div role="region" aria-label="Membership rates and schedule">
+    <div role="region" aria-label="Membership rates">
         <dl class="wf-billing-checklist wf-billing-rates">
-            <?php foreach (MembershipBilling::PROGRAMS as $program=>$label): $rate=MembershipBilling::rate($rates,$program); ?>
-                <div><dt><?= h($label) ?></dt><dd><?= $rate!==null?h(MembershipBilling::dollars($rate)):'Not configured' ?></dd>
-                    <small><?= $rate!==null?'USD per year':'Set a rate to authorize payment' ?></small>
-                </div>
+            <?php foreach (MembershipBilling::PROGRAMS as $program=>$label): ?>
+                <?php foreach (['month'=>'Monthly','year'=>'Annual'] as $interval=>$period): $rate=MembershipBilling::rate($rates,$program,$interval); ?>
+                    <div><dt><?= h($label.' · '.$period) ?></dt><dd><?= $rate!==null?h(MembershipBilling::dollars($rate)):'Not configured' ?></dd>
+                        <small><?= $rate!==null?'USD per '.$interval:'Set a rate to offer this plan' ?></small>
+                    </div>
+                <?php endforeach; ?>
             <?php endforeach; ?>
         </dl>
         <p class="wf-form-help">The sponsor rate covers organizations and experience hosts. Each host sets admission prices separately.</p>
     </div>
     <?php if (inputText($_GET,'edit')==='1' || $isBillingRetry || $rates['sponsor_cents']===null): ?>
-    <div class="wf-list-detail wf-billing-editor" id="billing-editor"><h3>Edit rates and schedule</h3><?php startForm('membership-billing-save'); ?>
+    <div class="wf-list-detail wf-billing-editor" id="billing-editor"><h3>Edit rates</h3><?php startForm('membership-billing-save'); ?>
         <div class="wf-annual-fields">
-            <label>Member (USD per year) <?= wfMoneyInput('member_price',$billingInput('member_price',$amount(MembershipBilling::rate($rates,'member'))),9999999,100) ?></label>
-            <label id="sponsor-price">Vendor / Sponsor (USD per year) <?= wfMoneyInput('sponsor_price',$billingInput('sponsor_price',$amount(MembershipBilling::rate($rates,'sponsor'))),9999999,100,$rates['sponsor_cents']!==null) ?></label>
-            <label>Checkout opens (Eastern) <input type="datetime-local" name="opens_at" min="<?= h(substr(str_replace(' ','T',MembershipBilling::MINIMUM_OPEN),0,16)) ?>" value="<?= h($billingInput('opens_at',$gate['opens_at']?easternInput($gate['opens_at']):'')) ?>"></label>
+            <?php foreach (MembershipBilling::PROGRAMS as $program=>$label): ?>
+                <?php foreach (['month','year'] as $interval):
+                    $rate=MembershipBilling::rate($rates,$program,$interval);
+                    $field=$program.($interval==='month'?'_monthly':'').'_price'; ?>
+                    <label id="<?= h(str_replace('_','-',$field)) ?>"><?= h($label.' (USD per '.$interval.')') ?>
+                        <?= wfMoneyInput($field,$billingInput($field,$amount($rate)),9999999,100,$rate!==null) ?>
+                    </label>
+                <?php endforeach; ?>
+            <?php endforeach; ?>
         </div>
-        <p class="wf-form-help">New approvals and renewals use the current rates. Authorized payments keep their original amounts.</p>
-        <?php button('Save rates and schedule'); ?>
+        <p class="wf-form-help">New approvals and subscriptions use these rates. Existing payment authorizations and subscriptions keep their agreed amounts.</p>
+        <?php button('Save rates'); ?>
     </div><?php endif; ?>
 <?php endif; ?></section>

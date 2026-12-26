@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 $annualBilling = $club->billing();
 $annualPath = $annualBilling->path($u);
-$annualGate = $annualBilling->gate(null, $u['email']);
-$annualStatements = $annualBilling->statements($u);
+$annualGate = $mobilePanel ? ['open'=>false,'sandbox'=>false,'status'=>'unavailable'] : $annualBilling->gate($u['email']);
+$annualStatements = $mobilePanel ? [] : $annualBilling->statements($u);
 $initialRequest = null;
 foreach ($home['membership_requests'] as $request) {
     if ($request['kind'] === 'initial') { $initialRequest = $request; break; }
@@ -41,16 +41,18 @@ $applicationStep = match (true) {
 };
 $state = match (true) {
     $u['status'] === 'active' => ['Membership active','Your club access is active.','View membership', 4],
+    $mobilePanel && $u['status'] === 'expired' => ['Membership expired','Contact the club team about your membership status.','View membership',4],
     $u['status'] === 'expired' => ['Membership expired','Review your renewal options to regain club access.','View renewal options', 4],
     ($home['access_term']['state'] ?? '') === 'scheduled' => ['Membership scheduled','Your access will begin on the start date below.','View membership', 4],
     $annualStatus === 'declined' => ['Application reviewed','Contact the Waterfront team if you have questions about your application.','View application', 3],
+    $mobilePanel && $annualStatus==='offer_pending' => ['Application approved','Your profile has been reviewed by the club team.','View membership',4],
     !empty($annualDirect['verified_at']) || $annualStatus === 'fulfilled' => ['Awaiting activation','The Waterfront team will confirm when your access begins.','View membership', 4],
     $annualSandboxConfirmed => ['Test payment confirmed','This test did not charge you or activate your membership.','View test result', 4],
     $annualDirect !== null && $annualGate['sandbox'] => ['Approved · Test payment available','You can try secure checkout in test mode. No real charge will be made.','View test checkout', 4],
     $annualDirect !== null && $annualGate['open'] => ['Approved · Ready to pay','Your membership payment is available in your account.','View payment', 4],
-    $annualDirect !== null => ['Application approved','No payment is due yet. Your approved price is reserved.','View payment status', 4],
+    $annualDirect !== null => ['Application approved','Your approved price is reserved. Check your membership for payment availability.','View payment status', 4],
     $annualStatus === 'offer_pending' => ['Application approved','Check your membership agreements for the next step.','View membership', 4],
-    $publishedSponsor && $annualStatus==='requested' => ['Profile published','Your organization is visible to club members. Your payment status will appear here.','View membership',4],
+    $publishedSponsor && $annualStatus==='requested' => ['Profile published','Your organization is visible to club members.','View membership',4],
     $annualStatus === 'requested' && $program==='member' && !$initialProfile => ['Profile incomplete','Add your photo and introduction so the club team can review your application.','Continue my application', 2],
     $annualStatus !== '' => ['In review','You can update your application until the Waterfront team approves it.','Edit application', $applicationStep],
     $program === '' => ['Choose your profile type','Select Member or Vendor / Sponsor to continue.','Continue my application', 1],

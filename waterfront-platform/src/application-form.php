@@ -46,7 +46,7 @@ $stepLabels = $currentProgram === 'sponsor'
             <?php button($editingApplication?'Save profile type':'Continue'); ?>
         </div>
         <?php endif; ?>
-        <?php if ($currentProgram): ?>
+        <?php if (!$mobilePanel && $currentProgram): ?>
         <p class="wf-application-rate" data-wf-application-rate><strong><?= h(MembershipBilling::PROGRAMS[$currentProgram]) ?></strong>
             <?php if ($annualRate!==null): ?> · <?= h(MembershipBilling::dollars($annualRate)) ?> USD per year.
             <?php else: ?> · Annual sponsor pricing will be announced here.<?php endif; ?>

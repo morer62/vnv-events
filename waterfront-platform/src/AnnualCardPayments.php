@@ -55,7 +55,7 @@ final class AnnualCardPayments
             }
             $sandbox=$reconcile;
             if ($sandbox===null) {
-                $gate=$this->club->billing()->gate(null,$offer['member_email']);
+                $gate=$this->club->billing()->gate($offer['member_email']);
                 if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Payment is not open for this account.',409);
                 $sandbox=$gate['sandbox'] || setting('WATERFRONT_ENV')==='local';
             }

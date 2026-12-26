@@ -308,7 +308,7 @@ final class PaymentProviders
 
     public function annualPublicConfig(string $email): ?array
     {
-        $gate=$this->club->billing()->gate(null,$email);
+        $gate=$this->club->billing()->gate($email);
         if (!$gate['open'] && !$gate['sandbox']) return null;
         $provider=$this->activeCredentials();
         if (!self::cardReady($provider) || ($gate['sandbox'] && $provider['environment']!=='sandbox')) return null;

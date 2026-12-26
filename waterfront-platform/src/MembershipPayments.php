@@ -60,7 +60,7 @@ final class MembershipPayments
             }
             if ($direct) {
                 $this->query('UPDATE club_membership_billing SET payments_enabled=payments_enabled WHERE id=1');
-                $gate = $this->club->billing()->gate(null,$offer['member_email']);
+                $gate = $this->club->billing()->gate($offer['member_email']);
                 if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Membership checkout is closed.',409);
                 $sandbox = $gate['sandbox'];
                 if ($offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT && !$sandbox) {

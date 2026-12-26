@@ -7,6 +7,10 @@ try {
     $db = connectClub();
     $command = $argv[1] ?? '';
     switch ($command) {
+        case 'migrate-billing':
+            MembershipBilling::install($db);
+            echo "Waterfront membership pricing available.\n";
+            break;
         case 'migrate-sponsor-descriptions':
             Sponsors::install($db);
             echo "Waterfront sponsor descriptions available.\n";
@@ -74,7 +78,7 @@ try {
             }
             echo "Expired Waterfront tokens and rate records removed.\n";
             break;
-        default: throw new InvalidArgumentException('Available commands: migrate, migrate-sponsor-descriptions, migrate-sponsor-portfolio, migrate-host-guests, migrate-photo-posts, migrate-community, grant, invite-admin, test-email, assign, purge-expired.');
+        default: throw new InvalidArgumentException('Available commands: migrate, migrate-billing, migrate-sponsor-descriptions, migrate-sponsor-portfolio, migrate-host-guests, migrate-photo-posts, migrate-community, grant, invite-admin, test-email, assign, purge-expired.');
     }
 } catch (Throwable $e) {
     fwrite(STDERR, ($e instanceof PDOException ? 'Waterfront database operation failed.' : $e->getMessage()) . PHP_EOL);

@@ -57,21 +57,20 @@ $admin=$user('owner','','admin');
 $staff=$user('manager','','staff');
 MembershipBilling::install($db);
 $check($billing->path($legacy)['program']===null && !isset($billing->path($legacy)['founder_cents']),'No rate is reserved at registration');
-$check((int)$billing->configuration()['member_cents']===29000 && !$billing->gate()['open'] && $billing->gate()['status']==='unscheduled','USD annual rates installed; no opening time has been announced');
+$check((int)$billing->configuration()['member_cents']===29000 && !$billing->gate()['open'] && $billing->gate()['status']==='paused','USD annual rates installed with the switch initially off');
 $deny(fn()=>$billing->toggle($staff,true),403);
-$deny(fn()=>$billing->toggle($admin,true),422);
-$deny(fn()=>$billing->save($admin,'290','','2026-12-31T23:59',true),422);
+$deny(fn()=>$billing->save($admin,'290','','0.99'),422);
 $member=$user('member','member');
 $other=$user('other','member');
 $sponsor=$user('vendor','sponsor');
 $db->exec('UPDATE club_membership_paths SET founder_cents=10150');
-$billing->save($admin,'300','','2027-01-08T09:30',false);
+$billing->save($admin,'300','','29.00');
 MembershipBilling::install($db);
 $check(MembershipBilling::rate($billing->configuration(),'member')===30000,'Repeat migration preserves the current member rate');
-$check(MembershipBilling::date($billing->gate()['opens_at'])==='8 Jan 2027 · 9:30 AM EST','Schedule uses day month year and Eastern time');
-$check($billing->gate()['status']==='paused','A saved date does not mean checkout is enabled');
+$check(MembershipBilling::rate($billing->configuration(),'member','month')===2900,'Monthly rate is independent of the annual rate');
+$check($billing->gate()['status']==='paused','Saving rates does not toggle checkout');
 $billing->toggle($admin,true);
-$check($billing->gate(strtotime('2027-01-08T15:00:00Z'))['status']==='unavailable' && !$billing->gate(strtotime('2027-01-08T15:00:00Z'))['open'],'Reached date does not open checkout without a ready provider');
+$check($billing->gate()['status']==='unavailable' && !$billing->gate()['open'],'An active switch needs a ready provider');
 $deny(fn()=>$billing->request($legacy,[]),422);
 $billing->profile($legacy,'member');
 $deny(fn()=>$billing->request($member,[]),422);
@@ -137,9 +136,9 @@ $billing->request($sponsorOnly,['organization'=>'Fixture Sponsor','description'=
 $check($billing->path($sponsorOnly)['vendor_title']===null,'Sponsors can submit without a vendor experience');
 $billing->request($sponsor,array_diff_key($vendor,['vendor'=>true]));
 $deny(fn()=>$billing->approve($admin,$find($sponsor),true),422);
-$billing->save($admin,'310','400','2027-01-08T09:30',true);
-$deny(fn()=>$billing->save($staff,'500','250','2027-01-08T09:30',true),403);
-$deny(fn()=>$billing->save($admin,'300','','2027-01-08T09:30',true),422);
+$billing->save($admin,'310','400','29','40');
+$deny(fn()=>$billing->save($staff,'500','250','50','25'),403);
+$deny(fn()=>$billing->save($admin,'300','','29','40'),422);
 $check(MembershipBilling::rate($billing->configuration(),'sponsor')===40000,'An invalid or unauthorized edit cannot clear the sponsor rate');
 $check((int)$billing->statements($member)[0]['amount_cents']===30000,'Changing rates preserves authorized payments');
 $deny(fn()=>$billing->approve($admin,$find($sponsor),false),422);
@@ -156,24 +155,24 @@ $providers=new PaymentProviders($db,$club,static fn()=>null);
 $providerId=$providers->save($admin,['provider_type'=>'stripe','provider_name'=>'Sandbox fixture',
     'environment'=>'sandbox','public_key'=>'pk_test_fixture123','secret_key'=>'sk_test_fixture123','webhook_secret'=>'whsec_fixture123']);
 $providers->verify($admin,$providerId); $providers->activate($admin,$providerId);
-$opening=$billing->gate()['opens_at'];
-$check($billing->gate($opening-1)['status']==='scheduled' && $billing->gate($opening)['status']==='open','No early payment; sandbox opens only at scheduled instant in local test mode');
+$db->exec('UPDATE club_membership_billing SET opens_at=2051875800');
+$check($billing->gate()['open'],'The legacy opening date cannot block checkout');
 $gateway=new AnnualFixtureGateway();
 $payments=new MembershipPayments($db,$club,$gateway);
 $deny(fn()=>$payments->createForMember($giftMember,$giftOffer['id'],'platform'),409);
 $db->exec('UPDATE club_membership_billing SET opens_at=NULL,payments_enabled=0');
 $_ENV['WATERFRONT_ENV']='production';
 $_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']=$member['email'];
-$check(!$billing->gate()['open'] && $billing->gate(null,$member['email'])['status']==='sandbox'
-    && !$billing->gate(null,$sponsor['email'])['sandbox'],'Hosted Sandbox opens immediately without a date only for the authorized account');
+$check(!$billing->gate()['open'] && $billing->gate($member['email'])['status']==='sandbox'
+    && !$billing->gate($sponsor['email'])['sandbox'],'Hosted Sandbox opens immediately without a date only for the authorized account');
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='1';
 $deny(fn()=>$payments->createForMember($member,$offer,'platform'),409);
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
 $deny(fn()=>$payments->createForMember($other,$offer,'platform'),409);
 $deny(fn()=>$payments->createForMember($sponsor,$sponsorOffer['id'],'platform'),409);
 $_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS']=$sponsor['email'].', another@example.test';
-$check($billing->gate(null,$sponsor['email'])['sandbox'] && $billing->gate(null,$member['email'])['sandbox']
-    && !$billing->gate(null,$other['email'])['sandbox'],'Additional private addresses preserve the existing QA account and exclude other members');
+$check($billing->gate($sponsor['email'])['sandbox'] && $billing->gate($member['email'])['sandbox']
+    && !$billing->gate($other['email'])['sandbox'],'Additional private addresses preserve the existing QA account and exclude other members');
 unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS']);
 $link=$payments->createForMember($member,$offer,'platform');
 $check($payments->createForMember($member,$offer,'platform')===$link && count($gateway->rows)===1,'Opening checkout twice reuses the current provider session');
@@ -222,7 +221,7 @@ unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAILS'],$_ENV['WATERFRONT_ANNUAL_SAND
 $db->exec('UPDATE club_membership_billing SET sponsor_cents=40000');
 unset($_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']);
 $_ENV['WATERFRONT_ENV']='local';
-$db->exec('UPDATE club_membership_billing SET opens_at=1,payments_enabled=1'); // Simulate a reached date in an isolated fixture.
+$db->exec('UPDATE club_membership_billing SET payments_enabled=1');
 $payments->createForMember($member,$offer,'platform');
 $session=array_key_last($gateway->rows);
 $gateway->paid($session);

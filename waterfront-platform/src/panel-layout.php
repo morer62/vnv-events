@@ -122,6 +122,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
         default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);
     $label = $role;
+    if ($view==='billing') $label='Membership & Payments';
     foreach ($groups as $links) foreach ($links as [$title, , , $linkKey]) if ($key === $linkKey) $label = $title;
     $unread = count(array_filter($home['notices'], static fn($notice) => empty($notice['read_at'])));
     $lounge = $view==='home' && $u['role']==='member';

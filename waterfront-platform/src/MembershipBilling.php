@@ -5,7 +5,6 @@ declare(strict_types=1);
 final class MembershipBilling
 {
     public const PROGRAMS = ['member'=>'Member','sponsor'=>'Vendor / Sponsor'];
-    public const MINIMUM_OPEN = '2027-01-01 00:00:00';
     private const INITIAL_MEMBER_CENTS = 29000;
     private const ET = 'America/New_York';
     public const SANDBOX_SPONSOR_CONCEPT = 'Waterfront sponsor · Sandbox only';
@@ -44,7 +43,13 @@ final class MembershipBilling
 
     public static function install(PDO $db): void
     {
-        $prefix = $db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
+        $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql';
+        $prefix = $mysql ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
+        $columns = $db->query($mysql ? 'SHOW COLUMNS FROM club_membership_billing' : 'PRAGMA table_info(club_membership_billing)')
+            ->fetchAll(PDO::FETCH_COLUMN, $mysql ? 0 : 1);
+        foreach (['member_monthly_cents','sponsor_monthly_cents'] as $column) {
+            if (!in_array($column,$columns,true)) $db->exec("ALTER TABLE club_membership_billing ADD COLUMN $column INT NULL");
+        }
         // Existing installations require this legacy column at insert time.
         $db->prepare("$prefix INTO club_membership_billing (id,member_cents,founder_cents,updated_at) VALUES (1,?,?,?)")
             ->execute([self::INITIAL_MEMBER_CENTS,self::INITIAL_MEMBER_CENTS,time()]);
@@ -55,16 +60,17 @@ final class MembershipBilling
     public function configuration(): ?array
     {
         try {
-            return $this->q('SELECT member_cents,sponsor_cents,payments_enabled,opens_at FROM club_membership_billing WHERE id=1')->fetch() ?: null;
+            return $this->q('SELECT member_cents,sponsor_cents,member_monthly_cents,sponsor_monthly_cents,payments_enabled FROM club_membership_billing WHERE id=1')->fetch() ?: null;
         } catch (PDOException $e) {
             if ($e->getCode() === '42S02' || str_contains($e->getMessage(),'no such table: club_membership_billing')) return null;
             throw $e;
         }
     }
 
-    public static function rate(array $rates, string $program): ?int
+    public static function rate(array $rates, string $program, string $interval='year'): ?int
     {
-        $cents = $rates[$program.'_cents'] ?? null;
+        if (!isset(self::PROGRAMS[$program]) || !in_array($interval,['month','year'],true)) return null;
+        $cents = $rates[$program.($interval==='month'?'_monthly':'').'_cents'] ?? null;
         return $cents === null ? null : (int)$cents;
     }
 
@@ -80,54 +86,47 @@ final class MembershipBilling
         $this->q("$operation INTO club_membership_paths (user_id,program,updated_at) VALUES (?,?,?)",[$id,$program,time()]);
     }
 
-    public function save(array $admin, string $member, string $sponsor, string $datetime, bool $enabled): void
+    public function save(array $admin, string $member, string $sponsor, ?string $memberMonthly=null, ?string $sponsorMonthly=null): void
     {
         $this->club->staffOnly($admin,true);
         $current=$this->configuration();
         if (!$current) throw new ClubError('Run the Waterfront migration first.',503);
         $member = self::parseDollars($member,9999999,100);
         $sponsor = trim($sponsor) === '' && $current['sponsor_cents']===null ? null : self::parseDollars($sponsor,9999999,100);
-        $opens = null;
-        if ($datetime !== '') {
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$datetime,new DateTimeZone(self::ET));
-            if (!$date || $date->format('Y-m-d\TH:i') !== $datetime || $date->format('Y-m-d H:i:s') < self::MINIMUM_OPEN)
-                throw new ClubError('Choose a valid Eastern date and time on or after January 1, 2027.');
-            $opens = $date->getTimestamp();
-        }
-        if ($enabled && !$opens) throw new ClubError('Set an opening date and time first.');
-        $this->q('UPDATE club_membership_billing SET member_cents=?,sponsor_cents=?,payments_enabled=?,opens_at=?,updated_at=?,updated_by=? WHERE id=1',
-            [$member,$sponsor,$enabled?1:0,$opens,time(),$admin['id']]);
-        $this->club->audit($admin['id'],'membership_billing_settings','annual');
+        $monthly = static function (?string $input, ?int $stored): ?int {
+            if ($input===null || (trim($input)==='' && $stored===null)) return $stored;
+            return self::parseDollars($input,9999999,100);
+        };
+        $this->q('UPDATE club_membership_billing SET member_cents=?,sponsor_cents=?,member_monthly_cents=?,sponsor_monthly_cents=?,updated_at=?,updated_by=? WHERE id=1',
+            [$member,$sponsor,$monthly($memberMonthly,$current['member_monthly_cents']),
+                $monthly($sponsorMonthly,$current['sponsor_monthly_cents']),time(),$admin['id']]);
+        $this->club->audit($admin['id'],'membership_billing_settings','rates');
     }
 
-    public function gate(?int $now = null, ?string $memberEmail = null): array
+    public function gate(?string $memberEmail = null): array
     {
         $settings = $this->configuration();
-        $now ??= time();
-        $opens = !empty($settings['opens_at']) ? (int)$settings['opens_at'] : null;
-        $scheduled = !empty($settings['payments_enabled']) && $opens !== null;
-        $provider = $scheduled ? $this->club->paymentProviders()->annualReady() : false;
+        $enabled = !empty($settings['payments_enabled']);
+        $provider = $enabled && $this->club->paymentProviders()->annualReady();
         $sandbox = $memberEmail !== null && $this->club->paymentProviders()->annualSandboxReady($memberEmail);
-        $open = $scheduled && $provider && $opens <= $now;
+        $open = $enabled && $provider;
         $status = match (true) {
             $open => 'open',
             $sandbox => 'sandbox',
-            $opens === null => 'unscheduled',
-            !$scheduled => 'paused',
-            $opens > $now => 'scheduled',
+            !$enabled => 'paused',
             default => 'unavailable',
         };
-        return ['open'=>$open,'opens_at'=>$opens,'scheduled'=>$scheduled,'provider_ready'=>$provider,'sandbox'=>$sandbox,'status'=>$status];
+        return ['open'=>$open,'provider_ready'=>$provider,'sandbox'=>$sandbox,'status'=>$status];
     }
 
     public function toggle(array $admin, bool $enabled): void
     {
         $this->club->staffOnly($admin,true);
         $rates = $this->configuration();
-        if (!$rates || ($enabled && empty($rates['opens_at']))) throw new ClubError('Save the opening date and time first.');
-        $this->q('UPDATE club_membership_billing SET payments_enabled=?,updated_at=?,updated_by=? WHERE id=1',
+        if (!$rates) throw new ClubError('Membership setup is not ready.',503);
+        $this->q('UPDATE club_membership_billing SET payments_enabled=?,opens_at=NULL,updated_at=?,updated_by=? WHERE id=1',
             [$enabled?1:0,time(),$admin['id']]);
-        $this->club->audit($admin['id'],$enabled?'annual_checkout_scheduled':'annual_checkout_closed','annual');
+        $this->club->audit($admin['id'],$enabled?'membership_checkout_enabled':'membership_checkout_closed','billing');
     }
 
     private function member(array $member): void
@@ -390,7 +389,7 @@ final class MembershipBilling
             AND u.status<>'suspended' AND v.offer_id IS NULL",[$offer,self::SANDBOX_SPONSOR_CONCEPT])->fetch();
         if (!$recipient) throw new ClubError('No approved unpaid membership was found.',409);
         $this->club->rate('annual-payment-email',$offer,3,86400);
-        $url = storefrontUrl() . '/index.php?view=profile#membership-billing';
+        $url = storefrontUrl() . '/index.php?view=billing';
         if (setting('WATERFRONT_ENV') === 'local') {
             $dir = setting('WATERFRONT_CAPTURE_DIR');
             if ($dir === '' || !is_dir($dir) || file_put_contents($dir . '/mail.jsonl',

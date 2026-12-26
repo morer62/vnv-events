@@ -14,6 +14,10 @@ try {
     }
     $method = $_SERVER['REQUEST_METHOD'];
     $action = inputText($_GET, 'action');
+    if (in_array($action,['annual-card-prepare','annual-card-confirm','annual-membership-checkout',
+        'membership-renewal-request','membership-offer-sign','subscription-start','subscription-manage','subscription-cancel'],true)) {
+        throw new ClubError('This section is unavailable.',403);
+    }
     // Some cPanel PHP handlers do not forward the standard Authorization header.
     // Keep the bearer token in an HTTP header (never a URL, cookie or request body).
     $header = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');

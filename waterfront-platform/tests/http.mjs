@@ -240,15 +240,15 @@ try {
     assert.match(billingPage,/>Closed<\/strong>/);
     assert.doesNotMatch(billingPage,/wf-table-wrap[^>]+Membership rates and schedule/);
     const rateRetry=await webAction(billingView+'&edit=1',adminCookie,{action:'membership-billing-save',
-        member_price:'$303.25',sponsor_price:'$499.00',opens_at:'2026-12-08T09:30'});
+        member_price:'$303.25',sponsor_price:'$499.00',member_monthly_price:'$0.50'});
     assert.equal(rateRetry.status,422);
     const rateRetryHtml=await rateRetry.text();
-    assert.match(rateRetryHtml,/Choose a valid Eastern date and time/);
+    assert.match(rateRetryHtml,/Enter an amount between/);
     assert.match(rateRetryHtml,/name="member_price" value="\$303\.25"/);
     assert.match(rateRetryHtml,/name="sponsor_price" value="\$499\.00"/);
-    assert.match(rateRetryHtml,/name="opens_at"[^>]*value="2026-12-08T09:30"/);
-    assert.match(rateRetryHtml,/<dt>Member<\/dt><dd>\$290\.00<\/dd>/,'invalid edits do not change the stored prices');
-    assert.equal((await webAction(billingView,adminCookie,{action:'membership-billing-toggle',enabled:'1'})).status,422,'do not enable without an opening time');
+    assert.doesNotMatch(rateRetryHtml,/name="opens_at"/);
+    assert.match(rateRetryHtml,/<dt>Member · Annual<\/dt><dd>\$290\.00<\/dd>/,'invalid edits do not change the stored prices');
+    assert.equal((await webAction(billingView,adminCookie,{action:'membership-billing-toggle',enabled:'1'})).status,303,'checkout switch is independent of a date');
     assert.equal((await api('membership-billing-toggle',{enabled:true},staff.token)).status,403,'Level 4 cannot open online membership checkout');
     const annualQA = await verifiedAccount('annual-qa@example.test','Annual Profile QA');
     const annualCookie = await webSession('annual-qa@example.test');
@@ -284,16 +284,22 @@ try {
     assert.match(dossier,/Authorize annual payment/);
     assert.equal((await webRead(queueView+'&person='+annualQA.user.id,annualCookie)).status,403);
     assert.equal((await webAction('view=operations&section=membership',adminCookie,{action:'annual-membership-approve',request:membershipRequest})).status,303);
-    const approvedAnnual = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
+    const approvedAnnual = await (await webRead('view=billing',annualCookie)).text();
+    const approvedProfile=await (await webRead(accountView,annualCookie)).text();
+    assert.doesNotMatch(approvedProfile,/Membership statements|wf-payment-form/);
+    const mobileApproval=await appEntry(annualQA.token);
+    const mobileApprovalCookie=mobileApproval.headers.get('set-cookie').split(';')[0];
+    assert.equal((await webRead('view=billing',mobileApprovalCookie)).status,403);
+    assert.doesNotMatch(await (await webRead(accountView,mobileApprovalCookie)).text(),/view=billing|wf-payment-form|Membership statements|USD per year/);
     assert.match(approvedAnnual,/Membership statements/);
     assert.match(approvedAnnual,/Waiting for checkout/);
-    assert.match(approvedAnnual,/data-state="unscheduled"/);
-    assert.match(approvedAnnual,/No payment is due yet\. Your approved price is reserved/);
+    assert.match(approvedAnnual,/data-state="unavailable"/);
+    assert.match(approvedAnnual,/Your approved price is reserved/);
     assert.doesNotMatch(approvedAnnual,/wf-table-wrap[^>]+Membership statements/);
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
     assert.doesNotMatch(approvedAnnual,/Continue my application|Send application for review/);
     const approvedHome=await (await webRead('view=home',annualCookie)).text();
-    assert.match(approvedHome,/Membership Status[\s\S]*Application approved[\s\S]*Waiting for payment to open/);
+    assert.match(approvedHome,/Membership Status[\s\S]*Application approved[\s\S]*Checkout temporarily unavailable/);
     assert.doesNotMatch(approvedHome,/Club shortcuts|Featured experience|Pay annual membership/);
     // Separate the synthetic signup/authorization scenario from the large
     // operations suite that also uses the exact same loopback IP.
@@ -364,11 +370,11 @@ try {
     const preserved=(await (await api('home',undefined,token)).json()).member_profile;
     assert.equal(preserved.bio,draftBio);
     assert.equal(preserved.area,'Sunrise');
-    assert.equal((await webAction('view=profile',memberCookie,{action:'membership-renewal-request'})).status,303);
-    assert.match(await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text(),/Renewal: Request received/);
+    assert.equal((await webAction('view=billing',memberCookie,{action:'membership-renewal-request'})).status,303);
+    assert.match(await (await fetch(base+'/index.php?view=billing',{headers:{Cookie:memberCookie}})).text(),/Renewal: Request received/);
     const requested=await (await api('home',undefined,token)).json();
     assert.equal(requested.access_term.ends_at,memberAccess.access_term.ends_at,'request alone cannot extend access');
-    assert.equal((await api('membership-renewal-request',{},token)).status,200,'duplicate renewal is idempotent');
+    assert.equal((await webAction('view=billing',memberCookie,{action:'membership-renewal-request'})).status,303,'duplicate renewal is idempotent');
     const staffRenewals=(await (await api('operations',undefined,staff.token)).json()).membership_queue.renewals;
     assert.equal(staffRenewals.filter(row=>row.user_id===dashboard.user.id).length,1);
     assert.equal((await api('membership-review',{member:dashboard.user.id,kind:'renewal',decision:'offer_pending'},admin.token)).status,404,'manual review does not unlock contracts');
@@ -378,7 +384,7 @@ try {
     assert.equal(manualRenewal.status,303);
     assert.equal(manualRenewal.headers.get('location'),'index.php?view=member-profile&member='+dashboard.user.id+'#membership-dossier');
     const renewedProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
-    assert.match(renewedProfile,/Renewal: Completed/);
+    assert.match(await (await webRead('view=billing',memberCookie)).text(),/Renewal: Completed/);
     assert.match(renewedProfile,/Next term valid through/);
     const sponsor = await verifiedAccount('courtesy-sponsor@example.test','QA Courtesy Sponsor');
     const sponsorGift={...gift,member:sponsor.user.id,program:'sponsor'};
@@ -933,15 +939,15 @@ try {
                     await page.getByRole('region',{name:'SMTP provider status'}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?'+billingView,{waitUntil:'domcontentloaded'});
-                    const ratesCard=page.getByRole('region',{name:'Membership rates and schedule'});
+                    const ratesCard=page.getByRole('region',{name:'Membership rates'});
                     await ratesCard.getByText('$290.00',{exact:true}).waitFor();
-                    assert.equal(await ratesCard.locator('dt').count(),2);
+                    assert.equal(await ratesCard.locator('dt').count(),4);
                     assert.equal(await ratesCard.getByRole('table').count(),0);
-                    await page.getByRole('link',{name:'Set opening time',exact:true}).click();
+                    await page.getByRole('link',{name:'Edit rates',exact:true}).click();
                     await page.waitForLoadState('load');
-                    await page.getByLabel('Checkout opens (Eastern)',{exact:true}).waitFor();
+                    await page.getByLabel('Member (USD per month)',{exact:true}).waitFor();
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-                    await assertPrimary(page.getByRole('button',{name:'Save rates and schedule',exact:true}));
+                    await assertPrimary(page.getByRole('button',{name:'Save rates',exact:true}));
                     await page.screenshot({path:join(dir,'annual-settings-'+viewport.width+'.png'),animations:'disabled',fullPage:true});
                     await page.goto(base+'/index.php?'+rosterPage,{waitUntil:'domcontentloaded'});
                     await page.getByText('Arrival recorded',{exact:true}).waitFor();
@@ -1029,7 +1035,7 @@ try {
                         await assertContrast(shortcut);
                         assert.ok((await shortcut.boundingBox()).height>=44);
                     }
-                    assert.equal(await home.getByRole('link',{name:'Membership & payments',exact:true}).getAttribute('href'),'?view=profile#membership-billing');
+                    assert.equal(await home.getByRole('link',{name:'Membership & payments',exact:true}).getAttribute('href'),'?view=billing');
                     await home.getByRole('region',{name:'On the Horizon'}).getByRole('link',{name:'View All Experiences'}).waitFor();
                     await page.waitForFunction(()=>document.querySelector('.wf-lounge-hero-image')?.naturalWidth===1440);
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

@@ -120,12 +120,14 @@ CREATE TABLE IF NOT EXISTS club_membership_offer_programs (
     program VARCHAR(12) NOT NULL,
     FOREIGN KEY (offer_id) REFERENCES club_membership_offers(id) ON DELETE CASCADE
 );
--- Annual prices and the independent customer-facing checkout schedule.
+-- Membership pricing. opens_at is retained for legacy installations only.
 CREATE TABLE IF NOT EXISTS club_membership_billing (
     id INT PRIMARY KEY,
     member_cents INT NOT NULL,
     founder_cents INT NOT NULL,
     sponsor_cents INT NULL,
+    member_monthly_cents INT NULL,
+    sponsor_monthly_cents INT NULL,
     payments_enabled INT NOT NULL DEFAULT 0,
     opens_at BIGINT NULL,
     updated_at BIGINT NOT NULL,

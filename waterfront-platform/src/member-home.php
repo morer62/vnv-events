@@ -4,14 +4,14 @@ declare(strict_types=1);
 $memberActive = $u['status']==='active';
 $sponsorHome = $memberActive && !empty($home['sponsor_active']);
 $firstName = preg_split('/\s+/u', trim($u['name']), 2)[0] ?? $u['name'];
-$billingHref = '?view=profile#membership-billing';
+$billingHref = $mobilePanel || !empty($canApply) ? '?view=profile#membership-billing' : '?view=billing';
 $statusCopy = $memberActive ? ($sponsorHome ? 'Sponsor membership active' : 'Membership active')
     : ($onboarding['label'] ?? ($u['status']==='expired' ? 'Membership expired' : 'Profile & membership'));
 $sponsorTerm = $sponsorHome ? ($home['sponsor_term'] ?? null) : ($home['access_term'] ?? null);
 $statusDetail = ($sponsorTerm['state'] ?? '')==='active'
     ? 'Valid through '.profileDate($sponsorTerm['ends_at']-1) : '';
 if (!$memberActive && ($annualDirect ?? null) && $statusCopy==='Application approved') {
-    $statusDetail = 'Waiting for payment to open';
+    $statusDetail = 'Checkout temporarily unavailable';
 }
 $primaryHref = !$memberActive
     ? (!empty($canApply) ? '?view=profile&application=continue#membership-billing' : $billingHref)
@@ -50,7 +50,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         <div><strong>Membership Status</strong><p><?= h($statusCopy) ?></p>
             <?php if ($statusDetail!==''): ?><small><?= h($statusDetail) ?></small><?php endif; ?>
         </div>
-        <a href="<?= h($billingHref) ?>" aria-label="Membership &amp; payments"><?= panelIcon('info') ?></a>
+        <a href="<?= h($billingHref) ?>" aria-label="<?= $mobilePanel ? 'Membership' : 'Membership &amp; payments' ?>"><?= panelIcon('info') ?></a>
     </section>
 
     <?php if (!$memberActive): ?>
@@ -75,7 +75,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <section class="wf-home-card wf-onboarding-home" aria-labelledby="wf-home-application">
         <h2 id="wf-home-application">Your next step</h2>
         <p><?= h($onboarding['next'] ?? ($u['status']==='expired' ? 'Review your renewal options to regain club access.' : 'Open your account to view your profile and membership.')) ?></p>
-        <?php if ($onboarding && $annualDirect && empty($annualDirect['verified_at'])) require __DIR__.'/annual-payment-status.php'; ?>
+        <?php if (!$mobilePanel && $onboarding && $annualDirect && empty($annualDirect['verified_at'])) require __DIR__.'/annual-payment-status.php'; ?>
     </section>
     <?php else:
         $communityLink = match(true) {
