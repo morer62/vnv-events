@@ -1176,19 +1176,25 @@ if (!$profileReview) panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
 <?php else: ?>
 <p><?php if ($editing): ?><a href="?view=operations&amp;section=payment-settings">Add Payment Provider</a><?php else: ?><button type="button" class="wf-provider-open" data-open-payment-provider>Add Payment Provider</button><?php endif; ?></p>
 <div class="wf-table-wrap" tabindex="0" role="region" aria-label="Waterfront payment providers">
-<table class="wf-user-table"><thead><tr><th>Provider</th><th>Name</th><th>Environment</th><th>Currency</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead><tbody>
+<table class="wf-user-table wf-provider-table"><thead><tr><th>Provider</th><th>Name</th><th>Environment</th><th>Currency</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead><tbody>
 <?php foreach ($providerRows as $p): ?>
 <tr><td data-label="Provider"><strong><?= h(ucfirst($p['provider_type'])) ?></strong></td>
 <td data-label="Name"><?= h($p['provider_name']) ?></td>
-<td data-label="Mode"><?= h($p['environment']==='production'?'Production':'Sandbox') ?></td>
+<td data-label="Environment"><?= h($p['environment']==='production'?'Production':'Sandbox') ?></td>
 <td data-label="Currency"><?= h($p['currency']) ?></td>
 <td data-label="Status"><span class="wf-user-badge<?= $p['is_active']?' is-active':'' ?>"><?= $p['is_active']?'Active':'Inactive' ?></span></td>
-<td data-label="Verified"><?= $p['is_verified']?'API key verified':'API key not verified' ?><?= $p['last_verified_at']?' · '.h(eastern($p['last_verified_at'])):'' ?><?php if ($p['provider_type']==='stripe'): ?><br><small><?= $p['has_webhook']?'Webhook secret saved':'Webhook secret missing' ?></small><?php endif; ?></td>
-<td data-label="Actions"><?php if (!$p['is_active']): ?><a href="?view=operations&amp;section=payment-settings&amp;edit=<?= h($p['id']) ?>#provider-form">Edit</a><?php else: ?>Active provider<?php endif; ?>
+<td data-label="Verified"><span>
+<?= $p['is_verified']?'API key verified':'API key not verified' ?><?= $p['last_verified_at']?' · '.h(eastern($p['last_verified_at'])):'' ?>
+<?php if ($p['provider_type']==='stripe'): ?><br><small><?= $p['has_webhook']?'Webhook secret saved':'Webhook secret missing' ?></small><?php endif; ?>
+</span></td>
+<td data-label="Actions">
+<div class="wf-row-actions">
+<?php if (!$p['is_active']): ?><a class="wf-row-action" href="?view=operations&amp;section=payment-settings&amp;edit=<?= h($p['id']) ?>#provider-form">Edit</a><?php endif; ?>
 <?php startForm('payment-provider-verify',['provider_id'=>$p['id']]); button('Test'); ?>
 <?php if ($p['is_active']): startForm('payment-provider-deactivate',['provider_id'=>$p['id']]); button('Deactivate');
 elseif ($p['is_verified'] && ($p['provider_type']==='square' || $p['has_webhook'])): startForm('payment-provider-activate',['provider_id'=>$p['id']]); button('Activate');
-else: ?><?= $p['is_verified']?'Add the webhook secret in Edit to activate':'Test before activating' ?><?php endif; ?></td></tr>
+else: ?><small><?= $p['is_verified']?'Add the webhook secret in Edit to activate':'Test before activating' ?></small><?php endif; ?>
+</div></td></tr>
 <?php endforeach; ?>
 <?php if (!$providerRows): ?><tr><td colspan="7">No Waterfront payment provider configured yet.</td></tr><?php endif; ?>
 </tbody></table></div>
@@ -1211,11 +1217,13 @@ else: ?><?= $p['is_verified']?'Add the webhook secret in Edit to activate':'Test
 <?php endif; ?>
 <?php if ($section === 'smtp-settings' && $admin): $smtpSettings=$club->smtpSettings()->current($u); ?>
 <section class="wf-block"><h2>Transactional email</h2><p>Level 1 configures Waterfront's own SMTP provider. A test message must be accepted before these settings replace the private server fallback. The password is never displayed.</p>
-<div class="wf-table-wrap" role="region" aria-label="SMTP provider status" tabindex="0"><table class="wf-user-table"><thead><tr>
+<div class="wf-table-wrap" role="region" aria-label="SMTP provider status" tabindex="0"><table class="wf-user-table wf-provider-table"><thead><tr>
 <th scope="col">Provider</th><th scope="col">Host</th><th scope="col">Status</th><th scope="col">Private storage</th><th scope="col">Actions</th></tr></thead>
-<tbody><tr><td>Transactional email</td><td><?= h($smtpSettings['host'] ?: '—') ?></td>
-<td><?= $smtpSettings['configured'] ? 'Verified; confirm inbox delivery' : ($smtpSettings['env_fallback'] ? 'Private server fallback; not verified here' : 'Not configured') ?></td>
-<td><?= $smtpSettings['key_ready'] ? 'Ready' : 'Missing' ?></td><td><a class="wf-row-action" href="?view=operations&amp;section=smtp-settings&amp;edit=1#smtp-editor"><?= $smtpSettings['configured']?'Edit':'Configure' ?></a></td></tr></tbody></table></div>
+<tbody><tr><td data-label="Provider">Transactional email</td><td data-label="Host"><?= h($smtpSettings['host'] ?: '—') ?></td>
+<td data-label="Status"><?= $smtpSettings['configured'] ? 'Verified; confirm inbox delivery' : ($smtpSettings['env_fallback'] ? 'Private server fallback; not verified here' : 'Not configured') ?></td>
+<td data-label="Private storage"><?= $smtpSettings['key_ready'] ? 'Ready' : 'Missing' ?></td>
+<td data-label="Actions"><div class="wf-row-actions"><a class="wf-row-action" href="?view=operations&amp;section=smtp-settings&amp;edit=1#smtp-editor"><?= $smtpSettings['configured']?'Edit':'Configure' ?></a></div></td>
+</tr></tbody></table></div>
 <?php if (inputText($_GET,'edit')==='1' || inputText($_POST,'action')==='smtp-settings-save'): ?>
 <div class="wf-list-detail" id="smtp-editor"><h3>SMTP configuration</h3>
 <?php if ($smtpSettings['key_ready']): startForm('smtp-settings-save'); ?>
