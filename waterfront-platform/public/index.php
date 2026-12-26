@@ -334,6 +334,7 @@ try {
                 'service-county-save' => '?view=operations&section=service-area',
                 'membership-path-save','application-profile-save' => '?view=profile&application=continue#membership-billing',
                 'application-preferences-save' => '?view=profile&application=continue#membership-billing',
+                'application-organization-save' => '?view=profile#membership-billing',
                 'annual-membership-request' => '?view=profile#membership-billing',
                 'website-interest-transition' => '?view=home&requests=' . rawurlencode((string)($result['request_tab'] ?? 'new')) . '#website-requests',
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
@@ -596,7 +597,7 @@ try {
 <script defer src="assets.php?file=journal-script&amp;v=<?= filemtime(__DIR__.'/wf-journal.js') ?>"></script>
 <?php if (!empty($canApply) && in_array($view, ['home','profile'], true)): ?>
 <link rel="stylesheet" href="assets.php?file=application&amp;v=<?= filemtime(__DIR__.'/wf-application.css') ?>">
-<?php if ($view==='profile' && $initialProfile && !$annualStatus): ?>
+<?php if ($view==='profile' && $initialProfile): ?>
 <script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
 <?php endif; ?>
 <?php endif; ?>
@@ -711,7 +712,7 @@ button($names[$view]); ?>
 <p>For help, urgent privacy concerns or removal requests, <a href="mailto:contact@vnvevents.com">contact club support</a>.</p>
 <?php else: ?>
 <h1>Privacy notice</h1><p>The club uses your name, email, county, optional referral code, sign-in data, preferences and reservation records to operate your account and experiences. A referral is linked to the referring member for club administration; their account details are not shown to you. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
-<p>Membership applications may include a contact number, an introduction, a profile photo, interests, outing preferences and social links. The applicant and Level 1 administrators can see the application material; other members cannot. This does not share your private community bio.</p>
+<p>Membership applications may include a contact email and phone number, an introduction, a profile photo, interests, outing preferences and social links. The applicant and Level 1 administrators can see the application material; other members cannot. The optional address in your profile is visible only to you.</p>
 <p>Your profile photo, bio, interests and social links are private by default. You can share your photo on eligible member cards. You can separately share your bio, interests and social links with accepted connections or with Level 1 for review. Sharing with Level 1 also includes your profile photo. Your cover, portfolio and private area are not shared. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
 <p>Private connections are optional. If you opt in, eligible attendees from shared events can request to connect. Members can also request a connection with active sponsors who opt in. A member card shows your display name and, if you choose to share it, your profile photo. Only accepted connections can see additional details you choose to share with them. There is no public member directory. Only accepted connections can exchange messages. Photo replies go to the uploader’s private conversation, not to the album. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
 <p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
@@ -752,7 +753,7 @@ $profileSlots = $profileExtras['slots'] ?? []; ?>
   <section class="wf-profile-card wf-profile-personal" id="<?= $profileExtras && $u['status']==='active'?'account-profile':'private-profile' ?>" aria-labelledby="wf-personal-title">
     <p class="kicker">Your account</p><h2 id="wf-personal-title">Account details</h2>
     <details class="wf-profile-editor" <?= $profileErrorAction==='profile' ? 'open' : '' ?>><summary>Edit display name</summary>
-      <p class="wf-profile-email"><?= h($u['email']) ?></p>
+      <p class="wf-profile-email">Sign-in email · <?= h($u['email']) ?></p>
       <?php startForm('profile'); ?><label>Display name <input name="name" maxlength="120" required autocomplete="name" value="<?= h($profileErrorAction==='profile' ? inputText($_POST,'name') : $u['name']) ?>"></label><?php button('Save display name'); ?>
     </details>
     <?php if ($memberProfile && $u['status']==='active' && $home['community_enabled']): ?>
@@ -1146,6 +1147,9 @@ $annualOffer = $annualBillingReady && $applicant['request_id'] ? $club->billing(
 $applicationProfile = $admin && ($annualPath['program'] ?? '')==='member' ? $club->applicationProfiles()->details($u,$applicant['id']) : null;
 ?><article class="wf-membership-entry" id="applicant-<?= h($applicant['id']) ?>"><h2><?= h($applicant['name']) ?></h2>
 <p><?= h($applicant['email']) ?> · <?= h($applicant['county'] ?: 'County not assigned') ?> · <?= h($selected['label']) ?></p>
+<?php if ($admin && ($contactEmail=$club->managedAccount($u,$applicant['id'])['contact_email']) && $contactEmail!==$applicant['email']): ?>
+    <p>Contact email · <a href="mailto:<?= h($contactEmail) ?>"><?= h($contactEmail) ?></a></p>
+<?php endif; ?>
 <?php if (!empty($annualPath['program'])): ?><p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?><?= $annualPath['program']==='member' && $annualPath['founder_cents']!==null ? ' · Founding rate reserved' : '' ?></p><?php endif; ?>
 <?php if ($admin && ($annualPath['program'] ?? '')==='member') wfReviewIdentity($club,$u,$applicant,$applicationProfile); ?>
 <?php if ($queueTab==='history'): ?>

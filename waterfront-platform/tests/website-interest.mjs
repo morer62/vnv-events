@@ -340,6 +340,47 @@ try {
             assert.equal(await annual.locator('.wf-onboarding-status').count(),1);
             assert.equal(await annual.getByRole('button',{name:/Send application|Pay annual|Make a test payment/}).count(),0);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            await page.setViewportSize({width,height});
+            const edit = annual.getByRole('button',{name:'Edit application',exact:true});
+            await edit.click();
+            if (program === 'member') {
+                await wizard.getByRole('button',{name:'Edit profile'}).click();
+                assert.equal(await wizard.getByRole('combobox',{name:'County'}).inputValue(),county);
+                assert.equal(await wizard.getByLabel(/City, neighborhood/).inputValue(),city);
+                assert.equal(await wizard.getByLabel('Show my county on my profile').isChecked(),false);
+                await wizard.getByRole('combobox',{name:'County'}).selectOption('Broward');
+                await wizard.getByLabel(/City, neighborhood/).fill('Private QA address');
+                await wizard.getByLabel('Contact email').fill('new-contact@example.test');
+                await wizard.getByLabel('Phone number').fill('9545550119');
+                await wizard.getByLabel('Show my county on my profile').check();
+                await page.screenshot({path:join(dir,'application-edit-mobile.png'),animations:'disabled'});
+                await wizard.getByRole('button',{name:'Save changes',exact:true}).click();
+                await wizard.getByText('Step 4 of 4').waitFor();
+                await wizard.getByRole('button',{name:'Edit preferences'}).click();
+                await wizard.getByText('Step 3 of 4').waitFor();
+                await wizard.getByLabel('My interests').fill('Sailing');
+                await wizard.getByRole('button',{name:'Save and review'}).click();
+                await wizard.getByText('Step 4 of 4').waitFor();
+                await wizard.getByText('Sailing',{exact:true}).waitFor();
+                await wizard.getByRole('button',{name:'Done'}).click();
+                const heading=page.locator('.wf-portrait-heading');
+                await heading.getByText('Broward County').waitFor();
+                assert.doesNotMatch(await heading.innerText(),/Private QA address/);
+                await edit.click();
+                await wizard.getByRole('button',{name:'Edit profile'}).click();
+                assert.equal(await wizard.getByLabel(/City, neighborhood/).inputValue(),'Private QA address');
+                await wizard.getByLabel('Show my county on my profile').uncheck();
+                await wizard.getByRole('button',{name:'Save changes',exact:true}).click();
+                await wizard.getByText('Step 4 of 4').waitFor();
+                await page.keyboard.press('Escape');
+                assert.doesNotMatch(await heading.innerText(),/County|Private QA address/);
+            } else {
+                assert.equal(await wizard.getByLabel('First experience title').inputValue(),'QA January brunch');
+                await wizard.getByLabel('Experience plan').fill('Updated monthly waterfront brunch.');
+                await wizard.getByRole('button',{name:'Review application'}).click();
+                await wizard.getByRole('button',{name:'Save changes',exact:true}).click();
+                await annual.getByText('In review',{exact:true}).waitFor();
+            }
             await page.setViewportSize({width:1440,height:900});
             await page.screenshot({path:join(dir,`${program}-review-desktop.png`),animations:'disabled'});
             profiles.push({context,page,email,program});
@@ -363,6 +404,7 @@ try {
         body:"window.grecaptcha={ready:fn=>fn(),execute:()=>Promise.resolve('local-fixture-token')};",
     }));
     const partner=await partnerContext.newPage();
+    await partnerContext.route('https://**', route => route.request().url().includes('recaptcha/api.js?') ? route.fallback() : route.abort());
     partner.setDefaultTimeout(10000);
     await partner.goto(origin+'/#experiences',{waitUntil:'domcontentloaded'});
     for (const slug of ['mimosa-cruise','mother-daughter-spa','mother-son-chefs-table','morning-terrace','valentine-supper','waterfront-gala']) {
@@ -522,6 +564,9 @@ try {
         if (program === 'sponsor') await review.getByRole('checkbox',{name:/First experience and preferred pricing verified/}).check();
         else {
             await review.getByText('A fictional member for the browser test.',{exact:true}).waitFor();
+            await review.getByText('new-contact@example.test',{exact:true}).waitFor();
+            await review.getByText('Sailing',{exact:true}).waitFor();
+            assert.doesNotMatch(await review.innerText(),/Private QA address/);
             const photo=await review.getByRole('img',{name:/Application photo/}).getAttribute('src');
             assert.match((await admin.request.get(origin+'/club/index.php'+photo)).headers()['content-type'],/^image\/jpeg/);
             const visitor = await browser.newContext();
@@ -534,6 +579,7 @@ try {
         await page.goto(origin+'/club/index.php?view=dashboard');
         await page.getByRole('link',{name:'View payment status'}).click();
         const annual = page.locator('#membership-billing');
+        assert.equal(await annual.getByRole('button',{name:'Edit application'}).count(),0);
         const paymentCard=annual.getByRole('region',{name:program==='sponsor'?/annual sponsor membership/:/founding membership|annual membership/i});
         await paymentCard.getByText('Approved membership',{exact:true}).waitFor();
         approvedAmounts.set(program,await paymentCard.locator('.wf-billing-amount').innerText());

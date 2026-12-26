@@ -41,7 +41,20 @@ final class Community
     {
         $this->profileOwner($u);
         $profile = $this->statement('SELECT bio,area,tag_opt_in FROM club_profiles WHERE user_id=?', [$u['id']])->fetch();
-        return $profile ?: ['bio'=>'', 'area'=>'', 'tag_opt_in'=>0];
+        if ($profile) return $profile;
+        $city = $this->statement('SELECT city FROM club_website_requests WHERE email=? ORDER BY received_at DESC,id DESC LIMIT 1',
+            [$u['email']])->fetchColumn();
+        return ['bio'=>'', 'area'=>mb_substr((string)$city,0,80), 'tag_opt_in'=>0];
+    }
+
+    public function saveArea(array $u, string $area): void
+    {
+        $this->profileOwner($u);
+        $area = trim($area);
+        if (mb_strlen($area)>80 || preg_match('/\p{C}/u',$area)) throw new ClubError('Enter a location of up to 80 characters.');
+        $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+            ? 'ON DUPLICATE KEY UPDATE area=VALUES(area)' : 'ON CONFLICT(user_id) DO UPDATE SET area=excluded.area';
+        $this->statement("INSERT INTO club_profiles (user_id,bio,area,tag_opt_in) VALUES (?,'',?,0) ".$upsert, [$u['id'],$area]);
     }
 
     public function saveProfile(array $u, string $bio, string $area, bool $optIn): void

@@ -411,14 +411,17 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->membership()->requestRenewal($u);
             return ['message'=>'Your renewal request is ready for the club team to review. No payment has been taken.'];
         case 'membership-path-save':
-            $club->billing()->profile($u,inputText($data,'program'));
+            $club->billing()->profile($u,inputText($data,'program'),isChecked($data,'change_requested'));
             return ['message'=>'Your profile type has been saved.'];
         case 'annual-membership-request':
             $club->billing()->request($u,$data);
             return ['message'=>'Membership request received. No payment was taken.'];
+        case 'application-organization-save':
+            $club->billing()->request($u,$data,true);
+            return ['message'=>'Your organization details have been updated.'];
         case 'application-profile-save':
             $image = (($files['photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) ? null : postedPhoto($files);
-            $club->applicationProfiles()->save($u,inputText($data,'introduction'),inputText($data,'phone'),$image);
+            $club->applicationProfiles()->save($u,inputText($data,'introduction'),inputText($data,'phone'),$image,$data);
             return ['message'=>'Application profile saved. The club team can review it with your application.'];
         case 'application-preferences-save':
             $club->applicationProfiles()->savePreferences($u, $data);

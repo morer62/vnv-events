@@ -96,12 +96,25 @@ $deny(fn()=>$club->applicationProfiles()->photo($other,$member['id']),403);
 $billing->request($member,[]);
 $deny(fn()=>$billing->request($member,[]),409);
 $deny(fn()=>$billing->profile($member,'sponsor'),409);
+$profiles->save($member,'A corrected introduction for review.','9545550111',null,[
+    'county'=>'Palm Beach','name'=>'Updated Member','contact_email'=>'contact@example.test','area'=>'Private address',
+]);
+$profiles->savePreferences($member,['application_interests'=>['Sailing']]);
+$contact=$club->managedAccount($admin,$member['id']);
+$check($contact['name']==='Updated Member' && $contact['email']===$member['email'] && $contact['contact_email']==='contact@example.test'
+    && $contact['phone']==='+1 (954) 555-0111' && $contact['county']==='Palm Beach','Requested application contact details are editable, preserving login identity');
+$deny(fn()=>$profiles->save($member,'An invalid update to the county.','9545550112',null,['name'=>'Invalid','county'=>'Outside Florida']),422);
+$check($club->managedAccount($admin,$member['id'])['name']==='Updated Member','A rejected update rolls back all contact changes');
 $find=static function(array $who) use($db): string {
     $q=$db->prepare("SELECT id FROM club_membership_requests WHERE user_id=? AND kind='initial'"); $q->execute([$who['id']]);
     return (string)$q->fetchColumn();
 };
 $deny(fn()=>$billing->approve($staff,$find($member),false),403);
 $billing->approve($admin,$find($member),false);
+$deny(fn()=>$profiles->savePreferences($member,[]),409);
+$deny(fn()=>$profiles->save($member,'A change after approval.','9545550112',null,['county'=>'Broward']),409);
+$deny(fn()=>$billing->profile($member,'sponsor',true),409);
+$check($profiles->details($admin,$member['id'])['preferences']['interests']===['Sailing'],'Approval freezes the submitted application');
 $statement=$billing->statements($member)[0];
 $offer=$statement['id'];
 $check((int)$statement['amount_cents']===10150 && $statement['state']==='direct','Authorization uses locked annual price without estimate or signed offer');

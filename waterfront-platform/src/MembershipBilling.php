@@ -131,7 +131,22 @@ final class MembershipBilling
         return $this->q('SELECT * FROM club_membership_paths WHERE user_id=?',[$memberId])->fetch() ?: null;
     }
 
-    public function profile(array $member, string $program): void
+    public function lockApplication(array $member, string $program): string
+    {
+        $this->member($member);
+        if (!$this->db->inTransaction()) throw new LogicException('An application edit requires a transaction.');
+        $this->q('UPDATE club_users SET status=status WHERE id=?',[$member['id']]);
+        $status = $this->q("SELECT status FROM club_users WHERE id=? AND verified_at IS NOT NULL AND role='member'",[$member['id']])->fetchColumn();
+        $state = (string)$this->q("SELECT state FROM club_membership_requests WHERE user_id=? AND kind='initial'",[$member['id']])->fetchColumn();
+        if ($status!=='pending' || !in_array($state,['','requested'],true)
+            || ($this->path($member)['program'] ?? '')!==$program
+            || ($this->club->memberAccess()->term($member['id'])['state'] ?? '')==='scheduled') {
+            throw new ClubError('Your application is no longer open for edits. Refresh your profile.',409);
+        }
+        return $state;
+    }
+
+    public function profile(array $member, string $program, bool $changeRequested=false): void
     {
         $this->member($member);
         if (!isset(self::PROGRAMS[$program])) throw new ClubError('Choose Member or Vendor / Sponsor.');
@@ -142,9 +157,14 @@ final class MembershipBilling
             $stored = $this->q("SELECT created_at,status FROM club_users WHERE id=? AND role='member' AND verified_at IS NOT NULL",[$member['id']])->fetch();
             if (!$stored || $stored['status']==='suspended') throw new ClubError('Profile access is unavailable.',403);
             $old = $this->path($member);
-            if (!empty($old['program']) && $old['program'] !== $program && $this->q(
-                "SELECT 1 FROM club_membership_requests WHERE user_id=? AND state IN ('requested','offer_pending','fulfilled')",[$member['id']])->fetchColumn()) {
-                throw new ClubError('Contact the club team to change the profile type after requesting membership.',409);
+            if ($changeRequested) {
+                if ($this->lockApplication($member,$old['program'] ?? '')!=='requested') throw new ClubError('Refresh your application before changing its type.',409);
+                if ($old['program']!==$program && ($this->club->sponsors()->profile($member)['state'] ?? '')==='approved') {
+                    throw new ClubError('Contact the club team to change an approved organization’s profile type.',409);
+                }
+                $this->club->audit($member['id'],'application_type_updated',$member['id']);
+            } elseif ($this->q("SELECT 1 FROM club_membership_requests WHERE user_id=? AND kind='initial'",[$member['id']])->fetchColumn()) {
+                throw new ClubError('Open your application to change its profile type.',409);
             }
             $this->enroll($member['id'],(int)$stored['created_at'],$program);
             $this->q('UPDATE club_membership_paths SET program=?,updated_at=? WHERE user_id=?',[$program,time(),$member['id']]);
@@ -152,20 +172,20 @@ final class MembershipBilling
         } catch (Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
     }
 
-    public function request(array $member, array $input): void
+    public function request(array $member, array $input, bool $edit=false): void
     {
         $this->member($member);
         $this->club->rate('annual-membership-request',$member['id'],8,3600);
         $this->db->beginTransaction();
         try {
-            $this->q('UPDATE club_users SET status=status WHERE id=?',[$member['id']]);
-            if ($this->q("SELECT status FROM club_users WHERE id=? AND verified_at IS NOT NULL AND role='member'",[$member['id']])->fetchColumn() !== 'pending')
-                throw new ClubError('This form is for new membership applications.',409);
             $path = $this->path($member);
             if (empty($path['program'])) throw new ClubError('Choose your profile type first.');
-            if ($this->q("SELECT 1 FROM club_membership_requests WHERE user_id=? AND kind='initial'",[$member['id']])->fetchColumn()) {
+            $state = $this->lockApplication($member,$path['program']);
+            if ($edit && ($state!=='requested' || $path['program']!=='sponsor')) throw new ClubError('This organization application is no longer editable.',409);
+            if (!$edit && $state!=='') {
                 throw new ClubError('Your application is already on file.',409);
             }
+            if ($path['program']==='sponsor') $this->club->saveApplicationContact($member,$input,null);
             if (!isset($this->club->serviceArea()->configured()[$this->q('SELECT county FROM club_member_regions WHERE user_id=?',[$member['id']])->fetchColumn()]))
                 throw new ClubError('Contact the club team to set your county first.');
             if ($path['program'] === 'member' && !$this->club->applicationProfiles()->details($member, $member['id'])) {
@@ -184,7 +204,14 @@ final class MembershipBilling
                     }
                     if (($input['monthly_commitment'] ?? '') !== '1') throw new ClubError('Confirm your monthly experience commitment.');
                     $this->q('UPDATE club_membership_paths SET vendor_title=?,vendor_plan=?,vendor_price=? WHERE user_id=?',[...$values,$member['id']]);
+                } else {
+                    $this->q('UPDATE club_membership_paths SET vendor_title=NULL,vendor_plan=NULL,vendor_price=NULL WHERE user_id=?',[$member['id']]);
                 }
+            }
+            if ($edit) {
+                $this->club->audit($member['id'],'application_organization_updated',$member['id']);
+                $this->db->commit();
+                return;
             }
             $request = Club::issueId();
             $this->q("INSERT INTO club_membership_requests (id,user_id,kind,state,created_at) VALUES (?,?,'initial','requested',?)",

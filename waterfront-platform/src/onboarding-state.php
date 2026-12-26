@@ -25,12 +25,13 @@ if ($annualDirect && ($annualSandboxConfirmed || $annualDirect['concept']===Memb
 $program = $annualPath['program'] ?? '';
 $initialProfile = $program==='member' && $u['status']==='pending'
     ? $club->applicationProfiles()->details($u,$u['id']) : null;
-$mayCompleteProfile = $program==='member' && $u['status']==='pending'
-    && (!$annualStatus || ($annualStatus==='requested' && !$initialProfile));
-$canApply = $u['status']==='pending' && (!$annualStatus || $mayCompleteProfile)
+$editingApplication = $annualStatus==='requested';
+$canApply = $u['status']==='pending' && (!$annualStatus || $editingApplication)
     && ($home['access_term']['state'] ?? '')!=='scheduled';
+$mayCompleteProfile = $program==='member' && $canApply;
 $applicationStep = match (true) {
     $program === '' => 1,
+    $program === 'sponsor' => 2,
     !$initialProfile => 2,
     $initialProfile['preferences'] === null => 3,
     default => 4,
@@ -47,7 +48,7 @@ $state = match (true) {
     $annualDirect !== null => ['Application approved','No payment is due yet. Your approved price is reserved.','View payment status', 4],
     $annualStatus === 'offer_pending' => ['Application approved','Check your membership agreements for the next step.','View membership', 4],
     $annualStatus === 'requested' && $program==='member' && !$initialProfile => ['Profile incomplete','Add your photo and introduction so the club team can review your application.','Continue my application', 2],
-    $annualStatus !== '' => ['In review','The Waterfront team is reviewing your application. No payment is due yet.','View application status', 3],
+    $annualStatus !== '' => ['In review','You can update your application until the Waterfront team approves it.','Edit application', $applicationStep],
     $program === '' => ['Choose your profile type','Select Member or Vendor / Sponsor to continue.','Continue my application', 1],
     $program === 'sponsor' => ['Sponsor application not submitted','Add your organization details and send your application for review.','Continue my application', 2],
     $applicationStep === 3 => ['Your profile is saved','Choose your interests and the outings you’d love to join.','Continue my application', 3],

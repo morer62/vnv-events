@@ -433,6 +433,45 @@ final class Club
         return self::profile($u);
     }
 
+    public function applicationContact(array $u): array
+    {
+        if (($u['role'] ?? '')!=='member' || empty($u['verified_at'])) throw new ClubError('Member access is required.',403);
+        $contact = $this->query('SELECT contact_email,phone FROM club_user_contacts WHERE user_id=?',[$u['id']])->fetch();
+        return ['email'=>($contact['contact_email'] ?? '') ?: $u['email'], 'phone'=>$contact['phone'] ?? ''];
+    }
+
+    // Called under the same member lock as the application save and Level 1 approval.
+    public function saveApplicationContact(array $u, array $data, ?string $phone): void
+    {
+        if (!$this->db->inTransaction()) throw new LogicException('Save contact details with the application.');
+        $field=static fn(string $key):string=>is_string($data[$key] ?? null)?trim($data[$key]):'';
+        if (isset($data['name'])) $this->updateProfile($u,['name'=>$field('name')]);
+        if (isset($data['county'])) {
+            $county = $field('county');
+            if ($county!==$this->memberRegion($u)['county']) {
+                if (!in_array($county,$this->serviceArea()->enabled(),true)) throw new ClubError('Choose a county in the club’s service area.');
+                $this->updateCounty($u,$u['id'],$county);
+            }
+        }
+        if (isset($data['area'])) {
+            $this->community()->saveArea($u,$field('area'));
+            if (MemberProfiles::enabled()) $this->memberProfiles()->saveCountyVisibility($u,($data['show_county'] ?? '')==='1');
+        }
+        $existing = $this->applicationContact($u);
+        $email = isset($data['contact_email']) ? self::email($field('contact_email')) : $existing['email'];
+        if ($email!==$u['email'] || $existing['email']!==$u['email'] || $existing['phone']!=='') {
+            $this->saveContact($u['id'],$phone ?? $existing['phone'],$email===$u['email']?'':$email);
+        }
+    }
+
+    private function saveContact(string $id, string $phone, string $email): void
+    {
+        $upsert=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+            ? 'ON DUPLICATE KEY UPDATE phone=VALUES(phone),contact_email=VALUES(contact_email),updated_at=VALUES(updated_at)'
+            : 'ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone,contact_email=excluded.contact_email,updated_at=excluded.updated_at';
+        $this->query("INSERT INTO club_user_contacts (user_id,phone,contact_email,updated_at) VALUES (?,?,?,?) $upsert",[$id,$phone,$email,time()]);
+    }
+
     public function memberRegion(array $u): array
     {
         if ($u['role'] !== 'member' || !in_array($u['status'], ['pending','active'], true)) return ['county'=>'','referral_code'=>'','referrals'=>0];
@@ -671,10 +710,7 @@ final class Club
             $current=$this->managedAccount($admin,$id);
             $this->query('UPDATE club_users SET name=? WHERE id=?',[$name,$id]);
             if ($phone!==$current['phone'] || $contactEmail!==$current['contact_email']) {
-                $upsert=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
-                    ? 'ON DUPLICATE KEY UPDATE phone=VALUES(phone),contact_email=VALUES(contact_email),updated_at=VALUES(updated_at)'
-                    : 'ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone,contact_email=excluded.contact_email,updated_at=excluded.updated_at';
-                $this->query("INSERT INTO club_user_contacts (user_id,phone,contact_email,updated_at) VALUES (?,?,?,?) $upsert",[$id,$phone,$contactEmail,time()]);
+                $this->saveContact($id,$phone,$contactEmail);
             }
             if ($current['role']==='member' && $county!==$current['county']) {
                 if (!in_array($county,$this->serviceArea()->enabled(),true)) throw new ClubError('Choose an enabled service county.');

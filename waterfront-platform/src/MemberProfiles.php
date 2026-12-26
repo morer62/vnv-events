@@ -47,6 +47,7 @@ final class MemberProfiles
             // Existing profiles have neither permission. Avatar visibility is independent.
             'review_visible'=>($links['_visibility']['review'] ?? false) === true,
             'connections_visible'=>($links['_visibility']['connections'] ?? false) === true,
+            'show_county'=>($links['_visibility']['county'] ?? false) === true,
         ];
     }
 
@@ -103,6 +104,18 @@ final class MemberProfiles
         $this->query("INSERT INTO club_profile_details (user_id,share_with_attendees,interests,social_links) VALUES (?,?,'[]','[]') ".$upsert,[$u['id'],(int)$enabled]);
     }
 
+    public function saveCountyVisibility(array $u, bool $visible): void
+    {
+        $this->owner($u);
+        $stored = $this->query('SELECT social_links FROM club_profile_details WHERE user_id=?',[$u['id']])->fetchColumn();
+        $links = json_decode($stored ?: '[]',true,8,JSON_THROW_ON_ERROR);
+        $links['_visibility']['county'] = $visible;
+        $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+            ? 'ON DUPLICATE KEY UPDATE social_links=VALUES(social_links)' : 'ON CONFLICT(user_id) DO UPDATE SET social_links=excluded.social_links';
+        $this->query("INSERT INTO club_profile_details (user_id,share_with_attendees,interests,social_links) VALUES (?,0,'[]',?) ".$upsert,
+            [$u['id'],json_encode($links,JSON_THROW_ON_ERROR)]);
+    }
+
     public static function socialLinks(array $data, bool $fullLinks = false): array
     {
         $social = [];
@@ -142,9 +155,12 @@ final class MemberProfiles
             : 'ON CONFLICT(user_id) DO UPDATE SET share_with_attendees=excluded.share_with_attendees,interests=excluded.interests,social_links=excluded.social_links';
         $this->db->beginTransaction();
         try {
+            $this->query('UPDATE club_users SET status=status WHERE id=?',[$u['id']]);
+            $settings = $this->settings($u['id']);
+            $social['_visibility']['county'] = isChecked($data,'profile_editor') ? isChecked($data,'show_county') : $settings['show_county'];
             // Editing the introduction must not change unrelated photo preferences.
             if (isChecked($data,'profile_editor')) {
-                $shared=$this->settings($u['id'])['shared'];
+                $shared=$settings['shared'];
                 $tags=(bool)$this->club->community()->profile($u)['tag_opt_in'];
             }
             $this->club->community()->saveProfile($u,$bio,$area,$tags);

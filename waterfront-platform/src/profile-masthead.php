@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 // This header is for the signed-in owner only. A peer must never see the cover or portfolio.
 $organizationPage=$view==='organization';
-$partner=($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']);
+$partner=($home['onboarding_program']??'')==='sponsor' || (empty($home['onboarding_program']) && !empty($home['sponsor_profile']));
 $active=$u['status']==='active';
 $ownerCover=in_array(1,$profileSlots,true);
 $ownerAvatar=in_array(0,$profileSlots,true);
@@ -28,12 +28,14 @@ $roleLabel=$partner?'Waterfront Partner Circle':'The Waterfront Mom Club';
             <h1><?= h($identity) ?></h1>
             <?php if ($organizationPage): ?><p>Hosted by <?= h($u['name']) ?></p>
             <?php elseif ($partner && !empty($home['sponsor_profile']['organization'])): ?><p><?= h($home['sponsor_profile']['organization']) ?></p>
-            <?php elseif (!empty($home['member_region']['county'])): ?><p><?= panelIcon('pin') ?><?= h($home['member_region']['county']) ?> County</p><?php endif; ?>
+            <?php elseif (!empty($profileExtras['show_county']) && !empty($home['member_region']['county'])): ?><p><?= panelIcon('pin') ?><?= h($home['member_region']['county']) ?> County</p><?php endif; ?>
         </div>
         <?php if ($organizationPage && $home['sponsor_active']): ?>
             <a class="wf-portrait-primary" href="?view=hosted-experiences"><?= panelIcon('calendar') ?> Hosted Experiences</a>
         <?php elseif ($active && $partner && !$organizationPage): ?>
             <a class="wf-portrait-primary" href="?view=organization"><?= panelIcon('users') ?> My Organization</a>
+        <?php elseif (!$organizationPage && !empty($canApply)): ?>
+            <a class="wf-portrait-primary" href="?view=profile&amp;application=continue#membership-billing" data-wf-edit-application><?= panelIcon('user') ?> <?= $editingApplication?'Edit application':'Review profile' ?></a>
         <?php elseif ($active && $profileExtras && !$organizationPage): ?>
             <a class="wf-portrait-primary" href="#private-profile" data-wf-open="wf-edit-personal"><?= panelIcon('user') ?> Edit profile</a>
         <?php endif; ?>

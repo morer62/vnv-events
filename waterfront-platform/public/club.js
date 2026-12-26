@@ -95,7 +95,6 @@ if (guide && applicationDialog && typeof applicationDialog.showModal === 'functi
     const navigation = [...applicationDialog.querySelectorAll('[data-wf-step-link]')];
     const rate = content.querySelector('[data-wf-application-rate]');
     const progress = applicationDialog.querySelector('[data-wf-application-progress]');
-    const close = applicationDialog.querySelector('[data-wf-onboarding-close]');
     const steps = [...content.querySelectorAll('[data-wf-application-step]')];
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -133,7 +132,15 @@ if (guide && applicationDialog && typeof applicationDialog.showModal === 'functi
         showStep(current);
     }
     trigger.addEventListener('click', openApplication);
-    close.addEventListener('click', () => applicationDialog.close());
+    document.querySelector('[data-wf-edit-application]')?.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openApplication();
+    });
+    applicationDialog.querySelectorAll('[data-wf-onboarding-close]').forEach(button => {
+        button.hidden = false;
+        button.addEventListener('click', () => applicationDialog.close());
+    });
     applicationDialog.addEventListener('close', () => trigger.focus({preventScroll: true}));
     for (const link of navigation) link.addEventListener('click', () => showStep(link.dataset.wfStepLink));
     for (const back of content.querySelectorAll('[data-wf-application-back]')) back.hidden = false;

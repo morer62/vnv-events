@@ -6,7 +6,6 @@ $hasDetails=$memberProfile['bio']!=='' || $profileExtras['interests'] || $profil
 <section class="wf-profile-card wf-personal-space" id="private-profile" aria-labelledby="wf-space-title">
     <div class="wf-space-head">
         <div><p class="kicker">My space</p><h2 id="wf-space-title">About me</h2></div>
-        <?php if ($memberProfile['area']!==''): ?><span class="wf-review-place"><?= panelIcon('pin') ?><?= h($memberProfile['area']) ?></span><?php endif; ?>
     </div>
     <?php if ($hasDetails): ?>
         <?php wfProfileAbout($memberProfile + $profileExtras); ?>
@@ -23,9 +22,10 @@ $hasDetails=$memberProfile['bio']!=='' || $profileExtras['interests'] || $profil
         <div class="wf-profile-intro"><strong>My bio</strong> <small>Up to 400 characters</small>
             <?php wfEditor('bio',$retry?inputText($_POST,'bio'):$memberProfile['bio'],400,4,false,'My bio'); ?>
         </div>
-        <label>Area <span class="wf-profile-optional">(private, city or neighborhood only)</span>
+        <label>City, neighborhood or address <span class="wf-profile-optional">(private)</span>
             <input name="area" maxlength="80" value="<?= h($retry?inputText($_POST,'area'):$memberProfile['area']) ?>">
         </label>
+        <label class="choice"><input type="checkbox" name="show_county" value="1"<?= ($retry?isChecked($_POST,'show_county'):$profileExtras['show_county'])?' checked':'' ?>> Show my county on my profile</label>
         <fieldset class="wf-profile-interests">
             <legend>My interests</legend>
             <?php foreach (WebsiteRequests::INTERESTS as $key=>[$name]): ?>

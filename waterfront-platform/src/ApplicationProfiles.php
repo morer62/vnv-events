@@ -99,12 +99,7 @@ final class ApplicationProfiles
         $this->club->rate('application-preferences', $member['id'], 30, 3600);
         $this->db->beginTransaction();
         try {
-            $this->query('UPDATE club_users SET status=status WHERE id=?', [$member['id']]);
-            if ($this->query("SELECT status FROM club_users WHERE id=? AND role='member'", [$member['id']])->fetchColumn() !== 'pending'
-                || ($this->club->billing()->path($member)['program'] ?? '') !== 'member'
-                || $this->query("SELECT 1 FROM club_membership_requests WHERE user_id=? AND kind='initial'", [$member['id']])->fetchColumn()) {
-                throw new ClubError('Your application is no longer open for edits.', 409);
-            }
+            $this->club->billing()->lockApplication($member,'member');
             if (!$this->details($member, $member['id'])) throw new ClubError('Save your photo and introduction first.');
             $update = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
                 ? 'ON DUPLICATE KEY UPDATE interests=VALUES(interests),outings=VALUES(outings),social_links=VALUES(social_links),updated_at=VALUES(updated_at)'
@@ -121,7 +116,7 @@ final class ApplicationProfiles
         }
     }
 
-    public function save(array $member, string $introduction, string $phone, ?string $image): void
+    public function save(array $member, string $introduction, string $phone, ?string $image, array $data=[]): void
     {
         $this->requirePendingMember($member);
         $introduction = trim($introduction);
@@ -133,13 +128,8 @@ final class ApplicationProfiles
         $jpeg = $image !== null ? Community::normalizePhoto($image) : null;
         $this->db->beginTransaction();
         try {
-            $this->query('UPDATE club_users SET status=status WHERE id=?', [$member['id']]);
-            if ($this->query("SELECT status FROM club_users WHERE id=? AND role='member'", [$member['id']])->fetchColumn() !== 'pending') {
-                throw new ClubError('This profile can no longer be edited.', 409);
-            }
-            if ($this->query("SELECT 1 FROM club_membership_requests WHERE user_id=? AND kind='initial' AND state IN ('offer_pending','fulfilled')", [$member['id']])->fetchColumn()) {
-                throw new ClubError('Your application has already been approved. Contact the club team for changes.', 409);
-            }
+            $this->club->billing()->lockApplication($member,'member');
+            $this->club->saveApplicationContact($member,$data,$phone);
             if ($this->details($member, $member['id'])) {
                 $this->query('UPDATE club_application_profiles SET introduction=?,phone=?,jpeg=COALESCE(?,jpeg),updated_at=? WHERE user_id=?',
                     [$introduction,$phone,$jpeg,time(),$member['id']]);

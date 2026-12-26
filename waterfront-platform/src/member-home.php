@@ -54,7 +54,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     </section>
 
     <?php if (!$memberActive): ?>
-    <?php if (!empty($canApply) && $showApplicationInvite): ?>
+    <?php if (!empty($canApply) && !$editingApplication && $showApplicationInvite): ?>
         <dialog class="wf-application-invite" aria-labelledby="wf-invite-title" data-wf-application-invite>
             <div class="wf-invite-art"><img src="assets.php?file=home-terrace" alt="" width="1440" height="960"></div>
             <div class="wf-invite-copy">
