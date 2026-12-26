@@ -716,13 +716,13 @@ try {
         await page.getByRole('link',{name:'View payment status'}).click();
         const annual = page.locator('#membership-billing');
         assert.equal(await annual.getByRole('button',{name:'Edit application'}).count(),0);
-        const paymentCard=annual.getByRole('region',{name:program==='sponsor'?/annual sponsor membership/:/founding membership|annual membership/i});
+        const paymentCard=annual.getByRole('region',{name:program==='sponsor'?/annual sponsor membership/:/annual membership/i});
         await paymentCard.getByText('Approved membership',{exact:true}).waitFor();
         approvedAmounts.set(program,await paymentCard.locator('.wf-billing-amount').innerText());
         await paymentCard.getByText('Scheduled opening',{exact:true}).waitFor();
         await annual.locator('time').waitFor();
         assert.equal(await annual.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
-        assert.match(await annual.getByRole('list',{name:'Membership statements'}).innerText(),program==='sponsor' ? /sponsor membership/ : /founding membership|Waterfront annual membership/i);
+        assert.match(await annual.getByRole('list',{name:'Membership statements'}).innerText(),program==='sponsor' ? /sponsor membership/ : /Waterfront annual membership/i);
         assert.ok(await annual.evaluate(node=>node.getBoundingClientRect().right<=innerWidth+1 && node.scrollWidth<=node.clientWidth+1),'the payment view fits without horizontal scrolling');
         await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
         await page.locator('.wf-topbar .wf-avatar').waitFor();

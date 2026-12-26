@@ -236,18 +236,18 @@ try {
     const billingPage=await (await fetch(base+'/index.php?'+billingView+'&edit=1',{headers:{Cookie:adminCookie}})).text();
     assert.match(billingPage,/Membership Pricing &amp; Payments/);
     assert.match(billingPage,/value="\$290\.00"/);
-    assert.match(billingPage,/value="\$101\.50"/);
+    assert.doesNotMatch(billingPage,/founder_price|Founding member/);
     assert.match(billingPage,/>Closed<\/strong>/);
     assert.doesNotMatch(billingPage,/wf-table-wrap[^>]+Membership rates and schedule/);
     const rateRetry=await webAction(billingView+'&edit=1',adminCookie,{action:'membership-billing-save',
-        member_price:'$303.25',founder_price:'$350.00',sponsor_price:'$499.00',opens_at:'2027-01-08T09:30'});
+        member_price:'$303.25',sponsor_price:'$499.00',opens_at:'2026-12-08T09:30'});
     assert.equal(rateRetry.status,422);
     const rateRetryHtml=await rateRetry.text();
-    assert.match(rateRetryHtml,/The founding rate must be below the standard member price/);
+    assert.match(rateRetryHtml,/Choose a valid Eastern date and time/);
     assert.match(rateRetryHtml,/name="member_price" value="\$303\.25"/);
     assert.match(rateRetryHtml,/name="sponsor_price" value="\$499\.00"/);
-    assert.match(rateRetryHtml,/name="opens_at"[^>]*value="2027-01-08T09:30"/);
-    assert.match(rateRetryHtml,/<dt>Standard member<\/dt><dd>\$290\.00<\/dd>/,'invalid edits do not change the stored prices');
+    assert.match(rateRetryHtml,/name="opens_at"[^>]*value="2026-12-08T09:30"/);
+    assert.match(rateRetryHtml,/<dt>Member<\/dt><dd>\$290\.00<\/dd>/,'invalid edits do not change the stored prices');
     assert.equal((await webAction(billingView,adminCookie,{action:'membership-billing-toggle',enabled:'1'})).status,422,'do not enable without an opening time');
     assert.equal((await api('membership-billing-toggle',{enabled:true},staff.token)).status,403,'Level 4 cannot open online membership checkout');
     const annualQA = await verifiedAccount('annual-qa@example.test','Annual Profile QA');
@@ -255,7 +255,7 @@ try {
     const accountView='view=profile';
     assert.equal((await webAction(accountView,annualCookie,{action:'membership-path-save',program:'member'})).status,303);
     const annualProfile = await (await fetch(base+'/index.php?'+accountView,{headers:{Cookie:annualCookie}})).text();
-    assert.match(annualProfile,/Founding price reserved: \$101\.50/);
+    assert.match(annualProfile,/\$290\.00 USD per year/);
     assert.doesNotMatch(annualProfile,/>Send application for review</);
     assert.equal((await webAction(accountView,annualCookie,{action:'annual-membership-request'})).status,422);
     const profileForm = new FormData();
@@ -908,7 +908,8 @@ try {
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     await page.goto(base+'/index.php?'+billingView,{waitUntil:'domcontentloaded'});
                     const ratesCard=page.getByRole('region',{name:'Membership rates and schedule'});
-                    await ratesCard.getByText('$101.50',{exact:true}).waitFor();
+                    await ratesCard.getByText('$290.00',{exact:true}).waitFor();
+                    assert.equal(await ratesCard.locator('dt').count(),2);
                     assert.equal(await ratesCard.getByRole('table').count(),0);
                     await page.getByRole('link',{name:'Set opening time',exact:true}).click();
                     await page.waitForLoadState('load');

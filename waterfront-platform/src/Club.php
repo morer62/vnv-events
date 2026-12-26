@@ -187,7 +187,7 @@ final class Club
                     [$id, $email, $name, $hash, $now, self::TERMS, $now]);
                 $this->query('INSERT INTO club_member_regions (user_id,county,referral_code,referred_by) VALUES (?,?,?,?)',
                     [$id,$county,strtoupper(substr(self::issueId(),0,10)),$referrer]);
-                $this->billing()->enroll($id, $now, $program ?: null);
+                $this->billing()->enroll($id, $program ?: null);
                 return $this->token($id, 'verify', 86400);
             });
         } catch (PDOException $e) {
@@ -290,7 +290,7 @@ final class Club
                     [$hash,$now,$now,self::TERMS,$now,$id])->rowCount()) {
                 throw new ClubError('This invitation is invalid or has expired.');
             }
-            $this->billing()->enroll($id,$now,$draft['program']);
+            $this->billing()->enroll($id,$draft['program']);
             if ($draft['program']==='sponsor') {
                 $this->sponsors()->save(['id'=>$id,'role'=>'member','status'=>'pending','verified_at'=>$now],$draft);
             }

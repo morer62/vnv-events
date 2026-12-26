@@ -1,5 +1,5 @@
 <?php declare(strict_types=1); ?>
-<p><strong><?= h($annualOffer['concept']) ?> · <?= h(MembershipBilling::dollars((int)$annualOffer['amount_cents'])) ?> USD</strong></p>
+<p><strong><?= h(MembershipBilling::displayConcept($annualOffer['concept'])) ?> · <?= h(MembershipBilling::dollars((int)$annualOffer['amount_cents'])) ?> USD</strong></p>
 <?php if ($annualOffer['sandbox_at']): ?>
 <p>Test payment confirmed. No real charge was made. Access is granted separately by Level 1.</p>
 <?php elseif ($annualOffer['ends_at']): ?>

@@ -48,9 +48,7 @@ $stepLabels = $currentProgram === 'sponsor'
         <?php endif; ?>
         <?php if ($currentProgram): ?>
         <p class="wf-application-rate" data-wf-application-rate><strong><?= h(MembershipBilling::PROGRAMS[$currentProgram]) ?></strong>
-            <?php if ($currentProgram==='member' && $reservedFounder!==null): ?> · Founding price reserved: <?= h(MembershipBilling::dollars((int)$reservedFounder)) ?> USD for the first year.
-            <?php elseif ($currentProgram==='member'): ?> · <?= h(MembershipBilling::dollars((int)$annualRates['member_cents'])) ?> USD per year.
-            <?php elseif ($annualRates['sponsor_cents']!==null): ?> · <?= h(MembershipBilling::dollars((int)$annualRates['sponsor_cents'])) ?> USD per year.
+            <?php if ($annualRate!==null): ?> · <?= h(MembershipBilling::dollars($annualRate)) ?> USD per year.
             <?php else: ?> · Annual sponsor pricing will be announced here.<?php endif; ?>
         </p>
         <?php endif; ?>

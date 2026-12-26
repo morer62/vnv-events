@@ -6,9 +6,7 @@ final class MembershipBilling
 {
     public const PROGRAMS = ['member'=>'Member','sponsor'=>'Vendor / Sponsor'];
     public const MINIMUM_OPEN = '2027-01-01 00:00:00';
-    public const FOUNDING_CLOSE = '2027-01-16 00:00:00';
     private const INITIAL_MEMBER_CENTS = 29000;
-    private const INITIAL_FOUNDER_CENTS = 10150;
     private const ET = 'America/New_York';
     public const SANDBOX_SPONSOR_CONCEPT = 'Waterfront sponsor · Sandbox only';
 
@@ -21,7 +19,6 @@ final class MembershipBilling
         return $stmt;
     }
 
-    public static function cutoff(): int { return (new DateTimeImmutable(self::FOUNDING_CLOSE, new DateTimeZone(self::ET)))->getTimestamp(); }
     public static function date(int $timestamp): string { return (new DateTimeImmutable('@'.$timestamp))->setTimezone(new DateTimeZone(self::ET))->format('j M Y · g:i A T'); }
     public static function dollars(int $cents): string { return '$' . number_format($cents / 100, 2, '.', ','); }
 
@@ -48,38 +45,48 @@ final class MembershipBilling
     public static function install(PDO $db): void
     {
         $prefix = $db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
+        // Existing installations require this legacy column at insert time.
         $db->prepare("$prefix INTO club_membership_billing (id,member_cents,founder_cents,updated_at) VALUES (1,?,?,?)")
-            ->execute([self::INITIAL_MEMBER_CENTS,self::INITIAL_FOUNDER_CENTS,time()]);
-        $db->prepare("$prefix INTO club_membership_paths (user_id,founder_cents,updated_at)
-            SELECT id,?,? FROM club_users WHERE role='member' AND created_at<?")->execute([self::INITIAL_FOUNDER_CENTS,time(),self::cutoff()]);
+            ->execute([self::INITIAL_MEMBER_CENTS,self::INITIAL_MEMBER_CENTS,time()]);
+        $db->prepare("$prefix INTO club_membership_paths (user_id,updated_at)
+            SELECT id,? FROM club_users WHERE role='member'")->execute([time()]);
     }
 
     public function configuration(): ?array
     {
         try {
-            return $this->q('SELECT member_cents,founder_cents,sponsor_cents,payments_enabled,opens_at FROM club_membership_billing WHERE id=1')->fetch() ?: null;
+            return $this->q('SELECT member_cents,sponsor_cents,payments_enabled,opens_at FROM club_membership_billing WHERE id=1')->fetch() ?: null;
         } catch (PDOException $e) {
             if ($e->getCode() === '42S02' || str_contains($e->getMessage(),'no such table: club_membership_billing')) return null;
             throw $e;
         }
     }
 
-    public function enroll(string $id, int $createdAt, ?string $program): void
+    public static function rate(array $rates, string $program): ?int
     {
-        $rates = $this->configuration();
-        if (!$rates || ($program === null && $createdAt >= self::cutoff())) return;
-        $operation = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
-        $this->q("$operation INTO club_membership_paths (user_id,program,founder_cents,updated_at) VALUES (?,?,?,?)",
-            [$id,$program,$createdAt < self::cutoff() ? (int)$rates['founder_cents'] : null,time()]);
+        $cents = $rates[$program.'_cents'] ?? null;
+        return $cents === null ? null : (int)$cents;
     }
 
-    public function save(array $admin, string $member, string $founder, string $sponsor, string $datetime, bool $enabled): void
+    public static function displayConcept(string $concept): string
+    {
+        return $concept==='Waterfront founding membership · 1 year' ? 'Waterfront annual membership' : $concept;
+    }
+
+    public function enroll(string $id, ?string $program): void
+    {
+        if (!$this->configuration()) return;
+        $operation = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
+        $this->q("$operation INTO club_membership_paths (user_id,program,updated_at) VALUES (?,?,?)",[$id,$program,time()]);
+    }
+
+    public function save(array $admin, string $member, string $sponsor, string $datetime, bool $enabled): void
     {
         $this->club->staffOnly($admin,true);
+        $current=$this->configuration();
+        if (!$current) throw new ClubError('Run the Waterfront migration first.',503);
         $member = self::parseDollars($member,9999999,100);
-        $founder = self::parseDollars($founder,9999999,100);
-        if ($founder >= $member) throw new ClubError('The founding rate must be below the standard member price.');
-        $sponsor = trim($sponsor) === '' ? null : self::parseDollars($sponsor,9999999,100);
+        $sponsor = trim($sponsor) === '' && $current['sponsor_cents']===null ? null : self::parseDollars($sponsor,9999999,100);
         $opens = null;
         if ($datetime !== '') {
             $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$datetime,new DateTimeZone(self::ET));
@@ -88,9 +95,8 @@ final class MembershipBilling
             $opens = $date->getTimestamp();
         }
         if ($enabled && !$opens) throw new ClubError('Set an opening date and time first.');
-        if (!$this->configuration()) throw new ClubError('Run the Waterfront migration first.',503);
-        $this->q('UPDATE club_membership_billing SET member_cents=?,founder_cents=?,sponsor_cents=?,payments_enabled=?,opens_at=?,updated_at=?,updated_by=? WHERE id=1',
-            [$member,$founder,$sponsor,$enabled?1:0,$opens,time(),$admin['id']]);
+        $this->q('UPDATE club_membership_billing SET member_cents=?,sponsor_cents=?,payments_enabled=?,opens_at=?,updated_at=?,updated_by=? WHERE id=1',
+            [$member,$sponsor,$enabled?1:0,$opens,time(),$admin['id']]);
         $this->club->audit($admin['id'],'membership_billing_settings','annual');
     }
 
@@ -134,13 +140,13 @@ final class MembershipBilling
     public function path(array $member): ?array
     {
         $this->member($member);
-        return $this->configuration() ? ($this->q('SELECT * FROM club_membership_paths WHERE user_id=?',[$member['id']])->fetch() ?: null) : null;
+        return $this->configuration() ? ($this->q('SELECT user_id,program,vendor_title,vendor_plan,vendor_price,updated_at FROM club_membership_paths WHERE user_id=?',[$member['id']])->fetch() ?: null) : null;
     }
 
     public function reviewPath(array $operator, string $memberId): ?array
     {
         $this->club->staffOnly($operator);
-        return $this->q('SELECT * FROM club_membership_paths WHERE user_id=?',[$memberId])->fetch() ?: null;
+        return $this->q('SELECT user_id,program,vendor_title,vendor_plan,vendor_price,updated_at FROM club_membership_paths WHERE user_id=?',[$memberId])->fetch() ?: null;
     }
 
     public function lockApplication(array $member, string $program): string
@@ -167,7 +173,7 @@ final class MembershipBilling
         $this->db->beginTransaction();
         try {
             $this->q('UPDATE club_users SET status=status WHERE id=?',[$member['id']]);
-            $stored = $this->q("SELECT created_at,status FROM club_users WHERE id=? AND role='member' AND verified_at IS NOT NULL",[$member['id']])->fetch();
+            $stored = $this->q("SELECT status FROM club_users WHERE id=? AND role='member' AND verified_at IS NOT NULL",[$member['id']])->fetch();
             if (!$stored || $stored['status']==='suspended') throw new ClubError('Profile access is unavailable.',403);
             $old = $this->path($member);
             if ($changeRequested) {
@@ -179,7 +185,7 @@ final class MembershipBilling
             } elseif ($this->q("SELECT 1 FROM club_membership_requests WHERE user_id=? AND kind='initial'",[$member['id']])->fetchColumn()) {
                 throw new ClubError('Open your application to change its profile type.',409);
             }
-            $this->enroll($member['id'],(int)$stored['created_at'],$program);
+            $this->enroll($member['id'],$program);
             $this->q('UPDATE club_membership_paths SET program=?,updated_at=? WHERE user_id=?',[$program,time(),$member['id']]);
             $this->db->commit();
         } catch (Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
@@ -294,7 +300,7 @@ final class MembershipBilling
             $memberId = $this->q('SELECT user_id FROM club_membership_requests WHERE id=?',[$id])->fetchColumn();
             if ($memberId) $this->q('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
             $this->q('UPDATE club_membership_requests SET state=state WHERE id=?',[$id]);
-            $request = $this->q("SELECT r.user_id,r.state,r.kind,u.status,u.email,u.verified_at,p.program,p.founder_cents,p.vendor_title,
+            $request = $this->q("SELECT r.user_id,r.state,r.kind,u.status,u.email,u.verified_at,p.program,p.vendor_title,
                 COALESCE(g.county,'') AS county FROM club_membership_requests r
                 JOIN club_users u ON u.id=r.user_id JOIN club_membership_paths p ON p.user_id=r.user_id
                 LEFT JOIN club_member_regions g ON g.user_id=r.user_id WHERE r.id=? AND r.kind IN ('initial','renewal') AND u.role='member'",[$id])->fetch();
@@ -304,33 +310,31 @@ final class MembershipBilling
                 throw new ClubError('No eligible annual request was found.',409);
             $this->club->guardAnnualCapacity($request['county'],$request['user_id']);
             $rates = $this->configuration();
+            if (!$rates) throw new ClubError('Membership setup is not ready.',503);
             $program = $request['program'];
             if (!isset(self::PROGRAMS[$program])) throw new ClubError('The applicant needs to select a profile type.');
+            $price = self::rate($rates,$program);
             if ($program==='member' && $request['kind']==='initial' && !$this->club->applicationProfiles()->details($admin, $request['user_id'])) {
                 throw new ClubError('The member must complete their application profile before approval.',409);
             }
-            $testPrice = null;
+            $concept = $program==='sponsor' ? 'Waterfront annual sponsor membership' : 'Waterfront annual membership';
             if ($program==='sponsor') {
                 $business=$this->club->sponsors()->details($admin,$request['user_id']);
                 if ($business && (!$business['categories'] || ($business['vendor'] && !$business['first_experience_id']))) {
                     throw new ClubError('The sponsor needs to complete the profile and first experience before approval.',409);
                 }
-                if ($rates['sponsor_cents']===null) {
+                if ($price===null) {
                     $raw=setting('WATERFRONT_ANNUAL_SANDBOX_SPONSOR_CENTS');
                     if ($request['kind']!=='initial' || !$this->club->paymentProviders()->annualSandboxReady($request['email'])
                         || !preg_match('/\A[1-9][0-9]{2,5}\z/D',$raw)) throw new ClubError('Set an annual sponsor price first.');
-                    $testPrice=(int)$raw;
+                    $price=(int)$raw;
+                    $concept=self::SANDBOX_SPONSOR_CONCEPT;
                 }
                 if ($request['vendor_title'] && !$vendorVerified)
                     throw new ClubError('Review the vendor’s first experience and preferential pricing before authorizing payment.');
                 if ($this->q('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$request['user_id']])->fetchColumn()!=='approved')
                     throw new ClubError('Approve the organization in Sponsor profiles first.');
             }
-            $founder = $request['kind']==='initial' ? $request['founder_cents'] : null;
-            $price = (int)($program==='sponsor' ? ($testPrice ?? $rates['sponsor_cents']) : ($founder ?? $rates['member_cents']));
-            $concept = $program==='sponsor' ? 'Waterfront annual sponsor membership'
-                : ($founder!==null ? 'Waterfront founding membership · 1 year' : 'Waterfront annual membership');
-            if ($testPrice!==null) $concept=self::SANDBOX_SPONSOR_CONCEPT;
             $offerId = Club::issueId();
             $this->q("INSERT INTO club_membership_offers (id,request_id,user_id,concept,amount_cents,agreement_text,state,created_by,created_at,offered_at)
                 VALUES (?,?,?,?,?,'','direct',?,?,?)",[$offerId,$id,$request['user_id'],$concept,$price,$admin['id'],time(),time()]);

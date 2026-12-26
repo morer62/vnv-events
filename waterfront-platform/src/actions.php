@@ -516,7 +516,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'The email service accepted the private membership notice. No payment was initiated.'];
         case 'membership-billing-save':
             $result = $club->billing()->configuration();
-            $club->billing()->save($u,inputText($data,'member_price'),inputText($data,'founder_price'),
+            $club->billing()->save($u,inputText($data,'member_price'),
                 inputText($data,'sponsor_price'),inputText($data,'opens_at'),!empty($result['payments_enabled']));
             return ['message'=>'Annual prices and Eastern opening time saved.'];
         case 'membership-billing-toggle':

@@ -51,7 +51,7 @@ $state = match (true) {
     $annualDirect !== null && $annualGate['open'] => ['Approved · Ready to pay','Your membership payment is available in your account.','View payment', 4],
     $annualDirect !== null => ['Application approved','No payment is due yet. Your approved price is reserved.','View payment status', 4],
     $annualStatus === 'offer_pending' => ['Application approved','Check your membership agreements for the next step.','View membership', 4],
-    $publishedSponsor && $annualStatus==='requested' => ['Profile published','Your organization is visible to club members. The club will confirm your annual membership price here.','View membership',4],
+    $publishedSponsor && $annualStatus==='requested' => ['Profile published','Your organization is visible to club members. Your payment status will appear here.','View membership',4],
     $annualStatus === 'requested' && $program==='member' && !$initialProfile => ['Profile incomplete','Add your photo and introduction so the club team can review your application.','Continue my application', 2],
     $annualStatus !== '' => ['In review','You can update your application until the Waterfront team approves it.','Edit application', $applicationStep],
     $program === '' => ['Choose your profile type','Select Member or Vendor / Sponsor to continue.','Continue my application', 1],

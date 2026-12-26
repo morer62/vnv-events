@@ -1230,7 +1230,7 @@ $selected = null;
         !empty($row['verified_at']) => 'Payment verified · Awaiting activation',
         $row['offer_state']==='direct' => $checkoutOpen ? 'Awaiting payment' : 'Approved · Checkout closed',
         $row['review_state']==='offer_pending' => 'Approved · Agreement',
-        $row['published_at']!==null => 'Published · Payment pending setup',
+        $row['published_at']!==null => isset($annualBillingReady['sponsor_cents']) ? 'Published · Awaiting authorization' : 'Published · Set sponsor rate',
         !$row['request_id'] => 'Not submitted',
         $queueTab==='applications' && $row['program']==='member' && !$row['has_profile'] => 'Profile incomplete',
         default => 'In review',
@@ -1263,7 +1263,9 @@ $applicationProfile = $admin && ($annualPath['program'] ?? '')==='member' ? $clu
 <?php if ($admin && ($contactEmail=$club->managedAccount($u,$applicant['id'])['contact_email']) && $contactEmail!==$applicant['email']): ?>
     <p>Contact email · <a href="mailto:<?= h($contactEmail) ?>"><?= h($contactEmail) ?></a></p>
 <?php endif; ?>
-<?php if (!empty($annualPath['program'])): ?><p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?><?= $annualPath['program']==='member' && $annualPath['founder_cents']!==null ? ' · Founding rate reserved' : '' ?></p><?php endif; ?>
+<?php if (!empty($annualPath['program'])): $rate=MembershipBilling::rate($annualBillingReady,$annualPath['program']); ?>
+    <p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?><?= !$annualOffer && $rate!==null ? ' · '.h(MembershipBilling::dollars($rate)).' USD per year' : '' ?></p>
+<?php endif; ?>
 <?php if ($admin && ($annualPath['program'] ?? '')==='member') wfReviewIdentity($club,$u,$applicant,$applicationProfile); ?>
 <?php $isSponsorApplication=($applicant['program'] ?? '')==='sponsor';
 if ($admin && $isSponsorApplication) require dirname(__DIR__).'/src/sponsor-dossier.php'; ?>
@@ -1277,7 +1279,7 @@ if (!empty($annualPath['program'])):
     if (!$applicant['request_id']): ?><p>Registered. Membership request not yet submitted.</p><?php
     elseif ($admin && $annualPath['program']==='member' && !$applicationProfile): ?><p>Profile incomplete: waiting for the member’s introduction and photo.</p><?php
     elseif ($admin && $isSponsorApplication && !$canAuthorizeSponsor): ?>
-    <p>The annual sponsor price is missing. <a href="?view=operations&amp;section=annual-billing">Set membership pricing</a> to authorize payment.</p>
+    <p><a href="?view=operations&amp;section=annual-billing&amp;edit=1#sponsor-price">Set the annual sponsor rate</a> to authorize payment.</p>
     <?php elseif ($admin && (!$isSponsorApplication || $publicationApproved)): startForm('annual-membership-approve',['request'=>$applicant['request_id']]);
         if ($annualPath['vendor_title']): ?>
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
@@ -1296,9 +1298,14 @@ $annualOffer = $annualBillingReady ? $club->billing()->offerForRequest($renewal[
 ?><article class="wf-membership-entry" id="renewal-<?= h($renewal['id']) ?>"><h2><?= h($renewal['name']) ?></h2><p><?= h($renewal['email']) ?> · <?= h(eastern($renewal['created_at'])) ?> · <?= h($selected['label']) ?></p>
 <?php if ($annualOffer): require dirname(__DIR__) . '/src/annual-approval.php';
 elseif ($renewal['state']==='requested'):
-if ($admin) courtesyTermForm($renewal['user_id'],'member',true);
+if ($admin) courtesyTermForm($renewal['user_id'],($annualPath['program'] ?? '')==='sponsor'?'sponsor':'member',true);
 if (!empty($annualPath['program'])):
-    if ($admin): startForm('annual-membership-approve',['request'=>$renewal['id']]);
+    $rate=MembershipBilling::rate($annualBillingReady,$annualPath['program']);
+    if ($admin && $rate===null): ?>
+        <p><a href="?view=operations&amp;section=annual-billing&amp;edit=1#sponsor-price">Set the annual sponsor rate</a> to authorize renewal.</p>
+    <?php elseif ($admin): ?>
+        <p><?= h(MembershipBilling::PROGRAMS[$annualPath['program']]) ?> · <?= h(MembershipBilling::dollars($rate)) ?> USD per year</p>
+        <?php startForm('annual-membership-approve',['request'=>$renewal['id']]);
         if ($annualPath['vendor_title']): ?><label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> Vendor participation and preferential pricing reviewed.</label><?php endif;
         button('Authorize annual renewal payment');
     endif;

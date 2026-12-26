@@ -162,7 +162,8 @@ final class WebsiteRequests
             WHERE w.status=? ORDER BY w.received_at DESC,w.id DESC LIMIT 25 OFFSET $offset");
         $query->execute([$tab]);
         return ['items'=>$query->fetchAll(), 'counts'=>$counts, 'tab'=>$tab, 'page'=>$page, 'pages'=>$pages,
-            'checkout_open'=>$this->club->billing()->gate()['open']];
+            'checkout_open'=>$this->club->billing()->gate()['open'],
+            'sponsor_rate_set'=>isset($this->club->billing()->configuration()['sponsor_cents'])];
     }
 
     /** Only staff reviewing a verified account may join its public intake. */

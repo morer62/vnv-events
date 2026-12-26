@@ -958,6 +958,9 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-billing-rates-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .7rem}
 .wf-panel #content .wf-billing-rates-heading a{min-height:44px;border-radius:.6rem}
 .wf-billing-rates dd{font:400 clamp(1.2rem,2.5vw,1.65rem)/1.22 var(--serif,Georgia,serif)}
+.wf-billing-rates{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+#sponsor-price{scroll-margin-top:6rem}
+.wf-panel #content .wf-billing-editor .wf-annual-fields input{min-width:0;width:100%}
 .wf-billing-rates small{font-size:.8rem;color:#486257}
 .wf-panel #content .wf-billing-editor{margin:.88rem 0 0;padding-top:.7rem;border-top:1px solid #dce4d8}
 .wf-billing-editor :is(label,input){min-width:0;max-width:100%}

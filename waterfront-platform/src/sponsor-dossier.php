@@ -3,7 +3,7 @@ $serviceOwner=$applicant['id'];
 $sponsor=$club->sponsors()->workspace($u,person:$serviceOwner)[0] ?? null;
 $business=$club->sponsors()->details($u,$serviceOwner);
 $publicationApproved=$club->sponsors()->publication($serviceOwner);
-$canAuthorizeSponsor=!empty($annualBillingReady['sponsor_cents']) || $club->billing()->gate(null,$applicant['email'])['sandbox'];
+$canAuthorizeSponsor=MembershipBilling::rate($annualBillingReady,'sponsor')!==null || $club->billing()->gate(null,$applicant['email'])['sandbox'];
 $reviewExperience=null;
 $reviewPrice=MembershipBilling::displayVendorPrice($annualPath['vendor_price'] ?? '');
 if (!empty($business['first_experience_id'])) {

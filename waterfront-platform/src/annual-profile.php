@@ -4,7 +4,7 @@ if (!$onboarding) return;
 $annualRates = $annualBilling->configuration();
 $statements = $annualStatements;
 $currentProgram = $onboarding['program'];
-$reservedFounder = $annualPath['founder_cents'] ?? null;
+$annualRate = MembershipBilling::rate($annualRates,$currentProgram);
 $paymentDue = $annualDirect && !$annualDirect['verified_at'] && !$annualDirect['paid_at'];
 $canCheckout = $annualGate['open'] || ($annualGate['sandbox'] && !$annualSandboxConfirmed);
 $payLabel = $annualGate['sandbox'] ? 'Make a test payment' : 'Pay annual membership';
@@ -17,7 +17,7 @@ $canCheckout = $canCheckout && $cardProvider !== null;
         if ($checkoutRetryAfter !== null): ?>Try again in about <?= h($checkoutRetryAfter) ?> seconds. You can also reload My Membership after the wait.<?php endif; ?></div>
     <?php if ($paymentDue): ?>
     <section class="wf-billing-card" aria-labelledby="wf-pay-next">
-        <div><p class="kicker">Approved membership</p><h3 id="wf-pay-next"><?= h($annualDirect['concept']) ?></h3>
+        <div><p class="kicker">Approved membership</p><h3 id="wf-pay-next"><?= h(MembershipBilling::displayConcept($annualDirect['concept'])) ?></h3>
         <p><?= $annualGate['sandbox'] ? 'Test mode · No real charge will be made.' : ($canCheckout ? 'One year of membership. Pay securely here.' : 'No payment is due yet. Your approved price is reserved.') ?></p></div>
         <p class="wf-billing-amount"><?= h(MembershipBilling::dollars((int)$annualDirect['amount_cents'])) ?> <small>USD</small></p>
         <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Test payment confirmed</strong><p>No real payment was recorded and your membership was not activated.</p></div><?php endif; ?>
@@ -30,6 +30,9 @@ $canCheckout = $canCheckout && $cardProvider !== null;
     </section>
     <?php else: ?><div class="wf-onboarding-status"><strong><?= h($onboarding['label']) ?></strong>
         <?php if ($u['status']!=='active'): ?><p><?= h($onboarding['next']) ?></p><?php endif; ?></div>
+        <?php if ($publishedSponsor && $annualStatus==='requested' && $annualRate!==null): ?>
+            <p><?= h(MembershipBilling::dollars($annualRate)) ?> USD per year · Awaiting payment authorization</p>
+        <?php endif; ?>
     <?php endif; ?>
     <?php require __DIR__ . '/profile-access.php'; ?>
     <?php if ($canApply) require __DIR__ . '/application-form.php'; ?>
@@ -48,7 +51,7 @@ $canCheckout = $canCheckout && $cardProvider !== null;
         <?php else: ?><h3 id="wf-statements-title">Membership statements</h3><?php endif; ?>
         <ul class="wf-billing-history" aria-labelledby="wf-statements-title">
         <?php foreach ($statements as $statement): $paid = $statement['paid_at'] ?? $statement['verified_at']; ?>
-            <li><div><strong><?= h($statement['concept']) ?></strong>
+            <li><div><strong><?= h(MembershipBilling::displayConcept($statement['concept'])) ?></strong>
                 <?php if ($statement['sandbox_payment']): ?><small>Test transaction · No real charge</small><?php endif; ?></div>
                 <span class="wf-billing-history-amount"><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:(int)$statement['amount_cents'])) ?> USD</span>
                 <p class="wf-billing-history-status"><span class="wf-user-badge<?= $statement['paid_at']?' is-active':'' ?>"><?= h(match (true) {
