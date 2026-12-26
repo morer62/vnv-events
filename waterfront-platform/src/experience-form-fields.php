@@ -25,10 +25,24 @@ $draftValue=static fn(string $key,string $saved=''): string=>isset($draftInput) 
     <?php if ($previousPrice!=='' && $savedPrice===''): ?><p>Previous pricing note: <?= h($previousPrice) ?></p><?php endif; ?>
     <label class="choice"><input type="checkbox" name="monthly_commitment" value="1" required<?= $draftValue('monthly_commitment',$annualPath['vendor_title']?'1':'')==='1'?' checked':'' ?>> I will offer at least one experience each month at preferred member pricing.</label>
 <?php endif; ?>
-<div class="wf-invite-fields">
-    <?php foreach (['starts'=>'Start (Eastern)','ends'=>'End (Eastern)','deadline'=>'Registration deadline (Eastern)'] as $key=>$label):
-        $dbKey = $key==='deadline' ? 'deadline' : $key.'_at';
-        field($label,$key,'datetime-local','',$draftValue($key,isset($draftExperience[$dbKey])?easternInput($draftExperience[$dbKey]):''));
-    endforeach; ?>
-</div>
+<?php
+$startLocal=isset($draftExperience['starts_at']) ? easternInput($draftExperience['starts_at']) : '';
+$duration=isset($draftExperience['ends_at']) ? (int)ceil(($draftExperience['ends_at']-$draftExperience['starts_at'])/60) : 120;
+$selectedDuration=(int)$draftValue('duration_minutes',(string)$duration);
+$durations=array_unique([...range(15,240,15),...range(270,720,30),$selectedDuration]);
+sort($durations);
+?>
+<fieldset class="wf-event-timing">
+    <legend>When is the experience?</legend>
+    <div class="wf-invite-fields">
+        <label>Event date <input type="date" name="event_date" required value="<?= h($draftValue('event_date',empty($repeatSource)?substr($startLocal,0,10):'')) ?>"></label>
+        <label>Start time <input type="time" name="start_time" required value="<?= h($draftValue('start_time',substr($startLocal,11))) ?>"></label>
+        <label>Duration <select name="duration_minutes" required>
+            <?php foreach ($durations as $minutes): if ($minutes<=0) continue; ?>
+                <option value="<?= $minutes ?>"<?= $selectedDuration===$minutes?' selected':'' ?>><?= h(ExperienceCalendar::durationLabel($minutes)) ?></option>
+            <?php endforeach; ?>
+        </select></label>
+    </div>
+    <small>Miami local time. Registration closes when the experience starts.</small>
+</fieldset>
 </div>

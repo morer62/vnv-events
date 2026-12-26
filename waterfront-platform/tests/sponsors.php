@@ -56,6 +56,7 @@ $expires=(new DateTimeImmutable('now',new DateTimeZone('America/New_York')))->mo
 $club->manualMemberships()->grant($admin,$offer,'complimentary','','Disposable test sponsor activation',$expires);
 $member=$club->user($memberToken);
 $assert($sponsors->active($member),'fulfilled sponsor agreement activates annual sponsor program');
+$assert(!$club->hostCrm()->available($member),'Complimentary activation does not grant the organizer CRM');
 $assert(count($sponsors->directory($member))===1 && !isset($sponsors->directory($member)[0]['email']),
     'approved member sees only entitled sponsor business fields');
 $club->community()->saveProfile($member,'Short private introduction','Broward',false);
@@ -109,4 +110,18 @@ $payments->reconcile($gateway->session->id,'platform');
 $assert($club->user($paidToken)['status']==='pending' && !$sponsors->active($paidSponsor),'verified sponsor payment does not activate access');
 $club->manualMemberships()->grant($admin,$paidOffer,'verified_checkout','','Verified sponsor payment reviewed.',$expires);
 $assert($sponsors->active($club->user($paidToken)),'Level 1 activates sponsor after provider payment');
+$paid=$club->user($paidToken);
+$crm=$club->hostCrm();
+$assert($crm->available($paid) && !$crm->available($other),'Paid CRM is restricted to the eligible sponsor');
+$crm->save($paid,['name'=>'QA guest','phone'=>'+1 305 555 0101','category'=>'guests','notes'=>'=1+2']);
+$contact=$crm->contacts($paid,'qa','guests')[0];
+$deny(fn()=>$crm->csv($other,'','',''),403,'A different member cannot export the sponsor CRM');
+$deny(fn()=>$crm->save($paid,['name'=>'QA guest','category'=>'guests','source'=>Club::issueId()]),403,'A contact cannot reference an unrelated event');
+$assert(str_contains($crm->csv($paid,'qa','guests',''),"'=1+2") && !str_contains($crm->csv($paid,'','attendees',''),'QA guest'),'Filtered CSV neutralizes spreadsheet formulas');
+$crm->save($paid,['contact'=>$contact['id'],'name'=>'QA guest','category'=>'attendees']);
+$assert(count($crm->contacts($paid,'','attendees'))===1,'Editing updates the original contact');
+$crm->remove($paid,$contact['id']);
+$assert(!$crm->contacts($paid),'A sponsor can remove a manual contact');
+$club->setMember($admin,$paid['id'],'suspended');
+$assert(!$crm->available($paid),'A suspended sponsor loses CRM access immediately');
 echo "$checks sponsor checks passed.\n";

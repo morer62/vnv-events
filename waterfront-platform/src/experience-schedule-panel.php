@@ -25,13 +25,13 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
 </nav>
 <div class="wf-calendar-controls">
     <?php if ($reviewQueue): ?><div class="wf-calendar-heading"><h2>Sponsor proposals</h2><span>Open a proposal to edit it, request changes, or approve it by publishing.</span></div>
-    <?php elseif ($weekOnly): ?><div class="wf-calendar-heading"><h2><?= h($week['label']) ?></h2><span>Eastern Time</span></div>
+    <?php elseif ($weekOnly): ?><div class="wf-calendar-heading"><h2><?= h($week['label']) ?></h2><span>Miami time</span></div>
     <?php endif; if ($weekOnly): ?>
     <nav class="wf-row-actions" aria-label="Experience week">
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['previous']])) ?>">← Previous week</a>
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['today']])) ?>">Today</a>
         <a class="wf-row-action" href="<?= h($calendarLink(['week'=>$week['next']])) ?>">Next week →</a>
-    </nav><?php elseif (!$reviewQueue): ?><div class="wf-calendar-heading"><h2><?= $showArchive?'Archived experiences':'All dates' ?></h2><span>Eastern Time</span></div><?php endif; ?>
+    </nav><?php elseif (!$reviewQueue): ?><div class="wf-calendar-heading"><h2><?= $showArchive?'Archived experiences':'All dates' ?></h2><span>Miami time</span></div><?php endif; ?>
     <details class="wf-list-filters">
     <summary><span><?= panelIcon('settings') ?> Experience filters</span><?php if ($scheduleFilterCount): ?><small><?= $scheduleFilterCount ?> active</small><?php endif; ?></summary>
     <form class="wf-calendar-filter" method="get">

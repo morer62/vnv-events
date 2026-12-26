@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 $listingId=$draftExperience['id'] ?? '';
 $listing=$listingId ? $club->experienceMedia($u,$listingId) : ['slots'=>[],'address'=>''];
+if (!$listingId && !empty($repeatSource)) $listing['address']=$club->experienceMedia($u,$repeatSource['id'])['address'];
 $listingHosted=$u['role']==='member' || !empty($draftExperience['host_review_state']);
 $listingCount=count(array_diff($listing['slots'],[0]));
 $listingPostLimit=ini_parse_quantity((string)ini_get('post_max_size'));

@@ -88,6 +88,9 @@ function noticeLabel(string $kind): string
         'access_approved' => 'Access approved',
         'rsvp_confirmed' => 'RSVP confirmed',
         'organizer_attendance_confirmed' => 'Attendance confirmed by the organizer',
+        'host_invitation' => 'Invitation from an organizer',
+        'host_payment_reported' => 'A guest reported payment',
+        'host_payment_verified' => 'External payment verified by the organizer',
         'organizer_experience_cancelled' => 'Experience cancelled. Contact the organizer about any payment.',
         'joined_waitlist' => 'Waiting list',
         'club_invitation' => 'Complimentary invitation',
@@ -127,6 +130,8 @@ function clubHome(Club $club, ?array $u): array
         'connections' => $community && Community::connectionsEnabled() ? $community->connections($u) : null,
         'sponsor_profile' => ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) ? $club->sponsors()->profile($u) : null,
         'sponsor_active' => $member ? $club->sponsors()->active($u) : false,
+        'host_crm' => $member && $club->hostCrm()->available($u),
+        'host_invitations' => $member ? $club->hostInvitations($u) : [],
         'access_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id']) : null,
         'sponsor_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id'],true) : null,
         'sponsor_directory' => $member && $club->memberAccess()->active($u['id']) ? $club->sponsors()->directory($u) : [],
@@ -332,9 +337,25 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'reserve':
             $state = $club->reserve($u, inputText($data, 'experience'));
             return ['status'=>$state, 'message'=>$state === 'confirmed' ? 'Your RSVP is confirmed.' : 'You are on the waiting list.'];
+        case 'host-contact-save':
+            $club->hostCrm()->save($u,$data);
+            return ['message'=>'Guest contact saved.'];
+        case 'host-contact-remove':
+            $club->hostCrm()->remove($u,inputText($data,'contact'));
+            return ['message'=>'Guest contact removed.'];
+        case 'invite-previous-guests':
+            $targets=$data['guests'] ?? [];
+            $count=$club->inviteGuests($u,inputText($data,'experience'),inputText($data,'source'),is_array($targets)?$targets:[]);
+            return ['message'=>$count===1?'Invitation sent in the club.':$count.' invitations sent in the club.'];
+        case 'report-external-payment':
         case 'request-organizer-confirmation':
-            $state=$club->requestOrganizerConfirmation($u,inputText($data,'experience'));
+            $paid=$action==='report-external-payment';
+            $state=$club->requestOrganizerConfirmation($u,inputText($data,'experience'),$paid);
+            if ($paid && $state==='requested') return ['status'=>$state,'message'=>'Payment reported. The organizer will verify it before confirming your place.'];
             return ['status'=>$state,'message'=>$state==='confirmed'?'The organizer already confirmed your place.':'Request sent. Your place is not confirmed yet.'];
+        case 'verify-organizer-payment':
+            $club->confirmOrganizerGuest($u,inputText($data,'experience'),inputText($data,'reservation'),true);
+            return ['message'=>'External payment verified. Guest confirmed.'];
         case 'confirm-organizer-guest':
             $club->confirmOrganizerGuest($u,inputText($data,'experience'),inputText($data,'reservation'));
             return ['message'=>'Attendance confirmed. No payment was recorded.'];

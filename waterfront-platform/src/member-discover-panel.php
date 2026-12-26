@@ -30,7 +30,9 @@ $visible=$category===''?$home['experiences']:array_filter($home['experiences'],s
     require __DIR__.'/member-ticket-actions.php'; ?>
     <div class="wf-club-event-actions">
         <span class="wf-user-badge<?= $status==='confirmed'?' is-active':'' ?>"><?= h(match($status) {
-            'confirmed'=>'Confirmed','waitlist'=>'Waitlisted','invited'=>'Invited','requested'=>'Awaiting confirmation',
+            'confirmed'=>!empty($reservationsPerEvent[$item['id']]['verified_at'])?'Payment verified':'Confirmed',
+            'waitlist'=>'Waitlisted','invited'=>'Invited',
+            'requested'=>!empty($reservationsPerEvent[$item['id']]['reported_at'])?'Payment reported':'Awaiting confirmation',
             default=>$ticketSaved?'My plans':(in_array($item['id'],$interests??[],true)?'Interested':$kind),
         }) ?></span>
         <a class="wf-row-action" href="<?= h($discoveryUrl.'&details='.$item['id']) ?>#discover-details" aria-label="<?= h('View experience: '.$item['title']) ?>">View experience <span aria-hidden="true">↗</span></a>

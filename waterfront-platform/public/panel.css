@@ -471,6 +471,17 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 }
 @media(max-width:530px) { .wf-onboarding-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .wf-annual-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:12px; }
+.wf-panel #content .wf-event-timing { min-width:0; margin:0; padding:1rem; border:1px solid #d6ded6; border-radius:1rem; background:#faf9f4; }
+.wf-event-timing legend { padding:0 .45rem; font-weight:600; color:#19473f; }
+.wf-event-timing .wf-invite-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.85rem; }
+.wf-event-timing .wf-invite-fields label, .wf-event-timing :is(select,input) { min-width:0; width:100%; }
+.wf-guest-crm .wf-row-actions { flex-wrap:wrap; margin-top:1rem; }
+.wf-guest-crm td { overflow-wrap:anywhere; }
+.wf-guest-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.65rem; margin:1rem 0; }
+.wf-guest-options .choice { display:flex; align-items:center; gap:.65rem; overflow-wrap:anywhere; }
+.wf-guest-options input { flex:none; width:1.2rem; height:1.2rem; }
+#invite-guests { scroll-margin-top:6rem; }
+.wf-event-timing small { display:block; margin-top:.8rem; color:#486258; }
 .wf-panel #content input[data-wf-usd] { font-variant-numeric:tabular-nums; }
 .wf-annual-statements { display:grid; gap:10px; }
 .wf-annual-statement {

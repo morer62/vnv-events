@@ -3,7 +3,7 @@
 if ($e['method']==='organizer' || !empty($e['checkout_url']) || !empty($e['contact_kind'])): ?>
 <section class="wf-event-full wf-ticket-card" id="experience-tickets" aria-labelledby="wf-ticket-title">
     <h4 id="wf-ticket-title">Organizer-managed registration</h4>
-    <p>Waterfront tracks attendance, not ticket sales or payments for this experience.</p>
+    <p>Guests pay the organizer directly. The organizer checks payments and confirms guests in the roster.</p>
     <?php if ($e['method']==='organizer'): $admissions=$club->experienceAdmissions($u,$eventId); ?>
     <dl class="wf-admissions-counts">
         <div><dt>Confirmed by organizer</dt><dd><?= $admissions['confirmed'] ?></dd></div>

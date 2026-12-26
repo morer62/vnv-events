@@ -15,9 +15,13 @@ if ($ticketEvent['method']==='organizer' && empty($ticketEvent['own_host']) && (
         <?php if (!empty($ticketEvent['checkout_url'])): ?>
         <a class="wf-row-action" href="<?= h($ticketEvent['checkout_url']) ?>" target="_blank" rel="noopener noreferrer"><?= $ticketOpen && !$ticketSaved && !$ticketConfirmed && $ticketStatus!=='requested' ? 'Buy with the organizer' : 'Organizer ticket page' ?> <span aria-hidden="true">↗</span></a>
         <?php endif; ?>
-        <?php if ($ticketView==='details' && !$ticketConfirmed && ($ticketSaved || ((int)$ticketEvent['starts_at']>time() && !empty($ticketEvent['checkout_url'])))):
-            startForm('external-ticket',['experience'=>$ticketEvent['id'],'checked'=>$ticketSaved?'0':'1']);
-            button($ticketSaved?'Undo ticket note':'I bought my ticket'); ?>
+        <?php if (in_array($ticketView,['details','mine'],true) && $ticketOpen && !$ticketConfirmed && !empty($ticketEvent['checkout_url']) && empty($ticketEvent['reported_at'])):
+            startForm('report-external-payment',['experience'=>$ticketEvent['id']]);
+            button('I paid the organizer'); ?>
+        <?php endif; ?>
+        <?php if ($ticketView==='details' && $ticketSaved && !$ticketConfirmed):
+            startForm('external-ticket',['experience'=>$ticketEvent['id'],'checked'=>'0']);
+            button('Undo ticket note'); ?>
         <?php endif; ?>
         <?php if ($ticketView==='details' && $ticketSaved):
             $ticketOffset=ExperienceCalendar::offsetFor((int)$ticketEvent['starts_at']); ?>

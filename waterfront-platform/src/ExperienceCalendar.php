@@ -6,6 +6,18 @@ final class ExperienceCalendar
 {
     public const STATUSES=['published'=>'Published','review'=>'Awaiting review','draft'=>'Draft','cancelled'=>'Cancelled'];
 
+    public static function localDate(int|string $timestamp): string
+    {
+        return (new DateTimeImmutable('@'.$timestamp))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y · g:i A');
+    }
+
+    public static function durationLabel(int $minutes): string
+    {
+        $hours=intdiv($minutes,60);
+        $rest=$minutes%60;
+        return trim(($hours ? $hours.($hours===1?' hour':' hours') : '').($rest ? ' '.$rest.' min' : ''));
+    }
+
     public static function week(string $requested, ?DateTimeImmutable $now=null): array
     {
         $zone=new DateTimeZone('America/New_York');

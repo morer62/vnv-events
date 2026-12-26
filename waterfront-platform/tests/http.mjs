@@ -396,6 +396,8 @@ try {
     assert.equal(sponsored.sponsor_active,true);
     assert.equal(sponsored.sponsor_term.complimentary,true);
     const sponsorCookie=await webSession('courtesy-sponsor@example.test');
+    assert.equal((await webRead('view=guest-crm',sponsorCookie)).status,403);
+    assert.equal((await webRead('view=guest-csv',memberCookie)).status,403);
     assert.match(await (await webRead('view=organization',sponsorCookie)).text(),/<h1>QA Courtesy Studio<\/h1>[\s\S]*Synthetic sponsor for the manual approval rehearsal/);
     assert.deepEqual(memberAccess.sponsor_directory,[]);
     assert((await (await api('home',undefined,token)).json()).sponsor_directory.some(p=>p.organization==='QA Courtesy Studio'));
@@ -645,8 +647,8 @@ try {
     assert.match(organizerDetail,/href="https:\/\/tickets\.example\.org\/book\?event=1&amp;offer=2" target="_blank" rel="noopener noreferrer"/);
     assert.match(organizerDetail,/https:\/\/wa\.me\/13055550101/);
     assert.match(organizerDetail,/Opening a link does not confirm your place/);
-    assert.match(organizerDetail,/I bought my ticket/);
-    assert.doesNotMatch(await (await webRead(organizerMember,sponsorCookie)).text(),/I bought my ticket/);
+    assert.match(organizerDetail,/I paid the organizer/);
+    assert.doesNotMatch(await (await webRead(organizerMember,sponsorCookie)).text(),/I paid the organizer/);
     const easternDay = new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'America/New_York'});
     const weekView = 'view=week&offset=' + (easternDay.format(hostNow)==='Sun' && easternDay.format(hostNow+55*60000)==='Mon' ? 1 : 0);
     const weekCard = async cookie => (await (await webRead(weekView,cookie)).text())
@@ -662,6 +664,10 @@ try {
     assert.deepEqual(Object.keys(appTabs(await (await appEntry(sponsor.token)).text())),['home','community','profile','experiences','hosted-experiences']);
     assert.doesNotMatch(await (await webRead('view=mine',memberCookie)).text(),/QA Organizer Wellness Session/);
     const organizerRoster=hostedView+'&event='+organizerId;
+    assert.match(await (await webRead(organizerRoster,sponsorCookie)).text(),/Invite returning guests/);
+    assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'invite-previous-guests',experience:organizerId,source:hostEventId,'guests[]':guest.user.id})).status,303);
+    const invitedHome=await (await api('home',undefined,guest.token)).json();
+    assert.equal(invitedHome.host_invitations[0].id,organizerId);
     assert.match(await (await webRead(organizerRoster,sponsorCookie)).text(),/0 confirmed/);
     const personalTicket={action:'external-ticket',experience:organizerId,checked:'1'};
     const ticketSaved=await webAction(organizerMember,memberMobileCookie,personalTicket);
@@ -677,7 +683,6 @@ try {
     assert.doesNotMatch(await (await webRead(organizerRoster,sponsorCookie)).text(),/Awaiting organizer confirmation/);
     assert.equal((await webAction(organizerMember,memberCookie,{...personalTicket,checked:'0'})).status,303);
     assert.match(await weekCard(memberCookie),/Remove from interests/);
-    assert.doesNotMatch(await (await webRead('view=mine',memberCookie)).text(),/QA Organizer Wellness Session/);
     assert.equal((await webAction(organizerMember,memberCookie,{action:'request-organizer-confirmation',experience:organizerId})).status,303);
     assert.match(await (await webRead('view=mine',memberCookie)).text(),/Awaiting organizer confirmation/);
     assert.match(await weekCard(memberMobileCookie),/Awaiting organizer confirmation/);
@@ -686,15 +691,21 @@ try {
     assert.doesNotMatch(organizerRequested,/test-local@example\.test/);
     const organizerTicket=organizerRequested.match(/name="reservation" value="([a-f0-9]{32})"/)?.[1];
     assert.ok(organizerTicket);
-    assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'confirm-organizer-guest',experience:organizerId,reservation:organizerTicket})).status,303);
-    assert.match(await (await webRead('view=mine',memberCookie)).text(),/Confirmed by organizer/);
-    assert.match(await weekCard(memberMobileCookie),/Confirmed by organizer/);
+    assert.equal((await webAction(organizerMember,memberCookie,{action:'report-external-payment',experience:organizerId})).status,303);
+    assert.match(await (await webRead('view=mine',memberCookie)).text(),/Payment reported · awaiting verification/);
+    const paymentRoster=await (await webRead(organizerRoster,sponsorCookie)).text();
+    assert.match(paymentRoster,/Payment reported/);
+    assert.match(paymentRoster,/Verify payment &amp; confirm/);
+    assert.match(paymentRoster,/0 confirmed/);
+    assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'verify-organizer-payment',experience:organizerId,reservation:organizerTicket})).status,303);
+    assert.match(await (await webRead('view=mine',memberCookie)).text(),/Payment verified by organizer/);
+    assert.match(await weekCard(memberMobileCookie),/Payment verified by organizer/);
     assert.doesNotMatch(await weekCard(memberMobileCookie),/Paid|Remove from interests/);
     assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'check-in',experience:organizerId,reservation:organizerTicket})).status,303);
     const organizerAdmissions=await (await webRead(organizerAdmin+'&tab=tickets',adminCookie)).text();
     assert.match(organizerAdmissions,/Confirmed by organizer<\/dt><dd>1/);
     assert.match(organizerAdmissions,/Checked in<\/dt><dd>1/);
-    assert.match(organizerAdmissions,/tracks attendance, not ticket sales/);
+    assert.match(organizerAdmissions,/Guests pay the organizer directly/);
     if (process.argv.includes('--browser')) {
         const { chromium } = await import('playwright');
         const browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});

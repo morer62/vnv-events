@@ -17,7 +17,7 @@ unset($item);
 ?>
 <section class="wf-club-events wf-week">
 <?php panelPageIntro('The Waterfront Mom Club','This Week','calendar',
-    $monday->format('M j').' – '.$next->modify('-1 day')->format('M j, Y').' · Eastern time',
+    $monday->format('M j').' – '.$next->modify('-1 day')->format('M j, Y').' · Miami time',
     ['url'=>'?view=mine','label'=>'My Events']); ?>
 <nav class="wf-club-event-filters" aria-label="Choose a week">
     <?php if ($offset > -52): ?><a href="?view=week&amp;offset=<?= $offset-1 ?>">Previous week</a><?php endif; ?>
@@ -34,7 +34,8 @@ unset($item);
     if ($day!==$label): $day=$label; ?><h2><?= h($day) ?></h2><?php endif;
     $planned = $item['group']==='My plans';
     $badge = $item['checked_in_at'] ? 'Arrival recorded' : ($states[$item['status']] ?? ($item['ticket_note']?'My plans · ticket noted':$item['group']));
-    if ($item['status']==='confirmed' && $item['method']==='organizer' && !$item['checked_in_at']) $badge='Confirmed by organizer';
+    if ($item['status']==='requested' && $item['reported_at']) $badge='Payment reported · awaiting verification';
+    if ($item['status']==='confirmed' && $item['method']==='organizer' && !$item['checked_in_at']) $badge=$item['verified_at']?'Payment verified by organizer':'Confirmed by organizer';
     ?>
     <article class="wf-club-event-card wf-week-item" data-event="<?= h($item['id']) ?>" id="week-<?= h($item['id']) ?>">
         <time datetime="<?= h($date->format(DATE_ATOM)) ?>"><?= h($date->format('g:i A')) ?></time>

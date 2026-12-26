@@ -492,6 +492,32 @@ CREATE TABLE IF NOT EXISTS club_experience_organizer_channels (
     contact_value VARCHAR(190) NOT NULL DEFAULT '',
     FOREIGN KEY (experience_id) REFERENCES club_experience_hosts(experience_id) ON DELETE CASCADE
 );
+-- Invitations and external payment reports do not reserve capacity or collect funds.
+CREATE TABLE IF NOT EXISTS club_host_guests (
+    experience_id CHAR(32) NOT NULL,
+    user_id CHAR(32) NOT NULL,
+    invited_at BIGINT,
+    reported_at BIGINT,
+    verified_at BIGINT,
+    verified_by CHAR(32),
+    PRIMARY KEY (experience_id,user_id),
+    FOREIGN KEY (experience_id) REFERENCES club_experience_hosts(experience_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (verified_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS club_host_contacts (
+    id CHAR(32) PRIMARY KEY,
+    owner_id CHAR(32) NOT NULL,
+    name VARCHAR(140) NOT NULL,
+    email VARCHAR(190) NOT NULL DEFAULT '',
+    phone VARCHAR(40) NOT NULL DEFAULT '',
+    category VARCHAR(16) NOT NULL,
+    source_id CHAR(32),
+    notes VARCHAR(1000) NOT NULL DEFAULT '',
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (owner_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id) REFERENCES club_experience_hosts(experience_id) ON DELETE SET NULL
+);
 -- Archiving is a separate administrative view, not a lifecycle status: completed
 -- published events must remain readable by their checked-in gallery members.
 CREATE TABLE IF NOT EXISTS club_archived_experiences (

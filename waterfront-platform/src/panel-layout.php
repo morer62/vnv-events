@@ -94,6 +94,7 @@ function panelNavigation(array $u, array $home): array
         ...($u['status']==='active' && (($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']))
             ? [['My Organization', '?view=organization', 'users', 'organization']] : []),
         ...(!empty($home['sponsor_active']) ? [['Hosted Experiences', '?view=hosted-experiences', 'calendar', 'hosted-experiences']] : []),
+        ...(!empty($home['host_crm']) ? [['Guest CRM', '?view=guest-crm', 'users', 'guest-crm']] : []),
         ...($u['status'] === 'active' && $u['role'] === 'member' ? [['Notifications', '?view=notices', 'bell', 'notices']] : []),
     ]];
 }

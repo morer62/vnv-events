@@ -163,6 +163,16 @@ $deny(fn()=>$club->checkIn($first,$id,$ticket),409,'Sponsor cannot check in afte
 $club->archiveExperience($admin,$id,true);
 $assert(array_column($club->archivedEvents($admin,$first['id']),'id')===[$id],'Archived events respect the host filter');
 $deny(fn()=>$club->rosterContext($first,$id),403,'Archived roster remains staff-only');
+$newDate=$field('+2 days');
+$repeat=array_replace($details,['repeat_from'=>$id,'event_date'=>substr($newDate,0,10),'start_time'=>substr($newDate,11),'duration_minutes'=>90]);
+$deny(fn()=>$club->saveHostedExperience($other,$repeat),403,'Another host cannot copy a listing');
+$next=$club->saveHostedExperience($first,$repeat);
+$copy=array_column($club->hostedExperiences($first),null,'id')[$next];
+$assert($copy['status']==='draft' && (int)$copy['ends_at']-(int)$copy['starts_at']===5400 && $copy['deadline']===$copy['starts_at']
+    && $club->experienceMedia($first,$next)['slots']===$club->experienceMedia($admin,$id)['slots']
+    && !isset(array_column($club->myExperiences($attending),null,'experience_id')[$next]),'Repeat copies media to a separate date without reservations');
+$deny(fn()=>$club->saveHostedExperience($first,array_replace($repeat,['duration_minutes'=>0])),422,'Duration is mandatory');
+$assert(!$club->hostCrm()->available($first),'Courtesy sponsor access excludes the paid CRM');
 $external=array_replace($details,['title'=>'Organizer checkout','organizer_checkout'=>'https://tickets.example.org/book?event=1&offer=2',
     'organizer_contact_kind'=>'whatsapp','organizer_contact'=>'(305) 555-0101']);
 foreach (['javascript:alert(1)','http://example.org','https://localhost/pay','https://127.0.0.1/pay',
@@ -179,6 +189,11 @@ $deny(fn()=>$club->publishExperience($admin,$externalId,true),409,'External chan
 $deny(fn()=>$club->publishExperience($admin,$externalId,true,false,'not-reviewed'),409,'Publication requires the reviewed channels');
 $externalRevision=Club::organizerChannelsRevision($club->workspaceEvent($admin,$externalId));
 $club->publishExperience($admin,$externalId,true,false,$externalRevision);
+$deny(fn()=>$club->inviteGuests($other,$externalId,$id,[$attending['id']]),403,'Invitations are limited to the host');
+$assert($club->inviteGuests($first,$externalId,$id,[$attending['id']])===1
+    && array_column($club->hostInvitations($attending),'id')===[$externalId]
+    && !$club->rosterContext($first,$externalId)['arrivals'],'Invitation appears in the club without reserving a place');
+$deny(fn()=>$club->inviteGuests($first,$externalId,$id,[$attending['id']]),409,'A guest cannot be invited twice');
 $published=array_column($club->experiences(true),null,'id')[$externalId];
 $assert($published['method']==='organizer' && $published['checkout_url']===$external['organizer_checkout']
     && Club::organizerContactLink($published)==='https://wa.me/13055550101','Published links point to the organizer');
@@ -207,9 +222,16 @@ $otherRequest=$queue['Queued Guest']['id'];
 $deny(fn()=>$club->confirmOrganizerGuest($other,$externalId,$externalTicket),403,'Other vendor cannot confirm attendance');
 $deny(fn()=>$club->confirmOrganizerGuest($staff,$externalId,$externalTicket),403,'Staff cannot confirm organizer attendance');
 $deny(fn()=>$club->checkIn($first,$externalId,$externalTicket),409,'A pending request cannot check in');
-$club->confirmOrganizerGuest($first,$externalId,$externalTicket);
+$club->requestOrganizerConfirmation($attending,$externalId,true);
+$club->requestOrganizerConfirmation($attending,$externalId,true);
+$assert(count(array_filter($club->notices($first),static fn($n)=>$n['kind']==='host_payment_reported'))===1
+    && !$club->hostInvitations($attending) && $club->experienceAdmissions($admin,$externalId)['confirmed']===0,'Reporting payment alerts the host once and holds no seats');
+$deny(fn()=>$club->confirmOrganizerGuest($first,$externalId,$externalTicket),409,'External payments require explicit verification');
+$club->confirmOrganizerGuest($first,$externalId,$externalTicket,true);
+$club->confirmOrganizerGuest($first,$externalId,$externalTicket,true);
+$assert(!empty(array_column($club->myExperiences($attending),null,'experience_id')[$externalId]['verified_at']),'The member sees verified payment');
 $club->confirmOrganizerGuest($admin,$externalId,$externalTicket);
-$deny(fn()=>$club->confirmOrganizerGuest($first,$externalId,$otherRequest),409,'Confirmed organizer guests cannot exceed capacity');
+$deny(fn()=>$club->confirmOrganizerGuest($first,$externalId,$otherRequest,true),409,'Confirmed organizer guests cannot exceed capacity');
 $deny(fn()=>$club->cancel($attending,$externalId),409,'Confirmed organizer arrangements are not cancelled as a Waterfront RSVP');
 $club->cancel($waitlisted,$externalId);
 $assert($club->experienceAdmissions($admin,$externalId)===['confirmed'=>1,'requested'=>0,'checked_in'=>0],'Member can withdraw pending request');

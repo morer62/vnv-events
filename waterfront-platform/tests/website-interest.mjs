@@ -397,9 +397,11 @@ try {
                 await memberPrice.pressSequentially('45.67');
                 assert.equal(await memberPrice.inputValue(),'$2,345.67');
                 await experience.getByRole('checkbox',{name:/one experience each month/}).check();
-                await experience.getByLabel('Start (Eastern)').fill('2030-01-10T10:00');
-                await experience.getByLabel('End (Eastern)',{exact:true}).fill('2030-01-10T12:00');
-                await experience.getByLabel('Registration deadline (Eastern)').fill('2030-01-09T10:00');
+                await experience.getByLabel('Event date').fill('2030-01-10');
+                await experience.getByLabel('Start time').fill('10:00');
+                await experience.getByLabel('Duration').selectOption('120');
+                await experience.getByLabel('External booking link').fill('https://tickets.example.org/brunch');
+                assert.equal(await experience.locator('input[name=deadline]').count(),0);
                 await experience.getByRole('button',{name:'Save experience and send application'}).click();
                 await page.waitForURL(/view=hosted-experiences&edit=/);
                 assert.equal(await page.getByRole('button',{name:'Send for Waterfront review'}).count(),0);

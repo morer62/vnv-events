@@ -82,7 +82,8 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             : (!empty($home['community_enabled']) ? ['Our Community','?view=memories','users'] : ['My Events','?view=mine','ticket']);
         $shortcuts = $sponsorHome ? [
             ['Hosted Experiences','?view=hosted-experiences','calendar'], ['My Organization','?view=organization','users'],
-            ['Club Experiences','?view=experiences','ticket'], ['Sponsor Membership',$billingHref,'card'],
+            ['Club Experiences','?view=experiences','ticket'],
+            $home['host_crm'] ? ['Guest CRM','?view=guest-crm','users'] : ['Sponsor Membership',$billingHref,'card'],
         ] : [
             ['This Week','?view=week','calendar'], ['Member Privileges','?view=my-benefits','crown'],
             $communityLink, ['My Membership',$billingHref,'card'],
