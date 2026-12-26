@@ -88,6 +88,9 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <section class="wf-home-card wf-onboarding-home" aria-labelledby="wf-home-application">
         <h2 id="wf-home-application">Your next step</h2>
         <p><?= h($onboarding['next'] ?? ($u['status']==='expired' ? 'Review your renewal options to regain club access.' : 'Open your account to view your profile and membership.')) ?></p>
+        <?php if (!$mobilePanel && !empty($annualDirect) && !$annualDirect['verified_at'] && !$annualSandboxConfirmed && $annualGate['provider_ready']): ?>
+            <a class="button" href="?view=billing#membership-billing">Choose a plan and pay</a>
+        <?php endif; ?>
         <?php if (!$mobilePanel && $onboarding && $annualDirect && empty($annualDirect['verified_at'])) require __DIR__.'/annual-payment-status.php'; ?>
     </section>
     <?php else:

@@ -14,7 +14,7 @@ try {
     }
     $method = $_SERVER['REQUEST_METHOD'];
     $action = inputText($_GET, 'action');
-    if (in_array($action,['annual-card-prepare','annual-card-confirm','annual-membership-checkout',
+    if (in_array($action,['annual-card-prepare','annual-card-confirm','annual-membership-checkout','membership-phone-payment',
         'membership-renewal-request','membership-offer-sign','subscription-start','subscription-manage','subscription-cancel','card-add','card-change'],true)) {
         throw new ClubError('This section is unavailable.',403);
     }

@@ -1,6 +1,13 @@
 <?php declare(strict_types=1); ?>
-<p><strong><?= h(MembershipBilling::displayConcept($annualOffer['concept'])) ?> · <?= h(MembershipBilling::dollars((int)$annualOffer['amount_cents'])) ?> USD</strong>
-<?php if ($annualOffer['monthly_cents'] && !$annualOffer['has_checkout'] && !$annualOffer['has_test_checkout']): ?>
+<?php
+$testMode=$paymentGate['sandbox'];
+$interval=$testMode ? ($annualOffer['test_interval'] ?? 'year') : $annualOffer['interval_unit'];
+$amount=(int)($interval==='month' ? $annualOffer['monthly_cents'] : $annualOffer['amount_cents']);
+$canChooseMonth=$annualOffer['monthly_cents'] && !$annualOffer['has_checkout'] && (!$testMode || !$annualOffer['has_test_checkout']);
+$concept=MembershipBilling::displayConcept($annualOffer['concept']);
+?>
+<p><strong><?= h($interval==='month'?str_replace('annual','monthly',$concept):$concept) ?> · <?= h(MembershipBilling::dollars($amount)) ?> USD</strong>
+<?php if ($canChooseMonth): ?>
  · <?= h(MembershipBilling::dollars((int)$annualOffer['monthly_cents'])) ?> USD per month
 <?php endif; ?></p>
 <?php if ($annualOffer['ends_at']): ?>
@@ -16,6 +23,8 @@
 <?php if (!$canPay): ?><p>Check the active provider and payment settings.
 <?php if ($admin): ?><a href="?view=operations&amp;section=annual-billing#annual-gateway">Review payment gateway setup</a><?php endif; ?></p><?php endif; ?>
 <?php if ($admin && $canPay):
+    $provider=$club->paymentProviders()->activeCredentials();
+    if (($provider['provider_type'] ?? '')==='stripe') require __DIR__.'/phone-payment.php';
     if ($paymentGate['open']):
         startForm('membership-payment-verify',['offer'=>$annualOffer['id']]); button('Verify provider payment'); endif;
     if ($annualOffer['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT):

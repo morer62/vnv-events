@@ -90,10 +90,10 @@ final class ClientPaymentMethods
         return $this->clientFactory ? ($this->clientFactory)($provider) : new StripeClient($provider['secret_key']);
     }
 
-    public function add(array $user,bool $authorize): string
+    public function add(array $user,bool $authorize,bool $byPhone=false): string
     {
         $this->club->rate('saved-card',$user['id'],8,300);
-        return $this->transaction($user['id'],function() use ($user,$authorize) {
+        return $this->transaction($user['id'],function() use ($user,$authorize,$byPhone) {
             $provider=$this->provider($user);
             $client=$this->client($provider);
             $plan=$this->club->subscriptions()->running($user['id']);
@@ -121,8 +121,9 @@ final class ClientPaymentMethods
                 throw new ClubError('The card setup page is unavailable.',409);
             }
             $this->q("INSERT INTO club_client_saved_payment_methods
-                (id,user_id,provider_id,provider_customer_id,setup_checkout_id,authorized_at,state,created_at)
-                VALUES (?,?,?,?,?,?,'pending',?)",[$row['id'],$user['id'],$provider['id'],$customer,$session->id,$authorize?time():null,time()]);
+                (id,user_id,provider_id,provider_customer_id,setup_checkout_id,authorized_at,phone_authorized_at,state,created_at)
+                VALUES (?,?,?,?,?,?,?,'pending',?)",[$row['id'],$user['id'],$provider['id'],$customer,$session->id,
+                $authorize?time():null,$byPhone?time():null,time()]);
             return $session->url;
         });
     }
@@ -151,13 +152,13 @@ final class ClientPaymentMethods
                 throw new ClubError('The saved card could not be confirmed.',409);
             }
             $this->save($row['user_id'],$provider,$row['provider_customer_id'],$intent->payment_method,
-                $row['authorized_at']!==null,false,$row['id']);
+                $row['authorized_at']!==null,false,$row['id'],$row['phone_authorized_at']!==null);
             $plan=$this->club->subscriptions()->running($row['user_id']);
             if ($plan && $plan['state']==='past_due' && $row['authorized_at']) $this->club->subscriptions()->refreshCard($plan,$provider);
         });
     }
 
-    public function save(string $userId,array $provider,string $customer,object $method,bool $authorized,bool $makeDefault,?string $setupId=null): void
+    public function save(string $userId,array $provider,string $customer,object $method,bool $authorized,bool $makeDefault,?string $setupId=null,bool $byPhone=false): void
     {
         if ($method->customer!==$customer || $method->livemode!==($provider['environment']==='production')
             || $method->type!=='card' || !str_starts_with($method->id,'pm_')
@@ -178,10 +179,12 @@ final class ClientPaymentMethods
         }
         if ($existing && $setupId) $this->q("UPDATE club_client_saved_payment_methods SET state='duplicate' WHERE id=?",[$setupId]);
         $this->q("UPDATE club_client_saved_payment_methods SET state='active',provider_payment_method_id=?,brand=?,last4=?,
-            exp_month=?,exp_year=?,is_default=?,authorized_at=?,revoked_at=NULL WHERE id=?",[$method->id,$method->card->brand,
+            exp_month=?,exp_year=?,is_default=?,authorized_at=?,phone_authorized_at=?,revoked_at=NULL WHERE id=?",[$method->id,$method->card->brand,
             $method->card->last4,$method->card->exp_month,$method->card->exp_year,$default?1:0,
-            $authorized?time():($existing['authorized_at'] ?? null),$id]);
+            $authorized?time():((!empty($existing['revoked_at']))?null:($existing['authorized_at'] ?? null)),
+            $byPhone?time():($existing['phone_authorized_at'] ?? null),$id]);
         $this->club->audit($userId,$authorized?'card_renewal_authorized':'card_saved',$id);
+        if ($byPhone) $this->club->audit($userId,'card_phone_authorized',$id);
     }
 
     public function change(array $user,string $id,string $action): void
@@ -198,17 +201,22 @@ final class ClientPaymentMethods
                     WHERE user_id=? AND provider_id=?',[$id,$user['id'],$provider['id']]);
             } elseif ($action==='authorize') {
                 $this->q('UPDATE club_client_saved_payment_methods SET authorized_at=?,revoked_at=NULL WHERE id=?',[time(),$id]);
+            } elseif (in_array($action,['authorize-phone','revoke-phone'],true)) {
+                $this->q('UPDATE club_client_saved_payment_methods SET phone_authorized_at=? WHERE id=?',
+                    [$action==='authorize-phone'?time():null,$id]);
             } elseif (in_array($action,['revoke','remove'],true)) {
                 $this->q("UPDATE club_client_saved_payment_methods SET revoked_at=?,state=?,is_default=? WHERE id=?",
                     [time(),$action==='remove'?'removed':'active',$action==='remove'?0:$card['is_default'],$id]);
                 if ($action==='remove' && $card['is_default'] && ($next=$this->list($user['id'],$provider['id'])[0] ?? null)) {
                     $this->q('UPDATE club_client_saved_payment_methods SET is_default=1 WHERE id=?',[$next['id']]);
                 }
+                if ($action==='remove') $this->q('UPDATE club_client_saved_payment_methods SET phone_authorized_at=NULL WHERE id=?',[$id]);
             } else {
                 throw new ClubError('Unknown card action.');
             }
             $this->club->audit($user['id'],'card_'.$action,$id);
-            if ($plan && $plan['state']!=='checkout' && ($plan['state']!=='past_due' || in_array($action,['default','authorize'],true))) {
+            if ($plan && $plan['state']!=='checkout' && !str_ends_with($action,'-phone')
+                && ($plan['state']!=='past_due' || in_array($action,['default','authorize'],true))) {
                 $this->club->subscriptions()->refreshCard($plan,$provider);
             }
         });
@@ -218,5 +226,11 @@ final class ClientPaymentMethods
     {
         return array_values(array_filter($this->list($userId,$providerId),static fn(array $card):bool=>
             $card['authorized_at'] && !$card['revoked_at'] && sprintf('%04d%02d',$card['exp_year'],$card['exp_month'])>=gmdate('Ym')));
+    }
+
+    public function forPhone(string $userId,string $providerId): array
+    {
+        return array_values(array_filter($this->list($userId,$providerId),static fn(array $card):bool=>
+            $card['phone_authorized_at'] && sprintf('%04d%02d',$card['exp_year'],$card['exp_month'])>=gmdate('Ym')));
     }
 }

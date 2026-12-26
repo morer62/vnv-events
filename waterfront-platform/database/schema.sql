@@ -321,6 +321,7 @@ CREATE TABLE IF NOT EXISTS club_client_saved_payment_methods (
     exp_year INT,
     is_default INT NOT NULL DEFAULT 0,
     authorized_at BIGINT,
+    phone_authorized_at BIGINT,
     revoked_at BIGINT,
     state VARCHAR(16) NOT NULL,
     created_at BIGINT NOT NULL,

@@ -72,9 +72,6 @@ final class EmbeddedStripe
             throw new ClubError('Invalid payment reference.', 409);
         }
         $intent = $this->client->paymentIntents->retrieve($reference, ['expand'=>['latest_charge']]);
-        if (!empty($offer['customer']) && $intent->customer!==$offer['customer']) {
-            throw new ClubError('Use the card entered for this checkout.',409);
-        }
         $amount = (int)$offer['amount_cents'];
         $metadata = $intent->metadata ?? null;
         if (($intent->id ?? null) !== $reference || ($intent->livemode ?? null) !== !$sandbox
@@ -86,6 +83,14 @@ final class EmbeddedStripe
         }
         foreach (self::metadata($offer, $sandbox) as $key=>$expected) {
             if (($metadata->$key ?? null) !== $expected) throw self::review();
+        }
+        if (!empty($offer['customer']) && $intent->customer!==$offer['customer'] && $intent->status!=='succeeded') {
+            if ($intent->customer || $intent->status!=='requires_payment_method' || $intent->amount_received!==0) {
+                throw new ClubError('Use the card entered for this checkout.',409);
+            }
+            $intent=$this->client->paymentIntents->update($reference,['customer'=>$offer['customer']]);
+            if ($intent->customer!==$offer['customer']) throw self::review();
+            return $this->retrieve($offer,$sandbox,$reference);
         }
         $charge = $intent->latest_charge ?? null;
         $status = $intent->status ?? '';
@@ -112,6 +117,27 @@ final class EmbeddedStripe
         }
         return ['status'=>'ready','reference'=>$reference,'client_secret'=>$intent->client_secret,
             'action_required'=>$status==='requires_action'];
+    }
+
+    public function chargeSaved(array $offer,bool $sandbox,string $reference,string $method): array
+    {
+        $ready=$this->retrieve($offer,$sandbox,$reference);
+        if ($ready['status']!=='ready') return $ready;
+        if ($ready['action_required']) throw new ClubError('The cardholder must complete verification in Membership & Payments.',409);
+        try {
+            $this->client->paymentIntents->confirm($reference,['payment_method'=>$method,'off_session'=>true],
+                ['idempotency_key'=>'wf-phone-'.hash('sha256',$reference.'|'.$method)]);
+        } catch (\Stripe\Exception\CardException $error) {
+            $result=$this->retrieve($offer,$sandbox,$reference);
+            if ($result['status']!=='ready') return $result;
+            if ($error->getStripeCode()==='authentication_required' || $result['action_required']) {
+                throw new ClubError('The cardholder must finish verification in Membership & Payments.',409);
+            }
+            throw new ClubError('The card was declined. Ask the customer to choose another payment method.',422);
+        }
+        $result=$this->retrieve($offer,$sandbox,$reference);
+        if ($result['status']==='ready') throw new ClubError('The cardholder must finish verification in Membership & Payments.',409);
+        return $result;
     }
 
     /** Never start a second payment while a previously issued hosted link could still be paid. */

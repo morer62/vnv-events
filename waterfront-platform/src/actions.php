@@ -458,14 +458,16 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'Account details saved.'];
         case 'card-add':
             if (!isChecked($data,'save_card')) throw new ClubError('Confirm that you want to save this card.');
-            return ['billing_url'=>$club->paymentMethods()->add($u,isChecked($data,'renewal_consent'))];
+            return ['billing_url'=>$club->paymentMethods()->add($u,isChecked($data,'renewal_consent'),isChecked($data,'phone_consent'))];
         case 'card-change':
             $change=inputText($data,'change');
             if ($change==='authorize' && !isChecked($data,'renewal_consent')) throw new ClubError('Authorize this card for renewals first.');
+            if ($change==='authorize-phone' && !isChecked($data,'phone_consent')) throw new ClubError('Confirm permission for phone payments.');
             $club->paymentMethods()->change($u,inputText($data,'method'),$change);
             return ['message'=>match($change) {
                 'default'=>'Default card updated.', 'remove'=>'Card removed.',
                 'authorize'=>'Renewal authorization enabled.', 'revoke'=>'Renewal authorization revoked.',
+                'authorize-phone'=>'Phone payments authorized.', 'revoke-phone'=>'Phone payment authorization revoked.',
             }];
         case 'subscription-start':
             return ['billing_url'=>$club->subscriptions()->start($u,inputText($data,'interval'),
@@ -520,6 +522,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'annual-membership-approve':
             $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
             return ['message'=>'Payment authorized in the applicant’s account. No charge was made.'];
+        case 'membership-phone-payment':
+            $club->staffOnly($u,true);
+            [$interval,$amount]=array_pad(explode(':',inputText($data,'plan'),2),2,'');
+            $result=$club->annualCards()->chargeByPhone($u,inputText($data,'offer'),inputText($data,'member'),
+                inputText($data,'method'),$interval,inputText($data,'environment'),$amount,isChecked($data,'phone_confirmation'));
+            return ['message'=>$result['status']==='confirmed'
+                ? (inputText($data,'environment')==='sandbox'?'Test payment confirmed.':'Payment verified. You can activate the membership.')
+                : 'Payment pending. Check the membership status before trying again.'];
         case 'annual-card-prepare':
             if (isset($data['environment']) && inputText($data,'environment')!==($club->paymentProviders()->annualPublicConfig($u['email'])['environment'] ?? '')) {
                 throw new ClubError('The payment mode changed. Reload your membership page.',409);

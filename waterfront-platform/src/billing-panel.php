@@ -43,6 +43,9 @@ foreach ($home['membership_requests'] as $request) {
         <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Test payment confirmed</strong><p>No real payment was recorded and your membership was not activated.</p></div><?php endif; ?>
         <?php if ($canCheckout): ?>
             <?php require __DIR__ . '/embedded-payment-panel.php'; ?>
+            <?php if ($cardProvider['type']==='stripe'): ?>
+                <p class="wf-card-help">Paying by phone? <a href="?view=payment-methods">Save a card and allow phone payments</a> before calling Waterfront.</p>
+            <?php endif; ?>
         <?php elseif ($annualGate['open'] && !$annualSandboxConfirmed): ?>
             <p class="wf-billing-notice">The card form is temporarily unavailable. Your approved price is unchanged.</p>
         <?php endif; ?>

@@ -33,19 +33,30 @@ $priority=0;
                             <?php if ($card['is_default']): ?><span class="wf-user-badge is-active">Default</span><?php endif; ?>
                             <small><?= $expired?'Expired':'Expires' ?> <?= h(sprintf('%02d/%d',$card['exp_month'],$card['exp_year'])) ?></small>
                             <small><?= $authorized && !$expired ? ($priority===1?'First for renewals':'Backup '.($priority-1)) : 'Not used for renewals' ?></small>
+                            <small><?= $card['phone_authorized_at'] && !$expired ? 'Phone payments authorized' : 'Phone payments off' ?></small>
                         </div>
                         <div class="wf-card-actions">
                             <?php if (!$card['is_default'] && !$expired):
                                 startForm('card-change',['method'=>$card['id'],'change'=>'default']); button('Make default');
                             endif; ?>
                             <?php if ($authorized):
-                                startForm('card-change',['method'=>$card['id'],'change'=>'revoke']); button('Revoke authorization');
+                                startForm('card-change',['method'=>$card['id'],'change'=>'revoke']); button('Stop renewals on this card');
                             elseif (!$expired): ?>
                                 <details><summary class="wf-row-action">Authorize renewals</summary>
                                     <?php startForm('card-change',['method'=>$card['id'],'change'=>'authorize']); ?>
                                     <label class="choice"><input type="checkbox" name="renewal_consent" value="1" required>
                                         I authorize Waterfront to use <?= h($label) ?> for my chosen renewal plan, including as a backup, until I revoke permission.</label>
                                     <?php button('Confirm authorization'); ?>
+                                </details>
+                            <?php endif; ?>
+                            <?php if ($card['phone_authorized_at']):
+                                startForm('card-change',['method'=>$card['id'],'change'=>'revoke-phone']); button('Stop phone payments');
+                            elseif (!$expired): ?>
+                                <details><summary class="wf-row-action">Allow phone payments</summary>
+                                    <?php startForm('card-change',['method'=>$card['id'],'change'=>'authorize-phone']); ?>
+                                    <label class="choice"><input type="checkbox" name="phone_consent" value="1" required>
+                                        Allow Waterfront to charge <?= h($label) ?> only when I call and approve the amount for my membership.</label>
+                                    <?php button('Authorize phone payments'); ?>
                                 </details>
                             <?php endif; ?>
                             <?php startForm('card-change',['method'=>$card['id'],'change'=>'remove']); button('Remove'); ?>
@@ -61,6 +72,8 @@ $priority=0;
                 <?php startForm('card-add'); ?>
                 <label class="choice"><input type="checkbox" name="save_card" value="1" required>
                     Save my card securely with Stripe for future payments.</label>
+                <label class="choice"><input type="checkbox" name="phone_consent" value="1">
+                    Allow Waterfront to charge this card when I call and approve the amount for my membership.</label>
                 <label class="choice"><input type="checkbox" name="renewal_consent" value="1">
                     Allow Waterfront to use this card for my chosen automatic renewal plan, including as a backup, until I revoke permission.</label>
                 <?php button('Add card'); ?>

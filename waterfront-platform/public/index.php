@@ -284,6 +284,11 @@ try {
         'annual-membership-checkout','membership-renewal-request','membership-offer-sign',
         'subscription-start','subscription-manage','subscription-cancel','card-add','card-change'],true);
     $cardAction=in_array(inputText($_POST,'action'),['card-add','card-change'],true);
+    if (inputText($_POST,'action')==='membership-phone-payment' && ($mobilePanel || !$u || $u['role']!=='admin'
+        || !($view==='member-profile' || ($view==='operations' && inputText($_GET,'section')==='membership')))) {
+        http_response_code(403);
+        exit('This section is unavailable.');
+    }
     if ((in_array($view,['billing','payment-methods'],true) && ($mobilePanel || ($u && $u['role']!=='member')))
         || ($billingAction && ($mobilePanel || $view!==($cardAction?'payment-methods':'billing')))) {
         http_response_code(403);
@@ -354,6 +359,7 @@ try {
                 'operator-invite' => '?view=operations&section=users&tab=team',
                 'member-invite','member-invite-resend' => '?view=operations&section=users&tab=members',
                 'membership-review' => inputText($_POST,'decision')==='declined' ? membershipWorkspaceUrl(['person'=>'']) : membershipWorkspaceUrl().'#membership-dossier',
+                'membership-phone-payment' => membershipWorkspaceUrl().'#membership-dossier',
                 'membership-offer-save','membership-offer-issue','membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant','annual-membership-approve','annual-membership-email' => membershipWorkspaceUrl().'#membership-dossier',
                 'annual-membership-activate' => inputText($_GET,'section')==='users' ? '?view=operations&section=users&tab=members' : membershipWorkspaceUrl(['person'=>'']),
                 'membership-billing-save','membership-billing-toggle' => '?view=operations&section=annual-billing',

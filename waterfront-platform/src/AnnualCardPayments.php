@@ -22,6 +22,22 @@ final class AnnualCardPayments
         return $this->process($id,$user,true,$reference,$token);
     }
 
+    /** Prepare the same checkout used by the member before confirming the saved card. */
+    public function chargeByPhone(array $admin,string $id,string $memberId,string $methodId,string $interval,
+        string $environment,string $amount,bool $consent): array
+    {
+        $this->club->staffOnly($admin,true);
+        if (!$consent || $methodId==='' || $memberId==='' || !in_array($interval,['month','year'],true)) {
+            throw new ClubError('Confirm the caller, the card and the amount before charging.');
+        }
+        $this->club->rate('phone-payment',$admin['id'],12,300);
+        $phone=['admin'=>$admin['id'],'member'=>$memberId,'environment'=>$environment,'amount'=>$amount];
+        $prepared=$this->process($id,null,false,'','',interval:$interval,methodId:$methodId,phone:$phone);
+        if ($prepared['status']!=='ready') return ['status'=>$prepared['status']];
+        // Recheck the authorization under lock before charging. The intent survives a lost reply.
+        return $this->process($id,null,true,$prepared['reference'],'',interval:$interval,methodId:$methodId,phone:$phone);
+    }
+
     public function verify(array $admin, string $id): array
     {
         $this->club->staffOnly($admin,true);
@@ -34,7 +50,7 @@ final class AnnualCardPayments
     }
 
     private function process(string $id, ?array $user, bool $confirm, string $reference, string $token,
-        ?bool $reconcile=null, ?array $signedProvider=null, string $interval='', string $methodId=''): array
+        ?bool $reconcile=null, ?array $signedProvider=null, string $interval='', string $methodId='', ?array $phone=null): array
     {
         if (PlayReview::enabled() || !preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Payment is unavailable.',403);
         if ($user!==null) {
@@ -43,6 +59,7 @@ final class AnnualCardPayments
         }
         $this->db->beginTransaction();
         try {
+            if ($phone) $this->q('UPDATE club_users SET status=status WHERE id=?',[$phone['member']]);
             $this->q('UPDATE club_membership_offers SET state=state WHERE id=?',[$id]);
             $offer=$this->q("SELECT o.*,u.email AS member_email,u.status AS member_status,u.verified_at,r.state AS request_state,
                 r.kind,p.program,p.interval_unit,p.monthly_cents,COALESCE(g.county,'') AS county FROM club_membership_offers o
@@ -50,7 +67,8 @@ final class AnnualCardPayments
                 JOIN club_membership_requests r ON r.id=o.request_id AND r.user_id=u.id
                 JOIN club_membership_offer_programs p ON p.offer_id=o.id
                 LEFT JOIN club_member_regions g ON g.user_id=u.id WHERE o.id=?",[$id])->fetch();
-            if (!$offer || $offer['state']!=='direct' || !$offer['verified_at'] || ($user && $offer['user_id']!==$user['id'])) {
+            if (!$offer || $offer['state']!=='direct' || !$offer['verified_at'] || ($user && $offer['user_id']!==$user['id'])
+                || ($phone && $offer['user_id']!==$phone['member'])) {
                 throw new ClubError('This membership payment is unavailable.',403);
             }
             $sandbox=$reconcile;
@@ -64,9 +82,15 @@ final class AnnualCardPayments
             if (!$provider || $provider['environment']!==($sandbox?'sandbox':'production')) throw new ClubError('Payment provider is not ready.',409);
             $stripe=$provider['provider_type']==='stripe';
             if (!$stripe && $provider['provider_type']!=='square') throw new ClubError('Unsupported provider.',409);
+            if ($phone && (!$stripe || $provider['environment']!==$phone['environment'])) {
+                throw new ClubError('The payment provider changed. Review the membership again.',409);
+            }
             if ($methodId!=='') {
-                if (!$stripe || !$user) throw new ClubError('The saved card is unavailable.',409);
-                $method=$this->club->paymentMethods()->forPayment($user['id'],$provider['id'],$methodId);
+                if (!$stripe || (!$user && !$phone)) throw new ClubError('The saved card is unavailable.',409);
+                $method=$this->club->paymentMethods()->forPayment($offer['user_id'],$provider['id'],$methodId);
+                if ($phone && (!$method['phone_authorized_at'] || sprintf('%04d%02d',$method['exp_year'],$method['exp_month'])<gmdate('Ym'))) {
+                    throw new ClubError('This card is not authorized for phone payments.',403);
+                }
                 $offer['customer']=$method['provider_customer_id'];
             }
             $account='embedded:'.$provider['id'];
@@ -75,7 +99,7 @@ final class AnnualCardPayments
             $prior=$this->q("SELECT * FROM $checkouts WHERE offer_id=?",[$id])->fetch();
             $paid=$this->q("SELECT * FROM $payments WHERE offer_id=?",[$id])->fetch();
             $selected=$sandbox ? ($prior['interval_unit'] ?? 'year') : $offer['interval_unit'];
-            if ($paid && $user) {
+            if ($paid && ($user || $phone)) {
                 $this->db->commit();
                 return ['status'=>'confirmed'];
             }
@@ -106,6 +130,9 @@ final class AnnualCardPayments
                     $this->q("UPDATE club_membership_offer_programs SET interval_unit='month' WHERE offer_id=?",[$id]);
                 }
             }
+            if ($phone && ($interval!==$selected || $phone['amount']!==(string)$offer['amount_cents'])) {
+                throw new ClubError('The approved amount changed. Review it with the caller.',409);
+            }
             $adapter=$this->adapterFactory ? ($this->adapterFactory)($provider) : ($stripe?new EmbeddedStripe($provider):new EmbeddedSquare($provider));
             if ($prior && $prior['provider_account']==='platform' && !$confirm && $stripe) {
                 $adapter->expirePrior($prior['provider_session'],$offer,$sandbox);
@@ -128,7 +155,7 @@ final class AnnualCardPayments
                         $this->q("UPDATE club_membership_sandbox_checkouts SET interval_unit='month' WHERE offer_id=?",[$id]);
                     }
                 }
-                $this->club->audit($user['id'],'annual_card_prepared',$id);
+                $this->club->audit($user['id'] ?? $phone['admin'],'annual_card_prepared',$id);
             } elseif ($stripe || $prior['checkout_url']==='pending') {
                 $offer['attempted_at']=(int)$prior['created_at'];
                 $result=$adapter->retrieve($offer,$sandbox,$prior['provider_session']);
@@ -155,6 +182,13 @@ final class AnnualCardPayments
                 $this->q('UPDATE club_membership_offers SET state=state WHERE id=?',[$id]);
                 $paid=$this->q("SELECT * FROM $payments WHERE offer_id=?",[$id])->fetch();
             }
+            if ($phone && !$confirm && $result['status']==='ready') {
+                $this->club->audit($phone['admin'],'membership_phone_charge_requested',$id);
+                $this->club->audit($phone['admin'],'membership_phone_card_selected',$methodId);
+            }
+            if ($phone && $confirm && $result['status']==='ready') {
+                $result=$adapter->chargeSaved($offer,$sandbox,$reference,$method['provider_payment_method_id']);
+            }
             if ($prior && $result['reference']!==$prior['provider_session']) throw new ClubError('Payment reference conflict.',409);
             if ($result['status']==='confirmed') {
                 if ($paid && ($paid['provider_payment']!==$result['payment'] || $paid['provider_session']!==$result['reference']
@@ -163,13 +197,14 @@ final class AnnualCardPayments
                     $this->q("INSERT INTO $payments (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at)
                         VALUES (?,?,?,?,?,?)",[$id,$result['reference'],$result['payment'],$offer['amount_cents'],'USD',time()]);
                     $this->club->audit(null,$sandbox?'membership_sandbox_payment_verified':'membership_payment_verified',$id);
+                    if ($phone) $this->club->audit($phone['admin'],'membership_phone_payment_verified',$id);
                 }
             } elseif ($reconcile!==null) {
                 throw new ClubError('The payment has not been confirmed.',409);
             }
             $this->db->commit();
             if ($confirm) return ['status'=>$result['status']==='confirmed'?'confirmed':'pending'];
-            if (isset($method) && $result['status']==='ready') $result['payment_method']=$method['provider_payment_method_id'];
+            if ($user && isset($method) && $result['status']==='ready') $result['payment_method']=$method['provider_payment_method_id'];
             return $result;
         } catch (Throwable $error) {
             if ($this->db->inTransaction()) $this->db->rollBack();

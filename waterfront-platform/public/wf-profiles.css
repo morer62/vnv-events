@@ -335,6 +335,19 @@
     margin-top:1rem;
 }
 .wf-profile-spread > *, .wf-review-page .wf-membership-entry > * { min-width:0; overflow-wrap:anywhere; }
+.wf-panel #content .wf-phone-payment{
+    padding:clamp(.9rem,2vw,1.25rem);margin:1rem 0;border:1px solid #d2ddcf;
+    border-radius:1rem;background:#f6f7ef;
+}
+.wf-panel #content .wf-phone-payment h3{margin:0 0 .6rem}
+.wf-panel #content .wf-phone-payment p{margin:.45rem 0;color:#38584f}
+.wf-phone-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem}
+.wf-phone-fields label{min-width:0}
+.wf-phone-fields select{width:100%;min-height:44px;min-width:0;background:#fff}
+.wf-phone-payment .choice{display:flex;align-items:flex-start;gap:.65rem;margin:1rem 0}
+.wf-phone-payment .choice input{min-height:1.2rem;flex:0 0 1.2rem;height:1.2rem;accent-color:#23554e}
+.wf-panel #content .wf-phone-payment button{border-radius:.65rem;min-height:44px}
+.wf-phone-mode{font-weight:600}
 .wf-profile-intake, .wf-profile-spread > :only-child { grid-column:1/-1; }
 .wf-panel #content :is(.wf-profile-story,.wf-profile-preferences,.wf-profile-intake,.wf-review-actions,.wf-review-proposals,.wf-peer-about,#sponsor-about) {
     padding:clamp(1.2rem,3cqi,2.2rem);

@@ -41,6 +41,16 @@ final class CardFixture
         return ['reference'=>$reference,'status'=>$this->state,'payment'=>$reference];
     }
 
+    public function chargeSaved(array $offer,bool $sandbox,string $reference,string $method): array
+    {
+        if ($sandbox!==$this->sandbox || $method!=='pm_phone_fixture' || $offer['customer']!=='cus_phone_fixture') {
+            throw new RuntimeException('Unexpected saved card.');
+        }
+        $this->charges++;
+        $this->state='confirmed';
+        return $this->retrieve($offer,$sandbox,$reference);
+    }
+
     public function charge(array $offer,bool $sandbox,string $reference,string $token): array
     {
         if ($this->type!=='square' || $sandbox!==$this->sandbox || $token!=='cnon:fixture') throw new RuntimeException('Unexpected charge');
@@ -177,4 +187,35 @@ foreach (['stripe','square'] as $type) {
     checkCard((int)$statement['amount_cents']===($type==='stripe'?2900:10150)
         && (int)$statement['ends_at']===MembershipSubscriptions::nextPeriod((int)$statement['starts_at'],$type==='stripe'?'month':'year',(int)$statement['starts_at']),
         "$type: the selected price and calendar term match");
+}
+
+foreach ([true,false] as $sandbox) {
+    [$db,$club,$admin,$staff,$member,$other,$cards,$stripe,$offer]=cardSetup('stripe',$sandbox);
+    $provider=$club->paymentProviders()->activeCredentials();
+    $method=(object)['id'=>'pm_phone_fixture','type'=>'card','customer'=>'cus_phone_fixture','livemode'=>!$sandbox,
+        'card'=>(object)['brand'=>'visa','last4'=>'4242','exp_month'=>12,'exp_year'=>2035]];
+    $wallet=$club->paymentMethods();
+    $wallet->save($member['id'],$provider,$method->customer,$method,true,true);
+    $card=$wallet->list($member['id'],$provider['id'])[0]['id'];
+    $charge=static fn(array $actor,bool $confirmed=true,string $amount='2900',?string $owner=null,?string $mode=null)
+        =>$cards->chargeByPhone($actor,$offer,$owner ?? $member['id'],$card,'month',$mode ?? $provider['environment'],$amount,$confirmed);
+    denyCard(fn()=>$charge($staff),403,'Staff cannot charge a saved card');
+    denyCard(fn()=>$charge($admin),403,'Renewal authorization alone cannot authorize a phone payment');
+    $wallet->change($member,$card,'authorize-phone');
+    denyCard(fn()=>$charge($admin,false),422,'A call requires the operator to confirm the card and amount');
+    denyCard(fn()=>$charge($admin,true,'2900',$other['id']),403,'The card must belong to the profile being charged');
+    denyCard(fn()=>$charge($admin,true,'2900',null,$sandbox?'production':'sandbox'),409,'An outdated payment mode cannot charge a card');
+    denyCard(fn()=>$charge($admin,true,'10150'),409,'A stale amount cannot be charged');
+    $wallet->change($member,$card,'revoke-phone');
+    denyCard(fn()=>$charge($admin),403,'Revoked phone approval stops a charge');
+    $wallet->change($member,$card,'authorize-phone');
+    $cards->prepare($member,$offer,'month');
+    $charge($admin);
+    $charge($admin);
+    $statement=$club->billing()->statements($member)[0];
+    checkCard($stripe->charges===1 && $stripe->attempts===1
+        && ($sandbox ? $statement['test_amount']===2900 && !$statement['verified_at'] : $statement['verified_at'] && $statement['amount_cents']===2900)
+        && !$club->memberAccess()->active($member['id']),'Phone checkout reuses the member intent and records the payment exactly once');
+    checkCard((int)$db->query("SELECT COUNT(*) FROM club_audit WHERE action='membership_phone_payment_verified'")->fetchColumn()===1,
+        'The Level 1 phone payment is recorded for review');
 }
