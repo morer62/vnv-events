@@ -130,6 +130,7 @@ final class PlayReview
         if (in_array($action, [
             'signup','forgot','resend','reset','verify','activate-admin','activate-staff','activate-member',
             'delete','change-password','change-email','confirm-email','sponsor-profile-save','service-county-save','membership-path-save',
+            'application-sponsor-save','application-sponsor-preferences','application-sponsor-submit','sponsor-service-save','sponsor-service-remove',
             'annual-membership-email','annual-membership-checkout','annual-membership-activate',
             'annual-card-prepare','annual-card-confirm',
             'membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant',

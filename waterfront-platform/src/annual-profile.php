@@ -37,6 +37,10 @@ $canCheckout = $canCheckout && $cardProvider !== null;
         <dl class="wf-profile-facts"><div><dt>Organization</dt><dd><?= h($org['organization']) ?></dd></div>
         <?php if ($annualPath['vendor_title']): ?><div><dt>First experience</dt><dd><?= h($annualPath['vendor_title']) ?></dd></div><?php endif; ?></dl>
     <?php endif; ?>
+    <?php if ($currentProgram==='sponsor' && $canApply && $business && $business['categories']): ?>
+        <?php if ($needsFirstExperience): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;draft=first#new-host-experience">Add first experience</a><?php endif; ?>
+        <a class="wf-row-action" href="#sponsor-services">My services</a>
+    <?php endif; ?>
     <?php if ($statements): ?>
         <?php $collapseStatements=$u['status']==='active' && !$paymentDue; ?>
         <?php if ($collapseStatements): ?><details class="wf-profile-editor"><summary id="wf-statements-title">Membership statements</summary>

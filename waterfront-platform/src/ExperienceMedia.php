@@ -12,13 +12,15 @@ trait ExperienceMedia
             $this->workspaceEvent($user,$id);
             return;
         }
-        if (($user['role'] ?? '') !== 'member' || !$this->memberAccess()->active($user['id'])) {
+        if (($user['role'] ?? '')!=='member') throw new ClubError('Experience not available.',403);
+        if (!$this->memberAccess()->active($user['id']) && !$this->sponsors()->canDraft($user)) {
             throw new ClubError('Experience not available.',403);
         }
         $event=$this->query('SELECT e.status,e.ends_at,h.user_id FROM club_experiences e
             LEFT JOIN club_experience_hosts h ON h.experience_id=e.id WHERE e.id=?',[$id])->fetch();
-        if ($event && $event['status']==='published' && (int)$event['ends_at']>time()) return;
+        if ($event && $event['status']==='published' && (int)$event['ends_at']>time() && $this->memberAccess()->active($user['id'])) return;
         if ($event && $event['user_id']===$user['id']) {
+            if ($event['status']==='draft' && $this->sponsors()->canDraft($user)) return;
             $this->requireExperienceHost($user);
             return;
         }

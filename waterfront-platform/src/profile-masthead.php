@@ -4,6 +4,7 @@ $organizationPage=$view==='organization';
 $partner=($home['onboarding_program']??'')==='sponsor' || (empty($home['onboarding_program']) && !empty($home['sponsor_profile']));
 $active=$u['status']==='active';
 $ownerCover=in_array(1,$profileSlots,true);
+$businessAvatar=$partner && !empty($business['photo']);
 $ownerAvatar=in_array(0,$profileSlots,true);
 $identity=$organizationPage ? ($home['sponsor_profile']['organization'] ?? 'My Organization') : $u['name'];
 $privatePhoto='?view=profile-photo&id='.rawurlencode($u['id']).'&slot=';
@@ -20,7 +21,8 @@ $roleLabel=$partner?'Waterfront Partner Circle':'The Waterfront Mom Club';
     </div>
     <div class="wf-portrait-identity">
         <div class="wf-portrait-avatar">
-            <?php if ($ownerAvatar): ?><img src="<?= h($privatePhoto.'0') ?>" alt="Your profile photo">
+            <?php if ($businessAvatar): ?><img src="?view=sponsor-photo&amp;id=<?= h($u['id']) ?>" alt="Your organization photo">
+            <?php elseif ($ownerAvatar): ?><img src="<?= h($privatePhoto.'0') ?>" alt="Your profile photo">
             <?php else: ?><span aria-hidden="true"><?= h(memberInitials($u['name'])) ?></span><?php endif; ?>
         </div>
         <div class="wf-portrait-heading">
@@ -44,12 +46,14 @@ $roleLabel=$partner?'Waterfront Partner Circle':'The Waterfront Mom Club';
 <?php if ($active || $organizationPage): ?>
 <nav class="wf-portrait-nav" aria-label="Profile shortcuts">
     <?php if ($organizationPage): ?>
+        <?php if (!empty($business)): ?><a href="#sponsor-services"><?= panelIcon('image') ?> Services</a><?php endif; ?>
         <a href="?view=profile"><?= panelIcon('user') ?> My profile</a>
         <a href="?view=profile#<?= $onboarding?'membership-billing':'wf-access-title' ?>"><?= panelIcon('crown') ?> Membership</a>
         <a href="#sponsor-organization" data-wf-open="wf-edit-organization"><?= panelIcon('settings') ?> Edit organization</a>
     <?php else: ?>
         <a href="#<?= $onboarding?'membership-billing':'wf-access-title' ?>"><?= panelIcon('crown') ?> Membership</a>
         <?php if ($profileExtras): ?><a href="#profile-photos"><?= panelIcon('image') ?> Portfolio</a><?php endif; ?>
+        <?php if ($partner && !empty($business)): ?><a href="#sponsor-services"><?= panelIcon('users') ?> Services</a><?php endif; ?>
         <?php if ($home['connections']): ?><a href="#private-connections"><?= panelIcon('users') ?> Connections</a><?php endif; ?>
         <a href="?view=settings"><?= panelIcon('settings') ?> Settings</a>
     <?php endif; ?>

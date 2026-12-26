@@ -340,6 +340,10 @@ try {
                 'service-county-save' => '?view=operations&section=service-area',
                 'membership-path-save','application-profile-save' => '?view=profile&application=continue#membership-billing',
                 'application-preferences-save' => '?view=profile&application=continue#membership-billing',
+                'application-sponsor-save' => '?view=profile&application=continue&step=3#membership-billing',
+                'application-sponsor-preferences' => '?view=profile&application=continue#membership-billing',
+                'application-sponsor-submit' => '?view=profile#membership-billing',
+                'sponsor-service-save','sponsor-service-remove' => '?view='.($view==='organization'?'organization':'profile').'#sponsor-services',
                 'application-organization-save' => '?view=profile#membership-billing',
                 'annual-membership-request' => '?view=profile#membership-billing',
                 'website-interest-transition' => '?view=home&requests=' . rawurlencode((string)($result['request_tab'] ?? 'new')) . '#website-requests',
@@ -419,7 +423,7 @@ try {
     if (($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && $club->billing()->configuration()) {
         require dirname(__DIR__) . '/src/onboarding-state.php';
         $home['onboarding_program'] = $onboarding['program'];
-        if ($view==='profile' && $mayCompleteProfile) {
+        if ($view==='profile' && $canApply) {
             header(str_replace("img-src 'self'", "img-src 'self' blob:", $pagePolicy));
         }
         if ($view==='profile' && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
@@ -474,7 +478,8 @@ try {
         http_response_code($staff ? 404 : 403);
         $view='module-unavailable';
     }
-    if ($u && $view==='hosted-experiences' && !$home['sponsor_active']) {
+    $home['sponsor_drafts']=$u && $club->sponsors()->canDraft($u);
+    if ($u && $view==='hosted-experiences' && !$home['sponsor_active'] && !$home['sponsor_drafts']) {
         http_response_code(403);
         $view='module-unavailable';
     }
@@ -508,7 +513,7 @@ try {
             catch (ClubError $e) { http_response_code($e->status); $error=$e->getMessage(); }
         }
     }
-    $hostEvents = in_array($view, ['home','hosted-experiences'], true) && $home['sponsor_active']
+    $hostEvents = in_array($view, ['home','hosted-experiences'], true) && ($home['sponsor_active'] || $home['sponsor_drafts'])
         && ($view!=='home' || $club->memberAccess()->active($u['id'])) ? $club->hostedExperiences($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
     $experienceReviewCount = $admin && $view === 'home' ? $club->experienceReviewCount($u) : 0;
@@ -548,6 +553,14 @@ try {
             header('Cross-Origin-Resource-Policy: same-origin'); header('Cache-Control: private, no-store');
             echo $jpeg; exit;
         }
+        if (in_array($view,['sponsor-photo','service-photo'],true)) {
+            $viewer=clubAccess($club,$token);
+            $id=inputText($_GET,'id');
+            $jpeg=$view==='sponsor-photo' ? $club->sponsors()->photo($viewer,$id) : $club->sponsors()->servicePhoto($viewer,$id);
+            header('Content-Type: image/jpeg'); header('Content-Length: '.strlen($jpeg));
+            header('Cross-Origin-Resource-Policy: same-origin'); header('Cache-Control: private, no-store');
+            echo $jpeg; exit;
+        }
         if ($view === 'member-profile') $peerProfile = $club->memberProfiles()->peer(clubAccess($club,$token),inputText($_GET,'member'));
         if ($view === 'messages') {
             $viewer = clubAccess($club,$token);
@@ -573,7 +586,7 @@ try {
         if ($view === 'memories' && $galleryId !== '') $gallery = $club->community()->gallery(clubAccess($club,$token),$galleryId);
     } catch (ClubError $e) {
         http_response_code($e->status);
-        if (in_array($view,['photo','partner-logo','application-photo','profile-photo','experience-photo'],true)) exit('Image not available.');
+        if (in_array($view,['photo','partner-logo','application-photo','profile-photo','experience-photo','sponsor-photo','service-photo'],true)) exit('Image not available.');
         $error = $e->getMessage();
         if ($view==='member-profile' || ($view==='messages' && !$chatInbox)) $view='module-unavailable';
     }
@@ -603,11 +616,11 @@ try {
 <link rel="stylesheet" href="assets.php?file=<?= $assetKey ?>&amp;v=<?= filemtime(__DIR__.'/'.$sheet.'.css') ?>">
 <?php endforeach; ?>
 <script defer src="assets.php?file=journal-script&amp;v=<?= filemtime(__DIR__.'/wf-journal.js') ?>"></script>
-<?php if (!empty($canApply) && in_array($view, ['home','profile'], true)): ?>
+<?php if ((!empty($canApply) && in_array($view, ['home','profile'], true)) || $view==='organization'): ?>
 <link rel="stylesheet" href="assets.php?file=application&amp;v=<?= filemtime(__DIR__.'/wf-application.css') ?>">
-<?php if ($view==='profile' && $initialProfile): ?>
-<script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
 <?php endif; ?>
+<?php if (in_array($view,['profile','organization'],true)): ?>
+<script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
 <?php endif; ?>
 <?php if (!empty($profileCardProvider)): ?>
 <link rel="stylesheet" href="assets.php?file=billing&amp;v=<?= filemtime(__DIR__.'/wf-billing.css') ?>">
@@ -768,10 +781,17 @@ $profileExtras = $memberProfile && MemberProfiles::enabled() ? $club->memberProf
 $profileSlots = $profileExtras['slots'] ?? []; ?>
 <?php require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
 <div class="wf-portrait-overview<?= $profileExtras && $u['status']==='active'?' has-personal':'' ?>">
-<?php if ($profileExtras && $u['status']==='active'): require dirname(__DIR__) . '/src/profile-editor.php'; endif; ?>
+<?php if ($profileExtras && $u['status']==='active' && !$partner): require dirname(__DIR__) . '/src/profile-editor.php'; endif; ?>
 <?php require dirname(__DIR__) . '/src/annual-profile.php'; ?>
 <?php if (!$onboarding): ?><section class="wf-profile-card"><?php require dirname(__DIR__) . '/src/profile-access.php'; ?></section><?php endif; ?>
 </div>
+<?php if ($partner && !empty($business)): ?>
+    <section class="wf-profile-card"><p class="kicker">My organization</p><h2><?= h($home['sponsor_profile']['organization']) ?></h2>
+    <?php wfBusinessDetails($home['sponsor_profile'],$business); ?>
+    <?php if ($u['status']==='active'): ?><a class="wf-row-action" href="?view=organization#wf-edit-organization">Edit organization</a><?php endif; ?>
+    </section>
+    <?php $serviceOwner=$u['id']; require dirname(__DIR__).'/src/sponsor-services.php'; ?>
+<?php endif; ?>
 <?php if ($profileExtras): require dirname(__DIR__) . '/src/profile-photos-panel.php'; endif; ?>
 <div class="wf-profile-grid">
   <section class="wf-profile-card wf-profile-personal" id="<?= $profileExtras && $u['status']==='active'?'account-profile':'private-profile' ?>" aria-labelledby="wf-personal-title">
@@ -841,7 +861,7 @@ if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['membe
 <?php if ($u['status']==='active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?><p><a class="wf-row-action" href="?view=profile#<?= !empty($home['connections']['enabled'])?'connection-sponsors':'private-connections' ?>">Connect with a sponsor</a></p><?php endif; ?>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending.</p>
 <?php elseif (!$home['sponsor_directory']): ?><p>No active sponsors are listed yet.</p>
-<?php else: ?><div class="activity-grid"><?php foreach ($home['sponsor_directory'] as $sponsor): ?><article class="wf-block"><h2><?= h($sponsor['organization']) ?></h2><div class="wf-profile-bio"><?= wfRich($sponsor['description']) ?></div><?php if ($sponsor['website']): ?><a href="<?= h($sponsor['website']) ?>" target="_blank" rel="nofollow noopener noreferrer">Visit website ↗</a><?php endif; ?></article><?php endforeach; ?></div><?php endif; ?></section>
+<?php else: require dirname(__DIR__).'/src/sponsor-directory.php'; endif; ?></section>
 <?php elseif ($view === 'partners' && $u['role'] === 'member'): ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1>Preferred Partners</h1>
 <p>A curated South Florida guide. Benefits appear only when confirmed and published by the club.</p>
@@ -867,8 +887,9 @@ if (!$publishedCategories): ?><article class="wf-block"><h2>No partners listed y
 <?php $profileExtras=MemberProfiles::enabled()?$club->memberProfiles()->own($u):null;
 $profileSlots=$profileExtras['slots'] ?? [];
 require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
-<?php require dirname(__DIR__) . '/src/sponsor-profile-panel.php'; ?></section>
-<?php elseif ($view==='hosted-experiences' && $home['sponsor_active']): ?>
+<?php $memberProfile=$home['member_profile']; require dirname(__DIR__) . '/src/sponsor-profile-panel.php'; ?>
+<?php if (!empty($business)): $serviceOwner=$u['id']; require dirname(__DIR__).'/src/sponsor-services.php'; endif; ?></section>
+<?php elseif ($view==='hosted-experiences' && ($home['sponsor_active'] || $home['sponsor_drafts'])): ?>
 <?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>
 <?php elseif ($view === 'week'): ?>
 <?php require dirname(__DIR__) . '/src/member-week.php'; ?>
@@ -1181,7 +1202,9 @@ if (!empty($annualPath['program'])):
     if (!$applicant['request_id']): ?><p>Registered. Membership request not yet submitted.</p><?php
     elseif ($admin && $annualPath['program']==='member' && !$applicationProfile): ?><p>Profile incomplete: waiting for the member’s introduction and photo.</p><?php
     elseif ($admin): startForm('annual-membership-approve',['request'=>$applicant['request_id']]);
-        if ($annualPath['vendor_title']): ?><p><strong>First experience: <?= h($annualPath['vendor_title']) ?></strong><br><?= h($annualPath['vendor_plan']) ?><br>Preferred member price: <?= h($annualPath['vendor_price']) ?></p>
+        if ($annualPath['vendor_title']): $reviewBusiness=$club->sponsors()->details($u,$applicant['id']); ?><p><strong>First experience: <?= h($annualPath['vendor_title']) ?></strong><br>
+        <?php if (!empty($reviewBusiness['first_experience_id'])): ?><a href="?view=operations&amp;section=events&amp;details=<?= h($reviewBusiness['first_experience_id']) ?>">View full experience</a>
+        <?php else: ?><?= h($annualPath['vendor_plan']) ?><?php endif; ?><br>Preferred member price: <?= h($annualPath['vendor_price']) ?></p>
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
         if ($annualPath['program']==='sponsor'): ?><p><a href="?view=operations&amp;section=sponsors&amp;person=<?= h($applicant['id']) ?>#sponsor-details">Open sponsor profile</a></p><?php endif;
         button('Authorize annual payment');

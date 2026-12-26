@@ -7,6 +7,7 @@ $_ENV['WATERFRONT_TEST_CHECKOUT_ENABLED']='1';
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
 $_ENV['WATERFRONT_PAYMENT_SETTINGS_KEY']=base64_encode(random_bytes(32));
 require dirname(__DIR__).'/src/bootstrap.php';
+require dirname(__DIR__).'/src/actions.php';
 
 final class AnnualFixtureGateway implements MembershipPaymentGateway
 {
@@ -242,4 +243,44 @@ try {
     $limited=$e->status===429 && $e->retryAfter>0 && $e->retryAfter<=300;
 }
 $check($limited,'Checkout rate limiting stays enabled and exposes a bounded Retry-After');
+$business=$user('organization','sponsor');
+$sponsors=$club->sponsors();
+$org=['organization'=>'Studio QA','description'=>'A local business.','phone'=>'9545550123','vendor'=>'1',
+    'business_address'=>'Private test address','show_phone'=>'1','show_photo'=>'1'];
+$sponsors->saveOrganization($business,$org,$profilePhoto);
+$deny(fn()=>$sponsors->savePreferences($business,['categories'=>['unknown']]),422);
+$sponsors->savePreferences($business,['categories'=>['dining-social'],'social_instagram'=>'https://instagram.com/testqa']);
+$deny(fn()=>$billing->submitSponsor($business),422);
+$deny(fn()=>$sponsors->review($admin,$business['id'],true),409);
+$deny(fn()=>$sponsors->details($other,$business['id']),404);
+$service=['title'=>'Workshop','min_price'=>'75','max_price'=>'150','description'=>str_repeat('a',2000)];
+$deny(fn()=>$sponsors->saveService($business,array_replace($service,['max_price'=>'4']),$profilePhoto),422);
+$deny(fn()=>$sponsors->saveService($business,array_replace($service,['description'=>str_repeat('a',2001)]),$profilePhoto),422);
+$sponsors->saveService($business,$service,$profilePhoto);
+$listing=$sponsors->services($business,$business['id'])[0];
+$deny(fn()=>$sponsors->servicePhoto($other,$listing['id']),404);
+$check($listing['max_cents']==15000 && $listing['min_cents']==7500,'Portfolio prices are stored in cents');
+$event=['title'=>'Monthly brunch','description'=>'An experience for the family.','location'=>'QA venue','category'=>'family',
+    'capacity'=>'16','starts'=>'2030-01-10T10:00','ends'=>'2030-01-10T12:00','deadline'=>'2030-01-09T10:00',
+    'street_address'=>'100 Main Street, Fort Lauderdale, FL','vendor_price'=>'$20 for members'];
+$deny(fn()=>$club->saveHostedExperience($business,$event),422);
+$check(!$club->hostedExperiences($business),'Missing commitment rolls back the entire experience');
+$id=$club->saveHostedExperience($business,$event+['monthly_commitment'=>'1']);
+$deny(fn()=>$club->submitHostedExperience($business,$id),403);
+$deny(fn()=>$club->publishExperience($admin,$id,true),409);
+$check($sponsors->details($business,$business['id'])['first_experience_id']===$id && $billing->path($business)['vendor_title']==='Monthly brunch','First draft is linked to the application');
+$sponsors->review($admin,$business['id'],true);
+$club->grantCourtesyTerm($admin,$business['id'],'sponsor','2027-12-31','QA sponsor membership');
+$viewer=$user('portfolio-viewer','member');
+$club->grantCourtesyTerm($admin,$viewer['id'],'member','2027-12-31','QA viewer membership');
+$viewer['status']='active';
+$public=$sponsors->details($viewer,$business['id']);
+$check($public['phone']==='+1 (954) 555-0123' && $public['business_address']==='' && !$public['social'],'Only opted-in contacts are shared');
+$check(str_starts_with($sponsors->servicePhoto($viewer,$listing['id']),"\xff\xd8"),'Approved members see the normalized service image');
+$deny(fn()=>$sponsors->saveService($viewer,['service'=>$listing['id']],null,true),403);
+$only=$user('organization-only','sponsor');
+$sponsors->saveOrganization($only,array_replace($org,['vendor'=>'0']),$profilePhoto);
+$sponsors->savePreferences($only,['categories'=>['fitness-lifestyle']]);
+$billing->submitSponsor($only);
+$check(!$sponsors->canDraft($only) && $sponsors->profile($only)['state']==='pending','Sponsor-only application does not require an event');
 echo "Annual billing checks passed. No real payments or emails.\n";

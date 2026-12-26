@@ -44,7 +44,9 @@ $selectedSlot = $profileErrorAction==='profile-image-save' ? inputText($_POST,'s
     <?php endif; ?>
     <details id="wf-edit-photos" class="wf-profile-editor"<?= in_array($profileErrorAction,['profile-avatar-sharing','profile-image-save','profile-image-remove'],true)?' open':'' ?>>
     <summary>Profile &amp; portfolio photos</summary>
-    <p>Your cover and portfolio stay private. Choose whether your profile photo appears on eligible member cards below. You can also share it with Level 1 in your profile settings.</p>
+    <?php if (!empty($business)): ?>
+    <p>Your cover and personal photos stay private. Manage your organization photo in <a href="<?= $u['status']==='active'?'?view=organization#wf-edit-organization':'?view=profile&amp;application=continue#membership-billing' ?>">your business profile</a>.</p>
+    <?php else: ?><p>Your cover and portfolio stay private. Choose whether your profile photo appears on eligible member cards below. You can also share it with Level 1 in your profile settings.</p><?php endif; ?>
     <?php if ($u['status']==='active'): startForm('profile-avatar-sharing'); ?>
     <label class="choice"><input type="checkbox" name="shared" value="1"<?= $profileExtras['shared']?' checked':'' ?>> Show my profile photo to eligible connections</label>
     <?php button('Save photo visibility'); endif; ?>

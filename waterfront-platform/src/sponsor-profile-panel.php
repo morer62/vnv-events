@@ -13,7 +13,9 @@ $sponsorAccess=match(true) {
 <div class="wf-organization-overview">
 <div>
 <p class="kicker">Organization</p><h2 id="wf-sponsor-profile-title">Sponsor profile</h2>
-<?php if ($sponsorProfile): ?>
+<?php if ($sponsorProfile && $business): ?>
+    <?php wfBusinessDetails($sponsorProfile,$business); ?>
+<?php elseif ($sponsorProfile): ?>
     <div class="wf-profile-bio"><?= wfRich($sponsorProfile['description']) ?></div>
     <?php if ($sponsorProfile['website']): ?><a class="wf-organization-url" rel="noopener noreferrer" target="_blank" href="<?= h($sponsorProfile['website']) ?>">Visit website ↗</a><?php endif; ?>
 <?php endif; ?>
@@ -26,13 +28,19 @@ $sponsorAccess=match(true) {
     <?php if (!empty($sponsorTerm['complimentary'])): ?><div><dt>Term type</dt><dd>Complimentary</dd></div><?php endif; ?>
 </dl>
 </div>
-<div class="wf-space-status"><?= panelIcon('eye') ?> When active, only approved club members can see your organization name, description and website.</div>
+<div class="wf-space-status"><?= panelIcon('eye') ?> Approved club members can see your active profile, services and the contact details you choose to share.</div>
 <details class="wf-profile-editor" id="wf-edit-organization"<?= $sponsorError?' open':'' ?>>
 <summary><?= $sponsorProfile?'Edit sponsor profile':'Create sponsor profile' ?></summary>
 <?php if ($home['sponsor_active']): ?><p>Changes require a new review. Hosting pauses until the club approves the updated profile.</p><?php endif; ?>
-<?php startForm('sponsor-profile-save'); ?>
-<label>Organization <input name="organization" required maxlength="140" autocomplete="organization" value="<?= h($sponsorError?inputText($_POST,'organization'):($sponsorProfile['organization']??'')) ?>"></label>
-<?php wfSponsorEditor($sponsorError?inputText($_POST,'description'):($sponsorProfile['description']??'')); ?>
-<label><span>HTTPS website <span class="wf-profile-optional">(optional)</span></span><input name="website" type="url" maxlength="300" autocomplete="url" value="<?= h($sponsorError?inputText($_POST,'website'):($sponsorProfile['website']??'')) ?>"></label>
+<?php
+$formAction=inputText($_POST,'action');
+$currentProgram='sponsor';
+$retryDetails=$sponsorError;
+$fieldValue=static fn(string $field,string $saved=''):string => $retryDetails && array_key_exists($field,$_POST) ? inputText($_POST,$field) : $saved;
+$contact=$club->applicationContact($u);
+startForm('sponsor-profile-save',[],true);
+require __DIR__.'/sponsor-fields.php';
+require __DIR__.'/sponsor-preferences.php';
+?>
 <?php button($sponsorProfile?'Send updated profile for review':'Send sponsor profile for review'); ?>
 </details></section>

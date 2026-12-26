@@ -154,6 +154,31 @@ CREATE TABLE IF NOT EXISTS club_sponsor_profiles (
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (reviewed_by) REFERENCES club_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS club_sponsor_details (
+    user_id CHAR(32) PRIMARY KEY,
+    vendor SMALLINT NOT NULL,
+    categories TEXT NOT NULL,
+    social_links TEXT NOT NULL,
+    business_address VARCHAR(240) NOT NULL DEFAULT '',
+    show_address SMALLINT NOT NULL DEFAULT 0,
+    show_phone SMALLINT NOT NULL DEFAULT 0,
+    show_social SMALLINT NOT NULL DEFAULT 0,
+    show_photo SMALLINT NOT NULL DEFAULT 0,
+    photo MEDIUMBLOB NOT NULL,
+    first_experience_id CHAR(32) NULL,
+    FOREIGN KEY (user_id) REFERENCES club_sponsor_profiles(user_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_sponsor_services (
+    id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32) NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    description VARCHAR(2000) NOT NULL,
+    min_cents INT NOT NULL,
+    max_cents INT NOT NULL,
+    jpeg MEDIUMBLOB NOT NULL,
+    updated_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_sponsor_profiles(user_id) ON DELETE CASCADE
+);
 -- Sponsor coverage is independent from an existing member renewal schedule.
 -- It is added only by Level 1 after a signed sponsor agreement is fulfilled.
 CREATE TABLE IF NOT EXISTS club_sponsor_terms (

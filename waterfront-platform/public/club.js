@@ -44,8 +44,6 @@ if (checkoutForms.length && checkoutFeedback) {
 const filters = [...document.querySelectorAll('[data-category]')];
 const activities = [...document.querySelectorAll('[data-activity]')];
 const empty = document.getElementById('filter-empty');
-const vendorChoices = [...document.querySelectorAll('[data-wf-vendor-choice]')];
-const vendorFields = document.querySelector('[data-wf-vendor-fields]');
 
 for (const [index, input] of document.querySelectorAll('[data-wf-address]').entries()) {
     const panel = document.createElement('div');
@@ -159,16 +157,6 @@ for (const input of document.querySelectorAll('[data-wf-invite-program]')) {
     input.addEventListener('change', sync);
     sync();
 }
-if (vendorFields && vendorChoices.length) {
-    const syncVendorForm = () => {
-        const active = vendorChoices.some(item => item.checked && item.value === '1');
-        vendorFields.hidden = !active;
-        vendorFields.querySelectorAll('input, textarea').forEach(item => { item.disabled = !active; item.required = active; });
-    };
-    vendorChoices.forEach(item => item.addEventListener('change', syncVendorForm));
-    syncVendorForm();
-}
-
 const invite = document.querySelector('[data-wf-application-invite]');
 if (invite && typeof invite.showModal === 'function') {
     const entry = document.querySelector('[data-wf-application-entry]');
@@ -256,27 +244,6 @@ if (guide && applicationDialog && typeof applicationDialog.showModal === 'functi
         const back = event.target.closest('[data-wf-application-back]');
         if (back) showStep(back.dataset.wfApplicationBack);
     });
-    const next = content.querySelector('[data-wf-application-next]');
-    if (next) {
-        next.hidden = false;
-        const review = () => {
-            if (!next.form.reportValidity()) return;
-            for (const field of content.querySelectorAll('[data-wf-review]')) {
-                field.textContent = next.form.elements.namedItem(field.dataset.wfReview).value;
-            }
-            wfPreview(content.querySelector('[data-wf-review-description]'), next.form.elements.namedItem('description').value);
-            content.querySelector('[data-wf-review-vendor]').hidden = next.form.elements.namedItem('vendor').value !== '1';
-            content.querySelector('[data-wf-application-review]').hidden = false;
-            showStep('3');
-        };
-        next.addEventListener('click', review);
-        next.form.addEventListener('submit', event => {
-            if (current === '2') {
-                event.preventDefault();
-                review();
-            }
-        });
-    }
     if (guide.hasAttribute('data-wf-onboarding-resume')) {
         openApplication();
         const url = new URL(location.href);
@@ -300,6 +267,12 @@ for (const trigger of document.querySelectorAll('[data-wf-request-open]')) {
     trigger.addEventListener('click', () => { dialog.showModal(); close.focus(); });
     close.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => trigger.focus({preventScroll:true}));
+}
+
+for (const button of document.querySelectorAll('[data-wf-remove-service]')) {
+    button.form.addEventListener('submit', event => {
+        if (!window.confirm('Remove this service from your portfolio?')) event.preventDefault();
+    });
 }
 
 for (const toggle of document.querySelectorAll('[data-password-toggle]')) {

@@ -452,7 +452,7 @@
 .wf-application-dialog form .choice+.choice { margin-top:.35rem; }
 .wf-application-dialog form label.choice:has(input:checked) { border-color:#819d8b; background:#edf3e9; }
 .wf-application-dialog form label.choice input { width:1.15rem; height:1.15rem; min-height:0; flex:none; margin:0; padding:0; }
-.wf-application-dialog :is(form>[data-wf-application-step],[data-wf-vendor-fields]) { display:grid; gap:.65rem; margin-top:.1rem; }
+.wf-application-dialog form>[data-wf-application-step] { display:grid; gap:.65rem; margin-top:.1rem; }
 .wf-application-dialog form>[data-wf-application-step]>p { margin:0; }
 .wf-application-dialog [data-wf-application-step] > h3 { margin:.4rem 0 .75rem; overflow-wrap:anywhere; }
 .wf-application-progress { color:#405e59; font-size:.85rem; font-weight:650; border-bottom:2px solid #b4995d; padding-bottom:.6rem; margin-top:0; }
@@ -469,7 +469,6 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
     .wf-application-dialog { position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; }
     .wf-application-dialog :is(.wf-application-actions button,form>button,[data-wf-application-next]) { width:100%; }
 }
-[data-wf-onboarding-content] form:has([data-wf-vendor-choice]):not(:has([data-wf-vendor-choice][value="1"]:checked)) [data-wf-vendor-fields] { display:none; }
 @media(max-width:530px) { .wf-onboarding-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .wf-annual-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:12px; }
 .wf-annual-statements { display:grid; gap:10px; }

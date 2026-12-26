@@ -529,7 +529,7 @@ final class Club
         }
         $existing = $this->applicationContact($u);
         $email = isset($data['contact_email']) ? self::email($field('contact_email')) : $existing['email'];
-        if ($email!==$u['email'] || $existing['email']!==$u['email'] || $existing['phone']!=='') {
+        if ($phone!==null || $email!==$u['email'] || $existing['email']!==$u['email'] || $existing['phone']!=='') {
             $this->saveContact($u['id'],$phone ?? $existing['phone'],$email===$u['email']?'':$email);
         }
     }
@@ -1328,24 +1328,31 @@ final class Club
 
     public function hostedExperiences(array $u): array
     {
-        $this->requireExperienceHost($u);
+        $pending=$this->sponsors()->canDraft($u);
+        if (!$pending) $this->requireExperienceHost($u);
+        $scope=$pending ? " AND e.status='draft' AND h.review_state='draft'" : '';
         return $this->query("SELECT e.*,h.organization,h.review_state,h.review_note,ar.archived_at,oc.checkout_url,oc.contact_kind,oc.contact_value
             FROM club_experience_hosts h JOIN club_experiences e ON e.id=h.experience_id
             LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
             LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id
-            WHERE h.user_id=? ORDER BY CASE WHEN ar.archived_at IS NULL THEN 0 ELSE 1 END,
+            WHERE h.user_id=? $scope ORDER BY CASE WHEN ar.archived_at IS NULL THEN 0 ELSE 1 END,
                 CASE WHEN h.review_state IN ('draft','changes','submitted') THEN 0 ELSE 1 END,e.starts_at DESC,e.id LIMIT 100",
             [$u['id']])->fetchAll();
     }
 
     public function saveHostedExperience(array $u, array $data, string $id = '', array $media=[]): string
     {
-        $this->requireExperienceHost($u);
+        $pending=$this->sponsors()->canDraft($u);
+        if (!$pending) $this->requireExperienceHost($u);
         $this->rate('host-event-edit',$u['id'],30,3600);
         $fields = self::experienceFields($data);
         $media=self::prepareListingPhotos($media);
-        return $this->transaction(function () use ($u,$fields,$id,$data,$media): string {
-            $this->requireExperienceHost($u);
+        return $this->transaction(function () use ($u,$fields,$id,$data,$media,$pending): string {
+            if ($pending) {
+                $this->billing()->lockApplication($u,'sponsor');
+                if (!$this->sponsors()->canDraft($u)) throw new ClubError('Your application is no longer open for drafts.',409);
+                $first=$this->sponsors()->details($u,$u['id'])['first_experience_id'];
+            } else $this->requireExperienceHost($u);
             if ($id==='') {
                 $id = self::issueId();
                 $this->query("INSERT INTO club_experiences (id,title,description,category,location,starts_at,ends_at,deadline,capacity,status,method)
@@ -1362,6 +1369,7 @@ final class Club
             }
             $this->saveListingMedia($id,$data,$media,true);
             $this->saveOrganizerChannels($id,$data);
+            if ($pending && (!$first || $first===$id)) $this->billing()->finishSponsor($u,$id,$data);
             return $id;
         });
     }

@@ -4,20 +4,23 @@ $applicationProfile = $initialProfile;
 $preferences = $applicationProfile['preferences'] ?? null;
 $formAction = inputText($_POST, 'action');
 $contact = $club->applicationContact($u);
-$retryDetails = in_array($formAction,['application-profile-save','application-organization-save','annual-membership-request'],true);
+$retryDetails = in_array($formAction,['application-profile-save','application-organization-save','annual-membership-request','application-sponsor-save'],true);
 $fieldValue = static fn(string $field, string $saved=''):string => $retryDetails && array_key_exists($field,$_POST) ? inputText($_POST,$field) : $saved;
 $firstStep = match ($formAction) {
     'membership-path-save' => 1,
     'application-profile-save','application-organization-save' => 2,
     'application-preferences-save' => 3,
-    default => $applicationStep,
+    'application-sponsor-save' => 2,
+    'application-sponsor-preferences' => 3,
+    default => $currentProgram==='sponsor' && $business && inputText($_GET,'step')==='3' ? 3 : $applicationStep,
 };
 $reopenApplication = inputText($_GET, 'application') === 'continue'
     || ($profileErrorAction && in_array($formAction, [
         'membership-path-save','annual-membership-request','application-profile-save','application-preferences-save','application-organization-save',
+        'application-sponsor-save','application-sponsor-preferences','application-sponsor-submit',
     ], true));
 $stepLabels = $currentProgram === 'sponsor'
-    ? ['Profile type','Organization','Review']
+    ? ['Profile type','Organization','Categories','Review']
     : ['Profile type','About you','Interests','Review'];
 ?>
 <details class="wf-invite-panel wf-application-guide" id="membership-onboarding" data-wf-onboarding="<?= $firstStep ?>"
@@ -71,7 +74,7 @@ $stepLabels = $currentProgram === 'sponsor'
                 <?php wfEditor('introduction',$fieldValue('introduction',$applicationProfile['introduction'] ?? ''),400,3,true,'Introduce yourself'); ?>
             </div>
             <div class="wf-application-actions">
-                <?php if (!$editingApplication): ?><button type="button" data-wf-application-back="1" class="button wf-secondary" hidden>Back</button><?php endif; ?>
+                    <?php if (!$editingApplication): ?><button type="button" data-wf-application-back="1" class="button wf-secondary" hidden>Back</button><?php endif; ?>
                 <button type="submit"><?= $editingApplication ? 'Save changes' : 'Save and continue' ?></button>
             </div></form>
         </div>
@@ -79,33 +82,29 @@ $stepLabels = $currentProgram === 'sponsor'
         <?php if ($applicationProfile): ?>
             <?php require __DIR__ . '/application-interests.php'; ?>
         <?php endif; ?>
-        <?php if ($currentProgram==='sponsor' || $preferences !== null): ?>
-            <?php if (!$editingApplication || $currentProgram==='sponsor') startForm($editingApplication?'application-organization-save':'annual-membership-request'); ?>
-            <?php if ($currentProgram==='sponsor'):
-                $org=$home['sponsor_profile'] ?? [];
-                $vendor=$fieldValue('vendor',!empty($annualPath['vendor_title'])?'1':($org?'0':''));
-            ?>
+        <?php if ($currentProgram==='sponsor'): ?>
             <div data-wf-application-step="2"><h3>Organization details</h3>
-            <p>Participating vendors offer at least one club experience a month and give Waterfront members preferred pricing. The club reviews your first experience before authorizing payment.</p>
-            <?php require __DIR__.'/application-contact.php'; ?>
-            <div class="wf-annual-fields">
-            <label>Organization <input name="organization" required maxlength="140" autocomplete="organization" value="<?= h($fieldValue('organization',$org['organization'] ?? '')) ?>"></label>
-            <label>HTTPS website (optional) <input type="url" name="website" maxlength="300" value="<?= h($fieldValue('website',$org['website'] ?? '')) ?>"></label>
+                <p>Vendors offer at least one experience a month with preferred pricing for members. You’ll plan the first one after your profile review.</p>
+                <?php startForm('application-sponsor-save',[],true); require __DIR__.'/sponsor-fields.php'; ?>
+                <div class="wf-application-actions">
+                    <?php if (($org['state'] ?? '')!=='approved'): ?><button type="button" data-wf-application-back="1" class="button wf-secondary" hidden>Back</button><?php endif; ?>
+                    <button type="submit">Save and continue</button>
+                </div></form>
             </div>
-            <?php wfSponsorEditor($fieldValue('description',$org['description'] ?? '')); ?>
-            <fieldset><legend>Are you applying as a vendor offering experiences?</legend>
-                <label class="choice"><input type="radio" name="vendor" value="1" required data-wf-vendor-choice<?= $vendor==='1'?' checked':'' ?>> Yes, I’m applying as a vendor</label>
-                <label class="choice"><input type="radio" name="vendor" value="0" required data-wf-vendor-choice<?= $vendor==='0'?' checked':'' ?>> No, I’m applying as a sponsor only</label>
-            </fieldset>
-            <div data-wf-vendor-fields>
-                <label>First experience title <input name="vendor_title" maxlength="140" value="<?= h($fieldValue('vendor_title',$annualPath['vendor_title'] ?? '')) ?>"></label>
-                <label>Experience plan <textarea name="vendor_plan" maxlength="600" rows="3"><?= h($fieldValue('vendor_plan',$annualPath['vendor_plan'] ?? '')) ?></textarea></label>
-                <label>Preferred pricing for members <input name="vendor_price" maxlength="250" value="<?= h($fieldValue('vendor_price',$annualPath['vendor_price'] ?? '')) ?>"></label>
-                <label class="choice"><input type="checkbox" name="monthly_commitment" value="1"<?= ($retryDetails?isChecked($_POST,'monthly_commitment'):$vendor==='1')?' checked':'' ?>> I will offer at least one experience each month at preferred member pricing.</label>
-            </div>
-            <button type="button" data-wf-application-next hidden>Review application</button>
-            </div>
+            <?php if ($business): ?>
+                <div data-wf-application-step="3"><h3>Categories &amp; social profiles</h3>
+                    <p>Choose the categories that best describe your work.</p>
+                    <?php startForm('application-sponsor-preferences'); require __DIR__.'/sponsor-preferences.php'; ?>
+                    <div class="wf-application-actions">
+                        <button type="button" data-wf-application-back="2" class="button wf-secondary" hidden>Back</button>
+                        <button type="submit">Save and review</button>
+                    </div></form>
+                </div>
             <?php endif; ?>
+        <?php endif; ?>
+        <?php if ($currentProgram==='sponsor' ? !empty($business['categories']) : $preferences !== null): ?>
+            <?php if ($currentProgram==='sponsor') startForm('application-sponsor-submit');
+                elseif (!$editingApplication) startForm('annual-membership-request'); ?>
             <div data-wf-application-step="<?= count($stepLabels) ?>">
                 <h3>Review your application</h3>
                 <?php if ($currentProgram==='member'): ?>
@@ -118,15 +117,22 @@ $stepLabels = $currentProgram === 'sponsor'
                     <div class="wf-profile-bio"><?= wfRich($applicationProfile['introduction']) ?></div>
                     <?php wfApplicationPreferences($preferences); ?>
                 <?php else: ?>
-                    <dl class="wf-profile-facts" data-wf-application-review hidden><div><dt>Organization</dt><dd data-wf-review="organization"></dd></div>
-                    <div data-wf-review-vendor hidden><dt>First experience</dt><dd data-wf-review="vendor_title"></dd></div></dl>
-                    <div class="wf-profile-bio" data-wf-review-description></div>
+                    <div class="wf-review-member">
+                        <img src="?view=sponsor-photo&amp;id=<?= h($u['id']) ?>" alt="Your organization photo">
+                        <div><strong><?= h($org['organization']) ?></strong><span><?= h($u['name']) ?></span><span><?= h($contact['email']) ?></span>
+                        <span><?= h($savedCounty) ?></span></div>
+                        <button type="button" data-wf-application-back="2" class="wf-application-link" hidden>Edit organization</button>
+                    </div>
+                    <?php wfBusinessDetails($org,$business); ?>
+                    <?php if ($needsFirstExperience): ?><p>Next, add your first experience in Hosted Experiences. Saving it sends your application to the club team for review.</p><?php endif; ?>
                 <?php endif; ?>
                 <p class="wf-review-note"><?= $editingApplication ? 'Your application is in review. The club team sees your saved changes automatically.' : 'The club team will review your application. There’s no payment at this step.' ?></p>
                 <div class="wf-application-actions">
-                    <button type="button" data-wf-application-back="<?= $currentProgram==='member'?3:2 ?>" class="button wf-secondary" hidden><?= $currentProgram==='member'?'Edit preferences':'Edit organization' ?></button>
-                    <?php if (!$editingApplication): ?><button type="submit">Send application for review</button>
-                    <?php elseif ($currentProgram==='sponsor'): ?><button type="submit">Save changes</button>
+                    <button type="button" data-wf-application-back="3" class="button wf-secondary" hidden><?= $currentProgram==='member'?'Edit preferences':'Edit categories' ?></button>
+                    <?php if ($needsFirstExperience): ?><a class="button" href="?view=hosted-experiences&amp;draft=first#new-host-experience">Add first experience</a>
+                    <?php elseif (!$editingApplication): ?><button type="submit">Send application for review</button>
+                    <?php elseif ($currentProgram==='sponsor' && !$business['vendor']): ?><button type="submit">Save changes</button>
+                    <?php elseif ($currentProgram==='sponsor'): ?><a class="button" href="?view=hosted-experiences&amp;edit=<?= h($business['first_experience_id']) ?>#host-<?= h($business['first_experience_id']) ?>">Edit first experience</a>
                     <?php else: ?><button type="button" data-wf-onboarding-close hidden>Done</button><?php endif; ?>
                 </div>
             </div><?php if (!$editingApplication || $currentProgram==='sponsor'): ?></form><?php endif; ?>

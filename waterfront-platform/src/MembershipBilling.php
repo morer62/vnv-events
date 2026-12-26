@@ -192,6 +192,9 @@ final class MembershipBilling
                 throw new ClubError('Add your introduction and profile photo before sending the application.');
             }
             if ($path['program'] === 'sponsor') {
+                if ($this->club->sponsors()->details($member,$member['id'])) {
+                    throw new ClubError('Finish your application from the profile review step.',409);
+                }
                 if (!in_array($input['vendor'] ?? null, ['0','1'], true)) throw new ClubError('Choose vendor or sponsor only.');
                 $this->club->sponsors()->save($member,array_filter(array_intersect_key($input,array_flip(['organization','description','website'])), 'is_string'));
                 if (($input['vendor'] ?? '') === '1') {
@@ -213,12 +216,60 @@ final class MembershipBilling
                 $this->db->commit();
                 return;
             }
-            $request = Club::issueId();
-            $this->q("INSERT INTO club_membership_requests (id,user_id,kind,state,created_at) VALUES (?,?,'initial','requested',?)",
-                [$request,$member['id'],time()]);
-            $this->club->audit($member['id'],'annual_membership_requested',$request);
+            $this->recordApplication($member);
             $this->db->commit();
         } catch (Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
+    }
+
+    private function recordApplication(array $member): void
+    {
+        $request = Club::issueId();
+        $this->q("INSERT INTO club_membership_requests (id,user_id,kind,state,created_at) VALUES (?,?,'initial','requested',?)",
+            [$request,$member['id'],time()]);
+        $this->club->audit($member['id'],'annual_membership_requested',$request);
+    }
+
+    /** A first proposal and its application are committed together under the member lock. */
+    public function finishSponsor(array $member, string $experience='', array $data=[]): void
+    {
+        $state=$this->lockApplication($member,'sponsor');
+        $id=$member['id'];
+        $details=$this->club->sponsors()->details($member,$id);
+        if (!$details || !$details['categories'] || !$details['phone'] || !$this->club->memberRegion($member)['county']) {
+            throw new ClubError('Finish your organization and categories before continuing.');
+        }
+        if ($details['vendor']) {
+            $first=$details['first_experience_id'];
+            if ($experience==='' || ($first && $first!==$experience)) throw new ClubError('Add your first experience to continue.');
+            $proposal=$this->q("SELECT e.title,e.description FROM club_experiences e JOIN club_experience_hosts h ON h.experience_id=e.id
+                WHERE e.id=? AND h.user_id=? AND e.status='draft' AND h.review_state='draft'",[$experience,$id])->fetch();
+            if (!$proposal) throw new ClubError('Choose a draft from your own organization.',403);
+            $price=trim(inputText($data,'vendor_price'));
+            if (!$price || mb_strlen($price)>250 || preg_match('/\p{C}/u',$price)) throw new ClubError('Add your preferred member pricing.');
+            if (!isChecked($data,'monthly_commitment')) throw new ClubError('Confirm your monthly experience commitment.');
+            $this->q('UPDATE club_sponsor_details SET first_experience_id=? WHERE user_id=?',[$experience,$id]);
+            $this->q('UPDATE club_membership_paths SET vendor_title=?,vendor_plan=?,vendor_price=? WHERE user_id=?',
+                [$proposal['title'],mb_substr($proposal['description'],0,600),$price,$id]);
+        } else {
+            $this->q('UPDATE club_membership_paths SET vendor_title=NULL,vendor_plan=NULL,vendor_price=NULL WHERE user_id=?',[$id]);
+            $this->q('UPDATE club_sponsor_details SET first_experience_id=NULL WHERE user_id=?',[$id]);
+        }
+        $this->q("UPDATE club_sponsor_profiles SET state='pending',updated_at=? WHERE user_id=? AND state='draft'",[time(),$id]);
+        if ($state==='') $this->recordApplication($member);
+        else $this->club->audit($id,'application_organization_updated',$id);
+    }
+
+    public function submitSponsor(array $member): void
+    {
+        $this->club->rate('annual-membership-request',$member['id'],8,3600);
+        $this->db->beginTransaction();
+        try {
+            $this->finishSponsor($member);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     public function approve(array $admin, string $id, bool $vendorVerified): void
@@ -246,6 +297,10 @@ final class MembershipBilling
             }
             $testPrice = null;
             if ($program==='sponsor') {
+                $business=$this->club->sponsors()->details($admin,$request['user_id']);
+                if ($business && (!$business['categories'] || ($business['vendor'] && !$business['first_experience_id']))) {
+                    throw new ClubError('The sponsor needs to complete the profile and first experience before approval.',409);
+                }
                 if ($rates['sponsor_cents']===null) {
                     $raw=setting('WATERFRONT_ANNUAL_SANDBOX_SPONSOR_CENTS');
                     if ($request['kind']!=='initial' || !$this->club->paymentProviders()->annualSandboxReady($request['email'])

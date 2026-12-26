@@ -44,6 +44,25 @@ function wfProfileAbout(array $details): void
     </ul><?php endif;
 }
 
+function wfBusinessDetails(array $org,array $business): void
+{
+    $categories=[];
+    foreach ($business['categories'] as $key) {
+        if (isset(Partners::CATEGORIES[$key])) $categories[]=Partners::CATEGORIES[$key][0];
+    }
+    ?>
+    <div class="wf-profile-bio"><?= wfRich($org['description']) ?></div>
+    <?php wfProfileInterests($categories); ?>
+    <div class="wf-business-links">
+        <?php if ($org['website']): ?><a class="wf-organization-url" rel="noopener noreferrer" target="_blank" href="<?= h($org['website']) ?>">Visit website ↗</a><?php endif; ?>
+        <?php if ($business['phone']): ?><a href="tel:+<?= h(preg_replace('/\D+/','',$business['phone'])) ?>"><?= h($business['phone']) ?></a><?php endif; ?>
+        <?php if ($business['business_address']): ?>
+            <a href="https://www.google.com/maps/search/?api=1&amp;query=<?= h(rawurlencode($business['business_address'])) ?>" target="_blank" rel="noopener noreferrer"><?= panelIcon('pin') ?> <?= h($business['business_address']) ?></a>
+        <?php endif; ?>
+    </div>
+    <?php wfApplicationPreferences(['outings'=>[],'interests'=>[],'social'=>$business['social']]);
+}
+
 function wfApplicationPreferences(array $preferences): void
 {
     $outings = array_intersect_key(ApplicationProfiles::OUTINGS, array_flip($preferences['outings']));

@@ -129,7 +129,7 @@ function clubHome(Club $club, ?array $u): array
         'sponsor_active' => $member ? $club->sponsors()->active($u) : false,
         'access_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id']) : null,
         'sponsor_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id'],true) : null,
-        'sponsor_directory' => $member ? $club->sponsors()->directory($u) : [],
+        'sponsor_directory' => $member && $club->memberAccess()->active($u['id']) ? $club->sponsors()->directory($u) : [],
         'member_region' => $profileOwner ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
         'membership_requests' => ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
@@ -229,6 +229,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->memberChat()->markRead($u,inputText($data,'member'),inputText($data,'latest'));
             return ['message'=>'Messages marked as read.'];
         case 'sponsor-profile-save':
+            if ($u['status']==='pending' && $club->sponsors()->details($u,$u['id'])) {
+                throw new ClubError('Edit your application in Profile & Membership.',409);
+            }
+            if (isset($data['business_address'])) {
+                $image=($files['photo']['error'] ?? UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE ? null : postedPhoto($files);
+                $club->sponsors()->saveOrganization($u,$data,$image,false);
+                return ['message'=>'Organization details saved.'];
+            }
             $updated = $club->sponsors()->save($u,$data);
             return ['message'=>$updated ? 'Sponsor profile sent for review.' : 'No changes were made to your sponsor profile.'];
         case 'sponsor-profile-review':
@@ -359,6 +367,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'Draft created.','experience'=>$club->newExperience($u,array_filter($data,'is_scalar'),postedExperienceMedia($data,$files))];
         case 'host-experience-save':
             $id = $club->saveHostedExperience($u,array_filter($data,'is_scalar'),inputText($data,'experience'),postedExperienceMedia($data,$files));
+            if ($u['status']==='pending') return ['message'=>'Experience saved. Your proposal stays private until the club approves it.','experience'=>$id];
             return ['message'=>'Draft saved. Send it to Waterfront when it is ready for review.','experience'=>$id];
         case 'host-experience-submit':
             $id = inputText($data,'experience');
@@ -428,6 +437,22 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'application-organization-save':
             $club->billing()->request($u,$data,true);
             return ['message'=>'Your organization details have been updated.'];
+        case 'application-sponsor-save':
+            $image=($files['photo']['error'] ?? UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE ? null : postedPhoto($files);
+            $club->sponsors()->saveOrganization($u,$data,$image);
+            return ['message'=>'Organization saved.'];
+        case 'application-sponsor-preferences':
+            $club->sponsors()->savePreferences($u,$data);
+            return ['message'=>'Categories and social profiles saved.'];
+        case 'application-sponsor-submit':
+            $club->billing()->submitSponsor($u);
+            return ['message'=>'Sponsor application received. No payment was taken.'];
+        case 'sponsor-service-save':
+        case 'sponsor-service-remove':
+            $remove=$action==='sponsor-service-remove';
+            $image=$remove || ($files['photo']['error'] ?? UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE ? null : postedPhoto($files);
+            $club->sponsors()->saveService($u,$data,$image,$remove);
+            return ['message'=>$remove?'Service removed.':'Service saved to your portfolio.'];
         case 'application-profile-save':
             $image = (($files['photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) ? null : postedPhoto($files);
             $club->applicationProfiles()->save($u,inputText($data,'introduction'),inputText($data,'phone'),$image,$data);

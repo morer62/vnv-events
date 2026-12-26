@@ -232,8 +232,8 @@ body:has(.wf-application-invite[open]) { overflow: hidden; }
     overflow-wrap: anywhere;
     max-width: 100%;
 }
-#content #wf-application-dialog .wf-selected-chip { padding: 0 0 0 .85rem; }
-#content #wf-application-dialog .wf-selected-chip button {
+#content :is(#wf-application-dialog,#sponsor-organization) .wf-selected-chip { padding: 0 0 0 .85rem; }
+#content :is(#wf-application-dialog,#sponsor-organization) .wf-selected-chip button {
     width: 36px;
     min-height: 38px;
     padding: 0;
@@ -256,10 +256,15 @@ body:has(.wf-application-invite[open]) { overflow: hidden; }
 #content #wf-application-dialog .wf-suggestions button:hover { background: #f5eedf; color: #72501d!important; }
 .wf-entry-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; margin-top: .4rem; }
 #content #wf-application-dialog .wf-entry-line button { min-height: 46px; border-radius: .65rem; font-size: .95rem; }
-#content #wf-application-dialog .wf-outings { padding: 0; border: 0; }
-#content #wf-application-dialog .wf-outings legend { padding: 0; font-size: 1rem; }
-#content #wf-application-dialog .wf-outings label { display: block; position: relative; cursor: pointer; }
-#content #wf-application-dialog .wf-outings input { opacity: 0; position: absolute; width: 1px; height: 1px; }
+#content :is(#wf-application-dialog,#sponsor-organization) .wf-outings { padding: 0; border: 0; }
+#content :is(#wf-application-dialog,#sponsor-organization) .wf-outings legend { padding: 0; font-size: 1rem; }
+#content :is(#wf-application-dialog,#sponsor-organization) .wf-outings label { display: block; position: relative; cursor: pointer; }
+#content :is(#wf-application-dialog,#sponsor-organization) .wf-outings input { opacity: 0; position: absolute; width: 1px; height: 1px; }
+#content #wf-application-dialog .wf-application-actions a.button { display:inline-flex; align-items:center; justify-content:center; min-height:48px; border-radius:2rem; text-align:center; }
+#sponsor-organization { --application-ink:#163d37; }
+#content #sponsor-organization .wf-application-person { display:flex; flex-wrap:wrap; gap:1rem; }
+#sponsor-organization .wf-application-photo-box img { width:80px; height:80px; border-radius:50%; object-fit:cover; }
+#content #sponsor-organization .wf-annual-fields { display:grid; gap:.7rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
 .wf-outings label span { min-height: 42px; background: #fff; }
 .wf-outings input:checked + span { color: #fff; background: #174f46; border-color: #174f46; }
 .wf-outings input:focus-visible + span { outline: 3px solid #b4995d; outline-offset: 2px; }

@@ -1,6 +1,7 @@
 <?php
 $peerId = $peerProfile['id'];
 $relation = $peerProfile['relation'];
+$organization=array_column($home['sponsor_directory'],null,'user_id')[$peerId] ?? null;
 ?>
 <section class="wf-member-profile wf-peer-profile" aria-label="Member profile">
     <p class="wf-peer-back"><a href="?view=profile#private-connections">← Private connections</a></p>
@@ -19,6 +20,7 @@ $relation = $peerProfile['relation'];
     </header>
     <div class="wf-profile-card wf-peer-actions">
         <div class="wf-peer-primary">
+        <?php if ($organization): ?><a class="wf-row-action" href="?view=sponsors&amp;person=<?= h($peerId) ?>#sponsor-services">View <?= h($organization['organization']) ?> services</a><?php endif; ?>
         <?php if ($relation==='accepted'): ?><p class="wf-profile-status" data-status="active">Connected</p>
             <a class="button" href="?view=messages&amp;member=<?= h($peerId) ?>"><?= panelIcon('chat') ?> Message</a>
         <?php elseif ($relation==='incoming'): ?>

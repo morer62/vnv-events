@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-$sponsorFilters=['all'=>'All','pending'=>'Awaiting review','approved'=>'Approved','declined'=>'Declined','incomplete'=>'Profile incomplete'];
+$sponsorFilters=['all'=>'All','pending'=>'Awaiting review','approved'=>'Approved','declined'=>'Declined','draft'=>'Draft','incomplete'=>'Profile incomplete'];
 $sponsorFilter=inputText($_GET,'tab');
 if (!isset($sponsorFilters[$sponsorFilter])) $sponsorFilter='all';
 $sponsorSearch=mb_substr(trim(inputText($_GET,'q')),0,120);
@@ -38,8 +38,16 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
     <a href="<?= h($directoryUrl) ?>">Back to sponsor directory</a>
     <h2><?= h($sponsor['organization']) ?></h2>
     <p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?> · <?= h($sponsorFilters[$sponsor['state']] ?? '') ?></p>
-    <?php if ($sponsor['description']): ?><div class="wf-profile-bio"><?= wfRich($sponsor['description']) ?></div><?php endif; ?>
-    <?php if ($sponsor['website']): ?><p><a href="<?= h($sponsor['website']) ?>" rel="nofollow noopener noreferrer" target="_blank">Organization website</a></p><?php endif; ?>
+    <?php $business=$club->sponsors()->details($u,$personId);
+    if ($business): ?>
+        <img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($personId) ?>" alt="Organization photo">
+        <?php wfBusinessDetails($sponsor,$business); ?>
+        <?php if ($business['first_experience_id']): ?><p><a href="?view=operations&amp;section=events&amp;details=<?= h($business['first_experience_id']) ?>">Review first experience</a></p><?php endif; ?>
+        <?php $serviceOwner=$personId; require __DIR__.'/sponsor-services.php'; ?>
+    <?php else: ?>
+        <?php if ($sponsor['description']): ?><div class="wf-profile-bio"><?= wfRich($sponsor['description']) ?></div><?php endif; ?>
+        <?php if ($sponsor['website']): ?><p><a href="<?= h($sponsor['website']) ?>" rel="nofollow noopener noreferrer" target="_blank">Organization website</a></p><?php endif; ?>
+    <?php endif; ?>
     <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($personId) ?>#account-details">Edit account and view registration interests</a></p>
     <?php if ($sponsor['state']==='pending' && $sponsor['status']!=='suspended'): ?>
         <div class="wf-experience-actions"><?php startForm('sponsor-profile-review',['member'=>$personId,'approve'=>'1']); button('Approve profile');

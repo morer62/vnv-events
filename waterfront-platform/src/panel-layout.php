@@ -74,7 +74,10 @@ function panelNavigation(array $u, array $home): array
     }
     $settings = ['Settings', '?view=settings', 'settings', 'settings'];
     if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
-        return ['My club'=>[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile'],$settings]];
+        $links=[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile']];
+        if (!empty($home['sponsor_drafts'])) $links[]=['Hosted Experiences','?view=hosted-experiences','calendar','hosted-experiences'];
+        $links[]=$settings;
+        return ['My club'=>$links];
     }
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],

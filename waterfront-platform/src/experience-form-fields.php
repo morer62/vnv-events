@@ -15,6 +15,10 @@ $draftValue=static fn(string $key,string $saved=''): string=>isset($draftInput) 
 <div class="wf-description-field"><strong>Description</strong>
     <?php wfEditor('description', $draftValue('description',$draftExperience['description'] ?? ''), 3000, 5, true); ?>
 </div>
+<?php if (!empty($pendingDraft) && ($firstRequired || ($draftExperience['id'] ?? '')===$business['first_experience_id'])): ?>
+    <label>Preferred pricing for members <input name="vendor_price" maxlength="250" required value="<?= h($draftValue('vendor_price',$annualPath['vendor_price'] ?? '')) ?>"></label>
+    <label class="choice"><input type="checkbox" name="monthly_commitment" value="1" required<?= $draftValue('monthly_commitment',$annualPath['vendor_title']?'1':'')==='1'?' checked':'' ?>> I will offer at least one experience each month at preferred member pricing.</label>
+<?php endif; ?>
 <div class="wf-invite-fields">
     <?php foreach (['starts'=>'Start (Eastern)','ends'=>'End (Eastern)','deadline'=>'Registration deadline (Eastern)'] as $key=>$label):
         $dbKey = $key==='deadline' ? 'deadline' : $key.'_at';

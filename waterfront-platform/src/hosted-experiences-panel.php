@@ -1,14 +1,17 @@
 <?php declare(strict_types=1);
+$pendingDraft=!empty($home['sponsor_drafts']);
 $firstProposal=!$hostEvents;
 $firstIdea=$firstProposal ? ($club->billing()->path($u) ?? []) : [];
 $hasFirstIdea=!empty($firstIdea['vendor_title']) && !empty($firstIdea['vendor_plan']);
-$prefillFirstIdea=$hasFirstIdea && inputText($_GET,'draft')==='intake';
+$prefillFirstIdea=$hasFirstIdea && ($pendingDraft || inputText($_GET,'draft')==='intake');
+$firstRequired=$pendingDraft && !$business['first_experience_id'];
 $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experience-save' && !inputText($_POST,'experience');
 ?>
 <section class="wf-panel-page wf-operations-page">
     <?php panelPageIntro('Vendor / Sponsor workspace','Hosted Experiences','calendar',
-        'Track proposals and open guest lists for published experiences.',
-        ['url'=>'?view=hosted-experiences&draft=new#new-host-experience','label'=>'New proposal','primary'=>true]); ?>
+        $pendingDraft ? 'Your drafts stay private. Once your membership is active, you can send them for publication review.' : 'Track proposals and open guest lists for published experiences.',
+        ['url'=>'?view=hosted-experiences&draft=new#new-host-experience','label'=>$firstRequired?'Add first experience':'New proposal','primary'=>true]); ?>
+    <?php if ($pendingDraft): ?><p><a href="?view=profile#membership-billing">← Profile &amp; Membership</a> · <a href="?view=profile#sponsor-services">My services</a></p><?php endif; ?>
     <?php if ($rosterContext): $hostRoster=true; require __DIR__ . '/roster-panel.php'; endif; ?>
     <h2>Your experiences</h2>
     <?php $hostState=static function(array $e):string {
@@ -51,7 +54,7 @@ $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experienc
             $draftInput=inputText($_POST,'action')==='host-experience-save' && inputText($_POST,'experience')===$e['id'] ? $_POST : [];
             require __DIR__ . '/experience-form-fields.php'; require __DIR__ . '/experience-organizer-fields.php'; unset($draftInput); button('Save changes'); ?>
         </details>
-        <div class="wf-experience-actions"><?php startForm('host-experience-submit',['experience'=>$e['id']]); button('Send for Waterfront review'); ?></div>
+        <?php if (!$pendingDraft): ?><div class="wf-experience-actions"><?php startForm('host-experience-submit',['experience'=>$e['id']]); button('Send for Waterfront review'); ?></div><?php endif; ?>
         <?php endif; ?>
         <?php if (!$e['archived_at'] && $e['status']==='published'): ?>
         <div class="wf-experience-actions"><a class="button" href="?view=hosted-experiences&amp;event=<?= h($e['id']) ?>#roster-results">Guest list &amp; check-in</a></div>
@@ -68,8 +71,9 @@ $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experienc
         <p>For a paid experience, use your own checkout link or a business contact. Waterfront does not collect payments for your event.</p>
         <a class="wf-row-action" href="?view=hosted-experiences&amp;draft=new#new-host-experience">Start a draft</a>
     </details>
-    <details id="new-host-experience" class="wf-invite-panel"<?= $newProposalError || $prefillFirstIdea || inputText($_GET,'draft')==='new' ? ' open' : '' ?>>
-        <summary>Propose an experience</summary>
+    <details id="new-host-experience" class="wf-invite-panel"<?= $newProposalError || $prefillFirstIdea || $firstRequired || inputText($_GET,'draft')==='new' ? ' open' : '' ?>>
+        <summary><?= $firstRequired?'Your first experience':'Propose an experience' ?></summary>
+        <?php if ($firstRequired): ?><p>Tell us what members will do, when and where you’ll host them, and the price they’ll receive. Saving this draft sends your membership application for review.</p><?php endif; ?>
         <p>Include what members will do, where it will happen, and any conditions Waterfront should review.</p>
         <?php if ($hasFirstIdea && !$prefillFirstIdea): ?>
         <p><a class="wf-row-action" href="?view=hosted-experiences&amp;draft=intake#new-host-experience">Use my first experience idea</a></p>
@@ -80,6 +84,6 @@ $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experienc
         <?php startForm('host-experience-save',[],true);
         $draftExperience=$prefillFirstIdea ? ['title'=>$firstIdea['vendor_title'],'description'=>$firstIdea['vendor_plan']] : [];
         $draftInput=$newProposalError ? $_POST : [];
-        require __DIR__ . '/experience-form-fields.php'; require __DIR__ . '/experience-organizer-fields.php'; unset($draftInput); button('Save as draft'); ?>
+        require __DIR__ . '/experience-form-fields.php'; require __DIR__ . '/experience-organizer-fields.php'; unset($draftInput); button($firstRequired?'Save experience and send application':'Save as draft'); ?>
     </details>
 </section>
