@@ -318,7 +318,8 @@ try {
     const onboardingRecord = usersView+'&person='+dashboard.user.id;
     cli(['-r','require "src/bootstrap.php"; $db=connectClub(); $contact=WebsiteRequests::contact(["name"=>"QA Member","email"=>$argv[1],"phone"=>"9545550135","consent"=>"1","interests"=>["move-together","fresh-air"]]); (new Club($db,sendClubLink(...)))->websiteRequests()->submit(Club::issueId(),["city"=>"Sunrise","county"=>"Broward"],$contact);',signup.email]);
     const editPage=await (await webRead(onboardingRecord,adminCookie)).text();
-    assert.match(editPage,/Grant complimentary membership/);
+    assert.match(editPage,/Open membership review/);
+    assert.doesNotMatch(editPage,/Grant complimentary access/);
     assert.match(editPage,/Move together[\s\S]*Fresh air &amp; water/);
     assert.doesNotMatch(editPage,/Brunch on the water/);
     assert.equal((await webRead(onboardingRecord,memberCookie)).status,403);
@@ -345,7 +346,9 @@ try {
     const applicationPage=(await (await fetch(base+'/index.php?'+membershipView,{headers:{Cookie:adminCookie}})).text()).split('<main id="main"')[1];
     assert.match(applicationPage, /Membership requests[\s\S]*QA Member[\s\S]*Not submitted/);
     assert.doesNotMatch(applicationPage,/Approve for contract/);
-    assert.equal((await webAction(usersView,adminCookie,{action:'courtesy-term-grant',...gift})).status,303);
+    const memberReview=membershipView+'&person='+dashboard.user.id;
+    assert.match(await (await webRead(memberReview,adminCookie)).text(),/Grant complimentary access/);
+    assert.equal((await webAction(memberReview,adminCookie,{action:'courtesy-term-grant',...gift})).status,303);
     assert.equal((await api('courtesy-term-grant',gift,admin.token)).status,200,'repeat grant is idempotent');
     const memberAccess=await (await api('home',undefined,token)).json();
     assert.equal(memberAccess.user.status,'active');
@@ -389,8 +392,10 @@ try {
     assert.match(await (await webRead(sponsorsView+'&tab=pending',adminCookie)).text(),/No matching sponsor profiles/);
     assert.match(await (await webRead(sponsorsView+'&tab=approved',adminCookie)).text(),/QA Courtesy Studio/);
     assert.equal((await webRead('view=operations&section=does-not-exist',adminCookie)).status,404);
-    assert.match(await (await webRead(sponsorsView+'&person='+sponsor.user.id,adminCookie)).text(),/Grant complimentary sponsor access/);
-    assert.equal((await webAction(sponsorsView,adminCookie,{action:'courtesy-term-grant',...sponsorGift})).status,303);
+    assert.doesNotMatch(await (await webRead(sponsorsView+'&person='+sponsor.user.id,adminCookie)).text(),/Grant complimentary access/);
+    const sponsorReview=membershipView+'&person='+sponsor.user.id;
+    assert.match(await (await webRead(sponsorReview,adminCookie)).text(),/Grant complimentary access/);
+    assert.equal((await webAction(sponsorReview,adminCookie,{action:'courtesy-term-grant',...sponsorGift})).status,303);
     const sponsored=await (await api('home',undefined,sponsor.token)).json();
     assert.equal(sponsored.user.status,'active');
     assert.equal(sponsored.sponsor_active,true);
@@ -552,6 +557,10 @@ try {
     const courtesyReservation=(await (await api('home',undefined,token)).json()).reservations.find(r=>r.experience_id===manualId);
     assert.equal(Number(courtesyReservation.complimentary),1);
     assert.equal(courtesyReservation.ticket_type,'QA Member Seat');
+    const confirmations=await (await webRead('view=home&total=confirmed',adminCookie)).text();
+    assert.match(confirmations,/id="club-totals" open/);
+    assert.ok(confirmations.includes('details='+manualId+'&amp;tab=guests#roster-results'));
+    assert.match(confirmations,/QA Courtesy Sponsor/);
     const myEvents=await (await fetch(base+'/index.php?view=mine',{headers:{Cookie:memberCookie}})).text();
     assert.match(myEvents,/<summary>Complimentary ticket<\/summary><code>[a-f0-9]{32}<\/code>[^<]*QA Member Seat/);
     const hostedView='view=hosted-experiences';
@@ -814,9 +823,10 @@ try {
                     }
                     await usersRegion.getByRole('link',{name:'Edit '+signup.name,exact:true}).click();
                     await page.getByText('Move together',{exact:true}).waitFor();
-                    await page.getByText('Manage access',{exact:true}).click();
-                    await page.locator('#account-details summary').filter({hasText:/^Grant complimentary membership$/}).click();
-                    await page.locator('#account-details').getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
+                    await page.locator('#account-details').getByRole('link',{name:'Open membership review'}).click();
+                    await page.locator('#membership-dossier summary').filter({hasText:/^Grant complimentary access$/}).click();
+                    await page.locator('#membership-dossier').getByLabel('Valid through (Eastern)',{exact:true}).waitFor();
+                    await page.goto(base+'/index.php?'+onboardingRecord);
                     await page.getByRole('link',{name:/See interest trends/}).click();
                     await page.getByRole('heading',{name:'Interest Insights',exact:true}).waitFor();
                     await page.getByLabel('County',{exact:true}).selectOption('Palm Beach');
@@ -1269,7 +1279,8 @@ try {
     assert.match(eventPanel,/Create draft/);
     assert.match(eventPanel,/Weekly experience calendar/);
     const adminSidebar=eventPanel.split('class="sidebar-nav"')[1].split('</nav>')[0];
-    assert.match(adminSidebar,/Sponsors &amp; Partners/);
+    assert.match(adminSidebar,/Membership requests/);
+    assert.doesNotMatch(adminSidebar,/Sponsors &amp; Partners/);
     assert.doesNotMatch(adminSidebar,/Preferred Partners|Benefit Codes|Reservations &amp; Check-in/);
     const adminCsrf = eventPanel.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
     const webPost = (action, experience) => fetch(base + '/index.php?view=operations&section=events', {

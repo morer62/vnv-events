@@ -49,11 +49,10 @@ function panelNavigation(array $u, array $home): array
     if ($u['role'] === 'admin' && $u['status'] === 'active') {
         return ['Club management'=>[
             ['Overview', '?view=home', 'home', 'home'],
-            ['Users', '?view=operations&section=users', 'users', 'users'],
+            ['Users', '?view=operations&section=users&tab=team', 'users', 'users'],
             ['Interest Insights', '?view=operations&section=interest-insights', 'chart', 'interest-insights'],
             ['Membership requests', '?view=operations&section=membership', 'ticket', 'membership'],
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
-            ['Sponsors & Partners', '?view=operations&section=sponsors', 'users', 'sponsors'],
             ['CRM', '?view=operations&section=crm', 'users', 'crm'],
             ...($home['community_enabled'] ? [['Memories & Moderation', '?view=operations&section=moderation', 'image', 'moderation']] : []),
         ], 'Settings'=>[
@@ -115,7 +114,8 @@ function panelShortcuts(array $groups): array
 function openPanel(array $u, array $home, string $view, string $section): void
 {
     $key = $view === 'operations' ? match ($section) {
-        'partner-categories','partners'=>'sponsors','roster'=>'events',
+        'partner-categories','partners','sponsors'=>'membership','roster'=>'events',
+        'users'=>inputText($_GET,'tab')==='members'?'membership':'users',
         'crm-settings','crm-lead','crm-history'=>'crm',default=>$section,
     } : match ($view) { 'delete'=>'settings', 'member-profile','club-profile'=>'profile', default=>$view };
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',

@@ -250,7 +250,8 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->sponsors()->review($u,inputText($data,'member'),isChecked($data,'approve'));
             return ['message'=>'Sponsor profile review saved. Level 1 can now grant courtesy access for an approved profile.'];
         case 'courtesy-term-grant':
-            $club->grantCourtesyTerm($u,inputText($data,'member'),inputText($data,'program'),inputText($data,'valid_through'),inputText($data,'reason'));
+            $club->grantCourtesyTerm($u,inputText($data,'member'),inputText($data,'program'),inputText($data,'valid_through'),inputText($data,'reason'),
+                isChecked($data,'review_sponsor'),isChecked($data,'vendor_verified'));
             return ['message'=>'Complimentary access recorded. No payment or agreement was created.'];
         case 'member-county':
             $club->setCounty($u,inputText($data,'member'),inputText($data,'county'));

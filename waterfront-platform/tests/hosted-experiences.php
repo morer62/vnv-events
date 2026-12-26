@@ -98,6 +98,10 @@ $assert($club->staffEvents($admin)[0]['id']===$id
     && $club->staffEvents($admin)[0]['host_review_state']==='submitted','Submitted proposal is visible at the top of the admin list');
 $assert($club->experienceReviewCount($admin)===1
     && $club->workspaceEvents($admin,false,'sponsors','review',null,1)['items'][0]['id']===$id,'Submitted proposal appears in the review counter and dedicated list');
+$assert($club->proposalCounts($admin)===['submitted'=>1,'draft'=>1,'changes'=>0]
+    && count($club->workspaceEvents($admin,false,'sponsors','proposals',null,1)['items'])===2,'Sponsor proposals include private drafts while the review count stays separate');
+$deny(fn()=>$club->workspaceEvents($staff,false,'sponsors','proposals',null,1),403,'Only Level 1 can see all sponsor proposals');
+$deny(fn()=>$club->totalRecords($staff,'registered',1),403,'Only Level 1 can open club totals');
 $deny(fn()=>$club->experienceReviewCount($staff),403,'Level 4 cannot read the overall proposal count');
 $deny(fn()=>$club->saveHostedExperience($first,$details,$id),409,'Submitted proposal is locked for review');
 $deny(fn()=>$club->returnHostedExperience($staff,$id,'Clarify parking.'),403,'Level 4 cannot return a proposal');

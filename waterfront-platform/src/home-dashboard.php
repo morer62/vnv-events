@@ -22,8 +22,9 @@ if (!$staff) {
     <nav class="wf-home-queues" aria-label="Review queues">
         <?php foreach ([
             ['Website requests', $websiteRequests['counts']['new'] ?? null, 'mail', '?view=home&requests=new#website-requests', 'Pending review'],
-            ['Member accounts', $metrics['Pending approval'], 'users', '?view=operations&section=membership&queue=applications', 'Verified · Pending approval'],
-            ['Sponsor proposals', $experienceReviewCount, 'calendar', '?view=operations&section=events&mode=list&range=all&status=review&host=sponsors', 'Awaiting review'],
+            ['Memberships', $metrics['Pending approval'], 'users', '?view=operations&section=membership&queue=applications', 'Members & sponsors · Pending'],
+            ['Sponsor proposals', array_sum($proposalCounts), 'calendar', '?view=operations&section=events&mode=list&range=all&status=proposals&host=sponsors',
+                $proposalCounts['submitted'].' awaiting review · '.$proposalCounts['draft'].' drafts'.($proposalCounts['changes']?' · '.$proposalCounts['changes'].' returned':'')],
         ] as [$title,$count,$icon,$href,$status]): ?>
         <a class="wf-home-queue" href="<?= h($href) ?>">
             <span class="wf-home-queue-count"><?= h($count ?? '—') ?></span>
@@ -38,9 +39,7 @@ if (!$staff) {
         <a class="button wf-secondary" href="?view=operations&amp;section=interest-insights"><?= panelIcon('chart') ?> Interest Insights</a>
     </div>
     <?php require __DIR__.'/website-request-board.php'; ?>
-    <details class="wf-home-metrics"><summary>Club totals</summary>
-        <dl><?php foreach ($metrics as $label=>$value): ?><div><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl>
-    </details>
+    <?php require __DIR__.'/club-totals.php'; ?>
 
     <?php else:
         $assignment = $nextEvent(array_filter($staffEvents, static fn(array $e): bool => $e['status']==='published' && (int)$e['ends_at']>$dashboardNow));

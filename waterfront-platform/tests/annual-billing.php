@@ -121,6 +121,14 @@ $statement=$billing->statements($member)[0];
 $offer=$statement['id'];
 $check((int)$statement['amount_cents']===30000 && $statement['state']==='direct','Approval uses the current rate even with an old reservation');
 $check(!$billing->statements($other),'Statements are scoped to account');
+$giftMember=$user('complimentary-member','member');
+$profiles->save($giftMember,'A fictitious member for courtesy QA.','9545550110',$profilePhoto);
+$billing->request($giftMember,[]);
+$billing->approve($admin,$find($giftMember),false);
+$giftOffer=$billing->offerForRequest($find($giftMember));
+$club->grantCourtesyTerm($admin,$giftMember['id'],'member','2027-12-31','Complimentary membership for QA');
+$check($billing->statements($giftMember)[0]['request_state']==='fulfilled'
+    && $club->memberAccess()->term($giftMember['id'])['complimentary'],'Complimentary access closes an unpaid member authorization');
 $vendor=['organization'=>'Fixture Vendor','description'=>'Fixture business','vendor'=>'1','vendor_title'=>'Waterfront morning',
     'vendor_plan'=>'Monthly small-group wellness experience','vendor_price'=>'$15.00'];
 $deny(fn()=>$billing->request($sponsor,array_diff_key($vendor,['vendor'=>true])),422);
@@ -153,6 +161,7 @@ $opening=$billing->gate()['opens_at'];
 $check($billing->gate($opening-1)['status']==='scheduled' && $billing->gate($opening)['status']==='open','No early payment; sandbox opens only at scheduled instant in local test mode');
 $gateway=new AnnualFixtureGateway();
 $payments=new MembershipPayments($db,$club,$gateway);
+$deny(fn()=>$payments->createForMember($giftMember,$giftOffer['id'],'platform'),409);
 $db->exec('UPDATE club_membership_billing SET opens_at=NULL,payments_enabled=0');
 $_ENV['WATERFRONT_ENV']='production';
 $_ENV['WATERFRONT_ANNUAL_SANDBOX_QA_EMAIL']=$member['email'];
@@ -303,4 +312,18 @@ $check(isset(array_column($sponsors->directory($viewer),null,'user_id')[$only['i
 $deny(fn()=>$sponsors->approvePublication($admin,$onlyId,false),409);
 $club->membership()->review($admin,$only['id'],'initial','declined');
 $deny(fn()=>$sponsors->details($viewer,$only['id']),404);
+$giftSponsor=$user('complimentary-sponsor','sponsor');
+$sponsors->saveOrganization($giftSponsor,$org,$profilePhoto);
+$sponsors->savePreferences($giftSponsor,['categories'=>['dining-social']]);
+$draft=$event+['monthly_commitment'=>'1','organizer_checkout'=>'https://example.com/booking'];
+$first=$club->saveHostedExperience($giftSponsor,$draft);
+$second=$club->saveHostedExperience($giftSponsor,array_replace($draft,['title'=>'Second brunch']));
+$deny(fn()=>$club->grantCourtesyTerm($admin,$giftSponsor['id'],'sponsor','2027-12-31','Sponsor courtesy for QA',true,false),422);
+$check(!$sponsors->publication($giftSponsor['id']) && !$club->memberAccess()->active($giftSponsor['id']),'Sponsor review requires first experience verification');
+$club->grantCourtesyTerm($admin,$giftSponsor['id'],'sponsor','2027-12-31','Sponsor courtesy for QA',true,true);
+$check($sponsors->publication($giftSponsor['id']) && $club->memberAccess()->active($giftSponsor['id'])
+    && $club->membership()->memberRequests($giftSponsor)[0]['state']==='fulfilled'
+    && $club->workspaceEvent($admin,$first)['status']==='published'
+    && $club->workspaceEvent($admin,$second)['status']==='draft'
+    && !$billing->statements($giftSponsor),'Granting sponsor access publishes only the reviewed first experience and creates no charge');
 echo "Annual billing checks passed. No real payments or emails.\n";

@@ -730,9 +730,17 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-home-queue:focus-visible{outline:3px solid #8b6220;outline-offset:2px}
 .wf-panel #content .wf-home .wf-home-metrics{min-width:0;margin:0;padding:.7rem .95rem;border:1px solid #d5dfd3;border-radius:.85rem;background:#fffdf7;color:#26483e}
 .wf-panel #content .wf-home-metrics summary{min-height:44px;align-content:center;font-weight:650}
-.wf-home-metrics dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr));gap:.55rem;margin:.45rem 0 .2rem}
-.wf-home-metrics dl>div{padding:.55rem .65rem;border:1px solid #dce4d9;border-radius:.55rem;background:#f3f6ed}
-.wf-home-metrics dd{margin:0;color:#20493d;font-size:1.15rem;font-weight:700}
+.wf-home-metrics dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin:.45rem 0 .2rem}
+@media(min-width:760px){.wf-home-metrics dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1500px){.wf-home-metrics dl{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.wf-home-metrics{scroll-margin-top:6rem}
+.wf-home-metrics dl>div{min-width:0}
+.wf-panel #content .wf-home-metrics dt a{display:flex;flex-direction:column;justify-content:space-between;min-height:100%;padding:.7rem .85rem;border:1px solid #dce4d9;border-radius:.7rem;background:#f3f6ed;color:#20493d;text-decoration:none}
+.wf-panel #content .wf-home-metrics dt a:is(:hover,:focus-visible){border-color:#317263;background:#e1eee7}
+.wf-panel #content .wf-home-metrics dt a[aria-current]{color:#fff;background:#20493d}
+.wf-home-metrics dt strong{font-size:1.5rem;line-height:1.4}
+.wf-home-metrics h3{margin:1.1rem 0 .7rem}
+.wf-home-metrics .wf-table-wrap{max-width:100%}
 .wf-panel #content .wf-home .wf-request-board{margin:0;scroll-margin-top:5.25rem}
 /* Keep one panel design in the browser and the app. */
 .wf-panel .wf-home-intro{padding:clamp(1.25rem,3vw,2.4rem);border-radius:1.2rem;background:linear-gradient(90deg,#fffbf0 0%,#faf4e8ed 40%,#f9f3df42 85%),url("assets.php?file=home-terrace") center 63%/cover;color:#183724;box-shadow:0 .45rem 1.2rem #263e270b}

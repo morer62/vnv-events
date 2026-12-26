@@ -371,10 +371,20 @@ final class MembershipBilling
 
     public function offerForRequest(string $id): ?array
     {
-        return $this->q("SELECT o.id,o.concept,o.amount_cents,v.verified_at,t.ends_at,s.verified_at AS sandbox_at FROM club_membership_offers o
+        return $this->q("SELECT o.id,o.concept,o.amount_cents,v.verified_at,t.ends_at,s.verified_at AS sandbox_at,
+            op.program, EXISTS (SELECT 1 FROM club_membership_checkouts c WHERE c.offer_id=o.id) AS has_checkout,
+            EXISTS (SELECT 1 FROM club_membership_sandbox_checkouts c WHERE c.offer_id=o.id) AS has_test_checkout
+            FROM club_membership_offers o
+            LEFT JOIN club_membership_offer_programs op ON op.offer_id=o.id
             LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
             LEFT JOIN club_membership_terms t ON t.offer_id=o.id WHERE o.request_id=? AND o.state='direct'",[$id])->fetch() ?: null;
+    }
+
+    public static function allowsCourtesy(?array $offer,string $program): bool
+    {
+        return $offer && $offer['program']===$program && !$offer['verified_at'] && !$offer['ends_at']
+            && !$offer['has_checkout'] && (!$offer['has_test_checkout'] || $offer['sandbox_at']);
     }
 
     public function notify(array $admin, string $offer): void

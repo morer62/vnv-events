@@ -136,15 +136,16 @@ final class MembershipRequests
             $params[]=$focus;
         }
         if ($search!=='') {
-            $from .= ' AND (LOWER(u.name) LIKE ? OR LOWER(u.email) LIKE ?)';
+            $from .= ' AND (LOWER(u.name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(sp.organization) LIKE ?)';
             $pattern = '%'.mb_strtolower($search).'%';
-            array_push($params,$pattern,$pattern);
+            array_push($params,$pattern,$pattern,$pattern);
         }
         $pages = max(1,(int)ceil((int)$this->query("SELECT COUNT(*) $from",$params)->fetchColumn()/20));
         $page = max(1,min($pages,$page));
         $offset = ($page-1)*20;
         $rows = $this->query("SELECT u.id AS user_id,u.name,u.email,u.status AS account_status,COALESCE(r.county,'') AS county,
-            m.id AS request_id,m.state AS review_state,COALESCE(m.created_at,u.created_at) AS created_at,COALESCE(p.program,i.program) AS program,sp.organization,
+            m.id AS request_id,m.state AS review_state,COALESCE(m.created_at,u.created_at) AS created_at,
+            COALESCE(p.program,i.program,CASE WHEN sp.user_id IS NOT NULL THEN 'sponsor' END) AS program,sp.organization,
             CASE WHEN a.user_id IS NULL THEN 0 ELSE 1 END AS has_profile,o.state AS offer_state,v.verified_at,pub.approved_at AS published_at
             $from ORDER BY CASE WHEN m.state IN ('requested','offer_pending') THEN 0 ELSE 1 END,
                 COALESCE(m.created_at,u.created_at) DESC,COALESCE(m.id,u.id) DESC LIMIT 20 OFFSET $offset",$params)->fetchAll();

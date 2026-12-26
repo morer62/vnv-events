@@ -32,9 +32,8 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
     <?php button('Save account details'); ?>
     <?php if ($isMember): ?>
         <?php if ($person['verified_at'] && $person['status']!=='suspended'): ?>
-        <details><summary>Manage access</summary>
-            <?php if ($person['county'] && (!$isSponsor || $person['organization_state']==='approved')) courtesyTermForm($person['id'],$isSponsor?'sponsor':'member'); ?>
-            <?php if ($person['status']==='active'): startForm('member-status',['member'=>$person['id'],'status'=>'suspended']); button('Suspend'); endif; ?>
-        </details><?php endif; ?>
+        <a class="wf-row-action" href="?view=operations&amp;section=membership&amp;queue=<?= $person['status']==='pending'?'applications':'history' ?>&amp;person=<?= h($person['id']) ?>#membership-dossier">Open membership review</a>
+        <?php if ($person['status']==='active'): startForm('member-status',['member'=>$person['id'],'status'=>'suspended']); button('Suspend'); endif; ?>
+        <?php endif; ?>
     <?php endif; ?>
 </section>

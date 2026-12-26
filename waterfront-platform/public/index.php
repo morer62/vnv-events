@@ -71,22 +71,18 @@ function membershipWorkspaceUrl(array $changes = []): string
     }
     return '?'.http_build_query($query,'','&',PHP_QUERY_RFC3986);
 }
-function courtesyTermForm(string|array $target, string $program, bool $fromQueue = false): void
+function courtesyTermForm(string $target,string $program,bool $reviewSponsor=false,bool $verifyFirst=false): void
 {
-    $label=$program==='sponsor'?'sponsor access':'membership';
-    echo '<details class="wf-invite-panel"><summary>Grant complimentary '.h($label).'</summary>';
-    $state = is_string($target)?['member'=>$target,'program'=>$program]:['program'=>$program];
-    if ($fromQueue) $state['from_queue']='1';
-    startForm('courtesy-term-grant',$state);
-    if (is_array($target)) {
-        echo '<label>Verified member <select name="member" required><option value="">Choose a member</option>';
-        foreach ($target as $member) echo '<option value="'.h($member['id']).'">'.h($member['name'].' · '.$member['email']).'</option>';
-        echo '</select></label>';
+    echo '<details class="wf-invite-panel"><summary>Grant complimentary access</summary>';
+    startForm('courtesy-term-grant',['member'=>$target,'program'=>$program]);
+    if ($reviewSponsor) {
+        echo '<label class="choice"><input type="checkbox" name="review_sponsor" value="1" required> Approve and publish this organization for club members.</label>';
+        if ($verifyFirst) echo '<label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> I reviewed the first experience and its pricing. Publish it with the profile.</label>';
     }
-    echo '<p class="wf-form-help">No payment or agreement is created. To extend an existing term, choose a date after it ends.</p>';
+    echo '<p class="wf-form-help">Access is free through the selected date. This closes any unpaid authorization. To extend an existing term, choose a date after it ends.</p>';
     field('Valid through (Eastern)', 'valid_through', 'date');
     echo '<label>Internal reason <textarea name="reason" required minlength="10" maxlength="500"></textarea></label>';
-    button('Grant complimentary '.h($label));
+    button('Grant complimentary access');
     echo '</details>';
 }
 function managedUserEdit(array $user, string $tab): void
@@ -359,11 +355,10 @@ try {
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
                 'membership-renewal-request','membership-offer-sign' => '?view=profile',
                 'sponsor-profile-save' => $view==='organization' ? '?view=organization' : '?view=profile#sponsor-organization',
-                'sponsor-profile-review' => '?view=operations&section=sponsors&person='.rawurlencode(inputText($_POST,'member')).'#sponsor-details',
+                'sponsor-profile-review' => membershipWorkspaceUrl().'#membership-dossier',
                 'sponsor-publication' => membershipWorkspaceUrl().'#membership-dossier',
                 'sponsor-follow' => '?view=sponsors&person='.rawurlencode(inputText($_POST,'sponsor')),
-                'courtesy-term-grant' => inputText($_POST,'program')==='sponsor' ? '?view=operations&section=sponsors'
-                    : (isChecked($_POST,'from_queue') ? '?view=operations&section=membership' : '?view=operations&section=users&tab=members'),
+                'courtesy-term-grant' => membershipWorkspaceUrl(['queue'=>'history','q'=>'','page'=>'','person'=>inputText($_POST,'member')]).'#membership-dossier',
                 'partner-category-save' => '?view=operations&section=partner-categories',
                 'partner-save' => partnerWorkspaceTarget($club->partners()->adminListing($u,(string)$result['partner'])),
                 'partner-code-issue' => '?view=my-benefits',
@@ -539,7 +534,7 @@ try {
     $hostEvents = in_array($view, ['home','hosted-experiences'], true) && ($home['sponsor_active'] || $home['sponsor_drafts'])
         && ($view!=='home' || $club->memberAccess()->active($u['id'])) ? $club->hostedExperiences($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
-    $experienceReviewCount = $admin && $view === 'home' ? $club->experienceReviewCount($u) : 0;
+    $proposalCounts = $admin && $view === 'home' ? $club->proposalCounts($u) : [];
     $websiteRequests = null;
     if ($admin && $view === 'home') {
         try {
@@ -1211,15 +1206,19 @@ $annualBillingReady = $club->billing()->configuration();
 $checkoutOpen = $club->billing()->gate()['open'];
 $selected = null;
 ?>
-<p>Review applications, track payments, and open one dossier at a time.</p>
+<p>Review members and sponsors, authorize payment or grant complimentary access.</p>
 <nav class="wf-user-tabs" aria-label="Membership request views">
 <?php foreach (['applications'=>'Applications','renewals'=>'Renewals','history'=>'History'] as $tabKey=>$label): ?>
 <a href="<?= h(membershipWorkspaceUrl(['queue'=>$tabKey,'page'=>'','person'=>''])) ?>"<?= $queueTab===$tabKey ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
 <?php endforeach; ?>
+<?php if ($admin): ?>
+<a href="?view=operations&amp;section=users&amp;tab=members">Member directory</a>
+<a href="?view=operations&amp;section=sponsors">Sponsor listings</a>
+<?php endif; ?>
 </nav>
 <form method="get" class="wf-code-search">
 <input type="hidden" name="view" value="operations"><input type="hidden" name="section" value="membership"><input type="hidden" name="queue" value="<?= h($queueTab) ?>">
-<label>Search by name or email <input name="q" maxlength="120" value="<?= h($queueSearch) ?>"></label><button>Search</button>
+<label>Search by name, email or organization <input name="q" maxlength="120" value="<?= h($queueSearch) ?>"></label><button>Search</button>
 </form>
 <div class="wf-table-wrap wf-focus-table" role="region" aria-label="Membership requests" tabindex="0">
 <table class="wf-user-table wf-membership-table"><thead><tr><th scope="col">Name</th><th scope="col">Profile type</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
@@ -1271,13 +1270,26 @@ $applicationProfile = $admin && ($annualPath['program'] ?? '')==='member' ? $clu
 <?php endif; ?>
 <?php if ($admin && ($annualPath['program'] ?? '')==='member') wfReviewIdentity($club,$u,$applicant,$applicationProfile); ?>
 <?php $isSponsorApplication=($applicant['program'] ?? '')==='sponsor';
-if ($admin && $isSponsorApplication) require dirname(__DIR__).'/src/sponsor-dossier.php'; ?>
+if ($admin && $isSponsorApplication) require dirname(__DIR__).'/src/sponsor-dossier.php';
+if ($admin && $applicant['review_state']!=='declined'):
+    $program=$isSponsorApplication?'sponsor':'member';
+    $reviewSponsor=$isSponsorApplication && !$publicationApproved && $queueTab==='applications'
+        && $applicant['request_id'] && ($annualPath['program']??'')==='sponsor'
+        && in_array($sponsor['state']??'', ['pending','approved'],true);
+    if (!$applicant['county']): ?>
+        <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($applicant['id']) ?>#account-details">Assign county in the member directory</a></p>
+    <?php elseif ((!$isSponsorApplication || $reviewSponsor || ($sponsor['state']??'')==='approved')
+        && ($applicant['review_state']!=='offer_pending' || MembershipBilling::allowsCourtesy($annualOffer,$program))):
+        courtesyTermForm($applicant['id'],$program,$reviewSponsor,!empty($reviewExperience));
+    endif;
+endif; ?>
 <?php if ($queueTab==='history'): ?>
-<p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($applicant['id']) ?>#account-details">Open member record</a></p>
+<?php if ($admin && ($term=$club->memberAccess()->term($applicant['id'],$isSponsorApplication))): ?>
+    <p><?= $term['complimentary']?'Complimentary access':'Membership' ?> · <?= $term['state']==='expired'?'Ended':'Valid through' ?> <?= h(profileDate($term['ends_at']-1)) ?></p>
+<?php endif; ?>
+<p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($applicant['id']) ?>#account-details">Open account record</a></p>
 <?php elseif ($annualOffer): require dirname(__DIR__) . '/src/annual-approval.php';
 elseif (!$applicant['review_state'] || $applicant['review_state']==='requested'):
-if ($admin && $applicant['county']): courtesyTermForm($applicant['id'],$applicant['program']==='sponsor'?'sponsor':'member',true);
-elseif ($admin): ?><p><a href="?view=operations&amp;section=users&amp;tab=members&amp;q=<?= rawurlencode($applicant['email']) ?>">Assign county in Users</a></p><?php endif;
 if (!empty($annualPath['program'])):
     if (!$applicant['request_id']): ?><p>Registered. Membership request not yet submitted.</p><?php
     elseif ($admin && $annualPath['program']==='member' && !$applicationProfile): ?><p>Profile incomplete: waiting for the member’s introduction and photo.</p><?php
@@ -1288,7 +1300,7 @@ if (!empty($annualPath['program'])):
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
         button('Authorize annual payment');
     endif;
-elseif ($membershipEnabled): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
+elseif ($membershipEnabled && !$isSponsorApplication): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');
 elseif ($membershipEnabled && $applicant['review_state']==='offer_pending' && $applicant['request_id']):
 $offer=$club->membershipOffers()->forRequest($u,$applicant['request_id']);
@@ -1299,9 +1311,12 @@ $renewal = $selected + ['id'=>$selected['request_id'],'state'=>$selected['review
 $annualPath = $annualBillingReady ? $club->billing()->reviewPath($u,$renewal['user_id']) : null;
 $annualOffer = $annualBillingReady ? $club->billing()->offerForRequest($renewal['id']) : null;
 ?><article class="wf-membership-entry" id="renewal-<?= h($renewal['id']) ?>"><h2><?= h($renewal['name']) ?></h2><p><?= h($renewal['email']) ?> · <?= h(eastern($renewal['created_at'])) ?> · <?= h($selected['label']) ?></p>
-<?php if ($annualOffer): require dirname(__DIR__) . '/src/annual-approval.php';
+<?php $program=($renewal['program']??'')==='sponsor'?'sponsor':'member';
+if ($admin && $renewal['county'] && ($renewal['state']==='requested' || ($renewal['state']==='offer_pending' && MembershipBilling::allowsCourtesy($annualOffer,$program)))) {
+    courtesyTermForm($renewal['user_id'],$program);
+}
+if ($annualOffer): require dirname(__DIR__) . '/src/annual-approval.php';
 elseif ($renewal['state']==='requested'):
-if ($admin) courtesyTermForm($renewal['user_id'],($annualPath['program'] ?? '')==='sponsor'?'sponsor':'member',true);
 if (!empty($annualPath['program'])):
     $rate=MembershipBilling::rate($annualBillingReady,$annualPath['program']);
     if ($admin && $rate===null): ?>
@@ -1323,7 +1338,7 @@ membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 <?php if ($section === 'sponsors' && $admin) require dirname(__DIR__) . '/src/sponsor-workspace.php'; ?>
 <?php if ($section === 'partner-categories' && $admin): $partnerCategories=$club->partners()->adminDirectory($u); $selectedSlug=inputText($_GET,'category') ?: $partnerCategories[0]['slug']; $selectedCategory=null; foreach ($partnerCategories as $category) if ($category['slug']===$selectedSlug) $selectedCategory=$category; ?>
 <p>Choose one category to edit. Categories organize the private member guide; partners are added on the Partners page.</p>
-<nav class="wf-user-tabs" aria-label="Sponsor and partner management"><a href="?view=operations&amp;section=sponsors">Sponsor directory</a><a aria-current="page" href="?view=operations&amp;section=partner-categories">Listing categories</a></nav>
+<nav class="wf-user-tabs" aria-label="Sponsor and partner management"><a href="?view=operations&amp;section=membership">Membership requests</a><a href="?view=operations&amp;section=sponsors">Sponsor directory</a><a aria-current="page" href="?view=operations&amp;section=partner-categories">Listing categories</a></nav>
 <div class="wf-table-wrap" role="region" aria-label="Partner categories" tabindex="0"><table class="wf-partner-table"><thead><tr><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Partners</th><th scope="col">Action</th></tr></thead><tbody>
 <?php foreach ($partnerCategories as $category): ?><tr><td><strong><?= h($category['title']) ?></strong></td><td><?= h($category['description']) ?></td><td><?= count($category['partners']) ?></td><td><a href="?view=operations&amp;section=partner-categories&amp;category=<?= h($category['slug']) ?>#category-editor">Edit</a></td></tr><?php endforeach; ?></tbody></table></div>
 <?php if ($selectedCategory): ?><section class="wf-block wf-partner-editor" id="category-editor"><h2>Edit <?= h($selectedCategory['title']) ?></h2>
@@ -1358,7 +1373,8 @@ if ($item['photo_reports'] || $item['member_reports']): startForm('photo-moderat
     if ($editAccount) require dirname(__DIR__) . '/src/managed-account-panel.php';
     else echo '<p role="status">Account not found.</p>';
 endif; ?>
-<nav class="wf-user-tabs" aria-label="User lists"><a href="?view=operations&amp;section=users&amp;tab=team"<?= $userTab==='team'?' aria-current="page"':'' ?>><?= panelIcon('users') ?> Team Members</a><a href="?view=operations&amp;section=users&amp;tab=members"<?= $userTab==='members'?' aria-current="page"':'' ?>><?= panelIcon('ticket') ?> Members &amp; Partners</a><a href="?view=operations&amp;section=users&amp;tab=suspended"<?= $userTab==='suspended'?' aria-current="page"':'' ?>>Suspended</a></nav>
+<nav class="wf-user-tabs" aria-label="User lists"><a href="?view=operations&amp;section=users&amp;tab=team"<?= $userTab==='team'?' aria-current="page"':'' ?>><?= panelIcon('users') ?> Team Members</a><a href="?view=operations&amp;section=users&amp;tab=members"<?= $userTab==='members'?' aria-current="page"':'' ?>><?= panelIcon('ticket') ?> Members &amp; Partners</a><a href="?view=operations&amp;section=users&amp;tab=suspended"<?= $userTab==='suspended'?' aria-current="page"':'' ?>>Suspended</a>
+<?php if ($userTab==='members'): ?><a href="?view=operations&amp;section=membership">Membership requests</a><?php endif; ?></nav>
 <?php if ($userTab!=='suspended'): ?><div class="wf-users-heading">
 <?php if ($userTab==='team'): ?><a class="button" href="#invite-team"><?= panelIcon('users') ?> Add New User</a>
 <a class="wf-row-action" href="?view=operations&amp;section=users&amp;tab=members#invite-member">Invite a Member or Partner</a>

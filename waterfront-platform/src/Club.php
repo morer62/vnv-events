@@ -872,7 +872,8 @@ final class Club
         });
     }
 
-    public function grantCourtesyTerm(array $actor, string $memberId, string $program, string $validThrough, string $reason): void
+    public function grantCourtesyTerm(array $actor, string $memberId, string $program, string $validThrough, string $reason,
+        bool $reviewSponsor=false, bool $vendorVerified=false): void
     {
         $this->staffOnly($actor,true);
         if (!in_array($program,['member','sponsor'],true)) throw new ClubError('Choose a valid courtesy program.');
@@ -882,14 +883,31 @@ final class Club
         $date=DateTimeImmutable::createFromFormat('!Y-m-d',$validThrough,$zone);
         if (!$date || $date->format('Y-m-d')!==$validThrough) throw new ClubError('Choose a valid date.');
         $end=$date->modify('+1 day')->getTimestamp();
-        $this->transaction(function () use ($actor,$memberId,$program,$end,$reason,$zone) {
+        $this->transaction(function () use ($actor,$memberId,$program,$end,$reason,$zone,$reviewSponsor,$vendorVerified) {
             $this->query('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
-            $member=$this->query("SELECT u.status, r.county FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
+            $member=$this->query("SELECT u.status, r.county, COALESCE(p.program,i.program) AS program
+                FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
+                LEFT JOIN club_membership_paths p ON p.user_id=u.id LEFT JOIN club_member_invites i ON i.user_id=u.id
                 WHERE u.id=? AND u.role='member' AND u.verified_at IS NOT NULL",[$memberId])->fetch();
             if (!$member || !in_array($member['status'],['pending','active'],true)) throw new ClubError('Choose a verified, non-suspended Level 5 account.',409);
+            if ($member['program'] && $member['program']!==$program) throw new ClubError('Use the program selected for this account.',409);
             $county=$member['county'] ?? '';
             if (!isset($this->serviceArea()->configured()[$county])) throw new ClubError('Assign a service area county before granting access.',409);
+            $kind=$member['status']==='pending'?'initial':'renewal';
+            $request=$this->query("SELECT id,state FROM club_membership_requests WHERE user_id=? AND kind=?
+                ORDER BY created_at DESC,id DESC LIMIT 1",[$memberId,$kind])->fetch();
+            if ($kind==='initial' && ($request['state']??'')==='declined') throw new ClubError('This application was declined.',409);
+            $offer=null;
+            if (($request['state']??'')==='offer_pending') {
+                // Serialize with checkout creation before replacing an unpaid authorization.
+                $this->query('UPDATE club_membership_offers SET state=state WHERE request_id=?',[$request['id']]);
+                $offer=$this->billing()->offerForRequest($request['id']);
+                if (!MembershipBilling::allowsCourtesy($offer,$program)) throw new ClubError('Resolve the current payment or agreement before granting access.',409);
+            }
             if ($program==='sponsor') {
+                if ($reviewSponsor && $kind==='initial' && $request && !$this->sponsors()->publication($memberId)) {
+                    $this->sponsors()->approvePublication($actor,$request['id'],$vendorVerified);
+                }
                 $this->query('UPDATE club_sponsor_profiles SET state=state WHERE user_id=?',[$memberId]);
                 $profile=$this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$memberId])->fetchColumn();
                 if ($profile!=='approved') throw new ClubError('Approve the organization profile before granting sponsor access.',409);
@@ -908,45 +926,77 @@ final class Club
             $this->query('INSERT INTO club_complimentary_terms (id,user_id,program,starts_at,ends_at,reason,recorded_by,recorded_at)
                 VALUES (?,?,?,?,?,?,?,?)',[$grant,$memberId,$program,$start,$end,$reason,$actor['id'],$now]);
             $this->query("UPDATE club_users SET status='active' WHERE id=?",[$memberId]);
-            if ($program==='member') {
-                $kind=$member['status']==='pending'?'initial':'renewal';
+            if ($request && in_array($request['state'],['requested','offer_pending'],true)) {
                 $this->query("UPDATE club_membership_requests SET state='fulfilled',decided_at=?,decided_by=?
-                    WHERE user_id=? AND kind=? AND state='requested'",[$now,$actor['id'],$memberId,$kind]);
-            }
-            // A reviewed QA payment may be followed by an explicit Level 1 courtesy grant.
-            // Close only its matching test application; never convert a test into a real receipt.
-            if ($member['status']==='pending') {
-                $testRequest=$this->query("SELECT r.id FROM club_membership_requests r
-                    JOIN club_membership_offers o ON o.request_id=r.id AND o.user_id=r.user_id
-                    JOIN club_membership_offer_programs p ON p.offer_id=o.id AND p.program=?
-                    JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
-                    WHERE r.user_id=? AND r.kind='initial' AND r.state='offer_pending' AND o.state='direct'",
-                    [$program,$memberId])->fetchColumn();
-                if ($testRequest) {
-                    $this->query("UPDATE club_membership_requests SET state='fulfilled',decided_at=?,decided_by=?
-                        WHERE id=? AND state='offer_pending'",[$now,$actor['id'],$testRequest]);
-                    $this->audit($actor['id'],'sandbox_courtesy_fulfilled',$testRequest);
-                }
+                    WHERE id=? AND state=?",[$now,$actor['id'],$request['id'],$request['state']]);
+                if ($offer['sandbox_at']??null) $this->audit($actor['id'],'sandbox_courtesy_fulfilled',$request['id']);
             }
             $this->audit($actor['id'],'courtesy_'.$program.'_granted',$grant);
             $this->notify($memberId,'access_approved','The club granted you complimentary '.$program.' access.');
         });
     }
 
+    public const TOTALS = [
+        'registered'=>'Registered members', 'verified'=>'Verified members', 'pending'=>'Pending approval',
+        'active'=>'Active members', 'upcoming'=>'Upcoming experiences',
+        'confirmed'=>'Confirmed reservations', 'arrivals'=>'Arrivals recorded',
+    ];
+
+    private static function totalFilter(string $key,int $now): string
+    {
+        return match($key) {
+            'registered'=>"u.role='member'",
+            'verified'=>"u.role='member' AND u.verified_at IS NOT NULL",
+            'pending'=>"u.role='member' AND u.status='pending' AND u.verified_at IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM club_membership_requests m WHERE m.id=(SELECT recent.id
+                    FROM club_membership_requests recent WHERE recent.user_id=u.id AND recent.kind='initial'
+                    ORDER BY recent.created_at DESC,recent.id DESC LIMIT 1) AND m.state IN ('declined','fulfilled'))",
+            'active'=>MemberAccess::activeSql('u',$now),
+            'upcoming'=>"e.status='published' AND e.starts_at>$now",
+            'confirmed'=>"r.status='confirmed'",
+            'arrivals'=>'r.checked_in_at IS NOT NULL',
+        };
+    }
+
     public function overview(array $u): array
     {
         $this->staffOnly($u, true);
         $now = time();
-        $count = fn (string $sql, array $args = []) => (int) $this->query($sql, $args)->fetchColumn();
-        return [
-            'Registered members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member'"),
-            'Verified members' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND verified_at IS NOT NULL"),
-            'Pending approval' => $count("SELECT COUNT(*) FROM club_users WHERE role='member' AND status='pending' AND verified_at IS NOT NULL"),
-            'Active members' => $count('SELECT COUNT(*) FROM club_users u WHERE '.MemberAccess::activeSql('u',$now)),
-            'Upcoming experiences' => $count("SELECT COUNT(*) FROM club_experiences WHERE status='published' AND starts_at>?", [$now]),
-            'Confirmed reservations' => $count("SELECT COUNT(*) FROM club_reservations WHERE status='confirmed'"),
-            'Arrivals recorded' => $count('SELECT COUNT(*) FROM club_reservations WHERE checked_in_at IS NOT NULL'),
-        ];
+        $totals=[];
+        foreach (self::TOTALS as $key=>$label) {
+            $table=match($key) {
+                'confirmed','arrivals'=>'club_reservations r',
+                'upcoming'=>'club_experiences e',
+                default=>'club_users u',
+            };
+            $totals[$label]=(int)$this->query("SELECT COUNT(*) FROM $table WHERE ".self::totalFilter($key,$now))->fetchColumn();
+        }
+        return $totals;
+    }
+
+    public function totalRecords(array $admin,string $key,int $page): array
+    {
+        $this->staffOnly($admin,true);
+        if (!isset(self::TOTALS[$key])) throw new ClubError('Unknown club total.',404);
+        $now=time();
+        $where=self::totalFilter($key,$now);
+        $offset=(max(1,min($page,10000))-1)*30;
+        $sql=match($key) {
+            'confirmed','arrivals'=>"SELECT r.user_id,u.name,r.status,r.checked_in_at,e.id AS experience_id,e.title,e.starts_at,e.status AS event_status,a.archived_at
+                FROM club_reservations r JOIN club_users u ON u.id=r.user_id JOIN club_experiences e ON e.id=r.experience_id
+                LEFT JOIN club_archived_experiences a ON a.experience_id=e.id
+                WHERE $where ORDER BY e.starts_at DESC, u.name, r.id",
+            'upcoming'=>"SELECT e.id AS experience_id,e.title,e.starts_at,e.status AS event_status,a.archived_at
+                FROM club_experiences e LEFT JOIN club_archived_experiences a ON a.experience_id=e.id
+                WHERE $where ORDER BY e.starts_at,e.id",
+            default=>"SELECT u.id AS user_id,u.name,u.email,u.verified_at,u.status,
+                COALESCE(p.program,i.program,CASE WHEN sp.user_id IS NOT NULL THEN 'sponsor' END) AS program,
+                CASE WHEN u.status='active' AND NOT ".MemberAccess::activeSql('u',$now)." THEN 'expired' ELSE u.status END AS access_status
+                FROM club_users u LEFT JOIN club_membership_paths p ON p.user_id=u.id
+                LEFT JOIN club_sponsor_profiles sp ON sp.user_id=u.id
+                LEFT JOIN club_member_invites i ON i.user_id=u.id WHERE $where ORDER BY u.name,u.id",
+        };
+        return $this->query("$sql LIMIT 30 OFFSET $offset")->fetchAll();
     }
 
     public function setMember(array $u, string $id, string $status): void
@@ -1286,10 +1336,11 @@ final class Club
     }
 
     private const EXPERIENCE_WORKSPACE_SQL = "SELECT e.*,g.enabled AS gallery_enabled,ar.archived_at,h.organization AS host_organization,
-        h.user_id AS host_user_id,h.review_state AS host_review_state,h.review_note AS host_review_note,h.submitted_at AS host_submitted_at,
+        h.user_id AS host_user_id,host_account.status AS host_account_status,h.review_state AS host_review_state,h.review_note AS host_review_note,h.submitted_at AS host_submitted_at,
         oc.checkout_url,oc.contact_kind,oc.contact_value
         FROM club_experiences e LEFT JOIN club_galleries g ON g.experience_id=e.id
         LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id LEFT JOIN club_experience_hosts h ON h.experience_id=e.id
+        LEFT JOIN club_users host_account ON host_account.id=h.user_id
         LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id";
 
     /** Scope, dates and status are filtered in SQL before any page cap. */
@@ -1305,7 +1356,10 @@ final class Club
         } elseif ($host==='waterfront') $where[]='h.experience_id IS NULL';
         elseif ($host==='sponsors') $where[]='h.experience_id IS NOT NULL';
         elseif (preg_match('/\A[a-f0-9]{32}\z/D',$host)) { $where[]='h.user_id=?'; $args[]=$host; }
-        if ($status==='review') $where[]="e.status='draft' AND h.review_state='submitted'";
+        if ($status==='proposals') {
+            $this->staffOnly($actor,true);
+            $where[]="e.status='draft' AND h.user_id IS NOT NULL AND h.review_state IN ('draft','submitted','changes')";
+        } elseif ($status==='review') $where[]="e.status='draft' AND h.review_state='submitted'";
         elseif ($status==='draft') $where[]="e.status='draft' AND (h.review_state IS NULL OR h.review_state<>'submitted')";
         elseif (in_array($status,['published','cancelled'],true)) { $where[]='e.status=?'; $args[]=$status; }
         if ($week!==null) {
@@ -1315,7 +1369,11 @@ final class Club
         $page=max(1,min(10000,$page));
         $size=30;
         $limit=$week===null?' LIMIT '.($size+1).' OFFSET '.(($page-1)*$size):'';
-        $order=$status==='review' ? 'h.submitted_at,e.starts_at,e.id' : 'e.starts_at,e.id';
+        $order=match($status) {
+            'review'=>'h.submitted_at,e.starts_at,e.id',
+            'proposals'=>"CASE h.review_state WHEN 'submitted' THEN 0 WHEN 'changes' THEN 1 ELSE 2 END,e.starts_at,e.id",
+            default=>'e.starts_at,e.id',
+        };
         $items=$this->query(self::EXPERIENCE_WORKSPACE_SQL.' WHERE '.implode(' AND ',$where).' ORDER BY '.$order.$limit,$args)->fetchAll();
         return ['items'=>$week===null?array_slice($items,0,$size):$items,'page'=>$page,'more'=>$week===null && count($items)>$size];
     }
@@ -1343,11 +1401,18 @@ final class Club
 
     public function experienceReviewCount(array $admin): int
     {
+        return $this->proposalCounts($admin)['submitted'];
+    }
+
+    public function proposalCounts(array $admin): array
+    {
         $this->staffOnly($admin,true);
-        return (int)$this->query("SELECT COUNT(*) FROM club_experience_hosts h
+        $counts=$this->query("SELECT h.review_state,COUNT(*) FROM club_experience_hosts h
             JOIN club_experiences e ON e.id=h.experience_id
             LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
-            WHERE e.status='draft' AND h.review_state='submitted' AND ar.experience_id IS NULL")->fetchColumn();
+            WHERE e.status='draft' AND h.user_id IS NOT NULL AND h.review_state IN ('draft','submitted','changes')
+            AND ar.experience_id IS NULL GROUP BY h.review_state")->fetchAll(PDO::FETCH_KEY_PAIR);
+        return ['submitted'=>(int)($counts['submitted']??0),'draft'=>(int)($counts['draft']??0),'changes'=>(int)($counts['changes']??0)];
     }
 
     private function requireExperienceHost(array $u): void

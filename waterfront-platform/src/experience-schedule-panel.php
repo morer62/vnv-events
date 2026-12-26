@@ -9,8 +9,13 @@ if ($admin) foreach ($club->experienceHosts($u) as $host) $hosts[$host['user_id'
 $host=inputText($_GET,'host');
 if (!$admin || !isset($hosts[$host])) $host='';
 $status=inputText($_GET,'status');
-if (!isset(ExperienceCalendar::STATUSES[$status])) $status='';
+if (!isset(ExperienceCalendar::STATUSES[$status]) || (!$admin && $status==='proposals')) $status='';
 $reviewQueue=$mode==='list' && !$showArchive && $status==='review';
+$proposals=$mode==='list' && !$showArchive && $status==='proposals';
+if ($proposals) {
+    $weekOnly=false;
+    if ($host==='waterfront' || $host==='') $host='sponsors';
+}
 $scheduleFilterCount=(int)($host!=='')+(int)($status!=='')+(int)($mode==='list' && $weekOnly);
 $schedule=$club->workspaceEvents($u,$showArchive,$host,$status,$weekOnly?$week:null,(int)inputText($_GET,'page'));
 $events=$schedule['items'];
@@ -18,13 +23,18 @@ $calendarLink=static fn(array $params=[])=>experienceUrl($params+['mode'=>$mode,
 $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mode,'week'=>$week['date'],'host'=>$host,'status'=>$status],'#experience-'.$id);
 ?>
 <nav class="wf-user-tabs" aria-label="Experience views">
-    <a href="<?= h($calendarLink(['mode'=>'calendar','archived'=>null,'range'=>'week','status'=>$reviewQueue?null:$status])) ?>"<?= $mode==='calendar'?' aria-current="page"':'' ?>><?= panelIcon('calendar') ?> Calendar</a>
-    <a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all','status'=>$reviewQueue?null:$status])) ?>"<?= $mode==='list'&&!$showArchive&&!$reviewQueue?' aria-current="page"':'' ?>>List</a>
-    <?php if ($admin): ?><a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all','status'=>'review','host'=>'sponsors'])) ?>"<?= $reviewQueue?' aria-current="page"':'' ?>>Proposals awaiting review <span class="wf-user-badge"><?= $club->experienceReviewCount($u) ?></span></a><?php endif; ?>
+    <a href="<?= h($calendarLink(['mode'=>'calendar','archived'=>null,'range'=>'week','status'=>$reviewQueue||$proposals?null:$status])) ?>"<?= $mode==='calendar'?' aria-current="page"':'' ?>><?= panelIcon('calendar') ?> Calendar</a>
+    <a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all','status'=>$reviewQueue||$proposals?null:$status])) ?>"<?= $mode==='list'&&!$showArchive&&!$reviewQueue&&!$proposals?' aria-current="page"':'' ?>>List</a>
+    <?php if ($admin): $counts=$club->proposalCounts($u); ?>
+    <a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all','status'=>'proposals','host'=>'sponsors'])) ?>"<?= $proposals?' aria-current="page"':'' ?>>Sponsor proposals <span class="wf-user-badge"><?= array_sum($counts) ?></span></a>
+    <?php endif; ?>
+    <?php if ($admin): ?><a href="<?= h($calendarLink(['mode'=>'list','archived'=>null,'range'=>'all','status'=>'review','host'=>'sponsors'])) ?>"<?= $reviewQueue?' aria-current="page"':'' ?>>Proposals awaiting review <span class="wf-user-badge"><?= $counts['submitted'] ?></span></a><?php endif; ?>
     <?php if ($admin): ?><a href="<?= h($calendarLink(['mode'=>'list','archived'=>'1','range'=>'all','status'=>null])) ?>"<?= $showArchive?' aria-current="page"':'' ?>>Archived</a><?php endif; ?>
 </nav>
 <div class="wf-calendar-controls">
-    <?php if ($reviewQueue): ?><div class="wf-calendar-heading"><h2>Sponsor proposals</h2><span>Open a proposal to edit it, request changes, or approve it by publishing.</span></div>
+    <?php if ($proposals): ?><div class="wf-calendar-heading"><h2>Sponsor proposals</h2>
+        <span>Drafts include experiences saved during signup. Review the first experience in the membership application. Hosts can submit other drafts after activation.</span></div>
+    <?php elseif ($reviewQueue): ?><div class="wf-calendar-heading"><h2>Sponsor proposals</h2><span>Open a proposal to edit it, request changes, or approve it by publishing.</span></div>
     <?php elseif ($weekOnly): ?><div class="wf-calendar-heading"><h2><?= h($week['label']) ?></h2><span>Miami time</span></div>
     <?php endif; if ($weekOnly): ?>
     <nav class="wf-row-actions" aria-label="Experience week">
@@ -78,7 +88,11 @@ $selectionLink=static fn(string $id)=>experienceUrl(['details'=>$id,'mode'=>$mod
 <td><?= h(Club::CATEGORIES[$item['category']] ?? '') ?></td><?php if ($admin): ?><td><?= h($item['host_organization'] ?? 'Waterfront') ?></td><?php endif; ?>
 <?php if ($reviewQueue): ?><td><?= empty($item['host_submitted_at']) ? '—' : h(eastern($item['host_submitted_at'])) ?></td><?php endif; ?>
 <td><span class="wf-user-badge<?= $item['status']==='published'?' is-active':'' ?>"><?= h($experienceStatus($item)) ?></span></td>
-<td><a class="wf-row-action" href="<?= h($selectionLink($item['id'])) ?>">Open details</a></td></tr>
+<td><a class="wf-row-action" href="<?= h($selectionLink($item['id'])) ?>">Open details</a>
+    <?php if ($proposals && $item['host_user_id'] && $item['host_review_state']==='draft'): ?>
+        <a class="wf-row-action" href="?view=operations&amp;section=membership&amp;queue=<?= $item['host_account_status']==='pending'?'applications':'history' ?>&amp;person=<?= h($item['host_user_id']) ?>#membership-dossier">View membership</a>
+    <?php endif; ?>
+</td></tr>
 <?php endforeach; if (!$events): ?><tr><td colspan="<?= ($admin?6:5)+(int)$reviewQueue ?>"><?= $reviewQueue?'No proposals match your filters.':'No experiences to display.' ?></td></tr><?php endif; ?>
 </tbody></table></div>
 <?php if (!$weekOnly && ($schedule['page']>1 || $schedule['more'])): ?>

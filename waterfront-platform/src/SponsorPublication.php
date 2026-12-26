@@ -39,7 +39,8 @@ trait SponsorPublication
     public function approvePublication(array $admin,string $request,bool $verified,bool $authorize=false): void
     {
         $this->club->staffOnly($admin,true);
-        $this->db->beginTransaction();
+        $ownTransaction=!$this->db->inTransaction();
+        if ($ownTransaction) $this->db->beginTransaction();
         try {
             $this->query('UPDATE club_users SET status=status WHERE id=(SELECT user_id FROM club_membership_requests WHERE id=?)',[$request]);
             $this->query('UPDATE club_membership_requests SET state=state WHERE id=?',[$request]);
@@ -67,9 +68,9 @@ trait SponsorPublication
             if ($first) $this->club->publishReviewedFirst($admin,$owner,$first);
             if ($authorize) $this->club->billing()->approve($admin,$request,$verified);
             $this->club->audit($admin['id'],'sponsor_publication_approved',$owner);
-            $this->db->commit();
+            if ($ownTransaction) $this->db->commit();
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) $this->db->rollBack();
+            if ($ownTransaction && $this->db->inTransaction()) $this->db->rollBack();
             throw $e;
         }
     }

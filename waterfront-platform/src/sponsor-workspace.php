@@ -10,6 +10,7 @@ $sponsorUrl=static fn(array $params=[])=>'?'.http_build_query(['view'=>'operatio
 $directoryUrl=$sponsorUrl(['tab'=>$sponsorFilter,'q'=>$sponsorSearch]);
 ?>
 <nav class="wf-user-tabs" aria-label="Sponsor and partner management">
+    <a href="?view=operations&amp;section=membership">Membership requests</a>
     <a href="<?= h($directoryUrl) ?>"<?= !$legacy?' aria-current="page"':'' ?>>Sponsor directory</a>
     <a href="?view=operations&amp;section=partner-categories">Listing categories</a>
 </nav>
@@ -44,7 +45,7 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
     $business=$club->sponsors()->details($u,$personId);
     $reviewEvents=$club->workspaceEvents($u,false,$personId,'',null,1); ?>
     <section id="sponsor-management" class="wf-sponsor-management">
-    <p class="kicker">Level 1</p><h2>Profile review</h2>
+    <p class="kicker">Level 1</p><h2>Sponsor details</h2>
     <p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?> · <?= h($sponsorFilters[$sponsor['state']] ?? '') ?></p>
     <?php if ($business): ?><details><summary>Submitted business details</summary>
         <img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($personId) ?>" alt="Organization photo">
@@ -64,10 +65,6 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
     <p><a href="?view=operations&amp;section=membership&amp;queue=<?= $sponsor['status']==='pending'?'applications':'history' ?>&amp;person=<?= h($personId) ?>#membership-dossier">Open membership application</a></p>
     <?php endif; ?>
     <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($personId) ?>#account-details">Edit account and view registration interests</a></p>
-    <?php if ($sponsor['state']==='pending' && $sponsor['status']!=='suspended'): ?>
-        <div class="wf-experience-actions"><?php startForm('sponsor-profile-review',['member'=>$personId,'approve'=>'1']); button('Approve profile');
-        startForm('sponsor-profile-review',['member'=>$personId]); button('Decline profile'); ?></div>
-    <?php elseif ($sponsor['state']==='approved' && $sponsor['status']!=='suspended'): courtesyTermForm($personId,'sponsor'); endif; ?>
     <details class="wf-partner-editor" id="partner-editor"<?= $openListing?' open':'' ?>>
         <summary><?= $listing?'Edit member-facing listing':'Add member-facing listing' ?></summary>
         <?php if ($sponsor['status']!=='suspended' || $listing): ?>

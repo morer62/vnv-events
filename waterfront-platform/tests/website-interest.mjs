@@ -682,8 +682,9 @@ try {
     assert.ok((await admin.locator('#sponsor-services .wf-service-card img').boundingBox()).height<=170);
     assert.equal(await admin.locator('#sponsor-details .wf-service-dialog strong').last().innerText(),'Includes');
     assert.equal(await admin.locator('#sponsor-details .wf-profile-bio img').count(),0);
-    await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).click();
-    await admin.getByText(/Sponsor profile review saved/).waitFor();
+    assert.equal(await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).count(),0);
+    await admin.locator('#sponsor-details').getByRole('link',{name:'Open membership application'}).click();
+    await admin.locator('#membership-dossier').getByText('Grant complimentary access',{exact:true}).first().waitFor();
     const approvedAmounts = new Map();
     for (const {page,email,program} of profiles) {
         await admin.goto(origin+'/club/index.php?view=operations&section=membership&q='+encodeURIComponent(email));

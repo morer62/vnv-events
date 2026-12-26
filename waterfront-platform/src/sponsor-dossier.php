@@ -10,6 +10,7 @@ if (!empty($business['first_experience_id'])) {
     $candidate=$club->workspaceEvent($u,$business['first_experience_id']);
     if ($candidate['host_user_id']===$serviceOwner) $reviewExperience=$candidate;
 }
+$proposals=$club->workspaceEvents($u,false,$serviceOwner,'proposals',null,1)['items'];
 ?>
 <section class="wf-profile-card wf-business-profile<?= $business?' has-photo':'' ?>" aria-label="Sponsor application">
     <?php if ($business): ?><img class="wf-sponsor-photo" src="?view=sponsor-photo&amp;id=<?= h($serviceOwner) ?>" alt="Organization photo"><?php endif; ?>
@@ -22,6 +23,21 @@ if (!empty($business['first_experience_id'])) {
     </div>
 </section>
 <?php if ($business): require __DIR__.'/sponsor-services.php'; endif; ?>
+<?php if ($proposals): ?>
+<section class="wf-profile-card">
+    <h3>Experience proposals</h3>
+    <ul class="wf-sponsor-review-list">
+        <?php foreach ($proposals as $proposal): ?>
+            <li><a href="?view=operations&amp;section=events&amp;details=<?= h($proposal['id']) ?>"><?= h($proposal['title']) ?></a>
+                <span><?= $proposal['id']===($business['first_experience_id']??null)?'First experience · ':'' ?><?= h(match($proposal['host_review_state']) {
+                    'submitted'=>'Awaiting review','changes'=>'Changes requested',default=>'Draft'
+                }) ?></span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+    <a href="?view=operations&amp;section=events&amp;mode=list&amp;status=proposals&amp;host=<?= h($serviceOwner) ?>">View all proposals</a>
+</section>
+<?php endif; ?>
 <?php if ($reviewExperience || !empty($annualPath['vendor_title'])): ?>
 <article class="wf-profile-card wf-review-experience">
     <p class="kicker">First experience</p>
@@ -38,7 +54,10 @@ if (!empty($business['first_experience_id'])) {
     <?php else: ?><p><?= h($annualPath['vendor_plan'] ?? '') ?></p><?php endif; ?>
 </article>
 <?php endif; ?>
-<?php if ($publicationApproved): ?>
+<?php if (($sponsor['state']??'')==='pending' && ($queueTab==='history' || !$applicant['request_id'] || ($annualPath['program']??'')!=='sponsor')): ?>
+    <div class="wf-experience-actions"><?php startForm('sponsor-profile-review',['member'=>$serviceOwner,'approve'=>'1']); button('Approve profile');
+    startForm('sponsor-profile-review',['member'=>$serviceOwner]); button('Decline profile'); ?></div>
+<?php elseif ($publicationApproved && $queueTab==='applications'): ?>
     <p class="wf-space-status">Approved for club members. Membership access requires separate activation.</p>
 <?php elseif ($queueTab==='applications' && $applicant['request_id'] && in_array($sponsor['state'] ?? '',['pending','approved'],true)
     && ($reviewExperience || empty($annualPath['vendor_title']))): ?>

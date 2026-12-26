@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** The VNV weekly calendar pattern, using only Waterfront experience dates. */
 final class ExperienceCalendar
 {
-    public const STATUSES=['published'=>'Published','review'=>'Awaiting review','draft'=>'Draft','cancelled'=>'Cancelled'];
+    public const STATUSES=['published'=>'Published','proposals'=>'All sponsor proposals','review'=>'Awaiting review','draft'=>'Draft','cancelled'=>'Cancelled'];
 
     public static function localDate(int|string $timestamp): string
     {
