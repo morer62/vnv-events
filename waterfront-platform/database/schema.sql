@@ -639,6 +639,31 @@ CREATE TABLE IF NOT EXISTS club_profile_links (
     user_id CHAR(32) PRIMARY KEY,
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
 );
+-- Explicit Level 1 publication of an organization and its reviewed first experience.
+CREATE TABLE IF NOT EXISTS club_sponsor_publications (
+    user_id CHAR(32) PRIMARY KEY,
+    request_id CHAR(32) NOT NULL,
+    first_experience_id CHAR(32),
+    approved_by CHAR(32) NOT NULL,
+    approved_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (request_id) REFERENCES club_membership_requests(id) ON DELETE CASCADE,
+    FOREIGN KEY (first_experience_id) REFERENCES club_experience_hosts(experience_id) ON DELETE SET NULL,
+    FOREIGN KEY (approved_by) REFERENCES club_users(id)
+);
+CREATE TABLE IF NOT EXISTS club_sponsor_follows (
+    user_id CHAR(32) NOT NULL,
+    sponsor_id CHAR(32) NOT NULL,
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (user_id,sponsor_id),
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (sponsor_id) REFERENCES club_sponsor_profiles(user_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_community_locations (
+    user_id CHAR(32) PRIMARY KEY,
+    city VARCHAR(120) NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS club_blocks (
     actor_id CHAR(32) NOT NULL,
     blocked_id CHAR(32) NOT NULL,

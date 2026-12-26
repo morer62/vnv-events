@@ -702,8 +702,9 @@ try {
             assert.equal((await visitor.request.get(origin+'/club/index.php'+photo)).status(),401);
             await visitor.close();
         }
-        await review.locator('form').filter({has:admin.locator('input[value=annual-membership-approve]')}).getByRole('button').click();
-        await admin.getByText('Annual amount reserved in the account. No charge was made.').waitFor();
+        const action=program==='sponsor'?'sponsor-publication':'annual-membership-approve';
+        await review.locator('form').filter({has:admin.locator('input[value='+action+']')}).getByRole('button').click();
+        await admin.getByText(program==='sponsor'?'Profile published and annual payment authorized.':'Annual amount reserved in the account. No charge was made.').waitFor();
         await page.setViewportSize({width:390,height:844});
         await page.goto(origin+'/club/index.php?view=dashboard');
         await page.getByRole('link',{name:'View payment status'}).click();

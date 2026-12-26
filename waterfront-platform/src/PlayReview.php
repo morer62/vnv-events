@@ -132,6 +132,7 @@ final class PlayReview
             'delete','change-password','change-email','confirm-email','sponsor-profile-save','service-county-save','membership-path-save',
             'application-sponsor-save','application-sponsor-preferences','application-sponsor-submit','sponsor-service-save','sponsor-service-remove',
             'host-contact-save','host-contact-remove','invite-previous-guests','report-external-payment','verify-organizer-payment',
+            'sponsor-publication','sponsor-follow','community-location',
             'annual-membership-email','annual-membership-checkout','annual-membership-activate',
             'annual-card-prepare','annual-card-confirm',
             'membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant',

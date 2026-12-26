@@ -309,9 +309,15 @@ $assert(array_column($community->connections($iris)['suggestions'],'id')===[$dia
 $assert($community->connections($eva)['suggestions']===[], 'another completed event does not expose unrelated attendee');
 $deny(fn()=>$community->requestConnection($staff,$diana['id']),403,'staff cannot request member connection');
 $deny(fn()=>$community->requestConnection($iris,$eva['id']),404,'cross-event connection is rejected');
-$club->memberProfiles()->shareLink($eva,true);
+$map=$club->communityMap();
+$deny(fn()=>$map->data($admin,[]),403,'staff cannot browse the member map');
+$deny(fn()=>$map->save($eva,'123 Main St'),422,'only a city can be shared');
+$map->save($eva,'Weston');
+$entries=$map->data($iris,[])['profiles'];
+$assert(count($entries)===1 && $entries[0]['city']==='Weston' && !isset($entries[0]['email']), 'only opted-in city and club profile are listed');
 $assert($club->memberProfiles()->peer($iris,$eva['id'])['relation']==='available','An opted-in club profile can accept a connection from another event');
 $club->memberProfiles()->shareLink($eva,false);
+$assert(!$map->data($iris,[])['profiles'],'disabling the club link removes the member from the map');
 $deny(fn()=>$club->memberProfiles()->peer($iris,$eva['id']),404,'Turning off the link removes discovery for unrelated members');
 $deny(fn()=>$community->requestConnection($iris,$iris['id']),404,'self-connection is rejected');
 $community->requestConnection($iris,$diana['id']);

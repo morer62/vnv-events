@@ -4,6 +4,7 @@ declare(strict_types=1);
 /** Sponsor is an approved Level 5 program, never a separate login role. */
 final class Sponsors
 {
+    use SponsorPublication;
     public const DESCRIPTION_LIMIT = 2000;
 
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
@@ -89,12 +90,9 @@ final class Sponsors
         if ($admin) $this->club->staffOnly($viewer,true);
         if (!$owner && !$admin) {
             if ($viewer['role']!=='member' || !$this->club->memberAccess()->active($viewer['id'])
-                || !$this->club->memberAccess()->active($id) || !$this->active(['role'=>'member','status'=>'active','id'=>$id])) {
+                || !$this->visibleTo($viewer,$id)) {
                 throw new ClubError('Sponsor profile not available.',404);
             }
-            [$a,$b]=Community::connectionPair($id,$viewer['id']);
-            if ($this->query('SELECT 1 FROM club_blocks WHERE (actor_id=? AND blocked_id=?) OR (actor_id=? AND blocked_id=?)',
-                [$a,$b,$b,$a])->fetchColumn()) throw new ClubError('Sponsor profile not available.',404);
         }
         $row = $this->query('SELECT d.vendor,d.categories,d.social_links,d.business_address,d.show_address,d.show_phone,
             d.show_social,d.show_photo,d.first_experience_id,c.phone FROM club_sponsor_details d
@@ -192,7 +190,8 @@ final class Sponsors
         return (bool)$this->query("SELECT 1 FROM club_users u JOIN club_membership_paths m ON m.user_id=u.id AND m.program='sponsor'
             JOIN club_sponsor_details d ON d.user_id=u.id AND d.vendor=1 AND d.categories<>'[]'
             LEFT JOIN club_membership_requests r ON r.user_id=u.id AND r.kind='initial'
-            WHERE u.id=? AND u.status='pending' AND u.verified_at IS NOT NULL AND (r.state IS NULL OR r.state='requested')",
+            WHERE u.id=? AND u.status='pending' AND u.verified_at IS NOT NULL AND (r.state IS NULL OR r.state='requested')
+            AND NOT EXISTS (SELECT 1 FROM club_sponsor_publications pub WHERE pub.user_id=u.id)",
             [$member['id']])->fetchColumn();
     }
 
@@ -322,22 +321,20 @@ final class Sponsors
             && $this->query("SELECT 1 FROM club_sponsor_profiles WHERE user_id=? AND state='approved'",[$member['id']])->fetchColumn();
     }
 
-    /** Only currently entitled sponsors are visible to approved members. */
+    /** Published organizations are visible only inside the club. */
     public function directory(array $viewer): array
     {
         if (($viewer['role'] ?? '') !== 'member' || ($viewer['status'] ?? '') !== 'active' || !$this->club->memberAccess()->active($viewer['id'])) {
             throw new ClubError('Approved club membership is required.', 403);
         }
         $now=time();
-        $active=MemberAccess::activeSql('u',$now);
-        return $this->query("SELECT p.user_id,p.organization,p.description,p.website FROM club_sponsor_profiles p
+        $active=self::visibleSql('u',$now);
+        return $this->query("SELECT p.user_id,p.organization,p.description,p.website,
+            EXISTS (SELECT 1 FROM club_sponsor_follows f WHERE f.sponsor_id=u.id AND f.user_id=?) AS following
+            FROM club_sponsor_profiles p
             JOIN club_users u ON u.id=p.user_id
             WHERE $active AND p.state='approved'
             AND NOT EXISTS (SELECT 1 FROM club_blocks b WHERE (b.actor_id=u.id AND b.blocked_id=?) OR (b.actor_id=? AND b.blocked_id=u.id))
-            AND (EXISTS (SELECT 1 FROM club_sponsor_terms t
-                WHERE t.user_id=p.user_id AND t.starts_at<=? AND t.ends_at>?)
-                OR EXISTS (SELECT 1 FROM club_complimentary_terms c
-                WHERE c.user_id=p.user_id AND c.program='sponsor' AND c.starts_at<=? AND c.ends_at>?))
-            ORDER BY p.organization LIMIT 100", [$viewer['id'],$viewer['id'],$now,$now,$now,$now])->fetchAll();
+            ORDER BY p.organization LIMIT 100", [$viewer['id'],$viewer['id'],$viewer['id']])->fetchAll();
     }
 }

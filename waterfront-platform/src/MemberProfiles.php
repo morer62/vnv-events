@@ -69,6 +69,7 @@ final class MemberProfiles
         $this->club->rate('profile-link',$u['id'],20,3600);
         if (!$enabled) {
             $this->query('DELETE FROM club_profile_links WHERE user_id=?',[$u['id']]);
+            $this->query('DELETE FROM club_community_locations WHERE user_id=?',[$u['id']]);
             return;
         }
         $sql=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'

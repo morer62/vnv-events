@@ -90,6 +90,7 @@ function noticeLabel(string $kind): string
         'organizer_attendance_confirmed' => 'Attendance confirmed by the organizer',
         'host_invitation' => 'Invitation from an organizer',
         'host_payment_reported' => 'A guest reported payment',
+        'sponsor_event' => 'New experience from a sponsor you follow',
         'host_payment_verified' => 'External payment verified by the organizer',
         'host_photo' => 'Your organizer shared a new photo',
         'organizer_experience_cancelled' => 'Experience cancelled. Contact the organizer about any payment.',
@@ -287,6 +288,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'crm-lead-archive':
             $club->crm()->archive($u,inputText($data,'lead'),isChecked($data,'archived'));
             return ['message'=>isChecked($data,'archived')?'Lead archived.':'Lead restored.'];
+        case 'community-location':
+            $club->communityMap()->save($u,inputText($data,'city'));
+            return ['message'=>'Your community map preference has been saved.'];
         case 'profile-link':
             $club->memberProfiles()->shareLink($u,isChecked($data,'enabled'));
             return ['message'=>'Club profile link updated.'];
@@ -486,6 +490,13 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'application-preferences-save':
             $club->applicationProfiles()->savePreferences($u, $data);
             return ['message'=>'Your preferences have been saved.'];
+        case 'sponsor-follow':
+            $club->sponsors()->follow($u,inputText($data,'sponsor'),isChecked($data,'enabled'));
+            return ['message'=>isChecked($data,'enabled')?'You’ll receive club notifications about new experiences.':'Sponsor notifications turned off.'];
+        case 'sponsor-publication':
+            $authorize=isChecked($data,'authorize');
+            $club->sponsors()->approvePublication($u,inputText($data,'request'),isChecked($data,'vendor_verified'),$authorize);
+            return ['message'=>$authorize?'Profile published and annual payment authorized.':'Profile published. Membership access is still pending.'];
         case 'annual-membership-approve':
             $club->billing()->approve($u,inputText($data,'request'),isChecked($data,'vendor_verified'));
             return ['message'=>'Annual amount reserved in the account. No charge was made.'];

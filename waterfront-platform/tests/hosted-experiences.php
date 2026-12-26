@@ -107,7 +107,11 @@ $assert($club->experienceReviewCount($admin)===0 && in_array('experience_changes
     'Returning a proposal removes it from the queue and notifies its host');
 $club->saveHostedExperience($first,array_replace($details,['description'=>'Parking is at the test venue.']),$id);
 $club->submitHostedExperience($first,$id);
+$club->sponsors()->follow($attending,$first['id'],true);
+$club->sponsors()->follow($attending,$first['id'],true);
 $club->publishExperience($admin,$id,true);
+$assert(count(array_filter($club->notices($attending),fn($n)=>$n['kind']==='sponsor_event'))===1,'A follower receives one notification per publication');
+$club->sponsors()->follow($attending,$first['id'],false);
 $assert($club->experienceMedia($attending,$id)['address']===$details['street_address'] && $club->experiencePhoto($attending,$id,'0')!==''
     && (int)array_column($club->experiences(true),null,'id')[$id]['has_cover']===1,'Members can see the published venue and gallery');
 $deny(fn()=>$club->experiencePhoto($pending,$id,'0'),403,'Pending users cannot view listing photos');
@@ -210,6 +214,7 @@ $deny(fn()=>$club->publishExperience($admin,$externalId,true),409,'External chan
 $deny(fn()=>$club->publishExperience($admin,$externalId,true,false,'not-reviewed'),409,'Publication requires the reviewed channels');
 $externalRevision=Club::organizerChannelsRevision($club->workspaceEvent($admin,$externalId));
 $club->publishExperience($admin,$externalId,true,false,$externalRevision);
+$assert(count(array_filter($club->notices($attending),fn($n)=>$n['kind']==='sponsor_event'))===1,'Unfollowing stops future sponsor notifications');
 $deny(fn()=>$club->inviteGuests($other,$externalId,$id,[$attending['id']]),403,'Invitations are limited to the host');
 $assert($club->inviteGuests($first,$externalId,$id,[$attending['id']])===1
     && array_column($club->hostInvitations($attending),'id')===[$externalId]

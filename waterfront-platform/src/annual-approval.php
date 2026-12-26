@@ -9,10 +9,11 @@
 <?php if ($admin): startForm('annual-membership-activate',['offer'=>$annualOffer['id']]); button('Verify payment and activate annual access'); endif; ?>
 <?php else: ?>
 <p>Payment authorized in the member account. No payment verified yet.</p>
-<?php if (!$checkoutOpen): ?><p>General checkout is closed. Authorization alone does not charge the member.
+<?php if (!$checkoutOpen): ?><p>General checkout is closed. The payment button will appear when checkout opens.
 <?php if ($admin): ?><a href="?view=operations&amp;section=annual-billing#annual-gateway">Review payment gateway setup</a><?php endif; ?></p><?php endif; ?>
 <?php if ($admin):
     startForm('membership-payment-verify',['offer'=>$annualOffer['id']]); button('Verify provider payment');
-    if ($checkoutOpen): startForm('annual-membership-email',['offer'=>$annualOffer['id']]); button('Email private payment access'); endif;
+    if ($checkoutOpen):
+        startForm('annual-membership-email',['offer'=>$annualOffer['id']]); button('Email private payment access'); endif;
 endif; ?>
 <?php endif; ?>

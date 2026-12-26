@@ -287,4 +287,12 @@ $sponsors->saveOrganization($only,array_replace($org,['vendor'=>'0']),$profilePh
 $sponsors->savePreferences($only,['categories'=>['fitness-lifestyle']]);
 $billing->submitSponsor($only);
 $check(!$sponsors->canDraft($only) && $sponsors->profile($only)['state']==='pending','Sponsor-only application does not require an event');
+$onlyId=$club->membership()->workspace($admin,'applications',$only['email'],1)['rows'][0]['request_id'];
+$deny(fn()=>$sponsors->approvePublication($viewer,$onlyId,false),403);
+$sponsors->approvePublication($admin,$onlyId,false);
+$check(isset(array_column($sponsors->directory($viewer),null,'user_id')[$only['id']])
+    && !$club->memberAccess()->active($only['id']) && !$sponsors->canDraft($only),'Publication is visible inside the club without granting a membership');
+$deny(fn()=>$sponsors->approvePublication($admin,$onlyId,false),409);
+$club->membership()->review($admin,$only['id'],'initial','declined');
+$deny(fn()=>$sponsors->details($viewer,$only['id']),404);
 echo "Annual billing checks passed. No real payments or emails.\n";

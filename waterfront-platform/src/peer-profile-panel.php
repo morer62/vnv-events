@@ -6,6 +6,7 @@ $clubPreview=$relation==='self';
 ?>
 <section class="wf-member-profile wf-peer-profile" aria-label="Member profile">
     <p class="wf-peer-back"><a href="<?= $clubPreview?'?view=profile':'?view=memories&amp;tab=timeline' ?>"><?= $clubPreview?'← My profile':'← Club timeline' ?></a></p>
+    <?php if ($u['status']==='active'): ?><a class="wf-row-action" href="?view=community">Community map</a><?php endif; ?>
     <header class="wf-portrait-header">
         <div class="wf-portrait-landscape">
             <img src="assets.php?file=home-terrace" alt="">

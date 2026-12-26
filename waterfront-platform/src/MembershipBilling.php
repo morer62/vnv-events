@@ -151,6 +151,7 @@ final class MembershipBilling
         $status = $this->q("SELECT status FROM club_users WHERE id=? AND verified_at IS NOT NULL AND role='member'",[$member['id']])->fetchColumn();
         $state = (string)$this->q("SELECT state FROM club_membership_requests WHERE user_id=? AND kind='initial'",[$member['id']])->fetchColumn();
         if ($status!=='pending' || !in_array($state,['','requested'],true)
+            || ($program==='sponsor' && $this->club->sponsors()->publication($member['id']))
             || ($this->path($member)['program'] ?? '')!==$program
             || ($this->club->memberAccess()->term($member['id'])['state'] ?? '')==='scheduled') {
             throw new ClubError('Your application is no longer open for edits. Refresh your profile.',409);
@@ -287,7 +288,8 @@ final class MembershipBilling
     public function approve(array $admin, string $id, bool $vendorVerified): void
     {
         $this->club->staffOnly($admin,true);
-        $this->db->beginTransaction();
+        $ownTransaction=!$this->db->inTransaction();
+        if ($ownTransaction) $this->db->beginTransaction();
         try {
             $memberId = $this->q('SELECT user_id FROM club_membership_requests WHERE id=?',[$id])->fetchColumn();
             if ($memberId) $this->q('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
@@ -335,8 +337,8 @@ final class MembershipBilling
             $this->q('INSERT INTO club_membership_offer_programs (offer_id,program) VALUES (?,?)',[$offerId,$program]);
             $this->q("UPDATE club_membership_requests SET state='offer_pending',decided_at=?,decided_by=? WHERE id=?", [time(),$admin['id'],$id]);
             $this->club->audit($admin['id'],'annual_payment_authorized',$offerId);
-            $this->db->commit();
-        } catch (Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
+            if ($ownTransaction) $this->db->commit();
+        } catch (Throwable $e) { if ($ownTransaction && $this->db->inTransaction()) $this->db->rollBack(); throw $e; }
     }
 
     public function statements(array $member): array

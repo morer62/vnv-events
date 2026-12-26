@@ -85,6 +85,7 @@ function panelNavigation(array $u, array $home): array
         ['This Week', '?view=week', 'calendar', 'week'],
         ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
         ...($u['status'] === 'active' ? [['My Benefit Codes', '?view=my-benefits', 'ticket', 'my-benefits']] : []),
+        ...(MemberProfiles::enabled() ? [['Community map', '?view=community', 'pin', 'community']] : []),
         ...($u['status'] === 'active' ? [['Club sponsors', '?view=sponsors', 'users', 'sponsors']] : []),
         ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
         ...(MemberProfiles::enabled() && Community::connectionsEnabled() ? [['Messages', '?view=messages', 'chat', 'messages']] : []),
@@ -104,7 +105,7 @@ function panelShortcuts(array $groups): array
     $links = array_column(array_merge(...array_values($groups)), 1, 3);
     $keys = isset($links['users']) ? ['home','users','membership','events','crm']
         : ['home','community','profile','experiences',isset($links['hosted-experiences']) ? 'hosted-experiences' : 'week'];
-    if (isset($links['messages'])) $links['community'] = '?view=profile#private-connections';
+    if (isset($links['messages'])) $links['community'] ??= '?view=profile#private-connections';
     if (isset($links['week'])) $links['profile'] .= '#membership-billing';
     $shortcuts = [];
     foreach ($keys as $key) if (isset($links[$key])) $shortcuts[$key] = $links[$key];

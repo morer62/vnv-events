@@ -109,7 +109,7 @@ final class MembershipRequests
     }
 
     /** Compact web queue. Applicant photos and introduction are only read in the selected dossier. */
-    public function workspace(array $operator, string $tab, string $search, int $page): array
+    public function workspace(array $operator, string $tab, string $search, int $page, string $focus=''): array
     {
         $this->operator($operator);
         $where = match ($tab) {
@@ -124,10 +124,17 @@ final class MembershipRequests
             LEFT JOIN club_member_regions r ON r.user_id=u.id
             LEFT JOIN club_membership_paths p ON p.user_id=u.id
             LEFT JOIN club_application_profiles a ON a.user_id=u.id
+            LEFT JOIN club_sponsor_profiles sp ON sp.user_id=u.id
+            LEFT JOIN club_sponsor_publications pub ON pub.user_id=u.id AND pub.request_id=m.id
+            LEFT JOIN club_member_invites i ON i.user_id=u.id
             LEFT JOIN club_membership_offers o ON o.request_id=m.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
             WHERE u.role='member' AND u.verified_at IS NOT NULL AND ($where)";
         $params = [$kind];
+        if ($focus!=='' && $search==='' && $page<1 && $tab!=='renewals') {
+            $from.=' AND u.id=?';
+            $params[]=$focus;
+        }
         if ($search!=='') {
             $from .= ' AND (LOWER(u.name) LIKE ? OR LOWER(u.email) LIKE ?)';
             $pattern = '%'.mb_strtolower($search).'%';
@@ -137,8 +144,8 @@ final class MembershipRequests
         $page = max(1,min($pages,$page));
         $offset = ($page-1)*20;
         $rows = $this->query("SELECT u.id AS user_id,u.name,u.email,u.status AS account_status,COALESCE(r.county,'') AS county,
-            m.id AS request_id,m.state AS review_state,COALESCE(m.created_at,u.created_at) AS created_at,p.program,
-            CASE WHEN a.user_id IS NULL THEN 0 ELSE 1 END AS has_profile,o.state AS offer_state,v.verified_at
+            m.id AS request_id,m.state AS review_state,COALESCE(m.created_at,u.created_at) AS created_at,COALESCE(p.program,i.program) AS program,sp.organization,
+            CASE WHEN a.user_id IS NULL THEN 0 ELSE 1 END AS has_profile,o.state AS offer_state,v.verified_at,pub.approved_at AS published_at
             $from ORDER BY CASE WHEN m.state IN ('requested','offer_pending') THEN 0 ELSE 1 END,
                 COALESCE(m.created_at,u.created_at) DESC,COALESCE(m.id,u.id) DESC LIMIT 20 OFFSET $offset",$params)->fetchAll();
         return ['rows'=>$rows,'page'=>$page,'pages'=>$pages];

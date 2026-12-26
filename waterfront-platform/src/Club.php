@@ -30,6 +30,7 @@ final class Club
 
     public static function issueId(): string { return bin2hex(random_bytes(16)); }
     public function community(): Community { return new Community($this->db, $this); }
+    public function communityMap(): CommunityMap { return new CommunityMap($this->db, $this); }
     public function memberProfiles(): MemberProfiles { return new MemberProfiles($this->db, $this); }
     public function memberChat(): MemberChat { return new MemberChat($this->db, $this); }
     public function sponsors(): Sponsors { return new Sponsors($this->db, $this); }
@@ -678,7 +679,7 @@ final class Club
         $this->query("DELETE FROM club_membership_offers WHERE user_id=? AND id NOT IN ($placeholders)",[$id,...$offers]);
         $this->query('DELETE FROM club_membership_requests WHERE user_id=? AND id NOT IN
             (SELECT request_id FROM club_membership_offers WHERE user_id=?)',[$id,$id]);
-        foreach (['club_tokens','club_member_regions','club_user_contacts','club_member_invites','club_application_profiles',
+        foreach (['club_sponsor_publications','club_sponsor_follows','club_community_locations','club_tokens','club_member_regions','club_user_contacts','club_member_invites','club_application_profiles',
             'club_membership_paths','club_sponsor_profiles','club_complimentary_terms','club_reservations','club_editorial_marks',
             'club_notices','club_profiles','club_connection_visibility','club_profile_details','club_profile_links','club_profile_images'] as $table) {
             $this->query("DELETE FROM $table WHERE user_id=?",[$id]);
@@ -985,24 +986,24 @@ final class Club
     public function experiences(bool $organizerChannels = false, string $viewer = ''): array
     {
         $hostEligible=self::organizerEligibleSql(time());
-        $channels=$organizerChannels ? ',h.organization AS host_organization,oc.checkout_url,oc.contact_kind,oc.contact_value,
+        $listingVisible="NOT EXISTS (SELECT 1 FROM club_sponsor_publications pub
+            JOIN club_experience_hosts h ON h.experience_id=pub.first_experience_id
+            WHERE pub.first_experience_id=e.id AND NOT $hostEligible)";
+        $channels=$organizerChannels ? ',h.user_id AS host_id,h.organization AS host_organization,oc.checkout_url,oc.contact_kind,oc.contact_value,
             EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover' : '';
         $ownHost=$organizerChannels && $viewer!=='' ? ',CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host' : '';
-        $join=$organizerChannels ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved'
+        $join=$organizerChannels ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved' AND $hostEligible
             LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer' AND $hostEligible" : '';
         return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.method$channels$ownHost
-            FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? ORDER BY e.starts_at,e.id LIMIT 70",
+            FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? AND $listingVisible ORDER BY e.starts_at,e.id LIMIT 70",
             $ownHost!=='' ? [$viewer,time()] : [time()])->fetchAll();
     }
 
     private static function organizerEligibleSql(int $now): string
     {
-        $active=MemberAccess::activeSql('owner',$now);
+        $visible= Sponsors::visibleSql('owner',$now,'h.experience_id');
         return "EXISTS (SELECT 1 FROM club_users owner JOIN club_sponsor_profiles sp ON sp.user_id=owner.id AND sp.state='approved'
-            WHERE owner.id=h.user_id AND $active AND (
-                EXISTS (SELECT 1 FROM club_sponsor_terms st WHERE st.user_id=owner.id AND st.starts_at<=$now AND st.ends_at>$now)
-                OR EXISTS (SELECT 1 FROM club_complimentary_terms ct WHERE ct.user_id=owner.id AND ct.program='sponsor'
-                    AND ct.starts_at<=$now AND ct.ends_at>$now)))";
+            WHERE owner.id=h.user_id AND $visible)";
     }
 
     /** No host identifier is exposed unless the existing connection rules allow this peer. */
@@ -1802,7 +1803,24 @@ final class Club
     public function publishExperience(array $u, string $id, bool $publish, bool $manualTickets=false, ?string $organizerRevision=null): void
     {
         $this->staffOnly($u, true);
-        $this->transaction(function () use ($u, $id, $publish, $manualTickets, $organizerRevision) {
+        $this->transaction(fn()=>$this->applyPublication($u,$id,$publish,$manualTickets,$organizerRevision));
+    }
+
+    public function publishReviewedFirst(array $admin,string $owner,string $id): void
+    {
+        $this->staffOnly($admin,true);
+        if (!$this->db->inTransaction() || !$this->query('SELECT 1 FROM club_sponsor_publications WHERE user_id=? AND first_experience_id=? AND approved_by=?',
+            [$owner,$id,$admin['id']])->fetchColumn()) throw new ClubError('Review the sponsor application first.',409);
+        $event=$this->workspaceEvent($admin,$id);
+        if ($event['host_user_id']!==$owner || !in_array($event['host_review_state'],['draft','submitted'],true)) {
+            throw new ClubError('The first experience is no longer available for approval.',409);
+        }
+        $revision=($event['checkout_url'] || $event['contact_kind']) ? self::organizerChannelsRevision($event) : null;
+        $this->applyPublication($admin,$id,true,false,$revision,$owner);
+    }
+
+    private function applyPublication(array $u,string $id,bool $publish,bool $manualTickets,?string $organizerRevision,?string $reviewedOwner=null): void
+    {
             $e = $this->lockEvent($id);
             if ($this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?', [$id])->fetchColumn()) {
                 throw new ClubError('Restore the experience before changing its publication status.', 409);
@@ -1811,7 +1829,7 @@ final class Club
             if ($publish) {
                 $host = $this->query('SELECT h.review_state,u.id,u.role,u.status,u.verified_at FROM club_experience_hosts h
                     LEFT JOIN club_users u ON u.id=h.user_id WHERE h.experience_id=?',[$id])->fetch();
-                if ($host && ($host['review_state']!=='submitted' || empty($host['verified_at'])
+                if ($host && $reviewedOwner!==$host['id'] && ($host['review_state']!=='submitted' || empty($host['verified_at'])
                     || !$this->sponsors()->active($host) || !$this->memberAccess()->active($host['id']))) {
                     throw new ClubError('The proposal must be submitted by an active sponsor before publication.',409);
                 }
@@ -1834,6 +1852,7 @@ final class Club
                     $this->query("UPDATE club_experience_hosts SET review_state='approved',review_note='',reviewed_at=?,reviewed_by=? WHERE experience_id=?",
                         [time(),$u['id'],$id]);
                     $this->notify($host['id'],'experience_published',$e['title']);
+                    $this->sponsors()->notifyFollowers($host['id'],$e['title']);
                 }
             }
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
@@ -1848,7 +1867,6 @@ final class Club
                 $this->query("UPDATE club_reservations SET status='cancelled' WHERE experience_id=? AND status IN ('confirmed','invited','waitlist','requested')", [$id]);
             }
             $this->audit($u['id'], $publish ? 'experience_published' : 'experience_cancelled', $id);
-        });
     }
 
     private function rosterEvent(array $u, string $eventId): array

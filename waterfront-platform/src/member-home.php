@@ -78,8 +78,12 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         <?php if ($onboarding && $annualDirect && empty($annualDirect['verified_at'])) require __DIR__.'/annual-payment-status.php'; ?>
     </section>
     <?php else:
-        $communityLink = $home['connections'] ? ['Our Community','?view=profile#private-connections','users']
-            : (!empty($home['community_enabled']) ? ['Our Community','?view=memories','users'] : ['My Events','?view=mine','ticket']);
+        $communityLink = match(true) {
+            MemberProfiles::enabled()=>['Our Community','?view=community','users'],
+            !empty($home['connections'])=>['Our Community','?view=profile#private-connections','users'],
+            !empty($home['community_enabled'])=>['Our Community','?view=memories','users'],
+            default=>['My Events','?view=mine','ticket'],
+        };
         $shortcuts = $sponsorHome ? [
             ['Hosted Experiences','?view=hosted-experiences','calendar'], ['My Organization','?view=organization','users'],
             ['Club Experiences','?view=experiences','ticket'],

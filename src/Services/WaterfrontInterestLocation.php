@@ -20,6 +20,11 @@ final class WaterfrontInterestLocation
         'Wellington'=>['Palm Beach',26.6618,-80.2684],
     ];
 
+    public static function cities(): array
+    {
+        return self::CITIES;
+    }
+
     public static function query(mixed $input): string
     {
         $value = is_string($input) ? trim($input) : '';

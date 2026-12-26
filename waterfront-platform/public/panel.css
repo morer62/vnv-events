@@ -368,10 +368,25 @@
 .wf-panel #content .wf-account-removal form button[type="submit"]:hover { background: #6a211e; }
 .wf-membership-queue{display:grid;gap:.85rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));margin-bottom:1.5rem}
 .wf-panel #content .wf-membership-entry{min-width:0;margin:0;border-radius:.9rem;overflow-wrap:anywhere}
+#membership-dossier .wf-social-links a { flex-wrap:wrap; justify-content:flex-start; border-radius:.8rem; }
+#membership-dossier .wf-social-links a span { min-width:0; font-size:.88rem; }
+#membership-dossier .wf-review-experience { margin-block:1rem; }
+#membership-dossier .wf-review-experience .wf-journal { grid-template-columns:minmax(0,1fr); }
+#membership-dossier .wf-review-experience .wf-journal-info { grid-template-columns:minmax(0,1fr); }
+#membership-dossier .wf-review-experience .wf-journal-cover img { max-height:19rem; }
 .wf-membership-entry h3{margin-top:0}.wf-membership-entry p{margin-bottom:.7rem}
 .wf-membership-entry input,.wf-membership-entry textarea{min-height:44px}.wf-membership-entry button{min-height:44px}
 .wf-block.wf-request-board { scroll-margin-top: 85px; }
 .wf-request-board h2 { margin-bottom: .3em; }
+.wf-request-role { display:inline-flex; width:fit-content; padding:.3rem .75rem; border-radius:2rem; font-weight:700; font-size:.86rem; color:#29444a; background:#edf1f0; }
+.wf-request-role.is-member { background:#dceee8; color:#184d43; }
+.wf-request-role.is-sponsor { background:#f8e8c8; color:#754b0f; }
+.wf-request-row .wf-request-role { display:flex; margin-bottom:.35rem; }
+.wf-request-actions { display:flex; flex-wrap:wrap; gap:.45rem; justify-content:flex-end; align-items:center; }
+.wf-panel #content .wf-request-actions :is(button,a) { min-height:44px; padding:.65rem .95rem; font-size:.96rem; white-space:nowrap; }
+.wf-panel #content .wf-request-actions .wf-secondary { background:#fff; color:#23554b!important; border:1px solid #a4beb5; }
+.wf-panel #content .wf-request-actions .wf-secondary:hover { background:#e1f0e9; }
+@media(max-width:700px) { .wf-request-actions { justify-content:flex-start; } }
 .wf-request-tabs {
     display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-block: 14px;
 }
