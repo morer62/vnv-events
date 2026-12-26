@@ -9,7 +9,7 @@ $listingBatchLimit=min(6*1024*1024,$listingPostLimit>0?max(1,$listingPostLimit-6
 $listingFileLimit=$listingFileLimit>0?min($listingFileLimit,$listingBatchLimit):$listingBatchLimit;
 ?>
 <label class="wf-experience-address">Street address<?= $listingHosted?'':' (optional)' ?>
-    <input name="street_address" type="text" maxlength="240" placeholder="Street number, street, city, state and ZIP"
+    <input name="street_address" type="text" maxlength="240" data-wf-address autocomplete="off" placeholder="Street number, street, city, state and ZIP"
            value="<?= h($draftValue('street_address',$listing['address'])) ?>"<?= $listingHosted?' required':'' ?>>
     <small>Members will see this address on the experience map.</small>
 </label>

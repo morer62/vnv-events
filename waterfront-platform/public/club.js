@@ -46,6 +46,97 @@ const activities = [...document.querySelectorAll('[data-activity]')];
 const empty = document.getElementById('filter-empty');
 const vendorChoices = [...document.querySelectorAll('[data-wf-vendor-choice]')];
 const vendorFields = document.querySelector('[data-wf-vendor-fields]');
+
+for (const [index, input] of document.querySelectorAll('[data-wf-address]').entries()) {
+    const panel = document.createElement('div');
+    panel.className = 'wf-address-suggestions';
+    panel.hidden = true;
+    const list = document.createElement('ul');
+    list.id = 'wf-address-options-' + index;
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Address suggestions');
+    const attribution = document.createElement('span');
+    attribution.translate = false;
+    attribution.textContent = 'Google Maps';
+    panel.append(list, attribution);
+    input.after(panel);
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-controls', list.id);
+
+    let timer, request;
+    let active = -1;
+    function clear() {
+        clearTimeout(timer);
+        request?.abort();
+        active = -1;
+        panel.hidden = true;
+        list.replaceChildren();
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+    }
+    function select(option) {
+        input.value = option.textContent;
+        clear();
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+    async function suggest(value) {
+        request = new AbortController();
+        const signal = request.signal;
+        try {
+            const response = await fetch('index.php?view=address-suggestions', {
+                method: 'POST', credentials: 'same-origin', signal,
+                body: new URLSearchParams({csrf: input.form.elements.csrf.value, location: value}),
+            });
+            if (!response.ok) return;
+            const {suggestions} = await response.json();
+            if (signal.aborted || input.value.trim() !== value || document.activeElement !== input) return;
+            for (const {value: address} of suggestions) {
+                if (address.length > input.maxLength) continue;
+                const option = document.createElement('li');
+                option.id = list.id + '-' + list.children.length;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', 'false');
+                option.textContent = address;
+                list.append(option);
+            }
+            if (!list.children.length) return;
+            panel.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+        } catch { /* The field remains editable when Google Places is unavailable. */ }
+    }
+    clear();
+    input.addEventListener('input', () => {
+        clear();
+        const value = input.value.trim();
+        if (value.length >= 3) timer = setTimeout(() => suggest(value), 300);
+    });
+    input.addEventListener('blur', clear);
+    input.addEventListener('keydown', event => {
+        if (panel.hidden || event.isComposing) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            clear();
+        } else if (event.key === 'Enter' && active >= 0) {
+            event.preventDefault();
+            select(list.children[active]);
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const count = list.children.length;
+            active = event.key === 'ArrowDown' ? (active + 1) % count : (active <= 0 ? count - 1 : active - 1);
+            for (const [i, option] of [...list.children].entries()) option.setAttribute('aria-selected', String(i === active));
+            input.setAttribute('aria-activedescendant', list.children[active].id);
+            list.children[active].scrollIntoView({block: 'nearest'});
+        }
+    });
+    list.addEventListener('pointerdown', event => event.preventDefault());
+    list.addEventListener('click', event => {
+        const option = event.target.closest('[role="option"]');
+        if (option) select(option);
+    });
+}
+
 for (const account of document.querySelectorAll('[data-wf-partner-account]')) {
     const prefill = () => {
         const profile = account.selectedOptions[0]?.dataset;

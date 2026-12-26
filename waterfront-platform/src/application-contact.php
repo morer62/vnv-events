@@ -21,7 +21,8 @@ if ($savedCounty && !in_array($savedCounty,$countyOptions,true)) $countyOptions[
     </select></label>
 </div>
 <label>City, neighborhood or address <small>(optional · private)</small>
-    <input name="area" maxlength="80" value="<?= h($fieldValue('area',$memberProfile['area'] ?? '')) ?>">
+    <input name="area" maxlength="80" data-wf-address autocomplete="off" aria-label="City, neighborhood or address"
+           value="<?= h($fieldValue('area',$memberProfile['area'] ?? '')) ?>">
     <small>Only you can see this field. The club uses your county to manage membership.</small>
 </label>
 <?php if ($profileExtras): ?>

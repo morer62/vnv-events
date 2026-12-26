@@ -147,7 +147,7 @@ $typeLabels=['category'=>'Subcategories','stage'=>'Stages','status'=>'Statuses']
         <?php endforeach; ?></select></label>
     <?php endforeach; ?>
     <details class="wf-crm-wide"><summary>Additional contact details</summary>
-        <label>Address <input name="address" maxlength="300" value="<?= h($saved('address')) ?>"></label>
+        <label>Address <input name="address" maxlength="300" data-wf-address autocomplete="off" value="<?= h($saved('address')) ?>"></label>
         <label>Language <select name="language"><?php foreach (['english','spanish','portuguese','french','other'] as $language): ?><option value="<?= h($language) ?>"<?= $saved('language','english')===$language?' selected':'' ?>><?= h(ucfirst($language)) ?></option><?php endforeach; ?></select></label>
     </details>
     <label class="wf-crm-wide">Notes <textarea name="comments" maxlength="1000"><?= h($saved('comments')) ?></textarea></label>

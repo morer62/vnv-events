@@ -151,6 +151,9 @@ try {
     assert.equal(dashboard.user.status,'pending');
     assert.equal(dashboard.experiences.length,0);
     const memberCookie=await webSession(signup.email);
+    const suggestUrl=base+'/index.php?view=address-suggestions';
+    assert.equal((await fetch(suggestUrl,{method:'POST'})).status,401);
+    assert.equal((await fetch(suggestUrl,{method:'POST',headers:{Cookie:memberCookie},body:new URLSearchParams({csrf:'invalid',location:'100 N And'})})).status,403);
     const pendingHome=await (await webRead('view=home',memberCookie)).text();
     assert.match(pendingHome,/Welcome, QA[\s\S]*Continue my application[\s\S]*Choose your profile type/);
     assert.doesNotMatch(pendingHome,/Club shortcuts|Featured experience|Guest list &amp; check-in|Review queues/);

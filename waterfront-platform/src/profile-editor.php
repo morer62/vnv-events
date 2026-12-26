@@ -23,7 +23,7 @@ $hasDetails=$memberProfile['bio']!=='' || $profileExtras['interests'] || $profil
             <?php wfEditor('bio',$retry?inputText($_POST,'bio'):$memberProfile['bio'],400,4,false,'My bio'); ?>
         </div>
         <label>City, neighborhood or address <span class="wf-profile-optional">(private)</span>
-            <input name="area" maxlength="80" value="<?= h($retry?inputText($_POST,'area'):$memberProfile['area']) ?>">
+            <input name="area" maxlength="80" data-wf-address autocomplete="off" value="<?= h($retry?inputText($_POST,'area'):$memberProfile['area']) ?>">
         </label>
         <label class="choice"><input type="checkbox" name="show_county" value="1"<?= ($retry?isChecked($_POST,'show_county'):$profileExtras['show_county'])?' checked':'' ?>> Show my county on my profile</label>
         <fieldset class="wf-profile-interests">

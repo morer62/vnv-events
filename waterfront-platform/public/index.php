@@ -238,6 +238,10 @@ try {
         header('Location: index.php?view=login',true,303);
         exit;
     }
+    if ($view==='address-suggestions') {
+        require dirname(__DIR__).'/src/address-suggestions.php';
+        exit;
+    }
     if (in_array($view,['chat-feed','chat-inbox'],true)) {
         header('Content-Type: application/json; charset=UTF-8');
         try {

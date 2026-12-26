@@ -50,8 +50,15 @@ final class WaterfrontInterestLocation
         } elseif (!preg_match('/^\d+\s+.{3,}$/uD', $value)) {
             return [];
         }
-        $key = self::mapsKey();
-        if ($key === '' || preg_match('/[\r\n]/', $key)) return [];
+        return self::suggestAddress($value, $counties, self::mapsKey());
+    }
+
+    /** The private portal needs the full address, including for city and neighborhood searches. */
+    public static function suggestAddress(string $value, array $counties, string $key): array
+    {
+        $value = trim($value);
+        if (!$counties || $key === '' || preg_match('/[\r\n]/', $key)
+            || !preg_match('/^[\p{L}\p{N}][\p{L}\p{N} .,’\x27#\/-]{2,119}$/uD', $value)) return [];
         $expanded = (bool)array_diff($counties, \ServiceArea::DEFAULTS);
         $content = json_encode([
             'input'=>$value,'includedRegionCodes'=>['us'],'languageCode'=>'en',
