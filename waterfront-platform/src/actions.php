@@ -162,7 +162,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'local';
     $club->rate('write-ip', $ip, 120, 300);
     $mailMessage = 'If eligible, you will receive an email with the next step.';
-    if (in_array($action, ['signup', 'resend', 'forgot', 'login', 'verify', 'reset', 'activate-admin', 'activate-staff','activate-member'], true)) {
+    if (in_array($action, ['signup', 'resend', 'forgot', 'login', 'verify', 'reset', 'confirm-email', 'activate-admin', 'activate-staff','activate-member'], true)) {
         $club->rate('auth-ip', $ip, 24, 900);
         $data = array_filter($data, 'is_scalar');
     }
@@ -174,6 +174,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'reset':
             $club->confirm($data, $action === 'verify');
             return ['message' => $action === 'verify' ? 'Email verified. You can now sign in.' : 'Password updated. Please sign in again.'];
+        case 'confirm-email':
+            $club->confirmEmailChange(inputText($data,'token'),inputText($data,'email'));
+            return ['message'=>'Email updated. Sign in with your new email address.'];
         case 'activate-admin': $club->activateAdmin($data); return ['message' => 'Administrator access activated. You can now sign in.'];
         case 'activate-staff': $club->activateOperator($data, 'staff'); return ['message' => 'Team access activated. You can now sign in.'];
         case 'activate-member': $club->activateMemberAccount($data); return ['message' => 'Account confirmed. Sign in to complete your membership application.'];
@@ -194,6 +197,12 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'member-invite-resend':
             $club->resendMemberInvite($u,inputText($data,'member'));
             return ['message'=>'Invitation resent. The previous link is no longer valid.'];
+        case 'change-password':
+            $club->changePassword($u,inputText($data,'current_password'),inputText($data,'new_password'),inputText($data,'confirm_password'));
+            return ['message'=>'Password updated. Sign in again on each device.'];
+        case 'change-email':
+            $club->requestEmailChange($u,inputText($data,'current_password'),inputText($data,'email'));
+            return ['message'=>'We sent a link to your new email address. Confirm it within one hour. Until then, use your current email to sign in.'];
         case 'profile':
             return ['user' => $club->updateProfile($u, ['name' => inputText($data, 'name')]), 'message' => 'Profile saved.'];
         case 'member-profile':
@@ -310,7 +319,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'delete':
             $club->rate('deletion-user', $u['id'], 5, 900);
             if (($data['confirm'] ?? null) !== true && ($data['confirm'] ?? null) !== '1') throw new ClubError('Please confirm permanent deletion.');
-            $club->deleteAccount($u, inputText($data, 'password'));
+            $club->deleteAccount($u, inputText($data, 'password'), isChecked($data,'retain_records'));
             return ['message'=>'Your Waterfront account has been deleted.'];
         case 'reserve':
             $state = $club->reserve($u, inputText($data, 'experience'));

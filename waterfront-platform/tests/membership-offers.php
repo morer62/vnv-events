@@ -63,6 +63,13 @@ $deny(fn()=>$offers->signedPdf($other,$id),404,'another member cannot read PDF')
 $assert($club->user($club->login(['email'=>'member@example.test','password'=>'QA-strong-phrase-88'])['token'])['status']==='pending','signature never grants membership access');
 $deny(fn()=>$club->deleteAccount($member,'QA-strong-phrase-88'),409,'self-service deletion cannot erase signed agreement');
 $assert($offers->signedPdf($admin,$id)===$pdf,'signed PDF survives attempted account deletion');
+$club->community()->saveArea($member,'Private test location');
+$club->deleteAccount($member,'QA-strong-phrase-88',true);
+$assert($offers->signedPdf($admin,$id)===$pdf,'confirmed deletion retains the original signed agreement');
+$assert(!(new WaterfrontIdentityRepository($db))->byEmail($member['email'])
+    && !$db->query("SELECT 1 FROM club_profiles WHERE user_id='{$member['id']}'")->fetchColumn()
+    && !$db->query("SELECT 1 FROM club_tokens WHERE user_id='{$member['id']}'")->fetchColumn(),
+    'deletion removes personal data and sessions even when an agreement must be retained');
 $db->prepare('UPDATE club_membership_offers SET signed_pdf=? WHERE id=?')->execute(['tampered',$id]);
 try { $offers->signedPdf($admin,$id); $assert(false,'tampering detected'); }
 catch (RuntimeException $error) { $assert(str_contains($error->getMessage(),'integrity'),'tampering detected'); }

@@ -237,7 +237,9 @@ try {
                 return drawer && Math.abs(drawer.getBoundingClientRect().left) < 1 && drawer.closest('.sidebar-open');
             },undefined,{timeout:4000});
             await page.screenshot({path:join(dir,`${program}-navigation-mobile.png`),animations:'disabled'});
-            await page.locator('#wf-sidebar').getByRole('link',{name:'Profile & Membership'}).click({timeout:5000});
+            await page.locator('#wf-sidebar').getByRole('link',{name:'Settings',exact:true}).click({timeout:5000});
+            await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+            await page.locator('.wf-account-settings').getByRole('link',{name:'Profile & Membership'}).click({timeout:5000});
             await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
             const annual = page.locator('#membership-billing');
             const startApplication = annual.getByRole('button',{name:'Continue my application'});

@@ -352,6 +352,17 @@
 @media(min-width:900px){.wf-profile-grid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);column-gap:1.3rem}.wf-profile-access{grid-column:2;grid-row:1}.wf-profile-personal{grid-column:1;grid-row:1}}
 @media(max-width:480px){.wf-profile-card form>button{width:100%}}
 .wf-profile-card>.wf-profile-renewal{margin:.85rem 0 0}
+.wf-account-settings header h1 { margin: 0; }
+.wf-settings-grid { display: grid; gap: inherit; grid-template-columns: repeat(auto-fit,minmax(min(100%,23rem),1fr)); }
+.wf-account-settings .wf-profile-card { scroll-margin-top: 6rem; }
+.wf-account-settings .wf-password input { padding-right: 3.5rem; }
+.wf-account-settings .wf-password .wf-icon-button { width: 44px; height: 44px; padding: 0; }
+.wf-account-settings .wf-profile-email { font-weight: 600; }
+.wf-account-removal a { display: inline-flex; align-items: center; min-height: 44px; }
+.wf-account-removal a.danger { color: #882b26; font-weight: 600; }
+.wf-account-settings .wf-account-removal form { max-width: 32rem; }
+.wf-panel #content .wf-account-removal form button[type="submit"] { background: #872d29; color: white !important; }
+.wf-panel #content .wf-account-removal form button[type="submit"]:hover { background: #6a211e; }
 .wf-membership-queue{display:grid;gap:.85rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));margin-bottom:1.5rem}
 .wf-panel #content .wf-membership-entry{min-width:0;margin:0;border-radius:.9rem;overflow-wrap:anywhere}
 .wf-membership-entry h3{margin-top:0}.wf-membership-entry p{margin-bottom:.7rem}

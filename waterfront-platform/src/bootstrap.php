@@ -81,11 +81,13 @@ function sendClubLink(string $to, string $action, string $token): void
         'activate-staff' => 'Activate your Waterfront team account',
         'activate-member' => 'Set up your Waterfront account',
         'verify' => 'Confirm your Waterfront email',
+        'confirm-email' => 'Confirm your new Waterfront sign-in email',
         default => 'Reset your Waterfront password',
     };
     $mail->Body = match ($action) {
         'activate-admin','activate-staff' => "You have been invited to join The Waterfront Mom Club team. Use this private link to set your password within one hour. Do not share it.",
         'activate-member' => "The Waterfront Mom Club invited you to set up your account. Open this private link within 24 hours to set a password and review the club terms. This does not charge you or activate a membership.",
+        'confirm-email' => 'Open this link within one hour and enter this email address to confirm your new sign-in. Your current email stays active until you confirm. You will be signed out on all devices.',
         default => 'Use this link to continue with The Waterfront Mom Club:',
     } . "\n\n" . $url . "\n\nIf you did not request this, you can ignore this email.";
     $mail->send();

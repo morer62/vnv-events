@@ -23,10 +23,10 @@ function profileDate(int $seconds): string
 {
     return (new DateTimeImmutable('@'.$seconds))->setTimezone(new DateTimeZone('America/New_York'))->format('M j, Y');
 }
-function field(string $label, string $name, string $type = 'text', string $auto = '', string $value = ''): void
+function field(string $label, string $name, string $type = 'text', string $auto = '', string $value = '', string $id = ''): void
 {
     if ($type === 'password') {
-        $id = 'club-password-' . $name;
+        $id = $id ?: 'club-password-' . $name;
         echo '<label for="' . h($id) . '">' . h($label) . '</label><div class="wf-password"><input required id="' . h($id)
             . '" type="password" name="' . h($name) . '" autocomplete="' . h($auto) . '"'
             . ($auto === 'new-password' ? ' minlength="' . Club::PASSWORD_MIN_LENGTH . '"' : '') . '>'
@@ -273,9 +273,10 @@ try {
         exit;
     }
     if ($view === 'dashboard') $view = $u ? 'home' : 'login';
+    $deletionLogin = $view==='login' && inputText($_GET,'next')==='delete';
     if ($u && in_array($view,['signup','signup-sent','login','activate-member'],true)) {
         setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
-        header('Location: index.php?view=dashboard',true,303);
+        header('Location: index.php?view='.($deletionLogin?'delete':'dashboard'),true,303);
         exit;
     }
     $notice = $_SESSION['notice'] ?? '';
@@ -299,7 +300,7 @@ try {
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
                 $_SESSION['token'] = $result['token'];
                 $_SESSION['wf_application_invite'] = true;
-            } elseif (in_array($action, ['logout', 'delete', 'reset'], true)) {
+            } elseif (in_array($action, ['logout', 'delete', 'reset','change-password','confirm-email'], true)) {
                 $mobileExit = !empty($_SESSION['mobile_panel']);
                 $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
                 session_regenerate_id(true);
@@ -308,7 +309,7 @@ try {
                     exit;
                 }
             }
-            if (in_array($action,['signup','login','logout','delete','reset'],true)) {
+            if (in_array($action,['signup','login','logout','delete','reset','change-password','confirm-email'],true)) {
                 setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
             }
             $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
@@ -360,8 +361,10 @@ try {
                     ? '?view=hosted-experiences&event='.rawurlencode(inputText($_POST,'experience')).'#roster-results'
                     : experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
                 'signup' => '?view=signup-sent',
-                'verify','reset','activate-admin','activate-staff','activate-member' => '?view=login',
-                'login' => '?view=dashboard',
+                'verify','reset','change-password','confirm-email','activate-admin','activate-staff','activate-member' => '?view=login',
+                'change-email' => '?view=settings#sign-in-email',
+                'delete' => '?view=login',
+                'login' => $deletionLogin?'?view=delete':'?view=dashboard',
                 'profile' => '?view=profile',
                 'reserve','cancel-rsvp','request-organizer-confirmation' => '?view=mine',
                 'external-ticket' => match($view) {
@@ -462,7 +465,7 @@ try {
     }
     $allowedSections = $admin ? ['events','roster','users','interest-insights','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings','annual-billing','service-area'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
     if ($staff) $allowedSections[] = 'membership';
-    if ($view === 'week' && (!$u || $u['role'] !== 'member')) {
+    if (($view==='week' && !$u) || ($u && $u['role']!=='member' && in_array($view,['week','settings','delete'],true))) {
         http_response_code(403);
         $view = 'module-unavailable';
     }
@@ -676,6 +679,7 @@ try {
 <?php else: ?>
 <?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access','activate-staff'=>'Activate team access','activate-member'=>'Accept your Waterfront invitation']; ?>
 <h1><?= h($names[$view]) ?></h1>
+<?php if ($deletionLogin): ?><p>Sign in to review and confirm account deletion.</p><?php endif; ?>
 <?php startForm($view, in_array($view, ['verify','reset','activate-admin','activate-staff','activate-member'], true) ? ['token'=>inputText($_GET,'token')] : []); ?>
 <?php if ($view === 'signup'): ?>
 <?php if ($signupFromRequest): ?>
@@ -719,8 +723,22 @@ button($names[$view]); ?>
 <p>Membership applications may include a contact email and phone number, an introduction, a profile photo, interests, outing preferences and social links. The applicant and Level 1 administrators can see the application material; other members cannot. The optional address in your profile is visible only to you.</p>
 <p>Your profile photo, bio, interests and social links are private by default. You can share your photo on eligible member cards. You can separately share your bio, interests and social links with accepted connections or with Level 1 for review. Sharing with Level 1 also includes your profile photo. Your cover, portfolio and private area are not shared. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
 <p>Private connections are optional. If you opt in, eligible attendees from shared events can request to connect. Members can also request a connection with active sponsors who opt in. A member card shows your display name and, if you choose to share it, your profile photo. Only accepted connections can see additional details you choose to share with them. There is no public member directory. Only accepted connections can exchange messages. Photo replies go to the uploader’s private conversation, not to the album. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
-<p>You can request deletion by signing in and choosing <a href="?view=delete">Delete account</a>. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
+<p>To delete your Waterfront account, sign in and choose <a href="?view=delete">Delete account</a> in Settings. This deletes your profile, photos, messages, preferences and club reservations. The club retains signed agreements and payment records. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
 <?php endif; ?></section>
+<?php elseif ($view==='confirm-email'): ?>
+<section class="narrow">
+    <h1>Confirm your new email</h1>
+    <p>Enter the address that received this link. Confirming it signs you out on all devices.</p>
+    <?php startForm('confirm-email',['token'=>inputText($_GET,'token')]); ?>
+    <?php field('New sign-in email','email','email','email'); button('Confirm new email'); ?>
+</section>
+<?php elseif ($view==='delete' && !$u): ?>
+<section class="narrow">
+    <h1>Delete your Waterfront account</h1>
+    <p>Sign in to confirm deletion in Settings. Your profile, photos, messages, reservations and preferences will be removed. Signed agreements and payment records are retained.</p>
+    <a class="button" href="?view=login&amp;next=delete">Sign in to delete my account</a>
+    <p><a href="?view=forgot">Reset your password</a></p>
+</section>
 <?php elseif (!$u): ?>
 <section class="narrow"><h1>Sign in to continue</h1><a class="button" href="?view=login">Sign In</a></section>
 <?php elseif ($view === 'module-unavailable'): ?>
@@ -729,10 +747,11 @@ button($names[$view]); ?>
 <?php require dirname(__DIR__) . '/src/peer-profile-panel.php'; ?>
 <?php elseif ($view === 'messages'): ?>
 <?php require dirname(__DIR__) . '/src/member-chat-panel.php'; ?>
-<?php elseif ($view === 'profile' || $view === 'delete'): ?>
+<?php elseif (in_array($view,['settings','delete'],true)): ?>
+<?php require dirname(__DIR__) . '/src/account-settings.php'; ?>
+<?php elseif ($view === 'profile'): ?>
 <?php $isMemberProfile = $view === 'profile' && $u['role'] === 'member'; ?>
 <section class="<?= $isMemberProfile ? 'wf-member-profile wf-atelier-page' : 'narrow' ?>">
-<?php if ($view === 'profile'): ?>
 <?php if (!$isMemberProfile): ?><p class="kicker">Your account</p>
 <h1>Profile</h1><p><?= h($u['email']) ?></p>
 <?php startForm('profile'); field('Name', 'name', 'text', 'name', $u['name']); button('Save profile'); endif; ?>
@@ -813,13 +832,8 @@ if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['membe
 <?php endforeach; ?></div><?php endif; endforeach; endif; endif; ?></section><?php endif; ?>
 <div class="<?= $isMemberProfile ? 'wf-profile-actions' : '' ?>">
 <?php startForm('logout'); button('Sign out'); ?>
-<?php if ($isMemberProfile): ?><a href="?view=privacy">Privacy &amp; account help</a><a class="danger" href="?view=delete">Delete account</a><?php endif; ?>
+<?php if ($isMemberProfile): ?><a href="?view=settings">Settings</a><a href="?view=privacy">Privacy &amp; account help</a><a class="danger" href="?view=delete">Delete account</a><?php endif; ?>
 </div>
-<?php elseif ($u['role'] === 'member'): ?>
-<h1>Delete your account</h1><p>This permanently deletes your Waterfront account and associated club reservations and preferences.</p>
-<?php startForm('delete'); field('Current password','password','password','current-password'); ?>
-<label class="choice"><input required name="confirm" value="1" type="checkbox"> I understand this cannot be undone.</label>
-<?php button('Permanently delete my account'); endif; ?>
 </section>
 <?php elseif ($view === 'sponsors' && $u['role'] === 'member'): ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1>Club sponsors</h1>

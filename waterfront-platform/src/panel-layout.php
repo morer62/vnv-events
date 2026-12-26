@@ -72,8 +72,9 @@ function panelNavigation(array $u, array $home): array
             ['Benefit Codes', '?view=operations&section=partner-codes', 'ticket', 'partner-codes'],
         ], 'Account'=>[['My profile', '?view=profile', 'user', 'profile']]];
     }
+    $settings = ['Settings', '?view=settings', 'settings', 'settings'];
     if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
-        return ['My club'=>[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile']]];
+        return ['My club'=>[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile'],$settings]];
     }
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
@@ -85,7 +86,8 @@ function panelNavigation(array $u, array $home): array
         ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
         ...(MemberProfiles::enabled() && Community::connectionsEnabled() ? [['Messages', '?view=messages', 'chat', 'messages']] : []),
     ], 'Account'=>[
-        ['Profile & Settings', '?view=profile', 'user', 'profile'],
+        ['Profile & Membership', '?view=profile', 'user', 'profile'],
+        $settings,
         ...($u['status']==='active' && (($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']))
             ? [['My Organization', '?view=organization', 'users', 'organization']] : []),
         ...(!empty($home['sponsor_active']) ? [['Hosted Experiences', '?view=hosted-experiences', 'calendar', 'hosted-experiences']] : []),
@@ -110,7 +112,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $key = $view === 'operations' ? match ($section) {
         'partner-categories','partners'=>'sponsors','roster'=>'events',
         'crm-settings','crm-lead','crm-history'=>'crm',default=>$section,
-    } : (in_array($view,['delete','member-profile'],true) ? 'profile' : $view);
+    } : match ($view) { 'delete'=>'settings', 'member-profile'=>'profile', default=>$view };
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
         default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);
@@ -148,7 +150,9 @@ function openPanel(array $u, array $home, string $view, string $section): void
     <a class="wf-icon-button wf-header-chat" href="?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
     <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
     <details class="wf-account"><summary aria-label="Account menu"><span class="wf-avatar" aria-hidden="true"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span><span><?= h($u['email']) ?></span></summary>
-      <div class="wf-account-menu"><a href="?view=profile">Profile &amp; Settings</a><?php startForm('logout'); button('Sign out'); ?></div>
+      <div class="wf-account-menu"><a href="?view=profile"><?= $u['role']==='member'?'Profile &amp; Membership':'My profile' ?></a>
+        <?php if ($u['role']==='member'): ?><a href="?view=settings">Settings</a><?php endif; ?>
+        <?php startForm('logout'); button('Sign out'); ?></div>
     </details>
   </div>
 </header>

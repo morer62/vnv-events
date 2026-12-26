@@ -158,6 +158,7 @@ try {
     assert.match(pendingHome,/Welcome, QA[\s\S]*Continue my application[\s\S]*Choose your profile type/);
     assert.doesNotMatch(pendingHome,/Club shortcuts|Featured experience|Guest list &amp; check-in|Review queues/);
     const pendingProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
+    assert.match(pendingProfile,/href="\?view=settings"/);
     assert.match(pendingProfile,/Continue my application/);
     assert.doesNotMatch(pendingProfile,/name="bio"|name="area"/);
     assert.match(pendingProfile,/Choose your profile type/);
@@ -220,6 +221,12 @@ try {
     assert.ok(!adminHtml.includes(admin.token));
     const memberAppPanel = await appEntry(token,adminMobileCookie);
     const memberMobileCookie = memberAppPanel.headers.get('set-cookie').split(';')[0];
+    const memberSettings = await (await webRead('view=settings',memberMobileCookie)).text();
+    assert.match(memberSettings,/name="action" value="change-email"/);
+    assert.match(memberSettings,/name="action" value="change-password"/);
+    assert.match(memberSettings,/href="\?view=delete"/);
+    assert.equal((await webRead('view=settings',adminCookie)).status,403);
+    assert.match(await (await fetch(base+'/index.php?view=delete')).text(),/view=login&amp;next=delete/);
     assert.notEqual(memberMobileCookie,adminMobileCookie);
     assert.ok(!Object.hasOwn(appTabs(await memberAppPanel.text()),'users'));
     assert.equal((await webRead('view=operations&section=users',memberMobileCookie)).status,403);
@@ -984,6 +991,17 @@ try {
                     await gallery.waitFor({state:'hidden'});
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
                     await page.screenshot({path:join(dir,'journal-'+viewport.width+'.png'),fullPage:true});
+                    await page.goto(base+'/index.php?view=settings',{waitUntil:'domcontentloaded'});
+                    const settings=page.locator('.wf-account-settings');
+                    await settings.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+                    assert.equal((await page.locator('#wf-sidebar a[aria-current=page]').textContent()).trim(),'Settings');
+                    assert.equal(await settings.locator('input[type=password]').count(),4);
+                    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                    await page.screenshot({path:join(dir,'member-settings-'+viewport.width+'.png'),fullPage:true});
+                    await settings.getByRole('link',{name:'Delete my account'}).click();
+                    await page.getByRole('button',{name:'Permanently delete my account'}).waitFor();
+                    await page.getByRole('link',{name:'Cancel and return to Settings'}).click();
+                    await settings.getByRole('heading',{name:'Settings',exact:true}).waitFor();
                     await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
                     await page.getByText('Membership active',{exact:true}).waitFor();
                     await page.locator('.wf-profile-access').getByText('Complimentary',{exact:true}).waitFor();
@@ -1255,6 +1273,7 @@ try {
     assert.equal((await webPost('restore-experience',webCopyId)).status,303);
     assert.match(await (await adminGet('view=operations&section=events&archived=1')).text(),/No experiences to display/);
     const staffCookie = await webSession('staff@example.test');
+    assert.equal((await webRead('view=settings',staffCookie)).status,403);
     assert.doesNotMatch(await (await fetch(base+'/index.php?view=home&requests=reviewed',{headers:{Cookie:staffCookie}})).text(),/interest@example\.test|Website requests/);
     assert.equal((await requestAction(staffCookie,'archive')).status,403);
     const staffPanel = await (await fetch(base + '/index.php?view=operations&section=users',{headers:{Cookie:staffCookie}})).text();
@@ -1269,6 +1288,38 @@ try {
     assert.match(signOut.headers.get('location'),/view=login/);
     assert.equal((await api('session',undefined,guest.token)).status,401);
     assert.equal((await appEntry(guest.token)).status,401);
+    const updatedEmail='updated-guest@example.test';
+    const guestCookieForSettings=await webSession(guest.user.email);
+    assert.equal((await webAction('view=settings',guestCookieForSettings,{
+        action:'change-email',email:updatedEmail,current_password:signup.password
+    })).status,303);
+    const confirmation=JSON.parse((await readFile(join(dir,'mail.jsonl'),'utf8')).trim().split('\n').at(-1));
+    assert.equal(confirmation.to,updatedEmail);
+    const confirmationUrl = new URL(confirmation.url);
+    assert.equal(confirmationUrl.searchParams.get('view'),'confirm-email');
+    const confirmPage=await fetch(confirmationUrl);
+    const confirmCookie=confirmPage.headers.get('set-cookie').split(';')[0];
+    assert.match(await confirmPage.text(),/Confirm your new email/);
+    assert.ok((await (await webRead('view=settings',guestCookieForSettings)).text()).includes(guest.user.email));
+    const confirmed=await webAction(confirmationUrl.search.slice(1),confirmCookie,{
+        action:'confirm-email',email:updatedEmail,token:confirmationUrl.searchParams.get('token')
+    });
+    assert.equal(confirmed.status,303);
+    assert.equal((await webRead('view=settings',guestCookieForSettings)).status,200);
+    assert.doesNotMatch(await (await webRead('view=settings',guestCookieForSettings)).text(),/Change password/);
+    const guestLogin=await api('login',{email:updatedEmail,password:signup.password});
+    assert.equal(guestLogin.status,200);
+    const guestPanel=await appEntry((await guestLogin.json()).token);
+    const guestPanelCookie=guestPanel.headers.get('set-cookie').split(';')[0];
+    const passwordChange=await webAction('view=settings',guestPanelCookie,{
+        action:'change-password',current_password:signup.password,new_password:'new disposable passphrase',confirm_password:'new disposable passphrase'
+    });
+    assert.equal(passwordChange.status,303);
+    assert.match(passwordChange.headers.get('location'),/view=login/);
+    const deleteCookie=await webSession(updatedEmail,'new disposable passphrase');
+    assert.equal((await webAction('view=delete',deleteCookie,{action:'delete',password:'new disposable passphrase'})).status,422);
+    assert.equal((await webAction('view=delete',deleteCookie,{action:'delete',confirm:'1',retain_records:'1',password:'new disposable passphrase'})).status,303);
+    assert.equal((await api('login',{email:updatedEmail,password:'new disposable passphrase'})).status,401);
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
     assert.equal((await api('home',undefined,token)).status,401);
     console.log('HTTP smoke passed: signup, member and sponsor profiles, sponsor proposals and check-in, courtesy terms and renewal, custom tiers, ticket and check-in, free RSVP/waitlist, private connections and album, admin enrollment and deletion.');

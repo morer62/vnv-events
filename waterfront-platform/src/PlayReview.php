@@ -129,7 +129,7 @@ final class PlayReview
         // An external checkout or a mail delivery must never leave this workspace.
         if (in_array($action, [
             'signup','forgot','resend','reset','verify','activate-admin','activate-staff','activate-member',
-            'delete','sponsor-profile-save','service-county-save','membership-path-save',
+            'delete','change-password','change-email','confirm-email','sponsor-profile-save','service-county-save','membership-path-save',
             'annual-membership-email','annual-membership-checkout','annual-membership-activate',
             'annual-card-prepare','annual-card-confirm',
             'membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant',

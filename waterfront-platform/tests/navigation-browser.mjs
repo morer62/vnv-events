@@ -28,7 +28,7 @@ try {
 
   const sidebar = page.locator('#wf-sidebar');
   const navigationLabels = role === 'admin' ? ['Users', 'Experiences', 'Reservations & Check-in']
-    : role === 'staff' ? ['Assigned Experiences', 'Check-in'] : ['Discover', 'My Events', 'Profile & Settings'];
+    : role === 'staff' ? ['Assigned Experiences', 'Check-in'] : ['Discover', 'My Events', 'Profile & Membership', 'Settings'];
   for (const label of navigationLabels) assert.equal(await sidebar.getByRole('link', { name: label, exact: true }).count(), 1);
   if (role !== 'admin') assert.equal(await sidebar.getByRole('link', { name: 'Users' }).count(), 0);
   const toggle = page.getByRole('button', { name: 'Toggle navigation' });

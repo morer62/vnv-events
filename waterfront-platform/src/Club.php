@@ -135,11 +135,11 @@ final class Club
         return $name;
     }
 
-    private function token(string $id, string $purpose, int $seconds): string
+    private function token(string $id, string $purpose, int $seconds, string $binding = ''): string
     {
         $value = PlayReview::enabled() && $purpose === 'session' ? PlayReview::sessionToken() : bin2hex(random_bytes(32));
         $this->query('INSERT INTO club_tokens (digest,user_id,purpose,expires_at) VALUES (?,?,?,?)',
-            [hash('sha256', $value), $id, $purpose, time() + $seconds]);
+            [hash('sha256', $value . $binding), $id, $purpose, time() + $seconds]);
         return $value;
     }
 
@@ -381,9 +381,79 @@ final class Club
                 $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose='verify'", [$id]);
             } else {
                 $this->query('UPDATE club_users SET password_hash=? WHERE id=? AND verified_at IS NOT NULL AND status<>?', [$hash, $id, 'suspended']);
-                $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose IN ('reset','session')", [$id]);
+                $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose IN ('reset','session','confirm-email')", [$id]);
             }
         });
+    }
+
+    private function lockMemberAccount(array $member, string $password): void
+    {
+        if (($member['role'] ?? '') !== 'member') throw new ClubError('These settings are for Waterfront members.',403);
+        $this->query('UPDATE club_users SET status=status WHERE id=?',[$member['id']]);
+        $account = $this->identity->byEmail($member['email']);
+        if (($account['id'] ?? null)!==$member['id'] || $account['role']!=='member' || !$account['is_active']
+            || !WaterfrontIdentityRepository::matches($password,$account['password'])) {
+            throw new ClubError('Enter your current password.',403);
+        }
+    }
+
+    public function changePassword(array $member, string $current, string $next, string $repeat): void
+    {
+        $this->rate('password-change',$member['id'],5,900);
+        if ($next!==$repeat) throw new ClubError('The new passwords do not match.');
+        $next = self::password($next);
+        if ($current===$next) throw new ClubError('Choose a different password.');
+        $this->transaction(function () use ($member,$current,$next) {
+            $this->lockMemberAccount($member,$current);
+            $this->query('UPDATE club_users SET password_hash=? WHERE id=?',[WaterfrontIdentityRepository::hash($next),$member['id']]);
+            $this->query('DELETE FROM club_tokens WHERE user_id=?',[$member['id']]);
+            $this->audit($member['id'],'member_password_changed',$member['id']);
+        });
+    }
+
+    public function requestEmailChange(array $member, string $password, string $newEmail): void
+    {
+        $this->rate('email-change',$member['id'],5,900);
+        $email = self::email($newEmail);
+        $link = $this->transaction(function () use ($member,$password,$email) {
+            $this->lockMemberAccount($member,$password);
+            if ($email===$member['email']) throw new ClubError('Enter a different email address.');
+            if ($this->identity->byEmail($email)) throw new ClubError('This email address is unavailable.',409);
+            $this->query("DELETE FROM club_tokens WHERE user_id=? AND purpose='confirm-email'",[$member['id']]);
+            // Bind the request to the new address without putting the address in the link.
+            return $this->token($member['id'],'confirm-email',3600,$email);
+        });
+        try {
+            ($this->sendLink)($email,'confirm-email',$link);
+        } catch (Throwable $e) {
+            $this->query("DELETE FROM club_tokens WHERE digest=? AND purpose='confirm-email'",[hash('sha256',$link.$email)]);
+            throw new ClubError('We could not send the confirmation email. Your current sign-in email is still active.',503);
+        }
+    }
+
+    public function confirmEmailChange(string $token, string $newEmail): void
+    {
+        $email = self::email($newEmail);
+        $invalid = 'Check the new email address and use your latest confirmation link within one hour.';
+        if (!preg_match('/\A[a-f0-9]{64}\z/D',$token)) throw new ClubError($invalid);
+        $digest = hash('sha256',$token.$email);
+        try {
+            $this->transaction(function () use ($digest,$email,$invalid) {
+                $id = $this->query("SELECT user_id FROM club_tokens WHERE digest=? AND purpose='confirm-email' AND expires_at>?",[$digest,time()])->fetchColumn();
+                if (!$id) throw new ClubError($invalid);
+                $this->query('UPDATE club_users SET status=status WHERE id=?',[$id]);
+                if (!$this->query("DELETE FROM club_tokens WHERE digest=? AND purpose='confirm-email' AND expires_at>?",[$digest,time()])->rowCount()) {
+                    throw new ClubError($invalid);
+                }
+                if (!$this->query("UPDATE club_users SET email=?,verified_at=? WHERE id=? AND role='member' AND verified_at IS NOT NULL AND status IN ('pending','active')",
+                    [$email,time(),$id])->rowCount()) throw new ClubError($invalid);
+                $this->query('DELETE FROM club_tokens WHERE user_id=?',[$id]);
+                $this->audit($id,'member_email_changed',$id);
+            });
+        } catch (PDOException $e) {
+            if ((string)$e->getCode()==='23000') throw new ClubError('This email address is unavailable.',409);
+            throw $e;
+        }
     }
 
     public function login(array $data): array
@@ -564,19 +634,22 @@ final class Club
         $this->audit($u['id'],'member_county_updated',$id);
     }
 
-    public function deleteAccount(array $u, mixed $password): void
+    public function deleteAccount(array $u, mixed $password, bool $retainRecords=false): void
     {
-        if ($u['role'] !== 'member') throw new ClubError('Club administrators or staff should contact the operator to remove their account.', 403);
-        $account = $this->identity->byEmail($u['email']);
-        if (($account['id'] ?? null) !== $u['id'] || ($account['role'] ?? null) !== 'member'
-            || !WaterfrontIdentityRepository::matches((string) $password, $account['password'] ?? null)) {
-            throw new ClubError('Enter your current password.', 403);
-        }
-        $this->transaction(function () use ($u) {
-            if (MembershipRequests::enabled()) {
-                $signed = (int)$this->query("SELECT COUNT(*) FROM club_membership_offers WHERE user_id=? AND state='signed'",[$u['id']])->fetchColumn();
-                if ($signed > 0) throw new ClubError('Contact club support to request account deletion with a signed membership agreement.',409);
-                $this->query('DELETE FROM club_membership_offers WHERE user_id=?',[$u['id']]);
+        $this->transaction(function () use ($u,$password,$retainRecords) {
+            $this->lockMemberAccount($u,(string)$password);
+            $id = $u['id'];
+            $protected = $this->query("SELECT o.id FROM club_membership_offers o WHERE o.user_id=? AND (
+                o.state='signed' OR o.signed_at IS NOT NULL
+                OR EXISTS (SELECT 1 FROM club_membership_checkouts c WHERE c.offer_id=o.id)
+                OR EXISTS (SELECT 1 FROM club_membership_sandbox_checkouts c WHERE c.offer_id=o.id)
+                OR EXISTS (SELECT 1 FROM club_membership_verified_payments p WHERE p.offer_id=o.id)
+                OR EXISTS (SELECT 1 FROM club_membership_sandbox_payments p WHERE p.offer_id=o.id)
+                OR EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.offer_id=o.id)
+                OR EXISTS (SELECT 1 FROM club_sponsor_terms t WHERE t.offer_id=o.id)
+            )",[$id])->fetchAll(PDO::FETCH_COLUMN);
+            if ($protected && !$retainRecords) {
+                throw new ClubError('Confirm account deletion in Settings. Signed agreements and payment records are retained.',409);
             }
             // Release free reservations and promote a waitlisted member when applicable.
             $eventIds = $this->query('SELECT experience_id FROM club_reservations WHERE user_id=? ORDER BY experience_id', [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
@@ -586,9 +659,40 @@ final class Club
             }
             $this->query('DELETE FROM club_partner_codes WHERE member_id=?', [$u['id']]);
             $this->query('DELETE FROM club_audit WHERE subject=?', [$u['id']]);
-            $this->query("DELETE FROM club_users WHERE id=? AND role='member'", [$u['id']]);
+            if ($protected) {
+                $this->retainMembershipRecords($id,$protected);
+            } else {
+                $this->query('DELETE FROM club_membership_offers WHERE user_id=?',[$id]);
+                $this->query("DELETE FROM club_users WHERE id=? AND role='member'", [$id]);
+            }
             $this->audit(null, 'member_deleted', null);
         });
+    }
+
+    /** Keep the reference required by immutable agreements and payments, with no usable identity. */
+    private function retainMembershipRecords(string $id, array $offers): void
+    {
+        $placeholders = implode(',',array_fill(0,count($offers),'?'));
+        $this->query("DELETE FROM club_membership_offers WHERE user_id=? AND id NOT IN ($placeholders)",[$id,...$offers]);
+        $this->query('DELETE FROM club_membership_requests WHERE user_id=? AND id NOT IN
+            (SELECT request_id FROM club_membership_offers WHERE user_id=?)',[$id,$id]);
+        foreach (['club_tokens','club_member_regions','club_user_contacts','club_member_invites','club_application_profiles',
+            'club_membership_paths','club_sponsor_profiles','club_complimentary_terms','club_reservations','club_editorial_marks',
+            'club_notices','club_profiles','club_connection_visibility','club_profile_details','club_profile_images'] as $table) {
+            $this->query("DELETE FROM $table WHERE user_id=?",[$id]);
+        }
+        $this->query('DELETE FROM club_photos WHERE uploader_id=?',[$id]);
+        $this->query('DELETE FROM club_connections WHERE member_a=? OR member_b=?',[$id,$id]);
+        $this->query('DELETE FROM club_blocks WHERE actor_id=? OR blocked_id=?',[$id,$id]);
+        $this->query('DELETE FROM club_photo_tags WHERE recipient_id=?',[$id]);
+        $this->query('DELETE FROM club_photo_reports WHERE reporter_id=?',[$id]);
+        $this->query('DELETE FROM club_member_reports WHERE reporter_id=?',[$id]);
+        $this->query('UPDATE club_member_regions SET referred_by=NULL WHERE referred_by=?',[$id]);
+        $this->query('UPDATE club_experience_hosts SET user_id=NULL WHERE user_id=?',[$id]);
+        $this->query('UPDATE club_partner_accounts SET user_id=NULL WHERE user_id=?',[$id]);
+        $this->query('UPDATE club_audit SET actor_id=NULL WHERE actor_id=?',[$id]);
+        $this->query("UPDATE club_users SET name='Deleted member',email=?,password_hash='',role='archive',
+            status='suspended',verified_at=NULL,terms_version='',terms_at=0 WHERE id=?",['deleted-'.$id.'@waterfront.invalid',$id]);
     }
 
     public function staffOnly(array $u, bool $admin = false): void

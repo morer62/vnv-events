@@ -51,7 +51,7 @@ $roleLabel=$partner?'Waterfront Partner Circle':'The Waterfront Mom Club';
         <a href="#<?= $onboarding?'membership-billing':'wf-access-title' ?>"><?= panelIcon('crown') ?> Membership</a>
         <?php if ($profileExtras): ?><a href="#profile-photos"><?= panelIcon('image') ?> Portfolio</a><?php endif; ?>
         <?php if ($home['connections']): ?><a href="#private-connections"><?= panelIcon('users') ?> Connections</a><?php endif; ?>
-        <a href="#<?= $profileExtras?'account-profile':'private-profile' ?>"><?= panelIcon('settings') ?> Settings</a>
+        <a href="?view=settings"><?= panelIcon('settings') ?> Settings</a>
     <?php endif; ?>
 </nav>
 <?php endif; ?>
