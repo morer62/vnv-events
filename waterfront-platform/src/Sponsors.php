@@ -81,7 +81,7 @@ final class Sponsors
         return $value;
     }
 
-    public function details(array $viewer, string $id): ?array
+    public function details(array $viewer, string $id, bool $preview=false): ?array
     {
         $owner = $viewer['role']==='member' && $viewer['id']===$id && !empty($viewer['verified_at'])
             && in_array($viewer['status'],['pending','active','expired'],true);
@@ -103,13 +103,13 @@ final class Sponsors
         $row['categories'] = json_decode($row['categories'],true,8,JSON_THROW_ON_ERROR);
         $row['social'] = json_decode($row['social_links'],true,8,JSON_THROW_ON_ERROR);
         unset($row['social_links']);
-        if (!$owner && !$admin) {
+        if ($preview || (!$owner && !$admin)) {
             if (!$row['show_phone']) $row['phone']='';
             if (!$row['show_address']) $row['business_address']='';
             if (!$row['show_social']) $row['social']=[];
             unset($row['first_experience_id']);
         }
-        $row['photo'] = $owner || $admin || $row['show_photo'];
+        $row['photo'] = (!$preview && ($owner || $admin)) || $row['show_photo'];
         return $row;
     }
 

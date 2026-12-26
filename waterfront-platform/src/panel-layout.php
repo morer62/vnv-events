@@ -116,7 +116,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $key = $view === 'operations' ? match ($section) {
         'partner-categories','partners'=>'sponsors','roster'=>'events',
         'crm-settings','crm-lead','crm-history'=>'crm',default=>$section,
-    } : match ($view) { 'delete'=>'settings', 'member-profile'=>'profile', default=>$view };
+    } : match ($view) { 'delete'=>'settings', 'member-profile','club-profile'=>'profile', default=>$view };
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
         default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);

@@ -391,13 +391,14 @@ try {
                 'member-profile' => isChecked($_POST,'community_profile') ? '?view=profile#private-profile'
                     : (($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile'),
                 'profile-image-save','profile-image-remove','profile-avatar-sharing' => '?view=profile#profile-photos',
+                'profile-link' => '?view=club-profile',
                 'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member')),
                 'connection-request','connection-response' => $view==='member-profile'
                     ? '?view=member-profile&member='.rawurlencode(inputText($_POST,'member')) : '?view=profile#private-connections',
                 'unblock-member','connection-visibility','connection-remove','connection-block' => '?view=profile',
                 'photo-moderate' => '?view=operations&section=moderation',
                 'photo-upload','photo-remove','photo-report','member-report','photo-block','photo-tag','tag-response'
-                    => '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
+                    => isChecked($_POST,'timeline') ? '?view=memories&tab=timeline' : '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
                 default => '',
             };
             header('Location: index.php' . $next, true, 303);
@@ -581,6 +582,10 @@ try {
             echo $jpeg; exit;
         }
         if ($view === 'member-profile') $peerProfile = $club->memberProfiles()->peer(clubAccess($club,$token),inputText($_GET,'member'));
+        if ($view==='club-profile') {
+            $viewer=clubAccess($club,$token);
+            $peerProfile=$club->memberProfiles()->peer($viewer,$viewer['id']);
+        }
         if ($view === 'messages') {
             $viewer = clubAccess($club,$token);
             $chatInbox = $club->memberChat()->inbox($viewer);
@@ -607,7 +612,7 @@ try {
         http_response_code($e->status);
         if (in_array($view,['photo','partner-logo','application-photo','profile-photo','experience-photo','sponsor-photo','service-photo'],true)) exit('Image not available.');
         $error = $e->getMessage();
-        if ($view==='member-profile' || ($view==='messages' && !$chatInbox)) $view='module-unavailable';
+        if (in_array($view,['member-profile','club-profile'],true) || ($view==='messages' && !$chatInbox)) $view='module-unavailable';
     }
     $rosterContext = null;
     $event=$selectedExperience && $selectedExperienceTab==='guests' ? $selectedExperience['id']
@@ -776,7 +781,9 @@ button($names[$view]); ?>
 <section class="narrow"><h1>Sign in to continue</h1><a class="button" href="?view=login">Sign In</a></section>
 <?php elseif ($view === 'module-unavailable'): ?>
 <section class="wf-panel-page"><h1>This section is unavailable</h1><p>Use your club dashboard to see the sections available to your account.</p><a class="button" href="?view=home">Back to dashboard</a></section>
-<?php elseif ($view === 'member-profile' && $peerProfile): ?>
+<?php elseif ($view==='club-profile' && $peerProfile && $home['sponsor_profile']): ?>
+<section class="wf-member-profile wf-atelier-page"><?php require dirname(__DIR__).'/src/sponsor-directory.php'; ?></section>
+<?php elseif (in_array($view,['member-profile','club-profile'],true) && $peerProfile): ?>
 <?php require dirname(__DIR__) . '/src/peer-profile-panel.php'; ?>
 <?php elseif ($view === 'messages'): ?>
 <?php require dirname(__DIR__) . '/src/member-chat-panel.php'; ?>
@@ -1007,15 +1014,20 @@ endif; ?>
 elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Cancel RSVP'); endif; ?>
 </div></article><?php endforeach; ?></div><?php endif; endif; ?></section>
 <?php elseif ($view === 'memories' && $u['status']==='active' && $home['member_profile']): ?>
-<section><p class="kicker">Private event albums</p><h1>Memories</h1>
+<section class="wf-panel-page wf-operations-page">
+<?php panelPageIntro('The Waterfront Mom Club','Memories','image','Browse your event albums and the photos shared with club members.'); ?>
 <?php if (!$gallery): ?>
 <?php if (MemberProfiles::enabled()): ?>
+<?php $memoryTab=inputText($_GET,'post')!==''?'timeline':inputText($_GET,'tab'); ?>
 <nav class="wf-user-tabs" aria-label="Event photos">
-<a href="?view=memories"<?= inputText($_GET,'tab')!=='mine'?' aria-current="page"':'' ?>>Event albums</a>
-<a href="?view=memories&amp;tab=mine"<?= inputText($_GET,'tab')==='mine'?' aria-current="page"':'' ?>>My event photos</a>
+<a href="?view=memories"<?= !in_array($memoryTab,['mine','timeline'],true)?' aria-current="page"':'' ?>>Event albums</a>
+<a href="?view=memories&amp;tab=timeline"<?= $memoryTab==='timeline'?' aria-current="page"':'' ?>>Club timeline</a>
+<a href="?view=memories&amp;tab=mine"<?= $memoryTab==='mine'?' aria-current="page"':'' ?>>My event photos</a>
 </nav>
 <?php endif; ?>
-<?php if (MemberProfiles::enabled() && inputText($_GET,'tab')==='mine'): ?>
+<?php if (MemberProfiles::enabled() && $memoryTab==='timeline'): ?>
+<?php require dirname(__DIR__).'/src/club-timeline.php'; ?>
+<?php elseif (MemberProfiles::enabled() && $memoryTab==='mine'): ?>
 <?php $ownPhotos=$club->community()->myEventPhotos($u); ?>
 <?php if (!$ownPhotos): ?><p>Your event photos will appear here when you upload them to a private album.</p><?php endif; ?>
 <div class="activity-grid album"><?php foreach ($ownPhotos as $photo): ?>
@@ -1024,21 +1036,29 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <a class="wf-row-action" href="?view=memories&amp;experience=<?= h($photo['experience_id']) ?>#event-photo-<?= h($photo['id']) ?>"><?= h($photo['title']) ?></a></article>
 <?php endforeach; ?></div>
 <?php else: ?>
-<p>You can view an album after attending an experience and when the club opens it.</p>
+<p>Open an album for a completed experience you attended or hosted.</p>
 <?php if (!$home['galleries']): ?><p>No albums available yet.</p><?php endif; ?>
-<?php foreach ($home['galleries'] as $g): ?><article><h2><?= h($g['title']) ?></h2><p><?= h(eastern($g['ends_at'])) ?></p>
-<a href="?view=memories&amp;experience=<?= h($g['id']) ?>">Open album</a></article><?php endforeach; ?>
+<div class="wf-post-grid"><?php foreach ($home['galleries'] as $g): ?><article class="wf-profile-card"><p class="kicker"><?= !empty($g['hosted'])?'Hosted by you':'Attended' ?></p><h2><?= h($g['title']) ?></h2><p><?= h(ExperienceCalendar::localDate($g['ends_at'])) ?></p>
+<a class="wf-row-action" href="?view=memories&amp;experience=<?= h($g['id']) ?>">Open album</a></article><?php endforeach; ?></div>
 <?php endif; ?>
 <?php else: ?>
 <p><a href="?view=memories">All albums</a> · <a href="?view=guidelines">Photo guidelines</a></p>
-<details><summary>Share a photo for review</summary>
+<h2><?= h($gallery['title']) ?></h2>
+<details class="wf-invite-panel"><summary>Share a photo for review</summary>
 <?php startForm('photo-upload',['experience'=>$galleryId],true); ?>
 <label>Choose a photo <input required type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+<?php if (MemberProfiles::enabled()): ?>
+<label class="choice"><input type="checkbox" name="share_on_profile" value="1"> Share on my club profile and the club timeline</label>
+<p>Choose this only if you have permission to show the photo to all club members. Otherwise, it stays in this event album.</p>
+<label>Post caption (optional) <textarea name="caption" maxlength="500" rows="2"></textarea></label>
+<?php endif; ?>
+<?php if ($gallery['host']): ?><p>After approval, checked-in guests will receive an in-club notification.</p><?php endif; ?>
 <label class="choice"><input required name="photo_consent" value="1" type="checkbox"> I accept the photo guidelines and have permission to share this image. No identifiable children appear in it.</label>
 <?php button('Send for review'); ?></details>
 <?php if (!$gallery['photos']): ?><p>There are no photos in this album yet.</p><?php endif; ?>
 <div class="activity-grid album"><?php foreach ($gallery['photos'] as $photo): $state=['experience'=>$galleryId,'photo_id'=>$photo['id']]; ?>
 <article id="event-photo-<?= h($photo['id']) ?>"><img loading="lazy" src="?view=photo&amp;photo_id=<?= h($photo['id']) ?>" alt="A photo from this private event">
+<?php if ($photo['post_id']): ?><p class="kicker">Club post</p><?php if ($photo['caption']): ?><p><?= h($photo['caption']) ?></p><?php endif; endif; ?>
 <?php if ($photo['own']): ?>
 <p class="kicker">Your photo · <?= h($photo['state']==='pending'?'Awaiting review':$photo['state']) ?></p>
 <?php if ($photo['state']==='approved' && $gallery['taggable']): ?>
@@ -1068,6 +1088,7 @@ elseif ($r['status'] !== 'cancelled' && time() < (int) $r['starts_at']): startFo
 <h2><?= h($n['title']) ?></h2><p><?= h(eastern($n['created_at'])) ?></p>
 <?php if ($n['kind']==='host_invitation'): ?><a href="?view=mine">View invitations</a><?php endif; ?>
 <?php if ($n['kind']==='host_payment_reported'): ?><a href="?view=hosted-experiences">Open guest lists</a><?php endif; ?>
+<?php if ($n['kind']==='host_photo'): ?><a href="?view=memories">View event albums</a><?php endif; ?>
 <?php if (in_array($n['kind'],['connection_request','connection_accepted'],true)): ?><a class="wf-row-action" href="?view=profile#private-connections">Open private connections</a><?php endif; ?></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
 <section class="wf-panel-page wf-operations-page">
@@ -1292,6 +1313,8 @@ membershipOfferForm($club,$renewal['id'],$offer,$admin); endif; ?>
 <div class="activity-grid album"><?php foreach ($queue as $item): ?><article>
 <img loading="lazy" src="?view=photo&amp;photo_id=<?= h($item['id']) ?>" alt="Photo awaiting moderation">
 <h3><?= h($item['event_title']) ?></h3><p><?= h($item['uploader']) ?> · <?= h($item['state']) ?></p>
+<p><?= $item['post_id']?'Club profile and timeline':'Event album only' ?></p>
+<?php if ($item['caption']): ?><p><?= h($item['caption']) ?></p><?php endif; ?>
 <?php foreach ($item['reasons'] as $reason): ?><p><?= h($reason) ?></p><?php endforeach; ?>
 <?php if ($item['state']==='pending'): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'approve']); button('Approve photo'); endif;
 if ($item['state']!=='hidden'): startForm('photo-moderate',['photo_id'=>$item['id'],'decision'=>'hide']); button('Hide photo'); endif;

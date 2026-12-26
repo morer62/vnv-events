@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__).'/src/bootstrap.php';
+$_ENV['WATERFRONT_ENV']='local';
 
 $db=new PDO('sqlite::memory:',options:[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
 $db->exec('PRAGMA foreign_keys=ON');
@@ -164,6 +165,25 @@ $deny(fn()=>$club->checkIn($first,$id,$ticket),409,'Sponsor cannot check in afte
 $club->archiveExperience($admin,$id,true);
 $assert(array_column($club->archivedEvents($admin,$first['id']),'id')===[$id],'Archived events respect the host filter');
 $deny(fn()=>$club->rosterContext($first,$id),403,'Archived roster remains staff-only');
+$community=$club->community();
+$deny(fn()=>$community->upload($other,$id,$png,true,true),404,'Another host cannot post to this event');
+$hostPhoto=$community->upload($first,$id,$png,true,true,'A club memory');
+$assert(!$community->timeline($waitlisted) && !$community->gallery($attending,$id)['photos'],'A host post stays private until approved');
+$deny(fn()=>$community->image($waitlisted,$hostPhoto),404,'A pending post cannot be opened by ID');
+$community->moderate($admin,$hostPhoto,'approve');
+$assert($community->timeline($waitlisted,$first['id'])[0]['caption']==='A club memory'
+    && $community->image($waitlisted,$hostPhoto)!=='','Approved club posts are visible to members outside the album');
+$deny(fn()=>$community->gallery($waitlisted,$id),404,'A club post does not grant access to the private album');
+$privatePhoto=$community->upload($attending,$id,$png,true);
+$community->moderate($admin,$privatePhoto,'approve');
+$deny(fn()=>$community->image($first,$privatePhoto),404,'A host without check-in cannot open private attendee photos');
+$assert(array_column($community->gallery($first,$id)['photos'],'id')===[$hostPhoto],'Private attendee photos stay out of the host view');
+$assert(in_array('host_photo',array_column($club->notices($attending),'kind'),true)
+    && !in_array('host_photo',array_column($club->notices($waitlisted),'kind'),true),'Only guests who checked in receive the host photo notice');
+$deny(fn()=>$community->moderate($admin,$hostPhoto,'approve'),409,'Approval cannot notify the same guest twice');
+$community->setGallery($admin,$id,false);
+$assert(!$community->timeline($attending),'Closing the album hides its posts');
+$deny(fn()=>$community->upload($first,$id,$png,true),404,'An organizer cannot reopen a closed gallery');
 $newDate=$field('+2 days');
 $repeat=array_replace($details,['repeat_from'=>$id,'event_date'=>substr($newDate,0,10),'start_time'=>substr($newDate,11),'duration_minutes'=>90]);
 $deny(fn()=>$club->saveHostedExperience($other,$repeat),403,'Another host cannot copy a listing');

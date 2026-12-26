@@ -91,6 +91,7 @@ function noticeLabel(string $kind): string
         'host_invitation' => 'Invitation from an organizer',
         'host_payment_reported' => 'A guest reported payment',
         'host_payment_verified' => 'External payment verified by the organizer',
+        'host_photo' => 'Your organizer shared a new photo',
         'organizer_experience_cancelled' => 'Experience cancelled. Contact the organizer about any payment.',
         'joined_waitlist' => 'Waiting list',
         'club_invitation' => 'Complimentary invitation',
@@ -286,6 +287,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'crm-lead-archive':
             $club->crm()->archive($u,inputText($data,'lead'),isChecked($data,'archived'));
             return ['message'=>isChecked($data,'archived')?'Lead archived.':'Lead restored.'];
+        case 'profile-link':
+            $club->memberProfiles()->shareLink($u,isChecked($data,'enabled'));
+            return ['message'=>'Club profile link updated.'];
         case 'connection-visibility':
             $club->community()->setConnectionVisibility($u,isChecked($data,'enabled'));
             return ['message'=>'Connection preference saved.'];
@@ -305,8 +309,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->community()->setGallery($u,inputText($data,'experience'),isChecked($data,'enabled'));
             return ['message'=>isChecked($data,'enabled')?'Private gallery opened.':'Private gallery closed.'];
         case 'photo-upload':
-            $id = $club->community()->upload($u,inputText($data,'experience'),postedPhoto($files),isChecked($data,'photo_consent'));
-            return ['id'=>$id,'message'=>'Photo submitted for private review.'];
+            $id = $club->community()->upload($u,inputText($data,'experience'),postedPhoto($files),isChecked($data,'photo_consent'),
+                isChecked($data,'share_on_profile'),inputText($data,'caption'));
+            return ['id'=>$id,'message'=>'Photo submitted for review.'];
         case 'photo-remove':
             $club->community()->removeOwn($u,inputText($data,'photo_id'));
             return ['message'=>'Photo removed.'];

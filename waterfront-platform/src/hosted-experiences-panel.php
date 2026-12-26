@@ -45,6 +45,9 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
             <?php if (!$item['archived_at'] && $item['status']==='published'): ?>
             <a class="wf-row-action" href="?view=hosted-experiences&amp;event=<?= h($item['id']) ?>#roster-results">Guest list &amp; check-in</a>
             <?php endif; ?>
+            <?php if (!$pendingDraft && $home['community_enabled'] && $item['status']==='published' && (int)$item['ends_at']<time()): ?>
+            <a class="wf-row-action" href="?view=memories&amp;experience=<?= h($item['id']) ?>">Event photos</a>
+            <?php endif; ?>
         </div></td>
     </tr><?php endforeach; if (!$hostEvents): ?><tr><td colspan="4">Your saved experiences will appear here. Use <?= $firstRequired?'Add first experience':'New proposal' ?> to get started.</td></tr><?php endif; ?>
     </tbody></table></div>

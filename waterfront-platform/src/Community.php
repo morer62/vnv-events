@@ -28,7 +28,9 @@ final class Community
     private function member(array $u, bool $requiresPhotos = true): void
     {
         if ($requiresPhotos && !self::enabled()) throw new ClubError('Memories is not available.', 404);
-        if ($u['status'] !== 'active' || $u['role'] !== 'member') throw new ClubError('Approved club membership is required.', 403);
+        if ($u['status'] !== 'active' || $u['role'] !== 'member' || ($requiresPhotos && !$this->club->memberAccess()->active($u['id']))) {
+            throw new ClubError('Approved club membership is required.', 403);
+        }
     }
 
     private function admin(array $u): void
@@ -148,13 +150,17 @@ final class Community
         $activeB=MemberAccess::activeSql('b',time());
         $sponsorB=MemberProfiles::enabled()?self::sponsorSql('b',time()):'0=1';
         $sponsorA=!$newTarget && MemberProfiles::enabled()?self::sponsorSql('a',time()):'0=1';
+        $post=MemberProfiles::enabled() && self::enabled() ? $this->postAuthorSql('b') : '0=1';
+        $link=MemberProfiles::enabled() ? 'EXISTS (SELECT 1 FROM club_profile_links l WHERE l.user_id=b.id)' : '0=1';
+        $existing=$newTarget ? '0=1' : "EXISTS (SELECT 1 FROM club_connections c WHERE c.state='accepted'
+            AND ((c.member_a=a.id AND c.member_b=b.id) OR (c.member_a=b.id AND c.member_b=a.id)))";
         return (bool)$this->statement("SELECT 1 FROM club_users a JOIN club_users b ON b.id=?
             JOIN club_connection_visibility va ON va.user_id=a.id AND va.enabled=1
             JOIN club_connection_visibility vb ON vb.user_id=b.id AND vb.enabled=1
             WHERE a.id=? AND $activeA AND $activeB
               AND NOT EXISTS(SELECT 1 FROM club_blocks k WHERE (k.actor_id=a.id AND k.blocked_id=b.id)
                 OR (k.actor_id=b.id AND k.blocked_id=a.id))
-              AND ($sponsorA OR $sponsorB OR EXISTS(SELECT 1 FROM club_reservations ra JOIN club_reservations rb
+              AND ($sponsorA OR $sponsorB OR $post OR $link OR $existing OR EXISTS(SELECT 1 FROM club_reservations ra JOIN club_reservations rb
                 ON rb.experience_id=ra.experience_id AND rb.user_id=b.id
                 JOIN club_experiences e ON e.id=ra.experience_id
                 WHERE ra.user_id=a.id AND ra.status='confirmed' AND rb.status='confirmed'
@@ -169,7 +175,10 @@ final class Community
         $this->member($u, false);
         [$a, $b] = self::connectionPair($u['id'], $other);
         $relation = $this->statement('SELECT requester_id,state FROM club_connections WHERE member_a=? AND member_b=?', [$a,$b])->fetch();
-        if (!$this->connectionEligible($u['id'], $other, !$relation)) throw new ClubError('Member not available.', 404);
+        $incoming=($relation['state'] ?? '')==='pending' && $relation['requester_id']===$other;
+        if (!($incoming ? $this->connectionEligible($other,$u['id'],true) : $this->connectionEligible($u['id'],$other,!$relation))) {
+            throw new ClubError('Member not available.', 404);
+        }
         if ($accepted && ($relation['state'] ?? '') !== 'accepted') throw new ClubError('Conversation not available.', 404);
         return [
             'id' => $other,
@@ -191,7 +200,8 @@ final class Community
         foreach ($rows as $row) {
             $existing[$row['id']] = true;
             if (!$includeDiscovery && $row['state']!=='accepted') continue;
-            if (!$this->connectionEligible($u['id'],$row['id'])) continue;
+            $incoming=$row['state']==='pending' && $row['requester_id']===$row['id'];
+            if (!($incoming ? $this->connectionEligible($row['id'],$u['id'],true) : $this->connectionEligible($u['id'],$row['id'],$row['state']==='pending'))) continue;
             $key = $row['state'] === 'accepted' ? 'accepted' : ($row['requester_id'] === $u['id'] ? 'outgoing' : 'incoming');
             $result[$key][] = ['id'=>$row['id'],'name'=>$row['name']];
         }
@@ -265,7 +275,7 @@ final class Community
             $request = $this->statement("SELECT requester_id FROM club_connections
                 WHERE member_a=? AND member_b=? AND state='pending'",[$a,$b])->fetch();
             if (!$request || $request['requester_id'] !== $other) throw new ClubError('Connection request not found.',404);
-            if ($accept && !$this->connectionEligible($u['id'],$other)) throw new ClubError('This connection is no longer available.',409);
+            if ($accept && !$this->connectionEligible($other,$u['id'],true)) throw new ClubError('This connection is no longer available.',409);
             if ($accept) {
                 $this->statement("UPDATE club_connections SET state='accepted',updated_at=? WHERE member_a=? AND member_b=? AND state='pending'",
                     [time(),$a,$b]);
@@ -325,13 +335,32 @@ final class Community
         $this->club->audit($u['id'], $enabled ? 'gallery_enabled':'gallery_disabled', $event);
     }
 
+    private function hostsAlbum(string $id,string $event): bool
+    {
+        $sponsor=self::sponsorSql('u',time());
+        $active=MemberAccess::activeSql('u',time());
+        return (bool)$this->statement("SELECT 1 FROM club_experience_hosts h JOIN club_users u ON u.id=h.user_id
+            JOIN club_experiences e ON e.id=h.experience_id LEFT JOIN club_galleries g ON g.experience_id=e.id
+            WHERE u.id=? AND e.id=? AND h.review_state='approved' AND e.status='published' AND e.ends_at<?
+            AND (g.enabled=1 OR g.enabled IS NULL) AND $active AND $sponsor",[$id,$event,time()])->fetchColumn();
+    }
+
     public function galleries(array $u): array
     {
         $this->member($u);
-        return $this->statement("SELECT e.id,e.title,e.ends_at FROM club_reservations r
+        $albums=$this->statement("SELECT e.id,e.title,e.ends_at FROM club_reservations r
             JOIN club_experiences e ON e.id=r.experience_id JOIN club_galleries g ON g.experience_id=e.id
             WHERE r.user_id=? AND r.status='confirmed' AND r.checked_in_at IS NOT NULL
                 AND g.enabled=1 AND e.status='published' AND e.ends_at<? ORDER BY e.ends_at DESC LIMIT 60", [$u['id'],time()])->fetchAll();
+        if (!$this->club->sponsors()->active($u)) return $albums;
+        $hosted=$this->statement("SELECT e.id,e.title,e.ends_at FROM club_experience_hosts h JOIN club_experiences e ON e.id=h.experience_id
+            LEFT JOIN club_galleries g ON g.experience_id=e.id WHERE h.user_id=? AND h.review_state='approved'
+            AND e.status='published' AND e.ends_at<? AND (g.enabled=1 OR g.enabled IS NULL)
+            ORDER BY e.ends_at DESC LIMIT 60",[$u['id'],time()])->fetchAll();
+        $all=array_column($albums,null,'id');
+        foreach ($hosted as $event) $all[$event['id']]=$event+['hosted'=>true];
+        usort($all,static fn($a,$b)=>(int)$b['ends_at']<=>(int)$a['ends_at']);
+        return array_slice($all,0,60);
     }
 
     private function attended(string $id, string $event): bool
@@ -349,15 +378,59 @@ final class Community
             [$a,$b,$b,$a])->fetchColumn();
     }
 
+    /** Only explicitly shared, approved posts from a current member or the event's active host. */
+    private function postAuthorSql(string $author): string
+    {
+        $sponsor=self::sponsorSql($author,time());
+        return "EXISTS (SELECT 1 FROM club_photo_posts cp JOIN club_photos pp ON pp.id=cp.photo_id
+            JOIN club_galleries gg ON gg.experience_id=pp.experience_id AND gg.enabled=1
+            JOIN club_experiences ee ON ee.id=pp.experience_id AND ee.status='published' AND ee.ends_at<".time()."
+            WHERE pp.uploader_id=$author.id AND pp.state='approved' AND (
+                EXISTS (SELECT 1 FROM club_reservations rr WHERE rr.experience_id=ee.id AND rr.user_id=$author.id
+                    AND rr.status='confirmed' AND rr.checked_in_at IS NOT NULL)
+                OR ($sponsor AND EXISTS (SELECT 1 FROM club_experience_hosts hh WHERE hh.experience_id=ee.id
+                    AND hh.user_id=$author.id AND hh.review_state='approved'))))";
+    }
+
+    public function timeline(array $u,string $author='',string $photo=''): array
+    {
+        $this->member($u);
+        if (!MemberProfiles::enabled()) return [];
+        $active=MemberAccess::activeSql('a',time());
+        $sponsor=self::sponsorSql('a',time());
+        $params=[time(),$u['id'],$u['id']];
+        $filters='';
+        if ($author!=='') { $filters.=' AND a.id=?'; $params[]=$author; }
+        if ($photo!=='') { $filters.=' AND p.id=?'; $params[]=$photo; }
+        return $this->statement("SELECT p.id,p.created_at,p.uploader_id,cp.caption,e.title,e.id AS experience_id,
+            CASE WHEN $sponsor THEN sp.organization ELSE a.name END AS author,
+            CASE WHEN $sponsor THEN 1 ELSE 0 END AS sponsor
+            FROM club_photo_posts cp JOIN club_photos p ON p.id=cp.photo_id
+            JOIN club_users a ON a.id=p.uploader_id LEFT JOIN club_sponsor_profiles sp ON sp.user_id=a.id
+            JOIN club_galleries g ON g.experience_id=p.experience_id AND g.enabled=1
+            JOIN club_experiences e ON e.id=p.experience_id AND e.status='published' AND e.ends_at<?
+            WHERE p.state='approved' AND $active
+            AND NOT EXISTS (SELECT 1 FROM club_blocks b WHERE (b.actor_id=? AND b.blocked_id=a.id) OR (b.actor_id=a.id AND b.blocked_id=?))
+            AND (EXISTS (SELECT 1 FROM club_reservations r WHERE r.user_id=a.id AND r.experience_id=e.id AND r.status='confirmed' AND r.checked_in_at IS NOT NULL)
+                OR ($sponsor AND EXISTS (SELECT 1 FROM club_experience_hosts h WHERE h.user_id=a.id AND h.experience_id=e.id AND h.review_state='approved')))
+            $filters ORDER BY p.created_at DESC,p.id DESC LIMIT 60",$params)->fetchAll();
+    }
+
     private function photo(array $u, string $id, bool $withImage = false): array
     {
         $staff = $u['role'] === 'admin';
         $staff ? $this->admin($u) : $this->member($u);
         $file = $this->statement('SELECT p.id,p.experience_id,p.uploader_id,p.state,u.status AS uploader_status'
             . ($withImage ? ',p.jpeg' : '') . ' FROM club_photos p JOIN club_users u ON u.id=p.uploader_id WHERE p.id=?', [$id])->fetch();
-        if (!$file || (!$staff && (!$this->attended($u['id'],$file['experience_id'])
-            || ($file['uploader_id'] !== $u['id'] && ($file['state'] !== 'approved' || $file['uploader_status'] !== 'active'
-                || $this->blocked($u['id'],$file['uploader_id'])))))) throw new ClubError('Photo not found.', 404);
+        if (!$file) throw new ClubError('Photo not found.',404);
+        if (!$staff) {
+            $own=$file['uploader_id']===$u['id'];
+            $album=$this->attended($u['id'],$file['experience_id']) || ($own && $this->hostsAlbum($u['id'],$file['experience_id']));
+            if (!$own && ($file['state']!=='approved' || !$this->club->memberAccess()->active($file['uploader_id'])
+                || $this->blocked($u['id'],$file['uploader_id']))) throw new ClubError('Photo not found.',404);
+            if (!$album && !$this->timeline($u,'',$id)) throw new ClubError('Photo not found.',404);
+            $file['album_access']=$album;
+        }
         return $file;
     }
 
@@ -380,7 +453,7 @@ final class Community
     {
         $photo=$this->photo($u,$id);
         if ($photo['state']!=='approved' || !$this->club->memberAccess()->active($u['id'])) throw new ClubError('Photo not found.',404);
-        return ['id'=>$photo['id'],'event'=>$photo['experience_id']];
+        return ['id'=>$photo['id'],'event'=>$photo['experience_id']] + ($photo['album_access'] ? [] : ['post'=>true]);
     }
 
     public function myEventPhotos(array $u): array
@@ -390,17 +463,22 @@ final class Community
         return $this->statement("SELECT p.id,p.experience_id,p.state,e.title FROM club_photos p
             JOIN club_galleries g ON g.experience_id=p.experience_id AND g.enabled=1
             JOIN club_experiences e ON e.id=p.experience_id AND e.status='published'
-            JOIN club_reservations r ON r.experience_id=e.id AND r.user_id=p.uploader_id
-            WHERE p.uploader_id=? AND r.status='confirmed' AND r.checked_in_at IS NOT NULL AND e.ends_at<?
-            ORDER BY p.created_at DESC,p.id DESC LIMIT 60",[$u['id'],time()])->fetchAll();
+            LEFT JOIN club_reservations r ON r.experience_id=e.id AND r.user_id=p.uploader_id
+            LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.user_id=p.uploader_id
+            WHERE p.uploader_id=? AND ((r.status='confirmed' AND r.checked_in_at IS NOT NULL) OR (h.review_state='approved' AND ?=1)) AND e.ends_at<?
+            ORDER BY p.created_at DESC,p.id DESC LIMIT 60",[$u['id'],(int)$this->club->sponsors()->active($u),time()])->fetchAll();
     }
 
     public function gallery(array $u, string $event): array
     {
         $this->member($u);
-        if (!$this->attended($u['id'],$event)) throw new ClubError('Gallery not found.', 404);
-        $query = "SELECT p.id,p.state,p.uploader_id,p.created_at FROM club_photos p JOIN club_users author ON author.id=p.uploader_id
-            WHERE p.experience_id=? AND (p.uploader_id=? OR (p.state='approved' AND author.status='active'
+        $host=$this->hostsAlbum($u['id'],$event);
+        $attendee=$this->attended($u['id'],$event);
+        if (!$host && !$attendee) throw new ClubError('Gallery not found.', 404);
+        $visible=$attendee ? "p.state='approved'" : "p.state='approved' AND cp.photo_id IS NOT NULL";
+        $query = "SELECT p.id,p.state,p.uploader_id,p.created_at,cp.photo_id AS post_id,cp.caption FROM club_photos p JOIN club_users author ON author.id=p.uploader_id
+            LEFT JOIN club_photo_posts cp ON cp.photo_id=p.id
+            WHERE p.experience_id=? AND (p.uploader_id=? OR ($visible AND author.status='active'
                 AND NOT EXISTS(SELECT 1 FROM club_blocks b WHERE (b.actor_id=? AND b.blocked_id=p.uploader_id) OR (b.actor_id=p.uploader_id AND b.blocked_id=?))))
             ORDER BY p.created_at DESC,p.id LIMIT 60";
         $photos = $this->statement($query, [$event,$u['id'],$u['id'],$u['id']])->fetchAll();
@@ -425,12 +503,12 @@ final class Community
             unset($p['uploader_id']);
         }
         unset($p);
-        $taggable = $this->statement("SELECT u.id,u.name FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+        $taggable = $attendee ? $this->statement("SELECT u.id,u.name FROM club_reservations r JOIN club_users u ON u.id=r.user_id
             JOIN club_profiles c ON c.user_id=u.id AND c.tag_opt_in=1 WHERE r.experience_id=? AND r.checked_in_at IS NOT NULL
             AND r.status='confirmed' AND u.status='active' AND u.role='member' AND u.id<>?
             AND NOT EXISTS(SELECT 1 FROM club_blocks b WHERE (b.actor_id=? AND b.blocked_id=u.id) OR (b.actor_id=u.id AND b.blocked_id=?))
-            ORDER BY u.name LIMIT 100", [$event,$u['id'],$u['id'],$u['id']])->fetchAll();
-        return ['photos'=>$photos,'taggable'=>$taggable];
+            ORDER BY u.name LIMIT 100", [$event,$u['id'],$u['id'],$u['id']])->fetchAll() : [];
+        return ['photos'=>$photos,'taggable'=>$taggable,'host'=>$host,'title'=>$this->statement('SELECT title FROM club_experiences WHERE id=?',[$event])->fetchColumn()];
     }
 
     /** Store a decoded/resized JPEG only, never the user's original file or metadata. */
@@ -458,16 +536,34 @@ final class Community
         } finally { ob_end_clean(); }
     }
 
-    public function upload(array $u, string $event, string $bytes, bool $consent): string
+    public function upload(array $u, string $event, string $bytes, bool $consent, bool $share=false, string $caption=''): string
     {
         $this->member($u);
-        if (!$this->attended($u['id'],$event)) throw new ClubError('Gallery not found.',404);
+        $host=$this->hostsAlbum($u['id'],$event);
+        if (!$host && !$this->attended($u['id'],$event)) throw new ClubError('Gallery not found.',404);
         if (!$consent) throw new ClubError('Please accept the photo guidelines and confirm consent.');
+        if ($share && !MemberProfiles::enabled()) throw new ClubError('Club posts are unavailable.',403);
+        $caption=trim($caption);
+        if ($share && (!mb_check_encoding($caption,'UTF-8') || mb_strlen($caption)>500 || str_contains($caption,"\0"))) {
+            throw new ClubError('Keep the caption to 500 characters.');
+        }
         $this->club->rate('photo-upload', $u['id'], 10, 3600);
         $id = Club::issueId();
         $jpeg = self::normalizePhoto($bytes);
-        $this->statement("INSERT INTO club_photos (id,experience_id,uploader_id,state,created_at,consent_version,jpeg)
-            VALUES (?,?,?,'pending',?,?,?)", [$id,$event,$u['id'],time(),self::RULES,$jpeg]);
+        $this->db->beginTransaction();
+        try {
+            if ($host) {
+                $this->ignoreDuplicate('INSERT INTO club_galleries (experience_id,enabled) VALUES (?,1)',[$event]);
+                if (!$this->hostsAlbum($u['id'],$event)) throw new ClubError('Gallery not found.',404);
+            }
+            $this->statement("INSERT INTO club_photos (id,experience_id,uploader_id,state,created_at,consent_version,jpeg)
+                VALUES (?,?,?,'pending',?,?,?)", [$id,$event,$u['id'],time(),self::RULES,$jpeg]);
+            if ($share) $this->statement('INSERT INTO club_photo_posts (photo_id,caption) VALUES (?,?)',[$id,$caption]);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
         return $id;
     }
 
@@ -486,7 +582,7 @@ final class Community
     {
         $this->member($u);
         $p = $this->photo($u,$id);
-        if ($p['uploader_id'] !== $u['id'] || $p['state'] !== 'approved' || $other === $u['id']
+        if ($p['uploader_id'] !== $u['id'] || $p['state'] !== 'approved' || $other === $u['id'] || !$this->attended($u['id'],$p['experience_id'])
             || $this->blocked($u['id'],$other) || !$this->attended($other,$p['experience_id'])
             || !(int)$this->statement('SELECT tag_opt_in FROM club_profiles WHERE user_id=?',[$other])->fetchColumn()) {
             throw new ClubError('This tag is not available.',403);
@@ -556,10 +652,11 @@ final class Community
     public function pending(array $u): array
     {
         $this->admin($u);
-        $queue = $this->statement("SELECT p.id,p.state,e.title AS event_title,u.name AS uploader,
+        $queue = $this->statement("SELECT p.id,p.state,e.title AS event_title,u.name AS uploader,cp.caption,cp.photo_id AS post_id,
             (SELECT COUNT(*) FROM club_photo_reports r WHERE r.photo_id=p.id AND r.resolved_at IS NULL) AS photo_reports,
             (SELECT COUNT(*) FROM club_member_reports r WHERE r.photo_id=p.id AND r.resolved_at IS NULL) AS member_reports
             FROM club_photos p JOIN club_experiences e ON e.id=p.experience_id JOIN club_users u ON u.id=p.uploader_id
+            LEFT JOIN club_photo_posts cp ON cp.photo_id=p.id
             WHERE p.state='pending' OR EXISTS(SELECT 1 FROM club_photo_reports r WHERE r.photo_id=p.id AND r.resolved_at IS NULL)
                 OR EXISTS(SELECT 1 FROM club_member_reports r WHERE r.photo_id=p.id AND r.resolved_at IS NULL)
             ORDER BY p.created_at,p.id LIMIT 60")->fetchAll();
@@ -577,8 +674,9 @@ final class Community
     {
         $this->admin($u);
         $p = $this->photo($u,$id);
+        $host=$decision==='approve' && $this->hostsAlbum($p['uploader_id'],$p['experience_id']);
         if (!in_array($decision,['approve','hide','resolve'],true)
-            || ($decision === 'approve' && ($p['state'] !== 'pending' || !$this->attended($p['uploader_id'],$p['experience_id'])))) {
+            || ($decision === 'approve' && ($p['state'] !== 'pending' || (!$host && !$this->attended($p['uploader_id'],$p['experience_id']))))) {
             throw new ClubError('This moderation action is not available.',409);
         }
         $this->db->beginTransaction();
@@ -586,6 +684,7 @@ final class Community
             if ($decision !== 'resolve') {
                 $result = $this->statement('UPDATE club_photos SET state=? WHERE id=? AND state=?',[$decision === 'approve'?'approved':'hidden',$id,$p['state']]);
                 if (!$result->rowCount()) throw new ClubError('Photo status changed. Refresh the queue.',409);
+                if ($host) $this->notifyHostPhoto($p['experience_id'],$p['uploader_id']);
             }
             foreach (['club_photo_reports','club_member_reports'] as $table) $this->statement("UPDATE $table SET resolved_at=? WHERE photo_id=? AND resolved_at IS NULL",[time(),$id]);
             $this->club->audit($u['id'],'photo_' . $decision,$id);
@@ -593,6 +692,20 @@ final class Community
         } catch (Throwable $error) {
             $this->db->rollBack();
             throw $error;
+        }
+    }
+
+    private function notifyHostPhoto(string $event,string $host): void
+    {
+        $active=MemberAccess::activeSql('u',time());
+        $guests=$this->statement("SELECT u.id,e.title FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+            JOIN club_experiences e ON e.id=r.experience_id WHERE r.experience_id=? AND r.status='confirmed'
+            AND r.checked_in_at IS NOT NULL AND u.id<>? AND $active
+            AND NOT EXISTS (SELECT 1 FROM club_blocks b WHERE (b.actor_id=u.id AND b.blocked_id=?) OR (b.actor_id=? AND b.blocked_id=u.id))",
+            [$event,$host,$host,$host])->fetchAll();
+        foreach ($guests as $guest) {
+            $this->statement("INSERT INTO club_notices (id,user_id,kind,title,created_at) VALUES (?,?,'host_photo',?,?)",
+                [Club::issueId(),$guest['id'],$guest['title'],time()]);
         }
     }
 }

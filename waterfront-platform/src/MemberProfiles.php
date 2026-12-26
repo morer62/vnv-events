@@ -62,10 +62,43 @@ final class MemberProfiles
         return $this->settings($u['id']) + ['slots'=>$this->slots($u['id'])];
     }
 
+    public function shareLink(array $u,bool $enabled): void
+    {
+        $this->owner($u);
+        if (!$this->club->memberAccess()->active($u['id'])) throw new ClubError('Active membership is required.',403);
+        $this->club->rate('profile-link',$u['id'],20,3600);
+        if (!$enabled) {
+            $this->query('DELETE FROM club_profile_links WHERE user_id=?',[$u['id']]);
+            return;
+        }
+        $sql=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+            ? 'INSERT INTO club_profile_links (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=user_id'
+            : 'INSERT INTO club_profile_links (user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING';
+        $this->query($sql,[$u['id']]);
+    }
+
     public function peer(array $u, string $id): array
     {
         if (!self::enabled()) throw new ClubError('Community profiles are not available.', 404);
-        $peer = $this->club->community()->peer($u,$id);
+        if ($u['id']===$id) {
+            $this->owner($u);
+            return ['id'=>$id,'name'=>$u['name'],'relation'=>'self','avatar'=>$this->sharedAvatar($id),'details'=>null,
+                'link'=>(bool)$this->query('SELECT 1 FROM club_profile_links WHERE user_id=?',[$id])->fetchColumn()];
+        }
+        try {
+            $peer = $this->club->community()->peer($u,$id);
+        } catch (ClubError $error) {
+            if ($error->status!==404 || !$this->club->memberAccess()->active($u['id'])) throw $error;
+            $active=MemberAccess::activeSql('a',time());
+            $name=$this->query("SELECT a.name FROM club_profile_links l JOIN club_users a ON a.id=l.user_id
+                WHERE a.id=? AND $active AND NOT EXISTS (SELECT 1 FROM club_blocks b
+                WHERE (b.actor_id=a.id AND b.blocked_id=?) OR (b.actor_id=? AND b.blocked_id=a.id))",[$id,$u['id'],$u['id']])->fetchColumn();
+            if ($name!==false) return ['id'=>$id,'name'=>$name,'relation'=>'private','avatar'=>$this->sharedAvatar($id),'details'=>null];
+            if (!Community::enabled()) throw $error;
+            $posts=$this->club->community()->timeline($u,$id);
+            if (!$posts || $posts[0]['sponsor']) throw $error;
+            return ['id'=>$id,'name'=>$posts[0]['author'],'relation'=>'private','avatar'=>false,'details'=>null];
+        }
         $details = $peer['relation']==='accepted' ? $this->sharedDetails($id,'connections_visible') : null;
         return $peer + ['avatar'=>$this->sharedAvatar($id), 'details'=>$details];
     }

@@ -43,6 +43,12 @@ $roleLabel=$partner?'Waterfront Partner Circle':'The Waterfront Mom Club';
         <?php endif; ?>
     </div>
 </header>
+<?php if ($profileExtras): ?>
+<div class="wf-club-preview-link">
+    <a class="wf-row-action" href="?view=club-profile"><?= panelIcon('eye') ?> Preview club profile</a>
+    <?php if ($active && $home['community_enabled']): ?><a class="wf-row-action" href="?view=memories&amp;tab=mine">My event photos</a><?php endif; ?>
+</div>
+<?php endif; ?>
 <?php if ($active || $organizationPage): ?>
 <nav class="wf-portrait-nav" aria-label="Profile shortcuts">
     <?php if ($organizationPage): ?>

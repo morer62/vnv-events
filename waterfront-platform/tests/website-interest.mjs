@@ -497,6 +497,9 @@ try {
                     buffer:execFileSync('php',['-r','imagepng(imagecreatetruecolor(40,30));'],{env,windowsHide:true})});
                 await portfolio.getByRole('button',{name:'Save service'}).click();
                 await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
+                const servicePhoto=portfolio.locator('.wf-service-card img');
+                assert.equal(await servicePhoto.evaluate(img=>getComputedStyle(img).objectFit),'contain');
+                assert.ok((await servicePhoto.boundingBox()).height<=200);
                 await portfolio.getByRole('button',{name:/QA Private brunch/}).click();
                 const popup=portfolio.getByRole('dialog');
                 await popup.getByText('Click to contact').click();

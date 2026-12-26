@@ -45,7 +45,7 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
                 <?php if (!$chatThread['messages']): ?><div class="chat-empty" data-wf-chat-empty><h3>Start a conversation</h3></div><?php endif; ?>
                 <?php foreach ($chatThread['messages'] as $message): ?>
                     <article class="chat-bubble <?= $message['mine']?'me':'them' ?>" data-chat-id="<?= h($message['id']) ?>">
-                        <?php if (!empty($message['photo'])): ?><a class="wf-chat-photo" href="?view=memories&amp;experience=<?= h($message['photo']['event']) ?>#event-photo-<?= h($message['photo']['id']) ?>">Reply to an event photo</a><?php endif; ?>
+                        <?php if (!empty($message['photo'])): ?><a class="wf-chat-photo" href="?view=memories&amp;<?= !empty($message['photo']['post'])?'post='.h($message['photo']['id']):'experience='.h($message['photo']['event']).'#event-photo-'.h($message['photo']['id']) ?>">Reply to an event photo</a><?php endif; ?>
                         <div class="chat-message-text"><?= h($message['text']) ?></div><div class="timestamp"><?= h($message['time']) ?></div>
                     </article>
                 <?php endforeach; ?>

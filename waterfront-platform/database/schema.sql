@@ -629,6 +629,16 @@ CREATE TABLE IF NOT EXISTS club_photos (
     FOREIGN KEY (experience_id) REFERENCES club_galleries(experience_id),
     FOREIGN KEY (uploader_id) REFERENCES club_users(id) ON DELETE CASCADE
 );
+-- Only an explicit club-wide share creates a timeline post. Earlier album photos stay private.
+CREATE TABLE IF NOT EXISTS club_photo_posts (
+    photo_id CHAR(32) PRIMARY KEY,
+    caption VARCHAR(500) NOT NULL DEFAULT '',
+    FOREIGN KEY (photo_id) REFERENCES club_photos(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS club_profile_links (
+    user_id CHAR(32) PRIMARY KEY,
+    FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS club_blocks (
     actor_id CHAR(32) NOT NULL,
     blocked_id CHAR(32) NOT NULL,

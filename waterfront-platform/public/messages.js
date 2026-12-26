@@ -113,7 +113,8 @@
     if (message.photo && /^[a-f0-9]{32}$/.test(message.photo.event) && /^[a-f0-9]{32}$/.test(message.photo.id)) {
       const link = document.createElement("a");
       link.className = "wf-chat-photo";
-      link.href = "?view=memories&experience=" + message.photo.event + "#event-photo-" + message.photo.id;
+      link.href = message.photo.post ? "?view=memories&post=" + message.photo.id
+        : "?view=memories&experience=" + message.photo.event + "#event-photo-" + message.photo.id;
       link.textContent = "Reply to an event photo";
       box.append(link);
     }

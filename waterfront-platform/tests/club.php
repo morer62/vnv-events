@@ -12,7 +12,8 @@ if ($qaDsn) {
     $db = new PDO($qaDsn, 'root', '', [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
     if ($db->query('SHOW TABLES')->fetchColumn()) throw new RuntimeException('The QA database must be empty.');
     $db->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
-    foreach (explode(';', file_get_contents(dirname(__DIR__) . '/database/schema.sql')) as $sql) {
+    $schema=preg_replace('/^[ \t]*--[^\r\n]*\r?$/m','',file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
+    foreach (explode(';', $schema) as $sql) {
         if (trim($sql)) $db->exec($sql . ' ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     }
 } else {
@@ -308,6 +309,10 @@ $assert(array_column($community->connections($iris)['suggestions'],'id')===[$dia
 $assert($community->connections($eva)['suggestions']===[], 'another completed event does not expose unrelated attendee');
 $deny(fn()=>$community->requestConnection($staff,$diana['id']),403,'staff cannot request member connection');
 $deny(fn()=>$community->requestConnection($iris,$eva['id']),404,'cross-event connection is rejected');
+$club->memberProfiles()->shareLink($eva,true);
+$assert($club->memberProfiles()->peer($iris,$eva['id'])['relation']==='available','An opted-in club profile can accept a connection from another event');
+$club->memberProfiles()->shareLink($eva,false);
+$deny(fn()=>$club->memberProfiles()->peer($iris,$eva['id']),404,'Turning off the link removes discovery for unrelated members');
 $deny(fn()=>$community->requestConnection($iris,$iris['id']),404,'self-connection is rejected');
 $community->requestConnection($iris,$diana['id']);
 $assert(array_column($community->connections($diana)['incoming'],'id')===[$iris['id']], 'recipient sees private incoming request');
@@ -349,6 +354,20 @@ $assert($community->pending($admin)[0]['id']===$photo,'moderation queue contains
 $community->moderate($admin,$photo,'approve');
 $assert($community->gallery($diana,$archiveEvent)['photos'][0]['id']===$photo,'approved photo appears for eligible attendees');
 $deny(fn()=>$community->image($eva,$photo),404,'approved media refuses cross-album access');
+$assert(!$community->timeline($eva),'Private album photos never appear in the club timeline');
+$post=$community->upload($iris,$archiveEvent,$image,true,true,'Our brunch');
+$community->moderate($admin,$post,'approve');
+$assert(array_column($community->timeline($eva),'id')===[$post],'Only deliberately shared posts appear for other active members');
+$community->requestConnection($eva,$iris['id']);
+$assert(array_column($community->connections($iris)['incoming'],'id')===[$eva['id']],'A shared post can receive a private connection request');
+$community->respondConnection($iris,$eva['id'],true);
+$club->memberChat()->send($eva,$iris['id'],'A private reply',$post);
+$assert($club->memberChat()->thread($eva,$iris['id'])['messages'][0]['photo']['post'],'Non-attendees reply privately through the club post');
+$community->blockMember($iris,$eva['id']);
+$assert(!$community->timeline($eva),'Blocking hides profile posts');
+$deny(fn()=>$community->image($eva,$post),404,'Blocking also hides the image URL');
+$community->unblock($iris,$eva['id']);
+$community->removeOwn($iris,$post);
 $deny(fn()=>$community->tag($iris,$photo,$diana['id']),403,'tags require opt-in');
 $community->saveProfile($diana,'Private profile text','Broward',true);
 $community->saveProfile($eva,'From another event','Weston',true);

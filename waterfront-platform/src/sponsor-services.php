@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 $own=$serviceOwner===$u['id'];
-$manage=$own && ($u['status']==='active' || !empty($canApply));
+$manage=$own && empty($clubPreview) && ($u['status']==='active' || !empty($canApply));
 $services=$club->sponsors()->services($u,$serviceOwner);
 $serviceError=inputText($_POST,'action')==='sponsor-service-save' && !empty($error);
 $serviceId=$serviceError ? inputText($_POST,'service') : inputText($_GET,'service');
@@ -13,7 +13,7 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
 ?>
 <section class="wf-profile-card wf-service-portfolio" id="sponsor-services" aria-labelledby="wf-service-title">
     <div class="wf-space-head">
-        <div><p class="kicker">Portfolio</p><h2 id="wf-service-title"><?= $own?'My services':'Services' ?></h2></div>
+        <div><p class="kicker">Portfolio</p><h2 id="wf-service-title"><?= $manage?'My services':'Services' ?></h2></div>
         <?php if ($manage): ?><a class="wf-portfolio-add" href="?view=<?= h($view) ?>&amp;add_service=1#service-editor">Add service</a><?php endif; ?>
     </div>
     <?php if ($manage && ($service || $serviceError || inputText($_GET,'add_service')==='1')):
@@ -49,7 +49,8 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
         <?php foreach ($services as $item):
             $id=$item['id'];
             $photo='?view=service-photo&id='.$id;
-            $range=MembershipBilling::dollars((int)$item['min_cents']).' – '.MembershipBilling::dollars((int)$item['max_cents']);
+            $range=MembershipBilling::dollars((int)$item['min_cents']);
+            if ((int)$item['min_cents']!==(int)$item['max_cents']) $range.=' – '.MembershipBilling::dollars((int)$item['max_cents']);
         ?>
         <article>
             <button type="button" class="wf-service-card" data-wf-request-open="service-<?= h($id) ?>" aria-haspopup="dialog">

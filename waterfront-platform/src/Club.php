@@ -680,7 +680,7 @@ final class Club
             (SELECT request_id FROM club_membership_offers WHERE user_id=?)',[$id,$id]);
         foreach (['club_tokens','club_member_regions','club_user_contacts','club_member_invites','club_application_profiles',
             'club_membership_paths','club_sponsor_profiles','club_complimentary_terms','club_reservations','club_editorial_marks',
-            'club_notices','club_profiles','club_connection_visibility','club_profile_details','club_profile_images'] as $table) {
+            'club_notices','club_profiles','club_connection_visibility','club_profile_details','club_profile_links','club_profile_images'] as $table) {
             $this->query("DELETE FROM $table WHERE user_id=?",[$id]);
         }
         $this->query('DELETE FROM club_host_contacts WHERE owner_id=?',[$id]);
