@@ -39,6 +39,7 @@ final class MembershipRequests
         try {
             // Serialize requests for the same member on both MySQL and SQLite.
             $this->query('UPDATE club_users SET status=status WHERE id=?', [$user['id']]);
+            if ($this->club->subscriptions()->running($user['id'])) throw new ClubError('This membership already has automatic renewal.',409);
             if ($this->query("SELECT status FROM club_users WHERE id=? AND role='member'", [$user['id']])->fetchColumn() !== 'active') {
                 throw new ClubError('Membership access is required.', 403);
             }

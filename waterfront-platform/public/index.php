@@ -303,6 +303,10 @@ try {
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
             $result = clubAction($club, $action, $_POST, $token, $_FILES);
+            if (isset($result['billing_url'])) {
+                header('Location: '.$result['billing_url'],true,303);
+                exit;
+            }
             if ($cardRequest) {
                 header('Content-Type: application/json; charset=UTF-8');
                 echo json_encode($result,JSON_THROW_ON_ERROR);
@@ -364,7 +368,7 @@ try {
                 'payment-settings-save','payment-provider-key-init','payment-provider-save','payment-provider-verify','payment-provider-activate','payment-provider-deactivate' => '?view=operations&section=payment-settings',
                 'smtp-settings-save' => '?view=operations&section=smtp-settings',
                 'smtp-key-init' => '?view=operations&section=smtp-settings',
-                'membership-renewal-request','membership-offer-sign' => '?view=billing',
+                'membership-renewal-request','membership-offer-sign','subscription-cancel' => '?view=billing',
                 'sponsor-profile-save' => $view==='organization' ? '?view=organization' : '?view=profile#sponsor-organization',
                 'sponsor-profile-review' => membershipWorkspaceUrl().'#membership-dossier',
                 'sponsor-publication' => membershipWorkspaceUrl().'#membership-dossier',
@@ -452,6 +456,19 @@ try {
     if ($view === 'home') unset($_SESSION['wf_application_invite']);
     if (($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && $club->billing()->configuration()) {
         require dirname(__DIR__) . '/src/onboarding-state.php';
+        if (!$mobilePanel && in_array($view,['home','billing'],true) && in_array($u['status'],['active','expired'],true)) {
+            $subscriptions=$club->subscriptions();
+            $subscription=$subscriptions->running($u['id']);
+            if ($subscription && $view==='billing' && (inputText($_GET,'confirmed')==='1'
+                || $subscription['state']==='past_due' || (int)$subscription['due_at']<=time())) {
+                try {
+                    $subscriptions->sync($subscription['id'],$club->paymentProviders()->subscriptionProvider($subscription['provider_id']));
+                    $subscription=$subscriptions->running($u['id']);
+                    $annualStatements=$annualBilling->statements($u);
+                    $home['access_term']=$club->memberAccess()->term($u['id']);
+                } catch (ClubError $e) { $error=$e->getMessage(); }
+            }
+        }
         $home['onboarding_program'] = $onboarding['program'];
         if ($view==='profile' && $canApply) {
             header(str_replace("img-src 'self'", "img-src 'self' blob:", $pagePolicy));
@@ -1184,7 +1201,7 @@ else: ?><?= $p['is_verified']?'Add the webhook secret in Edit to activate':'Test
 <label>Secret key / Square access token <input name="secret_key" type="password" autocomplete="new-password" maxlength="1024"<?= $editing?'':' required' ?> placeholder="<?= $editing?'Leave blank to keep existing secret':'Required for a new provider' ?>"></label>
 <label>Webhook signing secret (Stripe only) <input name="webhook_secret" type="password" autocomplete="new-password" maxlength="1024" placeholder="<?= $editing?'Leave blank to keep existing secret':'Add before activating Stripe' ?>"></label>
 <label>Square location ID (Square only) <input name="location_id" maxlength="100" value="<?= h($editing['location_id']??'') ?>"></label>
-<p class="wf-provider-help">Stripe: add <code>payment_intent.succeeded</code> to the Waterfront endpoint in the matching environment. Keep <code>checkout.session.completed</code> and <code>checkout.session.async_payment_succeeded</code> for older links. Endpoint: <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Use its signing secret, not the API key. Saved secrets are never displayed again.</p>
+<p class="wf-provider-help">Stripe webhook <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Enable <code>payment_intent.succeeded</code>, <code>checkout.session.completed</code>, <code>checkout.session.expired</code>, <code>checkout.session.async_payment_succeeded</code>, <code>invoice.paid</code>, <code>invoice.payment_failed</code>, <code>invoice.payment_action_required</code>, <code>customer.subscription.updated</code> and <code>customer.subscription.deleted</code>. Enable payment method updates in the Stripe customer portal. Use the endpoint signing secret. Saved secrets are never displayed again.</p>
 <p>Square: enter the application ID, access token and location ID for the same environment. Test the location before activating. Only the active, verified provider appears on the membership page.</p>
 <?php button($editing?'Save provider changes':'Add provider'); ?>
 <button type="button" class="wf-provider-cancel" data-close-payment-provider>Cancel</button>

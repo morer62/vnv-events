@@ -304,6 +304,23 @@ CREATE TABLE IF NOT EXISTS club_payment_providers (
     updated_at BIGINT NOT NULL,
     FOREIGN KEY (updated_by) REFERENCES club_users(id)
 );
+-- One enrollment per checkout. The provider stores the card and bills each cycle.
+CREATE TABLE IF NOT EXISTS club_membership_subscriptions (
+    id CHAR(32) PRIMARY KEY,
+    user_id CHAR(32) NOT NULL,
+    provider_id CHAR(32) NOT NULL,
+    program VARCHAR(12) NOT NULL,
+    interval_unit VARCHAR(8) NOT NULL,
+    amount_cents INT NOT NULL,
+    checkout_id VARCHAR(190) NOT NULL UNIQUE,
+    subscription_id VARCHAR(190) UNIQUE,
+    customer_id VARCHAR(190),
+    state VARCHAR(24) NOT NULL,
+    due_at BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES club_users(id),
+    FOREIGN KEY (provider_id) REFERENCES club_payment_providers(id)
+);
 -- Waterfront's own SMTP settings become active after a successful Level 1 test.
 -- The encryption key is private server configuration, never stored here.
 CREATE TABLE IF NOT EXISTS club_smtp_settings (

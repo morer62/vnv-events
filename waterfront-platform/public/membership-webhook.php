@@ -38,6 +38,28 @@ try {
     http_response_code(503);
     exit;
 }
+if (in_array($event->type,['checkout.session.completed','checkout.session.expired','customer.subscription.updated',
+    'customer.subscription.deleted','invoice.paid','invoice.payment_failed','invoice.payment_action_required'],true)) {
+    $object=$event->data->object;
+    $invoice=str_starts_with($event->type,'invoice.');
+    $metadata=$invoice ? ($object->parent->subscription_details->metadata ?? $object->subscription_details->metadata ?? null) : $object->metadata;
+    if (($metadata->waterfront_program ?? '')==='subscription') {
+        if (!empty($event->account) || ($event->livemode ?? false)!==true || ($matched['environment'] ?? '')!=='production'
+            || !preg_match('/\A[a-f0-9]{32}\z/D',$metadata->enrollment ?? '')) {
+            http_response_code(400);
+            exit;
+        }
+        try {
+            $club->subscriptions()->sync($metadata->enrollment,$matched,$invoice?(string)$object->id:null);
+        } catch (Throwable $error) {
+            error_log('Waterfront renewal reconciliation failed ('.get_class($error).').');
+            http_response_code(503);
+            exit;
+        }
+        http_response_code(204);
+        exit;
+    }
+}
 if ($event->type==='payment_intent.succeeded' && ($event->data->object->metadata->waterfront_flow ?? '')==='embedded') {
     $intent=$event->data->object;
     $program=$intent->metadata->waterfront_program ?? '';

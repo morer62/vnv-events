@@ -456,6 +456,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'user-contact-save':
             $club->updateManagedAccount($u,inputText($data,'user'),$data);
             return ['message'=>'Account details saved.'];
+        case 'subscription-start':
+            return ['billing_url'=>$club->subscriptions()->start($u,inputText($data,'interval'),
+                inputText($data,'price'),inputText($data,'due'),isChecked($data,'automatic_renewal'))];
+        case 'subscription-manage':
+            return ['billing_url'=>$club->subscriptions()->manage($u)];
+        case 'subscription-cancel':
+            $club->subscriptions()->cancel($u);
+            return ['message'=>'Automatic renewal is off. Your current paid membership remains valid through its end date.'];
         case 'membership-renewal-request':
             $club->membership()->requestRenewal($u);
             return ['message'=>'Your renewal request is ready for the club team to review. No payment has been taken.'];

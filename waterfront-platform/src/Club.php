@@ -39,6 +39,7 @@ final class Club
     public function hostCrm(): HostCrm { return new HostCrm($this->db, $this); }
     public function membership(): MembershipRequests { return new MembershipRequests($this->db, $this); }
     public function billing(): MembershipBilling { return new MembershipBilling($this->db, $this); }
+    public function subscriptions(): MembershipSubscriptions { return new MembershipSubscriptions($this->db,$this); }
     public function websiteRequests(): WebsiteRequests { return new WebsiteRequests($this->db, $this); }
     public function serviceArea(): ServiceArea { return new ServiceArea($this->db, $this); }
     public function applicationProfiles(): ApplicationProfiles { return new ApplicationProfiles($this->db, $this); }
@@ -642,6 +643,7 @@ final class Club
         $this->transaction(function () use ($u,$password,$retainRecords) {
             $this->lockMemberAccount($u,(string)$password);
             $id = $u['id'];
+            $this->subscriptions()->cancelForRemoval($id);
             $protected = $this->query("SELECT o.id FROM club_membership_offers o WHERE o.user_id=? AND (
                 o.state='signed' OR o.signed_at IS NOT NULL
                 OR EXISTS (SELECT 1 FROM club_membership_checkouts c WHERE c.offer_id=o.id)
@@ -662,7 +664,7 @@ final class Club
             }
             $this->query('DELETE FROM club_partner_codes WHERE member_id=?', [$u['id']]);
             $this->query('DELETE FROM club_audit WHERE subject=?', [$u['id']]);
-            if ($protected) {
+            if ($protected || $this->subscriptions()->latest($id)) {
                 $this->retainMembershipRecords($id,$protected);
             } else {
                 $this->query('DELETE FROM club_membership_offers WHERE user_id=?',[$id]);
@@ -675,8 +677,10 @@ final class Club
     /** Keep the reference required by immutable agreements and payments, with no usable identity. */
     private function retainMembershipRecords(string $id, array $offers): void
     {
-        $placeholders = implode(',',array_fill(0,count($offers),'?'));
-        $this->query("DELETE FROM club_membership_offers WHERE user_id=? AND id NOT IN ($placeholders)",[$id,...$offers]);
+        if ($offers) {
+            $placeholders = implode(',',array_fill(0,count($offers),'?'));
+            $this->query("DELETE FROM club_membership_offers WHERE user_id=? AND id NOT IN ($placeholders)",[$id,...$offers]);
+        }
         $this->query('DELETE FROM club_membership_requests WHERE user_id=? AND id NOT IN
             (SELECT request_id FROM club_membership_offers WHERE user_id=?)',[$id,$id]);
         foreach (['club_sponsor_publications','club_sponsor_follows','club_community_locations','club_tokens','club_member_regions','club_user_contacts','club_member_invites','club_application_profiles',
@@ -885,6 +889,7 @@ final class Club
         $end=$date->modify('+1 day')->getTimestamp();
         $this->transaction(function () use ($actor,$memberId,$program,$end,$reason,$zone,$reviewSponsor,$vendorVerified) {
             $this->query('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
+            if ($this->subscriptions()->running($memberId)) throw new ClubError('Cancel automatic renewal before granting a separate term.',409);
             $member=$this->query("SELECT u.status, r.county, COALESCE(p.program,i.program) AS program
                 FROM club_users u LEFT JOIN club_member_regions r ON r.user_id=u.id
                 LEFT JOIN club_membership_paths p ON p.user_id=u.id LEFT JOIN club_member_invites i ON i.user_id=u.id
@@ -1015,6 +1020,7 @@ final class Club
                 throw new ClubError('No eligible member was updated.', 404);
             }
             if ($status === 'suspended') {
+                $this->subscriptions()->cancelForRemoval($id);
                 $this->query('DELETE FROM club_tokens WHERE user_id=?', [$id]);
                 // A suspended attendee must not regain old private connections on restoration.
                 $this->query('DELETE FROM club_connections WHERE member_a=? OR member_b=?', [$id,$id]);

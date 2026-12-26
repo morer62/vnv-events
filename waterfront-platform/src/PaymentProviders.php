@@ -103,7 +103,8 @@ final class PaymentProviders
 
     private function hasPendingCheckouts(): bool
     {
-        return (int)$this->query("SELECT COUNT(*) FROM club_membership_checkouts c LEFT JOIN club_membership_terms t
+        return (bool)$this->query("SELECT 1 FROM club_membership_subscriptions WHERE state NOT IN ('canceled','expired') LIMIT 1")->fetchColumn()
+            || (int)$this->query("SELECT COUNT(*) FROM club_membership_checkouts c LEFT JOIN club_membership_terms t
             ON t.offer_id=c.offer_id WHERE t.offer_id IS NULL")->fetchColumn() > 0
             || (int)$this->query("SELECT COUNT(*) FROM club_membership_sandbox_checkouts c
                 LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=c.offer_id
@@ -247,6 +248,16 @@ final class PaymentProviders
         $row['webhook_secret'] = $row['webhook_cipher']==='' ? '' : self::unseal($row['webhook_cipher']);
         unset($row['secret_cipher'], $row['webhook_cipher']);
         return $row;
+    }
+
+    public function subscriptionProvider(string $id): array
+    {
+        $provider = $this->row($id);
+        if (!$provider || $provider['provider_type']!=='stripe' || $provider['environment']!=='production') {
+            throw new ClubError('The original subscription provider is unavailable.',409);
+        }
+        $provider['secret_key']=self::unseal($provider['secret_cipher']);
+        return $provider;
     }
 
     public function checkoutReady(): bool

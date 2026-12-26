@@ -38,11 +38,14 @@ foreach ($home['membership_requests'] as $request) {
     <?php endif; ?>
     <?php endif; ?>
     <?php if ($term): ?><p><?= $term['state']==='expired'?'Access ended':'Current term ends' ?> <?= h(MembershipBilling::date($term['ends_at'])) ?></p><?php endif; ?>
-    <?php if (in_array($u['status'],['active','expired'],true)): ?>
+    <?php if (in_array($u['status'],['active','expired'],true) && $onboarding): ?>
+        <?php require __DIR__ . '/subscription-panel.php'; ?>
+    <?php endif; ?>
+    <?php if (in_array($u['status'],['active','expired'],true) && empty($subscription)): ?>
       <?php if ($latestRenewal): ?><p class="wf-profile-renewal">Renewal: <?= h(match($latestRenewal['state']) {
           'requested'=>'Request received', 'offer_pending'=>'In review', 'fulfilled'=>'Completed', 'declined'=>'Declined', default=>'In review'
       }) ?>.</p><?php endif; ?>
-      <?php if (!in_array($latestRenewal['state'] ?? '', ['requested','offer_pending'], true)):
+      <?php if ((!$onboarding || !$canRenew) && !in_array($latestRenewal['state'] ?? '', ['requested','offer_pending'], true)):
           startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
     <?php endif; ?>
 
@@ -63,7 +66,7 @@ foreach ($home['membership_requests'] as $request) {
                     (bool)$statement['sandbox_payment'] && $statement['request_state']==='fulfilled' => 'Test complete · Courtesy access',
                     (bool)$statement['sandbox_payment'] => 'Test payment confirmed',
                     $statement['request_state']!=='offer_pending' => 'No payment due',
-                    $canCheckout => 'Awaiting payment', default => 'Waiting for checkout',
+                    $canCheckout && $statement['id']===$annualDirect['id'] => 'Awaiting payment', default => 'Waiting for checkout',
                 }) ?></span></p>
                 <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?>
                 <?php if ($statement['ends_at']): ?><small>Membership term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></small><?php endif; ?>

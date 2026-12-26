@@ -1,4 +1,18 @@
 .wf-panel #content .wf-embedded-payment {display:block;min-width:0;margin-top:.35rem}
+.wf-panel #content .wf-renewal { margin: 1.5rem 0; }
+.wf-panel #content .wf-renewal-plan {
+    padding: 1.2rem;
+    background: #f6f7ef;
+    border: 1px solid #d2ddcf;
+    border-radius: 1rem;
+    min-width: 0;
+}
+.wf-panel #content .wf-renewal-plan h3 { margin: 0 0 .55rem; }
+.wf-panel #content .wf-renewal-plan .choice { display: flex; align-items: start; margin: .9rem 0; gap: .55rem; }
+.wf-renewal-plan input[type=checkbox] { flex: 0 0 1.2rem; height: 1.2rem; accent-color: #23554e; }
+.wf-panel #content .wf-renewal button { min-height: 44px; }
+.wf-panel #content .wf-renewal .wf-billing-next { display: flex; flex-wrap: wrap; gap: .7rem; }
+.wf-panel #content .wf-renewal .wf-billing-next form { margin: 0; }
 .wf-panel #content .wf-embedded-payment form {display:block;max-width:none;scroll-margin-top:6rem}
 .wf-panel #content .wf-embedded-payment [data-wf-card-open]:not([hidden]),
 .wf-panel #content .wf-embedded-payment [data-wf-card-submit] {

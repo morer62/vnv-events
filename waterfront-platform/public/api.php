@@ -40,6 +40,8 @@ try {
         $data = ['user'=>Club::profile(clubAccess($club, $token))];
     } elseif ($method === 'GET' && $action === 'home') {
         $data = clubHome($club, $header === '' ? null : clubAccess($club, $token));
+        $data['membership_offers']=[];
+        $data['membership_requests']=array_values(array_filter($data['membership_requests'],static fn(array $request):bool=>$request['kind']!=='renewal'));
         if (!$data['user']) $data['counties'] = $club->serviceArea()->enabled();
     } elseif ($method === 'GET' && $action === 'operations') {
         $data = clubOperations($club, clubAccess($club, $token));
