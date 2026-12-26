@@ -25,7 +25,7 @@ $countyOptions=array_unique(array_merge($club->serviceArea()->enabled(),$person[
     </div>
     <?php if ($person['organization_state']!==null): ?>
     <label>Organization <input name="organization" required maxlength="140" value="<?= h($person['organization']) ?>"></label>
-    <label>Organization description <textarea name="description" required maxlength="500"><?= h($person['description']) ?></textarea></label>
+    <?php wfSponsorEditor($person['description'], 'Organization description'); ?>
     <label>Website <input name="website" type="url" maxlength="300" value="<?= h($person['website']) ?>"></label>
     <?php endif; ?>
     <p class="wf-form-help">Login email, role, and payment records are not changed here.</p>

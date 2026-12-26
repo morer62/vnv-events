@@ -38,7 +38,7 @@ $openListing=inputText($_GET,'listing_editor')==='1' || inputText($_POST,'action
     <a href="<?= h($directoryUrl) ?>">Back to sponsor directory</a>
     <h2><?= h($sponsor['organization']) ?></h2>
     <p><?= h($sponsor['name']) ?> · <?= h($sponsor['email']) ?> · <?= h($sponsorFilters[$sponsor['state']] ?? '') ?></p>
-    <?php if ($sponsor['description']): ?><p><?= h($sponsor['description']) ?></p><?php endif; ?>
+    <?php if ($sponsor['description']): ?><div class="wf-profile-bio"><?= wfRich($sponsor['description']) ?></div><?php endif; ?>
     <?php if ($sponsor['website']): ?><p><a href="<?= h($sponsor['website']) ?>" rel="nofollow noopener noreferrer" target="_blank">Organization website</a></p><?php endif; ?>
     <p><a href="?view=operations&amp;section=users&amp;tab=members&amp;person=<?= h($personId) ?>#account-details">Edit account and view registration interests</a></p>
     <?php if ($sponsor['state']==='pending' && $sponsor['status']!=='suspended'): ?>

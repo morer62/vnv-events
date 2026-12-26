@@ -32,7 +32,7 @@ $sponsorAccess=match(true) {
 <?php if ($home['sponsor_active']): ?><p>Changes require a new review. Hosting pauses until the club approves the updated profile.</p><?php endif; ?>
 <?php startForm('sponsor-profile-save'); ?>
 <label>Organization <input name="organization" required maxlength="140" autocomplete="organization" value="<?= h($sponsorError?inputText($_POST,'organization'):($sponsorProfile['organization']??'')) ?>"></label>
-<?php wfEditor('description',$sponsorError?inputText($_POST,'description'):($sponsorProfile['description']??''),500,3,true,'Short description'); ?>
+<?php wfSponsorEditor($sponsorError?inputText($_POST,'description'):($sponsorProfile['description']??'')); ?>
 <label><span>HTTPS website <span class="wf-profile-optional">(optional)</span></span><input name="website" type="url" maxlength="300" autocomplete="url" value="<?= h($sponsorError?inputText($_POST,'website'):($sponsorProfile['website']??'')) ?>"></label>
 <?php button($sponsorProfile?'Send updated profile for review':'Send sponsor profile for review'); ?>
 </details></section>

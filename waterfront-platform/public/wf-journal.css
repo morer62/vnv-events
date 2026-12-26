@@ -3,6 +3,10 @@
 .wf-panel #content .wf-rich ul {padding-left:1.4rem}
 .wf-rich li::marker {color:#9e742b}
 .wf-rich-editor {min-width:0;width:100%}
+.wf-rich-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem .75rem}
+.wf-panel #content .wf-rich-heading label {margin:0;font-weight:600}
+.wf-rich-heading [data-wf-count] {padding:.2rem .65rem;border-radius:1rem;background:#e7f0e7;color:#24523f;font-size:.86rem;font-weight:500;font-variant-numeric:tabular-nums}
+.wf-rich-heading [data-wf-count].is-near-limit {background:#f8e8cb;color:#78470e}
 .wf-rich-bar:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:.35rem 0}
 .wf-panel #content .wf-rich-bar button[type=button] {min-height:44px;min-width:44px;width:auto;margin:0;padding:.4rem .8rem;border-radius:.6rem;border:1px solid #ccdacf;background:#f1f6ed;color:#23493c!important;font-size:.95rem}
 .wf-panel #content .wf-rich-bar button:is(:hover,[aria-expanded=true]) {background:#dae9db;color:#173a2a!important}

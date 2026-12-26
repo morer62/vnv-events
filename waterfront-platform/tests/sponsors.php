@@ -29,6 +29,11 @@ $create=static function (string $tag,string $role='member') use ($club,$db,&$mai
 [$member,$memberToken]=$create('member');
 [$other,$otherToken]=$create('other');
 $sponsors=$club->sponsors();
+$description = "**Studio**\r\n- ".str_repeat('é', 1987);
+[, $savedDescription] = Sponsors::organizationDetails(['organization'=>'QA Studio','description'=>$description]);
+$assert(mb_strlen($savedDescription)===2000 && !str_contains($savedDescription,"\r"),'2,000 characters including a normalized line break are accepted');
+$deny(fn()=>Sponsors::organizationDetails(['organization'=>'QA Studio','description'=>$description.'x']),422,'overlong business description is rejected');
+$assert(Partners::suggestedSummary($savedDescription)==='' && Partners::suggestedSummary('**Studio**')==='Studio','short listing suggestions stay plain and within their own limit');
 $deny(fn()=>$sponsors->save($admin,['organization'=>'Wrong','description'=>'No']),403,'only Level 5 can submit sponsor profile');
 $deny(fn()=>$sponsors->save($member,['organization'=>'QA Studio','description'=>'Local-only fixture','website'=>'javascript:alert(1)']),422,'unsafe sponsor URL rejected');
 $sponsors->save($member,['organization'=>'QA Studio','description'=>'Disposable sponsor fixture','website'=>'https://example.test/']);

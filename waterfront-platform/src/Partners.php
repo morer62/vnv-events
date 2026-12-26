@@ -4,6 +4,15 @@ declare(strict_types=1);
 /** Curated member directory; commercial CRM and paid offers stay separate. */
 final class Partners
 {
+    public const SUMMARY_LIMIT = 500;
+
+    public static function suggestedSummary(string $description): string
+    {
+        $text = str_replace(['<br>', '</p>', '</li>'], ' ', wfRich($description));
+        $plain = trim(html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8'));
+        return mb_strlen($plain) <= self::SUMMARY_LIMIT ? $plain : '';
+    }
+
     public const CATEGORIES = [
         'beauty-wellness' => ['Beauty & Wellness', 'Spas, hair salons, nail studios and aesthetic treatments.'],
         'fitness-lifestyle' => ['Fitness & Lifestyle', 'Yoga, Pilates and boutique fitness studios.'],
@@ -166,7 +175,7 @@ final class Partners
         $slug=(string)($data['category'] ?? '');
         if (!isset(self::CATEGORIES[$slug])) throw new ClubError('Choose an approved category.');
         $name=self::short((string)($data['name'] ?? ''),140,'partner name');
-        $summary=self::short((string)($data['summary'] ?? ''),500,'partner description');
+        $summary=self::short((string)($data['summary'] ?? ''),self::SUMMARY_LIMIT,'partner description');
         $area=self::short((string)($data['area'] ?? ''),120,'area',false);
         $benefit=self::short((string)($data['benefit'] ?? ''),250,'member benefit',false);
         $website=self::url((string)($data['website'] ?? ''));

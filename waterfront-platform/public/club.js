@@ -264,6 +264,7 @@ if (guide && applicationDialog && typeof applicationDialog.showModal === 'functi
             for (const field of content.querySelectorAll('[data-wf-review]')) {
                 field.textContent = next.form.elements.namedItem(field.dataset.wfReview).value;
             }
+            wfPreview(content.querySelector('[data-wf-review-description]'), next.form.elements.namedItem('description').value);
             content.querySelector('[data-wf-review-vendor]').hidden = next.form.elements.namedItem('vendor').value !== '1';
             content.querySelector('[data-wf-application-review]').hidden = false;
             showStep('3');

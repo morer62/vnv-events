@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS club_member_invites (
     program VARCHAR(10) NOT NULL,
     phone VARCHAR(32) NOT NULL,
     organization VARCHAR(140) NOT NULL DEFAULT '',
-    description VARCHAR(500) NOT NULL DEFAULT '',
+    description VARCHAR(2000) NOT NULL DEFAULT '',
     website VARCHAR(300) NOT NULL DEFAULT '',
     invited_at BIGINT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS club_membership_paths (
 CREATE TABLE IF NOT EXISTS club_sponsor_profiles (
     user_id CHAR(32) PRIMARY KEY,
     organization VARCHAR(140) NOT NULL,
-    description VARCHAR(500) NOT NULL,
+    description VARCHAR(2000) NOT NULL,
     website VARCHAR(300) NOT NULL DEFAULT '',
     state VARCHAR(12) NOT NULL DEFAULT 'pending',
     updated_at BIGINT NOT NULL,

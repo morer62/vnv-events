@@ -118,14 +118,15 @@ function partnerForm(?array $partner, array $accounts, string $account, bool $lo
     if (!$lockedAccount) {
     echo '<label>Vendor / Sponsor account <select name="account" data-wf-partner-account'.($partner ? '' : ' required').'><option value="">Choose an account</option>';
     foreach ($accounts as $user) {
-        echo '<option value="'.h($user['id']).'" data-name="'.h($user['organization'] ?: $user['name']).'" data-summary="'.h($user['description'] ?? '').'" data-website="'.h($user['website'] ?? '').'"'
+        echo '<option value="'.h($user['id']).'" data-name="'.h($user['organization'] ?: $user['name']).'" data-summary="'.h(Partners::suggestedSummary($user['description'] ?? '')).'" data-website="'.h($user['website'] ?? '').'"'
             .($account===$user['id'] ? ' selected' : '').'>'.h(($user['organization'] ?: $user['name']).' · '.$user['email']).'</option>';
     }
     echo '</select></label>';
     }
     $accountData=$lockedAccount ? ($accounts[0] ?? []) : [];
     echo '<label>Name <input name="name" required maxlength="140" value="'.h($partner['name'] ?? (!empty($accountData['organization'])?$accountData['organization']:($accountData['name'] ?? ''))).'"></label>';
-    echo '<label>Short description <textarea name="summary" required maxlength="500">'.h($partner['summary'] ?? $accountData['description'] ?? '').'</textarea></label>';
+    $summary = $partner['summary'] ?? Partners::suggestedSummary($accountData['description'] ?? '');
+    echo '<label>Short description <textarea name="summary" required maxlength="'.Partners::SUMMARY_LIMIT.'">'.h($summary).'</textarea></label>';
     echo '<label>Category <select name="category">';
     foreach (Partners::CATEGORIES as $slug=>[$title]) echo '<option value="'.h($slug).'"'.(($partner['category_slug'] ?? '')===$slug?' selected':'').'>'.h($title).'</option>';
     echo '</select></label>';
@@ -840,7 +841,7 @@ if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['membe
 <?php if ($u['status']==='active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?><p><a class="wf-row-action" href="?view=profile#<?= !empty($home['connections']['enabled'])?'connection-sponsors':'private-connections' ?>">Connect with a sponsor</a></p><?php endif; ?>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending.</p>
 <?php elseif (!$home['sponsor_directory']): ?><p>No active sponsors are listed yet.</p>
-<?php else: ?><div class="activity-grid"><?php foreach ($home['sponsor_directory'] as $sponsor): ?><article class="wf-block"><h2><?= h($sponsor['organization']) ?></h2><p><?= h($sponsor['description']) ?></p><?php if ($sponsor['website']): ?><a href="<?= h($sponsor['website']) ?>" target="_blank" rel="nofollow noopener noreferrer">Visit website ↗</a><?php endif; ?></article><?php endforeach; ?></div><?php endif; ?></section>
+<?php else: ?><div class="activity-grid"><?php foreach ($home['sponsor_directory'] as $sponsor): ?><article class="wf-block"><h2><?= h($sponsor['organization']) ?></h2><div class="wf-profile-bio"><?= wfRich($sponsor['description']) ?></div><?php if ($sponsor['website']): ?><a href="<?= h($sponsor['website']) ?>" target="_blank" rel="nofollow noopener noreferrer">Visit website ↗</a><?php endif; ?></article><?php endforeach; ?></div><?php endif; ?></section>
 <?php elseif ($view === 'partners' && $u['role'] === 'member'): ?>
 <section><p class="kicker">The Waterfront Mom Club</p><h1>Preferred Partners</h1>
 <p>A curated South Florida guide. Benefits appear only when confirmed and published by the club.</p>

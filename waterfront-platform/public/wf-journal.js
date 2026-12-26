@@ -28,6 +28,18 @@ for (const editor of document.querySelectorAll('[data-wf-editor]')) {
     const bar = editor.querySelector('.wf-rich-bar');
     const field = editor.querySelector('textarea');
     const preview = editor.querySelector('.wf-rich-preview');
+    const count = editor.querySelector('[data-wf-count]');
+    if (count) {
+        const format = new Intl.NumberFormat('en-US');
+        const updateCount = () => {
+            const used = field.value.length;
+            const left = field.maxLength - used;
+            count.textContent = `${format.format(used)} / ${format.format(field.maxLength)} · ${format.format(left)} left`;
+            count.classList.toggle('is-near-limit', left <= 100);
+        };
+        updateCount();
+        field.addEventListener('input', updateCount);
+    }
     bar.hidden = false;
     field.addEventListener('input', () => {
         if (!preview.hidden) wfPreview(preview, field.value);

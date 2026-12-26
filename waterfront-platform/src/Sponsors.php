@@ -4,7 +4,26 @@ declare(strict_types=1);
 /** Sponsor is an approved Level 5 program, never a separate login role. */
 final class Sponsors
 {
+    public const DESCRIPTION_LIMIT = 2000;
+
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
+
+    public static function install(PDO $db): void
+    {
+        if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') return;
+        $column = $db->prepare("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME='description' AND DATA_TYPE='varchar'");
+        foreach (['club_sponsor_profiles' => '', 'club_member_invites' => " DEFAULT ''"] as $table => $default) {
+            $column->execute([$table]);
+            $length = $column->fetchColumn();
+            $column->closeCursor();
+            if ($length === false) throw new RuntimeException("Missing description column in $table.");
+            if ((int)$length >= self::DESCRIPTION_LIMIT) continue;
+            $limit = self::DESCRIPTION_LIMIT;
+            $db->exec("ALTER TABLE $table MODIFY COLUMN description VARCHAR($limit)
+                CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL$default");
+        }
+    }
 
     private function query(string $sql, array $args = []): PDOStatement
     {
@@ -41,10 +60,14 @@ final class Sponsors
     {
         $organization = trim(is_string($data['organization'] ?? null) ? $data['organization'] : '');
         $description = trim(is_string($data['description'] ?? null) ? $data['description'] : '');
+        $description = str_replace(["\r\n", "\r"], "\n", $description);
         $website = trim(is_string($data['website'] ?? null) ? $data['website'] : '');
-        if ($organization === '' || mb_strlen($organization) > 140 || $description === '' || mb_strlen($description) > 500
+        if ($organization === '' || mb_strlen($organization) > 140 || $description === ''
             || str_contains($organization, "\0") || str_contains($description, "\0")) {
-            throw new ClubError('Add an organization and a short description.');
+            throw new ClubError('Add an organization and a business description.');
+        }
+        if (mb_strlen($description) > self::DESCRIPTION_LIMIT) {
+            throw new ClubError('Keep your business description within '.number_format(self::DESCRIPTION_LIMIT).' characters.');
         }
         if ($website !== '' && (strlen($website) > 300 || !filter_var($website, FILTER_VALIDATE_URL)
             || !in_array(parse_url($website, PHP_URL_SCHEME), ['https'], true))) {

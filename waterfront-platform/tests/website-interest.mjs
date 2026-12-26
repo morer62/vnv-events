@@ -318,7 +318,23 @@ try {
                 assert.equal(await annual.getByLabel('Organization').count(),0);
             } else {
                 await annual.getByLabel('Organization').fill('QA Waterfront Vendor');
-                await annual.getByLabel('About your business').fill('Fictional organization for a test.');
+                const description = wizard.getByLabel('About your business');
+                const editor = wizard.locator('[data-wf-editor]');
+                const count = editor.locator('[data-wf-count]');
+                assert.equal(await description.getAttribute('maxlength'),'2000');
+                await description.fill('Studio');
+                await description.selectText();
+                await editor.getByRole('button',{name:'Bold'}).click();
+                assert.equal(await description.inputValue(),'**Studio**');
+                assert.equal(await count.innerText(),'10 / 2,000 · 1,990 left');
+                await description.fill('x'.repeat(2001));
+                assert.equal(await description.inputValue().then(value=>value.length),2000);
+                assert.equal(await count.innerText(),'2,000 / 2,000 · 0 left');
+                await description.fill('**Studio**\n- *Workshops*\n- <img src=x>');
+                await editor.getByRole('button',{name:'Preview'}).click();
+                assert.equal(await editor.locator('.wf-rich-preview li em').innerText(),'Workshops');
+                assert.equal(await editor.locator('.wf-rich-preview img').count(),0);
+                await editor.getByRole('button',{name:'Preview'}).click();
                 const sponsorOnly = wizard.getByRole('radio',{name:/No, I/});
                 const vendor = wizard.getByRole('radio',{name:/Yes, I/});
                 for (const viewport of [{width:320,height:740},{width,height},{width:1440,height:900}]) {
@@ -335,6 +351,7 @@ try {
                 await annual.getByLabel('First experience title').waitFor({state:'hidden'});
                 await sponsorOnly.check();
                 await annual.getByLabel('First experience title').waitFor({state:'hidden'});
+                await editor.scrollIntoViewIfNeeded();
                 await page.screenshot({path:join(dir,'sponsor-only-application-mobile.png'),animations:'disabled'});
                 await vendor.check();
                 await annual.getByLabel('First experience title').fill('QA January brunch');
@@ -345,6 +362,8 @@ try {
                 await wizard.getByRole('button',{name:'Review application'}).click();
                 await wizard.getByText('Step 3 of 3').waitFor();
                 await wizard.getByText('QA Waterfront Vendor',{exact:true}).waitFor();
+                assert.equal(await wizard.locator('[data-wf-review-description] strong').innerText(),'Studio');
+                assert.equal(await wizard.locator('[data-wf-review-description] li').count(),2);
             }
             await page.screenshot({path:join(dir,`${program}-profile-mobile.png`),animations:'disabled'});
             await page.setViewportSize({width:1440,height:900});
@@ -408,6 +427,7 @@ try {
                 assert.doesNotMatch(await heading.innerText(),/County|100 N Andrews/);
             } else {
                 assert.equal(await wizard.getByLabel('First experience title').inputValue(),'QA January brunch');
+                assert.equal(await wizard.getByLabel('About your business').inputValue(),'**Studio**\n- *Workshops*\n- <img src=x>');
                 await wizard.getByLabel('Experience plan').fill('Updated monthly waterfront brunch.');
                 await wizard.getByRole('button',{name:'Review application'}).click();
                 await wizard.getByRole('button',{name:'Save changes',exact:true}).click();
@@ -582,6 +602,8 @@ try {
     await areaContext.close();
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors');
     await admin.getByRole('row').filter({hasText:'QA Waterfront Vendor'}).getByRole('link',{name:'Open profile'}).click();
+    assert.equal(await admin.locator('#sponsor-details .wf-profile-bio strong').innerText(),'Studio');
+    assert.equal(await admin.locator('#sponsor-details .wf-profile-bio img').count(),0);
     await admin.locator('#sponsor-details').getByRole('button',{name:'Approve profile'}).click();
     await admin.getByText(/Sponsor profile review saved/).waitFor();
     const approvedAmounts = new Map();

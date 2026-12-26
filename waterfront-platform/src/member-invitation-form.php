@@ -22,7 +22,7 @@ $inviteProgram = inputText($draftInvite,'program') ?: ($userProgram==='sponsor'?
     <fieldset data-wf-invite-organization>
         <legend>Vendor / Sponsor organization</legend>
         <label>Organization <input name="organization" maxlength="140" data-wf-required value="<?= h(inputText($draftInvite,'organization')) ?>"></label>
-        <label>About the business <textarea name="description" maxlength="500" rows="3" data-wf-required><?= h(inputText($draftInvite,'description')) ?></textarea></label>
+        <?php wfSponsorEditor(inputText($draftInvite,'description'), 'About the business'); ?>
         <label>HTTPS website (optional) <input type="url" name="website" maxlength="300" value="<?= h(inputText($draftInvite,'website')) ?>"></label>
         <p>Vendors enter their first experience and confirm the monthly commitment in their own account before submitting.</p>
     </fieldset>

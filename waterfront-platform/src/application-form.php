@@ -92,7 +92,7 @@ $stepLabels = $currentProgram === 'sponsor'
             <label>Organization <input name="organization" required maxlength="140" autocomplete="organization" value="<?= h($fieldValue('organization',$org['organization'] ?? '')) ?>"></label>
             <label>HTTPS website (optional) <input type="url" name="website" maxlength="300" value="<?= h($fieldValue('website',$org['website'] ?? '')) ?>"></label>
             </div>
-            <label>About your business <textarea name="description" required maxlength="500" rows="3"><?= h($fieldValue('description',$org['description'] ?? '')) ?></textarea></label>
+            <?php wfSponsorEditor($fieldValue('description',$org['description'] ?? '')); ?>
             <fieldset><legend>Are you applying as a vendor offering experiences?</legend>
                 <label class="choice"><input type="radio" name="vendor" value="1" required data-wf-vendor-choice<?= $vendor==='1'?' checked':'' ?>> Yes, I’m applying as a vendor</label>
                 <label class="choice"><input type="radio" name="vendor" value="0" required data-wf-vendor-choice<?= $vendor==='0'?' checked':'' ?>> No, I’m applying as a sponsor only</label>
@@ -120,6 +120,7 @@ $stepLabels = $currentProgram === 'sponsor'
                 <?php else: ?>
                     <dl class="wf-profile-facts" data-wf-application-review hidden><div><dt>Organization</dt><dd data-wf-review="organization"></dd></div>
                     <div data-wf-review-vendor hidden><dt>First experience</dt><dd data-wf-review="vendor_title"></dd></div></dl>
+                    <div class="wf-profile-bio" data-wf-review-description></div>
                 <?php endif; ?>
                 <p class="wf-review-note"><?= $editingApplication ? 'Your application is in review. The club team sees your saved changes automatically.' : 'The club team will review your application. There’s no payment at this step.' ?></p>
                 <div class="wf-application-actions">
