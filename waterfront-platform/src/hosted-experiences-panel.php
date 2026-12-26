@@ -79,7 +79,7 @@ $newProposalError=!empty($error) && inputText($_POST,'action')==='host-experienc
         <p><a class="wf-row-action" href="?view=hosted-experiences&amp;draft=intake#new-host-experience">Use my first experience idea</a></p>
         <?php endif; ?>
         <?php if ($prefillFirstIdea): ?><p>Your idea is prefilled below. Review it and add the confirmed date, venue and capacity.</p>
-            <?php if (!empty($firstIdea['vendor_price'])): ?><p><strong>Member pricing proposed in your application:</strong> <?= h($firstIdea['vendor_price']) ?>. No checkout is enabled by this draft.</p><?php endif; ?>
+            <?php if (!empty($firstIdea['vendor_price'])): ?><p><strong>Member pricing proposed in your application:</strong> <?= h(MembershipBilling::displayVendorPrice($firstIdea['vendor_price'])) ?>. No checkout is enabled by this draft.</p><?php endif; ?>
         <?php endif; ?>
         <?php startForm('host-experience-save',[],true);
         $draftExperience=$prefillFirstIdea ? ['title'=>$firstIdea['vendor_title'],'description'=>$firstIdea['vendor_plan']] : [];

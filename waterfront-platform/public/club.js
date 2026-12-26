@@ -45,6 +45,65 @@ const filters = [...document.querySelectorAll('[data-category]')];
 const activities = [...document.querySelectorAll('[data-activity]')];
 const empty = document.getElementById('filter-empty');
 
+const usd = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+for (const field of document.querySelectorAll('[data-wf-usd]')) {
+    const min = Number(field.dataset.minCents);
+    const max = Number(field.dataset.maxCents);
+    const message = 'Enter a USD amount with up to two decimal places, such as $1,234.56.';
+    field.addEventListener('beforeinput', event => {
+        if (event.inputType !== 'insertText' || event.isComposing) return;
+        const point = field.value.indexOf('.');
+        const start = field.selectionStart;
+        const end = field.selectionEnd;
+        if (event.data === '.' && point >= 0 && start === end) {
+            event.preventDefault();
+            field.setSelectionRange(point + 1, point + 1);
+        } else if (point >= 0 && start > point && start === end && /^\d$/.test(event.data)) {
+            // Replace the padded cent digit as the user types.
+            if (start === field.value.length) event.preventDefault();
+            else field.setSelectionRange(start, start + 1);
+        }
+    });
+    field.addEventListener('input', event => {
+        const raw = field.value.trim();
+        const cursor = field.selectionStart;
+        const point = raw.indexOf('.');
+        field.setCustomValidity('');
+        if (!raw || raw === '$' || (event.inputType?.startsWith('delete') && raw === '$.00')) {
+            field.value = '';
+            return;
+        }
+        const editing = (event.inputType === 'insertText' && event.data?.length === 1) || event.inputType?.startsWith('delete');
+        const value = editing ? raw.replaceAll(',', '') : raw;
+        const match = value.match(/^\$?(\d*|\d{1,3}(?:,\d{3})+)(?:\.(\d{0,2}))?$/);
+        if (!match || (!match[1] && point < 0)) {
+            field.setCustomValidity(message);
+            return;
+        }
+        const dollars = match[1].replaceAll(',', '');
+        const cents = Number(dollars) * 100 + Number((match[2] || '').padEnd(2, '0'));
+        if (cents > max || cents < min) {
+            field.setCustomValidity(`Enter an amount between ${usd.format(min / 100)} and ${usd.format(max / 100)}.`);
+            if (cents > max) return;
+        }
+        field.value = usd.format(cents / 100);
+        const decimal = field.value.indexOf('.');
+        if (point >= 0 && cursor > point) {
+            const position = decimal + cursor - point;
+            field.setSelectionRange(position, position);
+        } else {
+            const remaining = raw.slice(cursor, point < 0 ? raw.length : point).replace(/\D/g, '').length;
+            let position = decimal;
+            for (let i = 0; i < remaining && position > 1; i++) {
+                position--;
+                if (field.value[position] === ',') position--;
+            }
+            field.setSelectionRange(position, position);
+        }
+    });
+    if (field.value) field.dispatchEvent(new Event('input'));
+}
+
 for (const [index, input] of document.querySelectorAll('[data-wf-address]').entries()) {
     const panel = document.createElement('div');
     panel.className = 'wf-address-suggestions';

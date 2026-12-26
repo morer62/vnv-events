@@ -14,6 +14,12 @@ $pagePolicy = "Content-Security-Policy: default-src 'self'; base-uri 'none'; for
 header($pagePolicy);
 
 function h(string|int|null $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function wfMoneyInput(string $name, string $value='', int $maxCents=99999999, int $minCents=0, bool $required=true): string
+{
+    return '<input type="text" inputmode="decimal" autocomplete="off" data-wf-usd data-min-cents="'.$minCents
+        .'" data-max-cents="'.$maxCents.'" placeholder="$0.00"'.($required?' required':'')
+        .' name="'.h($name).'" value="'.h($value).'">';
+}
 function memberInitials(string $name): string
 {
     preg_match_all('/(?:^|[\s-])(\p{L})/u',$name,$letters);
@@ -150,7 +156,7 @@ function partnerWorkspaceTarget(?array $listing, string $person=''): string
 function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool $admin): void
 {
     if ($offer && $offer['state'] !== 'draft') {
-        echo '<p>Agreement: ' . h($offer['state']) . ' · $' . h(number_format((int)$offer['amount_cents']/100,2)) . ' USD</p>';
+        echo '<p>Agreement: ' . h($offer['state']) . ' · ' . h(MembershipBilling::dollars((int)$offer['amount_cents'])) . ' USD</p>';
         if ($offer['paid_at']) echo '<p>Level 1 activated this ' . h($offer['program'] === 'sponsor' ? 'sponsor' : 'member') . ' term. It ends ' . h(eastern($offer['ends_at'])) . '.</p>';
         elseif ($offer['verified_at']) echo '<p>Provider payment verified. Membership is not active until Level 1 reviews and activates it.</p>';
         if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
@@ -186,8 +192,7 @@ function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool 
     startForm('membership-offer-save',['request'=>$requestId]);
     echo '<label>Program <select name="program" required><option value="member"' . (($offer['program'] ?? 'member')==='member'?' selected':'') . '>Club member</option><option value="sponsor"' . (($offer['program'] ?? '')==='sponsor'?' selected':'') . '>Annual sponsor (approved profile required)</option></select></label>';
     echo '<label>Concept <input name="concept" required maxlength="160" value="' . h($offer['concept'] ?? '') . '"></label>';
-    echo '<label>Membership total (USD) <input name="amount" type="number" inputmode="decimal" min="0.01" max="999999.99" step="0.01" required value="'
-        . h($offer ? number_format((int)$offer['amount_cents']/100,2,'.','') : '') . '"></label>';
+    echo '<label>Membership total (USD) '.wfMoneyInput('amount',$offer ? MembershipBilling::dollars((int)$offer['amount_cents']) : '',99999999,1).'</label>';
     echo '<label>Approved agreement text <textarea name="agreement" required maxlength="20000" rows="10">'
         . h($offer['agreement_text'] ?? '') . '</textarea></label>';
     echo '<p>The exact text and total are locked when issued. No default legal terms are inserted.</p>';
@@ -813,7 +818,7 @@ $profileSlots = $profileExtras['slots'] ?? []; ?>
 if ($membershipEnabled && $isMemberProfile && $home['membership_offers']): ?>
 <h2>Membership agreements</h2>
 <?php foreach ($home['membership_offers'] as $offer): ?><article class="wf-block"><h3><?= h($offer['concept']) ?></h3>
-<p><?= h($offer['program']==='sponsor'?'Annual sponsor offer':'Annual club membership offer') ?> · $<?= h(number_format((int)$offer['amount_cents']/100,2)) ?> USD · <?= h($offer['paid_at'] ? 'Activated by the club' : ($offer['verified_at'] ? 'Payment verified; awaiting Level 1 activation' : ($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature'))) ?></p>
+<p><?= h($offer['program']==='sponsor'?'Annual sponsor offer':'Annual club membership offer') ?> · <?= h(MembershipBilling::dollars((int)$offer['amount_cents'])) ?> USD · <?= h($offer['paid_at'] ? 'Activated by the club' : ($offer['verified_at'] ? 'Payment verified; awaiting Level 1 activation' : ($offer['state']==='signed'?'Signed, awaiting payment':'Ready for your signature'))) ?></p>
 <details><summary>Read the exact agreement</summary><div><?= nl2br(h($offer['agreement_text'])) ?></div></details>
 <?php if ($offer['state']==='offered'): startForm('membership-offer-sign',['offer'=>$offer['id']],true); ?>
 <label>Type your full signature name <input name="signature_name" required maxlength="120" autocomplete="name"></label>
@@ -1204,7 +1209,7 @@ if (!empty($annualPath['program'])):
     elseif ($admin): startForm('annual-membership-approve',['request'=>$applicant['request_id']]);
         if ($annualPath['vendor_title']): $reviewBusiness=$club->sponsors()->details($u,$applicant['id']); ?><p><strong>First experience: <?= h($annualPath['vendor_title']) ?></strong><br>
         <?php if (!empty($reviewBusiness['first_experience_id'])): ?><a href="?view=operations&amp;section=events&amp;details=<?= h($reviewBusiness['first_experience_id']) ?>">View full experience</a>
-        <?php else: ?><?= h($annualPath['vendor_plan']) ?><?php endif; ?><br>Preferred member price: <?= h($annualPath['vendor_price']) ?></p>
+        <?php else: ?><?= h($annualPath['vendor_plan']) ?><?php endif; ?><br>Preferred member price: <?= h(MembershipBilling::displayVendorPrice($annualPath['vendor_price'] ?? '')) ?></p>
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
         if ($annualPath['program']==='sponsor'): ?><p><a href="?view=operations&amp;section=sponsors&amp;person=<?= h($applicant['id']) ?>#sponsor-details">Open sponsor profile</a></p><?php endif;
         button('Authorize annual payment');

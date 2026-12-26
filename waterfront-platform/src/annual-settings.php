@@ -2,7 +2,7 @@
 declare(strict_types=1);
 $rates = $club->billing()->configuration();
 $gate = $club->billing()->gate();
-$amount = static fn (?int $cents): string => $cents===null?'':number_format($cents/100,2,'.','');
+$amount = static fn (?int $cents): string => $cents===null?'':MembershipBilling::dollars($cents);
 $active = null;
 foreach ($club->paymentProviders()->list($u) as $providerRow) {
     if (!empty($providerRow['is_active'])) { $active=$providerRow; break; }
@@ -57,9 +57,9 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
     <?php if (inputText($_GET,'edit')==='1' || $isBillingRetry): ?>
     <div class="wf-list-detail wf-billing-editor" id="billing-editor"><h3>Edit rates and schedule</h3><?php startForm('membership-billing-save'); ?>
         <div class="wf-annual-fields">
-            <label>Standard member (USD per year) <input type="number" min="1" max="99999.99" step="0.01" name="member_price" value="<?= h($billingInput('member_price',$amount((int)$rates['member_cents']))) ?>" required></label>
-            <label>Founding member (USD for the first year) <input type="number" min="1" max="99999.99" step="0.01" name="founder_price" value="<?= h($billingInput('founder_price',$amount((int)$rates['founder_cents']))) ?>" required></label>
-            <label>Vendor / Sponsor (USD per year) <input type="number" min="1" max="99999.99" step="0.01" name="sponsor_price" value="<?= h($billingInput('sponsor_price',$amount($rates['sponsor_cents']===null?null:(int)$rates['sponsor_cents']))) ?>"></label>
+            <label>Standard member (USD per year) <?= wfMoneyInput('member_price',$billingInput('member_price',$amount((int)$rates['member_cents'])),9999999,100) ?></label>
+            <label>Founding member (USD for the first year) <?= wfMoneyInput('founder_price',$billingInput('founder_price',$amount((int)$rates['founder_cents'])),9999999,100) ?></label>
+            <label>Vendor / Sponsor (USD per year) <?= wfMoneyInput('sponsor_price',$billingInput('sponsor_price',$amount($rates['sponsor_cents']===null?null:(int)$rates['sponsor_cents'])),9999999,100,false) ?></label>
             <label>Checkout opens (Eastern) <input type="datetime-local" name="opens_at" min="<?= h(substr(str_replace(' ','T',MembershipBilling::MINIMUM_OPEN),0,16)) ?>" value="<?= h($billingInput('opens_at',$gate['opens_at']?easternInput($gate['opens_at']):'')) ?>"></label>
         </div>
         <p class="wf-form-help">Leaving the sponsor price blank prevents sponsor payment authorization. Changes never reprice a founding reservation or previously authorized charge.</p>

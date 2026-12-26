@@ -121,7 +121,7 @@ $offer=$statement['id'];
 $check((int)$statement['amount_cents']===10150 && $statement['state']==='direct','Authorization uses locked annual price without estimate or signed offer');
 $check(!$billing->statements($other),'Statements are scoped to account');
 $vendor=['organization'=>'Fixture Vendor','description'=>'Fixture business','vendor'=>'1','vendor_title'=>'Waterfront morning',
-    'vendor_plan'=>'Monthly small-group wellness experience','vendor_price'=>'$15 for members; $25 regular'];
+    'vendor_plan'=>'Monthly small-group wellness experience','vendor_price'=>'$15.00'];
 $deny(fn()=>$billing->request($sponsor,array_diff_key($vendor,['vendor'=>true])),422);
 $sponsorOnly=$user('sponsor-only','sponsor');
 $billing->request($sponsorOnly,['organization'=>'Fixture Sponsor','description'=>'Sponsor without vendor commitments.','vendor'=>'0']);
@@ -253,7 +253,7 @@ $sponsors->savePreferences($business,['categories'=>['dining-social'],'social_in
 $deny(fn()=>$billing->submitSponsor($business),422);
 $deny(fn()=>$sponsors->review($admin,$business['id'],true),409);
 $deny(fn()=>$sponsors->details($other,$business['id']),404);
-$service=['title'=>'Workshop','min_price'=>'75','max_price'=>'150','description'=>str_repeat('a',2000)];
+$service=['title'=>'Workshop','min_price'=>'$75.00','max_price'=>'150','description'=>str_repeat('a',2000)];
 $deny(fn()=>$sponsors->saveService($business,array_replace($service,['max_price'=>'4']),$profilePhoto),422);
 $deny(fn()=>$sponsors->saveService($business,array_replace($service,['description'=>str_repeat('a',2001)]),$profilePhoto),422);
 $sponsors->saveService($business,$service,$profilePhoto);
@@ -262,10 +262,14 @@ $deny(fn()=>$sponsors->servicePhoto($other,$listing['id']),404);
 $check($listing['max_cents']==15000 && $listing['min_cents']==7500,'Portfolio prices are stored in cents');
 $event=['title'=>'Monthly brunch','description'=>'An experience for the family.','location'=>'QA venue','category'=>'family',
     'capacity'=>'16','starts'=>'2030-01-10T10:00','ends'=>'2030-01-10T12:00','deadline'=>'2030-01-09T10:00',
-    'street_address'=>'100 Main Street, Fort Lauderdale, FL','vendor_price'=>'$20 for members'];
+    'street_address'=>'100 Main Street, Fort Lauderdale, FL','vendor_price'=>'$1,234.56'];
 $deny(fn()=>$club->saveHostedExperience($business,$event),422);
 $check(!$club->hostedExperiences($business),'Missing commitment rolls back the entire experience');
 $id=$club->saveHostedExperience($business,$event+['monthly_commitment'=>'1']);
+$check($billing->path($business)['vendor_price']==='$1,234.56','The first experience keeps USD grouping and exact cents');
+$check(MembershipBilling::parseDollars('23')===2300 && MembershipBilling::parseDollars('0.01')===1 && MembershipBilling::dollars(123456)==='$1,234.56','Whole dollars, cents and grouped prices agree');
+$check(MembershipBilling::displayVendorPrice('$15 for members; $25 regular')==='$15 for members; $25 regular','Historical pricing notes are preserved');
+foreach (['1,25','23.123','-23','1e3','abc','$1,234,567.89'] as $invalid) $deny(fn()=>MembershipBilling::parseDollars($invalid),422);
 $deny(fn()=>$club->submitHostedExperience($business,$id),403);
 $deny(fn()=>$club->publishExperience($admin,$id,true),409);
 $check($sponsors->details($business,$business['id'])['first_experience_id']===$id && $billing->path($business)['vendor_title']==='Monthly brunch','First draft is linked to the application');

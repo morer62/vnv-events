@@ -230,12 +230,10 @@ final class Sponsors
             } else {
                 $title=trim(inputText($data,'title'));
                 if ($title==='' || mb_strlen($title)>120 || preg_match('/\p{C}/u',$title)) throw new ClubError('Enter a service title of up to 120 characters.');
-                $prices=[];
-                foreach (['min_price','max_price'] as $key) {
-                    $price=inputText($data,$key);
-                    if (!preg_match('/\A([0-9]{1,7})(?:\.([0-9]{1,2}))?\z/D',$price,$parts)) throw new ClubError('Enter both prices in US dollars.');
-                    $prices[]=(int)$parts[1]*100+(int)str_pad($parts[2] ?? '',2,'0');
-                }
+                $prices=[
+                    MembershipBilling::parseDollars(inputText($data,'min_price'),999999999),
+                    MembershipBilling::parseDollars(inputText($data,'max_price'),999999999),
+                ];
                 if ($prices[0]>$prices[1]) throw new ClubError('The maximum price must be at least the minimum price.');
                 $values=[$title,self::description($data),...$prices,time(),$jpeg];
                 if ($id==='') {

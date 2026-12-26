@@ -235,17 +235,17 @@ try {
     const billingView='view=operations&section=annual-billing';
     const billingPage=await (await fetch(base+'/index.php?'+billingView+'&edit=1',{headers:{Cookie:adminCookie}})).text();
     assert.match(billingPage,/Membership Pricing &amp; Payments/);
-    assert.match(billingPage,/value="290.00"/);
-    assert.match(billingPage,/value="101.50"/);
+    assert.match(billingPage,/value="\$290\.00"/);
+    assert.match(billingPage,/value="\$101\.50"/);
     assert.match(billingPage,/>Closed<\/strong>/);
     assert.doesNotMatch(billingPage,/wf-table-wrap[^>]+Membership rates and schedule/);
     const rateRetry=await webAction(billingView+'&edit=1',adminCookie,{action:'membership-billing-save',
-        member_price:'303.25',founder_price:'350.00',sponsor_price:'499.00',opens_at:'2027-01-08T09:30'});
+        member_price:'$303.25',founder_price:'$350.00',sponsor_price:'$499.00',opens_at:'2027-01-08T09:30'});
     assert.equal(rateRetry.status,422);
     const rateRetryHtml=await rateRetry.text();
     assert.match(rateRetryHtml,/The founding rate must be below the standard member price/);
-    assert.match(rateRetryHtml,/name="member_price" value="303\.25"/);
-    assert.match(rateRetryHtml,/name="sponsor_price" value="499\.00"/);
+    assert.match(rateRetryHtml,/name="member_price" value="\$303\.25"/);
+    assert.match(rateRetryHtml,/name="sponsor_price" value="\$499\.00"/);
     assert.match(rateRetryHtml,/name="opens_at"[^>]*value="2027-01-08T09:30"/);
     assert.match(rateRetryHtml,/<dt>Standard member<\/dt><dd>\$290\.00<\/dd>/,'invalid edits do not change the stored prices');
     assert.equal((await webAction(billingView,adminCookie,{action:'membership-billing-toggle',enabled:'1'})).status,422,'do not enable without an opening time');
@@ -514,7 +514,7 @@ try {
     assert.equal((await api('new-experience',manualDraft,admin.token)).status,200);
     const manualId=(await (await api('operations',undefined,admin.token)).json()).experiences.find(e=>e.title===manualDraft.title).id;
     for (const name of ['QA Member Seat','QA Sponsor Seat']) {
-        assert.equal((await api('ticket-draft-configure',{experience:manualId,kind:'type',name,price:'25.00'},admin.token)).status,200);
+        assert.equal((await api('ticket-draft-configure',{experience:manualId,kind:'type',name,price:'$25.00'},admin.token)).status,200);
     }
     assert.equal((await api('ticket-draft-configure',{experience:manualId,kind:'stage',name:'Manual allocation',
         starts:easternLocal(new Date(brunchStart.getTime()-48*3600000)),ends:draft.deadline,discount:0},admin.token)).status,200);

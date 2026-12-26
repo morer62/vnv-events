@@ -47,7 +47,7 @@ $canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
             <?php if ($typeNames): ?>
                 <ul class="wf-ticket-list">
                 <?php foreach ($ticketConfig['types'] as $type): ?>
-                    <li><strong><?= h($type['name']) ?></strong><span>$<?= h(number_format($type['price_cents'] / 100, 2)) ?></span>
+                    <li><strong><?= h($type['name']) ?></strong><span><?= h(MembershipBilling::dollars((int)$type['price_cents'])) ?></span>
                         <?php if ($type['description'] !== ''): ?><p><?= h($type['description']) ?></p><?php endif; ?>
                     </li>
                 <?php endforeach; ?>
@@ -58,7 +58,7 @@ $canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
                 <?php startForm('ticket-draft-configure', ['experience'=>$eventId, 'kind'=>'type']); ?>
                 <div class="wf-ticket-fields">
                     <label>Ticket name <input name="name" required maxlength="120"></label>
-                    <label>Price in USD <input name="price" type="number" min="0" max="999999.99" step=".01" required></label>
+                    <label>Price in USD <?= wfMoneyInput('price') ?></label>
                     <label class="wf-ticket-span">Description <textarea name="description" rows="2" maxlength="500"></textarea></label>
                 </div>
                 <?php button('Save ticket type'); ?>

@@ -18,7 +18,7 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
     </div>
     <?php if ($manage && ($service || $serviceError || inputText($_GET,'add_service')==='1')):
         $value=static fn(string $key,string $default=''):string=>$serviceError?inputText($_POST,$key):$default;
-        $price=static fn(string $key):string=>isset($service[$key])?number_format($service[$key]/100,2,'.',''):'';
+        $price=static fn(string $key):string=>isset($service[$key])?MembershipBilling::dollars((int)$service[$key]):'';
     ?>
     <div id="service-editor" class="wf-service-editor">
         <h3><?= $service ? 'Edit service' : 'Add a service' ?></h3>
@@ -30,8 +30,8 @@ if (!$own && $u['role']==='member' && MemberProfiles::enabled() && Community::co
         </label>
         <?php wfEditor('description',$value('description',$service['description'] ?? ''),Sponsors::DESCRIPTION_LIMIT,4,true,'Service description',showCount:true); ?>
         <div class="wf-annual-fields">
-            <label>From ($) <input name="min_price" inputmode="decimal" type="number" min="0" max="9999999.99" step=".01" required value="<?= h($value('min_price',$price('min_cents'))) ?>"></label>
-            <label>To ($) <input name="max_price" inputmode="decimal" type="number" min="0" max="9999999.99" step=".01" required value="<?= h($value('max_price',$price('max_cents'))) ?>"></label>
+            <label>From (USD) <?= wfMoneyInput('min_price',$value('min_price',$price('min_cents')),999999999) ?></label>
+            <label>To (USD) <?= wfMoneyInput('max_price',$value('max_price',$price('max_cents')),999999999) ?></label>
         </div>
         <div class="wf-actions"><button type="submit">Save service</button><a href="?view=<?= h($view) ?>#sponsor-services">Cancel</a></div>
         </form>

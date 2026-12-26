@@ -30,24 +30,13 @@ final class MembershipOffers
         return $value;
     }
 
-    private static function cents(string $amount): int
-    {
-        $amount = trim($amount);
-        if (!preg_match('/\A([0-9]{1,6})(?:\.([0-9]{1,2}))?\z/', $amount, $match)) {
-            throw new ClubError('Enter a USD amount with up to two decimal places.');
-        }
-        $cents = (int)$match[1] * 100 + (int)str_pad($match[2] ?? '', 2, '0');
-        if ($cents < 1) throw new ClubError('The membership amount must be greater than zero.');
-        return $cents;
-    }
-
     public function saveDraft(array $operator, string $requestId, string $concept, string $amount, string $agreement, string $program = 'member'): string
     {
         $this->enabled();
         $this->club->staffOnly($operator);
         $concept = self::text($concept, 160, 'a membership concept');
         $agreement = self::text($agreement, 20000, 'the approved agreement text');
-        $cents = self::cents($amount);
+        $cents = MembershipBilling::parseDollars($amount,99999999,1);
         if (!in_array($program, ['member','sponsor'], true)) throw new ClubError('Choose a valid membership program.');
         $this->db->beginTransaction();
         try {
@@ -188,7 +177,7 @@ final class MembershipOffers
             <div>The Waterfront Mom Club · Operated by VNV Events</div><div class="rule"></div>
             <h1>Membership Agreement</h1><p>Reference: ' . self::escape($offer['id']) . '<br>Member: ' . self::escape($offer['member_name']) .
             '<br>Email: ' . self::escape($offer['member_email']) . '<br>Concept: ' . self::escape($offer['concept']) .
-            '<br>Total: $' . number_format((int)$offer['amount_cents']/100,2) . ' USD</p>
+            '<br>Total: ' . MembershipBilling::dollars((int)$offer['amount_cents']) . ' USD</p>
             <div class="agreement">' . $body . '</div><h2>Electronic signature</h2>' . $signature .
             '<p>Signed by ' . self::escape($name) . ' on ' . self::escape($date) . '.</p>
             <p class="small">The member consented to sign this exact agreement electronically. IP: ' . self::escape($ip) . '.</p>

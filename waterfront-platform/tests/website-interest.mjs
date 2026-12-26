@@ -384,13 +384,18 @@ try {
             await page.screenshot({path:join(dir,`${program}-profile-desktop.png`),animations:'disabled'});
             if (program==='sponsor') {
                 await wizard.getByRole('link',{name:'Add first experience'}).click();
+                await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
                 const experience=page.locator('#new-host-experience');
                 await experience.getByLabel('Title',{exact:true}).fill('QA January brunch');
                 await experience.getByLabel('Venue name').fill('QA test venue');
                 await experience.getByLabel('Capacity').fill('15');
                 await experience.getByLabel('Street address').fill('100 N Andrews Ave, Fort Lauderdale, FL');
                 await experience.getByLabel('Description',{exact:true}).fill('A fictional monthly waterfront group brunch.');
-                await experience.getByLabel('Preferred pricing for members').fill('Example: $15 for members.');
+                const memberPrice=experience.getByLabel('Preferred pricing for members');
+                await memberPrice.pressSequentially('23');
+                assert.equal(await memberPrice.inputValue(),'$23.00');
+                await memberPrice.pressSequentially('45.67');
+                assert.equal(await memberPrice.inputValue(),'$2,345.67');
                 await experience.getByRole('checkbox',{name:/one experience each month/}).check();
                 await experience.getByLabel('Start (Eastern)').fill('2030-01-10T10:00');
                 await experience.getByLabel('End (Eastern)',{exact:true}).fill('2030-01-10T12:00');
@@ -469,11 +474,14 @@ try {
                 await annual.getByText('In review',{exact:true}).waitFor();
                 const portfolio=page.locator('#sponsor-services');
                 await portfolio.getByRole('link',{name:'Add service'}).click();
+                await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
                 await portfolio.getByLabel('Service title').fill('QA Private brunch');
                 await portfolio.getByLabel('Service description').fill('**Includes**\n- Catering\n- Music');
                 assert.match(await portfolio.locator('[data-wf-count]').innerText(),/2,000/);
-                await portfolio.getByLabel('From ($)').fill('150');
-                await portfolio.getByLabel('To ($)').fill('450');
+                await portfolio.getByLabel('From (USD)').fill('150');
+                await portfolio.getByLabel('To (USD)').fill('1,450.50');
+                assert.equal(await portfolio.getByLabel('From (USD)').inputValue(),'$150.00');
+                assert.equal(await portfolio.getByLabel('To (USD)').inputValue(),'$1,450.50');
                 await portfolio.getByLabel('Service photo').setInputFiles({name:'service.png',mimeType:'image/png',
                     buffer:execFileSync('php',['-r','imagepng(imagecreatetruecolor(40,30));'],{env,windowsHide:true})});
                 await portfolio.getByRole('button',{name:'Save service'}).click();

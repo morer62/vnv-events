@@ -471,6 +471,7 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 }
 @media(max-width:530px) { .wf-onboarding-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .wf-annual-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:12px; }
+.wf-panel #content input[data-wf-usd] { font-variant-numeric:tabular-nums; }
 .wf-annual-statements { display:grid; gap:10px; }
 .wf-annual-statement {
     border:1px solid #c9d9ce; border-radius:12px; background:#fff;

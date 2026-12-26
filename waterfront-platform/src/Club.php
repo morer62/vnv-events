@@ -1617,9 +1617,8 @@ final class Club
             if ($kind === 'type') {
                 $name = trim((string)($data['name'] ?? ''));
                 $description = trim((string)($data['description'] ?? ''));
-                $price = (string)($data['price'] ?? '');
-                if ($name === '' || mb_strlen($name) > 120 || mb_strlen($description) > 500 || !preg_match('/\A([0-9]{1,6})(?:\.([0-9]{1,2}))?\z/', $price, $m)) throw new ClubError('Provide a ticket name, description and valid price.');
-                $cents = (int)$m[1]*100 + (int)str_pad($m[2] ?? '',2,'0');
+                if ($name === '' || mb_strlen($name) > 120 || mb_strlen($description) > 500) throw new ClubError('Provide a ticket name and a description of up to 500 characters.');
+                $cents = MembershipBilling::parseDollars((string)($data['price'] ?? ''));
                 $this->query('INSERT INTO club_event_ticket_types (id,experience_id,name,description,price_cents) VALUES (?,?,?,?,?)', [self::issueId(),$eventId,$name,$description,$cents]);
             } elseif ($kind === 'stage') {
                 $name = trim((string)($data['name'] ?? ''));

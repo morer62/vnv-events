@@ -23,7 +23,27 @@ final class MembershipBilling
 
     public static function cutoff(): int { return (new DateTimeImmutable(self::FOUNDING_CLOSE, new DateTimeZone(self::ET)))->getTimestamp(); }
     public static function date(int $timestamp): string { return (new DateTimeImmutable('@'.$timestamp))->setTimezone(new DateTimeZone(self::ET))->format('j M Y · g:i A T'); }
-    public static function dollars(int $cents): string { return '$' . number_format($cents / 100, 2); }
+    public static function dollars(int $cents): string { return '$' . number_format($cents / 100, 2, '.', ','); }
+
+    public static function parseDollars(string $value, int $maxCents=99999999, int $minCents=0): int
+    {
+        $value=trim($value);
+        if (!preg_match('/\A\$?([0-9]{1,7}|[0-9]{1,3}(?:,[0-9]{3}){1,2})(?:\.([0-9]{1,2}))?\z/D',$value,$parts)) {
+            throw new ClubError('Enter a USD amount with up to two decimal places, such as $1,234.56.');
+        }
+        $cents=(int)str_replace(',','',$parts[1])*100+(int)str_pad($parts[2] ?? '',2,'0');
+        if ($cents<$minCents || $cents>$maxCents) {
+            throw new ClubError('Enter an amount between '.self::dollars($minCents).' and '.self::dollars($maxCents).'.');
+        }
+        return $cents;
+    }
+
+    // Older applications can contain a written pricing proposal, including more than one amount.
+    public static function displayVendorPrice(string $value): string
+    {
+        try { return self::dollars(self::parseDollars($value)); }
+        catch (ClubError) { return $value; }
+    }
 
     public static function install(PDO $db): void
     {
@@ -53,21 +73,13 @@ final class MembershipBilling
             [$id,$program,$createdAt < self::cutoff() ? (int)$rates['founder_cents'] : null,time()]);
     }
 
-    private static function cents(string $value): int
-    {
-        if (!preg_match('/\A(\d{1,5})(?:\.(\d{1,2}))?\z/D',trim($value),$m)) throw new ClubError('Enter a USD amount with up to two decimals.');
-        $cents = (int)$m[1] * 100 + (int)str_pad($m[2] ?? '',2,'0');
-        if ($cents < 100) throw new ClubError('An annual price must be at least $1.');
-        return $cents;
-    }
-
     public function save(array $admin, string $member, string $founder, string $sponsor, string $datetime, bool $enabled): void
     {
         $this->club->staffOnly($admin,true);
-        $member = self::cents($member);
-        $founder = self::cents($founder);
+        $member = self::parseDollars($member,9999999,100);
+        $founder = self::parseDollars($founder,9999999,100);
         if ($founder >= $member) throw new ClubError('The founding rate must be below the standard member price.');
-        $sponsor = trim($sponsor) === '' ? null : self::cents($sponsor);
+        $sponsor = trim($sponsor) === '' ? null : self::parseDollars($sponsor,9999999,100);
         $opens = null;
         if ($datetime !== '') {
             $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$datetime,new DateTimeZone(self::ET));
@@ -199,12 +211,13 @@ final class MembershipBilling
                 $this->club->sponsors()->save($member,array_filter(array_intersect_key($input,array_flip(['organization','description','website'])), 'is_string'));
                 if (($input['vendor'] ?? '') === '1') {
                     $values = [];
-                    foreach (['vendor_title'=>140,'vendor_plan'=>600,'vendor_price'=>250] as $key=>$length) {
+                    foreach (['vendor_title'=>140,'vendor_plan'=>600] as $key=>$length) {
                         $value = is_string($input[$key] ?? null) ? trim($input[$key]) : '';
                         if ($value==='' || mb_strlen($value)>$length || str_contains($value,"\0"))
                             throw new ClubError('Add your first experience and preferred member pricing.');
                         $values[] = $value;
                     }
+                    $values[]=self::dollars(self::parseDollars(inputText($input,'vendor_price')));
                     if (($input['monthly_commitment'] ?? '') !== '1') throw new ClubError('Confirm your monthly experience commitment.');
                     $this->q('UPDATE club_membership_paths SET vendor_title=?,vendor_plan=?,vendor_price=? WHERE user_id=?',[...$values,$member['id']]);
                 } else {
@@ -244,8 +257,7 @@ final class MembershipBilling
             $proposal=$this->q("SELECT e.title,e.description FROM club_experiences e JOIN club_experience_hosts h ON h.experience_id=e.id
                 WHERE e.id=? AND h.user_id=? AND e.status='draft' AND h.review_state='draft'",[$experience,$id])->fetch();
             if (!$proposal) throw new ClubError('Choose a draft from your own organization.',403);
-            $price=trim(inputText($data,'vendor_price'));
-            if (!$price || mb_strlen($price)>250 || preg_match('/\p{C}/u',$price)) throw new ClubError('Add your preferred member pricing.');
+            $price=self::dollars(self::parseDollars(inputText($data,'vendor_price')));
             if (!isChecked($data,'monthly_commitment')) throw new ClubError('Confirm your monthly experience commitment.');
             $this->q('UPDATE club_sponsor_details SET first_experience_id=? WHERE user_id=?',[$experience,$id]);
             $this->q('UPDATE club_membership_paths SET vendor_title=?,vendor_plan=?,vendor_price=? WHERE user_id=?',
