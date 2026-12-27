@@ -48,7 +48,53 @@
 .wf-panel #content .wf-club-event-card .wf-user-badge { white-space: normal; }
 .wf-panel #content .wf-club-event-details .wf-row-actions { flex-wrap: wrap; }
 .wf-panel #content .wf-club-event-details .wf-row-action { white-space: normal; min-height: 44px; }
+.wf-panel #content .wf-club-event-details h2 {
+    font: 400 clamp(2.1rem,4vw,3.35rem)/1.08 var(--serif,"Baskervville",Georgia,serif);
+    color: #183e34;
+}
+.wf-panel #content .wf-experience-actions {
+    scroll-margin-top: 5.5rem;
+    border-radius: .95rem;
+    background: #fffdf8;
+    border: 1px solid #e1ded1;
+    padding: clamp(.85rem,2vw,1.35rem);
+}
+.wf-panel #content .wf-experience-actions p { margin: .55rem 0 0; color: #486052; font-size: .91rem; }
+.wf-panel #content .wf-event-options, .wf-experience-host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+}
+.wf-panel #content .wf-event-options form { margin: 0; }
+.wf-panel #content .wf-event-options :is(a,button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-height: 44px;
+    padding: .55rem 1rem;
+    border-radius: 2rem;
+    text-align: center;
+    white-space: normal;
+}
+.wf-panel #content .wf-event-options :is(button,.button) { background: #194838; color: #fff!important; }
+.wf-panel #content .wf-event-options :is(button,.button):hover { background: #0e3427; color: #fff!important; }
+.wf-panel #content .wf-event-options form:has([name="checked"][value="0"]) button {
+    background: #eff4eb;
+    color: #214f40!important;
+}
+.wf-panel #content .wf-event-options form:has([name="checked"][value="0"]) button:hover { background: #dae5db; }
+.wf-panel #content .wf-club-event-details .wf-club-event-facts p { align-items: flex-start; }
+.wf-panel #content .wf-club-event-details .wf-club-event-facts svg { margin-top: .17rem; }
+.wf-panel #content .wf-event-options svg { width: 1.1rem; height: 1.1rem; }
+.wf-experience-host img { border-radius: 50%; object-fit: cover; border: 1px solid #dfcfab; }
+.wf-panel #content .wf-experience-host .kicker { margin: 0 0 .2rem; color: #826125; font-size: .72rem; }
+.wf-panel #content .wf-host-conversation > p { flex-basis: 100%; font-weight: 400; margin-top: 0; }
 @media (max-width: 600px) {
+    .wf-panel #content .wf-event-options { width: 100%; }
+    .wf-panel #content .wf-event-options > * { flex: 1 1 auto; }
+    .wf-panel #content .wf-event-options button { width: 100%; }
     .wf-panel #content .wf-ticket-links > * { flex: 1 1 100%; }
     .wf-panel #content .wf-ticket-links button { width: 100%; }
 }

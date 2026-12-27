@@ -4,7 +4,6 @@ $open=time()<min((int)$e['deadline'],(int)$e['starts_at']);
 ?>
 <section class="wf-invite-panel" aria-label="Organizer registration">
     <h3>Register with the organizer</h3>
-    <?php if (!empty($e['host_organization'])): ?><p>Hosted by <strong><?= h($e['host_organization']) ?></strong>.</p><?php endif; ?>
     <?php if (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded.</p>
     <?php elseif ($rsvpStatus==='confirmed' && !empty($reservation['verified_at'])): ?><p>The organizer verified your payment and confirmed your place.</p>
     <?php elseif ($rsvpStatus==='confirmed'): ?><p>Your place is confirmed by the organizer.</p>

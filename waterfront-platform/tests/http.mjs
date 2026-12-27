@@ -686,6 +686,12 @@ try {
     assert.deepEqual(Object.keys(appTabs(await (await webRead(weekView,memberMobileCookie)).text())),['home','community','profile','experiences','week']);
     assert.deepEqual(Object.keys(appTabs(await (await appEntry(sponsor.token)).text())),['home','community','profile','experiences','hosted-experiences']);
     assert.doesNotMatch(await (await webRead('view=mine',memberCookie)).text(),/QA Organizer Wellness Session/);
+    const plan = {action:'experience-calendar',experience:organizerId,checked:'1'};
+    assert.equal((await webAction(organizerMember,memberCookie,plan)).status,303);
+    assert.match(await weekCard(memberCookie),/My plans/);
+    assert.match(await (await webRead('view=mine',memberCookie)).text(),/QA Organizer Wellness Session/);
+    assert.doesNotMatch(await (await webRead('view=mine',sponsorCookie)).text(),/QA Organizer Wellness Session/);
+    assert.equal((await webAction(organizerMember,memberCookie,{...plan,checked:'0'})).status,303);
     const organizerRoster=hostedView+'&event='+organizerId;
     assert.match(await (await webRead(organizerRoster,sponsorCookie)).text(),/Invite returning guests/);
     assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'invite-previous-guests',experience:organizerId,source:hostEventId,'guests[]':guest.user.id})).status,303);
@@ -706,6 +712,7 @@ try {
     assert.doesNotMatch(await (await webRead(organizerRoster,sponsorCookie)).text(),/Awaiting organizer confirmation/);
     assert.equal((await webAction(organizerMember,memberCookie,{...personalTicket,checked:'0'})).status,303);
     assert.match(await weekCard(memberCookie),/Remove from interests/);
+    assert.equal((await webAction(organizerMember,memberCookie,plan)).status,303);
     assert.equal((await webAction(organizerMember,memberCookie,{action:'request-organizer-confirmation',experience:organizerId})).status,303);
     assert.match(await (await webRead('view=mine',memberCookie)).text(),/Awaiting organizer confirmation/);
     assert.match(await weekCard(memberMobileCookie),/Awaiting organizer confirmation/);
@@ -721,6 +728,8 @@ try {
     assert.match(paymentRoster,/Verify payment &amp; confirm/);
     assert.match(paymentRoster,/0 confirmed/);
     assert.equal((await webAction(organizerRoster,sponsorCookie,{action:'verify-organizer-payment',experience:organizerId,reservation:organizerTicket})).status,303);
+    assert.match(await (await webRead('view=mine',memberCookie)).text(),/Payment verified by organizer/);
+    assert.equal((await webAction(organizerMember,memberCookie,{...plan,checked:'0'})).status,303);
     assert.match(await (await webRead('view=mine',memberCookie)).text(),/Payment verified by organizer/);
     assert.match(await weekCard(memberMobileCookie),/Payment verified by organizer/);
     assert.doesNotMatch(await weekCard(memberMobileCookie),/Paid|Remove from interests/);

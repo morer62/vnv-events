@@ -114,7 +114,7 @@ function clubHome(Club $club, ?array $u, bool $webDiscovery=false): array
     $active = ($u['status'] ?? null) === 'active';
     $member = $active && $u['role'] === 'member';
     $preview = $webDiscovery && $u && $club->billing()->discoveryPreview($u);
-    $community = $member ? $club->community() : null;
+    $community = $member || ($preview && $club->paidPreview($u)) ? $club->community() : null;
     $profileOwner = ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && in_array($u['status'], ['pending','active'], true);
     $reviewHost=$webDiscovery && $profileOwner && $club->sponsors()->canReviewHosted($u);
     return [
@@ -126,11 +126,12 @@ function clubHome(Club $club, ?array $u, bool $webDiscovery=false): array
         'discovery_preview' => $preview,
         'experiences' => $preview || $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id']),$u['id'],showCover:$preview) : [],
         'external_tickets' => $member ? $club->externalTickets($u) : [],
+        'calendar_plans' => $member || $preview ? $club->calendarPlans($u) : [],
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],
         'community_enabled' => Community::enabled(),
         'member_profile' => $profileOwner ? $club->community()->profile($u) : null,
-        'galleries' => $community && Community::enabled() ? $community->galleries($u) : [],
+        'galleries' => $member && Community::enabled() ? $community->galleries($u) : [],
         'blocked_members' => $community ? $community->blockedMembers($u) : [],
         'connections' => $community && Community::connectionsEnabled() ? $community->connections($u) : null,
         'sponsor_profile' => ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) ? $club->sponsors()->profile($u) : null,
@@ -389,6 +390,10 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             if (!Editorial::enabled()) throw new ClubError('Editorial activity is not available.', 404);
             $club->mark($u, inputText($data, 'item'), in_array($data['checked'] ?? null, ['1', true], true));
             return ['message'=>'Saved.'];
+        case 'experience-calendar':
+            if (!in_array($data['checked'] ?? null,['1','0'],true)) throw new ClubError('Choose whether to add or remove this date.');
+            $club->setCalendarPlan($u,inputText($data,'experience'),isChecked($data,'checked'));
+            return ['message'=>isChecked($data,'checked') ? 'Added to your calendar. Save your spot separately if registration is required.' : 'Removed from your calendar.'];
         case 'experience-interest':
             $club->interest($u, inputText($data,'experience'), isChecked($data,'checked'));
             return ['message'=>isChecked($data,'checked') ? 'Saved to your interests. No place has been reserved.' : 'Removed from your interests.'];

@@ -89,7 +89,7 @@ final class Sponsors
         $admin = $viewer['role']==='admin';
         if ($admin) $this->club->staffOnly($viewer,true);
         if (!$owner && !$admin) {
-            if ($viewer['role']!=='member' || !$this->club->memberAccess()->active($viewer['id'])
+            if ($viewer['role']!=='member' || (!$this->club->memberAccess()->active($viewer['id']) && !$this->club->paidPreview($viewer))
                 || !$this->visibleTo($viewer,$id)) {
                 throw new ClubError('Sponsor profile not available.',404);
             }

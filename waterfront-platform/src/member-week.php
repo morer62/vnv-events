@@ -3,14 +3,19 @@ $offset = max(-52,min(52,(int)inputText($_GET,'offset')));
 $monday = (new DateTimeImmutable('monday this week', new DateTimeZone('America/New_York')))
     ->setTime(0,0)->modify($offset.' weeks');
 $next = $monday->modify('+1 week');
-$items = $club->week($u,$monday->getTimestamp(),$next->getTimestamp());
+$items = $home['discovery_preview'] ? array_filter($home['experiences'],static fn(array $event):bool =>
+    $event['starts_at'] >= $monday->getTimestamp() && $event['starts_at'] < $next->getTimestamp())
+    : $club->week($u,$monday->getTimestamp(),$next->getTimestamp());
 $states = ['confirmed'=>'Confirmed','requested'=>'Awaiting organizer confirmation',
     'invited'=>'Invitation','waitlist'=>'Waiting list'];
 $counts = ['My plans'=>0,'Interested'=>0,'Explore'=>0];
 foreach ($items as &$item) {
-    $item['saved'] = in_array($item['id'],$interests,true);
+    $item['status'] ??= '';
+    $item['checked_in_at'] ??= null;
+    $item['saved'] = in_array($item['id'],$interests??[],true);
+    $item['planned'] = in_array($item['id'],$home['calendar_plans'],true);
     $item['ticket_note'] = $item['method']==='organizer' && in_array($item['id'],$home['external_tickets'],true);
-    $item['group'] = isset($states[$item['status']]) || $item['ticket_note'] ? 'My plans' : ($item['saved'] ? 'Interested' : 'Explore');
+    $item['group'] = isset($states[$item['status']]) || $item['ticket_note'] || $item['planned'] ? 'My plans' : ($item['saved'] ? 'Interested' : 'Explore');
     $counts[$item['group']]++;
 }
 unset($item);
@@ -45,7 +50,7 @@ unset($item);
         <div class="wf-club-event-actions">
             <?php if ((int)$item['ends_at']>time()): ?>
                 <a class="wf-row-action" href="?view=experiences&amp;details=<?= h($item['id']) ?>#discover-details">View experience</a>
-                <?php if (!$planned): startForm('experience-interest',['experience'=>$item['id'],'checked'=>$item['saved']?'0':'1']);
+                <?php if ((!$planned || $item['planned']) && !$home['discovery_preview']): startForm('experience-interest',['experience'=>$item['id'],'checked'=>$item['saved']?'0':'1']);
                     button($item['saved']?'Remove from interests':'I’m interested'); endif; ?>
             <?php elseif ($planned && !$item['ticket_note']): ?><a class="wf-row-action" href="?view=mine&amp;tab=history">View history</a><?php endif; ?>
         </div>
@@ -53,7 +58,7 @@ unset($item);
         require __DIR__.'/member-ticket-actions.php'; ?>
     </article>
 <?php endforeach; ?>
-<?php if ($home['activities']): ?>
+<?php if (!$home['discovery_preview'] && $home['activities']): ?>
 <section id="ideas"><h2>Ideas for you</h2><p>On your own schedule. No reservation needed.</p>
     <div class="wf-club-events-grid">
     <?php foreach ($home['activities'] as $item): ?>

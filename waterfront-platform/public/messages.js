@@ -168,8 +168,8 @@
       update(data,true);
       if (input.value === body.get("message")) input.value = "";
       compose.querySelector('[name="photo_id"]')?.remove();
-      root.querySelector(".wf-chat-reply-note")?.remove();
       if (body.has("photo_id")) {
+        root.querySelector(".wf-chat-reply-note")?.remove();
         const clean = new URL(window.location.href);
         clean.searchParams.delete("photo_id");
         window.history.replaceState(null,"",clean);

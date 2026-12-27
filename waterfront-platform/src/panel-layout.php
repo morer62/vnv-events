@@ -81,6 +81,9 @@ function panelNavigation(array $u, array $home): array
         $links=[['Home','?view=home','home','home']];
         if (!empty($home['discovery_preview'])) {
             $links[]=['Discover','?view=experiences','calendar','experiences'];
+            $links[]=['My Events','?view=mine','ticket','mine'];
+            $links[]=['This Week','?view=week','calendar','week'];
+            if ($home['connections'] !== null && MemberProfiles::enabled()) $links[]=['Messages','?view=messages','chat','messages'];
             if (MemberProfiles::enabled()) $links[]=['Community map','?view=community','pin','community'];
         }
         $links[]=['My Profile','?view=profile','user','profile'];
@@ -167,7 +170,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
   <?php if ($lounge): ?><a class="wf-lounge-wordmark" href="?view=home" aria-label="The Waterfront Mom Club home">
     <span>The Waterfront</span><strong>Mom Club</strong><small>A VNV Events Community</small></a><?php endif; ?>
   <div class="wf-header-actions">
-    <?php if ($u['role'] === 'member' && $u['status'] === 'active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?>
+    <?php if ($u['role'] === 'member' && ($u['status'] === 'active' || !empty($home['discovery_preview'])) && MemberProfiles::enabled() && Community::connectionsEnabled()): ?>
     <a class="wf-icon-button wf-header-chat" href="<?= $entry ?>?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
     <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="<?= $entry ?>?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
     <details class="wf-account"><summary aria-label="Account menu"><span class="wf-avatar" aria-hidden="true"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span><span><?= h($u['email']) ?></span></summary>

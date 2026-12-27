@@ -820,6 +820,15 @@ try {
         await page.getByRole('link',{name:'View experience: Waterfront walk'}).click();
         await page.getByText('A morning walk.').waitFor();
         assert.equal(await page.getByRole('button',{name:'RSVP'}).count(),0);
+        if (program==='member') {
+            await page.getByRole('button',{name:'Add to my calendar'}).click();
+            await page.getByRole('link',{name:'See in my calendar'}).click();
+            const day=page.locator('.wf-week-item').filter({hasText:'Waterfront walk'});
+            await day.getByText('My plans',{exact:true}).waitFor();
+            await day.getByRole('link',{name:'View experience'}).click();
+            await page.getByRole('button',{name:'Remove from my calendar'}).click();
+            await page.getByRole('button',{name:'Add to my calendar'}).waitFor();
+        }
         await page.goto(origin+'/club/membership-access.php?section=history');
         await page.locator('.wf-statement summary').getByText('$29.00 USD').waitFor();
         assert.equal(await page.locator('.wf-statement li').count(),1);
@@ -828,9 +837,54 @@ try {
         await page.locator('#membership-billing').getByRole('link',{name:program==='sponsor'?'Guest CRM':'Explore experiences',exact:true}).waitFor();
         assert.equal(await page.locator('#wf-payment-form').count(),0);
     }
+    const visitor=profiles.find(p=>p.program==='member').page;
+    const host=profiles.find(p=>p.program==='sponsor').page;
+    const listingUrl=origin+'/club/index.php?view=experiences';
+    for (const page of [visitor,host]) {
+        await page.setViewportSize({width:390,height:844});
+        await page.goto(origin+'/club/index.php?view=profile#private-connections');
+        await page.getByRole('button',{name:'Allow private connections'}).click();
+        await page.getByText('Turn off connections',{exact:true}).waitFor();
+    }
+    await visitor.goto(listingUrl);
+    await visitor.getByRole('link',{name:'View experience: QA January brunch'}).click();
+    const details=visitor.locator('#discover-details');
+    await details.getByRole('button',{name:'Add to my calendar'}).click();
+    await details.getByRole('link',{name:'See in my calendar'}).waitFor();
+    await details.getByRole('button',{name:'Remove from my calendar'}).waitFor();
+    await details.locator('.wf-journal-cover img').evaluate(img=>img.decode());
+    await details.getByRole('link',{name:'View host profile'}).click();
+    await visitor.getByRole('heading',{name:'QA Waterfront Vendor',exact:true}).waitFor();
+    await visitor.goBack();
+    await details.getByRole('button',{name:'Connect with host'}).click();
+    await details.getByText('Connection request sent').waitFor();
+    await visitor.locator('[data-panel-shell][data-nav-ready]').waitFor();
+    await details.locator('.wf-journal-cover img').evaluate(img=>img.decode());
+    await visitor.screenshot({path:join(dir,'member-experience-390.png'),animations:'disabled'});
+    await host.goto(origin+'/club/index.php?view=profile#private-connections');
+    await host.reload();
+    await host.locator('#private-connections').getByRole('button',{name:'Accept',exact:true}).click();
+    await host.locator('#private-connections').getByRole('link',{name:'Message',exact:true}).waitFor();
+    await visitor.reload();
+    await details.getByRole('link',{name:'Message host'}).click();
+    await visitor.locator('[data-panel-shell][data-nav-ready]').waitFor();
+    await visitor.getByRole('link',{name:/QA January brunch/}).waitFor();
+    await visitor.locator('#wf-chat-message').fill('Which entrance should I use?');
+    await visitor.locator('#chat-compose button').click();
+    await visitor.locator('.chat-message-text').getByText('Which entrance should I use?',{exact:true}).waitFor();
+    await host.locator('#private-connections').getByRole('link',{name:'Message',exact:true}).click();
+    await host.locator('.chat-message-text').getByText('Which entrance should I use?',{exact:true}).waitFor();
+    await visitor.getByRole('link',{name:/QA January brunch/}).click();
+    await visitor.goto(origin+'/club/index.php?view=mine');
+    await visitor.getByText('My plans · private note',{exact:true}).waitFor();
+    await visitor.getByRole('link',{name:'View experience',exact:true}).click();
+    await details.getByRole('button',{name:'Remove from my calendar'}).click();
+    await details.getByRole('button',{name:'Add to my calendar'}).waitFor();
+    await visitor.goto(origin+'/club/index.php?view=mine');
+    await visitor.getByText('No upcoming plans',{exact:true}).waitFor();
     php(['-r',`require 'src/bootstrap.php'; connectClub()->exec('UPDATE club_membership_billing SET payments_enabled=0 WHERE id=1');`]);
     for (const {context,page} of profiles) {
-        await page.reload();
+        await page.goto(origin+'/club/membership-access.php');
         const card=page.locator('#membership-billing .wf-billing-card');
         await card.locator('[data-wf-payment-help]').waitFor();
         assert.equal(await card.getByRole('button',{name:'Pay annual membership',exact:true}).count(),0);

@@ -2,6 +2,7 @@
 $clubPreview=($peerProfile['relation']??'')==='self';
 $sponsorId=$peerProfile['id']??inputText($_GET,'person');
 $directory=array_column($home['sponsor_directory'],null,'user_id');
+if (!empty($home['discovery_preview']) && !$clubPreview && isset($sponsorProfile)) $directory[$sponsorId]=$sponsorProfile;
 if ($sponsorId!==''):
     $sponsor=$clubPreview ? $home['sponsor_profile'] : ($directory[$sponsorId] ?? null);
     $business=$sponsor ? $club->sponsors()->details($u,$sponsorId,$clubPreview) : null;

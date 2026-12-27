@@ -236,9 +236,9 @@ try {
     }
     $token = (string) ($_SESSION['token'] ?? '');
     PlayReview::select($token);
-    $club ??= new Club(connectClub(), sendClubLink(...));
-    $u = $club->user($token);
     $mobilePanel = !empty($_SESSION['mobile_panel']) || str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'WaterfrontClub');
+    $club ??= new Club(connectClub(), sendClubLink(...), !$mobilePanel && !PlayReview::enabled());
+    $u = $club->user($token);
     $portalMember = inputText($_GET,'member');
     $operatorPayments = $membershipPortal && $view==='billing' && $u && $u['role']==='admin'
         && $u['status']==='active' && preg_match('/\A[a-f0-9]{32}\z/D',$portalMember);
@@ -446,6 +446,7 @@ try {
                     'mine' => '?view=mine',
                     default => '?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#discover-details',
                 },
+                'experience-calendar' => '?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#experience-actions',
                 'experience-interest' => $view==='week' ? '?view=week&offset='.(int)inputText($_GET,'offset')
                     : '?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#discover-details',
                 'mark' => $view==='week' ? '?view=week&offset='.(int)inputText($_GET,'offset').'#ideas' : '?view=home',
@@ -455,9 +456,13 @@ try {
                 'profile-image-save','profile-image-remove','profile-avatar-sharing' => '?view=profile#profile-photos',
                 'profile-link' => MemberProfiles::url($u['id']),
                 'community-location' => $view==='home'?'?view=home#community':'?view=community',
-                'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member')),
-                'connection-request','connection-response' => $view==='member-profile'
-                    ? MemberProfiles::url(inputText($_POST,'member')) : '?view=profile#private-connections',
+                'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member'))
+                    .(inputText($_POST,'experience')!==''?'&experience='.rawurlencode(inputText($_POST,'experience')):''),
+                'connection-request','connection-response' => match($view) {
+                    'member-profile'=>MemberProfiles::url(inputText($_POST,'member')),
+                    'experiences'=>'?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#experience-actions',
+                    default=>'?view=profile#private-connections',
+                },
                 'connection-remove' => $view==='member-profile'?MemberProfiles::url(inputText($_POST,'member')):'?view=profile',
                 'unblock-member','connection-visibility','connection-block' => '?view=profile',
                 'photo-moderate' => '?view=operations&section=moderation',
@@ -599,7 +604,7 @@ try {
         }
     }
     if ($u && ($u['role'] ?? '')==='member' && $u['status']!=='active'
-        && !($home['discovery_preview'] && in_array($view,['community','experiences'],true))
+        && !($home['discovery_preview'] && in_array($view,['community','experiences','mine','week'],true))
         && in_array($view,['experiences','mine','week','partners','my-benefits','sponsors','organization','memories','community','notices'],true)) {
         header('Location: '.(!empty($home['billing_access'])?MembershipBilling::paymentUrl():'index.php?view=profile#membership-billing'),true,303);
         exit;
@@ -713,6 +718,9 @@ try {
             $viewer=clubAccess($club,$token);
             $id=$view==='club-profile'?$viewer['id']:inputText($_GET,'member');
             $sponsorProfile=$id===$viewer['id']?$home['sponsor_profile']:(array_column($home['sponsor_directory'],null,'user_id')[$id]??null);
+            if ($home['discovery_preview'] && $id!==$viewer['id'] && in_array($id,array_column($home['experiences'],'host_id'),true)) {
+                $sponsorProfile=$club->sponsors()->profile(['role'=>'member','id'=>$id]);
+            }
             if ($sponsorProfile && $id!==$viewer['id']) {
                 $peerProfile=['id'=>$id,'relation'=>'sponsor'];
             } else {
@@ -1068,27 +1076,56 @@ require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
 <section class="wf-club-events">
 <?php $mine = $view==='mine';
-panelPageIntro('The Waterfront Mom Club', $mine?'My Events':'Discover', $mine?'ticket':'calendar',
-    $mine?'Your invitations, reservations and past experiences.':'Find your next club experience.',
-    $home['discovery_preview'] ? ['url'=>'?view=community','label'=>'Community map'] :
-    ($u['status']==='active' && $u['role']==='member' ? ['url'=>$mine?'?view=experiences':'?view=mine','label'=>$mine?'Discover experiences':'My Events'] : null)); ?>
+$discoverId=$mine?'':inputText($_GET,'details');
+$e=array_column($home['experiences'],null,'id')[$discoverId] ?? null;
+if (!$e) panelPageIntro('The Waterfront Mom Club', $mine?'My Events':'Discover', $mine?'ticket':'calendar',
+    $mine?'Your saved dates, invitations and reservations.':'Find your next club experience.',
+    $u['role']==='member' && ($u['status']==='active' || $home['discovery_preview']) ? ['url'=>$mine?'?view=experiences':'?view=mine','label'=>$mine?'Discover experiences':'My Events'] : null); ?>
 <?php if ($u['status'] !== 'active' && !$home['discovery_preview']): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
 <?php elseif ($view === 'experiences'): ?>
 <?php $reservationsPerEvent = array_column($home['reservations'], null, 'experience_id');
-$discoverId=inputText($_GET,'details');
-$e=array_column($home['experiences'],null,'id')[$discoverId] ?? null;
 $category=inputText($_GET,'category');
 if (!isset($home['categories'][$category])) $category='';
 $discoveryUrl='?view=experiences'.($category!==''?'&category='.rawurlencode($category):'');
 if ($e): ?><article class="wf-club-event-details" id="discover-details" aria-labelledby="wf-event-name">
 <a class="wf-club-event-back" href="<?= h($discoveryUrl) ?>#discover-table">← Back to experiences</a>
 <p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2 id="wf-event-name"><?= h($e['title']) ?></h2>
-<div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$e['starts_at'])) ?>"><?= h(eastern($e['starts_at'])) ?></time> · <?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?></p>
-<p><?= panelIcon('pin') ?><?= h($e['location']) ?></p></div>
-<?php require dirname(__DIR__) . '/src/experience-journal.php'; ?>
-<?php if ($u['role'] === 'member' && !$home['discovery_preview']):
+<?php $start=ExperienceCalendar::localTime($e['starts_at']); $end=ExperienceCalendar::localTime($e['ends_at']); ?>
+<div class="wf-club-event-facts">
+    <p><?= panelIcon('calendar') ?><span><time datetime="<?= h($start->format(DATE_ATOM)) ?>"><?= h($start->format('D, M j, Y · g:i A')) ?></time>
+        – <?= h($end->format($start->format('Y-m-d')===$end->format('Y-m-d')?'g:i A':'M j, g:i A')) ?> · Miami time</span></p>
+    <p><?= panelIcon('pin') ?><?= h($e['location']) ?></p>
+    <p><?= panelIcon('info') ?><?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?></p>
+    <p><?= panelIcon('users') ?><?= (int)$e['capacity'] ?> places</p>
+    <?php if ($e['method']==='free'): ?><p><?= panelIcon('ticket') ?>Free RSVP</p>
+    <?php elseif (!empty($e['member_price'])): ?><p><?= panelIcon('ticket') ?>Member price <?= h(MembershipBilling::displayVendorPrice($e['member_price'])) ?></p><?php endif; ?>
+</div>
+<?php
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';
+$ownEvent=!empty($e['own_host']);
+if ($u['role']==='member' && !$ownEvent):
+    $planned=in_array($e['id'],$home['calendar_plans'],true);
+    $reserved=!in_array($rsvpStatus,['','cancelled'],true) || in_array($e['id'],$home['external_tickets'],true);
+    $offset=ExperienceCalendar::offsetFor((int)$e['starts_at']);
+    $calendarUrl=abs($offset)<=52 ? '?view=week&offset='.$offset.'#week-'.$e['id'] : '?view=mine';
+?>
+<div id="experience-actions" class="wf-experience-actions">
+    <div class="wf-event-options">
+        <?php if ($planned || $reserved): ?>
+            <a class="button" href="<?= h($calendarUrl) ?>"><?= panelIcon('calendar') ?> See in my calendar</a>
+        <?php endif; ?>
+        <?php if (!$reserved || $planned):
+            startForm('experience-calendar',['experience'=>$e['id'],'checked'=>$planned?'0':'1']);
+            button($planned?'Remove from my calendar':'Add to my calendar');
+        endif; ?>
+    </div>
+    <?php if (!$reserved): ?><p><?= $planned?'Saved to your calendar. Register separately to reserve a place.':'Save the date now and register separately.' ?></p><?php endif; ?>
+    <?php if (!empty($e['host_id'])) require dirname(__DIR__).'/src/experience-host-chat.php'; ?>
+</div>
+<?php elseif ($ownEvent): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;details=<?= h($e['id']) ?>">Manage this experience</a><?php endif; ?>
+<?php require dirname(__DIR__) . '/src/experience-journal.php'; ?>
+<?php if ($u['role'] === 'member' && !$home['discovery_preview'] && !$ownEvent):
 if (in_array($rsvpStatus,['','cancelled'],true) && !in_array($e['id'],$home['external_tickets'],true) && empty($e['own_host'])) {
     $saved = in_array($e['id'],$interests,true);
     startForm('experience-interest',['experience'=>$e['id'],'checked'=>$saved?'0':'1']);
@@ -1102,7 +1139,6 @@ elseif (!empty($reservation['checked_in_at'])): ?><p>Arrival recorded</p>
 <?php elseif ($rsvpStatus === 'invited' && time() < (int) $e['starts_at']): startForm('reserve',['experience'=>$e['id']]); button('Accept invitation');
 elseif ($e['method'] === 'free' && time() < (int) $e['deadline']): startForm('reserve',['experience'=>$e['id']]); button('RSVP');
 else: ?><p><?= match($e['method']) {'free'=>'RSVP is closed','manual'=>'Complimentary tickets are issued by the club team.',default=>'Reservation details coming soon'} ?></p><?php endif;
-if (!empty($e['host_organization']) && empty($e['own_host'])) require dirname(__DIR__).'/src/experience-host-chat.php';
 endif; ?>
 </article><?php else: ?>
 <?php require dirname(__DIR__) . '/src/member-discover-panel.php'; ?>
@@ -1121,8 +1157,8 @@ $memberListings=array_column($home['experiences'],null,'id'); ?>
         <a href="?view=experiences&amp;details=<?= h($invitation['id']) ?>#discover-details"><?= h($invitation['title']) ?></a></p>
 <?php endforeach; ?></section>
 <?php endif; ?>
-<?php if (!$memberEvents): ?><article class="wf-block"><h2><?= $eventTab==='upcoming'?'No upcoming reservations':'No past reservations' ?></h2>
-<p><?= $eventTab==='upcoming'?'Your reservations and waiting list entries will appear here.':'Past and cancelled reservations will appear here.' ?></p>
+<?php if (!$memberEvents): ?><article class="wf-block"><h2><?= $eventTab==='upcoming'?'No upcoming plans':'No past reservations' ?></h2>
+<p><?= $eventTab==='upcoming'?'Save an experience to your calendar or reserve a place to see it here.':'Past and cancelled reservations will appear here.' ?></p>
 <a href="?view=experiences">Discover experiences</a></article><?php endif; ?>
 <?php if ($memberEvents): ?><div class="wf-club-events-grid" role="region" aria-label="<?= $eventTab==='history'?'Reservation history':'Upcoming reservations' ?>">
 <?php foreach ($memberEvents as $r): ?><article class="wf-club-event-card">
@@ -1150,9 +1186,11 @@ endif; ?>
 <details class="wf-club-event-ref"><summary>Request reference</summary><code><?= h($r['id']) ?></code></details>
 <?php elseif ($r['status']==='confirmed'): ?><details class="wf-club-event-ref"><summary><?= !empty($r['complimentary'])?'Complimentary ticket':'Reservation reference' ?></summary><code><?= h($r['id']) ?></code><?= $r['ticket_type']?' · '.h($r['ticket_type']):'' ?></details><?php endif; ?>
 <div class="wf-club-event-actions">
-<?php if ($r['method']!=='organizer' && $r['experience_status']==='published' && (int)$r['ends_at']>$eventNow): ?><a class="wf-row-action" href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View experience</a><?php endif; ?>
+<?php if ($r['status']!=='personal' && $r['method']!=='organizer' && $r['experience_status']==='published' && (int)$r['ends_at']>$eventNow): ?><a class="wf-row-action" href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View experience</a><?php endif; ?>
 <?php if ($r['status'] === 'invited' && time() < (int) $r['starts_at']): startForm('reserve',['experience'=>$r['experience_id']]); button('Accept invitation'); endif; ?>
-<?php if ($r['method']==='organizer'):
+<?php if ($r['status']==='personal'): ?>
+    <a class="wf-row-action" href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View experience</a>
+<?php elseif ($r['method']==='organizer'):
     if ($r['status']==='requested' && time() < (int)$r['starts_at']): startForm('cancel-rsvp',['experience'=>$r['experience_id']]); button('Withdraw request'); endif;
     if ($r['experience_status']==='published' && (int)$r['ends_at']>time()): ?><a class="wf-row-action" href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View organizer details</a>
     <?php elseif ($r['experience_status']==='cancelled'): ?><small>Contact the organizer about any payment.</small><?php endif;

@@ -18,12 +18,17 @@ $visible=$category===''?$home['experiences']:array_filter($home['experiences'],s
     $kind=match($item['method']) {'free'=>'Free RSVP','organizer'=>'Organizer registration','manual'=>'Complimentary tickets',default=>'Registration details'};
 ?>
 <article class="wf-club-event-card">
-    <?php if (!empty($item['has_cover'])): ?><img class="wf-event-thumb" src="?view=experience-photo&amp;id=<?= h($item['id']) ?>&amp;slot=0" alt="<?= h($item['title']) ?>" loading="lazy"><?php endif; ?>
+    <?php if (!empty($item['has_cover'])): ?>
+        <a href="<?= h($discoveryUrl.'&details='.$item['id']) ?>#discover-details" aria-label="<?= h('Open '.$item['title']) ?>">
+            <img class="wf-event-thumb" src="?view=experience-photo&amp;id=<?= h($item['id']) ?>&amp;slot=0" alt="" loading="lazy">
+        </a>
+    <?php endif; ?>
     <div class="wf-club-event-card-top">
         <span class="wf-club-event-date" aria-hidden="true"><span><?= h($date->format('M')) ?></span><strong><?= h($date->format('j')) ?></strong></span>
         <span class="wf-club-event-category"><?= h($home['categories'][$item['category']] ?? '') ?></span>
     </div>
     <h2><?= h($item['title']) ?></h2>
+    <?php if (!empty($item['host_organization'])): ?><p><?= h($item['host_organization']) ?></p><?php endif; ?>
     <div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h($date->format(DATE_ATOM)) ?>"><?= h(eastern($item['starts_at'])) ?></time></p>
         <p><?= panelIcon('pin') ?><?= h($item['location']) ?></p></div>
     <?php $ticketEvent=$item; $ticketView='discover'; $ticketStatus=$status;
@@ -33,7 +38,7 @@ $visible=$category===''?$home['experiences']:array_filter($home['experiences'],s
             'confirmed'=>!empty($reservationsPerEvent[$item['id']]['verified_at'])?'Payment verified':'Confirmed',
             'waitlist'=>'Waitlisted','invited'=>'Invited',
             'requested'=>!empty($reservationsPerEvent[$item['id']]['reported_at'])?'Payment reported':'Awaiting confirmation',
-            default=>$ticketSaved?'My plans':(in_array($item['id'],$interests??[],true)?'Interested':$kind),
+            default=>$ticketSaved || in_array($item['id'],$home['calendar_plans'],true)?'My plans':(in_array($item['id'],$interests??[],true)?'Interested':$kind),
         }) ?></span>
         <a class="wf-row-action" href="<?= h($discoveryUrl.'&details='.$item['id']) ?>#discover-details" aria-label="<?= h('View experience: '.$item['title']) ?>">View experience <span aria-hidden="true">↗</span></a>
     </div>

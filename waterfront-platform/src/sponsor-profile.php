@@ -25,8 +25,8 @@ $eventUrl=static fn(string $id):string => $reviewing
     <?php wfProfileHeader($sponsor['organization']??'Organization details pending',$roleLabel,$photo,$subtitle,$actions); ?>
     <?php if ($visitor): ?>
                 <div id="sponsor-actions" class="wf-sponsor-actions">
-                    <?php startForm('sponsor-follow',['sponsor'=>$sponsorId,'enabled'=>$sponsor['following']?'0':'1']);
-                    button($sponsor['following']?'Unfollow':'Follow for event updates'); ?>
+                    <?php if (empty($home['discovery_preview'])): startForm('sponsor-follow',['sponsor'=>$sponsorId,'enabled'=>$sponsor['following']?'0':'1']);
+                    button($sponsor['following']?'Unfollow':'Follow for event updates'); endif; ?>
                     <?php if (MemberProfiles::enabled() && Community::connectionsEnabled()):
                         $connections=$home['connections'];
                         if (empty($connections['enabled'])): ?><a href="?view=profile#private-connections">Enable private chat</a>
@@ -37,7 +37,8 @@ $eventUrl=static fn(string $id):string => $reviewing
                             startForm('connection-response',['member'=>$sponsorId]); button('Decline');
                         elseif (in_array($sponsorId,array_column($connections['outgoing'],'id'),true)):
                             startForm('connection-remove',['member'=>$sponsorId]); button('Cancel request');
-                        elseif (in_array($sponsorId,array_column($connections['sponsors'],'id'),true)):
+                        elseif (in_array($sponsorId,array_column($connections['sponsors'],'id'),true)
+                            || (!empty($home['discovery_preview']) && $upcoming && $club->experienceHostPeer($u,$upcoming[0]['id']))):
                             startForm('connection-request',['member'=>$sponsorId]); button('Connect');
                         endif; ?>
                     <?php endif; ?>

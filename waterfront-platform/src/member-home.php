@@ -202,7 +202,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             <?php if ($featured): $printEventFacts($featured); ?>
             <?php else: ?><p class="wf-lounge-note">New experiences will appear when they’re announced.</p><?php endif; ?>
             <?php if ($reservation): ?><p class="wf-lounge-note"><?= h(match($reservation['status']) {
-                'personal'=>'Ticket purchased · marked by you', 'invited'=>'Invitation', 'waitlist'=>'Waiting list', 'requested'=>'Awaiting organizer confirmation', default=>ucfirst($reservation['status']),
+                'personal'=>in_array($featuredId,$home['external_tickets'],true)?'Ticket purchased · marked by you':'Saved to your calendar', 'invited'=>'Invitation', 'waitlist'=>'Waiting list', 'requested'=>'Awaiting organizer confirmation', default=>ucfirst($reservation['status']),
             }) ?></p><?php endif; ?>
             <?php if ($externalPage): ?><a class="wf-lounge-text-link" href="<?= h($externalPage) ?>" target="_blank" rel="noopener noreferrer"><?= !$reservation && time()<(int)$listing['deadline'] ? 'Get a ticket' : 'Organizer ticket page' ?> <?= panelIcon('arrow') ?></a><?php endif; ?>
             <a class="button wf-lounge-button" href="<?= h($reservation ? '?view=mine' : ($featured ? $eventHref($featuredId) : '?view=experiences')) ?>">

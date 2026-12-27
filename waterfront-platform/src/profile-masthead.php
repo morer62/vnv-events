@@ -24,7 +24,7 @@ if (!empty($canApply)) {
 }
 wfProfileHeader($identity,$roleLabel,$photo,$subtitle,$actions,$ownerCover?$privatePhoto.'1':'',$profileExtras && !$organizationPage);
 ?>
-<?php if ($active || $organizationPage || !empty($home['sponsor_review'])): ?>
+<?php if ($active || $organizationPage || !empty($home['sponsor_review']) || !empty($home['discovery_preview'])): ?>
 <nav class="wf-portrait-nav" aria-label="Profile shortcuts">
     <?php if ($organizationPage): ?>
         <?php if (!empty($business)): ?><a href="#sponsor-services"><?= panelIcon('image') ?> Services</a><?php endif; ?>

@@ -23,10 +23,6 @@ if ($ticketEvent['method']==='organizer' && empty($ticketEvent['own_host']) && (
             startForm('external-ticket',['experience'=>$ticketEvent['id'],'checked'=>'0']);
             button('Undo ticket note'); ?>
         <?php endif; ?>
-        <?php if ($ticketView==='details' && $ticketSaved):
-            $ticketOffset=ExperienceCalendar::offsetFor((int)$ticketEvent['starts_at']); ?>
-        <a class="wf-row-action" href="<?= abs($ticketOffset)<=52 ? '?view=week&amp;offset='.$ticketOffset.'#week-'.h($ticketEvent['id']) : '?view=mine' ?>">See in my calendar</a>
-        <?php endif; ?>
     </div>
 </div>
 <?php endif; ?>

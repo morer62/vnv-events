@@ -23,7 +23,8 @@ final class Club
 
     public function __construct(
         private readonly PDO $db,
-        private readonly Closure $sendLink
+        private readonly Closure $sendLink,
+        private readonly bool $webDiscovery = false
     ) {
         $this->identity = new WaterfrontIdentityRepository($db);
     }
@@ -1041,6 +1042,11 @@ final class Club
             [self::issueId(), $actor, $action, $subject, time()]);
     }
 
+    public function paidPreview(array $member): bool
+    {
+        return $this->webDiscovery && ($member['status']??'')==='pending' && $this->billing()->discoveryPreview($member);
+    }
+
     public function experiences(bool $organizerChannels = false, string $viewer = '', string $hostId = '',bool $showCover=false): array
     {
         $hostEligible=self::organizerEligibleSql(time());
@@ -1050,11 +1056,16 @@ final class Club
         $channels=$organizerChannels ? ',h.user_id AS host_id,h.organization AS host_organization,h.reviewed_at AS published_at,oc.checkout_url,oc.contact_kind,oc.contact_value,
             EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover' : '';
         if ($showCover && !$organizerChannels) {
-            $channels=',EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover';
+            $channels=',h.user_id AS host_id,h.organization AS host_organization,
+                EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover';
         }
-        $ownHost=$organizerChannels && $viewer!=='' ? ',CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host' : '';
-        $join=$organizerChannels ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved' AND $hostEligible
-            LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer' AND $hostEligible" : '';
+        $ownHost=($organizerChannels || $showCover) && $viewer!=='' ? ',CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host' : '';
+        $join=($organizerChannels || $showCover) ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved' AND $hostEligible" : '';
+        if ($organizerChannels) $join.=" LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer'";
+        if ($viewer!=='' && $join!=='') {
+            $channels.=", (SELECT p.vendor_price FROM club_membership_paths p JOIN club_sponsor_details d ON d.user_id=p.user_id
+                WHERE d.first_experience_id=e.id AND p.user_id=h.user_id) AS member_price";
+        }
         $args=$ownHost!=='' ? [$viewer,time()] : [time()];
         $scope='';
         if ($hostId!=='') {
@@ -1062,7 +1073,11 @@ final class Club
             $scope=' AND h.user_id=? AND NOT EXISTS (SELECT 1 FROM club_archived_experiences ar WHERE ar.experience_id=e.id)';
             $args[]=$hostId;
         }
-        return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.method$channels$ownHost
+        if ($viewer!=='' && $join!=='') {
+            $scope.=" AND NOT EXISTS (SELECT 1 FROM club_blocks b WHERE (b.actor_id=? AND b.blocked_id=h.user_id) OR (b.actor_id=h.user_id AND b.blocked_id=?))";
+            array_push($args,$viewer,$viewer);
+        }
+        return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.capacity,e.method$channels$ownHost
             FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? AND $listingVisible $scope ORDER BY e.starts_at,e.id LIMIT 70",
             $args)->fetchAll();
     }
@@ -2041,6 +2056,26 @@ final class Club
     {
         $keys = $this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key LIKE 'experience:%'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
         return array_map(static fn($key)=>substr($key,11), $keys);
+    }
+
+    /** Calendar entries are private and independent of interest, admission and payment. */
+    public function calendarPlans(array $u): array
+    {
+        $keys=$this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key LIKE 'calendar:%'",
+            [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+        return array_map(static fn(string $key): string=>substr($key,strlen('calendar:')), $keys);
+    }
+
+    public function setCalendarPlan(array $u,string $id,bool $on): void
+    {
+        $active=$u['role']==='member' && $this->memberAccess()->active($u['id']);
+        if (!$active && !$this->paidPreview($u)) throw new ClubError('Club access is required.',403);
+        if (!preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Experience not available.',404);
+        if ($on) {
+            $event=array_column($this->experiences($active,$u['id'],showCover:!$active),null,'id')[$id] ?? null;
+            if (!$event || !empty($event['own_host'])) throw new ClubError('Experience not available.',404);
+        }
+        $this->saveBookmark($u,'calendar:'.$id,$on);
     }
 
     public function interest(array $u, string $event, bool $on): void

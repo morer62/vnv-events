@@ -54,7 +54,7 @@ trait ExperienceMedia
 
     private function canPreviewListing(array $user,string $id): bool
     {
-        return $this->billing()->discoveryPreview($user) && in_array($id,array_column($this->experiences(),'id'),true);
+        return $this->paidPreview($user) && in_array($id,array_column($this->experiences(false,$user['id'],showCover:true),'id'),true);
     }
 
     public function experiencePhoto(array $user,string $id,string $slot,bool $preview=false): string

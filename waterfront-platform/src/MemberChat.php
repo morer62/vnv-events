@@ -18,7 +18,7 @@ final class MemberChat
     private function available(array $u): void
     {
         if (!MemberProfiles::enabled() || !Community::connectionsEnabled()) throw new ClubError('Private messages are not available.', 404);
-        if (($u['role'] ?? '') !== 'member' || !$this->club->memberAccess()->active($u['id'])) {
+        if (($u['role'] ?? '') !== 'member' || (!$this->club->memberAccess()->active($u['id']) && !$this->club->paidPreview($u))) {
             throw new ClubError('Active club membership is required.', 403);
         }
     }
@@ -96,6 +96,11 @@ final class MemberChat
         $sent = (int)(microtime(true)*1000000);
         $activeA=MemberAccess::activeSql('a',time());
         $activeB=MemberAccess::activeSql('b',time());
+        if ($u['status']==='pending') {
+            // peer() has checked both paid periods, sponsor status and mutual consent.
+            $activeA="a.status='pending' AND a.verified_at IS NOT NULL";
+            $activeB="b.status='pending' AND b.verified_at IS NOT NULL";
+        }
         $result = $this->query("INSERT INTO club_direct_messages (id,member_a,member_b,sender_id,sent_at,body,photo_id)
             SELECT ?,c.member_a,c.member_b,?,?,?,?
             FROM club_connections c JOIN club_users a ON a.id=c.member_a JOIN club_users b ON b.id=c.member_b

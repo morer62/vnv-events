@@ -1,5 +1,8 @@
 <?php
 $activePeer = $chatThread['peer'] ?? null;
+$experienceId=inputText($_GET,'experience');
+$chatEvent=array_column($home['experiences'],null,'id')[$experienceId] ?? null;
+$aboutExperience=$activePeer && $chatEvent && ($chatEvent['host_id'] ?? '')===$activePeer['id'];
 $older = inputText($_GET,'before');
 $threadUrl = static fn(string $member): string => '?view=messages&member='.$member;
 ?>
@@ -51,8 +54,12 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
                 <?php endforeach; ?>
             </section>
             <?php if (!empty($chatPhoto)): ?><p class="wf-chat-reply-note">Replying privately to an event photo. <a href="<?= h($threadUrl($activePeer['id'])) ?>">Remove photo reference</a></p><?php endif; ?>
+            <?php if ($aboutExperience): ?>
+                <p class="wf-chat-reply-note"><a href="?view=experiences&amp;details=<?= h($experienceId) ?>#discover-details">← <?= h($chatEvent['title']) ?></a></p>
+            <?php endif; ?>
             <div id="chat-compose">
-            <?php startForm('chat-send',['member'=>$activePeer['id']]+(!empty($chatPhoto)?['photo_id'=>$chatPhoto]:[]),false,'chat-compose'); ?>
+            <?php startForm('chat-send',['member'=>$activePeer['id']]+(!empty($chatPhoto)?['photo_id'=>$chatPhoto]:[])
+                +($aboutExperience?['experience'=>$experienceId]:[]),false,'chat-compose'); ?>
                 <div class="chat-compose-inner">
                     <label class="wf-visually-hidden" for="wf-chat-message">Message</label>
                     <input type="text" name="message" id="wf-chat-message" maxlength="1500" required autocomplete="off" placeholder="Write a message"<?= inputText($_POST,'action')==='chat-send'?' value="'.h(inputText($_POST,'message')).'"':'' ?>>

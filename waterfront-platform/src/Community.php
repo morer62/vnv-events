@@ -28,6 +28,7 @@ final class Community
     private function member(array $u, bool $requiresPhotos = true): void
     {
         if ($requiresPhotos && !self::enabled()) throw new ClubError('Memories is not available.', 404);
+        if (!$requiresPhotos && $this->club->paidPreview($u)) return;
         if ($u['status'] !== 'active' || $u['role'] !== 'member' || ($requiresPhotos && !$this->club->memberAccess()->active($u['id']))) {
             throw new ClubError('Approved club membership is required.', 403);
         }
@@ -146,6 +147,7 @@ final class Community
     private function connectionEligible(string $first, string $second, bool $newTarget=false): bool
     {
         if ($first === $second || !preg_match('/\A[a-f0-9]{32}\z/', $second)) return false;
+        if (MemberProfiles::enabled() && $this->previewConnection($first,$second,$newTarget)) return true;
         $activeA=MemberAccess::activeSql('a',time());
         $activeB=MemberAccess::activeSql('b',time());
         $sponsorB=MemberProfiles::enabled()?self::sponsorSql('b',time()):'0=1';
@@ -166,6 +168,21 @@ final class Community
                 WHERE ra.user_id=a.id AND ra.status='confirmed' AND rb.status='confirmed'
                   AND ra.checked_in_at IS NOT NULL AND rb.checked_in_at IS NOT NULL
                   AND e.status='published' AND e.ends_at<?))",[$second,$first,time()])->fetchColumn();
+    }
+
+    /** The web preview connects paid participants through an approved sponsor, with mutual consent. */
+    private function previewConnection(string $first,string $second,bool $newTarget): bool
+    {
+        $rows=$this->statement("SELECT u.id,u.role,u.status,u.verified_at,u.email FROM club_users u
+            JOIN club_connection_visibility v ON v.user_id=u.id AND v.enabled=1
+            WHERE u.status='pending' AND u.id IN (?,?)",[$first,$second])->fetchAll();
+        if (count($rows)!==2 || $this->blocked($first,$second)) return false;
+        foreach ($rows as $member) {
+            if (!$this->club->paidPreview($member)) return false;
+        }
+        $pair=array_column($rows,null,'id');
+        $sponsors=$this->club->sponsors();
+        return $sponsors->canReviewHosted($pair[$second]) || (!$newTarget && $sponsors->canReviewHosted($pair[$first]));
     }
 
     /** The same access rule protects discovery, profile media and every chat request. */
@@ -205,7 +222,7 @@ final class Community
             $key = $row['state'] === 'accepted' ? 'accepted' : ($row['requester_id'] === $u['id'] ? 'outgoing' : 'incoming');
             $result[$key][] = ['id'=>$row['id'],'name'=>$row['name']];
         }
-        if (!$includeDiscovery) {
+        if (!$includeDiscovery || $u['status']==='pending') {
             foreach ($result['accepted'] as &$person) $person['avatar']=$this->club->memberProfiles()->sharedAvatar($person['id']);
             unset($person);
             return $result;

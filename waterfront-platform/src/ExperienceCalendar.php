@@ -58,7 +58,8 @@ final class ExperienceCalendar
         $plans=array_column(array_filter($home['reservations'],static fn(array $r): bool =>
             (int)$r['ends_at']>$now && $r['experience_status']==='published' && $r['status']!=='cancelled'),null,'experience_id');
         foreach ($home['experiences'] as $item) {
-            if ($item['method']==='organizer' && (int)$item['ends_at']>$now && in_array($item['id'],$home['external_tickets'],true)) {
+            $ticket=$item['method']==='organizer' && in_array($item['id'],$home['external_tickets'],true);
+            if ((int)$item['ends_at']>$now && ($ticket || in_array($item['id'],$home['calendar_plans']??[],true))) {
                 $plans[$item['id']] ??= ['experience_id'=>$item['id'],'experience_status'=>'published','status'=>'personal','checked_in_at'=>null]+$item;
             }
         }
