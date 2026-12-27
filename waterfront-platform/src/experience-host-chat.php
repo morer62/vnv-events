@@ -29,21 +29,13 @@ $hasQuestion=in_array($hostId,array_column(array_filter($home['connections']['ou
         <?php elseif (($hostPeer['relation']??'')==='incoming'): ?>
             <a class="wf-row-action" href="<?= h($hostProfile) ?>#sponsor-actions">Review connection request</a>
         <?php elseif (($hostPeer['relation']??'')==='outgoing'): ?>
-            <?php if ($hasQuestion): ?><a class="wf-row-action" href="?view=messages&amp;member=<?= h($hostId) ?>&amp;experience=<?= h($e['id']) ?>">View my question</a>
+            <?php if ($hasQuestion): ?><a class="wf-row-action" href="?view=messages&amp;member=<?= h($hostId) ?>">View my question</a>
             <?php else: ?><span>Connection request sent</span><?php endif; ?>
         <?php elseif (isset($home['connections']['enabled']) && !$home['connections']['enabled'] && MemberProfiles::enabled()): ?>
             <?php startForm('connection-visibility',['enabled'=>'1','experience'=>$e['id']]); button('Enable private chat'); ?>
         <?php endif; ?>
     </div>
-    <?php if ($hostPeer && $hostPeer['relation']!=='incoming' && !$hasQuestion): ?>
-        <details class="wf-ask-host"<?= inputText($_POST,'action')==='host-question' && !empty($error)?' open':'' ?>>
-            <summary><?= panelIcon('chat') ?> Ask about this experience</summary>
-            <?php startForm('host-question',['experience'=>$e['id']]); ?>
-            <label>Question for <?= h($e['host_organization']) ?>
-                <textarea name="question" rows="3" maxlength="1200" required placeholder="What would you like to know?"><?= h(inputText($_POST,'question')) ?></textarea>
-            </label>
-            <p><?= $hostPeer['relation']==='accepted'?'Your question and the event name will appear in your chat.':'Your question goes to the host’s inbox with a connection request. They can accept and reply there. Your name appears in the host’s private contact list.' ?></p>
-            <?php button('Send question'); ?>
-        </details>
+    <?php if ($hostPeer && in_array($hostPeer['relation'],['available','outgoing'],true) && !$hasQuestion): ?>
+        <a class="wf-row-action" href="?view=messages&amp;member=<?= h($hostId) ?>&amp;experience=<?= h($e['id']) ?>"><?= panelIcon('chat') ?> Ask about this experience</a>
     <?php elseif (!$hostPeer && !empty($home['connections']['enabled'])): ?><p>Private chat is currently unavailable for this host.</p><?php endif; ?>
 </section>

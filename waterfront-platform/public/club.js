@@ -566,17 +566,28 @@ if (clubThread) {
             const response = await fetch(feed,{cache:'no-store',credentials:'same-origin'});
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
             const messages = await response.json();
-            if (messages.length === clubThread.childElementCount) return;
+            const count = clubThread.querySelectorAll('[data-chat-id]').length;
+            if (messages.length === count) return;
             const atEnd = clubThread.scrollHeight - clubThread.scrollTop - clubThread.clientHeight < 40;
-            for (const item of messages.slice(clubThread.childElementCount)) {
+            clubThread.querySelector('[data-wf-chat-empty]')?.remove();
+            for (const item of messages.slice(count)) {
                 const own = Boolean(Number(item.from_club)) === isAdmin;
-                const line = document.createElement('div');
-                line.className = own ? 'mine' : 'reply';
-                const name = document.createElement('strong');
-                name.textContent = own ? 'You' : peer;
-                const body = document.createElement('p');
+                const line = document.createElement('article');
+                line.dataset.chatId = String(clubThread.querySelectorAll('[data-chat-id]').length);
+                line.className = 'chat-bubble ' + (own ? 'me' : 'them');
+                if (!own) {
+                    const name = document.createElement('div');
+                    name.className = 'sender-info';
+                    name.textContent = peer;
+                    line.append(name);
+                }
+                const body = document.createElement('div');
+                body.className = 'chat-message-text';
                 body.textContent = item.body;
-                line.append(name,body);
+                const time = document.createElement('div');
+                time.className = 'timestamp';
+                time.textContent = new Date(Number(item.created_at) * 1000).toLocaleTimeString('en-US', {timeZone:'America/New_York',hour:'2-digit',minute:'2-digit'});
+                line.append(body,time);
                 clubThread.append(line);
             }
             if (atEnd) scrollToLatest();

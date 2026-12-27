@@ -250,7 +250,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $host=$club->memberChat()->askHost($u,inputText($data,'experience'),inputText($data,'question'));
             return ['message'=>'Question sent to the host.','host'=>$host];
         case 'chat-send':
-            $club->memberChat()->send($u,inputText($data,'member'),inputText($data,'message'),inputText($data,'photo_id'));
+            $club->memberChat()->send($u,inputText($data,'member'),inputText($data,'message'),inputText($data,'photo_id'),inputText($data,'experience'));
             return ['message'=>'Message sent.'];
         case 'chat-read':
             $club->memberChat()->markRead($u,inputText($data,'member'),inputText($data,'latest'));

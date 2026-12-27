@@ -8,6 +8,16 @@ final class MemberChat
 
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
 
+    public static function install(PDO $db): void
+    {
+        $mysql=$db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql';
+        $columns=$db->query($mysql?'SHOW COLUMNS FROM club_direct_messages':'PRAGMA table_info(club_direct_messages)')
+            ->fetchAll(PDO::FETCH_COLUMN,$mysql?0:1);
+        if (!in_array('experience_id',$columns,true)) {
+            $db->exec('ALTER TABLE club_direct_messages ADD COLUMN experience_id CHAR(32) NULL');
+        }
+    }
+
     private function query(string $sql, array $params): PDOStatement
     {
         $s = $this->db->prepare($sql);
@@ -28,7 +38,9 @@ final class MemberChat
         $this->available($u);
         $connections=$this->club->community()->connections($u,false);
         $people=array_merge($connections['accepted'],$connections['incoming'],$connections['outgoing']);
+        $companies=array_column($this->club->sponsors()->directory($u),'organization','user_id');
         foreach ($people as &$person) {
+            $person['company']=$companies[$person['id']]??'';
             [$a,$b] = Community::connectionPair($u['id'],$person['id']);
             $last = $this->query('SELECT body,sent_at FROM club_direct_messages WHERE member_a=? AND member_b=?
                 ORDER BY sent_at DESC,id DESC LIMIT 1', [$a,$b])->fetch();
@@ -59,10 +71,10 @@ final class MemberChat
         return $peer;
     }
 
-    public function thread(array $u, string $other, string $before = ''): array
+    public function thread(array $u, string $other, string $before = '', string $experience = ''): array
     {
         $this->available($u);
-        $peer = $this->threadPeer($u,$other);
+        $peer = $experience === '' ? $this->threadPeer($u,$other) : $this->hostForQuestion($u,$experience,$other);
         [$a,$b] = Community::connectionPair($u['id'],$other);
         $args = [$a,$b];
         $range = '';
@@ -71,7 +83,11 @@ final class MemberChat
             $range = ' AND (sent_at<? OR (sent_at=? AND id<?))';
             array_push($args,(int)$m[1],(int)$m[1],$m[2]);
         }
-        $rows = $this->query('SELECT id,sender_id,body,sent_at,photo_id FROM club_direct_messages WHERE member_a=? AND member_b=?'
+        $rows = $this->query("SELECT id,sender_id,body,sent_at,photo_id,experience_id,
+            (SELECT e.title FROM club_experiences e JOIN club_experience_hosts h ON h.experience_id=e.id
+             WHERE e.id=m.experience_id AND e.status='published' AND h.review_state='approved'
+               AND h.user_id=CASE WHEN m.sender_id=m.member_a THEN m.member_b ELSE m.member_a END) AS event_title
+            FROM club_direct_messages m WHERE member_a=? AND member_b=?"
             .$range.' ORDER BY sent_at DESC,id DESC LIMIT '.(self::PAGE_SIZE+1),$args)->fetchAll();
         $older = '';
         if (count($rows)>self::PAGE_SIZE) {
@@ -85,31 +101,38 @@ final class MemberChat
             if ($row['photo_id']) {
                 try { $message['photo']=$this->club->community()->photoReplyContext($u,$row['photo_id']); }
                 catch (ClubError) {} // Deleted, hidden or closed-gallery photos never appear in a conversation.
+            } elseif ($row['event_title']) {
+                $message['experience']=['id'=>$row['experience_id'],'title'=>$row['event_title']];
             }
             $messages[]=$message;
         }
         return ['peer'=>$peer,'messages'=>$messages,'older'=>$older,'latest'=>$rows[0]['id'] ?? ''];
     }
 
+    private function hostForQuestion(array $u,string $experience,string $other): array
+    {
+        $peer=$this->club->experienceHostPeer($u,$experience);
+        if (!$peer || $peer['relation']==='incoming' || ($other!=='' && $peer['id']!==$other)) {
+            throw new ClubError('The host is not available for this question.',403);
+        }
+        return $peer;
+    }
+
     /** An initial question is visible in Messages while the host decides whether to connect. */
-    public function askHost(array $u,string $experience,string $question): string
+    public function askHost(array $u,string $experience,string $question,string $expectedHost=''): string
     {
         $this->available($u);
-        $events=$this->club->experiences(!$this->club->paidPreview($u),$u['id'],showCover:true);
-        $event=array_column($events,null,'id')[$experience]??null;
-        $peer=$event ? $this->club->experienceHostPeer($u,$experience) : null;
-        if (!$peer || $peer['relation']==='incoming') throw new ClubError('The host is not available for this question.',403);
+        $peer=$this->hostForQuestion($u,$experience,$expectedHost);
         if (trim($question)==='') throw new ClubError('Enter your question.');
-        $body=$event['title'].' · '.ExperienceCalendar::localDate($event['starts_at'])."\n".trim($question);
         $other=$peer['id'];
         if ($peer['relation']==='accepted') {
-            $this->send($u,$other,$body);
+            $this->write($u,$other,$question,'',false,$experience);
             return $other;
         }
         $this->db->beginTransaction();
         try {
             if ($peer['relation']==='available') $this->club->community()->requestConnection($u,$other,true,true);
-            $this->write($u,$other,$body,'',true);
+            $this->write($u,$other,$question,'',true,$experience);
             $this->db->commit();
         } catch (Throwable $error) {
             $this->db->rollBack();
@@ -118,14 +141,19 @@ final class MemberChat
         return $other;
     }
 
-    public function send(array $u, string $other, string $body, string $photo=''): void
+    public function send(array $u, string $other, string $body, string $photo='', string $experience=''): void
     {
+        if ($experience!=='') {
+            if ($photo!=='') throw new ClubError('Choose a single message reference.',400);
+            $this->askHost($u,$experience,$body,$other);
+            return;
+        }
         $this->available($u);
         $this->club->community()->peer($u,$other,true);
         $this->write($u,$other,$body,$photo,false);
     }
 
-    private function write(array $u,string $other,string $body,string $photo,bool $firstQuestion): void
+    private function write(array $u,string $other,string $body,string $photo,bool $firstQuestion,string $experience=''): void
     {
         $body = trim($body);
         if ($body==='' || !mb_check_encoding($body,'UTF-8') || mb_strlen($body)>1500 || str_contains($body,"\0")) {
@@ -146,7 +174,7 @@ final class MemberChat
             $activeB="b.status='pending' AND b.verified_at IS NOT NULL";
         }
         $condition=$firstQuestion ? "c.state='pending' AND c.requester_id=?" : "c.state='accepted'";
-        $args=[$id,$u['id'],$sent,$body,$photo!==''?$photo:null,$a,$b];
+        $args=[$id,$u['id'],$sent,$body,$photo!==''?$photo:null,$experience!==''?$experience:null,$a,$b];
         if ($firstQuestion) {
             // Serialize the first question on its existing connection, including retries.
             $lock=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?' FOR UPDATE':'';
@@ -157,8 +185,8 @@ final class MemberChat
             }
             $args[]=$u['id'];
         }
-        $result = $this->query("INSERT INTO club_direct_messages (id,member_a,member_b,sender_id,sent_at,body,photo_id)
-            SELECT ?,c.member_a,c.member_b,?,?,?,?
+        $result = $this->query("INSERT INTO club_direct_messages (id,member_a,member_b,sender_id,sent_at,body,photo_id,experience_id)
+            SELECT ?,c.member_a,c.member_b,?,?,?,?,?
             FROM club_connections c JOIN club_users a ON a.id=c.member_a JOIN club_users b ON b.id=c.member_b
             WHERE c.member_a=? AND c.member_b=? AND $condition AND $activeA AND $activeB",$args);
         if (!$result->rowCount()) throw new ClubError($firstQuestion?'Your question is already in Messages.':'Conversation not available.',409);

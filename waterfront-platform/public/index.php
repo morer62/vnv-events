@@ -265,7 +265,7 @@ try {
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && hash_equals($_SESSION['csrf'],inputText($_POST,'csrf'))) {
                 $other=inputText($_GET,'member');
                 if (inputText($_POST,'action')==='chat-send') {
-                    $club->memberChat()->send($viewer,$other,inputText($_POST,'message'),inputText($_POST,'photo_id'));
+                    $club->memberChat()->send($viewer,$other,inputText($_POST,'message'),inputText($_POST,'photo_id'),inputText($_POST,'experience'));
                     echo json_encode($club->memberChat()->thread($viewer,$other),JSON_THROW_ON_ERROR);
                 } else {
                     $club->rate('chat-read',$viewer['id'],120,300);
@@ -386,7 +386,9 @@ try {
             if (in_array($action,['signup','login','logout','delete','reset','change-password','confirm-email'],true)) {
                 setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
             }
-            $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
+            if (!in_array($action,['chat-send','club-event-message'],true)) {
+                $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
+            }
             $next = match ($action) {
                 'new-experience' => isset($result['experience']) ? experienceUrl(['details'=>$result['experience']],'#experience-'.$result['experience']) : experienceUrl(),
                 'restore-experience' => experienceUrl(['archived'=>null,'details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
@@ -470,10 +472,9 @@ try {
                 },
                 'community-location' => $view==='home'?'?view=home#community':'?view=community',
                 'club-event-message' => '?view=club-chat&experience='.rawurlencode(inputText($_POST,'experience'))
-                    .($u['role']==='admin'?'&member='.rawurlencode(inputText($_POST,'member')):'').'#conversation',
-                'host-question' => '?view=messages&member='.rawurlencode($result['host']).'&experience='.rawurlencode(inputText($_POST,'experience')),
-                'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member'))
-                    .(inputText($_POST,'experience')!==''?'&experience='.rawurlencode(inputText($_POST,'experience')):''),
+                    .($u['role']==='admin'?'&member='.rawurlencode(inputText($_POST,'member')):''),
+                'host-question' => '?view=messages&member='.rawurlencode($result['host']),
+                'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member')),
                 'connection-request','connection-response' => match($view) {
                     'connections'=>isChecked($_POST,'accept')?'?view=connections':'?view=connections&tab='.
                         ($action==='connection-request'?'outgoing':'incoming'),
@@ -787,11 +788,20 @@ try {
         if ($view === 'messages') {
             $viewer = clubAccess($club,$token);
             $chatInbox = $club->memberChat()->inbox($viewer);
-            if (($other=inputText($_GET,'member')) !== '') $chatThread=$club->memberChat()->thread($viewer,$other,inputText($_GET,'before'));
+            $other=inputText($_GET,'member');
+            $experience=inputText($_GET,'experience');
+            $before=inputText($_GET,'before');
+            if ($other!=='') {
+                $chatThread=$club->memberChat()->thread($viewer,$other,$before,$experience);
+                if ($experience!=='') {
+                    $chatEvent=array_column($home['experiences'],null,'id')[$experience]??null;
+                    if (!$chatEvent) throw new ClubError('Experience unavailable.',404);
+                }
+            }
             if (($reply=inputText($_GET,'photo_id')) !== '' && $chatThread) {
                 $context=$club->community()->photoReplyTarget($viewer,$reply);
                 if ($context['uploader_id']!==$other) throw new ClubError('Photo not available for this conversation.',404);
-                $chatPhoto=$context['id'];
+                $chatPhoto=$club->community()->photoReplyContext($viewer,$context['id']);
             }
         }
         if ($view === 'application-photo') {
@@ -810,6 +820,7 @@ try {
         http_response_code($e->status);
         if (in_array($view,['photo','partner-logo','application-photo','profile-photo','experience-photo','sponsor-photo','service-photo'],true)) exit('Image not available.');
         $error = $e->getMessage();
+        if ($view==='messages') $chatThread=null;
         if ($profileReview || in_array($view,['member-profile','club-profile','community'],true) || ($view==='messages' && !$chatInbox)) $view='module-unavailable';
     }
     $rosterContext = null;
@@ -838,7 +849,7 @@ try {
 <script defer src="assets.php?file=leaflet&amp;v=1.9.4"></script>
 <script defer src="assets.php?file=community-map&amp;v=<?= filemtime(__DIR__.'/wf-community.js') ?>"></script>
 <?php endif; ?>
-<?php if ($view==='messages'): ?><link rel="stylesheet" href="assets.php?file=messages&amp;v=1"><script defer src="assets.php?file=messages-script&amp;v=<?= filemtime(__DIR__.'/messages.js') ?>"></script><?php endif; ?>
+<?php if (in_array($view,['messages','club-chat'],true)): ?><link rel="stylesheet" href="assets.php?file=messages&amp;v=<?= filemtime(__DIR__.'/../../public/assets/css/ophyra-chat.css') ?>"><script defer src="assets.php?file=messages-script&amp;v=<?= filemtime(__DIR__.'/messages.js') ?>"></script><?php endif; ?>
 <?php if ($u): ?>
 <?php foreach (['journal'=>'wf-journal','profiles'=>'wf-profiles','calendar'=>'wf-calendar','experience-media'=>'wf-media'] as $assetKey=>$sheet): ?>
 <link rel="stylesheet" href="assets.php?file=<?= $assetKey ?>&amp;v=<?= filemtime(__DIR__.'/'.$sheet.'.css') ?>">

@@ -13,6 +13,10 @@ try {
             $result['errors'] += $club->ticketSales()->releaseExpired();
             echo json_encode($result,JSON_THROW_ON_ERROR).PHP_EOL;
             exit($result['errors'] ? 1 : 0);
+        case 'migrate-chat':
+            MemberChat::install($db);
+            echo "Waterfront experience references available.\n";
+            break;
         case 'migrate-billing':
             MembershipBilling::install($db);
             echo "Waterfront membership pricing available.\n";
@@ -54,6 +58,7 @@ try {
             if ($command==='migrate-sponsor-portfolio') { echo "Waterfront sponsor portfolio tables available.\n"; break; }
             if ($command==='migrate-host-guests') { echo "Waterfront organizer guest tables available.\n"; break; }
             if ($command==='migrate-photo-posts') { echo "Waterfront profile posts available.\n"; break; }
+            MemberChat::install($db);
             if ($command==='migrate-community') { echo "Waterfront community tables available.\n"; break; }
             WaterfrontIdentityRepository::install($db);
             Sponsors::install($db);

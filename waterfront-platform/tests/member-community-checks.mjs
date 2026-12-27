@@ -247,7 +247,7 @@ export async function testConnectedChat({base,origin,member,guest,memberCookie,g
             await unreadCard.getByText(unreadReply,{exact:true}).waitFor();
             assert.equal(await unreadCard.getByLabel('1 unread').count(),1);
             await receiver.screenshot({path:join(dir,'member-inbox-live.png'),animations:'disabled'});
-            await sender.getByRole('link',{name:/All conversations/}).click();
+            await sender.getByRole('link',{name:'Back to chats'}).click();
             await sender.getByRole('link',{name:new RegExp(member.name)}).waitFor();
         } finally { await shared.close(); }
     }

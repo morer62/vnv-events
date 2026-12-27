@@ -1230,6 +1230,12 @@ try {
     assert.equal((await webRead('view=member-profile&member='+guest.user.id,sponsorCookie)).status,404);
     assert.equal((await api('connection-request',{member:sponsor.user.id},token)).status,200);
     assert.equal((await api('chat-send',{member:sponsor.user.id,message:'Too soon'},token)).status,404);
+    const questionView='view=messages&member='+sponsor.user.id+'&experience='+organizerId;
+    const pendingQuestion=await webRead(questionView,memberCookie);
+    assert.equal(pendingQuestion.status,200);
+    assert.match(await pendingQuestion.text(),/data-draft-reference/);
+    assert.equal((await webRead('view=messages&member='+guest.user.id+'&experience='+organizerId,memberCookie)).status,403);
+    assert.equal((await webRead('view=chat-feed&member='+sponsor.user.id,memberCookie)).status,404);
     assert.equal((await api('connection-response',{member:dashboard.user.id,accept:true},sponsor.token)).status,200);
     assert.ok((await (await webRead(organizerMember,memberCookie)).text()).includes('view=messages&amp;member='+sponsor.user.id));
     assert.equal((await api('chat-send',{member:sponsor.user.id,message:'Hello, sponsor!'},token)).status,200);

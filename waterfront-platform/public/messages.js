@@ -2,14 +2,15 @@
   const root = document.querySelector("[data-wf-chat]");
   if (!root) return;
   const search=root.querySelector("[data-wf-chat-search]");
-  const list=root.querySelector("[data-wf-chat-inbox-list]");
+  const list=root.querySelector("[data-chat-list]");
+  const contacts=root.querySelector("[data-chat-contacts]");
   const empty=root.querySelector("[data-wf-chat-inbox-empty]");
   const noResults=root.querySelector("[data-wf-chat-no-results]");
   function filter() {
     const term = search?.value.trim().toLocaleLowerCase() || "";
     let visible=0;
     root.querySelectorAll("[data-wf-chat-card]").forEach((card) => {
-      const show=card.dataset.name.toLocaleLowerCase().includes(term);
+      const show=card.dataset.searchText.toLocaleLowerCase().includes(term);
       card.classList.toggle("chat-hidden", !show);
       if (show) visible++;
     });
@@ -17,7 +18,7 @@
   }
   search?.addEventListener("input",filter);
   const feed = root.querySelector("[data-wf-chat-feed]");
-  if (root.classList.contains("is-inbox") && list) {
+  if (root.classList.contains("is-inbox") && !root.hasAttribute("data-club-chat")) {
     let previous="";
     let inboxTimer;
     const api=new URL(window.location.href);
@@ -29,10 +30,10 @@
       return el;
     }
     function conversation(person) {
-      const link=element("a","chat-card");
+      const link=element("a",person.has_messages?"chat-card thread":"chat-card contact");
       link.href="?view=messages&member="+person.id;
       link.dataset.wfChatCard="";
-      link.dataset.name=person.name;
+      link.dataset.searchText=[person.name,person.company,person.preview].filter(Boolean).join(" ");
       link.dataset.person=person.id;
       link.dataset.unread=person.unread;
       const avatar=element("div","chat-avatar");
@@ -42,21 +43,25 @@
       } else avatar.textContent=person.name.trim().split(/\s+/u).slice(0,2).map(word=>Array.from(word)[0]).join("").toLocaleUpperCase();
       const copy=element("div","");
       copy.append(element("div","chat-name",person.name));
+      if (person.company) copy.append(element("div","chat-company",person.company));
       if (person.preview) copy.append(element("div","chat-preview",person.preview));
-      if (person.time) copy.append(element("time","wf-chat-last-time",person.time));
       link.append(avatar,copy);
-      if (person.unread>0) {
+      if (!person.has_messages) {
+        const plus=element("span","chat-plus","+");
+        plus.setAttribute("aria-hidden","true");
+        link.append(plus);
+      } else if (person.unread>0) {
         const badge=element("span","chat-count",String(person.unread));
         badge.setAttribute("aria-label",person.unread+" unread");link.append(badge);
       }
       return link;
     }
     async function reloadInbox() {
-      if (!document.hidden && list.isConnected && !list.contains(document.activeElement)) {
+      if (!document.hidden && list.isConnected && !document.activeElement.closest("[data-wf-chat-card]")) {
         try {
           const response=await fetch(api,{credentials:"same-origin",cache:"no-store"});
           if ([401,403,404].includes(response.status)) {
-            list.replaceChildren(); empty.textContent="Private messages are unavailable."; empty.hidden=false;
+            list.replaceChildren(empty); contacts.replaceChildren(); empty.textContent="Private messages are unavailable."; empty.hidden=false;
             if(search) search.closest(".chat-search-wrap").hidden=true;
             return;
           }
@@ -64,11 +69,14 @@
             const data=await response.json();
             const people=data.conversations.filter(person=>/^[a-f0-9]{32}$/.test(person.id));
             const signature=JSON.stringify(people);
-            if (signature!==previous && !list.contains(document.activeElement)) {
+            if (signature!==previous && !document.activeElement.closest("[data-wf-chat-card]")) {
               previous=signature;
-              list.replaceChildren(...people.map(conversation));
-              if (empty) empty.hidden=!!people.length;
-              if (search) search.closest(".chat-search-wrap").hidden=!people.length;
+              const threads=people.filter(person=>person.has_messages);
+              const available=people.filter(person=>!person.has_messages);
+              list.replaceChildren(empty,...threads.map(conversation));
+              empty.hidden=!!threads.length;
+              contacts.replaceChildren(...available.map(conversation));
+              contacts.hidden=contacts.previousElementSibling.hidden=!available.length;
               filter();
             }
           }
@@ -110,12 +118,24 @@
     const box = document.createElement("article");
     box.className = "chat-bubble " + (message.mine ? "me" : "them");
     box.dataset.chatId = message.id;
+    if (!message.mine) {
+      const sender = document.createElement("div");
+      sender.className = "sender-info";
+      sender.textContent = root.querySelector(".chat-topbar h3").textContent;
+      box.append(sender);
+    }
     if (message.photo && /^[a-f0-9]{32}$/.test(message.photo.event) && /^[a-f0-9]{32}$/.test(message.photo.id)) {
       const link = document.createElement("a");
-      link.className = "wf-chat-photo";
+      link.className = "wf-chat-reference";
       link.href = message.photo.post ? "?view=memories&post=" + message.photo.id
         : "?view=memories&experience=" + message.photo.event + "#event-photo-" + message.photo.id;
       link.textContent = "Reply to an event photo";
+      box.append(link);
+    } else if (message.experience && /^[a-f0-9]{32}$/.test(message.experience.id)) {
+      const link = document.createElement("a");
+      link.className = "wf-chat-reference";
+      link.href = "?view=experiences&details=" + message.experience.id + "#discover-details";
+      link.textContent = message.experience.title;
       box.append(link);
     }
     for (const [name,text] of [["chat-message-text",message.text],["timestamp",message.time]]) {
@@ -128,7 +148,14 @@
   }
 
   function update(thread, forceBottom=false) {
-    if (thread.latest === latest) return;
+    if (thread.latest === latest) {
+      for (const message of thread.messages) {
+        if (!message.photo && !message.experience) {
+          feed.querySelector('[data-chat-id="'+message.id+'"] .wf-chat-reference')?.remove();
+        }
+      }
+      return;
+    }
     const pinned = forceBottom || feed.scrollHeight - feed.clientHeight - feed.scrollTop < 80;
     const old = [...feed.querySelectorAll("[data-chat-id]")];
     const currentIds = new Set(thread.messages.map(message=>message.id));
@@ -141,9 +168,18 @@
     const active=root.querySelector(".chat-card.active .chat-name");
     const recent=thread.messages.at(-1);
     if (active && recent) {
+      const card = active.closest(".chat-card");
+      card.classList.replace("contact","thread");
+      card.querySelector(".chat-plus")?.remove();
+      if (card.parentElement === contacts) {
+        list.prepend(card);
+        empty.hidden = true;
+        contacts.hidden = contacts.previousElementSibling.hidden = !contacts.childElementCount;
+      }
       let preview=active.parentElement.querySelector(".chat-preview");
       if (!preview) { preview=document.createElement("div"); preview.className="chat-preview"; active.after(preview); }
       preview.textContent=recent.text.length>72?recent.text.slice(0,71)+"…":recent.text;
+      card.dataset.searchText = active.parentElement.textContent;
     }
     if (older) {
       const link = new URL(window.location.href);
@@ -159,6 +195,7 @@
     if (sending) return;
     sending = true;
     send.disabled = true;
+    send.textContent = "Sending...";
     status.hidden = true;
     const body = new URLSearchParams(new FormData(compose));
     try {
@@ -167,11 +204,12 @@
       if (!result.ok) throw new Error(data.message || "This message could not be sent.");
       update(data,true);
       if (input.value === body.get("message")) input.value = "";
-      compose.querySelector('[name="photo_id"]')?.remove();
-      if (body.has("photo_id")) {
-        root.querySelector(".wf-chat-reply-note")?.remove();
+      if (body.has("photo_id") || body.has("experience")) {
+        compose.querySelector('[name="photo_id"],[name="experience"]')?.remove();
+        root.querySelector("[data-draft-reference]")?.remove();
         const clean = new URL(window.location.href);
         clean.searchParams.delete("photo_id");
+        clean.searchParams.delete("experience");
         window.history.replaceState(null,"",clean);
       }
       input.focus({preventScroll:true});
@@ -180,6 +218,7 @@
       status.hidden = false;
     } finally {
       send.disabled = false;
+      send.textContent = "Send";
       sending = false;
     }
   });

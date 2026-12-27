@@ -809,6 +809,7 @@ CREATE TABLE IF NOT EXISTS club_direct_messages (
     read_at BIGINT,
     body VARCHAR(1500) NOT NULL,
     photo_id CHAR(32),
+    experience_id CHAR(32),
     UNIQUE (member_a, member_b, sent_at, id),
     FOREIGN KEY (member_a, member_b) REFERENCES club_connections(member_a, member_b) ON DELETE CASCADE,
     FOREIGN KEY (sender_id) REFERENCES club_users(id) ON DELETE CASCADE,
