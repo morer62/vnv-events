@@ -11,6 +11,7 @@
         <div class="wf-map-toolbar">
             <div class="wf-map-actions">
                 <?php if (Community::connectionsEnabled()): ?><label class="wf-map-followed"><input type="checkbox" data-connected> <span>From my connections</span></label><?php endif; ?>
+                <button type="button" data-visible-area aria-pressed="false">Visible area</button>
                 <button type="button" data-reset>Reset filters</button>
             </div>
         </div>
@@ -20,11 +21,10 @@
                     <option <?= $map['center']===$city?'selected':'' ?>><?= h($city) ?></option>
                 <?php endforeach; ?>
             </select></label>
-            <label>Radius <select data-radius>
-                <option value="10">10 miles</option><option value="25">25 miles</option>
-                <option value="50">50 miles</option><option value="100">100 miles</option>
-                <option value="0">Visible area</option>
-            </select></label>
+            <div class="wf-map-radius">
+                <div><label for="wf-map-radius">Radius</label><output for="wf-map-radius" data-radius-value>10 miles</output></div>
+                <input id="wf-map-radius" type="range" data-radius min="1" max="100" step="1" value="10" aria-valuetext="10 miles">
+            </div>
             <label data-category-field>Category <select data-category>
                 <option value="">All categories</option>
                 <?php foreach (Club::CATEGORIES as $category=>$title): ?>

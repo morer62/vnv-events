@@ -1040,7 +1040,9 @@ try {
                     await map.locator('[data-clear-date]').click();
                     assert.equal(await dateFilter.inputValue(),'');
                     assert.ok(await map.locator('[data-connected]').isChecked());
-                    await map.locator('[data-radius]').selectOption('25');
+                    const radius=map.getByRole('slider',{name:'Radius'});
+                    await radius.fill('25');
+                    assert.equal(await map.locator('[data-radius-value]').textContent(),'25 miles');
                     assert.ok(await dateFilter.isVisible());
                     assert.equal(await map.locator('[data-profiles] .sponsor').count(),0);
                     assert.ok(await map.locator('[data-category]').isVisible());

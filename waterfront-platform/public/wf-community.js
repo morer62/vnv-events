@@ -6,6 +6,8 @@
     const center = page.querySelector('[data-center]');
     const initialCenter = center.value;
     const radius = page.querySelector('[data-radius]');
+    const radiusValue = page.querySelector('[data-radius-value]');
+    const visibleArea = page.querySelector('[data-visible-area]');
     const category = page.querySelector('[data-category]');
     const date = page.querySelector('[data-date]');
     const clearDate = page.querySelector('[data-clear-date]');
@@ -23,6 +25,8 @@
     const circle = L.circle([0, 0], { color: '#20564c', weight: 1.5, fillOpacity: .06, interactive: false });
     const markers = L.layerGroup().addTo(map);
     let fitting = false;
+    let exploring = false;
+    let pendingFit = 0;
 
     function position(city) {
         return L.latLng(cities[city][1], cities[city][2]);
@@ -121,11 +125,10 @@
         const bounds = map.getBounds();
         const groups = [];
         dismissPreview();
-        recenter.hidden = radius.value !== '0';
-        const origin = radius.value === '0' ? map.getCenter() : position(center.value);
+        const origin = exploring ? map.getCenter() : position(center.value);
         const visible = profiles.filter(matches).map(profile => ({
             ...profile, miles: origin.distanceTo(position(profile.city)) / 1609.344
-        })).filter(profile => bounds.contains(position(profile.city)) && (radius.value === '0' || profile.miles <= Number(radius.value)))
+        })).filter(profile => bounds.contains(position(profile.city)) && (exploring || profile.miles <= radius.valueAsNumber))
             .sort((a, b) => a.miles - b.miles);
         markers.clearLayers();
         // Keep nearby city centers tappable even on a narrow phone.
@@ -148,17 +151,36 @@
         page.querySelector('[data-unplaced-list]').replaceChildren(...other.map(profileLink));
     }
 
+    function updateRadius() {
+        const miles = radius.valueAsNumber;
+        const distance = miles + (miles === 1 ? ' mile' : ' miles');
+        radiusValue.textContent = exploring ? 'Visible area' : distance;
+        radius.setAttribute('aria-valuetext', distance);
+        const progress = (miles - radius.min) / (radius.max - radius.min);
+        radius.style.setProperty('--fill', progress * 100 + '%');
+        visibleArea.setAttribute('aria-pressed', String(exploring));
+        recenter.hidden = !exploring;
+    }
+
+    function useVisibleArea() {
+        cancelAnimationFrame(pendingFit);
+        exploring = true;
+        circle.remove();
+        updateRadius();
+    }
+
     function fit() {
+        cancelAnimationFrame(pendingFit);
         fitting = true;
         const point = position(center.value);
-        if (radius.value === '0') {
-            circle.remove();
+        if (exploring) {
             map.setView(point, map.getZoom(), { animate: false });
         } else {
-            circle.setLatLng(point).setRadius(Number(radius.value) * 1609.344).addTo(map);
+            circle.setLatLng(point).setRadius(radius.valueAsNumber * 1609.344).addTo(map);
             map.fitBounds(circle.getBounds(), { padding: [32, 32], animate: false });
         }
         fitting = false;
+        updateRadius();
         refresh();
     }
 
@@ -166,8 +188,7 @@
     fit();
     map.on('dragstart zoomstart', () => {
         if (fitting) return;
-        radius.value = '0';
-        circle.remove();
+        useVisibleArea();
     });
     map.on('moveend', () => { if (!fitting) refresh(); });
     map.on('click dragstart zoomstart', () => dismissPreview());
@@ -175,12 +196,36 @@
     page.addEventListener('keydown', event => {
         if (event.key === 'Escape' && selected) dismissPreview(true);
     });
+    function resetRadius() {
+        exploring = false;
+        radius.value = radius.defaultValue;
+    }
+
     recenter.addEventListener('click', () => {
-        radius.value = '10';
+        resetRadius();
         fit();
     });
+    visibleArea.addEventListener('click', () => {
+        if (exploring) {
+            exploring = false;
+            fit();
+        } else {
+            useVisibleArea();
+            refresh();
+        }
+    });
     center.addEventListener('change', fit);
-    radius.addEventListener('change', fit);
+    radius.addEventListener('input', () => {
+        exploring = false;
+        updateRadius();
+        cancelAnimationFrame(pendingFit);
+        pendingFit = requestAnimationFrame(fit);
+    });
+    radius.addEventListener('click', () => {
+        if (!exploring) return;
+        exploring = false;
+        fit();
+    });
     category.addEventListener('change', refresh);
     date.addEventListener('change', () => {
         clearDate.hidden = !date.value;
@@ -194,7 +239,7 @@
     });
     page.querySelector('[data-reset]').addEventListener('click', () => {
         center.value = initialCenter;
-        radius.value = '10';
+        resetRadius();
         category.value = '';
         date.value = '';
         clearDate.hidden = true;
