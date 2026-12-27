@@ -11,7 +11,8 @@
 <meta property="og:title" content="The Waterfront Mom Club — We saved you a seat.">
 <meta property="og:url" content="{{ club_url }}">
 <meta property="og:type" content="website">
-<meta property="og:image" content="{{ media_url }}/mimosa-cruise.webp">
+{% set media_version = '?v=events-films-20261226' %}
+<meta property="og:image" content="{{ media_url }}/mimosa-cruise.webp{{ media_version }}">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:description" content="A private social club for mothers in Broward, Miami-Dade and Palm Beach County.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,7 +37,7 @@
 <a class="quiet" href="#film">{{ film_ready ? 'Watch the club film' : 'Discover the club we’re creating' }}</a>
 </div>
 <div class="hero-scene">
-{% if media['mimosa-cruise'].poster %}<img src="{{ media_url ~ '/mimosa-cruise.webp' }}" alt="Friends making room at a yacht brunch table, an imagined club experience" width="1400" height="1100">
+{% if media['mimosa-cruise'].poster %}<img src="{{ media_url ~ '/mimosa-cruise.webp' ~ media_version }}" alt="Friends making room at a yacht brunch table, an imagined club experience" width="1400" height="1100">
 {% else %}
 <div class="editorial-preview">
 <span>The Waterfront Mom Club</span>
@@ -54,11 +55,11 @@
 <h2>Come on your own.<br>Come back to familiar faces.</h2>
 <p>Your host makes the first introduction. A few weeks later, it’s a woman you met at brunch who waves you over at yoga. That’s the idea behind Waterfront Mom Club. We bring the same women together in small groups and make room for the people they love.</p>
 </section>
-<section id="film" class="film wrap" aria-label="Club concept film">{% if film_ready %}<video controls playsinline preload="metadata" width="1280" height="720" poster="{{ media_url ~ '/club-film.webp' }}">
-<source src="{{ media_url ~ '/club-film.mp4' }}" type="video/mp4">
+<section id="film" class="film wrap" aria-label="Club concept film">{% if film_ready %}<video controls playsinline preload="metadata" width="1280" height="720" poster="{{ media_url ~ '/club-film.webp' ~ media_version }}">
+<source src="{{ media_url ~ '/club-film.mp4' ~ media_version }}" type="video/mp4">
 <track kind="captions" srclang="en" label="English" src="{{ media_url ~ '/club-film.vtt' }}" default>
 </video>
-<p>A look inside the club we’re creating. AI-generated concept footage and narration; experiences and venues are not confirmed.</p>
+<p>A look inside the club we’re creating. The film combines concept scenes and licensed footage with AI narration. Experiences and venues are subject to confirmation.</p>
 <details>
 <summary>Read the film transcript</summary>
 <p>Some mornings begin with a friend waving you aboard. There’s a seat beside her, fresh coffee on the table, and Miami drifting past. Some afternoons belong to the two of you. She picks your polish. You let her tell the whole story. He might prefer a little flour on his sleeves. Especially when you get the first taste of what you made together. And sometimes, it’s just you. A stretch by the water and coffee with someone you’re getting to know. Bring the person you love to supper. Take your time over dessert. Then, on gala night, hear the band play one more song. Stay for it. The Waterfront Mom Club. A private social club for mothers. Tell us you’d like to join.</p>
@@ -72,7 +73,7 @@
 <p>Some invitations are just for you. Others have a place for your child or your partner. Explore the collection and tell us which one you’d love to receive first.</p>
 </div>
 <div class="experience-grid">{% for slug, experience in experiences %}<article class="experience">
-<a class="experience-image" href="#{{ slug }}" data-experience="{{ slug }}" aria-label="Explore {{ experience.name }}">{% if media[slug].poster %}<img loading="lazy" src="{{ media_url ~ '/' ~ slug ~ '.webp' }}" alt="{{ experience.line }} Concept imagery." width="700" height="840">
+<a class="experience-image" href="#{{ slug }}" data-experience="{{ slug }}" aria-label="Explore {{ experience.name }}">{% if media[slug].poster %}<img loading="lazy" src="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}" alt="{{ experience.line }} Concept imagery." width="700" height="840">
 {% else %}
 <span class="experience-type">{{ experience.audience }}</span>
 <span class="experience-preview">{{ experience.name }}</span>
@@ -154,9 +155,9 @@
 </footer>
 {% for slug, experience in experiences %}<dialog id="detail-{{ slug }}" aria-labelledby="title-{{ slug }}" data-slug="{{ slug }}">
 <button type="button" class="dialog-close" aria-label="Close experience">Close ×</button>
-<div class="dialog-grid">{% if media[slug].video %}<video class="wf-experience-reel" controls playsinline preload="none" width="720" height="1280" aria-label="{{ experience.name }} concept reel" poster="{{ media_url ~ '/' ~ slug ~ '.webp' }}">
-<source type="video/mp4" src="{{ media_url ~ '/' ~ slug ~ '.mp4' }}">
-</video>{% elseif media[slug].poster %}<img src="{{ media_url ~ '/' ~ slug ~ '.webp' }}" alt="{{ experience.line }} Concept imagery.">
+<div class="dialog-grid">{% if media[slug].video %}<video class="wf-experience-reel" controls playsinline preload="none" width="720" height="1280" aria-label="{{ experience.name }} concept reel" poster="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}">
+<source type="video/mp4" src="{{ media_url ~ '/' ~ slug ~ '.mp4' ~ media_version }}">
+</video>{% elseif media[slug].poster %}<img src="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}" alt="{{ experience.line }} Concept imagery.">
 {% endif %}
 <div>
 <p class="eyebrow">{{ experience.audience }}</p>
@@ -164,7 +165,7 @@
 <p>{{ experience.text }}</p>
 <p>{{ experience.includes }}</p>
 <a class="button" href="#interest" data-wf-interest-open data-interest="{{ slug }}">I’m interested in this experience</a>
-<p class="fine">{{ media[slug].video ? 'AI-generated concept reel. ' : '' }}Proposed club experience. Dates, locations and details will be shared as the club takes shape.</p>
+<p class="fine">{% if media[slug].video %}{{ slug == 'waterfront-gala' ? 'Illustrative footage and AI narration. ' : 'AI-generated concept reel. ' }}{% endif %}Proposed club experience. Dates, locations and details will be shared as the club takes shape.</p>
 </div>
 </div>
 </dialog>

@@ -883,8 +883,8 @@ try {
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
 <a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Open interest form <span aria-hidden="true">↗</span></a>
 <p>Interested in joining? Send an interest request. No account needed.</p>
-</div><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp" aria-label="Meet The Waterfront Mom Club">
-<source src="https://waterfront.vnvevents.com/media/club-film.mp4" type="video/mp4">
+</div><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp?v=events-films-20261226" aria-label="Meet The Waterfront Mom Club">
+<source src="https://waterfront.vnvevents.com/media/club-film.mp4?v=events-films-20261226" type="video/mp4">
 <track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
 </video></section>
 <?php endif; ?>
