@@ -13,8 +13,8 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
                 <input class="chat-search" type="search" id="wf-chat-search" data-wf-chat-search placeholder="Search conversations"></div>
             <div class="wf-chat-rail-heading"><div class="chat-section-title">Conversations</div>
                 <a class="wf-row-action" href="?view=directory">Find profiles</a>
-                <a class="wf-row-action" href="?view=profile#private-connections">Connections</a></div>
-            <p data-wf-chat-inbox-empty<?= $chatInbox?' hidden':'' ?>>Connect with a member or sponsor to start a private chat.</p>
+                <a class="wf-row-action" href="?view=connections">My Connections</a></div>
+            <p data-wf-chat-inbox-empty<?= $chatInbox?' hidden':'' ?>>Connect with a member or sponsor to start a private chat. <a href="?view=directory">Find profiles</a></p>
             <p data-wf-chat-no-results hidden>No matching conversations.</p>
             <div data-wf-chat-inbox-list>
             <?php foreach ($chatInbox as $person): $current=$activePeer && $person['id']===$activePeer['id']; ?>

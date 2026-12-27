@@ -90,7 +90,7 @@ function noticeLabel(string $kind): string
         'organizer_attendance_confirmed' => 'Attendance confirmed by the organizer',
         'host_invitation' => 'Invitation from an organizer',
         'host_payment_reported' => 'A guest reported payment',
-        'sponsor_event' => 'New experience from a sponsor you follow',
+        'sponsor_event' => 'New experience from a connection',
         'host_payment_verified' => 'External payment verified by the organizer',
         'host_photo' => 'Your organizer shared a new photo',
         'organizer_experience_cancelled' => 'Experience cancelled. Contact the organizer about any payment.',
@@ -319,13 +319,13 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $club->community()->setConnectionVisibility($u,isChecked($data,'enabled'));
             return ['message'=>'Connection preference saved.'];
         case 'connection-request':
-            $club->community()->requestConnection($u,inputText($data,'member'));
+            $club->community()->requestConnection($u,inputText($data,'member'),false,isChecked($data,'enable_connections'));
             return ['message'=>'Private connection request sent.'];
         case 'connection-response':
             $club->community()->respondConnection($u,inputText($data,'member'),isChecked($data,'accept'));
             return ['message'=>isChecked($data,'accept')?'Connection accepted.':'Request declined.'];
         case 'connection-remove':
-            $club->community()->removeConnection($u,inputText($data,'member'));
+            $club->community()->removeConnection($u,inputText($data,'member'),isChecked($data,'cancel_only'));
             return ['message'=>'Connection removed.'];
         case 'connection-block':
             $club->community()->blockMember($u,inputText($data,'member'));
@@ -549,7 +549,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'Your preferences have been saved.'];
         case 'sponsor-follow':
             $club->sponsors()->follow($u,inputText($data,'sponsor'),isChecked($data,'enabled'));
-            return ['message'=>isChecked($data,'enabled')?'You’ll receive club notifications about new experiences.':'Sponsor notifications turned off.'];
+            return ['message'=>isChecked($data,'enabled')?'Connection request sent.':'Connection request cancelled.'];
         case 'sponsor-publication':
             $authorize=isChecked($data,'authorize');
             $club->sponsors()->approvePublication($u,inputText($data,'request'),isChecked($data,'vendor_verified'),$authorize);

@@ -463,7 +463,11 @@ try {
                 'member-profile' => isChecked($_POST,'community_profile') ? '?view=profile#private-profile'
                     : (($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile'),
                 'profile-image-save','profile-image-remove','profile-avatar-sharing' => '?view=profile#profile-photos',
-                'profile-link' => $view==='directory'?'?view=directory':MemberProfiles::url($u['id']),
+                'profile-link' => match($view) {
+                    'directory'=>'?view=directory',
+                    'connections'=>'?view=connections',
+                    default=>MemberProfiles::url($u['id']),
+                },
                 'community-location' => $view==='home'?'?view=home#community':'?view=community',
                 'club-event-message' => '?view=club-chat&experience='.rawurlencode(inputText($_POST,'experience'))
                     .($u['role']==='admin'?'&member='.rawurlencode(inputText($_POST,'member')):'').'#conversation',
@@ -471,12 +475,18 @@ try {
                 'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member'))
                     .(inputText($_POST,'experience')!==''?'&experience='.rawurlencode(inputText($_POST,'experience')):''),
                 'connection-request','connection-response' => match($view) {
+                    'connections'=>isChecked($_POST,'accept')?'?view=connections':'?view=connections&tab='.
+                        ($action==='connection-request'?'outgoing':'incoming'),
                     'messages','guest-crm'=>isChecked($_POST,'accept')?'?view=messages&member='.rawurlencode(inputText($_POST,'member')):'?view='.$view,
                     'member-profile'=>MemberProfiles::url(inputText($_POST,'member')),
                     'experiences'=>'?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#experience-actions',
                     default=>'?view=profile#private-connections',
                 },
-                'connection-remove' => $view==='member-profile'?MemberProfiles::url(inputText($_POST,'member')):'?view=profile',
+                'connection-remove' => match($view) {
+                    'member-profile'=>MemberProfiles::url(inputText($_POST,'member')),
+                    'connections'=>'?view=connections&tab=outgoing',
+                    default=>'?view=profile',
+                },
                 'connection-visibility' => $view==='experiences'?'?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#experience-actions':'?view=profile#private-connections',
                 'unblock-member','connection-block' => '?view=profile',
                 'photo-moderate' => '?view=operations&section=moderation',
@@ -508,6 +518,10 @@ try {
         }
     }
     $home = clubHome($club, $u, !$mobilePanel && !PlayReview::enabled());
+    if ($view==='connections' && $u && (!$home['connections'] || !MemberProfiles::enabled())) {
+        http_response_code(403);
+        $view='module-unavailable';
+    }
     $home['ticket_access']=!$mobilePanel && !PlayReview::enabled() && ($u['role'] ?? '')==='member' && !empty($u['verified_at'])
         && (in_array($u['status'],['active','expired'],true) || $home['discovery_preview']);
     $home['club_chat']=!PlayReview::enabled() && $u && (($u['role']==='admin' && $u['status']==='active')
@@ -974,6 +988,8 @@ button($names[$view]); ?>
 <section class="narrow"><h1>Sign in to continue</h1><a class="button" href="?view=login">Sign In</a></section>
 <?php elseif ($view === 'module-unavailable'): ?>
 <section class="wf-panel-page"><h1>This section is unavailable</h1><p>Use your club dashboard to see the sections available to your account.</p><a class="button" href="?view=home">Back to dashboard</a></section>
+<?php elseif ($view==='connections' && $home['connections']): ?>
+<?php require dirname(__DIR__).'/src/connections-panel.php'; ?>
 <?php elseif ($view==='community'): ?>
 <?php require dirname(__DIR__).'/src/community-map.php'; ?>
 <?php elseif (in_array($view,['member-profile','club-profile'],true) && $peerProfile && $sponsorProfile): ?>
@@ -1054,25 +1070,12 @@ if ($home['blocked_members']): ?><h3>Blocked members</h3>
 <?php foreach ($home['blocked_members'] as $blocked): ?><p><?= h($blocked['name']) ?></p>
 <?php startForm('unblock-member',['member'=>$blocked['id']]); button('Unblock'); endforeach; endif;
 $connections=$home['connections']; if ($connections): ?>
-<h2>Private connections</h2><p>Connect with members and sponsors. Members can message each other after accepting a request. A question about an experience reaches the host’s inbox with your request.</p>
+<h2>Private connections</h2><p>After you accept a request, both of you can send private messages.</p>
+<?php if (MemberProfiles::enabled()): ?><a class="wf-row-action" href="?view=connections">My Connections</a><?php endif; ?>
 <?php if (!$connections['enabled']): startForm('connection-visibility',['enabled'=>'1']); button('Allow private connections');
 else: ?><details><summary>Turn off connections</summary><p>This removes all existing requests and connections<?= $profileExtras?', including their private messages':'' ?>. You can opt in again later.</p>
 <?php startForm('connection-visibility'); button('Turn off and remove connections'); ?></details>
-<?php if (!$connections['accepted']): ?><p>Once a connection is accepted, you can open their profile and send a private message here.</p><?php endif; ?>
-<?php foreach (['accepted'=>'Your connections','incoming'=>'Requests for you','suggestions'=>'Fellow attendees','sponsors'=>'Club sponsors','outgoing'=>'Requests you sent'] as $kind=>$heading): ?>
-<?php if (($connections[$kind] ?? []) || ($kind==='sponsors' && $profileExtras && !$home['discovery_preview'])): ?><h3 id="connection-<?= h($kind) ?>"><?= h($heading) ?></h3>
-<?php if (!$connections[$kind]): ?><p>No eligible sponsors are taking new requests right now. Existing requests and connections stay in their own lists.</p><?php endif; ?>
-<div class="wf-connection-grid"><?php foreach ($connections[$kind] as $person): ?><article class="wf-connection-card">
-<div class="wf-connection-identity"><?php if (!empty($person['avatar'])): ?><img src="?view=profile-photo&amp;id=<?= h($person['id']) ?>&amp;slot=0" alt="" loading="lazy" width="44" height="44">
-<?php else: ?><span aria-hidden="true"><?= h(memberInitials($person['name'])) ?></span><?php endif; ?><strong><?= h($person['name']) ?></strong></div>
-<?php if ($profileExtras): ?><div class="wf-actions"><a class="wf-row-action" href="<?= h(MemberProfiles::url($person['id'])) ?>">View profile</a>
-<?php if ($kind==='accepted' || !empty($person['has_messages'])): ?><a class="button" href="?view=messages&amp;member=<?= h($person['id']) ?>"><?= $kind==='accepted'?'Message':'View question' ?></a><?php endif; ?></div><?php endif; ?>
-<?php if ($kind==='incoming'): startForm('connection-response',['member'=>$person['id'],'accept'=>'1']); button('Accept');
-startForm('connection-response',['member'=>$person['id']]); button('Decline');
-elseif (in_array($kind,['suggestions','sponsors'],true)): startForm('connection-request',['member'=>$person['id']]); button('Connect');
-elseif ($kind==='outgoing' || !$profileExtras): startForm('connection-remove',['member'=>$person['id']]); button($kind==='outgoing'?'Cancel request':'Remove connection'); endif;
-if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['member'=>$person['id']]); button('Block member'); endif; ?></article>
-<?php endforeach; ?></div><?php endif; endforeach; endif; endif; ?></section><?php endif; ?>
+<?php endif; endif; ?></section><?php endif; ?>
 <div class="<?= $isMemberProfile ? 'wf-profile-actions' : '' ?>">
 <?php startForm('logout'); button('Sign out'); ?>
 <?php if ($isMemberProfile): ?><a href="?view=settings">Settings</a><a href="?view=privacy">Privacy &amp; account help</a><a class="danger" href="?view=delete">Delete account</a><?php endif; ?>
@@ -1084,7 +1087,7 @@ if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['membe
 <section class="wf-member-profile wf-atelier-page">
 <?php if (inputText($_GET,'person')===''): ?>
 <p class="kicker">The Waterfront Mom Club</p><h1>Club sponsors</h1>
-<?php if ($u['status']==='active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?><p><a class="wf-row-action" href="?view=profile#<?= !empty($home['connections']['enabled'])?'connection-sponsors':'private-connections' ?>">Connect with a sponsor</a></p><?php endif; ?>
+<?php if ($u['status']==='active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?><p><a class="wf-row-action" href="?view=directory&amp;type=sponsor">Connect with a sponsor</a></p><?php endif; ?>
 <?php endif; ?>
 <?php if ($u['status'] !== 'active'): ?><p>Club access is pending.</p>
 <?php elseif (!$home['sponsor_directory']): ?><p>No active sponsors are listed yet.</p>
@@ -1329,7 +1332,7 @@ elseif ($r['method']!=='paid' && $r['status'] !== 'cancelled' && time() < (int) 
 <?php if ($n['kind']==='host_payment_reported'): ?><a href="?view=hosted-experiences">Open guest lists</a><?php endif; ?>
 <?php if ($n['kind']==='host_photo'): ?><a href="?view=memories">View event albums</a><?php endif; ?>
 <?php if ($n['kind']==='sponsor_event'): ?><a href="?view=experiences">Explore experiences</a><?php endif; ?>
-<?php if (in_array($n['kind'],['connection_request','connection_accepted'],true)): ?><a class="wf-row-action" href="?view=profile#private-connections">Open private connections</a><?php endif; ?></article><?php endforeach; ?></section>
+<?php if (in_array($n['kind'],['connection_request','connection_accepted'],true)): ?><a class="wf-row-action" href="?view=connections<?= $n['kind']==='connection_request'?'&amp;tab=incoming':'' ?>">My Connections</a><?php endif; ?></article><?php endforeach; ?></section>
 <?php elseif ($view === 'operations' && $staff): ?>
 <section class="wf-panel-page wf-operations-page">
 <?php [$pageTitle,$pageIcon] = match($section) {

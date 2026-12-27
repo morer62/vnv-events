@@ -1102,7 +1102,22 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-panel #content .wf-club-thread textarea { width:100%; }
 .wf-panel #content .wf-club-event-card code { overflow-wrap:anywhere; color:#30564a; font-size:.85rem; }
 .wf-lounge-shortcuts.wf-six-shortcuts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.wf-panel #content .wf-lounge-shortcuts a { position:relative; font-weight:600; }
+.wf-panel #content .wf-lounge-shortcuts a .wf-invite-count { color:#705019; font-size:.75rem; }
+.wf-panel #content .wf-home-invitations {
+    display:flex; align-items:center; gap:.65rem; padding:.85rem 1rem; color:#214d3f; background:#fff8e9;
+    border:1px solid #d6bc8a; border-radius:.85rem; text-decoration:none;
+}
+.wf-home-invitations strong { margin-left:auto; display:flex; align-items:center; gap:.35rem; }
+.wf-home-invitations:hover strong { text-decoration:underline; }
+.wf-panel #content .wf-lounge.wf-home .wf-lounge-shortcuts a { font-size:clamp(.78rem,1.8vw,.98rem); }
+@media(min-width:900px) {
+    .wf-lounge-shortcuts.wf-six-shortcuts { grid-template-columns:repeat(6,minmax(0,1fr)); }
+    .wf-panel #content .wf-lounge.wf-home .wf-lounge-shortcuts a { min-height:5.6rem; }
+}
 @media(max-width:440px) {
-    .wf-lounge-shortcuts.wf-six-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .wf-lounge-shortcuts.wf-six-shortcuts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .wf-panel #content .wf-lounge.wf-home .wf-lounge-shortcuts a { min-height:4.65rem; }
+    .wf-panel #content .wf-home-invitations { font-size:.85rem; padding:.7rem; }
     .wf-panel #content .wf-club-thread :is(.mine,.reply) { max-width:94%; }
 }

@@ -35,7 +35,7 @@ wfProfileHeader($identity,$roleLabel,$photo,$subtitle,$actions,$ownerCover?$priv
         <a href="<?= !empty($home['billing_access'])?h(MembershipBilling::paymentUrl()):'?view=membership' ?>"><?= panelIcon('crown') ?> Membership</a>
         <?php if ($profileExtras): ?><a href="#profile-photos"><?= panelIcon('image') ?> Portfolio</a><?php endif; ?>
         <?php if ($partner && !empty($business)): ?><a href="#sponsor-services"><?= panelIcon('users') ?> Services</a><?php endif; ?>
-        <?php if ($home['connections']): ?><a href="#private-connections"><?= panelIcon('users') ?> Connections</a><?php endif; ?>
+        <?php if ($home['connections']): ?><a href="<?= MemberProfiles::enabled()?'?view=connections':'#private-connections' ?>"><?= panelIcon('users') ?> Connections</a><?php endif; ?>
         <a href="?view=settings"><?= panelIcon('settings') ?> Settings</a>
     <?php endif; ?>
     <?php if ($partner && ($home['sponsor_active'] || !empty($home['sponsor_review']))): ?>

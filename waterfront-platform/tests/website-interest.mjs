@@ -775,7 +775,9 @@ try {
             await page.goto(origin+'/club/index.php?view=home');
             await page.getByRole('heading',{name:'Membership payment due'}).waitFor();
             assert.equal(await page.locator('#wf-sidebar').getByRole('link',{name:'Guest CRM'}).count(),0);
-            await page.locator('.wf-lounge-shortcuts').getByRole('link',{name:'Payment History'}).click();
+            assert.equal(await page.locator('.wf-lounge-shortcuts').getByRole('link',{name:'Payment History'}).count(),0);
+            await page.getByRole('button',{name:'Toggle navigation'}).click();
+            await page.locator('#wf-sidebar').getByRole('link',{name:'Payment History'}).click();
             await page.getByRole('heading',{name:'No payments recorded'}).waitFor();
             await page.goto(origin+'/club/index.php?view=hosted-experiences');
             const listing=page.locator('.wf-host-entry').filter({hasText:'QA January brunch'});
@@ -815,7 +817,7 @@ try {
             await page.locator('#guest-contact button').click();
             await page.getByText('Private guest',{exact:true}).waitFor();
             await page.goto(origin+'/club/index.php?view=home');
-            await page.locator('.wf-lounge-shortcuts').getByRole('link',{name:'Club Experiences'}).click();
+            await page.locator('.wf-lounge-shortcuts').getByRole('link',{name:'Club events'}).click();
         } else await page.locator('.wf-lounge-hero').getByRole('link',{name:'Explore Experiences'}).click();
         await page.getByRole('link',{name:'View experience: Waterfront walk'}).click();
         await page.getByText('A morning walk.').waitFor();

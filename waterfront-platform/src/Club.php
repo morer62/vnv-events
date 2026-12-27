@@ -1977,7 +1977,7 @@ final class Club
                     $this->query("UPDATE club_experience_hosts SET review_state='approved',review_note='',reviewed_at=?,reviewed_by=? WHERE experience_id=?",
                         [time(),$u['id'],$id]);
                     $this->notify($host['id'],'experience_published',$e['title']);
-                    $this->sponsors()->notifyFollowers($host['id'],$e['title']);
+                    $this->sponsors()->notifyConnections($host['id'],$e['title']);
                 }
             }
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);

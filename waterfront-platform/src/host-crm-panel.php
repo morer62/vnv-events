@@ -20,7 +20,7 @@ $openEvents=$home['sponsor_active'] ? array_filter($events,static fn($event)=>mi
     <nav class="wf-host-nav" aria-label="Sponsor workspace">
         <a href="?view=hosted-experiences"><?= panelIcon('calendar') ?> Hosted Experiences</a>
         <?php if ($home['connections']!==null): ?><a href="?view=messages"><?= panelIcon('chat') ?> Messages</a>
-        <a href="?view=profile#private-connections"><?= panelIcon('users') ?> Manage connections</a><?php endif; ?>
+        <a href="?view=connections"><?= panelIcon('users') ?> My Connections</a><?php endif; ?>
         <a href="?view=home"><?= panelIcon('home') ?> Club home</a>
         <?php if (!empty($home['billing_access'])): ?><a href="<?= h(MembershipBilling::paymentUrl()) ?>?section=history"><?= panelIcon('chart') ?> Payment History</a><?php endif; ?>
     </nav>

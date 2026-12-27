@@ -10,7 +10,7 @@
     <div class="wf-map-controls">
         <div class="wf-map-toolbar">
             <div class="wf-map-actions">
-                <?php if (!$map['preview']): ?><label class="wf-map-followed"><input type="checkbox" data-followed> <span>From vendors I follow</span></label><?php endif; ?>
+                <?php if (Community::connectionsEnabled()): ?><label class="wf-map-followed"><input type="checkbox" data-connected> <span>From my connections</span></label><?php endif; ?>
                 <button type="button" data-reset>Reset filters</button>
             </div>
         </div>

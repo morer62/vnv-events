@@ -9,7 +9,7 @@
     const category = page.querySelector('[data-category]');
     const date = page.querySelector('[data-date]');
     const clearDate = page.querySelector('[data-clear-date]');
-    const followed = page.querySelector('[data-followed]');
+    const connected = page.querySelector('[data-connected]');
     const list = page.querySelector('[data-profiles]');
     const preview = page.querySelector('#wf-map-preview');
     const previewList = preview.querySelector('[data-preview-list]');
@@ -111,7 +111,7 @@
     }
 
     function matches(entry) {
-        if (followed?.checked && !entry.following) return false;
+        if (connected?.checked && !entry.connected) return false;
         if (date.value && entry.day !== date.value) return false;
         if (!category.value) return true;
         return entry.category === category.value;
@@ -198,9 +198,9 @@
         category.value = '';
         date.value = '';
         clearDate.hidden = true;
-        if (followed) followed.checked = false;
+        if (connected) connected.checked = false;
         fit();
     });
-    followed?.addEventListener('change', refresh);
+    connected?.addEventListener('change', refresh);
     new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(canvas);
 })();

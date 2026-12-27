@@ -302,7 +302,7 @@ try {
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
     assert.doesNotMatch(approvedAnnual,/Continue my application|Send application for review/);
     const approvedHome=await (await webRead('view=home',annualCookie)).text();
-    assert.match(approvedHome,/Membership Status[\s\S]*Application approved/);
+    assert.match(approvedHome,/Your next step[\s\S]*Application approved/);
     assert.doesNotMatch(approvedHome,/Payment temporarily unavailable|Checkout closed|Test payment/i);
     assert.doesNotMatch(approvedHome,/Club shortcuts|Featured experience|Pay annual membership/);
     // Separate the synthetic signup/authorization scenario from the large
@@ -740,6 +740,7 @@ try {
     assert.match(organizerAdmissions,/Guests pay the organizer directly/);
     assert.equal((await api('community-location',{city:'Miami'},sponsor.token)).status,200);
     assert.equal((await api('sponsor-follow',{sponsor:sponsor.user.id,enabled:true},token)).status,200);
+    assert.equal((await api('connection-response',{member:dashboard.user.id,accept:true},sponsor.token)).status,200);
     const homeMap=await (await webRead('view=home',memberCookie)).text();
     assert.match(homeMap,/id="my-calendar"/);
     assert.match(homeMap,/id="community"/);
@@ -747,7 +748,7 @@ try {
     assert.equal(places.profiles.find(p=>p.name===organizerTitle).city,'Miami Beach');
     const organizerDay=places.profiles.find(p=>p.name===organizerTitle).day;
     assert.match(organizerDay,/^\d{4}-\d{2}-\d{2}$/);
-    assert.ok(places.profiles.find(p=>p.name===organizerTitle).following);
+    assert.ok(places.profiles.find(p=>p.name===organizerTitle).connected);
     assert.ok(places.unplaced.some(p=>p.name===hostTitle));
     assert.equal(places.unplaced.find(p=>p.name===hostTitle).photo,'?view=experience-photo&id='+hostEventId+'&slot=0');
     assert.doesNotMatch(JSON.stringify(places),/Example Street|tickets\.example|@example\.test/);
@@ -777,7 +778,7 @@ try {
                     await workspace.getByRole('heading',{name:'Your sponsor workspace'}).waitFor();
                     await assertPrimary(workspace.getByRole('link',{name:'Manage Experiences',exact:true}));
                     const sponsorShortcuts=workspace.getByRole('navigation',{name:'Club shortcuts'});
-                    assert.deepEqual(await sponsorShortcuts.getByRole('link').allTextContents(),['Club events','My Tickets','Hosted Experiences','My Membership','Club Experiences','Payment History','Find profiles','This Week']);
+                    assert.deepEqual(await sponsorShortcuts.getByRole('link').allTextContents(),['My Connections','Messages','Find profiles','Club events','My Tickets','This Week']);
                     await workspace.getByRole('heading',{name:hostTitle,exact:true}).waitFor();
                     await assertPrimary(workspace.getByRole('link',{name:'Guest list & check-in'}));
                     assert.match(await workspace.getByRole('link',{name:'Guest list & check-in'}).getAttribute('href'),new RegExp('event='+hostEventId+'#roster-results$'));
@@ -995,10 +996,10 @@ try {
                         const actions=await top.locator('.wf-header-actions').boundingBox();
                         assert.ok(wordmark.x+wordmark.width<=actions.x+1,'wordmark does not overlap account controls');
                     }
-                    assert.equal(await home.getByText('Membership active',{exact:true}).count(),1);
+                    assert.equal(await home.getByText('Membership Status',{exact:true}).count(),0);
                     assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
                     const shortcuts=home.getByRole('navigation',{name:'Club shortcuts'});
-                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['Club events','My Tickets','This Week','Member Privileges','Find profiles','My Membership']);
+                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['My Connections','Messages','Find profiles','Club events','My Tickets','This Week']);
                     await shortcuts.getByRole('link',{name:'This Week'}).click();
                     await home.locator('#my-calendar').getByRole('link',{name:'Open weekly agenda'}).click();
                     await page.locator('.wf-week').waitFor();
@@ -1017,7 +1018,7 @@ try {
                     await map.locator('.leaflet-control-zoom-in').waitFor();
                     await map.locator('[data-center]').selectOption('Miami');
                     await map.locator('[data-category]').selectOption('solo');
-                    await map.locator('[data-followed]').check();
+                    await map.locator('[data-connected]').check();
                     assert.equal(await map.locator('[data-kind]').count(),0);
                     const dateFilter=map.locator('[data-date]');
                     await dateFilter.fill('2099-01-01');
@@ -1038,7 +1039,7 @@ try {
                     assert.ok(await preview.isHidden());
                     await map.locator('[data-clear-date]').click();
                     assert.equal(await dateFilter.inputValue(),'');
-                    assert.ok(await map.locator('[data-followed]').isChecked());
+                    assert.ok(await map.locator('[data-connected]').isChecked());
                     await map.locator('[data-radius]').selectOption('25');
                     assert.ok(await dateFilter.isVisible());
                     assert.equal(await map.locator('[data-profiles] .sponsor').count(),0);
@@ -1052,7 +1053,7 @@ try {
                         await assertContrast(shortcut);
                         assert.ok((await shortcut.boundingBox()).height>=44);
                     }
-                    assert.equal(await home.getByRole('link',{name:'Membership & payments',exact:true}).getAttribute('href'),'membership-access.php');
+                    assert.equal(await page.locator('#wf-sidebar a[href="membership-access.php"]').textContent(),'My Membership');
                     await home.getByRole('region',{name:'On the Horizon'}).getByRole('link',{name:'View All Experiences'}).waitFor();
                     await page.waitForFunction(()=>document.querySelector('.wf-lounge-hero-image')?.naturalWidth===1440);
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -1172,6 +1173,7 @@ try {
     assert.equal(cli(['tests/gallery-fixture.php','join-gallery']),event);
     assert.equal((await api('connection-visibility',{enabled:true},staff.token)).status,403);
     assert.equal((await api('connection-request',{member:guest.user.id},token)).status,404);
+    assert.equal((await api('connection-remove',{member:sponsor.user.id},token)).status,200);
     assert.equal((await api('connection-visibility',{enabled:true},token)).status,200);
     assert.equal((await api('connection-visibility',{enabled:true},guest.token)).status,200);
     const candidates = (await (await api('home',undefined,token)).json()).connections.suggestions;

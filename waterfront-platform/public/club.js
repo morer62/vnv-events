@@ -532,6 +532,25 @@ document.querySelectorAll('.wf-listing-media').forEach(panel => {
     panel.addEventListener('change',validate);
 });
 
+const connectionSearch = document.querySelector('[data-connection-search]');
+if (connectionSearch) {
+    const field = connectionSearch.querySelector('input[type="search"]');
+    const rows = document.querySelectorAll('[data-connection-name]');
+    const empty = document.querySelector('[data-connection-empty]');
+    const normalize = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+    const filter = () => {
+        const term = normalize(field.value);
+        let count = 0;
+        for (const row of rows) {
+            row.hidden = !normalize(row.dataset.connectionName).includes(term);
+            if (!row.hidden) count++;
+        }
+        empty.hidden = count > 0;
+    };
+    field.addEventListener('input', filter);
+    filter();
+}
+
 // A club conversation stays scoped to its event and account on the server.
 const clubThread = document.querySelector('[data-club-thread]');
 if (clubThread) {

@@ -25,22 +25,20 @@ $eventUrl=static fn(string $id):string => $reviewing
     <?php wfProfileHeader($sponsor['organization']??'Organization details pending',$roleLabel,$photo,$subtitle,$actions); ?>
     <?php if ($visitor): ?>
                 <div id="sponsor-actions" class="wf-sponsor-actions">
-                    <?php if (empty($home['discovery_preview'])): startForm('sponsor-follow',['sponsor'=>$sponsorId,'enabled'=>$sponsor['following']?'0':'1']);
-                    button($sponsor['following']?'Unfollow':'Follow for event updates'); endif; ?>
                     <?php if (MemberProfiles::enabled() && Community::connectionsEnabled()):
-                        $connections=$home['connections'];
-                        if (empty($connections['enabled'])): ?><a href="?view=profile#private-connections">Enable private chat</a>
-                        <?php elseif (in_array($sponsorId,array_column($connections['accepted'],'id'),true)): ?>
-                            <a href="?view=messages&amp;member=<?= h($sponsorId) ?>"><?= panelIcon('chat') ?> Message</a>
-                        <?php elseif (in_array($sponsorId,array_column($connections['incoming'],'id'),true)):
-                            startForm('connection-response',['member'=>$sponsorId,'accept'=>'1']); button('Accept connection');
-                            startForm('connection-response',['member'=>$sponsorId]); button('Decline');
-                        elseif (in_array($sponsorId,array_column($connections['outgoing'],'id'),true)):
-                            startForm('connection-remove',['member'=>$sponsorId]); button('Cancel request');
-                        elseif (in_array($sponsorId,array_column($connections['sponsors'],'id'),true)
-                            || (!empty($home['discovery_preview']) && $upcoming && $club->experienceHostPeer($u,$upcoming[0]['id']))):
-                            startForm('connection-request',['member'=>$sponsorId]); button('Connect');
-                        endif; ?>
+                        $peerId=$sponsorId;
+                        $relation=$club->community()->profileRelation($u,$sponsorId);
+                        if ($relation==='accepted'): ?><span>Connected</span><?php endif; ?>
+                        <?php if ($relation==='outgoing'): ?><span>Connection request sent</span><?php endif; ?>
+                        <?php require __DIR__.'/connection-actions.php'; ?>
+                        <a href="?view=connections">My Connections</a>
+                        <?php if ($relation==='accepted'): ?>
+                            <details class="wf-peer-manage">
+                                <summary>Manage connection</summary>
+                                <p>Removing this connection deletes its messages for both of you.</p>
+                                <?php startForm('connection-remove',['member'=>$sponsorId]); button('Remove connection'); ?>
+                            </details>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
     <?php endif; ?>

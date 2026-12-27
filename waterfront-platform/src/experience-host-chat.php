@@ -25,7 +25,7 @@ $hasQuestion=in_array($hostId,array_column(array_filter($home['connections']['ou
         <?php if (($hostPeer['relation']??'')==='accepted'): ?>
             <a class="button" href="?view=messages&amp;member=<?= h($hostId) ?>&amp;experience=<?= h($e['id']) ?>"><?= panelIcon('chat') ?> Message host</a>
         <?php elseif (($hostPeer['relation']??'')==='available'):
-            startForm('connection-request',['member'=>$hostId,'experience'=>$e['id']]); button('Connect with host'); ?>
+            startForm('connection-request',['member'=>$hostId,'experience'=>$e['id'],'enable_connections'=>'1']); button('Connect with host'); ?>
         <?php elseif (($hostPeer['relation']??'')==='incoming'): ?>
             <a class="wf-row-action" href="<?= h($hostProfile) ?>#sponsor-actions">Review connection request</a>
         <?php elseif (($hostPeer['relation']??'')==='outgoing'): ?>

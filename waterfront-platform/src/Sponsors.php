@@ -342,12 +342,11 @@ final class Sponsors
         $now=time();
         $active=self::visibleSql('u',$now);
         return $this->query("SELECT p.user_id,p.organization,p.description,p.website,
-            EXISTS (SELECT 1 FROM club_sponsor_details d WHERE d.user_id=u.id AND d.show_photo=1 AND d.photo IS NOT NULL) AS shared_photo,
-            EXISTS (SELECT 1 FROM club_sponsor_follows f WHERE f.sponsor_id=u.id AND f.user_id=?) AS following
+            EXISTS (SELECT 1 FROM club_sponsor_details d WHERE d.user_id=u.id AND d.show_photo=1 AND d.photo IS NOT NULL) AS shared_photo
             FROM club_sponsor_profiles p
             JOIN club_users u ON u.id=p.user_id
             WHERE $active AND p.state='approved'
             AND NOT EXISTS (SELECT 1 FROM club_blocks b WHERE (b.actor_id=u.id AND b.blocked_id=?) OR (b.actor_id=? AND b.blocked_id=u.id))
-            ORDER BY p.organization LIMIT 100", [$viewer['id'],$viewer['id'],$viewer['id']])->fetchAll();
+            ORDER BY p.organization", [$viewer['id'],$viewer['id']])->fetchAll();
     }
 }

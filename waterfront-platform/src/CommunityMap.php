@@ -76,7 +76,7 @@ final class CommunityMap
             $center=match($county) { 'Miami-Dade'=>'Miami', 'Palm Beach'=>'Boca Raton', default=>'Fort Lauderdale' };
         }
         $profiles=[];
-        $sponsors=$preview?[]:array_column($directory,null,'user_id');
+        $connected=Community::connectionsEnabled() ? array_column($this->club->community()->connections($viewer,false)['accepted'],null,'id') : [];
         $unplaced=[];
         $events=[];
         if ($experiences) {
@@ -92,13 +92,12 @@ final class CommunityMap
                 $eventId=$event['id'];
                 if (!array_key_exists($eventId,$addresses)) continue;
                 $place=self::cityFor((string)$addresses[$eventId],$cities) ?? self::cityFor($event['location'],$cities);
-                $host=$sponsors[$event['host_id']??'']??null;
                 $entry=['name'=>$event['title'],'type'=>'experience','category'=>$event['category'],
                     'club_event'=>!empty($event['club_event']),
                     'photo'=>!empty($event['has_cover']) ? '?view=experience-photo&id='.$eventId.'&slot=0' : '',
                     'day'=>ExperienceCalendar::localTime($event['starts_at'])->format('Y-m-d'),
                     'date'=>ExperienceCalendar::localDate($event['starts_at']),
-                    'following'=>(bool)($host['following']??false),
+                    'connected'=>isset($connected[$event['host_id']??'']),
                     'url'=>'?view=experiences&details='.$eventId.'#discover-details'];
                 $events[]=$event;
                 if ($place) $profiles[]=$entry+['city'=>$place];

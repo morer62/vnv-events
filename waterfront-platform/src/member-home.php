@@ -6,11 +6,7 @@ $discover = $memberActive || !empty($home['discovery_preview']);
 $sponsorHome = !empty($home['sponsor_active']) || !empty($home['sponsor_review']);
 $firstName = preg_split('/\s+/u', trim($u['name']), 2)[0] ?? $u['name'];
 $billingHref = !empty($home['billing_access']) ? MembershipBilling::paymentUrl() : '?view=membership';
-$statusCopy = $memberActive ? ($sponsorHome ? 'Sponsor membership active' : 'Membership active')
-    : ($onboarding['label'] ?? ($u['status']==='expired' ? 'Membership expired' : 'My Membership'));
-$sponsorTerm = $sponsorHome ? ($home['sponsor_term'] ?? null) : ($home['access_term'] ?? null);
-$statusDetail = ($sponsorTerm['state'] ?? '')==='active'
-    ? 'Valid through '.profileDate($sponsorTerm['ends_at']-1) : '';
+$requests=count($home['connections']['incoming'] ?? []);
 $primaryHref = !$discover
     ? (!empty($canApply) ? '?view=profile&application=continue#membership-billing' : $billingHref)
     : ($sponsorHome ? '?view=hosted-experiences' : '?view=experiences');
@@ -48,14 +44,6 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         </div>
         <small class="wf-lounge-image-credit">Concept image</small>
     </header>
-    <section class="wf-lounge-status" aria-label="Membership Status">
-        <span class="wf-lounge-status-mark"><?= panelIcon('crown') ?></span>
-        <div><strong>Membership Status</strong><p><?= h($statusCopy) ?></p>
-            <?php if ($statusDetail!==''): ?><small><?= h($statusDetail) ?></small><?php endif; ?>
-        </div>
-        <a href="<?= h($billingHref) ?>" aria-label="<?= $mobilePanel ? 'Membership' : 'Membership &amp; payments' ?>"><?= panelIcon('info') ?></a>
-    </section>
-
     <?php if (!$mobilePanel && $memberActive && $annualDirect && !$annualDirect['verified_at'] && !$annualSandboxConfirmed): ?>
         <section class="wf-home-card wf-onboarding-home" role="status">
             <h2>Membership payment pending</h2>
@@ -90,43 +78,38 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <?php endif; ?>
     <section class="wf-home-card wf-onboarding-home" aria-labelledby="wf-home-application">
         <h2 id="wf-home-application">Your next step</h2>
+        <?php if (!empty($onboarding['label'])): ?><p class="kicker"><?= h($onboarding['label']) ?></p><?php endif; ?>
         <p><?= h($onboarding['next'] ?? ($u['status']==='expired' ? 'Review your renewal options to regain club access.' : 'Open your account to view your profile and membership.')) ?></p>
         <?php if (!$mobilePanel && !empty($annualDirect) && !$annualDirect['verified_at'] && !$annualSandboxConfirmed && $annualGate['provider_ready']): ?>
             <a class="button" href="<?= h($billingHref) ?>">Choose a plan and pay</a>
         <?php endif; ?>
     </section>
     <?php else:
-        $communityLink = match(true) {
-            isset($map)=>['Find profiles','?view=directory','users'],
-            !empty($home['connections'])=>['Our Community','?view=profile#private-connections','users'],
-            !empty($home['community_enabled'])=>['Our Community','?view=memories','users'],
-            default=>['My Events','?view=mine','ticket'],
-        };
-        $shortcuts = $sponsorHome ? [
-            ['Hosted Experiences','?view=hosted-experiences','calendar'],
-            $home['host_crm'] ? ['Guest CRM','?view=guest-crm','users'] : ['My Membership',$billingHref,'crown'],
-            $discover ? ['Club Experiences','?view=experiences','ticket'] : ['My Profile','?view=profile','user'],
-            !empty($home['billing_access']) ? ['Payment History',MembershipBilling::paymentUrl().'?section=history','chart'] : ['My Organization','?view=organization','users'],
-        ] : (!$memberActive ? [
-            ['Discover','?view=experiences','calendar'], $communityLink,
-            ['My Membership',$billingHref,'crown'], ['Payment History',MembershipBilling::paymentUrl().'?section=history','chart'],
+        $shortcuts=$discover ? [
+            ...($home['connections'] && MemberProfiles::enabled() ? [
+                ['My Connections','?view=connections','users'],
+                ['Messages','?view=messages','chat'],
+            ] : []),
+            ...(MemberProfiles::enabled() ? [['Find profiles','?view=directory','user']] : []),
+            ['Club events','?view=experiences&club=1','crown'],
+            $home['ticket_access'] ? ['My Tickets','?view=tickets','ticket'] : ['My Events','?view=mine','ticket'],
+            ['This Week',isset($map)?'#my-calendar':'?view=week','calendar'],
         ] : [
-            ['This Week',isset($map)?'#my-calendar':'?view=week','calendar'], ['Member Privileges','?view=my-benefits','crown'],
-            $communityLink, ['My Membership',$billingHref,'card'],
-        ]);
-        if ($discover && $home['ticket_access']) {
-            array_unshift($shortcuts,['Club events','?view=experiences&club=1','crown'],['My Tickets','?view=tickets','ticket']);
-            if ($sponsorHome && isset($map)) {
-                $shortcuts[]=$communityLink;
-                $shortcuts[]=['This Week','#my-calendar','calendar'];
-            }
-        }
+            ['Hosted Experiences','?view=hosted-experiences','calendar'],
+            ['My Profile','?view=profile','user'],
+            ['My Organization','?view=organization','users'],
+        ];
     ?>
     <nav class="wf-lounge-shortcuts<?= count($shortcuts)===6?' wf-six-shortcuts':'' ?>" aria-label="Club shortcuts">
         <?php foreach ($shortcuts as [$label,$href,$icon]): ?>
-        <a href="<?= h($href) ?>"><?= panelIcon($icon) ?><span><?= h($label) ?></span></a>
+        <a href="<?= h($href) ?>"><?= panelIcon($icon) ?><span><?= h($label) ?></span><?php if ($href==='?view=connections' && $requests): ?><small class="wf-invite-count"><?= $requests ?> pending</small><?php endif; ?></a>
         <?php endforeach; ?>
     </nav>
+    <?php if ($requests): ?>
+        <a class="wf-home-invitations" href="?view=connections&amp;tab=incoming"><?= panelIcon('users') ?>
+            <?= $requests ?> <?= $requests===1?'connection request':'connection requests' ?> <strong>Review <?= panelIcon('arrow') ?></strong>
+        </a>
+    <?php endif; ?>
     <?php if (isset($map) && !$sponsorHome): ?>
         <?php require __DIR__.'/community-map.php'; ?>
         <?php require __DIR__.'/home-calendar.php'; ?>
@@ -148,6 +131,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <?php if (!$discover && !empty($home['billing_access']) && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']): ?>
         <section class="wf-home-card wf-sponsor-payment" aria-label="Sponsor membership">
             <div><h2>Membership payment due</h2><p>Your organization is approved. Complete your payment to open Guest CRM.</p></div>
+            <?php if (!$mobilePanel && $annualGate['provider_ready']): ?><a class="button" href="<?= h($billingHref) ?>">Choose a plan and pay</a><?php endif; ?>
         </section>
     <?php endif; ?>
     <section class="wf-lounge-feature" aria-labelledby="wf-home-hosted">

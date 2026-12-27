@@ -114,12 +114,15 @@ $club->submitHostedExperience($first,$id);
 $assert(!$club->experiences(true,$attending['id'],$first['id']),'A sponsor profile excludes unapproved drafts');
 $club->sponsors()->follow($attending,$first['id'],true);
 $club->sponsors()->follow($attending,$first['id'],true);
+$assert(count($club->community()->connections($first)['incoming'])===1
+    && !$club->community()->connections($attending)['accepted'],'A request cannot create a unilateral connection');
+$club->community()->respondConnection($first,$attending['id'],true);
 $club->publishExperience($admin,$id,true);
 $published=$club->experiences(true,$attending['id'],$first['id']);
 $assert(array_column($published,'id')===[$id] && $published[0]['published_at']>0
     && !$club->experiences(true,$attending['id'],$other['id']),'Profile activity uses the publishing date and stays scoped to its host');
-$assert(count(array_filter($club->notices($attending),fn($n)=>$n['kind']==='sponsor_event'))===1,'A follower receives one notification per publication');
-$club->sponsors()->follow($attending,$first['id'],false);
+$assert(count(array_filter($club->notices($attending),fn($n)=>$n['kind']==='sponsor_event'))===1,'An accepted connection receives one notification per publication');
+$club->community()->removeConnection($attending,$first['id']);
 $assert($club->experienceMedia($attending,$id)['address']===$details['street_address'] && $club->experiencePhoto($attending,$id,'0')!==''
     && (int)array_column($club->experiences(true),null,'id')[$id]['has_cover']===1,'Members can see the published venue and gallery');
 $deny(fn()=>$club->experiencePhoto($pending,$id,'0'),403,'Pending users cannot view listing photos');
@@ -225,7 +228,7 @@ $deny(fn()=>$club->publishExperience($admin,$externalId,true),409,'External chan
 $deny(fn()=>$club->publishExperience($admin,$externalId,true,false,'not-reviewed'),409,'Publication requires the reviewed channels');
 $externalRevision=Club::organizerChannelsRevision($club->workspaceEvent($admin,$externalId));
 $club->publishExperience($admin,$externalId,true,false,$externalRevision);
-$assert(count(array_filter($club->notices($attending),fn($n)=>$n['kind']==='sponsor_event'))===1,'Unfollowing stops future sponsor notifications');
+$assert(count(array_filter($club->notices($attending),fn($n)=>$n['kind']==='sponsor_event'))===1,'Disconnecting stops future sponsor notifications');
 $deny(fn()=>$club->inviteGuests($other,$externalId,$id,[$attending['id']]),403,'Invitations are limited to the host');
 $assert($club->inviteGuests($first,$externalId,$id,[$attending['id']])===1
     && array_column($club->hostInvitations($attending),'id')===[$externalId]

@@ -79,7 +79,16 @@ function panelNavigation(array $u, array $home): array
         ['Payment History',MembershipBilling::paymentUrl().'?section=history','chart','payment-history'],
     ] : [['My Membership','?view=membership','crown','membership']];
     $clubLinks=[
+        ...($home['connections'] && MemberProfiles::enabled() ? [
+            ['My Connections','?view=connections','users','connections'],
+            ['Messages','?view=messages','chat','messages'],
+        ] : []),
+        ...(MemberProfiles::enabled() ? [['Find profiles','?view=directory','user','directory']] : []),
+        ['Discover','?view=experiences','calendar','experiences'],
         ['Club events','?view=experiences&club=1','crown','club-events'],
+        ...(MemberProfiles::enabled() ? [['Experience map','?view=community','pin','community']] : []),
+        ['My Events','?view=mine','ticket','mine'],
+        ['This Week','?view=week','calendar','week'],
         ...(!empty($home['ticket_access']) ? [['My Tickets','?view=tickets','ticket','tickets']] : []),
         ...(!empty($home['club_chat']) ? [['Club messages','?view=club-chat','chat','club-chat']] : []),
     ];
@@ -87,12 +96,6 @@ function panelNavigation(array $u, array $home): array
         $links=[['Home','?view=home','home','home']];
         if (!empty($home['discovery_preview'])) {
             array_push($links,...$clubLinks);
-            $links[]=['Discover','?view=experiences','calendar','experiences'];
-            $links[]=['My Events','?view=mine','ticket','mine'];
-            $links[]=['This Week','?view=week','calendar','week'];
-            if ($home['connections'] !== null && MemberProfiles::enabled()) $links[]=['Messages','?view=messages','chat','messages'];
-            if (MemberProfiles::enabled()) $links[]=['Experience map','?view=community','pin','community'];
-            if (MemberProfiles::enabled()) $links[]=['Find profiles','?view=directory','users','directory'];
         }
         $links[]=['My Profile','?view=profile','user','profile'];
         array_push($links,...$payments);
@@ -104,17 +107,12 @@ function panelNavigation(array $u, array $home): array
         return ['My club'=>$links];
     }
     return ['My club'=>[
-        ['Home', '?view=home', 'home', 'home'], ...$clubLinks, ['Discover', '?view=experiences', 'calendar', 'experiences'],
+        ['Home', '?view=home', 'home', 'home'], ...$clubLinks,
         ...(!empty($home['sponsor_active']) ? [['Hosted Experiences', '?view=hosted-experiences', 'calendar', 'hosted-experiences']] : []),
         ...(!empty($home['host_crm']) ? [['Guest CRM', '?view=guest-crm', 'users', 'guest-crm']] : []),
-        ['My Events', '?view=mine', 'ticket', 'mine'],
-        ['This Week', '?view=week', 'calendar', 'week'],
         ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
         ...($u['status'] === 'active' ? [['My Benefit Codes', '?view=my-benefits', 'ticket', 'my-benefits']] : []),
-        ...(MemberProfiles::enabled() ? [['Experience map', '?view=community', 'pin', 'community']] : []),
-        ...(MemberProfiles::enabled() ? [['Find profiles', '?view=directory', 'users', 'directory']] : []),
         ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
-        ...(MemberProfiles::enabled() && Community::connectionsEnabled() ? [['Messages', '?view=messages', 'chat', 'messages']] : []),
     ], 'Account'=>[
         ['My Profile', '?view=profile', 'user', 'profile'],
         ...$payments,
@@ -130,7 +128,7 @@ function panelShortcuts(array $groups): array
     $links = array_column(array_merge(...array_values($groups)), 1, 3);
     $keys = isset($links['users']) ? ['home','users','membership','events','crm']
         : ['home','community','profile','experiences',isset($links['hosted-experiences']) ? 'hosted-experiences' : 'week'];
-    if (isset($links['messages'])) $links['community'] ??= '?view=profile#private-connections';
+    if (isset($links['messages'])) $links['community'] ??= '?view=connections';
     $shortcuts = [];
     foreach ($keys as $key) if (isset($links[$key])) $shortcuts[$key] = $links[$key];
     return $shortcuts;
@@ -166,7 +164,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
       <?php $groupId = 'wf-nav-' . strtolower(str_replace(' ', '-', $title)); ?>
       <section class="wf-nav-group<?= $groupActive ? ' is-open' : '' ?>"><button type="button" class="wf-nav-heading" aria-expanded="<?= $groupActive ? 'true' : 'false' ?>" aria-controls="<?= h($groupId) ?>"><span><?= panelIcon(match ($title) {'Settings'=>'settings','Account'=>'user',default=>'home'}) ?><?= h($title) ?></span><?= panelIcon('chevron') ?></button>
       <div id="<?= h($groupId) ?>" class="wf-nav-panel"<?= $groupActive ? '' : ' inert' ?>><ul><?php foreach ($links as [$text,$url,$icon,$linkKey]): ?>
-        <li class="sidebar-item<?= $key === $linkKey ? ' active' : '' ?>"><a class="sidebar-link" href="<?= h(str_starts_with($url,'?')?$entry.$url:$url) ?>"<?= $key === $linkKey ? ' aria-current="page"' : '' ?>><?= panelIcon($icon) ?><span><?= h($text) ?></span></a></li>
+        <li class="sidebar-item<?= $key === $linkKey ? ' active' : '' ?>"><a class="sidebar-link" href="<?= h(str_starts_with($url,'?')?$entry.$url:$url) ?>"<?= $key === $linkKey ? ' aria-current="page"' : '' ?>><?= panelIcon($icon) ?><span><?= h($text) ?></span><?php if ($linkKey==='connections' && !empty($home['connections']['incoming'])): ?><span class="wf-unread" aria-label="Pending requests"><?= count($home['connections']['incoming']) ?></span><?php endif; ?></a></li>
       <?php endforeach; ?></ul></div></section>
       <?php endforeach; ?>
     </nav>

@@ -29,7 +29,7 @@ final class Community
     {
         if ($requiresPhotos && !self::enabled()) throw new ClubError('Memories is not available.', 404);
         if (!$requiresPhotos && $this->club->paidPreview($u)) return;
-        if ($u['status'] !== 'active' || $u['role'] !== 'member' || ($requiresPhotos && !$this->club->memberAccess()->active($u['id']))) {
+        if ($u['status'] !== 'active' || $u['role'] !== 'member' || !$this->club->memberAccess()->active($u['id'])) {
             throw new ClubError('Approved club membership is required.', 403);
         }
     }
@@ -106,24 +106,29 @@ final class Community
         $this->statement('DELETE FROM club_blocks WHERE actor_id=? AND blocked_id=?',[$u['id'],$other]);
     }
 
-    /** Connections are an opt-in exchange between checked-in members, never a public directory. */
+    /** Accepting a request or explicitly sending one enables private connections for that account. */
     public function setConnectionVisibility(array $u, bool $enabled): void
     {
         if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
         $this->member($u, false);
         $this->db->beginTransaction();
         try {
-            $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
-                ? 'ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)'
-                : 'ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled';
-            $this->statement('INSERT INTO club_connection_visibility (user_id,enabled) VALUES (?,?) ' . $upsert, [$u['id'],(int)$enabled]);
+            $this->saveConnectionVisibility($u['id'],$enabled);
             if (!$enabled) $this->statement('DELETE FROM club_connections WHERE member_a=? OR member_b=?',[$u['id'],$u['id']]);
-            $this->club->audit($u['id'], $enabled ? 'connections_enabled':'connections_disabled', $u['id']);
             $this->db->commit();
         } catch (Throwable $error) {
             $this->db->rollBack();
             throw $error;
         }
+    }
+
+    private function saveConnectionVisibility(string $id,bool $enabled): void
+    {
+        $upsert = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? 'ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)'
+            : 'ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled';
+        $this->statement('INSERT INTO club_connection_visibility (user_id,enabled) VALUES (?,?) ' . $upsert, [$id,(int)$enabled]);
+        $this->club->audit($id,$enabled?'connections_enabled':'connections_disabled',$id);
     }
 
     private function connectionVisible(string $id): bool
@@ -144,22 +149,26 @@ final class Community
                     AND ct.starts_at<=$now AND ct.ends_at>$now)))";
     }
 
-    private function connectionEligible(string $first, string $second, bool $newTarget=false): bool
+    private function connectionEligible(string $first, string $second, bool $newTarget=false, bool $canEnable=false): bool
     {
         if ($first === $second || !preg_match('/\A[a-f0-9]{32}\z/', $second)) return false;
-        if (MemberProfiles::enabled() && $this->previewConnection($first,$second,$newTarget)) return true;
+        if (MemberProfiles::enabled() && $this->previewConnection($first,$second,$newTarget,$canEnable)) return true;
         $activeA=MemberAccess::activeSql('a',time());
         $activeB=MemberAccess::activeSql('b',time());
         $sponsorB=MemberProfiles::enabled()?self::sponsorSql('b',time()):'0=1';
         $sponsorA=!$newTarget && MemberProfiles::enabled()?self::sponsorSql('a',time()):'0=1';
         $post=MemberProfiles::enabled() && self::enabled() ? $this->postAuthorSql('b') : '0=1';
         $link=MemberProfiles::enabled() ? 'EXISTS (SELECT 1 FROM club_profile_links l WHERE l.user_id=b.id)' : '0=1';
-        $existing=$newTarget ? '0=1' : "EXISTS (SELECT 1 FROM club_connections c WHERE c.state='accepted'
+        $existing=$newTarget ? '0=1' : "EXISTS (SELECT 1 FROM club_connections c WHERE c.state IN ('accepted','pending')
             AND ((c.member_a=a.id AND c.member_b=b.id) OR (c.member_a=b.id AND c.member_b=a.id)))";
+        // A listed profile can receive an invitation before its first opt-in. An explicit opt-out always wins.
+        $recipient="(vb.enabled=1 OR (vb.enabled IS NULL AND ($sponsorB OR $link)))";
+        $sender=$canEnable?"(va.enabled=1 OR $sponsorB OR $link)":'va.enabled=1';
         return (bool)$this->statement("SELECT 1 FROM club_users a JOIN club_users b ON b.id=?
-            JOIN club_connection_visibility va ON va.user_id=a.id AND va.enabled=1
-            JOIN club_connection_visibility vb ON vb.user_id=b.id AND vb.enabled=1
+            LEFT JOIN club_connection_visibility va ON va.user_id=a.id
+            LEFT JOIN club_connection_visibility vb ON vb.user_id=b.id
             WHERE a.id=? AND $activeA AND $activeB
+              AND $sender AND $recipient
               AND NOT EXISTS(SELECT 1 FROM club_blocks k WHERE (k.actor_id=a.id AND k.blocked_id=b.id)
                 OR (k.actor_id=b.id AND k.blocked_id=a.id))
               AND ($sponsorA OR $sponsorB OR $post OR $link OR $existing OR EXISTS(SELECT 1 FROM club_reservations ra JOIN club_reservations rb
@@ -171,10 +180,10 @@ final class Community
     }
 
     /** Paid web participants can connect with opted-in profiles or approved sponsors. */
-    private function previewConnection(string $first,string $second,bool $newTarget): bool
+    private function previewConnection(string $first,string $second,bool $newTarget,bool $canEnable): bool
     {
-        $rows=$this->statement("SELECT u.id,u.role,u.status,u.verified_at,u.email FROM club_users u
-            JOIN club_connection_visibility v ON v.user_id=u.id AND v.enabled=1
+        $rows=$this->statement("SELECT u.id,u.role,u.status,u.verified_at,u.email,v.enabled FROM club_users u
+            LEFT JOIN club_connection_visibility v ON v.user_id=u.id
             WHERE u.status='pending' AND u.id IN (?,?)",[$first,$second])->fetchAll();
         if (count($rows)!==2 || $this->blocked($first,$second)) return false;
         foreach ($rows as $member) {
@@ -182,9 +191,10 @@ final class Community
         }
         $pair=array_column($rows,null,'id');
         $sponsors=$this->club->sponsors();
-        return $sponsors->canReviewHosted($pair[$second]) || (!$newTarget && $sponsors->canReviewHosted($pair[$first]))
-            || (bool)$this->statement('SELECT 1 FROM club_profile_links WHERE user_id=?',[$second])->fetchColumn()
-            || (!$newTarget && (bool)$this->statement("SELECT 1 FROM club_connections WHERE state='accepted' AND member_a=? AND member_b=?",
+        if ((!$canEnable && !$pair[$first]['enabled']) || ($pair[$second]['enabled']!==null && !$pair[$second]['enabled'])) return false;
+        $listed=$sponsors->canReviewHosted($pair[$second])
+            || (bool)$this->statement('SELECT 1 FROM club_profile_links WHERE user_id=?',[$second])->fetchColumn();
+        return $listed || ($pair[$second]['enabled'] && !$newTarget && (bool)$this->statement("SELECT 1 FROM club_connections WHERE member_a=? AND member_b=?",
                 self::connectionPair($first,$second))->fetchColumn());
     }
 
@@ -196,7 +206,7 @@ final class Community
         [$a, $b] = self::connectionPair($u['id'], $other);
         $relation = $this->statement('SELECT requester_id,state FROM club_connections WHERE member_a=? AND member_b=?', [$a,$b])->fetch();
         $incoming=($relation['state'] ?? '')==='pending' && $relation['requester_id']===$other;
-        if (!($incoming ? $this->connectionEligible($other,$u['id'],true) : $this->connectionEligible($u['id'],$other,!$relation))) {
+        if (!($incoming ? $this->connectionEligible($other,$u['id']) : $this->connectionEligible($u['id'],$other,!$relation,!$relation))) {
             throw new ClubError('Member not available.', 404);
         }
         if ($accepted && ($relation['state'] ?? '') !== 'accepted') throw new ClubError('Conversation not available.', 404);
@@ -207,26 +217,35 @@ final class Community
         ];
     }
 
+    public function profileRelation(array $viewer,string $id): string
+    {
+        try {
+            return $this->peer($viewer,$id)['relation'];
+        } catch (ClubError $e) {
+            if ($e->status!==404) throw $e;
+            return 'private';
+        }
+    }
+
     public function connections(array $u, bool $includeDiscovery=true, bool $includeRequests=false): array
     {
         if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
         $this->member($u, false);
         $result = ['enabled'=>$this->connectionVisible($u['id']), 'suggestions'=>[], 'incoming'=>[], 'outgoing'=>[], 'accepted'=>[], 'sponsors'=>[]];
-        if (!$result['enabled']) return $result;
         $rows = $this->statement("SELECT c.member_a,c.member_b,c.requester_id,c.state,u.id,u.name,
             EXISTS (SELECT 1 FROM club_direct_messages m WHERE m.member_a=c.member_a AND m.member_b=c.member_b) AS has_messages
             FROM club_connections c JOIN club_users u ON u.id=CASE WHEN c.member_a=? THEN c.member_b ELSE c.member_a END
-            WHERE c.member_a=? OR c.member_b=? ORDER BY c.updated_at DESC LIMIT 100",[$u['id'],$u['id'],$u['id']])->fetchAll();
+            WHERE c.member_a=? OR c.member_b=? ORDER BY c.updated_at DESC,u.name,u.id",[$u['id'],$u['id'],$u['id']])->fetchAll();
         $existing = [];
         foreach ($rows as $row) {
             $existing[$row['id']] = true;
             if (!$includeDiscovery && !$includeRequests && $row['state']!=='accepted' && !$row['has_messages']) continue;
             $incoming=$row['state']==='pending' && $row['requester_id']===$row['id'];
-            if (!($incoming ? $this->connectionEligible($row['id'],$u['id'],true) : $this->connectionEligible($u['id'],$row['id'],$row['state']==='pending'))) continue;
+            if (!($incoming ? $this->connectionEligible($row['id'],$u['id']) : $this->connectionEligible($u['id'],$row['id']))) continue;
             $key = $row['state'] === 'accepted' ? 'accepted' : ($row['requester_id'] === $u['id'] ? 'outgoing' : 'incoming');
             $result[$key][] = ['id'=>$row['id'],'name'=>$row['name'],'has_messages'=>(bool)$row['has_messages']];
         }
-        if (!$includeDiscovery || $u['status']==='pending') {
+        if (!$includeDiscovery || !$result['enabled'] || $u['status']==='pending') {
             foreach (['accepted','incoming','outgoing'] as $group) {
                 foreach ($result[$group] as &$person) $person['avatar']=$this->club->memberProfiles()->sharedAvatar($person['id']);
             }
@@ -265,22 +284,23 @@ final class Community
         return $result;
     }
 
-    public function requestConnection(array $u, string $other, bool $withQuestion=false): void
+    public function requestConnection(array $u, string $other, bool $withQuestion=false, bool $enable=false): void
     {
         if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
         $this->member($u, false);
         $this->club->rate('connection-request',$u['id'],12,3600);
-        if (!$this->connectionEligible($u['id'],$other,true)) throw new ClubError('This member is not available for connections.',404);
         [$a,$b] = self::connectionPair($u['id'],$other);
         $ownTransaction=!$this->db->inTransaction();
         if ($ownTransaction) $this->db->beginTransaction();
         try {
+            if ($enable && !$this->connectionVisible($u['id'])) $this->saveConnectionVisibility($u['id'],true);
+            if (!$this->connectionEligible($u['id'],$other,true)) throw new ClubError('This member is not available for connections.',404);
             if (!$this->ignoreDuplicate("INSERT INTO club_connections (member_a,member_b,requester_id,state,created_at,updated_at)
                 VALUES (?,?,?,'pending',?,?)",[$a,$b,$u['id'],time(),time()])) {
                 throw new ClubError('A connection request already exists.',409);
             }
             $this->statement("INSERT INTO club_notices (id,user_id,kind,title,created_at) VALUES (?,?,'connection_request',?,?)",
-                [Club::issueId(),$other,$withQuestion?'A member asked about your experience. Open Messages to reply.':'A private connection request is waiting in your profile.',time()]);
+                [Club::issueId(),$other,$withQuestion?'A member asked about your experience. Open Messages to reply.':'A connection request is waiting in My Connections.',time()]);
             $this->club->audit($u['id'],'connection_requested',$other);
             if ($ownTransaction) $this->db->commit();
         } catch (Throwable $error) {
@@ -299,13 +319,15 @@ final class Community
             $request = $this->statement("SELECT requester_id FROM club_connections
                 WHERE member_a=? AND member_b=? AND state='pending'",[$a,$b])->fetch();
             if (!$request || $request['requester_id'] !== $other) throw new ClubError('Connection request not found.',404);
-            if ($accept && !$this->connectionEligible($other,$u['id'],true)) throw new ClubError('This connection is no longer available.',409);
+            if ($accept && !$this->connectionEligible($other,$u['id'])) throw new ClubError('This connection is no longer available.',409);
             if ($accept) {
-                $this->statement("UPDATE club_connections SET state='accepted',updated_at=? WHERE member_a=? AND member_b=? AND state='pending'",
-                    [time(),$a,$b]);
+                if (!$this->connectionVisible($u['id'])) $this->saveConnectionVisibility($u['id'],true);
+                $updated=$this->statement("UPDATE club_connections SET state='accepted',updated_at=? WHERE member_a=? AND member_b=? AND state='pending' AND requester_id=?",
+                    [time(),$a,$b,$other])->rowCount();
+                if (!$updated) throw new ClubError('This request has already been handled.',409);
                 $this->statement("INSERT INTO club_notices (id,user_id,kind,title,created_at) VALUES (?,?,'connection_accepted',?,?)",
                     [Club::issueId(),$other,'A member accepted your private connection request.',time()]);
-            } else $this->statement('DELETE FROM club_connections WHERE member_a=? AND member_b=?',[$a,$b]);
+            } else $this->statement("DELETE FROM club_connections WHERE member_a=? AND member_b=? AND state='pending' AND requester_id=?",[$a,$b,$other]);
             $this->club->audit($u['id'],$accept ? 'connection_accepted':'connection_declined',$other);
             $this->db->commit();
         } catch (Throwable $error) {
@@ -314,12 +336,13 @@ final class Community
         }
     }
 
-    public function removeConnection(array $u, string $other): void
+    public function removeConnection(array $u, string $other, bool $cancelOnly=false): void
     {
         if (!self::connectionsEnabled()) throw new ClubError('Private connections are not available.', 404);
         $this->member($u, false);
         [$a,$b] = self::connectionPair($u['id'],$other);
-        if (!$this->statement('DELETE FROM club_connections WHERE member_a=? AND member_b=?',[$a,$b])->rowCount())
+        $guard=$cancelOnly?" AND state='pending' AND requester_id=?":'';
+        if (!$this->statement('DELETE FROM club_connections WHERE member_a=? AND member_b=?'.$guard,$cancelOnly?[$a,$b,$u['id']]:[$a,$b])->rowCount())
             throw new ClubError('Connection not found.',404);
         $this->club->audit($u['id'],'connection_removed',$other);
     }

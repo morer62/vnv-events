@@ -108,7 +108,7 @@ final class MemberChat
         }
         $this->db->beginTransaction();
         try {
-            if ($peer['relation']==='available') $this->club->community()->requestConnection($u,$other,true);
+            if ($peer['relation']==='available') $this->club->community()->requestConnection($u,$other,true,true);
             $this->write($u,$other,$body,'',true);
             $this->db->commit();
         } catch (Throwable $error) {

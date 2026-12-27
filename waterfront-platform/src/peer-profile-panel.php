@@ -25,22 +25,16 @@ $clubPreview=$relation==='self';
                 </label>
                 <?php startForm('profile-link'); button('Disable profile link'); ?>
                 <?php else: startForm('profile-link',['enabled'=>'1']); button('Enable club profile link'); endif; ?>
-                <a class="wf-row-action" href="?view=profile#private-connections"><?= !empty($home['connections']['enabled'])?'Manage connections':'Allow private connections' ?></a>
+                <a class="wf-row-action" href="?view=connections">My Connections</a>
             <?php endif; ?>
-        <?php elseif ($relation==='private'): ?>
-            <?php if (empty($home['connections']['enabled'])): ?><a class="wf-row-action" href="?view=profile#private-connections">Allow private connections</a>
-            <?php else: ?><p>This member is keeping connections private.</p><?php endif; ?>
-        <?php elseif ($relation==='accepted'): ?><p class="wf-profile-status" data-status="active">Connected</p>
-            <a class="button" href="?view=messages&amp;member=<?= h($peerId) ?>"><?= panelIcon('chat') ?> Message</a>
-        <?php elseif ($relation==='incoming'): ?>
-            <?php startForm('connection-response',['member'=>$peerId,'accept'=>'1']); button('Accept connection');
-            startForm('connection-response',['member'=>$peerId]); button('Decline'); ?>
-        <?php elseif ($relation==='outgoing'): ?>
-            <p class="wf-profile-status">Connection request sent</p>
-            <?php startForm('connection-remove',['member'=>$peerId]); button('Cancel request'); ?>
-        <?php else: startForm('connection-request',['member'=>$peerId]); button('Connect'); endif; ?>
+        <?php else: ?>
+            <?php if ($relation==='accepted'): ?><p class="wf-profile-status" data-status="active">Connected</p><?php endif; ?>
+            <?php if ($relation==='outgoing'): ?><p class="wf-profile-status">Connection request sent</p><?php endif; ?>
+            <?php require __DIR__.'/connection-actions.php'; ?>
+            <a class="wf-row-action" href="?view=connections">My Connections</a>
+        <?php endif; ?>
         </div>
-        <?php if (!$clubPreview && $relation!=='private'): ?><details class="wf-peer-manage"><summary>Manage connection</summary>
+        <?php if (!$clubPreview && $relation!=='private' && !empty($home['connections']['enabled'])): ?><details class="wf-peer-manage"><summary>Manage connection</summary>
             <?php if ($relation==='accepted'): ?><p>Removing or blocking this connection deletes its messages for both of you.</p>
                 <?php startForm('connection-remove',['member'=>$peerId]); button('Remove connection'); ?><?php endif; ?>
             <?php startForm('connection-block',['member'=>$peerId]); button('Block member'); ?>

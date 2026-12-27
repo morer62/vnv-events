@@ -80,7 +80,7 @@ export async function testMemberProfiles({base,member,guest,memberCookie,guestCo
     assert.match(owner.headers.get('cache-control'),/private, no-store/);
     assert.equal((await webAction(view,memberCookie,{action:'profile-avatar-sharing',shared:'1'})).status,303);
     const shown = await (await webRead(peer,guestCookie)).text();
-    assert.ok(shown.includes(member.name) && shown.includes('Connect'));
+    assert.ok(shown.includes(member.name) && shown.includes('Send connection request'));
     for (const marker of [details.bio,'Fresh air &amp; water','https://instagram.com/waterfront-test','Portfolio photo 5']) {
         assert.ok(!shown.includes(marker),'Minimal profile should not disclose '+marker);
     }

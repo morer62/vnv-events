@@ -75,29 +75,28 @@ trait SponsorPublication
         }
     }
 
+    /** Older clients can request a connection but cannot establish one unilaterally. */
     public function follow(array $viewer,string $id,bool $enabled): void
     {
-        if ($viewer['role']!=='member' || !$this->club->memberAccess()->active($viewer['id']) || $viewer['id']===$id) {
-            throw new ClubError('Active membership is required.',403);
-        }
-        $this->club->rate('sponsor-follow',$viewer['id'],40,3600);
-        if (!$enabled) {
-            $this->query('DELETE FROM club_sponsor_follows WHERE user_id=? AND sponsor_id=?',[$viewer['id'],$id]);
-            return;
-        }
         if (!$this->visibleTo($viewer,$id)) throw new ClubError('Sponsor unavailable.',404);
-        $sql=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
-            ? 'ON DUPLICATE KEY UPDATE created_at=created_at' : 'ON CONFLICT(user_id,sponsor_id) DO NOTHING';
-        $this->query('INSERT INTO club_sponsor_follows (user_id,sponsor_id,created_at) VALUES (?,?,?) '.$sql,[$viewer['id'],$id,time()]);
+        $community=$this->club->community();
+        $relation=$community->peer($viewer,$id)['relation'];
+        if ($enabled && $relation==='available') {
+            $community->requestConnection($viewer,$id,false,true);
+        } elseif (!$enabled && $relation==='outgoing') {
+            $community->removeConnection($viewer,$id,true);
+        } elseif (!$enabled || $relation!=='outgoing') {
+            throw new ClubError('Manage this relationship in My Connections.',409);
+        }
     }
 
-    public function notifyFollowers(string $id,string $title): void
+    public function notifyConnections(string $id,string $title): void
     {
-        $active=MemberAccess::activeSql('u',time());
-        $followers=$this->query("SELECT u.id FROM club_sponsor_follows f JOIN club_users u ON u.id=f.user_id
-            WHERE f.sponsor_id=? AND $active AND NOT EXISTS (SELECT 1 FROM club_blocks b
-            WHERE (b.actor_id=u.id AND b.blocked_id=?) OR (b.actor_id=? AND b.blocked_id=u.id))",[$id,$id,$id])->fetchAll(PDO::FETCH_COLUMN);
-        foreach ($followers as $member) {
+        if (!Community::connectionsEnabled() || !MemberProfiles::enabled()) return;
+        $host=$this->query('SELECT id,role,status,verified_at,email FROM club_users WHERE id=?',[$id])->fetch();
+        if (!$host || !$this->club->memberAccess()->active($id)) return;
+        foreach ($this->club->community()->connections($host,false)['accepted'] as $person) {
+            $member=$person['id'];
             $this->query("INSERT INTO club_notices (id,user_id,kind,title,created_at) VALUES (?,?,'sponsor_event',?,?)",
                 [Club::issueId(),$member,$title,time()]);
         }

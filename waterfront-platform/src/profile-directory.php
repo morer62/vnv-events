@@ -31,7 +31,7 @@ foreach (['incoming'=>'Request received','outgoing'=>'Request sent','accepted'=>
     </form>
     <div class="wf-directory-meta">
         <h2><?= count($people) ?> <?= count($people)===1?'profile':'profiles' ?></h2>
-        <a href="?view=profile#private-connections">Manage connections</a>
+        <?php if ($home['connections']): ?><a href="?view=connections">My Connections</a><?php endif; ?>
     </div>
     <div class="wf-directory-grid">
         <?php foreach ($people as $person): ?>
