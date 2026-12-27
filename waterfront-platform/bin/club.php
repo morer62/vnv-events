@@ -13,10 +13,6 @@ try {
             $result['errors'] += $club->ticketSales()->releaseExpired();
             echo json_encode($result,JSON_THROW_ON_ERROR).PHP_EOL;
             exit($result['errors'] ? 1 : 0);
-        case 'migrate-chat':
-            MemberChat::install($db);
-            echo "Waterfront experience references available.\n";
-            break;
         case 'migrate-billing':
             MembershipBilling::install($db);
             echo "Waterfront membership pricing available.\n";
@@ -27,6 +23,7 @@ try {
             break;
         case 'migrate-tickets':
         case 'migrate-community':
+        case 'migrate-chat':
         case 'migrate-photo-posts':
         case 'migrate-host-guests':
         case 'migrate-sponsor-portfolio':
@@ -38,6 +35,7 @@ try {
             $sql = preg_replace('/^[ \t]*--[^\r\n]*\r?$/m', '', $sql);
             foreach (explode(';', $sql) as $i => $statement) {
                 if (!trim($statement)) continue;
+                if ($command==='migrate-chat' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_direct_message_experiences\s*\(/',$statement)) continue;
                 if ($command==='migrate-tickets' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_(ticket_categories|ticket_sales|event_messages)\s*\(/',$statement)) continue;
                 if ($command==='migrate-subscriptions' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_(membership_subscriptions|membership_renewal_attempts|client_saved_payment_methods)\s*\(/',$statement)) continue;
                 if ($command==='migrate-annual-sandbox' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_membership_sandbox_(checkouts|payments)\s*\(/',$statement)) continue;
@@ -58,7 +56,7 @@ try {
             if ($command==='migrate-sponsor-portfolio') { echo "Waterfront sponsor portfolio tables available.\n"; break; }
             if ($command==='migrate-host-guests') { echo "Waterfront organizer guest tables available.\n"; break; }
             if ($command==='migrate-photo-posts') { echo "Waterfront profile posts available.\n"; break; }
-            MemberChat::install($db);
+            if ($command==='migrate-chat') { echo "Waterfront experience references available.\n"; break; }
             if ($command==='migrate-community') { echo "Waterfront community tables available.\n"; break; }
             WaterfrontIdentityRepository::install($db);
             Sponsors::install($db);

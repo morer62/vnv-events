@@ -809,11 +809,16 @@ CREATE TABLE IF NOT EXISTS club_direct_messages (
     read_at BIGINT,
     body VARCHAR(1500) NOT NULL,
     photo_id CHAR(32),
-    experience_id CHAR(32),
     UNIQUE (member_a, member_b, sent_at, id),
     FOREIGN KEY (member_a, member_b) REFERENCES club_connections(member_a, member_b) ON DELETE CASCADE,
     FOREIGN KEY (sender_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (photo_id) REFERENCES club_photos(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS club_direct_message_experiences (
+    message_id CHAR(32) PRIMARY KEY,
+    experience_id CHAR(32) NOT NULL,
+    FOREIGN KEY (message_id) REFERENCES club_direct_messages(id) ON DELETE CASCADE,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS club_photo_tags (
     photo_id CHAR(32) NOT NULL,

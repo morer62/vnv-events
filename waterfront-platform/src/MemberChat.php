@@ -8,16 +8,6 @@ final class MemberChat
 
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
 
-    public static function install(PDO $db): void
-    {
-        $mysql=$db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql';
-        $columns=$db->query($mysql?'SHOW COLUMNS FROM club_direct_messages':'PRAGMA table_info(club_direct_messages)')
-            ->fetchAll(PDO::FETCH_COLUMN,$mysql?0:1);
-        if (!in_array('experience_id',$columns,true)) {
-            $db->exec('ALTER TABLE club_direct_messages ADD COLUMN experience_id CHAR(32) NULL');
-        }
-    }
-
     private function query(string $sql, array $params): PDOStatement
     {
         $s = $this->db->prepare($sql);
@@ -83,12 +73,14 @@ final class MemberChat
             $range = ' AND (sent_at<? OR (sent_at=? AND id<?))';
             array_push($args,(int)$m[1],(int)$m[1],$m[2]);
         }
-        $rows = $this->query("SELECT id,sender_id,body,sent_at,photo_id,experience_id,
-            (SELECT e.title FROM club_experiences e JOIN club_experience_hosts h ON h.experience_id=e.id
-             WHERE e.id=m.experience_id AND e.status='published' AND h.review_state='approved'
-               AND h.user_id=CASE WHEN m.sender_id=m.member_a THEN m.member_b ELSE m.member_a END) AS event_title
-            FROM club_direct_messages m WHERE member_a=? AND member_b=?"
-            .$range.' ORDER BY sent_at DESC,id DESC LIMIT '.(self::PAGE_SIZE+1),$args)->fetchAll();
+        $rows = $this->query("SELECT m.id,m.sender_id,m.body,m.sent_at,m.photo_id,ref.experience_id,e.title AS event_title
+            FROM club_direct_messages m
+            LEFT JOIN club_direct_message_experiences ref ON ref.message_id=m.id
+            LEFT JOIN club_experience_hosts h ON h.experience_id=ref.experience_id AND h.review_state='approved'
+                AND h.user_id=CASE WHEN m.sender_id=m.member_a THEN m.member_b ELSE m.member_a END
+            LEFT JOIN club_experiences e ON e.id=h.experience_id AND e.status='published'
+            WHERE member_a=? AND member_b=?"
+            .$range.' ORDER BY m.sent_at DESC,m.id DESC LIMIT '.(self::PAGE_SIZE+1),$args)->fetchAll();
         $older = '';
         if (count($rows)>self::PAGE_SIZE) {
             array_pop($rows);
@@ -125,14 +117,11 @@ final class MemberChat
         $peer=$this->hostForQuestion($u,$experience,$expectedHost);
         if (trim($question)==='') throw new ClubError('Enter your question.');
         $other=$peer['id'];
-        if ($peer['relation']==='accepted') {
-            $this->write($u,$other,$question,'',false,$experience);
-            return $other;
-        }
         $this->db->beginTransaction();
         try {
             if ($peer['relation']==='available') $this->club->community()->requestConnection($u,$other,true,true);
-            $this->write($u,$other,$question,'',true,$experience);
+            $id=$this->write($u,$other,$question,'',$peer['relation']!=='accepted');
+            $this->query('INSERT INTO club_direct_message_experiences (message_id,experience_id) VALUES (?,?)',[$id,$experience]);
             $this->db->commit();
         } catch (Throwable $error) {
             $this->db->rollBack();
@@ -153,7 +142,7 @@ final class MemberChat
         $this->write($u,$other,$body,$photo,false);
     }
 
-    private function write(array $u,string $other,string $body,string $photo,bool $firstQuestion,string $experience=''): void
+    private function write(array $u,string $other,string $body,string $photo,bool $firstQuestion): string
     {
         $body = trim($body);
         if ($body==='' || !mb_check_encoding($body,'UTF-8') || mb_strlen($body)>1500 || str_contains($body,"\0")) {
@@ -174,7 +163,7 @@ final class MemberChat
             $activeB="b.status='pending' AND b.verified_at IS NOT NULL";
         }
         $condition=$firstQuestion ? "c.state='pending' AND c.requester_id=?" : "c.state='accepted'";
-        $args=[$id,$u['id'],$sent,$body,$photo!==''?$photo:null,$experience!==''?$experience:null,$a,$b];
+        $args=[$id,$u['id'],$sent,$body,$photo!==''?$photo:null,$a,$b];
         if ($firstQuestion) {
             // Serialize the first question on its existing connection, including retries.
             $lock=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?' FOR UPDATE':'';
@@ -185,11 +174,12 @@ final class MemberChat
             }
             $args[]=$u['id'];
         }
-        $result = $this->query("INSERT INTO club_direct_messages (id,member_a,member_b,sender_id,sent_at,body,photo_id,experience_id)
-            SELECT ?,c.member_a,c.member_b,?,?,?,?,?
+        $result = $this->query("INSERT INTO club_direct_messages (id,member_a,member_b,sender_id,sent_at,body,photo_id)
+            SELECT ?,c.member_a,c.member_b,?,?,?,?
             FROM club_connections c JOIN club_users a ON a.id=c.member_a JOIN club_users b ON b.id=c.member_b
             WHERE c.member_a=? AND c.member_b=? AND $condition AND $activeA AND $activeB",$args);
         if (!$result->rowCount()) throw new ClubError($firstQuestion?'Your question is already in Messages.':'Conversation not available.',409);
+        return $id;
     }
 
     public function markRead(array $u, string $other, string $latest): void
