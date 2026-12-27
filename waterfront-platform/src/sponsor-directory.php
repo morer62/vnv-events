@@ -2,12 +2,11 @@
 $clubPreview=($peerProfile['relation']??'')==='self';
 $sponsorId=$peerProfile['id']??inputText($_GET,'person');
 $directory=array_column($home['sponsor_directory'],null,'user_id');
-if (!empty($home['discovery_preview']) && !$clubPreview && isset($sponsorProfile)) $directory[$sponsorId]=$sponsorProfile;
 if ($sponsorId!==''):
     $sponsor=$clubPreview ? $home['sponsor_profile'] : ($directory[$sponsorId] ?? null);
     $business=$sponsor ? $club->sponsors()->details($u,$sponsorId,$clubPreview) : null;
     ?>
-    <p><a href="<?= $clubPreview?'?view=profile':'?view=sponsors' ?>"><?= $clubPreview?'← My profile':'← Club sponsors' ?></a></p>
+    <p><a href="<?= $clubPreview?'?view=profile':'?view=directory&amp;type=sponsor' ?>"><?= $clubPreview?'← My profile':'← Find profiles' ?></a></p>
     <?php if ($sponsor):
         $visible=!$clubPreview || $home['sponsor_active'] || !empty($publishedSponsor);
         $applicationPreview=$clubPreview && $u['status']==='pending' && !$visible;

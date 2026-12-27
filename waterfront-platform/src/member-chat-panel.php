@@ -12,6 +12,7 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
             <div class="chat-search-wrap"<?= !$chatInbox?' hidden':'' ?>><label class="wf-visually-hidden" for="wf-chat-search">Search conversations</label>
                 <input class="chat-search" type="search" id="wf-chat-search" data-wf-chat-search placeholder="Search conversations"></div>
             <div class="wf-chat-rail-heading"><div class="chat-section-title">Conversations</div>
+                <a class="wf-row-action" href="?view=directory">Find profiles</a>
                 <a class="wf-row-action" href="?view=profile#private-connections">Connections</a></div>
             <p data-wf-chat-inbox-empty<?= $chatInbox?' hidden':'' ?>>Connect with a member or sponsor to start a private chat.</p>
             <p data-wf-chat-no-results hidden>No matching conversations.</p>
@@ -39,7 +40,7 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
                     </span>
                     <h3><a href="?view=member-profile&amp;member=<?= h($activePeer['id']) ?>"><?= h($activePeer['name']) ?></a></h3>
                 </div>
-                <span class="chat-status-pill">Private connection</span>
+                <span class="chat-status-pill"><?= $activePeer['relation']==='accepted'?'Private connection':'Event question' ?></span>
             </header>
             <section class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Messages" tabindex="0"
                 <?php if ($older===''): ?>data-wf-chat-feed data-peer="<?= h($activePeer['id']) ?>" data-latest="<?= h($chatThread['latest']) ?>"<?php endif; ?>>
@@ -57,6 +58,14 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
             <?php if ($aboutExperience): ?>
                 <p class="wf-chat-reply-note"><a href="?view=experiences&amp;details=<?= h($experienceId) ?>#discover-details">← <?= h($chatEvent['title']) ?></a></p>
             <?php endif; ?>
+            <?php if ($activePeer['relation']==='incoming'): ?>
+                <div class="wf-row-actions wf-chat-reply-note">
+                    <?php startForm('connection-response',['member'=>$activePeer['id'],'accept'=>'1']); button('Accept & reply');
+                    startForm('connection-response',['member'=>$activePeer['id']]); button('Decline'); ?>
+                </div>
+            <?php elseif ($activePeer['relation']==='outgoing'): ?>
+                <p class="wf-chat-reply-note">Your question was sent. The host can reply after accepting your request.</p>
+            <?php else: ?>
             <div id="chat-compose">
             <?php startForm('chat-send',['member'=>$activePeer['id']]+(!empty($chatPhoto)?['photo_id'=>$chatPhoto]:[])
                 +($aboutExperience?['experience'=>$experienceId]:[]),false,'chat-compose'); ?>
@@ -68,6 +77,7 @@ $threadUrl = static fn(string $member): string => '?view=messages&member='.$memb
                 <p class="wf-chat-send-status" data-wf-send-status role="status" hidden></p>
             </form>
             </div>
+            <?php endif; ?>
         <?php else: ?><div class="chat-empty"><h3>Choose a conversation</h3><p>Messages are available between accepted connections.</p></div><?php endif; ?>
     </section>
 </div>

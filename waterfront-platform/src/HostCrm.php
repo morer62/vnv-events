@@ -3,7 +3,7 @@
 /** Organizer contacts are private to the paid sponsor. The club's staff CRM is independent. */
 final class HostCrm
 {
-    public const CATEGORIES = ['guests'=>'Guest list','attendees'=>'Attendees'];
+    public const CATEGORIES = ['guests'=>'Guest list','attendees'=>'Attendees','connections'=>'Connections'];
 
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
 
@@ -42,7 +42,7 @@ final class HostCrm
             ORDER BY e.starts_at DESC,e.id",[$actor['id']])->fetchAll();
     }
 
-    /** Build the member list from registrations, without copying login emails or private phone numbers. */
+    /** One row per club account. Removing a connection removes its chat access, not an event registration. */
     public function contacts(array $actor,string $search='',string $category='',string $source=''): array
     {
         $this->requireAccess($actor);
@@ -68,6 +68,20 @@ final class HostCrm
                 $contacts[$key]['payment']=$r['verified_at']?'Verified by organizer':($r['reported_at']?'Reported by guest':'');
             }
         }
+        if (Community::connectionsEnabled() && MemberProfiles::enabled()) {
+            $connections=$this->club->community()->connections($actor,false,true);
+            foreach (['incoming','accepted','outgoing'] as $state) {
+                foreach ($connections[$state] as $person) {
+                    $key=$person['id'];
+                    if ($source!=='' && !isset($contacts[$key])) continue;
+                    $contacts[$key] ??= ['id'=>$key,'name'=>$person['name'],'email'=>'','phone'=>'','notes'=>'',
+                        'category'=>'connections','manual'=>false,'sources'=>[],'payment'=>'','source_id'=>null];
+                    $contacts[$key]['connection']=$state;
+                    $contacts[$key]['has_messages']=$person['has_messages'];
+                    $contacts[$key]['avatar']=$person['avatar']??false;
+                }
+            }
+        }
         $manual=$this->query("SELECT c.id,c.name,c.email,c.phone,c.notes,c.category,c.source_id,e.title,e.starts_at
             FROM club_host_contacts c LEFT JOIN club_experience_hosts h ON h.experience_id=c.source_id AND h.user_id=c.owner_id
             LEFT JOIN club_experiences e ON e.id=h.experience_id WHERE c.owner_id=?",[$id])->fetchAll();
@@ -79,7 +93,8 @@ final class HostCrm
             $contacts[]=$row;
         }
         $results=array_filter($contacts,static function(array $row) use($search,$category):bool {
-            if ($category!=='' && $row['category']!==$category) return false;
+            if ($category==='connections' && empty($row['connection'])) return false;
+            if ($category!=='' && $category!=='connections' && $row['category']!==$category) return false;
             return $search==='' || mb_stripos($row['name'].' '.$row['email'].' '.$row['phone'],$search)!==false;
         });
         usort($results,static fn($a,$b)=>strcasecmp($a['name'],$b['name']));
@@ -104,7 +119,7 @@ final class HostCrm
         if ($name==='' || ($email!=='' && !filter_var($email,FILTER_VALIDATE_EMAIL))
             || ($phone!=='' && !preg_match('/\A[0-9+(). -]{7,40}\z/D',$phone))) throw new ClubError('Enter a name and check the email and phone.');
         $category=inputText($data,'category');
-        if (!isset(self::CATEGORIES[$category])) throw new ClubError('Choose a guest category.');
+        if (!in_array($category,['guests','attendees'],true)) throw new ClubError('Choose a guest category.');
         $source=inputText($data,'source');
         if ($source!=='' && !$this->query("SELECT 1 FROM club_experience_hosts h JOIN club_experiences e ON e.id=h.experience_id
             WHERE h.user_id=? AND e.id=? AND e.status='published' AND e.starts_at<=?",[$owner,$source,time()])->fetchColumn()) {

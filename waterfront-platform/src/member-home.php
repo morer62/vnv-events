@@ -43,7 +43,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
                 <a class="button wf-lounge-button" href="<?= h($primaryHref) ?>"<?= !empty($canApply) ? ' data-wf-application-entry' : '' ?>><?= h($primaryLabel) ?> <?= panelIcon('arrow') ?></a>
                 <?php if ($sponsorHome && $home['host_crm']): ?><a class="wf-lounge-map-link" href="?view=guest-crm"><?= panelIcon('users') ?> Guest CRM</a>
                 <?php elseif ($sponsorHome && !$discover): ?><a class="wf-lounge-map-link" href="?view=hosted-experiences"><?= panelIcon('calendar') ?> View experiences</a>
-                <?php elseif (isset($map)): ?><a class="wf-lounge-map-link" href="#community"><?= panelIcon('pin') ?> Community map</a><?php endif; ?>
+                <?php elseif (isset($map)): ?><a class="wf-lounge-map-link" href="#community"><?= panelIcon('pin') ?> Experience map</a><?php endif; ?>
             </div>
         </div>
         <small class="wf-lounge-image-credit">Concept image</small>
@@ -97,7 +97,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     </section>
     <?php else:
         $communityLink = match(true) {
-            isset($map)=>['Community map','#community','pin'],
+            isset($map)=>['Find profiles','?view=directory','users'],
             !empty($home['connections'])=>['Our Community','?view=profile#private-connections','users'],
             !empty($home['community_enabled'])=>['Our Community','?view=memories','users'],
             default=>['My Events','?view=mine','ticket'],

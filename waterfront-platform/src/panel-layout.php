@@ -84,7 +84,8 @@ function panelNavigation(array $u, array $home): array
             $links[]=['My Events','?view=mine','ticket','mine'];
             $links[]=['This Week','?view=week','calendar','week'];
             if ($home['connections'] !== null && MemberProfiles::enabled()) $links[]=['Messages','?view=messages','chat','messages'];
-            if (MemberProfiles::enabled()) $links[]=['Community map','?view=community','pin','community'];
+            if (MemberProfiles::enabled()) $links[]=['Experience map','?view=community','pin','community'];
+            if (MemberProfiles::enabled()) $links[]=['Find profiles','?view=directory','users','directory'];
         }
         $links[]=['My Profile','?view=profile','user','profile'];
         array_push($links,...$payments);
@@ -103,8 +104,8 @@ function panelNavigation(array $u, array $home): array
         ['This Week', '?view=week', 'calendar', 'week'],
         ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
         ...($u['status'] === 'active' ? [['My Benefit Codes', '?view=my-benefits', 'ticket', 'my-benefits']] : []),
-        ...(MemberProfiles::enabled() ? [['Community map', '?view=community', 'pin', 'community']] : []),
-        ...($u['status'] === 'active' ? [['Club sponsors', '?view=sponsors', 'users', 'sponsors']] : []),
+        ...(MemberProfiles::enabled() ? [['Experience map', '?view=community', 'pin', 'community']] : []),
+        ...(MemberProfiles::enabled() ? [['Find profiles', '?view=directory', 'users', 'directory']] : []),
         ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
         ...(MemberProfiles::enabled() && Community::connectionsEnabled() ? [['Messages', '?view=messages', 'chat', 'messages']] : []),
     ], 'Account'=>[

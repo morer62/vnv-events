@@ -91,6 +91,21 @@
 .wf-experience-host img { border-radius: 50%; object-fit: cover; border: 1px solid #dfcfab; }
 .wf-panel #content .wf-experience-host .kicker { margin: 0 0 .2rem; color: #826125; font-size: .72rem; }
 .wf-panel #content .wf-host-conversation > p { flex-basis: 100%; font-weight: 400; margin-top: 0; }
+.wf-panel #content .wf-host-conversation .wf-ask-host {
+    flex-basis: 100%;
+    padding: .4rem 1rem;
+    background: #f1f5ec;
+    border: 1px solid #ccd9cf;
+    border-radius: .8rem;
+    margin: 0;
+}
+.wf-ask-host summary { cursor:pointer; color:#194838; min-height:44px; align-content:center; }
+.wf-ask-host summary svg { width:1.2rem; height:1.2rem; vertical-align:middle; margin-right:.3rem; }
+.wf-ask-host textarea { width:100%; resize:vertical; }
+.wf-panel #content .wf-ask-host form { margin: .45rem 0 .9rem; }
+.wf-panel #content .wf-ask-host form button { margin-top:.8rem; min-height:44px; background:#194838; color:#fff!important; }
+.wf-panel #content .wf-ask-host form button:hover { background:#0e3427; }
+.wf-panel #content .wf-chat-reply-note.wf-row-actions { gap:.6rem; flex-wrap:wrap; }
 @media (max-width: 600px) {
     .wf-panel #content .wf-event-options { width: 100%; }
     .wf-panel #content .wf-event-options > * { flex: 1 1 auto; }

@@ -15,10 +15,12 @@ $openEvents=$home['sponsor_active'] ? array_filter($events,static fn($event)=>mi
 ?>
 <section class="wf-panel-page wf-operations-page wf-guest-crm">
     <?php panelPageIntro($home['sponsor_profile']['organization'] ?? 'Vendor / Sponsor workspace','Guest CRM','users',
-        'Your private guest list. Attendees appear here after check-in.',
+        'Your contacts, connection requests and guests in one place.',
         ['url'=>'?view=guest-crm&new=1#guest-contact','label'=>'Add contact','primary'=>true]); ?>
     <nav class="wf-host-nav" aria-label="Sponsor workspace">
         <a href="?view=hosted-experiences"><?= panelIcon('calendar') ?> Hosted Experiences</a>
+        <?php if ($home['connections']!==null): ?><a href="?view=messages"><?= panelIcon('chat') ?> Messages</a>
+        <a href="?view=profile#private-connections"><?= panelIcon('users') ?> Manage connections</a><?php endif; ?>
         <a href="?view=home"><?= panelIcon('home') ?> Club home</a>
         <?php if (!empty($home['billing_access'])): ?><a href="<?= h(MembershipBilling::paymentUrl()) ?>?section=history"><?= panelIcon('chart') ?> Payment History</a><?php endif; ?>
     </nav>
@@ -31,7 +33,7 @@ $openEvents=$home['sponsor_active'] ? array_filter($events,static fn($event)=>mi
             <label>Email <input name="email" type="email" maxlength="190" value="<?= h($contact['email'] ?? '') ?>"></label>
             <label>Phone <input name="phone" type="tel" maxlength="40" value="<?= h($contact['phone'] ?? '') ?>"></label>
             <label>Category <select name="category">
-                <?php foreach (HostCrm::CATEGORIES as $key=>$label): ?>
+                <?php foreach (HostCrm::CATEGORIES as $key=>$label): if ($key==='connections') continue; ?>
                 <option value="<?= h($key) ?>"<?= ($contact['category'] ?? 'guests')===$key?' selected':'' ?>><?= h($label) ?></option>
                 <?php endforeach; ?>
             </select></label>
@@ -83,7 +85,17 @@ $openEvents=$home['sponsor_active'] ? array_filter($events,static fn($event)=>mi
             <tbody>
             <?php foreach ($contacts as $row): ?>
             <tr>
-                <td><strong><?= h($row['name']) ?></strong></td>
+                <td><?php if (!empty($row['avatar'])): ?><img class="wf-crm-avatar" width="36" height="36" src="?view=profile-photo&amp;id=<?= h($row['id']) ?>&amp;slot=0" alt=""><?php endif; ?>
+                    <strong><?= h($row['name']) ?></strong>
+                    <?php if (!empty($row['connection'])): ?><br><small><?= match($row['connection']) {
+                        'accepted'=>'Connected','incoming'=>'Request received',default=>'Request sent',
+                    } ?></small><?php endif; ?>
+                    <?php if (!empty($row['connection']) && ($row['connection']==='accepted' || $row['has_messages'])): ?>
+                        <div class="wf-row-actions">
+                            <a class="wf-row-action" href="?view=messages&amp;member=<?= h($row['id']) ?>"><?= panelIcon('chat') ?> <?= $row['connection']==='accepted'?'Open chat':'Read question' ?></a>
+                        </div>
+                    <?php endif; ?>
+                </td>
                 <td><span class="wf-user-badge<?= $row['category']==='attendees'?' is-active':'' ?>"><?= h(HostCrm::CATEGORIES[$row['category']]) ?></span></td>
                 <td><?= h(implode(' / ',$row['sources']) ?: '—') ?>
                     <?php if ($row['payment']): ?><br><small>Payment <?= h(strtolower($row['payment'])) ?></small><?php endif; ?>
@@ -92,6 +104,14 @@ $openEvents=$home['sponsor_active'] ? array_filter($events,static fn($event)=>mi
                     <?= h($row['email']) ?> <?= h($row['phone']) ?>
                     <?php if ($row['notes']): ?><p><?= nl2br(h($row['notes'])) ?></p><?php endif; ?>
                     <a href="?view=guest-crm&amp;contact=<?= h($row['id']) ?>#guest-contact">Edit contact</a>
+                    <?php elseif (!empty($row['connection'])): ?>
+                        <div class="wf-row-actions">
+                            <?php if ($row['connection']==='incoming'):
+                                startForm('connection-response',['member'=>$row['id'],'accept'=>'1']); button('Accept & chat');
+                                startForm('connection-response',['member'=>$row['id']]); button('Decline');
+                            endif; ?>
+                            <a href="<?= h(MemberProfiles::url($row['id'])) ?>">View profile</a>
+                        </div>
                     <?php else: ?>Club member<?php endif; ?>
                 </td>
             </tr>

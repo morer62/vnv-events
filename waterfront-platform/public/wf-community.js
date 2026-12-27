@@ -10,7 +10,6 @@
     const date = page.querySelector('[data-date]');
     const clearDate = page.querySelector('[data-clear-date]');
     const followed = page.querySelector('[data-followed]');
-    const buttons = page.querySelectorAll('[data-kind]');
     const list = page.querySelector('[data-profiles]');
     const preview = page.querySelector('#wf-map-preview');
     const previewList = preview.querySelector('[data-preview-list]');
@@ -23,7 +22,6 @@
     }).addTo(map);
     const circle = L.circle([0, 0], { color: '#20564c', weight: 1.5, fillOpacity: .06, interactive: false });
     const markers = L.layerGroup().addTo(map);
-    let kind = 'all';
     let fitting = false;
 
     function position(city) {
@@ -51,8 +49,7 @@
         link.className = 'wf-map-profile ' + profile.type;
         const title = document.createElement('span');
         title.className = 'wf-map-type';
-        title.textContent = profile.type === 'experience' ? categories[profile.category]
-            : profile.type === 'member' ? 'Member' : (profile.following ? 'Vendor · Following' : 'Vendor');
+        title.textContent = categories[profile.category];
         const name = document.createElement('strong');
         name.textContent = profile.name;
         const label = document.createElement('small');
@@ -76,7 +73,6 @@
     }
 
     function addMarker({ city, group }) {
-        const type = group.every(p => p.type === group[0].type) ? group[0].type : 'mixed';
         const bubble = document.createElement('span');
         bubble.className = 'wf-map-bubble';
         bubble.append(portrait(group[0]));
@@ -86,7 +82,7 @@
             count.textContent = group.length;
             bubble.append(count);
         }
-        const icon = L.divIcon({ className: 'wf-map-marker ' + type, html: bubble, iconSize: [52, 52] });
+        const icon = L.divIcon({ className: 'wf-map-marker experience', html: bubble, iconSize: [52, 52] });
         const label = group.length === 1 ? group[0].name : group.length + ' nearby listings';
         const marker = L.marker(position(city), { icon, title: label, autoPanOnFocus: false }).addTo(markers);
         const element = marker.getElement();
@@ -112,11 +108,10 @@
     }
 
     function matches(entry) {
-        if (kind !== 'all' && entry.type !== kind) return false;
         if (followed?.checked && !entry.following) return false;
         if (date.value && entry.day !== date.value) return false;
         if (!category.value) return true;
-        return entry.type === 'sponsor' ? entry.categories.includes(category.value) : entry.category === category.value;
+        return entry.category === category.value;
     }
 
     function refresh() {
@@ -181,44 +176,27 @@
         radius.value = '10';
         fit();
     });
-    page.querySelector('[data-share-city]')?.addEventListener('click', () => {
-        const preference = page.querySelector('.wf-map-preference');
-        preference.open = true;
-        preference.scrollIntoView({ block: 'nearest' });
-        preference.querySelector('select').focus();
-    });
     center.addEventListener('change', fit);
     radius.addEventListener('change', fit);
-    function selectKind(value, resetArea = false) {
-        kind = value;
-        buttons.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.kind === kind)));
-        if (kind !== 'experience') date.value = '';
-        if (kind === 'member' || kind === 'all') {
-            category.value = '';
-            if (followed) followed.checked = false;
-        }
-        page.querySelector('[data-date-field]').hidden = kind === 'member' || kind === 'sponsor';
-        page.querySelector('[data-category-field]').hidden = kind === 'member';
-        if (followed) {
-            followed.closest('label').hidden = kind === 'member';
-            followed.nextElementSibling.textContent = kind === 'experience' ? 'From vendors I follow' : 'Vendors I follow';
-        }
-        clearDate.hidden = !date.value;
-        if (resetArea) fit();
-        else refresh();
-    }
-    buttons.forEach(button => button.addEventListener('click', () => selectKind(button.dataset.kind)));
     category.addEventListener('change', refresh);
-    date.addEventListener('change', () => selectKind(date.value ? 'experience' : kind));
+    date.addEventListener('change', () => {
+        clearDate.hidden = !date.value;
+        refresh();
+    });
     clearDate.addEventListener('click', () => {
         date.value = '';
+        clearDate.hidden = true;
         date.focus({ preventScroll: true });
-        selectKind(kind);
+        refresh();
     });
     page.querySelector('[data-reset]').addEventListener('click', () => {
         center.value = initialCenter;
         radius.value = '10';
-        selectKind('all', true);
+        category.value = '';
+        date.value = '';
+        clearDate.hidden = true;
+        if (followed) followed.checked = false;
+        fit();
     });
     followed?.addEventListener('change', refresh);
     new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(canvas);

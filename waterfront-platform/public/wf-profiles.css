@@ -193,6 +193,33 @@
 @media (min-width: 650px) {
     .wf-personal-space :is(.wf-profile-social, .wf-profile-interests) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.wf-directory-search,.wf-directory-meta,.wf-directory-privacy {
+    display:flex; align-items:center; flex-wrap:wrap; gap:.85rem; justify-content:space-between;
+}
+.wf-panel #content .wf-directory-search { padding:1.1rem; background:#fffdf7; border:1px solid #d8dfd4; border-radius:1rem; align-items:end; }
+.wf-directory-search label { flex:1 1 12rem; margin:0; min-width:0; }
+.wf-directory-search label:first-of-type { flex:2 1 18rem; }
+.wf-panel #content .wf-directory-search :is(input,select,button,a),.wf-directory-privacy button { min-height:46px; }
+.wf-panel #content .wf-directory-search :is(input,select) { width:100%; margin:.35rem 0 0; }
+.wf-directory-meta,.wf-directory-privacy { margin:1.3rem 0; }
+.wf-panel #content .wf-directory-meta h2,.wf-panel #content .wf-directory-privacy :is(h3,p) { margin:0; }
+.wf-directory-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:.85rem; }
+.wf-panel #content .wf-directory-card {
+    display:grid; grid-template-columns:3.35rem minmax(0,1fr) 1.05rem; align-items:center; gap:.85rem;
+    background:#fffdf7; border:1px solid #d6e0d5; border-radius:1rem; padding:1.1rem;
+    color:#183e34; text-decoration:none; overflow-wrap:anywhere;
+}
+.wf-panel #content .wf-directory-card:hover { background:#eff5eb; border-color:#88a69a; }
+.wf-directory-card > :is(img,span) { width:3.35rem; height:3.35rem; border-radius:50%; object-fit:cover; background:#e5edde; display:grid; place-items:center; }
+.wf-directory-card strong { display:block; font:400 1.35rem/1.25 var(--serif,"Baskervville",Georgia,serif); }
+.wf-directory-card small { color:#786031; font-size:.85rem; }
+.wf-directory-card svg { width:1rem; height:1rem; }
+.wf-directory-privacy { border-top:1px solid #d6e0d5; padding-top:1.25rem; }
+.wf-directory-privacy form { margin:0; }
+.wf-crm-avatar { vertical-align:middle; object-fit:cover; border-radius:50%; margin-right:.6rem; }
+@media (max-width:570px) {
+    .wf-directory-search :is(button,a) { flex:1 1 auto; }
+}
 
 /* A private club portrait. Use the available panel width, even with the sidebar open. */
 .wf-atelier-page, .wf-peer-profile {

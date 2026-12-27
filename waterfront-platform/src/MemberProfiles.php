@@ -59,13 +59,37 @@ final class MemberProfiles
     public function own(array $u): array
     {
         $this->owner($u);
-        return $this->settings($u['id']) + ['slots'=>$this->slots($u['id'])];
+        return $this->settings($u['id']) + ['slots'=>$this->slots($u['id']),'listed'=>(bool)$this->query(
+            'SELECT 1 FROM club_profile_links WHERE user_id=?',[$u['id']])->fetchColumn()];
+    }
+
+    public function directory(array $viewer,string $search): array
+    {
+        $preview=$this->club->paidPreview($viewer);
+        if (!self::enabled() || (!$preview && !$this->club->memberAccess()->active($viewer['id']))) {
+            throw new ClubError('Club access is required.',403);
+        }
+        $active=$preview ? "u.status='pending' AND u.verified_at IS NOT NULL" : MemberAccess::activeSql('u',time());
+        $rows=$this->query("SELECT u.id,u.name,u.status,u.verified_at,u.role,u.email,
+            EXISTS (SELECT 1 FROM club_profile_details d JOIN club_profile_images i ON i.user_id=d.user_id
+                WHERE d.user_id=u.id AND d.share_with_attendees=1 AND i.slot=0) AS avatar
+            FROM club_profile_links l JOIN club_users u ON u.id=l.user_id
+            WHERE $active AND u.id<>? AND NOT EXISTS (SELECT 1 FROM club_sponsor_profiles sp WHERE sp.user_id=u.id)
+            AND NOT EXISTS (SELECT 1 FROM club_blocks b WHERE (b.actor_id=u.id AND b.blocked_id=?) OR (b.actor_id=? AND b.blocked_id=u.id))
+            ORDER BY u.name,u.id",[$viewer['id'],$viewer['id'],$viewer['id']])->fetchAll();
+        $people=[];
+        foreach ($rows as $row) {
+            if ($search!=='' && mb_stripos($row['name'],$search)===false) continue;
+            if ($preview && !$this->club->paidPreview($row)) continue;
+            $people[]=['id'=>$row['id'],'name'=>$row['name'],'photo'=>$row['avatar']?'?view=profile-photo&id='.$row['id'].'&slot=0':'','type'=>'Member'];
+        }
+        return $people;
     }
 
     public function shareLink(array $u,bool $enabled): void
     {
         $this->owner($u);
-        if (!$this->club->memberAccess()->active($u['id'])) throw new ClubError('Active membership is required.',403);
+        if (!$this->club->memberAccess()->active($u['id']) && !$this->club->paidPreview($u)) throw new ClubError('Active membership is required.',403);
         $this->club->rate('profile-link',$u['id'],20,3600);
         if (!$enabled) {
             $this->query('DELETE FROM club_profile_links WHERE user_id=?',[$u['id']]);
@@ -97,6 +121,10 @@ final class MemberProfiles
         try {
             $peer = $this->club->community()->peer($u,$id);
         } catch (ClubError $error) {
+            if ($error->status===404 && $this->club->paidPreview($u)) {
+                $person=array_column($this->directory($u,''),null,'id')[$id]??null;
+                if ($person) return ['id'=>$id,'name'=>$person['name'],'relation'=>'private','avatar'=>$person['photo']!=='','details'=>null];
+            }
             if ($error->status!==404 || !$this->club->memberAccess()->active($u['id'])) throw $error;
             $active=MemberAccess::activeSql('a',time());
             $name=$this->query("SELECT a.name FROM club_profile_links l JOIN club_users a ON a.id=l.user_id

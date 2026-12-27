@@ -336,12 +336,13 @@ final class Sponsors
     /** Published organizations are visible only inside the club. */
     public function directory(array $viewer): array
     {
-        if (($viewer['role'] ?? '') !== 'member' || ($viewer['status'] ?? '') !== 'active' || !$this->club->memberAccess()->active($viewer['id'])) {
+        if (($viewer['role'] ?? '') !== 'member' || (!$this->club->memberAccess()->active($viewer['id']) && !$this->club->paidPreview($viewer))) {
             throw new ClubError('Approved club membership is required.', 403);
         }
         $now=time();
         $active=self::visibleSql('u',$now);
         return $this->query("SELECT p.user_id,p.organization,p.description,p.website,
+            EXISTS (SELECT 1 FROM club_sponsor_details d WHERE d.user_id=u.id AND d.show_photo=1 AND d.photo IS NOT NULL) AS shared_photo,
             EXISTS (SELECT 1 FROM club_sponsor_follows f WHERE f.sponsor_id=u.id AND f.user_id=?) AS following
             FROM club_sponsor_profiles p
             JOIN club_users u ON u.id=p.user_id

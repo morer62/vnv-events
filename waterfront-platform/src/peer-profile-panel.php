@@ -4,8 +4,8 @@ $relation = $peerProfile['relation'];
 $clubPreview=$relation==='self';
 ?>
 <section class="wf-member-profile wf-peer-profile" aria-label="Member profile">
-    <p class="wf-peer-back"><a href="<?= $clubPreview?'?view=profile':'?view=memories&amp;tab=timeline' ?>"><?= $clubPreview?'← My profile':'← Club timeline' ?></a></p>
-    <?php if ($u['status']==='active'): ?><a class="wf-row-action" href="?view=community">Community map</a><?php endif; ?>
+    <p class="wf-peer-back"><a href="<?= $clubPreview?'?view=profile':'?view=directory' ?>"><?= $clubPreview?'← My profile':'← Find profiles' ?></a></p>
+    <?php if ($u['status']==='active'): ?><a class="wf-row-action" href="?view=community">Experience map</a><?php endif; ?>
     <?php if ($clubPreview && $u['status']==='pending'): ?>
         <p class="wf-preview-note">Application preview · Only you and Level 1 can see these details.</p>
         <?php wfReviewIdentity($club,$u,$u+['county'=>$home['member_region']['county']??''],$club->applicationProfiles()->details($u,$peerId)); ?>

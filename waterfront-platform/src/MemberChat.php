@@ -26,7 +26,8 @@ final class MemberChat
     public function inbox(array $u): array
     {
         $this->available($u);
-        $people = $this->club->community()->connections($u,false)['accepted'];
+        $connections=$this->club->community()->connections($u,false);
+        $people=array_merge($connections['accepted'],$connections['incoming'],$connections['outgoing']);
         foreach ($people as &$person) {
             [$a,$b] = Community::connectionPair($u['id'],$person['id']);
             $last = $this->query('SELECT body,sent_at FROM club_direct_messages WHERE member_a=? AND member_b=?
@@ -47,10 +48,21 @@ final class MemberChat
         return (new DateTimeImmutable('@'.intdiv($us,1000000)))->setTimezone(new DateTimeZone('America/New_York'))->format('M j · g:i A T');
     }
 
+    private function threadPeer(array $u,string $other): array
+    {
+        $peer=$this->club->community()->peer($u,$other);
+        if ($peer['relation']==='accepted') return $peer;
+        [$a,$b]=Community::connectionPair($u['id'],$other);
+        if (!$this->query('SELECT 1 FROM club_direct_messages WHERE member_a=? AND member_b=? LIMIT 1',[$a,$b])->fetchColumn()) {
+            throw new ClubError('Conversation not available.',404);
+        }
+        return $peer;
+    }
+
     public function thread(array $u, string $other, string $before = ''): array
     {
         $this->available($u);
-        $peer = $this->club->community()->peer($u,$other,true);
+        $peer = $this->threadPeer($u,$other);
         [$a,$b] = Community::connectionPair($u['id'],$other);
         $args = [$a,$b];
         $range = '';
@@ -79,10 +91,42 @@ final class MemberChat
         return ['peer'=>$peer,'messages'=>$messages,'older'=>$older,'latest'=>$rows[0]['id'] ?? ''];
     }
 
+    /** An initial question is visible in Messages while the host decides whether to connect. */
+    public function askHost(array $u,string $experience,string $question): string
+    {
+        $this->available($u);
+        $events=$this->club->experiences(!$this->club->paidPreview($u),$u['id'],showCover:true);
+        $event=array_column($events,null,'id')[$experience]??null;
+        $peer=$event ? $this->club->experienceHostPeer($u,$experience) : null;
+        if (!$peer || $peer['relation']==='incoming') throw new ClubError('The host is not available for this question.',403);
+        if (trim($question)==='') throw new ClubError('Enter your question.');
+        $body=$event['title'].' · '.ExperienceCalendar::localDate($event['starts_at'])."\n".trim($question);
+        $other=$peer['id'];
+        if ($peer['relation']==='accepted') {
+            $this->send($u,$other,$body);
+            return $other;
+        }
+        $this->db->beginTransaction();
+        try {
+            if ($peer['relation']==='available') $this->club->community()->requestConnection($u,$other,true);
+            $this->write($u,$other,$body,'',true);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+        return $other;
+    }
+
     public function send(array $u, string $other, string $body, string $photo=''): void
     {
         $this->available($u);
         $this->club->community()->peer($u,$other,true);
+        $this->write($u,$other,$body,$photo,false);
+    }
+
+    private function write(array $u,string $other,string $body,string $photo,bool $firstQuestion): void
+    {
         $body = trim($body);
         if ($body==='' || !mb_check_encoding($body,'UTF-8') || mb_strlen($body)>1500 || str_contains($body,"\0")) {
             throw new ClubError('Write a message between 1 and 1,500 characters.');
@@ -101,18 +145,29 @@ final class MemberChat
             $activeA="a.status='pending' AND a.verified_at IS NOT NULL";
             $activeB="b.status='pending' AND b.verified_at IS NOT NULL";
         }
+        $condition=$firstQuestion ? "c.state='pending' AND c.requester_id=?" : "c.state='accepted'";
+        $args=[$id,$u['id'],$sent,$body,$photo!==''?$photo:null,$a,$b];
+        if ($firstQuestion) {
+            // Serialize the first question on its existing connection, including retries.
+            $lock=$this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?' FOR UPDATE':'';
+            $pending=$this->query("SELECT 1 FROM club_connections WHERE member_a=? AND member_b=? AND requester_id=? AND state='pending'".$lock,
+                [$a,$b,$u['id']])->fetchColumn();
+            if (!$pending || $this->query("SELECT 1 FROM club_direct_messages WHERE member_a=? AND member_b=? LIMIT 1".$lock,[$a,$b])->fetchColumn()) {
+                throw new ClubError('Check your existing conversation in Messages.',409);
+            }
+            $args[]=$u['id'];
+        }
         $result = $this->query("INSERT INTO club_direct_messages (id,member_a,member_b,sender_id,sent_at,body,photo_id)
             SELECT ?,c.member_a,c.member_b,?,?,?,?
             FROM club_connections c JOIN club_users a ON a.id=c.member_a JOIN club_users b ON b.id=c.member_b
-            WHERE c.member_a=? AND c.member_b=? AND c.state='accepted' AND $activeA AND $activeB",
-            [$id,$u['id'],$sent,$body,$photo!==''?$photo:null,$a,$b]);
-        if (!$result->rowCount()) throw new ClubError('Conversation not available.',404);
+            WHERE c.member_a=? AND c.member_b=? AND $condition AND $activeA AND $activeB",$args);
+        if (!$result->rowCount()) throw new ClubError($firstQuestion?'Your question is already in Messages.':'Conversation not available.',409);
     }
 
     public function markRead(array $u, string $other, string $latest): void
     {
         $this->available($u);
-        $this->club->community()->peer($u,$other,true);
+        $this->threadPeer($u,$other);
         if (!preg_match('/\A[a-f0-9]{32}\z/D',$latest)) return;
         [$a,$b] = Community::connectionPair($u['id'],$other);
         $row = $this->query('SELECT sent_at FROM club_direct_messages WHERE member_a=? AND member_b=? AND id=?',[$a,$b,$latest])->fetch();

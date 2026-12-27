@@ -454,17 +454,20 @@ try {
                 'member-profile' => isChecked($_POST,'community_profile') ? '?view=profile#private-profile'
                     : (($u['status'] ?? '')==='pending' ? '?view=profile#membership-billing' : '?view=profile'),
                 'profile-image-save','profile-image-remove','profile-avatar-sharing' => '?view=profile#profile-photos',
-                'profile-link' => MemberProfiles::url($u['id']),
+                'profile-link' => $view==='directory'?'?view=directory':MemberProfiles::url($u['id']),
                 'community-location' => $view==='home'?'?view=home#community':'?view=community',
+                'host-question' => '?view=messages&member='.rawurlencode($result['host']).'&experience='.rawurlencode(inputText($_POST,'experience')),
                 'chat-send','chat-read' => '?view=messages&member='.rawurlencode(inputText($_POST,'member'))
                     .(inputText($_POST,'experience')!==''?'&experience='.rawurlencode(inputText($_POST,'experience')):''),
                 'connection-request','connection-response' => match($view) {
+                    'messages','guest-crm'=>isChecked($_POST,'accept')?'?view=messages&member='.rawurlencode(inputText($_POST,'member')):'?view='.$view,
                     'member-profile'=>MemberProfiles::url(inputText($_POST,'member')),
                     'experiences'=>'?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#experience-actions',
                     default=>'?view=profile#private-connections',
                 },
                 'connection-remove' => $view==='member-profile'?MemberProfiles::url(inputText($_POST,'member')):'?view=profile',
-                'unblock-member','connection-visibility','connection-block' => '?view=profile',
+                'connection-visibility' => $view==='experiences'?'?view=experiences&details='.rawurlencode(inputText($_POST,'experience')).'#experience-actions':'?view=profile#private-connections',
+                'unblock-member','connection-block' => '?view=profile',
                 'photo-moderate' => '?view=operations&section=moderation',
                 'photo-upload','photo-remove','photo-report','member-report','photo-block','photo-tag','tag-response'
                     => isChecked($_POST,'timeline') ? '?view=memories&tab=timeline' : '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
@@ -604,8 +607,8 @@ try {
         }
     }
     if ($u && ($u['role'] ?? '')==='member' && $u['status']!=='active'
-        && !($home['discovery_preview'] && in_array($view,['community','experiences','mine','week'],true))
-        && in_array($view,['experiences','mine','week','partners','my-benefits','sponsors','organization','memories','community','notices'],true)) {
+        && !($home['discovery_preview'] && in_array($view,['community','experiences','mine','week','directory'],true))
+        && in_array($view,['experiences','mine','week','partners','my-benefits','sponsors','organization','memories','community','notices','directory'],true)) {
         header('Location: '.(!empty($home['billing_access'])?MembershipBilling::paymentUrl():'index.php?view=profile#membership-billing'),true,303);
         exit;
     }
@@ -718,9 +721,6 @@ try {
             $viewer=clubAccess($club,$token);
             $id=$view==='club-profile'?$viewer['id']:inputText($_GET,'member');
             $sponsorProfile=$id===$viewer['id']?$home['sponsor_profile']:(array_column($home['sponsor_directory'],null,'user_id')[$id]??null);
-            if ($home['discovery_preview'] && $id!==$viewer['id'] && in_array($id,array_column($home['experiences'],'host_id'),true)) {
-                $sponsorProfile=$club->sponsors()->profile(['role'=>'member','id'=>$id]);
-            }
             if ($sponsorProfile && $id!==$viewer['id']) {
                 $peerProfile=['id'=>$id,'relation'=>'sponsor'];
             } else {
@@ -910,7 +910,7 @@ button($names[$view]); ?>
 <h1>Privacy notice</h1><p>The club uses your name, email, county, optional referral code, sign-in data, preferences and reservation records to operate your account and experiences. A referral is linked to the referring member for club administration; their account details are not shown to you. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
 <p>Membership applications may include a contact email and phone number, an introduction, a profile photo, interests, outing preferences and social links. The applicant and Level 1 administrators can see the application material; other members cannot. The optional address in your profile is visible only to you.</p>
 <p>Your profile photo, bio, interests and social links are private by default. You can share your photo on eligible member cards. You can separately share your bio, interests and social links with accepted connections or with Level 1 for review. Sharing with Level 1 also includes your profile photo. Your cover, portfolio and private area are not shared. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
-<p>Private connections are optional. If you opt in, eligible attendees from shared events can request to connect. Members can also request a connection with active sponsors who opt in. A member card shows your display name and, if you choose to share it, your profile photo. Only accepted connections can see additional details you choose to share with them. There is no public member directory. Only accepted connections can exchange messages. Photo replies go to the uploader’s private conversation, not to the album. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
+<p>Private connections are optional. You can choose whether other club members can find your name and any photo you share. Only accepted connections can see the additional details you share with them. Members can exchange private messages after accepting a request. An experience question reaches the host with your connection request. The host can accept and reply or decline. Your display name and connection status appear in that host’s private contact list. Photo replies go to the uploader’s private conversation. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
 <p>To delete your Waterfront account, sign in and choose <a href="?view=delete">Delete account</a> in Settings. This deletes your profile, photos, messages, preferences and club reservations. The club retains signed agreements and payment records. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
 <?php endif; ?></section>
 <?php elseif ($view==='confirm-email'): ?>
@@ -1007,19 +1007,19 @@ if ($home['blocked_members']): ?><h3>Blocked members</h3>
 <?php foreach ($home['blocked_members'] as $blocked): ?><p><?= h($blocked['name']) ?></p>
 <?php startForm('unblock-member',['member'=>$blocked['id']]); button('Unblock'); endforeach; endif;
 $connections=$home['connections']; if ($connections): ?>
-<h2>Private connections</h2><p>Connect with fellow attendees or sponsors who opt in. Messages are private and open only after the request is accepted.</p>
+<h2>Private connections</h2><p>Connect with members and sponsors. Members can message each other after accepting a request. A question about an experience reaches the host’s inbox with your request.</p>
 <?php if (!$connections['enabled']): startForm('connection-visibility',['enabled'=>'1']); button('Allow private connections');
 else: ?><details><summary>Turn off connections</summary><p>This removes all existing requests and connections<?= $profileExtras?', including their private messages':'' ?>. You can opt in again later.</p>
 <?php startForm('connection-visibility'); button('Turn off and remove connections'); ?></details>
 <?php if (!$connections['accepted']): ?><p>Once a connection is accepted, you can open their profile and send a private message here.</p><?php endif; ?>
 <?php foreach (['accepted'=>'Your connections','incoming'=>'Requests for you','suggestions'=>'Fellow attendees','sponsors'=>'Club sponsors','outgoing'=>'Requests you sent'] as $kind=>$heading): ?>
-<?php if (($connections[$kind] ?? []) || ($kind==='sponsors' && $profileExtras)): ?><h3 id="connection-<?= h($kind) ?>"><?= h($heading) ?></h3>
+<?php if (($connections[$kind] ?? []) || ($kind==='sponsors' && $profileExtras && !$home['discovery_preview'])): ?><h3 id="connection-<?= h($kind) ?>"><?= h($heading) ?></h3>
 <?php if (!$connections[$kind]): ?><p>No eligible sponsors are taking new requests right now. Existing requests and connections stay in their own lists.</p><?php endif; ?>
 <div class="wf-connection-grid"><?php foreach ($connections[$kind] as $person): ?><article class="wf-connection-card">
 <div class="wf-connection-identity"><?php if (!empty($person['avatar'])): ?><img src="?view=profile-photo&amp;id=<?= h($person['id']) ?>&amp;slot=0" alt="" loading="lazy" width="44" height="44">
 <?php else: ?><span aria-hidden="true"><?= h(memberInitials($person['name'])) ?></span><?php endif; ?><strong><?= h($person['name']) ?></strong></div>
 <?php if ($profileExtras): ?><div class="wf-actions"><a class="wf-row-action" href="<?= h(MemberProfiles::url($person['id'])) ?>">View profile</a>
-<?php if ($kind==='accepted'): ?><a class="button" href="?view=messages&amp;member=<?= h($person['id']) ?>">Message</a><?php endif; ?></div><?php endif; ?>
+<?php if ($kind==='accepted' || !empty($person['has_messages'])): ?><a class="button" href="?view=messages&amp;member=<?= h($person['id']) ?>"><?= $kind==='accepted'?'Message':'View question' ?></a><?php endif; ?></div><?php endif; ?>
 <?php if ($kind==='incoming'): startForm('connection-response',['member'=>$person['id'],'accept'=>'1']); button('Accept');
 startForm('connection-response',['member'=>$person['id']]); button('Decline');
 elseif (in_array($kind,['suggestions','sponsors'],true)): startForm('connection-request',['member'=>$person['id']]); button('Connect');
@@ -1031,6 +1031,8 @@ if ($kind!=='accepted' || !$profileExtras): startForm('connection-block',['membe
 <?php if ($isMemberProfile): ?><a href="?view=settings">Settings</a><a href="?view=privacy">Privacy &amp; account help</a><a class="danger" href="?view=delete">Delete account</a><?php endif; ?>
 </div>
 </section>
+<?php elseif ($view === 'directory' && $u['role']==='member' && MemberProfiles::enabled()): ?>
+<?php require dirname(__DIR__).'/src/profile-directory.php'; ?>
 <?php elseif ($view === 'sponsors' && $u['role'] === 'member'): ?>
 <section class="wf-member-profile wf-atelier-page">
 <?php if (inputText($_GET,'person')===''): ?>

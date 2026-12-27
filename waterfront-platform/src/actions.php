@@ -141,7 +141,7 @@ function clubHome(Club $club, ?array $u, bool $webDiscovery=false): array
         'host_invitations' => $member ? $club->hostInvitations($u) : [],
         'access_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id']) : null,
         'sponsor_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id'],true) : null,
-        'sponsor_directory' => $member && $club->memberAccess()->active($u['id']) ? $club->sponsors()->directory($u) : [],
+        'sponsor_directory' => ($member && $club->memberAccess()->active($u['id'])) || ($preview && $club->paidPreview($u)) ? $club->sponsors()->directory($u) : [],
         'member_region' => $profileOwner ? $club->memberRegion($u) : null,
         'partner_categories' => $member ? $club->partners()->publicDirectory($u) : [],
         'membership_requests' => ($u['role'] ?? '') === 'member' ? $club->membership()->memberRequests($u) : [],
@@ -234,6 +234,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'profile-image-remove':
             $club->memberProfiles()->remove($u,MemberProfiles::slot(inputText($data,'slot')));
             return ['message'=>'Profile photo removed.'];
+        case 'host-question':
+            $host=$club->memberChat()->askHost($u,inputText($data,'experience'),inputText($data,'question'));
+            return ['message'=>'Question sent to the host.','host'=>$host];
         case 'chat-send':
             $club->memberChat()->send($u,inputText($data,'member'),inputText($data,'message'),inputText($data,'photo_id'));
             return ['message'=>'Message sent.'];
