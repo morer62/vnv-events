@@ -136,6 +136,7 @@ final class ManualMembershipGrants
             }
             $this->query("UPDATE club_membership_requests SET state='fulfilled' WHERE id=? AND state='offer_pending'", [$offer['request_id']]);
             $this->query("UPDATE club_users SET status='active' WHERE id=? AND role='member' AND status<>'suspended'", [$offer['user_id']]);
+            if ($direct && $offer['kind']==='initial') $this->club->subscriptions()->alignInitialTerm($offer['user_id']);
             $this->club->audit($actorId, $renewal?'manual_renewal_activated':'membership_manual_'.$type, $offerId);
             $term = $this->query('SELECT * FROM club_membership_terms WHERE id=?', [$termId])->fetch();
             if (!$renewal) $this->db->commit();

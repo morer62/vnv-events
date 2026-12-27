@@ -24,7 +24,7 @@ $canRenew=$subscriptions->canStart($u['email']);
         <dl class="wf-billing-checklist">
             <div><dt>Plan</dt><dd><?= h(MembershipBilling::PROGRAMS[$program]) ?> · <?= h($price) ?> per <?= h($period) ?></dd></div>
             <div><dt><?= $status==='past_due'?'Payment due':'Next payment' ?></dt>
-                <dd><?= h(MembershipBilling::date((int)$subscription['due_at'])) ?></dd>
+                <dd><?= $u['status']==='pending' && !$annualGate['sandbox'] ? 'At the end of your first term' : h(MembershipBilling::date((int)$subscription['due_at'])) ?></dd>
             </div>
         </dl>
         <?php if ($status==='past_due'): ?>

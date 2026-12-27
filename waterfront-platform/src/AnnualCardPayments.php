@@ -12,9 +12,14 @@ final class AnnualCardPayments
         return $s;
     }
 
-    public function prepare(array $user, string $id, string $interval='', string $methodId=''): array
+    public function prepare(array $user, string $id, string $interval='', string $methodId='',
+        bool $save=false, bool $renew=false, bool $byPhone=false): array
     {
-        return $this->process($id,$user,false,'','',interval:$interval,methodId:$methodId);
+        if (($renew || $byPhone) && !$save && $methodId==='') {
+            throw new ClubError('Choose to save your card before authorizing future payments.');
+        }
+        return $this->process($id,$user,false,'','',interval:$interval,methodId:$methodId,
+            preferences:['save'=>$save || $renew || $byPhone,'renew'=>$renew,'phone'=>$byPhone]);
     }
 
     public function confirm(array $user, string $id, string $reference, string $token): array
@@ -50,7 +55,8 @@ final class AnnualCardPayments
     }
 
     private function process(string $id, ?array $user, bool $confirm, string $reference, string $token,
-        ?bool $reconcile=null, ?array $signedProvider=null, string $interval='', string $methodId='', ?array $phone=null): array
+        ?bool $reconcile=null, ?array $signedProvider=null, string $interval='', string $methodId='', ?array $phone=null,
+        ?array $preferences=null): array
     {
         if (PlayReview::enabled() || !preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Payment is unavailable.',403);
         if ($user!==null) {
@@ -84,6 +90,9 @@ final class AnnualCardPayments
             if (!$provider || $provider['environment']!==($sandbox?'sandbox':'production')) throw new ClubError('Payment provider is not ready.',409);
             $stripe=$provider['provider_type']==='stripe';
             if (!$stripe && $provider['provider_type']!=='square') throw new ClubError('Unsupported provider.',409);
+            if ($preferences && $preferences['save'] && !$stripe) {
+                throw new ClubError('Choose a one-time payment with this provider.',409);
+            }
             if ($phone && (!$stripe || $provider['environment']!==$phone['environment'])) {
                 throw new ClubError('The payment provider changed. Review the membership again.',409);
             }
@@ -139,6 +148,13 @@ final class AnnualCardPayments
                 throw new ClubError('The approved amount changed. Review it with the caller.',409);
             }
             $adapter=$this->adapterFactory ? ($this->adapterFactory)($provider) : ($stripe?new EmbeddedStripe($provider):new EmbeddedSquare($provider));
+            if ($preferences && $stripe) {
+                $offer['save_card']=$preferences['save'];
+                if ($offer['save_card'] && !isset($offer['customer'])) {
+                    $offer['customer']=$this->club->paymentMethods()->customer($offer['user_id'],$provider['id'])
+                        ?? $adapter->createCustomer($offer);
+                }
+            }
             if ($prior && $prior['provider_account']==='platform' && !$confirm && $stripe) {
                 $adapter->expirePrior($prior['provider_session'],$offer,$sandbox);
                 $offer['checkout_attempt']=hash('sha256',$prior['provider_session']);
@@ -195,6 +211,9 @@ final class AnnualCardPayments
                 $result=$adapter->chargeSaved($offer,$sandbox,$reference,$method['provider_payment_method_id']);
             }
             if ($prior && $result['reference']!==$prior['provider_session']) throw new ClubError('Payment reference conflict.',409);
+            if ($preferences && $stripe && $result['status']==='ready' && empty($result['action_required'])) {
+                $this->club->paymentMethods()->recordPaymentConsent($offer,$provider,$result['reference'],$preferences);
+            }
             if ($result['status']==='confirmed') {
                 if ($paid && ($paid['provider_payment']!==$result['payment'] || $paid['provider_session']!==$result['reference']
                     || (int)$paid['amount_cents']!==(int)$offer['amount_cents'])) throw new ClubError('Payment reference conflict.',409);
@@ -206,12 +225,15 @@ final class AnnualCardPayments
                     if (!$sandbox && $offer['kind']==='renewal' && $offer['agreement_text']===MembershipBilling::MANUAL_RENEWAL) {
                         $this->club->manualMemberships()->extendPaidRenewal($id);
                     }
+                    if ($stripe && isset($result['card'])) {
+                        $this->club->paymentMethods()->saveFromPayment($offer,$provider,$result['reference'],$result['card'],$selected);
+                    }
                 }
             } elseif ($reconcile!==null) {
                 throw new ClubError('The payment has not been confirmed.',409);
             }
             $this->db->commit();
-            if ($confirm) return ['status'=>$result['status']==='confirmed'?'confirmed':'pending'];
+            if ($confirm || $result['status']==='confirmed') return ['status'=>$result['status']==='confirmed'?'confirmed':'pending'];
             if ($user && isset($method) && $result['status']==='ready') $result['payment_method']=$method['provider_payment_method_id'];
             return $result;
         } catch (Throwable $error) {

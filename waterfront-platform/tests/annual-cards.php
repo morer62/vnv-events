@@ -22,6 +22,11 @@ final class CardFixture
     public bool $paidHosted=false;
     public function __construct(private readonly string $type, private readonly bool $sandbox) {}
 
+    public function createCustomer(array $offer): string
+    {
+        return 'cus_checkout_fixture';
+    }
+
     public function prepare(array $offer,bool $sandbox): array
     {
         if ($sandbox!==$this->sandbox || (int)$offer['amount_cents']!==($offer['concept']==='Waterfront monthly membership'?2900:10150)) throw new RuntimeException('Wrong charge details');
@@ -39,7 +44,12 @@ final class CardFixture
     public function retrieve(array $offer,bool $sandbox,string $reference): array
     {
         if ($sandbox!==$this->sandbox) throw new RuntimeException('Wrong mode');
-        return ['reference'=>$reference,'status'=>$this->state,'payment'=>$reference];
+        $result=['reference'=>$reference,'status'=>$this->state,'payment'=>$reference];
+        if ($this->state==='confirmed' && $this->type==='stripe') {
+            $result['card']=(object)['id'=>'pm_checkout_fixture','type'=>'card','customer'=>'cus_checkout_fixture',
+                'livemode'=>!$sandbox,'card'=>(object)['brand'=>'visa','last4'=>'4242','exp_month'=>12,'exp_year'=>2035]];
+        }
+        return $result;
     }
 
     public function chargeSaved(array $offer,bool $sandbox,string $reference,string $method): array
@@ -126,6 +136,43 @@ function cardSetup(string $type,bool $sandbox): array
     $offer=$club->billing()->statements($member)[0]['id'];
     return [$db,$club,$admin,$staff,$member,$other,$cards,$adapter,$offer];
 }
+
+foreach ([true,false] as $sandbox) {
+    [$db,$club,$admin,$staff,$member,$other,$cards,$stripe,$offer]=cardSetup('stripe',$sandbox);
+    $provider=$club->paymentProviders()->activeCredentials();
+    $wallet=$club->paymentMethods();
+    $subs=$club->subscriptions();
+    denyCard(fn()=>$cards->prepare($member,$offer,'month','',false,true),422,'Renewals require permission to save a new card');
+    $ready=$cards->prepare($member,$offer,'month','',true,true,true);
+    checkCard(!$wallet->list($member['id'],$provider['id']) && !$subs->running($member['id']),'Consent alone cannot add a card or start a renewal');
+    $stripe->state='confirmed';
+    $cards->webhook($provider,$offer,$ready['reference'],$sandbox);
+    $cards->confirm($member,$offer,$ready['reference'],'');
+    $cards->webhook($provider,$offer,$ready['reference'],$sandbox);
+    $plan=$subs->running($member['id']);
+    checkCard(count($wallet->forPhone($member['id'],$provider['id']))===1 && count($wallet->forRenewal($member['id'],$provider['id']))===1
+        && $plan['state']==='scheduled' && $plan['interval_unit']==='month' && (int)$plan['amount_cents']===2900
+        && $plan['payment_method_id']==='pm_checkout_fixture' && (int)$db->query('SELECT COUNT(*) FROM club_membership_subscriptions')->fetchColumn()===1,
+        'The first payment saves one authorized card and schedules one renewal across webhook retries');
+    if (!$sandbox) {
+        $club->manualMemberships()->grant($admin,$offer,'verified_checkout','','First membership reviewed and activated.','');
+    }
+    checkCard((int)$subs->running($member['id'])['due_at']===$subs->renewalDate($member['id'],$sandbox),
+        'The first renewal is due at the end of the paid term');
+    $subs->cancel($member);
+    checkCard(!$subs->running($member['id']) && count($wallet->forPhone($member['id'],$provider['id']))===1,
+        'Turning off renewal keeps independent phone permission');
+}
+
+[$db,$club,$admin,$staff,$member,$other,$cards,$stripe,$offer]=cardSetup('stripe',true);
+$ready=$cards->prepare($member,$offer,'year','',true,true,true);
+$cards->prepare($member,$offer,'year','',true,false,true);
+$stripe->state='confirmed';
+$cards->confirm($member,$offer,$ready['reference'],'');
+$wallet=$club->paymentMethods();
+$provider=$club->paymentProviders()->activeCredentials();
+checkCard(count($wallet->forPhone($member['id'],$provider['id']))===1 && !$wallet->forRenewal($member['id'],$provider['id'])
+    && !$club->subscriptions()->running($member['id']),'Phone-only consent never schedules an automatic payment');
 
 [$db,$club,$admin,$staff,$member,$other,$cards,$stripe,$offer]=cardSetup('stripe',true);
 $old='cs_test_previous_link';

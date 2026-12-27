@@ -233,7 +233,6 @@ final class MembershipSubscriptions
                 $this->q("UPDATE club_membership_subscriptions SET state='expired' WHERE id=?",[$prior['id']]);
             }
             $now=time();
-            $created=max($now,(int)($this->latest($account['id'])['created_at'] ?? 0)+1);
             $plan=['id'=>Club::issueId(),'provider_id'=>$provider['id'],'user_id'=>$account['id'],'program'=>$account['program'],
                 'amount_cents'=>$amount,'interval_unit'=>$interval,'due_at'=>max($due,$now),'environment'=>$provider['environment']];
             $methods=$this->club->paymentMethods();
@@ -247,14 +246,45 @@ final class MembershipSubscriptions
                 $plan['customer_id']=$customer->id;
             }
             $session=$saved ? null : $this->setup($client,$plan,$provider);
-            $this->q("INSERT INTO club_membership_subscriptions
-                (id,user_id,provider_id,program,interval_unit,amount_cents,checkout_id,customer_id,environment,state,due_at,cycle_anchor,created_at,payment_method_id)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$plan['id'],$account['id'],$plan['provider_id'],$plan['program'],
-                $interval,$amount,$session->id ?? 'saved_'.$plan['id'],$plan['customer_id'],$plan['environment'],
-                $session?'checkout':'scheduled',$plan['due_at'],$plan['due_at'],$created,$saved['provider_payment_method_id'] ?? null]);
-            $this->club->audit($account['id'],'renewal_authorized',$plan['id']);
+            $this->storePlan($plan,$session->id ?? null,$saved['provider_payment_method_id'] ?? null);
             return self::billingUrl();
         });
+    }
+
+    private function storePlan(array $plan,?string $setup,?string $method): void
+    {
+        $created=max(time(),(int)($this->latest($plan['user_id'])['created_at'] ?? 0)+1);
+        $this->q("INSERT INTO club_membership_subscriptions
+            (id,user_id,provider_id,program,interval_unit,amount_cents,checkout_id,customer_id,environment,state,due_at,cycle_anchor,created_at,payment_method_id)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$plan['id'],$plan['user_id'],$plan['provider_id'],$plan['program'],
+            $plan['interval_unit'],$plan['amount_cents'],$setup ?? 'saved_'.$plan['id'],$plan['customer_id'],$plan['environment'],
+            $setup?'checkout':'scheduled',$plan['due_at'],$plan['due_at'],$created,$method]);
+        $this->club->audit($plan['user_id'],'renewal_authorized',$plan['id']);
+    }
+
+    /** A verified checkout supplies the exact price, interval and card the member authorized. */
+    public function schedulePaidPlan(array $offer,array $provider,string $interval,string $customer,string $method): void
+    {
+        $id=$offer['user_id'];
+        if ($this->running($id)) return;
+        $sandbox=$provider['environment']==='sandbox';
+        $due=$this->renewalDate($id,$sandbox);
+        if (!$sandbox && $offer['kind']==='initial') {
+            // The first paid term starts on activation. Its actual end replaces this estimate.
+            $now=time();
+            $due=self::nextPeriod($now,$interval,$now);
+        }
+        $this->storePlan(['id'=>Club::issueId(),'user_id'=>$id,'provider_id'=>$provider['id'],'program'=>$offer['program'],
+            'interval_unit'=>$interval,'amount_cents'=>(int)$offer['amount_cents'],'customer_id'=>$customer,
+            'environment'=>$provider['environment'],'due_at'=>$due],null,$method);
+    }
+
+    public function alignInitialTerm(string $userId): void
+    {
+        $due=$this->dueDate($userId);
+        $this->q("UPDATE club_membership_subscriptions SET due_at=?,cycle_anchor=?
+            WHERE user_id=? AND environment='production' AND state IN ('scheduled','past_due') AND intent_id IS NULL",
+            [$due,$due,$userId]);
     }
 
     private function lock(string $id): ?array
@@ -377,6 +407,7 @@ final class MembershipSubscriptions
             $plan=$this->lock($id);
             if (!$plan || !in_array($plan['state'],['scheduled','active'],true) || $plan['setup_checkout_id']
                 || $plan['intent_id'] || (int)$plan['due_at']>$now) return;
+            if ($plan['environment']==='production' && !$this->dueDate($plan['user_id'])) return;
             $account=$this->renewalAccount(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
             if ($plan['program']!==$account['program'] || $this->dueDate($account['id'])>(int)$plan['due_at']) {
                 throw new ClubError('The renewal is no longer eligible.',409);
@@ -531,7 +562,9 @@ final class MembershipSubscriptions
 
     public function cancel(array $user): void
     {
-        $this->renewalAccount($user);
+        if (PlayReview::enabled() || $user['role']!=='member' || empty($user['verified_at'])) {
+            throw new ClubError('Sign in to manage your renewal.',403);
+        }
         $this->transaction(function() use ($user) {
             $this->q('UPDATE club_users SET status=status WHERE id=?',[$user['id']]);
             $this->cancelForRemoval($user['id']);

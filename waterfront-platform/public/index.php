@@ -781,7 +781,7 @@ try {
 <?php if (in_array($view,['profile','organization'],true)): ?>
 <script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
 <?php endif; ?>
-<?php if (in_array($view,['billing','payment-methods'],true)): ?>
+<?php if (in_array($view,['billing','payment-methods','profile'],true)): ?>
 <link rel="stylesheet" href="assets.php?file=billing&amp;v=<?= filemtime(__DIR__.'/wf-billing.css') ?>">
 <?php if (!empty($profileCardProvider)): ?>
 <script defer src="assets.php?file=billing-script&amp;v=<?= filemtime(__DIR__.'/wf-billing.js') ?>"></script>

@@ -17,6 +17,8 @@
     const fields = form.querySelector('[data-wf-card-fields]');
     const saved = form.querySelector('[name="saved_method"]');
     const consent = form.querySelector('[name="save_card"]');
+    const preferences = form.querySelector('.wf-card-options');
+    const postal = form.querySelector('[data-wf-postal]');
     const submit = form.querySelector('[data-wf-card-submit]');
     const status = form.querySelector('[data-wf-card-status]');
     const label = submit.textContent;
@@ -36,7 +38,9 @@
     function update() {
         const remaining = Math.ceil((retryAt - Date.now()) / 1000);
         const waiting = remaining > 0;
-        submit.disabled = busy || (!ready && !checking) || confirmed || waiting || (consent && !consent.checked);
+        submit.disabled = busy || (!ready && !checking) || confirmed || waiting || (setup === 'card' && !consent.checked);
+        if (preferences) preferences.disabled = busy || checking;
+        if (saved) saved.disabled = busy || checking;
         submit.textContent = busy ? 'Please wait…' : waiting ? 'Try again in ' + remaining + 's'
             : checking ? (setup ? 'Check card status' : 'Check payment status') : label;
         close.disabled = busy;
@@ -71,29 +75,42 @@
         await loadProvider();
         if (stripeMode) {
             stripe = window.Stripe(key);
-            card = stripe.elements().create('card', {
+            const elements = stripe.elements();
+            const style = {
                 style: {base: {color:'#163f34', fontFamily:'system-ui, sans-serif', fontSize:'16px',
                     '::placeholder':{color:'#566b65'}}, invalid:{color:'#963d33'}},
-                disableLink: true,
-            });
-            let cardComplete = false;
+            };
+            const complete = new Set();
+            const targets = fields.querySelectorAll('[data-element]');
             const selectCard = () => {
-                fields.hidden = Boolean(saved?.value);
-                ready = Boolean(saved?.value) || cardComplete;
+                const usingSaved = Boolean(saved?.value);
+                fields.hidden = usingSaved;
+                if (preferences) {
+                    preferences.querySelector('[data-wf-new-card]').hidden = usingSaved;
+                    if (!usingSaved && preferences.querySelector('input:checked')) consent.checked = true;
+                }
+                ready = usingSaved || (complete.size === targets.length && /^\d{5}$/.test(postal.value));
                 update();
             };
-            card.on('change', event => {
-                if (checking) return;
-                cardComplete = event.complete;
-                selectCard();
-                if (busy) return;
-                report(event.error ? cardMessage(event.error.message) : '', Boolean(event.error));
-            });
-            card.mount(fields);
-            if (saved) {
-                saved.addEventListener('change',selectCard);
-                selectCard();
+            for (const target of targets) {
+                const type = target.dataset.element;
+                const element = elements.create(type, type === 'cardNumber' ? {...style, showIcon:true} : style);
+                if (type === 'cardNumber') card = element;
+                element.on('change', event => {
+                    if (checking) return;
+                    if (event.complete) complete.add(type);
+                    else complete.delete(type);
+                    selectCard();
+                    if (!busy) report(event.error ? cardMessage(event.error.message) : '', Boolean(event.error));
+                });
+                element.mount(target);
             }
+            postal.addEventListener('input', () => {
+                postal.value = postal.value.replace(/\D/g, '').slice(0,5);
+                selectCard();
+            });
+            saved?.addEventListener('change', selectCard);
+            selectCard();
         } else {
             card = await window.Square.payments(key,locationId).card({
                 style: {input: {fontSize:'16px', color:'#163f34'}, '.input-container': {borderColor:'#c2d2c6'}},
@@ -103,7 +120,17 @@
         }
     }
 
-    consent?.addEventListener('change',update);
+    if (preferences) {
+        preferences.addEventListener('change', event => {
+            if (event.target === consent && !consent.checked) {
+                for (const option of preferences.querySelectorAll('input')) option.checked = false;
+            } else if (event.target.checked && !saved?.value) {
+                consent.checked = true;
+            }
+        });
+    } else {
+        consent?.addEventListener('change', update);
+    }
     open.addEventListener('click', async () => {
         if (busy || confirmed) return;
         open.setAttribute('aria-expanded','true');
@@ -122,7 +149,9 @@
             }
         } catch {
             card = null;
-            fields.replaceChildren();
+            if (stripeMode) {
+                for (const target of fields.querySelectorAll('[data-element]')) target.replaceChildren();
+            } else fields.replaceChildren();
             body.hidden = true;
             open.hidden = false;
             open.setAttribute('aria-expanded','false');
@@ -144,6 +173,8 @@
 
     async function request(action, fields = {}) {
         const data = new FormData(form);
+        if (saved?.value) data.set('saved_method',saved.value);
+        for (const option of preferences?.querySelectorAll('input:checked') ?? []) data.set(option.name,option.value);
         data.set('action', action);
         for (const [name,value] of Object.entries(fields)) data.set(name, value);
         const abort = new AbortController();
@@ -211,7 +242,9 @@
             if (stripeMode) {
                 if (!prepared.client_secret) throw new Error('Missing reference');
                 transmitted = true;
-                const details = prepared.action_required ? undefined : {payment_method:prepared.payment_method || {card}};
+                const details = prepared.action_required ? undefined : {payment_method:prepared.payment_method || {
+                    card, billing_details:{address:{postal_code:postal.value}}
+                }};
                 const result = setup
                     ? await stripe.confirmCardSetup(prepared.client_secret, details)
                     : await stripe.confirmCardPayment(prepared.client_secret, details);

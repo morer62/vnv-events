@@ -31,7 +31,26 @@ $cardProviderName = $cardProvider['type']==='stripe' ? 'Stripe' : 'Square';
                     </select>
                 </label>
             <?php endif; ?>
-            <div class="wf-card-fields" role="group" aria-label="Card information" data-wf-card-fields></div>
+            <?php if ($cardProvider['type']==='stripe'): ?>
+                <?php require __DIR__.'/stripe-card-fields.php'; ?>
+                <fieldset class="wf-card-options">
+                    <legend>Future payments</legend>
+                    <label class="choice" data-wf-new-card>
+                        <input type="checkbox" name="save_card" value="1">
+                        <span>Save this card in Payment Methods.</span>
+                    </label>
+                    <label class="choice">
+                        <input type="checkbox" name="renewal_consent" value="1">
+                        <span><strong>Renew automatically</strong>Let Waterfront charge <?= h($cardAmount) ?> every <?= h($interval) ?> starting at the end of this term. Turn it off anytime in Renewals.</span>
+                    </label>
+                    <label class="choice">
+                        <input type="checkbox" name="phone_consent" value="1">
+                        <span><strong>Allow phone payments</strong>Authorize Waterfront to charge this card when I call and approve the amount for my membership.</span>
+                    </label>
+                </fieldset>
+            <?php else: ?>
+                <div class="wf-card-fields" role="group" aria-label="Card information" data-wf-card-fields></div>
+            <?php endif; ?>
             <p class="wf-card-help"><?= ($annualDirect['kind'] ?? '')==='renewal' ? 'This payment covers your next membership term.' : 'Your access starts after the club team reviews your payment.' ?></p>
             <button type="submit" data-wf-card-submit disabled>Pay now · <?= h($cardAmount) ?> USD</button>
             <p class="wf-card-provider">

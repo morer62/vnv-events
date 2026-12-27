@@ -216,6 +216,45 @@ final class ClientPaymentMethods
         });
     }
 
+    /** Store consent under the payment reference before the browser can confirm the charge. */
+    public function recordPaymentConsent(array $offer,array $provider,string $reference,array $preferences): void
+    {
+        $row=$this->q('SELECT * FROM club_client_saved_payment_methods WHERE setup_checkout_id=?',[$reference])->fetch();
+        if (!$preferences['save'] && !$row) return;
+        if ($row && ($row['user_id']!==$offer['user_id'] || $row['provider_id']!==$provider['id']
+            || ($preferences['save'] && $row['provider_customer_id']!==$offer['customer'])
+            || !in_array($row['state'],['pending','expired'],true))) {
+            throw new ClubError('Review your payment method before continuing.',409);
+        }
+        $now=time();
+        $renewal=$preferences['renew']?$now:null;
+        $phone=$preferences['phone']?$now:null;
+        if (!$row) {
+            $this->q("INSERT INTO club_client_saved_payment_methods
+                (id,user_id,provider_id,provider_customer_id,setup_checkout_id,authorized_at,phone_authorized_at,state,created_at)
+                VALUES (?,?,?,?,?,?,?,'pending',?)",
+                [Club::issueId(),$offer['user_id'],$provider['id'],$offer['customer'],$reference,$renewal,$phone,$now]);
+        } else {
+            $this->q('UPDATE club_client_saved_payment_methods SET state=?,authorized_at=?,phone_authorized_at=? WHERE id=?',
+                [$preferences['save']?'pending':'expired',$renewal,$phone,$row['id']]);
+        }
+    }
+
+    /** Called once under the payment lock, including when Stripe confirms by webhook. */
+    public function saveFromPayment(array $offer,array $provider,string $reference,object $method,string $interval): void
+    {
+        $row=$this->q("SELECT * FROM club_client_saved_payment_methods
+            WHERE setup_checkout_id=? AND user_id=? AND provider_id=? AND state='pending'",
+            [$reference,$offer['user_id'],$provider['id']])->fetch();
+        if (!$row) return;
+        $renew=$row['authorized_at']!==null;
+        $this->save($offer['user_id'],$provider,$row['provider_customer_id'],$method,$renew,$renew,
+            $row['id'],$row['phone_authorized_at']!==null);
+        if ($renew) {
+            $this->club->subscriptions()->schedulePaidPlan($offer,$provider,$interval,$row['provider_customer_id'],$method->id);
+        }
+    }
+
     public function save(string $userId,array $provider,string $customer,object $method,bool $authorized,bool $makeDefault,?string $setupId=null,bool $byPhone=false): void
     {
         if ($method->customer!==$customer || $method->livemode!==($provider['environment']==='production')

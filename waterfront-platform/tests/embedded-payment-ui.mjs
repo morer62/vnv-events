@@ -102,7 +102,11 @@ try {
                 const open=page.locator('[data-wf-card-open]');
                 const submit=page.locator('[data-wf-card-submit]');
                 await open.click();
-                await page.getByText('Card field',{exact:true}).waitFor();
+                await page.getByText('Card field',{exact:true}).first().waitFor();
+                if (type!=='square') {
+                    assert.equal(await page.locator('[data-element]').count(),3);
+                    await page.locator('[data-wf-postal]').fill('33326');
+                }
                 assert.deepEqual(sdk,[type==='square'?'sandbox.web.squarecdn.com':'js.stripe.com']);
                 if (type==='card' || type==='renewal') {
                     if (type==='card') {
@@ -120,11 +124,29 @@ try {
                     continue;
                 }
                 await page.locator('[data-wf-card-submit]:enabled').waitFor();
+                if (type==='stripe') {
+                    const save=page.locator('[name=save_card]');
+                    const renewal=page.locator('[name=renewal_consent]');
+                    const phone=page.locator('[name=phone_consent]');
+                    assert.equal(await page.locator('.wf-card-options input:checked').count(),0);
+                    await renewal.check();
+                    assert.ok(await save.isChecked());
+                    assert.ok(!await phone.isChecked());
+                    await save.uncheck();
+                    assert.ok(!await renewal.isChecked());
+                    await phone.check();
+                    assert.ok(await save.isChecked());
+                    await renewal.check();
+                }
                 assert.match(await submit.innerText(),/Pay now · \$101\.50 USD/);
                 assert.doesNotMatch(await page.locator('main').innerText(),/\b(?:test|sandbox)\b/i);
                 for(const width of [320,390,1440]) {
                     await page.setViewportSize({width,height:844});
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                    if (type==='stripe') {
+                        const fields=await page.locator('[data-element], [data-wf-postal]').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));
+                        assert.ok(fields.every(w=>w>=92));
+                    }
                     assert.ok((await submit.boundingBox()).height>=44);
                     assert.equal(await submit.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
                 }
@@ -140,6 +162,10 @@ try {
                     assert.match(requests[1].data,/fake-square-token/);
                     assert.equal(await page.evaluate(()=>window.squareAmount),'101.50');
                 } else {
+                    for (const name of ['save_card','renewal_consent','phone_consent']) {
+                        assert.ok(requests[0].data.includes('name="'+name+'"\r\n\r\n1'));
+                    }
+                    assert.doesNotMatch(requests[0].data,/33326/);
                     assert.equal(await page.evaluate(()=>window.stripeAttempts),1);
                     actionRequired=true;
                     await submit.click();

@@ -36,7 +36,7 @@ foreach ($home['membership_requests'] as $request) {
     <?php if ($paymentDue): ?>
     <section class="wf-billing-card" aria-labelledby="wf-pay-next">
         <div><p class="kicker"><?= $annualDirect['kind']==='renewal' ? 'Manual renewal' : 'Approved membership' ?></p><h3 id="wf-pay-next"><?= h(MembershipBilling::displayConcept($monthly ? str_replace('annual','monthly',$annualDirect['concept']) : $annualDirect['concept'])) ?></h3>
-        <?php if (!$annualSandboxConfirmed): ?><p><?= $canCheckout ? 'Pay securely here.' : 'Your approved price is reserved.' ?></p><?php endif; ?>
+        <?php if (!$canCheckout && !$annualSandboxConfirmed): ?><p>Your approved price is reserved.</p><?php endif; ?>
         <?php if ($monthlyOption && $canCheckout): ?>
             <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?interval=<?= $monthly?'year':'month' ?>#membership-billing">
                 <?= $monthly?'Switch to annual':'Switch to monthly' ?> · <?= h(MembershipBilling::dollars((int)($monthly?$annualDirect['amount_cents']:$monthlyOption))) ?>
@@ -46,9 +46,6 @@ foreach ($home['membership_requests'] as $request) {
         <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Payment submitted</strong><p>Manage your renewal preferences below.</p></div><?php endif; ?>
         <?php if ($canCheckout): ?>
             <?php require __DIR__ . '/embedded-payment-panel.php'; ?>
-            <?php if ($cardProvider['type']==='stripe'): ?>
-                <p class="wf-card-help">Paying by phone? <a href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Save a card and allow phone payments</a> before calling Waterfront.</p>
-            <?php endif; ?>
         <?php endif; ?>
         <?php require __DIR__ . '/annual-payment-status.php'; ?>
     </section>
@@ -63,8 +60,7 @@ foreach ($home['membership_requests'] as $request) {
     <?php elseif (!empty($home['billing_access'])): ?>
         <section class="wf-renewal" id="renewals">
             <h2>Renewals</h2>
-            <p>After your first payment, choose manual or automatic renewal here. You can save a card now.</p>
-            <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Manage payment methods</a>
+            <p>Choose automatic renewal when you pay or manage it here after your first payment.</p>
         </section>
     <?php endif; ?>
     <?php if (in_array($u['status'],['active','expired'],true) && empty($subscription)): ?>

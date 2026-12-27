@@ -44,6 +44,15 @@ final class EmbeddedStripe
         ];
     }
 
+    public function createCustomer(array $offer): string
+    {
+        $customer=$this->client->customers->create([
+            'email'=>$offer['member_email'], 'metadata'=>['user_id'=>$offer['user_id'],'waterfront_program'=>'saved_card'],
+        ],['idempotency_key'=>'wf-payment-customer-'.$offer['id']]);
+        if ($customer->livemode!==(!$this->sandbox) || !str_starts_with($customer->id,'cus_')) throw self::review();
+        return $customer->id;
+    }
+
     public function prepare(array $offer, bool $sandbox): array
     {
         $this->validate($offer, $sandbox);
@@ -54,6 +63,7 @@ final class EmbeddedStripe
             'currency' => 'usd',
             'payment_method_types' => ['card'],
             ...(!empty($offer['customer']) ? ['customer'=>$offer['customer']] : []),
+            ...(!empty($offer['save_card']) ? ['setup_future_usage'=>'off_session'] : []),
             'capture_method' => 'automatic',
             'confirmation_method' => 'automatic',
             'metadata' => self::metadata($offer, $sandbox),
@@ -71,7 +81,7 @@ final class EmbeddedStripe
         if (!preg_match('/\Api_[a-zA-Z0-9_]{8,185}\z/D', $reference)) {
             throw new ClubError('Invalid payment reference.', 409);
         }
-        $intent = $this->client->paymentIntents->retrieve($reference, ['expand'=>['latest_charge']]);
+        $intent = $this->client->paymentIntents->retrieve($reference, ['expand'=>['latest_charge','payment_method']]);
         $amount = (int)$offer['amount_cents'];
         $metadata = $intent->metadata ?? null;
         if (($intent->id ?? null) !== $reference || ($intent->livemode ?? null) !== !$sandbox
@@ -84,13 +94,22 @@ final class EmbeddedStripe
         foreach (self::metadata($offer, $sandbox) as $key=>$expected) {
             if (($metadata->$key ?? null) !== $expected) throw self::review();
         }
+        $changes=[];
         if (!empty($offer['customer']) && $intent->customer!==$offer['customer'] && $intent->status!=='succeeded') {
-            if ($intent->customer || $intent->status!=='requires_payment_method' || $intent->amount_received!==0) {
+            if ($intent->customer) {
                 throw new ClubError('Use the card entered for this checkout.',409);
             }
-            $intent=$this->client->paymentIntents->update($reference,['customer'=>$offer['customer']]);
-            if ($intent->customer!==$offer['customer']) throw self::review();
-            return $this->retrieve($offer,$sandbox,$reference);
+            $changes['customer']=$offer['customer'];
+        }
+        if (isset($offer['save_card']) && $intent->status==='requires_payment_method'
+            && $intent->setup_future_usage!==($offer['save_card']?'off_session':null)) {
+            $changes['setup_future_usage']=$offer['save_card']?'off_session':'';
+        }
+        if ($changes) {
+            if ($intent->status!=='requires_payment_method' || $intent->amount_received!==0) throw self::review();
+            $intent=$this->client->paymentIntents->update($reference,$changes,['expand'=>['latest_charge','payment_method']]);
+            if ($intent->id!==$reference || (isset($offer['customer']) && $intent->customer!==$offer['customer'])
+                || (isset($offer['save_card']) && $intent->setup_future_usage!==($offer['save_card']?'off_session':null))) throw self::review();
         }
         $charge = $intent->latest_charge ?? null;
         $status = $intent->status ?? '';
@@ -104,7 +123,12 @@ final class EmbeddedStripe
                 || ($charge->disputed ?? null) !== false || ($charge->payment_method_details->type ?? null) !== 'card') {
                 throw self::review();
             }
-            return ['status'=>'confirmed','reference'=>$reference,'payment'=>$reference];
+            $result=['status'=>'confirmed','reference'=>$reference,'payment'=>$reference];
+            if ($intent->setup_future_usage==='off_session' && is_object($intent->payment_method)
+                && $intent->payment_method->id===$charge->payment_method && $intent->payment_method->customer===$intent->customer) {
+                $result['card']=$intent->payment_method;
+            }
+            return $result;
         }
         if ($status === 'processing') return ['status'=>'pending','reference'=>$reference];
         if (!in_array($status, ['requires_payment_method','requires_confirmation','requires_action'], true)

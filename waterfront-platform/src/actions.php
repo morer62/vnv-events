@@ -543,7 +543,8 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             if (isset($data['environment']) && inputText($data,'environment')!==($club->paymentProviders()->annualPublicConfig($u['email'])['environment'] ?? '')) {
                 throw new ClubError('Please refresh Membership & Payments and review your payment options.',409);
             }
-            return $club->annualCards()->prepare($u,inputText($data,'offer'),inputText($data,'interval'),inputText($data,'saved_method'));
+            return $club->annualCards()->prepare($u,inputText($data,'offer'),inputText($data,'interval'),inputText($data,'saved_method'),
+                isChecked($data,'save_card'),isChecked($data,'renewal_consent'),isChecked($data,'phone_consent'));
         case 'annual-card-confirm':
             return $club->annualCards()->confirm($u,inputText($data,'offer'),inputText($data,'reference'),inputText($data,'square_token'));
         case 'annual-membership-checkout':

@@ -17,7 +17,7 @@ $endpoint=MembershipBilling::paymentUrl().($renewalSetup?'':'?section=cards');
                 <h4><?= $renewalSetup?'Renewal card':'Add a card' ?></h4>
                 <button type="button" data-wf-card-close aria-label="Close card form">×</button>
             </div>
-            <div class="wf-card-fields" role="group" aria-label="Card information" data-wf-card-fields></div>
+            <?php require __DIR__.'/stripe-card-fields.php'; ?>
             <?php if (!$renewalSetup): ?>
                 <label class="choice"><input type="checkbox" name="save_card" value="1" required>
                     Save my card for future payments.</label>
