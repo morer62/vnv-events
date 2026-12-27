@@ -359,6 +359,10 @@ try {
                 }
             }
             $result = clubAction($club, $action, $_POST, $token, $_FILES);
+            if ($action==='experience-report-dismiss') {
+                http_response_code(204);
+                exit;
+            }
             if (isset($result['billing_url'])) {
                 header('Location: '.$result['billing_url'],true,303);
                 exit;
@@ -391,6 +395,9 @@ try {
             }
             $next = match ($action) {
                 'new-experience' => isset($result['experience']) ? experienceUrl(['details'=>$result['experience']],'#experience-'.$result['experience']) : experienceUrl(),
+                'experience-report' => '?view=reports&experience='.rawurlencode(inputText($_POST,'experience')),
+                'experience-case' => '?view=operations&section=reports&state='.rawurlencode(inputText($_POST,'to'))
+                    .'#report-'.rawurlencode(inputText($_POST,'report')),
                 'restore-experience' => experienceUrl(['archived'=>null,'details'=>inputText($_POST,'experience')],'#experience-'.rawurlencode(inputText($_POST,'experience'))),
                 'ticket-draft-configure' => experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'tickets'],'#experience-tickets'),
                 'update-experience','update-published-host-experience','publish-experience','publish-manual-experience','publish-paid-experience','publish-organizer-experience','cancel-experience',
@@ -672,6 +679,12 @@ try {
     }
     $allowedSections = $admin ? ['events','roster','users','interest-insights','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings','annual-billing','service-area'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
     if ($staff) $allowedSections[] = 'membership';
+    if ($admin) $allowedSections[] = 'reports';
+    $memberReports = $u && $u['role']==='member' && ($u['status']==='active' || $home['discovery_preview']);
+    if ($view==='reports' && !$memberReports) {
+        http_response_code(403);
+        $view='module-unavailable';
+    }
     if (($view==='week' && !$u) || ($u && $u['role']!=='member' && in_array($view,['week','settings','delete'],true))) {
         http_response_code(403);
         $view = 'module-unavailable';
@@ -730,11 +743,32 @@ try {
         }
     }
     $gallery = null;
+    $reportEvent = null;
+    $reportBoard = null;
+    $reportScope = inputText($_GET,'experience');
+    $reportState = inputText($_GET,'state');
+    if (!isset(Club::REPORT_STATES[$reportState])) $reportState = '';
     $peerProfile = null;
     $chatInbox = [];
     $chatThread = null;
     $galleryId = inputText($_GET,'experience');
     try {
+        if ($admin && $view==='home') {
+            $openExperienceCases = $club->openExperienceCaseCount($u);
+        }
+        if ($memberReports && $view==='home' && !$error) {
+            $reportEvent = $club->reportableExperiences($u,'',true)[0] ?? null;
+        }
+        if ($view==='reports' || ($admin && $view==='operations' && $section==='reports')) {
+            $reportBoard = $club->experienceReports($u,$reportScope,$reportState,(int)inputText($_GET,'page'));
+            if ($memberReports) {
+                $reportable = $club->reportableExperiences($u,$reportScope);
+                if (inputText($_GET,'write')==='1' && $reportScope!=='' && $reportable
+                    && (!$reportable[0]['feedback_id'] || !$reportable[0]['incident_id'])) {
+                    $reportEvent = $reportable[0];
+                }
+            }
+        }
         if ($view === 'membership-pdf') {
             $pdf = $club->membershipOffers()->signedPdf(clubAccess($club,$token),inputText($_GET,'id'));
             header('Content-Type: application/pdf');
@@ -820,6 +854,7 @@ try {
         http_response_code($e->status);
         if (in_array($view,['photo','partner-logo','application-photo','profile-photo','experience-photo','sponsor-photo','service-photo'],true)) exit('Image not available.');
         $error = $e->getMessage();
+        if ($view==='reports' || ($view==='operations' && $section==='reports')) $view='module-unavailable';
         if ($view==='messages') $chatThread=null;
         if ($profileReview || in_array($view,['member-profile','club-profile','community'],true) || ($view==='messages' && !$chatInbox)) $view='module-unavailable';
     }
@@ -969,17 +1004,20 @@ button($names[$view]); ?>
 <?php if ($view === 'terms'): ?>
 <h1>Club terms</h1><p>Waterfront is operated by VNV Events for adults aged 18 or older. Creating an account is free and does not guarantee approval or a place at an experience. Please respect other members, their privacy and event staff. Never share another guest’s details without permission.</p>
 <p>For photo uploads and tags, see the <a href="?view=guidelines">community and photo guidelines</a>.</p>
+<p>Waterfront reviews private reports about experiences. A sponsor who violates club policies may lose the right to participate in the club.</p>
 <?php elseif ($view === 'guidelines'): ?>
 <h1>Community &amp; photo guidelines</h1>
 <p>Upload only images you have permission to share, with permission from every identifiable adult shown. For this release, do not upload images identifying children. Do not post intimate, sexual, hateful, harassing, violent or otherwise unlawful content, or photos exposing someone’s private information.</p>
 <p>Staff review images before sharing them with approved attendees of the same event. Tag only people who have opted in. A tag is not displayed unless the member accepts it. You can remove your upload or tag, report photos or members, and block other members from your gallery experience.</p>
 <p>For help, urgent privacy concerns or removal requests, <a href="mailto:contact@vnvevents.com">contact club support</a>.</p>
+<p>After an experience, you can tell the club how it went or report an incident through My reports. We take concerns about members and sponsors seriously and review each case privately.</p>
 <?php else: ?>
 <h1>Privacy notice</h1><p>The club uses your name, email, county, optional referral code, sign-in data, preferences and reservation records to operate your account and experiences. A referral is linked to the referring member for club administration; their account details are not shown to you. Email links help verify and recover your account. Club staff see only the information necessary to manage the club or an assigned event.</p>
 <p>Membership applications may include a contact email and phone number, an introduction, a profile photo, interests, outing preferences and social links. The applicant and Level 1 administrators can see the application material; other members cannot. The optional address in your profile is visible only to you.</p>
 <p>Your profile photo, bio, interests and social links are private by default. You can share your photo on eligible member cards. You can separately share your bio, interests and social links with accepted connections or with Level 1 for review. Sharing with Level 1 also includes your profile photo. Your cover, portfolio and private area are not shared. Event album photos are reviewed before sharing. Tags require your acceptance. Uploaded images are processed without the original file metadata.</p>
 <p>Private connections are optional. You can choose whether other club members can find your name and any photo you share. Only accepted connections can see the additional details you share with them. Members can exchange private messages after accepting a request. An experience question reaches the host with your connection request. The host can accept and reply or decline. Your display name and connection status appear in that host’s private contact list. Photo replies go to the uploader’s private conversation. Removing or blocking a connection, or turning connections off, removes the conversation for both participants.</p>
 <p>To delete your Waterfront account, sign in and choose <a href="?view=delete">Delete account</a> in Settings. This deletes your profile, photos, messages, preferences and club reservations. The club retains signed agreements and payment records. If you cannot sign in, <a href="?view=forgot">reset your password</a> or <a href="mailto:contact@vnvevents.com">contact VNV Events</a>.</p>
+<p>Only you and Level 1 administrators can see your experience feedback and incident reports. We use your report and contact information to review the experience and follow up with you. Reports are deleted with your account.</p>
 <?php endif; ?></section>
 <?php elseif ($view==='confirm-email'): ?>
 <section class="narrow">
@@ -1136,6 +1174,12 @@ require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
 <?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>
 <?php elseif ($view === 'week'): ?>
 <?php require dirname(__DIR__) . '/src/member-week.php'; ?>
+<?php elseif ($view==='reports' && $memberReports): ?>
+<section class="wf-panel-page wf-club-events">
+<?php panelPageIntro('Experiences','My reports','chat','Your feedback is private. Only you and the Waterfront administrators can see it.',
+    ['url'=>'?view=mine&tab=history','label'=>'Event history']); ?>
+<?php require dirname(__DIR__).'/src/experience-report-board.php'; ?>
+</section>
 <?php elseif ($view === 'experiences' || $view === 'mine'): ?>
 <section class="wf-club-events">
 <?php $mine = $view==='mine';
@@ -1146,6 +1190,7 @@ if (!$e) panelPageIntro('The Waterfront Mom Club', $mine?'My Events':(inputText(
     $u['role']==='member' && ($u['status']==='active' || $home['discovery_preview']) ? ['url'=>$mine?'?view=experiences':'?view=mine','label'=>$mine?'Discover experiences':'My Events'] : null); ?>
 <?php if ($u['status'] !== 'active' && !$home['discovery_preview']): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
 <?php elseif ($view === 'experiences'): ?>
+<?php if (!$e && $memberReports): ?><a class="wf-row-action" href="?view=reports"><?= panelIcon('chat') ?> My reports</a><?php endif; ?>
 <?php $reservationsPerEvent = array_column($home['reservations'], null, 'experience_id');
 $category=inputText($_GET,'category');
 if (!isset($home['categories'][$category])) $category='';
@@ -1217,7 +1262,8 @@ $eventNow=time();
 $memberEvents=$eventTab==='upcoming' ? ExperienceCalendar::upcomingPlans($home,$eventNow)
     : array_filter($home['reservations'],static fn($r)=>(int)$r['ends_at']<=$eventNow || $r['status']==='cancelled');
 $memberListings=array_column($home['experiences'],null,'id'); ?>
-<nav class="wf-user-tabs" aria-label="My Events"><a href="?view=mine"<?= $eventTab==='upcoming'?' aria-current="page"':'' ?>>Upcoming</a><a href="?view=mine&amp;tab=history"<?= $eventTab==='history'?' aria-current="page"':'' ?>>History</a></nav>
+<nav class="wf-user-tabs" aria-label="My Events"><a href="?view=mine"<?= $eventTab==='upcoming'?' aria-current="page"':'' ?>>Upcoming</a><a href="?view=mine&amp;tab=history"<?= $eventTab==='history'?' aria-current="page"':'' ?>>History</a>
+<?php if ($memberReports): ?><a href="?view=reports">My reports</a><?php endif; ?></nav>
 <?php if ($eventTab==='upcoming' && $home['host_invitations']): ?>
 <section class="wf-block"><h2>Invitations</h2>
 <?php foreach ($home['host_invitations'] as $invitation): ?>
@@ -1255,6 +1301,9 @@ endif; ?>
 <details class="wf-club-event-ref"><summary>Request reference</summary><code><?= h($r['id']) ?></code></details>
 <?php elseif ($r['status']==='confirmed'): ?><details class="wf-club-event-ref"><summary><?= !empty($r['complimentary'])?'Complimentary ticket':'Reservation reference' ?></summary><code><?= h($r['id']) ?></code><?= $r['ticket_type']?' · '.h($r['ticket_type']):'' ?></details><?php endif; ?>
 <div class="wf-club-event-actions">
+<?php if ($memberReports && $eventTab==='history' && $r['status']==='confirmed' && $r['experience_status']==='published'): ?>
+    <a class="wf-row-action" href="?view=reports&amp;experience=<?= h($r['experience_id']) ?>&amp;write=1">Feedback &amp; reports</a>
+<?php endif; ?>
 <?php if ($r['method']==='paid' && $r['status']==='confirmed' && $home['ticket_access']): ?><a class="wf-row-action" href="?view=tickets#ticket-<?= h($r['id']) ?>">View ticket</a><?php endif; ?>
 <?php if ($r['status']!=='personal' && $r['method']!=='organizer' && $r['experience_status']==='published' && (int)$r['ends_at']>$eventNow): ?><a class="wf-row-action" href="?view=experiences&amp;details=<?= h($r['experience_id']) ?>#discover-details">View experience</a><?php endif; ?>
 <?php if ($r['status'] === 'invited' && time() < (int) $r['starts_at']): startForm('reserve',['experience'=>$r['experience_id']]); button('Accept invitation'); endif; ?>
@@ -1350,11 +1399,13 @@ elseif ($r['method']!=='paid' && $r['status'] !== 'cancelled' && time() < (int) 
     'users'=>['My Users','users'], 'interest-insights'=>['Interest Insights','chart'], 'membership'=>['Membership requests','ticket'],
     'payment-settings'=>['Payment Providers','card'], 'smtp-settings'=>['SMTP Providers','mail'], 'annual-billing'=>['Membership Pricing & Payments','card'],
     'service-area'=>['Service Area','pin'], 'roster'=>['Reservations & Check-in','ticket'], 'moderation'=>['Memories & Moderation','image'],
+    'reports'=>['Experience reports','chat'],
     'partner-categories'=>['Partner Categories','users'], 'partner-codes'=>['Member Benefit Codes','ticket'], 'sponsors'=>['Sponsors & Partners','users'],
     'crm'=>['CRM Leads','users'], 'crm-settings'=>['CRM Categories, Stages & Statuses','settings'], 'crm-lead'=>['Lead Details','user'], 'crm-history'=>['Lead History','user'],
     default=>[$admin?'Experiences':'Assigned Experiences','calendar'],
 };
 if (!$profileReview) panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
+<?php if ($admin && $section==='reports') require dirname(__DIR__).'/src/experience-report-board.php'; ?>
 <?php if ($section==='interest-insights' && $admin) require dirname(__DIR__) . '/src/interest-insights-panel.php'; ?>
 <?php $settingsTabs=['payment-settings'=>'Payment Providers','smtp-settings'=>'SMTP Providers','annual-billing'=>'Membership Pricing & Payments','service-area'=>'Service Area']; ?>
 <?php if ($admin && isset($settingsTabs[$section])): ?><nav class="wf-user-tabs" aria-label="Club settings">
@@ -1687,6 +1738,7 @@ $experienceStatus=static function(array $item):string {
 ?>
 <?php if (!$selectedExperience):
     if ($admin): ?>
+    <a class="wf-row-action" href="?view=operations&amp;section=reports"><?= panelIcon('chat') ?> Experience reports</a>
     <details class="wf-invite-panel"><summary>New free experience</summary><p>Create a Waterfront-hosted experience.</p>
     <?php startForm('new-experience',[],true); $draftExperience=[]; require dirname(__DIR__) . '/src/experience-form-fields.php'; button('Create draft'); ?></details>
     <?php endif;
@@ -1705,6 +1757,9 @@ $eventId=$e['id'];
     <a href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>null],'#experience-'.$eventId)) ?>"<?= !$guestTab && !$ticketTab?' aria-current="page"':'' ?>>Details</a>
     <?php if ($admin): ?><a href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>'tickets'],'#experience-tickets')) ?>"<?= $ticketTab?' aria-current="page"':'' ?>>Tickets</a><?php endif; ?>
     <a href="<?= h(experienceUrl(['details'=>$eventId,'tab'=>'guests'],'#roster-results')) ?>"<?= $guestTab?' aria-current="page"':'' ?>>Reservations &amp; Check-in</a>
+    <?php if ($admin && $e['status']==='published' && (int)$e['ends_at']<=time()): ?>
+        <a href="?view=operations&amp;section=reports&amp;experience=<?= h($eventId) ?>">Reports</a>
+    <?php endif; ?>
 </nav>
 <?php if ($guestTab):
     if ($rosterContext): $embeddedRoster=true; require dirname(__DIR__) . '/src/roster-panel.php'; endif;
@@ -1811,6 +1866,7 @@ $assigned=(bool)array_filter($eventAssignments, static fn($row) => $row['experie
 <?php else: http_response_code(404); ?><section class="narrow"><h1>Page not found</h1><a href="index.php">Back to the club</a></section>
 <?php endif; ?>
 <?php if ($u): ?>
+<?php if ($reportEvent): require dirname(__DIR__).'/src/experience-report-dialog.php'; endif; ?>
 <dialog id="wf-photo-viewer" class="wf-journal-lightbox" aria-label="Photo viewer">
     <figure>
         <button type="button" data-close aria-label="Close photo" autofocus>×</button>

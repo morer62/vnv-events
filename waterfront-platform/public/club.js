@@ -328,6 +328,31 @@ for (const trigger of document.querySelectorAll('[data-wf-request-open]')) {
     dialog.addEventListener('close', () => trigger.focus({preventScroll:true}));
 }
 
+const reportDialog = document.querySelector('[data-wf-report-dialog]');
+if (reportDialog && typeof reportDialog.showModal === 'function') {
+    const form = reportDialog.querySelector('form');
+    const detail = form.elements.message;
+    const label = form.querySelector('[data-wf-report-label]');
+    const updateDetail = () => {
+        detail.required = form.elements.response.value === 'incident';
+        label.textContent = detail.required ? 'What happened?' : 'Anything you’d like to share? (optional)';
+    };
+    form.addEventListener('change', updateDetail);
+    updateDetail();
+    for (const button of reportDialog.querySelectorAll('[data-wf-report-close]')) {
+        button.addEventListener('click', () => reportDialog.close());
+    }
+    if (reportDialog.hasAttribute('data-wf-prompt')) {
+        reportDialog.addEventListener('close', () => {
+            // Dismiss only the invitation. Never send an unfinished message.
+            const body = new URLSearchParams({ action:'experience-report-dismiss',
+                csrf:form.elements.csrf.value, experience:form.elements.experience.value });
+            fetch(location.href, { method:'POST', body, keepalive:true }).catch(() => {});
+        }, {once:true});
+    }
+    if (!document.querySelector('dialog[open]')) reportDialog.showModal();
+}
+
 for (const button of document.querySelectorAll('[data-wf-remove-service]')) {
     button.form.addEventListener('submit', event => {
         if (!window.confirm('Remove this service from your portfolio?')) event.preventDefault();

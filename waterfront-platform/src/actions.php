@@ -405,6 +405,15 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             if (!Editorial::enabled()) throw new ClubError('Editorial activity is not available.', 404);
             $club->mark($u, inputText($data, 'item'), in_array($data['checked'] ?? null, ['1', true], true));
             return ['message'=>'Saved.'];
+        case 'experience-report-dismiss':
+            $club->dismissExperiencePrompt($u,inputText($data,'experience'));
+            return [];
+        case 'experience-report':
+            $club->submitExperienceReport($u,inputText($data,'experience'),inputText($data,'response'),inputText($data,'message'));
+            return ['message'=>'Thank you for sharing this privately with the Waterfront team.'];
+        case 'experience-case':
+            $club->changeExperienceCase($u,inputText($data,'report'),inputText($data,'from'),inputText($data,'to'));
+            return ['message'=>inputText($data,'to')==='open'?'Case opened.':'Case closed.'];
         case 'experience-calendar':
             if (!in_array($data['checked'] ?? null,['1','0'],true)) throw new ClubError('Choose whether to add or remove this date.');
             $club->setCalendarPlan($u,inputText($data,'experience'),isChecked($data,'checked'));

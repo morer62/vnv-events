@@ -1188,6 +1188,22 @@ try {
     const event = execFileSync('php',['tests/gallery-fixture.php'],{ env, windowsHide:true, encoding:'utf8' }).trim();
     assert.match(event,/^[a-f0-9]{32}$/);
     assert.equal(cli(['tests/gallery-fixture.php','join-gallery']),event);
+    const reportsView='view=operations&section=reports';
+    const reportPage='view=reports&experience='+event;
+    const prompt=await (await webRead('view=home',memberMobileCookie)).text();
+    assert.match(prompt,/data-wf-report-dialog/);
+    assert.match(prompt,/How was your experience\?/);
+    assert.equal((await webAction('view=home',memberMobileCookie,{action:'experience-report-dismiss',experience:event})).status,204);
+    assert.doesNotMatch(await (await webRead('view=home',memberCookie)).text(),/data-wf-report-dialog/);
+    assert.match(await (await webRead(reportPage+'&write=1',memberCookie)).text(),/data-wf-report-dialog/);
+    assert.equal((await webAction(reportPage,memberCookie,{action:'experience-report',experience:event,
+        response:'incident',message:'Private QA <script>test</script>'})).status,303);
+    assert.equal((await webRead(reportsView,memberCookie)).status,403);
+    assert.doesNotMatch(await (await webRead(reportPage,sponsorCookie)).text(),/Private QA/);
+    const privateReports=await (await webRead(reportsView+'&experience='+event,adminCookie)).text();
+    assert.match(privateReports,/Private QA &lt;script&gt;test&lt;\/script&gt;/);
+    assert.match(privateReports,/Close case/);
+    assert.doesNotMatch(await (await webRead(reportPage,memberCookie)).text(),/Close case|Reopen case|data-wf-report-dialog/);
     assert.equal((await api('connection-visibility',{enabled:true},staff.token)).status,403);
     assert.equal((await api('connection-request',{member:guest.user.id},token)).status,404);
     assert.equal((await api('connection-remove',{member:sponsor.user.id},token)).status,200);
@@ -1452,6 +1468,7 @@ try {
     assert.equal((await webAction('view=delete',deleteCookie,{action:'delete',confirm:'1',retain_records:'1',password:'new disposable passphrase'})).status,303);
     assert.equal((await api('login',{email:updatedEmail,password:'new disposable passphrase'})).status,401);
     assert.equal((await api('delete',{password:signup.password,confirm:true},token)).status,200);
+    assert.doesNotMatch(await (await webRead(reportsView,adminCookie)).text(),/Private QA/);
     assert.equal((await api('home',undefined,token)).status,401);
     console.log('HTTP smoke passed: signup, member and sponsor profiles, sponsor proposals and check-in, courtesy terms and renewal, custom tiers, ticket and check-in, free RSVP/waitlist, private connections and album, admin enrollment and deletion.');
 } finally {

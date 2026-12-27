@@ -10,12 +10,13 @@ final class ClubError extends RuntimeException
 }
 
 require_once __DIR__ . '/ExperienceMedia.php';
+require_once __DIR__ . '/ExperienceReports.php';
 require_once __DIR__ . '/HostGuests.php';
 require_once __DIR__ . '/ClubTicketSales.php';
 
 final class Club
 {
-    use ExperienceMedia, HostGuests;
+    use ExperienceMedia, ExperienceReports, HostGuests;
 
     public const TERMS = '2026-12-v1';
     public const PASSWORD_MIN_LENGTH = 8;
@@ -713,6 +714,7 @@ final class Club
         $this->query('DELETE FROM club_photo_tags WHERE recipient_id=?',[$id]);
         $this->query('DELETE FROM club_photo_reports WHERE reporter_id=?',[$id]);
         $this->query('DELETE FROM club_member_reports WHERE reporter_id=?',[$id]);
+        $this->query('DELETE FROM club_experience_reports WHERE member_id=?',[$id]);
         $this->query('UPDATE club_member_regions SET referred_by=NULL WHERE referred_by=?',[$id]);
         $this->query('UPDATE club_experience_hosts SET user_id=NULL WHERE user_id=?',[$id]);
         $this->query('UPDATE club_partner_accounts SET user_id=NULL WHERE user_id=?',[$id]);
@@ -2077,7 +2079,7 @@ final class Club
     public function marks(array $u): array
     {
         return $this->query("SELECT item_key FROM club_editorial_marks WHERE user_id=? AND item_key NOT LIKE 'experience:%'
-            AND item_key NOT LIKE 'external-ticket:%'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
+            AND item_key NOT LIKE 'external-ticket:%' AND item_key NOT LIKE 'report-prompt:%'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
     }
 
     // Reuse private, user-scoped bookmarks, never a reservation or a payment record.

@@ -36,6 +36,9 @@ if (!$staff) {
     <div class="wf-home-actions">
         <a class="button" href="?view=operations&amp;section=events"><?= panelIcon('calendar') ?> Manage experiences</a>
         <a class="button wf-secondary" href="?view=operations&amp;section=events&amp;mode=list">Experience list</a>
+        <a class="button wf-secondary" href="?view=operations&amp;section=reports<?= $openExperienceCases?'&amp;state=open':'' ?>">
+            <?= panelIcon('chat') ?> Experience reports<?= $openExperienceCases?' · '.$openExperienceCases.' open':'' ?>
+        </a>
         <?php if ($home['club_chat']): ?><a class="button wf-secondary" href="?view=club-chat"><?= panelIcon('chat') ?> Club messages</a><?php endif; ?>
         <a class="button wf-secondary" href="?view=operations&amp;section=interest-insights"><?= panelIcon('chart') ?> Interest Insights</a>
     </div>
