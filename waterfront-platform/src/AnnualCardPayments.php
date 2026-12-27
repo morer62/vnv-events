@@ -59,7 +59,8 @@ final class AnnualCardPayments
         }
         $this->db->beginTransaction();
         try {
-            if ($phone) $this->q('UPDATE club_users SET status=status WHERE id=?',[$phone['member']]);
+            $owner=$phone['member'] ?? $user['id'] ?? $this->q('SELECT user_id FROM club_membership_offers WHERE id=?',[$id])->fetchColumn();
+            if ($owner) $this->q('UPDATE club_users SET status=status WHERE id=?',[$owner]);
             $this->q('UPDATE club_membership_offers SET state=state WHERE id=?',[$id]);
             $offer=$this->q("SELECT o.*,u.email AS member_email,u.status AS member_status,u.verified_at,r.state AS request_state,
                 r.kind,p.program,p.interval_unit,p.monthly_cents,COALESCE(g.county,'') AS county FROM club_membership_offers o
@@ -77,7 +78,8 @@ final class AnnualCardPayments
                 if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Payment is not open for this account.',409);
                 $sandbox=$gate['sandbox'];
             }
-            if (!$sandbox && $offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT) throw new ClubError('Test only.',409);
+            if (!$sandbox && ($offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT
+                || $offer['agreement_text']===MembershipBilling::TEST_RENEWAL)) throw new ClubError('Test only.',409);
             $provider=$signedProvider ?? $this->club->paymentProviders()->activeCredentials();
             if (!$provider || $provider['environment']!==($sandbox?'sandbox':'production')) throw new ClubError('Payment provider is not ready.',409);
             $stripe=$provider['provider_type']==='stripe';
@@ -104,7 +106,10 @@ final class AnnualCardPayments
                 return ['status'=>'confirmed'];
             }
             if ($reconcile===null) {
-                if ($offer['request_state']!=='offer_pending' || $offer['member_status']!==($offer['kind']==='initial'?'pending':'active')
+                $testRenewal=$sandbox && $offer['kind']==='renewal' && $offer['agreement_text']===MembershipBilling::TEST_RENEWAL;
+                if ($offer['request_state']!=='offer_pending' || (!$testRenewal && $offer['member_status']!==($offer['kind']==='initial'?'pending':'active'))
+                    || ($testRenewal && !in_array($offer['member_status'],['pending','active'],true))
+                    || ($offer['kind']==='renewal' && $this->club->subscriptions()->running($offer['user_id']))
                     || $this->q('SELECT 1 FROM club_membership_terms WHERE offer_id=?',[$id])->fetchColumn()
                     || $this->q('SELECT 1 FROM club_membership_verified_payments WHERE offer_id=?',[$id])->fetchColumn()
                     || ($sandbox && $this->q('SELECT 1 FROM club_membership_sandbox_payments WHERE offer_id=?',[$id])->fetchColumn())) {
@@ -198,6 +203,9 @@ final class AnnualCardPayments
                         VALUES (?,?,?,?,?,?)",[$id,$result['reference'],$result['payment'],$offer['amount_cents'],'USD',time()]);
                     $this->club->audit(null,$sandbox?'membership_sandbox_payment_verified':'membership_payment_verified',$id);
                     if ($phone) $this->club->audit($phone['admin'],'membership_phone_payment_verified',$id);
+                    if (!$sandbox && $offer['kind']==='renewal' && $offer['agreement_text']===MembershipBilling::MANUAL_RENEWAL) {
+                        $this->club->manualMemberships()->extendPaidRenewal($id);
+                    }
                 }
             } elseif ($reconcile!==null) {
                 throw new ClubError('The payment has not been confirmed.',409);

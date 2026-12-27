@@ -73,8 +73,8 @@ function panelNavigation(array $u, array $home): array
     }
     $settings = ['Settings', '?view=settings', 'settings', 'settings'];
     $payments = !empty($home['billing_access']) ? [
-        ['Membership & Payments','?view=billing','ticket','billing'],
-        ['Payment Methods','?view=payment-methods','card','payment-methods'],
+        ['Membership & Payments',MembershipBilling::paymentUrl(),'ticket','billing'],
+        ['Payment Methods',MembershipBilling::paymentUrl().'?section=cards','card','payment-methods'],
     ] : [];
     if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
         $links=[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile']];
@@ -127,6 +127,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
         default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);
+    $entry = str_starts_with($view,'billing') || $view==='payment-methods' ? 'index.php' : '';
     $label = $role;
     if ($view==='billing') $label='Membership & Payments';
     foreach ($groups as $links) foreach ($links as [$title, , , $linkKey]) if ($key === $linkKey) $label = $title;
@@ -137,7 +138,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     <?php if (!empty($_SESSION['mobile_panel'])): ?>data-mobile-tabs="<?= h(json_encode(panelShortcuts($groups), JSON_THROW_ON_ERROR)) ?>"<?php endif; ?>>
 <aside class="sidebar vnv-events-sidebar" id="wf-sidebar" aria-label="Club navigation">
   <div class="sidebar-content">
-    <div class="wf-sidebar-heading"><a class="sidebar-brand" href="?view=home"><small>The Waterfront Mom Club</small><span>Welcome <?= h($u['name']) ?></span></a>
+  <div class="wf-sidebar-heading"><a class="sidebar-brand" href="<?= $entry ?>?view=home"><small>The Waterfront Mom Club</small><span>Welcome <?= h($u['name']) ?></span></a>
       <button type="button" class="wf-sidebar-close wf-icon-button" data-panel-close aria-label="Close navigation"><?= panelIcon('close') ?></button></div>
     <nav aria-label="Dashboard" class="sidebar-nav">
       <?php foreach ($groups as $title => $links): ?>
@@ -145,7 +146,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
       <?php $groupId = 'wf-nav-' . strtolower(str_replace(' ', '-', $title)); ?>
       <section class="wf-nav-group<?= $groupActive ? ' is-open' : '' ?>"><button type="button" class="wf-nav-heading" aria-expanded="<?= $groupActive ? 'true' : 'false' ?>" aria-controls="<?= h($groupId) ?>"><span><?= panelIcon(match ($title) {'Settings'=>'settings','Account'=>'user',default=>'home'}) ?><?= h($title) ?></span><?= panelIcon('chevron') ?></button>
       <div id="<?= h($groupId) ?>" class="wf-nav-panel"<?= $groupActive ? '' : ' inert' ?>><ul><?php foreach ($links as [$text,$url,$icon,$linkKey]): ?>
-        <li class="sidebar-item<?= $key === $linkKey ? ' active' : '' ?>"><a class="sidebar-link" href="<?= h($url) ?>"<?= $key === $linkKey ? ' aria-current="page"' : '' ?>><?= panelIcon($icon) ?><span><?= h($text) ?></span></a></li>
+        <li class="sidebar-item<?= $key === $linkKey ? ' active' : '' ?>"><a class="sidebar-link" href="<?= h(str_starts_with($url,'?')?$entry.$url:$url) ?>"<?= $key === $linkKey ? ' aria-current="page"' : '' ?>><?= panelIcon($icon) ?><span><?= h($text) ?></span></a></li>
       <?php endforeach; ?></ul></div></section>
       <?php endforeach; ?>
     </nav>
@@ -159,11 +160,11 @@ function openPanel(array $u, array $home, string $view, string $section): void
     <span>The Waterfront</span><strong>Mom Club</strong><small>A VNV Events Community</small></a><?php endif; ?>
   <div class="wf-header-actions">
     <?php if ($u['role'] === 'member' && $u['status'] === 'active' && MemberProfiles::enabled() && Community::connectionsEnabled()): ?>
-    <a class="wf-icon-button wf-header-chat" href="?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
-    <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
+    <a class="wf-icon-button wf-header-chat" href="<?= $entry ?>?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
+    <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="<?= $entry ?>?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
     <details class="wf-account"><summary aria-label="Account menu"><span class="wf-avatar" aria-hidden="true"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span><span><?= h($u['email']) ?></span></summary>
-      <div class="wf-account-menu"><a href="?view=profile"><?= $u['role']==='member'?'Profile &amp; Membership':'My profile' ?></a>
-        <?php if ($u['role']==='member'): ?><a href="?view=settings">Settings</a><?php endif; ?>
+      <div class="wf-account-menu"><a href="<?= $entry ?>?view=profile"><?= $u['role']==='member'?'Profile &amp; Membership':'My profile' ?></a>
+        <?php if ($u['role']==='member'): ?><a href="<?= $entry ?>?view=settings">Settings</a><?php endif; ?>
         <?php startForm('logout'); button('Sign out'); ?></div>
     </details>
   </div>

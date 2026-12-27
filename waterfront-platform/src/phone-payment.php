@@ -6,7 +6,11 @@ if ($canChooseMonth) $plans['month']=(int)$annualOffer['monthly_cents'];
 <section class="wf-phone-payment" id="phone-payment">
     <h3>Charge a saved card</h3>
     <?php if (!$phoneCards): ?>
-        <p>Ask the customer to open Payment Methods, save a card and allow phone payments. Then refresh this profile.</p>
+        <p>Ask the customer to open Payment Methods, save a card and allow phone payments. Then refresh this page.</p>
+        <?php if (!empty($operatorPayments)): ?>
+        <button type="button" disabled><?= $testMode?'Charge test card':'Charge saved card' ?></button>
+        <p>Customer link <a href="<?= h(storefrontUrl().'/'.MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a></p>
+        <?php endif; ?>
     <?php else: ?>
         <?php if ($testMode): ?><p class="wf-phone-mode">Stripe Sandbox · Test payment</p><?php endif; ?>
         <?php startForm('membership-phone-payment',[

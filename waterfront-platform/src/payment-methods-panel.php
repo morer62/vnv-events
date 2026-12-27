@@ -8,8 +8,8 @@ $priority=0;
         <p class="kicker">The Waterfront Mom Club</p>
         <h1>Payment Methods</h1>
         <div class="wf-billing-links">
-            <a href="?view=billing">← Membership &amp; Payments</a>
-            <a class="wf-row-action" href="?view=billing#renewals">Renewals</a>
+            <a href="<?= h(MembershipBilling::paymentUrl()) ?>">← Membership &amp; Payments</a>
+            <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>#renewals">Renewals</a>
         </div>
         <?php if (!$canSave): ?>
             <p>Saved cards require an active Stripe provider. Check Membership &amp; Payments for available options.</p>

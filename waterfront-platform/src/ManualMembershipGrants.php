@@ -25,7 +25,21 @@ final class ManualMembershipGrants
         }
         if ($type !== 'external_payment' && $reference !== '') throw new ClubError('Only an external payment needs a manually entered payment reference.');
 
-        $this->db->beginTransaction();
+        return $this->record($operator['id'],$offerId,$type,$reference,$reason,$expiryDate,false);
+    }
+
+    /** Only a verified, previously approved renewal can extend an existing term automatically. */
+    public function extendPaidRenewal(string $offerId): void
+    {
+        $owner=$this->query("SELECT user_id FROM club_membership_offers WHERE id=? AND agreement_text=?",
+            [$offerId,MembershipBilling::MANUAL_RENEWAL])->fetchColumn();
+        if (!$owner || !$this->db->inTransaction()) throw new ClubError('Renewal verification required.',409);
+        $this->record($owner,$offerId,'verified_checkout','','Verified manual renewal payment.','',true);
+    }
+
+    private function record(string $actorId,string $offerId,string $type,string $reference,string $reason,string $expiryDate,bool $renewal): array
+    {
+        if (!$renewal) $this->db->beginTransaction();
         try {
             $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
             $userId=$this->query('SELECT user_id FROM club_membership_offers WHERE id=?',[$offerId])->fetchColumn();
@@ -35,6 +49,11 @@ final class ManualMembershipGrants
                 JOIN club_membership_requests r ON r.id=o.request_id JOIN club_users u ON u.id=o.user_id
                 LEFT JOIN club_member_regions g ON g.user_id=o.user_id WHERE o.id=?", [$offerId])->fetch();
             $direct = ($offer['state'] ?? '') === 'direct';
+            if ($renewal && (!$direct || $offer['kind']!=='renewal' || $offer['user_id']!==$actorId
+                || $offer['agreement_text']!==MembershipBilling::MANUAL_RENEWAL
+                || $this->club->subscriptions()->running($actorId))) {
+                throw new ClubError('The renewal needs review.',409);
+            }
             $payable = $offer && ($direct || (MembershipRequests::enabled() && $offer['state']==='signed' && $offer['signed_pdf']
                 && hash_equals((string)$offer['pdf_sha256'],hash('sha256',$offer['signed_pdf']))));
             if (!$payable || !$offer['verified_at']
@@ -102,7 +121,7 @@ final class ManualMembershipGrants
             $this->query('INSERT INTO club_manual_membership_grants
                 (id,offer_id,term_id,grant_type,external_reference,reason,recorded_by,recorded_at)
                 VALUES (?,?,?,?,?,?,?,?)', [
-                    $grantId,$offerId,$termId,$type,$type === 'external_payment' ? $reference : null,$reason,$operator['id'],$now,
+                    $grantId,$offerId,$termId,$type,$type === 'external_payment' ? $reference : null,$reason,$actorId,$now,
                 ]);
             if ($this->query('SELECT program FROM club_membership_offer_programs WHERE offer_id=?', [$offerId])->fetchColumn() === 'sponsor') {
                 $profileState = $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?', [$offer['user_id']])->fetchColumn();
@@ -117,12 +136,12 @@ final class ManualMembershipGrants
             }
             $this->query("UPDATE club_membership_requests SET state='fulfilled' WHERE id=? AND state='offer_pending'", [$offer['request_id']]);
             $this->query("UPDATE club_users SET status='active' WHERE id=? AND role='member' AND status<>'suspended'", [$offer['user_id']]);
-            $this->club->audit($operator['id'], 'membership_manual_'.$type, $offerId);
+            $this->club->audit($actorId, $renewal?'manual_renewal_activated':'membership_manual_'.$type, $offerId);
             $term = $this->query('SELECT * FROM club_membership_terms WHERE id=?', [$termId])->fetch();
-            $this->db->commit();
+            if (!$renewal) $this->db->commit();
             return $term;
         } catch (Throwable $error) {
-            if ($this->db->inTransaction()) $this->db->rollBack();
+            if (!$renewal && $this->db->inTransaction()) $this->db->rollBack();
             throw $error;
         }
     }

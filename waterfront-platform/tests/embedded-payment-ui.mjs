@@ -113,7 +113,7 @@ try {
                 }
                 status='confirmed';
                 await submit.click();
-                await page.waitForURL(/view=billing&refresh=\d+#membership-billing/);
+                await page.waitForURL(/membership-access\.php\?refresh=\d+#membership-billing/);
                 assert.equal(requests.at(-1).action,'annual-card-prepare');
                 assert.deepEqual(errors,[]);
                 await page.close();

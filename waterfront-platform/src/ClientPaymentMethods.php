@@ -109,7 +109,7 @@ final class ClientPaymentMethods
                 $customer=$created->id;
             }
             $row=['id'=>Club::issueId(),'user_id'=>$user['id'],'provider_customer_id'=>$customer];
-            $url=storefrontUrl().'/index.php?view=payment-methods';
+            $url=storefrontUrl().'/'.MembershipBilling::paymentUrl().'?section=cards';
             $session=$client->checkout->sessions->create([
                 'mode'=>'setup','customer'=>$customer,'currency'=>'usd','payment_method_types'=>['card'],
                 'metadata'=>self::metadata($row),'setup_intent_data'=>['metadata'=>self::metadata($row)],

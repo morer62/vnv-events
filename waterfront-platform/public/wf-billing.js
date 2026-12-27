@@ -2,6 +2,7 @@
 (() => {
     const form = document.querySelector('[data-wf-card]');
     if (!form) return;
+    const endpoint = form.getAttribute('action');
     const {provider, key, location: locationId, environment, amount, test} = form.dataset;
     const stripeMode = provider === 'stripe';
     if (!stripeMode && provider !== 'square') return;
@@ -138,7 +139,7 @@
         const abort = new AbortController();
         const timeout = window.setTimeout(() => abort.abort(), 30000);
         try {
-            const response = await fetch(form.action, {
+            const response = await fetch(endpoint, {
                 method:'POST', headers:{Accept:'application/json'}, body:data,
                 credentials:'same-origin', redirect:'error', signal:abort.signal,
             });
@@ -164,7 +165,7 @@
         report(test === '1' ? 'Test payment confirmed. No real charge was made.'
             : 'Payment confirmed. The club team will review your membership.');
         // A hash-only navigation leaves the old form on screen. Always re-fetch the server's statement.
-        window.location.replace('index.php?view=billing&refresh='+Date.now()+'#membership-billing');
+        window.location.replace(endpoint+'?refresh='+Date.now()+'#membership-billing');
     }
 
     function pendingPayment() {

@@ -10,13 +10,7 @@ foreach ($home['membership_requests'] as $request) {
     if ($request['kind'] === 'initial') { $initialRequest = $request; break; }
 }
 $annualStatus = $initialRequest['state'] ?? '';
-$annualDirect = null;
-foreach ($annualStatements as $statement) {
-    if ($statement['state'] === 'direct' && $statement['request_state'] === 'offer_pending') {
-        $annualDirect = $statement;
-        break;
-    }
-}
+$annualDirect = MembershipBilling::currentOffer($annualStatements,$annualGate['sandbox']);
 $annualSandboxConfirmed = $annualDirect && $annualGate['sandbox'] && $annualBilling->sandboxTestConfirmed($u,$annualDirect['id']);
 if ($annualDirect && $annualDirect['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT) {
     $annualGate['open']=false;
@@ -47,7 +41,7 @@ $state = match (true) {
     $annualStatus === 'declined' => ['Application reviewed','Contact the Waterfront team if you have questions about your application.','View application', 3],
     $mobilePanel && $annualStatus==='offer_pending' => ['Application approved','Your profile has been reviewed by the club team.','View membership',4],
     !empty($annualDirect['verified_at']) || $annualStatus === 'fulfilled' => ['Awaiting activation','The Waterfront team will confirm when your access begins.','View membership', 4],
-    $annualSandboxConfirmed => ['Test payment confirmed','This test did not charge you or activate your membership.','View test result', 4],
+    $annualSandboxConfirmed => ['Test payment confirmed','Choose manual or automatic renewal in Membership & Payments.','Manage renewals', 4],
     $annualDirect !== null && $annualGate['sandbox'] => ['Approved · Test payment available','Choose your plan and pay with a test card. No real charge will be made.','Make a test payment', 4],
     $annualDirect !== null && $annualGate['open'] => ['Approved · Ready to pay','Choose your plan and pay securely in your account.','Pay membership', 4],
     $annualDirect !== null => ['Application approved','Your approved price is reserved. Check your membership for payment availability.','View payment status', 4],

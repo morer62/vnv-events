@@ -217,6 +217,7 @@ try {
     session_start();
     $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
     $view = inputText($_GET, 'view') ?: 'home';
+    $membershipPortal = $membershipPortal ?? false;
     // Only the initial native home request carries a bearer. The panel uses its normal cookie and CSRF thereafter.
     if (($_SERVER['HTTP_X_WATERFRONT_PANEL'] ?? '') === '1') {
         $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? $_SERVER['HTTP_X_WATERFRONT_SESSION'] ?? '';
@@ -239,6 +240,9 @@ try {
     $club ??= new Club(connectClub(), sendClubLink(...));
     $u = $club->user($token);
     $mobilePanel = !empty($_SESSION['mobile_panel']) || str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'WaterfrontClub');
+    $portalMember = inputText($_GET,'member');
+    $operatorPayments = $membershipPortal && $view==='billing' && $u && $u['role']==='admin'
+        && $u['status']==='active' && preg_match('/\A[a-f0-9]{32}\z/D',$portalMember);
     if (!$u && !empty($_SESSION['mobile_panel'])) {
         $_SESSION = ['csrf'=>bin2hex(random_bytes(32))];
         session_regenerate_id(true);
@@ -280,24 +284,47 @@ try {
         exit;
     }
     if ($view === 'dashboard') $view = $u ? 'home' : 'login';
-    $billingAction = in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm',
-        'annual-membership-checkout','membership-renewal-request','membership-offer-sign',
-        'subscription-start','subscription-manage','subscription-cancel','card-add','card-change'],true);
-    $cardAction=in_array(inputText($_POST,'action'),['card-add','card-change'],true);
-    if (inputText($_POST,'action')==='membership-phone-payment' && ($mobilePanel || !$u || $u['role']!=='admin'
-        || !($view==='member-profile' || ($view==='operations' && inputText($_GET,'section')==='membership')))) {
+    if ($membershipPortal && ($mobilePanel || PlayReview::enabled() || ($u && !$operatorPayments
+        && ($u['role']!=='member' || $portalMember!=='' || empty($u['verified_at']))))) {
         http_response_code(403);
         exit('This section is unavailable.');
     }
-    if ((in_array($view,['billing','payment-methods'],true) && ($mobilePanel || ($u && $u['role']!=='member')))
-        || ($billingAction && ($mobilePanel || $view!==($cardAction?'payment-methods':'billing')))) {
+    if ($membershipPortal && !$u && $_SERVER['REQUEST_METHOD']==='GET') {
+        $return = ['view'=>'login','next'=>'payments'];
+        if ($portalMember!=='') $return['member']=$portalMember;
+        if ($view==='payment-methods') $return['section']='cards';
+        if (inputText($_GET,'interval')==='month') $return['interval']='month';
+        header('Location: index.php?'.http_build_query($return),true,303);
+        exit;
+    }
+    $billingAction = in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm',
+        'annual-membership-checkout','membership-renewal-request','membership-offer-sign',
+        'subscription-start','subscription-manage','subscription-cancel','card-add','card-change','membership-renew-manual'],true);
+    $cardAction=in_array(inputText($_POST,'action'),['card-add','card-change'],true);
+    if (inputText($_POST,'action')==='membership-phone-payment' && ($mobilePanel || !$u || $u['role']!=='admin'
+        || !($view==='member-profile' || ($view==='operations' && inputText($_GET,'section')==='membership')
+            || ($operatorPayments && $portalMember===inputText($_POST,'member'))))) {
+        http_response_code(403);
+        exit('This section is unavailable.');
+    }
+    if ((in_array($view,['billing','payment-methods'],true) && ($mobilePanel || ($u && $u['role']!=='member' && !$operatorPayments)))
+        || ($billingAction && ($mobilePanel || $view!==($cardAction?'payment-methods':'billing')
+            || ($operatorPayments && (inputText($_POST,'action')!=='membership-renew-manual' || inputText($_POST,'member')!==$portalMember))))
+        || ($operatorPayments && $_SERVER['REQUEST_METHOD']==='POST' && !in_array(inputText($_POST,'action'),
+            ['membership-renew-manual','membership-phone-payment','annual-membership-activate','annual-membership-email','logout'],true))) {
         http_response_code(403);
         exit('This section is unavailable.');
     }
     $deletionLogin = $view==='login' && inputText($_GET,'next')==='delete';
+    $paymentLogin = $view==='login' && inputText($_GET,'next')==='payments';
+    $paymentReturn = MembershipBilling::paymentUrl($portalMember);
+    if ($portalMember==='') {
+        if (inputText($_GET,'section')==='cards') $paymentReturn.='?section=cards';
+        elseif (inputText($_GET,'interval')==='month') $paymentReturn.='?interval=month';
+    }
     if ($u && in_array($view,['signup','signup-sent','login','activate-member'],true)) {
         setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
-        header('Location: index.php?view='.($deletionLogin?'delete':'dashboard'),true,303);
+        header('Location: '.($paymentLogin?$paymentReturn:'index.php?view='.($deletionLogin?'delete':'dashboard')),true,303);
         exit;
     }
     $notice = $_SESSION['notice'] ?? '';
@@ -309,6 +336,13 @@ try {
         try {
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
+            if ($operatorPayments && in_array($action,['annual-membership-activate','annual-membership-email','membership-phone-payment'],true)) {
+                $target=$club->managedAccount($u,$portalMember);
+                $current=$club->billing()->operatorOffer($u,$target,$club->billing()->gate($target['email'])['sandbox']);
+                if (!$current || $current['id']!==inputText($_POST,'offer')) {
+                    throw new ClubError('This membership changed. Review the current payment before continuing.',409);
+                }
+            }
             $result = clubAction($club, $action, $_POST, $token, $_FILES);
             if (isset($result['billing_url'])) {
                 header('Location: '.$result['billing_url'],true,303);
@@ -424,7 +458,10 @@ try {
                     => isChecked($_POST,'timeline') ? '?view=memories&tab=timeline' : '?view=memories&experience=' . rawurlencode(inputText($_POST,'experience')),
                 default => '',
             };
-            header('Location: index.php' . $next, true, 303);
+            $destination='index.php'.$next;
+            if ($action==='login' && $paymentLogin) $destination=$paymentReturn;
+            if ($membershipPortal && $action!=='logout') $destination=$paymentReturn;
+            header('Location: '.$destination, true, 303);
             exit;
         } catch (ClubError $e) {
             http_response_code($e->status);
@@ -485,7 +522,7 @@ try {
                 $savedCards=$methods->list($u['id'],$activeProvider['id']);
             }
         }
-        if (!$mobilePanel && in_array($view,['home','billing'],true) && in_array($u['status'],['active','expired'],true)) {
+        if ($home['billing_access'] && in_array($view,['home','billing'],true)) {
             $subscriptions=$club->subscriptions();
             $subscription=$subscriptions->running($u['id']);
             if ($subscription && $view==='billing' && ($subscription['state']==='checkout'
@@ -523,6 +560,13 @@ try {
     }
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
     $admin = $staff && $u['role'] === 'admin';
+    if ($operatorPayments) {
+        $payer=$club->managedAccount($u,$portalMember);
+        if ($payer['role']!=='member' || !$payer['verified_at'] || $payer['status']==='suspended') {
+            http_response_code(403);
+            exit('Membership unavailable.');
+        }
+    }
     $membershipEnabled = MembershipRequests::enabled();
     $section = inputText($_GET, 'section') ?: (inputText($_GET, 'event') !== '' ? 'roster' : 'events');
     $profileReview=$admin && $view==='member-profile';
@@ -805,6 +849,7 @@ try {
 <?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access','activate-staff'=>'Activate team access','activate-member'=>'Accept your Waterfront invitation']; ?>
 <h1><?= h($names[$view]) ?></h1>
 <?php if ($deletionLogin): ?><p>Sign in to review and confirm account deletion.</p><?php endif; ?>
+<?php if ($paymentLogin): ?><p>Sign in to manage your Waterfront membership and payments.</p><?php endif; ?>
 <?php startForm($view, in_array($view, ['verify','reset','activate-admin','activate-staff','activate-member'], true) ? ['token'=>inputText($_GET,'token')] : []); ?>
 <?php if ($view === 'signup'): ?>
 <?php if ($signupFromRequest): ?>
@@ -878,6 +923,8 @@ button($names[$view]); ?>
 <?php require dirname(__DIR__) . '/src/member-chat-panel.php'; ?>
 <?php elseif (in_array($view,['settings','delete'],true)): ?>
 <?php require dirname(__DIR__) . '/src/account-settings.php'; ?>
+<?php elseif ($operatorPayments): ?>
+<?php require dirname(__DIR__) . '/src/level-one-payments.php'; ?>
 <?php elseif ($view === 'billing'): ?>
 <?php require dirname(__DIR__) . '/src/billing-panel.php'; ?>
 <?php elseif ($view === 'payment-methods'): ?>
@@ -1328,7 +1375,10 @@ foreach ($membershipQueue['rows'] as $row):
 ?>
 <tr><th scope="row"><?= h($row['name']) ?><?php if ($row['organization']): ?><br><small><?= h($row['organization']) ?></small><?php endif; ?></th><td><span class="wf-request-role is-<?= h($row['program'] ?? 'unknown') ?>"><?= h(MembershipBilling::PROGRAMS[$row['program'] ?? ''] ?? 'Not selected') ?></span></td>
 <td><span class="wf-user-badge<?= $label==='Active' ? ' is-active' : '' ?>"><?= h($label) ?></span></td>
-<td><a class="wf-row-action" href="<?= h($admin && $queueTab!=='renewals'?MemberProfiles::url($row['user_id']):membershipWorkspaceUrl(['person'=>$detailKey]).'#membership-dossier') ?>"><?= $admin && $queueTab!=='renewals'?'View profile':'View details' ?><span class="wf-visually-hidden"> for <?= h($row['name']) ?></span></a></td></tr>
+<td><a class="wf-row-action" href="<?= h($admin && $queueTab!=='renewals'?MemberProfiles::url($row['user_id']):membershipWorkspaceUrl(['person'=>$detailKey]).'#membership-dossier') ?>"><?= $admin && $queueTab!=='renewals'?'View profile':'View details' ?><span class="wf-visually-hidden"> for <?= h($row['name']) ?></span></a>
+<?php if ($admin && ($row['offer_state']==='direct' || in_array($row['account_status'],['active','expired'],true))): ?>
+    <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl($row['user_id'])) ?>">Pay on behalf</a>
+<?php endif; ?></td></tr>
 <?php endforeach; if (!$profileReview): if (!$membershipQueue['rows']): ?><tr><td colspan="4">No matching membership records.</td></tr><?php endif; ?>
 </tbody></table></div>
 <?php if ($membershipQueue['pages']>1): $queuePage=$membershipQueue['page']; ?>
@@ -1357,6 +1407,9 @@ $isSponsorApplication=($applicant['program'] ?? '')==='sponsor';
 $applicationProfile = $admin && !$isSponsorApplication ? $club->applicationProfiles()->details($u,$applicant['id']) : null;
 ?><article class="wf-membership-entry" id="applicant-<?= h($applicant['id']) ?>">
 <?php if ($admin): ?>
+    <?php if ($annualOffer || in_array($applicant['account_status'],['active','expired'],true)): ?>
+    <a class="button wf-pay-on-behalf" href="<?= h(MembershipBilling::paymentUrl($applicant['id'])) ?>">Pay on behalf</a>
+    <?php endif; ?>
     <?php if ($isSponsorApplication) require dirname(__DIR__).'/src/sponsor-dossier.php';
     else wfReviewIdentity($club,$u,$applicant,$applicationProfile); ?>
     <section class="wf-profile-card wf-review-actions" id="membership-review">

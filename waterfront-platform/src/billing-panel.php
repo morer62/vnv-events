@@ -9,10 +9,13 @@ foreach ($home['membership_requests'] as $request) {
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker">The Waterfront Mom Club</p>
     <h1 id="wf-annual-title">Membership &amp; Payments</h1>
+    <?php if ($onboarding): ?>
+        <p class="wf-billing-identity"><?= h($u['name']) ?> · <?= h(MembershipBilling::PROGRAMS[$onboarding['program']] ?? 'Membership') ?></p>
+    <?php endif; ?>
     <div class="wf-billing-links">
-        <a href="?view=profile#membership-billing">← Profile &amp; Membership</a>
+        <a href="index.php?view=profile#membership-billing">← Profile &amp; Membership</a>
         <?php if (!empty($home['billing_access'])): ?>
-        <a class="wf-row-action" href="?view=payment-methods">Payment Methods</a>
+        <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a>
         <a class="wf-row-action" href="#renewals">Renewals</a>
         <?php endif; ?>
     </div>
@@ -32,19 +35,19 @@ foreach ($home['membership_requests'] as $request) {
         if ($checkoutRetryAfter !== null): ?>Try again in about <?= h($checkoutRetryAfter) ?> seconds. You can also reload My Membership after the wait.<?php endif; ?></div>
     <?php if ($paymentDue): ?>
     <section class="wf-billing-card" aria-labelledby="wf-pay-next">
-        <div><p class="kicker">Approved membership</p><h3 id="wf-pay-next"><?= h($monthly ? str_replace('annual','monthly',$annualDirect['concept']) : MembershipBilling::displayConcept($annualDirect['concept'])) ?></h3>
+        <div><p class="kicker"><?= $annualDirect['kind']==='renewal' ? 'Manual renewal' : 'Approved membership' ?></p><h3 id="wf-pay-next"><?= h($monthly ? str_replace('annual','monthly',$annualDirect['concept']) : MembershipBilling::displayConcept($annualDirect['concept'])) ?></h3>
         <p><?= $annualGate['sandbox'] ? 'Test mode · No real charge will be made.' : ($canCheckout ? 'Pay securely here.' : 'Your approved price is reserved.') ?></p>
         <?php if ($monthlyOption && $canCheckout): ?>
-            <a class="wf-row-action" href="?view=billing&amp;interval=<?= $monthly?'year':'month' ?>#membership-billing">
+            <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?interval=<?= $monthly?'year':'month' ?>#membership-billing">
                 <?= $monthly?'Switch to annual':'Switch to monthly' ?> · <?= h(MembershipBilling::dollars((int)($monthly?$annualDirect['amount_cents']:$monthlyOption))) ?>
             </a>
         <?php endif; ?></div>
         <p class="wf-billing-amount"><?= h(MembershipBilling::dollars($paymentAmount)) ?> <small>USD per <?= h($interval) ?></small></p>
-        <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Test payment confirmed</strong><p>No real payment was recorded and your membership was not activated.</p></div><?php endif; ?>
+        <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Test payment confirmed</strong><p>Choose how to renew below. Your test payment did not change your club access.</p></div><?php endif; ?>
         <?php if ($canCheckout): ?>
             <?php require __DIR__ . '/embedded-payment-panel.php'; ?>
             <?php if ($cardProvider['type']==='stripe'): ?>
-                <p class="wf-card-help">Paying by phone? <a href="?view=payment-methods">Save a card and allow phone payments</a> before calling Waterfront.</p>
+                <p class="wf-card-help">Paying by phone? <a href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Save a card and allow phone payments</a> before calling Waterfront.</p>
             <?php endif; ?>
         <?php elseif ($annualGate['open'] && !$annualSandboxConfirmed): ?>
             <p class="wf-billing-notice">The card form is temporarily unavailable. Your approved price is unchanged.</p>
@@ -57,20 +60,20 @@ foreach ($home['membership_requests'] as $request) {
     <?php endif; ?>
     <?php endif; ?>
     <?php if ($term): ?><p><?= $term['state']==='expired'?'Access ended':'Current term ends' ?> <?= h(MembershipBilling::date($term['ends_at'])) ?></p><?php endif; ?>
-    <?php if (in_array($u['status'],['active','expired'],true) && $onboarding): ?>
+    <?php if ($onboarding && (in_array($u['status'],['active','expired'],true) || $annualSandboxConfirmed || !empty($subscription))): ?>
         <?php require __DIR__ . '/subscription-panel.php'; ?>
     <?php elseif (!empty($home['billing_access'])): ?>
         <section class="wf-renewal" id="renewals">
-            <h2>Automatic renewal</h2>
-            <p>Save your payment methods now. Once your membership is active, you can choose monthly or annual renewal and see the next payment date here.</p>
-            <a class="wf-row-action" href="?view=payment-methods">Manage payment methods</a>
+            <h2>Renewals</h2>
+            <p>After your first payment, choose manual or automatic renewal here. You can save a card now.</p>
+            <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Manage payment methods</a>
         </section>
     <?php endif; ?>
     <?php if (in_array($u['status'],['active','expired'],true) && empty($subscription)): ?>
-      <?php if ($latestRenewal): ?><p class="wf-profile-renewal">Renewal: <?= h(match($latestRenewal['state']) {
+      <?php if ($latestRenewal && !$annualSandboxConfirmed && !$paymentDue): ?><p class="wf-profile-renewal">Renewal: <?= h(match($latestRenewal['state']) {
           'requested'=>'Request received', 'offer_pending'=>'In review', 'fulfilled'=>'Completed', 'declined'=>'Declined', default=>'In review'
       }) ?>.</p><?php endif; ?>
-      <?php if ((!$onboarding || !$canRenew) && !in_array($latestRenewal['state'] ?? '', ['requested','offer_pending'], true)):
+      <?php if ((!$onboarding || !$annualGate['provider_ready']) && !in_array($latestRenewal['state'] ?? '', ['requested','offer_pending'], true)):
           startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
     <?php endif; ?>
 
@@ -121,7 +124,7 @@ foreach ($home['membership_requests'] as $request) {
 <label>Or upload a signature image <input name="signature_image" type="file" accept="image/png,image/jpeg"></label>
 <label class="choice"><input type="checkbox" name="esign_consent" value="1" required> I have read this exact agreement and agree to sign it electronically.</label>
 <?php button('Sign membership agreement'); ?>
-<?php else: ?><p><a href="?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p>
+<?php else: ?><p><a href="index.php?view=membership-pdf&amp;id=<?= h($offer['id']) ?>">View signed PDF</a></p>
 <?php if (!$offer['paid_at'] && !$offer['verified_at'] && $club->membershipCheckoutReady() && $offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')): ?>
 <p><a class="button" href="<?= h($offer['checkout_url']) ?>" rel="noreferrer">Open <?= $club->membershipPaymentEnvironment()==='production'?'private':'TEST' ?> checkout</a></p>
 <?php endif; endif; ?></article><?php endforeach; ?>

@@ -3,6 +3,7 @@
 // Exercise the production billing, approval and access services only against an in-memory database.
 if (PHP_SAPI !== 'cli') exit(1);
 $_ENV['WATERFRONT_ENV']='local';
+$_ENV['WATERFRONT_URL']='https://waterfront.example.test/club';
 $_ENV['WATERFRONT_PAYMENT_SETTINGS_KEY']=base64_encode(random_bytes(32));
 $_ENV['WATERFRONT_LIVE_CHECKOUT_ENABLED']='0';
 $_ENV['WATERFRONT_TEST_CHECKOUT_ENABLED']='0';
@@ -218,4 +219,38 @@ foreach ([true,false] as $sandbox) {
         && !$club->memberAccess()->active($member['id']),'Phone checkout reuses the member intent and records the payment exactly once');
     checkCard((int)$db->query("SELECT COUNT(*) FROM club_audit WHERE action='membership_phone_payment_verified'")->fetchColumn()===1,
         'The Level 1 phone payment is recorded for review');
+
+    $billing=$club->billing();
+    $subscriptions=new MembershipSubscriptions($db,$club,static fn()=>new stdClass());
+    if (!$sandbox) {
+        $club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Approved first payment.','');
+        $member['status']='active';
+    }
+    $due=$subscriptions->renewalDate($member['id'],$sandbox);
+    denyCard(fn()=>$billing->manualRenewal($staff,$member['id'],$provider['environment'],(string)$due),403,'Staff cannot start manual renewal');
+    denyCard(fn()=>$billing->manualRenewal($other,$member['id'],$provider['environment'],(string)$due),403,'Renewal is scoped to the account');
+    $billing->manualRenewal($member,$member['id'],$provider['environment'],(string)$due);
+    $billing->manualRenewal($admin,$member['id'],$provider['environment'],(string)$due);
+    $renewal=$billing->operatorOffer($admin,$member,$sandbox);
+    checkCard($renewal['id']!==$offer && $renewal['id']===MembershipBilling::currentOffer($billing->statements($member),$sandbox)['id']
+        && count($billing->statements($member))===2,'Both views share one manual renewal');
+    $stripe->state='ready';
+    $cards->chargeByPhone($admin,$renewal['id'],$member['id'],$card,'month',$provider['environment'],'2900',true);
+    $cards->chargeByPhone($admin,$renewal['id'],$member['id'],$card,'month',$provider['environment'],'2900',true);
+    $terms=(int)$db->query('SELECT COUNT(*) FROM club_membership_terms')->fetchColumn();
+    checkCard($stripe->charges===2 && $terms===($sandbox?0:2) && !$billing->pendingRenewal($member['id'],$sandbox),
+        'One payment per renewal and no live term in Sandbox');
+    if (!$sandbox) {
+        checkCard($subscriptions->dueDate($member['id'])===MembershipSubscriptions::nextPeriod($due,'month',$due),
+            'A paid manual renewal extends the term from its existing end date');
+        denyCard(fn()=>$billing->manualRenewal($member,$member['id'],'production',(string)$due),409,'Reject a stale renewal form');
+    } else {
+        checkCard(MembershipBilling::currentOffer($billing->statements($member),false)['id']===$offer,
+            'A sandbox renewal cannot replace the original production authorization');
+        $next=$subscriptions->renewalDate($member['id'],true);
+        $subscriptions->start($member,'month','2900',(string)$next,true);
+        checkCard($subscriptions->running($member['id'])['state']==='scheduled','After a test payment, schedule a test renewal with a saved card');
+        $subscriptions->cancel($member);
+        checkCard(!$subscriptions->running($member['id']),'Return to manual renewal without creating a charge');
+    }
 }

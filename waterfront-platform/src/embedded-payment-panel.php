@@ -3,7 +3,7 @@ $cardAmount = MembershipBilling::dollars($paymentAmount);
 $cardProviderName = $cardProvider['type']==='stripe' ? 'Stripe' : 'Square';
 ?>
 <div class="wf-billing-next wf-embedded-payment">
-    <form method="post" action="index.php?view=billing" id="wf-payment-form" data-wf-card
+    <form method="post" action="<?= h(MembershipBilling::paymentUrl()) ?>" id="wf-payment-form" data-wf-card
           data-provider="<?= h($cardProvider['type']) ?>" data-key="<?= h($cardProvider['key']) ?>"
           data-location="<?= h($cardProvider['location'] ?? '') ?>" data-environment="<?= h($cardProvider['environment']) ?>"
           data-amount="<?= h(number_format($paymentAmount/100,2,'.','')) ?>"

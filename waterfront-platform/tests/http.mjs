@@ -1035,7 +1035,7 @@ try {
                         await assertContrast(shortcut);
                         assert.ok((await shortcut.boundingBox()).height>=44);
                     }
-                    assert.equal(await home.getByRole('link',{name:'Membership & payments',exact:true}).getAttribute('href'),'?view=billing');
+                    assert.equal(await home.getByRole('link',{name:'Membership & payments',exact:true}).getAttribute('href'),'membership-access.php');
                     await home.getByRole('region',{name:'On the Horizon'}).getByRole('link',{name:'View All Experiences'}).waitFor();
                     await page.waitForFunction(()=>document.querySelector('.wf-lounge-hero-image')?.naturalWidth===1440);
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

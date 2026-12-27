@@ -18,14 +18,14 @@ $concept=MembershipBilling::displayConcept($annualOffer['concept']);
 <?php elseif ($annualOffer['sandbox_at'] && (!$paymentGate['open'] || $annualOffer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT)): ?>
 <p>Test payment confirmed. Level 1 can grant complimentary access separately.</p>
 <?php else: ?>
-<?php $canPay = $paymentGate['provider_ready'] && ($paymentGate['sandbox'] || $annualOffer['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT); ?>
+<?php $canPay = $paymentGate['provider_ready'] && ($paymentGate['sandbox'] || ($annualOffer['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT && empty($annualOffer['test_only']))); ?>
 <p><?= $paymentGate['sandbox']?'The applicant can make a test payment in Membership &amp; Payments.':'Payment authorized in the applicant’s account.' ?></p>
 <?php if (!$canPay): ?><p>Check the active provider and payment settings.
-<?php if ($admin): ?><a href="?view=operations&amp;section=annual-billing#annual-gateway">Review payment gateway setup</a><?php endif; ?></p><?php endif; ?>
+<?php if ($admin): ?><a href="index.php?view=operations&amp;section=annual-billing#annual-gateway">Review payment gateway setup</a><?php endif; ?></p><?php endif; ?>
 <?php if ($admin && $canPay):
     $provider=$club->paymentProviders()->activeCredentials();
     if (($provider['provider_type'] ?? '')==='stripe') require __DIR__.'/phone-payment.php';
-    if ($paymentGate['open']):
+    if ($paymentGate['open'] && empty($operatorPayments)):
         startForm('membership-payment-verify',['offer'=>$annualOffer['id']]); button('Verify provider payment'); endif;
     if ($annualOffer['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT):
         startForm('annual-membership-email',['offer'=>$annualOffer['id']]); button('Email private payment access'); endif;

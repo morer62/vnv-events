@@ -4,7 +4,7 @@ declare(strict_types=1);
 $memberActive = $u['status']==='active';
 $sponsorHome = $memberActive && !empty($home['sponsor_active']);
 $firstName = preg_split('/\s+/u', trim($u['name']), 2)[0] ?? $u['name'];
-$billingHref = $mobilePanel || !empty($canApply) ? '?view=profile#membership-billing' : '?view=billing';
+$billingHref = $mobilePanel || !empty($canApply) ? '?view=profile#membership-billing' : MembershipBilling::paymentUrl();
 $statusCopy = $memberActive ? ($sponsorHome ? 'Sponsor membership active' : 'Membership active')
     : ($onboarding['label'] ?? ($u['status']==='expired' ? 'Membership expired' : 'Profile & membership'));
 $sponsorTerm = $sponsorHome ? ($home['sponsor_term'] ?? null) : ($home['access_term'] ?? null);
@@ -56,14 +56,14 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <?php if (!$mobilePanel && $memberActive && $annualDirect && !$annualDirect['verified_at'] && !$annualSandboxConfirmed): ?>
         <section class="wf-home-card wf-onboarding-home" role="status">
             <h2>Membership payment pending</h2>
-            <a class="button" href="?view=billing">Review payment</a>
+            <a class="button" href="<?= h($billingHref) ?>">Review payment</a>
         </section>
     <?php endif; ?>
     <?php if (!$mobilePanel && (($subscription['state'] ?? '')==='past_due' || ($u['status']==='expired' && !$annualDirect))): ?>
         <section class="wf-home-card wf-onboarding-home" role="status">
             <h2><?= ($subscription['state'] ?? '')==='past_due' ? 'Your renewal payment needs attention' : 'Your membership has expired' ?></h2>
             <p><?= ($subscription['state'] ?? '')==='past_due' ? 'Review your payment method to complete your renewal.' : 'Choose a renewal plan to regain access to the club.' ?></p>
-            <a class="button" href="?view=billing"><?= ($subscription['state'] ?? '')==='past_due' ? 'Review payment' : 'Renew membership' ?></a>
+            <a class="button" href="<?= h($billingHref) ?>"><?= ($subscription['state'] ?? '')==='past_due' ? 'Review payment' : 'Renew membership' ?></a>
         </section>
     <?php endif; ?>
     <?php if (!$memberActive): ?>
@@ -89,7 +89,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         <h2 id="wf-home-application">Your next step</h2>
         <p><?= h($onboarding['next'] ?? ($u['status']==='expired' ? 'Review your renewal options to regain club access.' : 'Open your account to view your profile and membership.')) ?></p>
         <?php if (!$mobilePanel && !empty($annualDirect) && !$annualDirect['verified_at'] && !$annualSandboxConfirmed && $annualGate['provider_ready']): ?>
-            <a class="button" href="?view=billing#membership-billing">Choose a plan and pay</a>
+            <a class="button" href="<?= h($billingHref) ?>">Choose a plan and pay</a>
         <?php endif; ?>
         <?php if (!$mobilePanel && $onboarding && $annualDirect && empty($annualDirect['verified_at'])) require __DIR__.'/annual-payment-status.php'; ?>
     </section>

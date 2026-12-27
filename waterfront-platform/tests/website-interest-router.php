@@ -56,8 +56,8 @@ namespace {
     $_ENV['RECAPTCHA_SITE_KEY'] = 'local-fixture-site-key';
     $_ENV['GOOGLE_MAPS_API_KEY'] = 'local-fixture-google-key';
     $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-    if ($path === '/club/index.php') {
-        require $project . '/public/waterfront/club/index.php';
+    if (in_array($path,['/club/index.php','/club/membership-access.php'],true)) {
+        require $project . '/public/waterfront' . $path;
         return;
     }
     if ($path === '/club/assets.php') {

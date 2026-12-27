@@ -46,18 +46,22 @@ final class MembershipSubscriptions
         return $this->q("SELECT * FROM club_membership_subscriptions WHERE user_id=? AND state NOT IN ('canceled','expired','test_complete') LIMIT 1",[$id])->fetch() ?: null;
     }
 
-    private function account(array $user): array
+    public function renewalAccount(array $user): array
     {
-        if (PlayReview::enabled() || $user['role']!=='member' || !in_array($user['status'],['active','expired'],true)) {
+        if (PlayReview::enabled() || $user['role']!=='member' || !in_array($user['status'],['active','expired','pending'],true)) {
             throw new ClubError('An approved club membership is required.',403);
         }
-        $account=$this->q("SELECT u.id,u.email,g.county,p.program,s.state AS organization
+        $account=$this->q("SELECT u.id,u.email,u.status,g.county,p.program,s.state AS organization
             FROM club_users u JOIN club_member_regions g ON g.user_id=u.id
             LEFT JOIN club_membership_paths p ON p.user_id=u.id
             LEFT JOIN club_sponsor_profiles s ON s.user_id=u.id
-            WHERE u.id=? AND u.role='member' AND u.status='active' AND u.verified_at IS NOT NULL",[$user['id']])->fetch();
+            WHERE u.id=? AND u.role='member' AND u.status IN ('active','pending') AND u.verified_at IS NOT NULL",[$user['id']])->fetch();
         if (!$account || !isset($this->club->serviceArea()->configured()[$account['county']])) {
             throw new ClubError('Check your membership and service area with the club.',409);
+        }
+        if ($account['status']==='pending' && (!$this->club->billing()->gate($account['email'])['sandbox']
+            || !$this->club->billing()->testPeriodEnd($account['id']))) {
+            throw new ClubError('Complete your first membership payment before renewing.',403);
         }
         $account['program'] ??= $account['organization']==='approved'?'sponsor':'member';
         if ($account['program']==='member' && $account['organization']==='approved') {
@@ -76,6 +80,12 @@ final class MembershipSubscriptions
             UNION ALL SELECT ends_at FROM club_complimentary_terms WHERE user_id=?
             UNION ALL SELECT ends_at FROM club_sponsor_terms WHERE user_id=?
         ) periods',[$id,$id,$id])->fetchColumn();
+    }
+
+    public function renewalDate(string $id,bool $sandbox): int
+    {
+        $due=$this->dueDate($id);
+        return $sandbox ? max($due,$this->club->billing()->testPeriodEnd($id)) : $due;
     }
 
     public static function install(PDO $db): void
@@ -107,9 +117,9 @@ final class MembershipSubscriptions
         return $next->setDate((int)$next->format('Y'),(int)$next->format('n'),min($day,(int)$next->format('t')))->getTimestamp();
     }
 
-    public function canStart(): bool
+    public function canStart(?string $email=null): bool
     {
-        return $this->club->billing()->gate()['provider_ready']
+        return $this->club->billing()->gate($email)['provider_ready']
             && $this->club->paymentProviders()->activeCredentials()['provider_type']==='stripe';
     }
 
@@ -149,11 +159,11 @@ final class MembershipSubscriptions
 
     private function setup(object $client,array $plan): object
     {
-        $url=storefrontUrl().'/index.php?view=billing';
+        $url=storefrontUrl().'/'.MembershipBilling::paymentUrl();
         $meta=self::metadata($plan);
         $session=$client->checkout->sessions->create([
             'mode'=>'setup','payment_method_types'=>['card'],'currency'=>'usd','customer'=>$plan['customer_id'],
-            'client_reference_id'=>$plan['id'],'success_url'=>$url.'&confirmed=1','cancel_url'=>$url,
+            'client_reference_id'=>$plan['id'],'success_url'=>$url.'?confirmed=1#renewals','cancel_url'=>$url.'#renewals',
             'metadata'=>$meta,'setup_intent_data'=>['metadata'=>$meta],
         ]);
         self::validate($session,$plan);
@@ -179,16 +189,16 @@ final class MembershipSubscriptions
         $this->club->rate('subscription-start',$user['id'],8,300);
         return $this->transaction(function() use ($user,$interval,$price,$date) {
             $this->q('UPDATE club_users SET status=status WHERE id=?',[$user['id']]);
-            $account=$this->account($user);
-            if (!$this->canStart()) throw new ClubError('Automatic renewal is unavailable.',409);
+            $account=$this->renewalAccount($user);
+            if (!$this->canStart($account['email'])) throw new ClubError('Automatic renewal is unavailable.',409);
             $provider=$this->club->paymentProviders()->activeCredentials();
             $amount=MembershipBilling::rate($this->club->billing()->configuration(),$account['program'],$interval);
-            $due=$this->dueDate($account['id']);
+            $sandbox=$provider['environment']==='sandbox';
+            $due=$this->renewalDate($account['id'],$sandbox);
             if (!$amount || $price!==(string)$amount || $date!==(string)$due) {
                 throw new ClubError('The rate or renewal date changed. Review your plan again.',409);
             }
-            if ($this->q("SELECT 1 FROM club_membership_requests WHERE user_id=? AND kind='renewal'
-                AND state IN ('requested','offer_pending')",[$account['id']])->fetchColumn()) {
+            if ($this->club->billing()->pendingRenewal($account['id'],$sandbox)) {
                 throw new ClubError('Resolve the existing renewal request before starting automatic payments.',409);
             }
             $this->club->guardAnnualCapacity($account['county'],$account['id']);
@@ -222,7 +232,7 @@ final class MembershipSubscriptions
                 $plan['customer_id']=$customer->id;
             }
             $session=$saved ? null : $this->setup($client,$plan);
-            $link=$session ? self::link($session) : storefrontUrl().'/index.php?view=billing#renewals';
+            $link=$session ? self::link($session) : storefrontUrl().'/'.MembershipBilling::paymentUrl().'#renewals';
             $this->q("INSERT INTO club_membership_subscriptions
                 (id,user_id,provider_id,program,interval_unit,amount_cents,checkout_id,customer_id,environment,state,due_at,cycle_anchor,created_at,payment_method_id)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$plan['id'],$account['id'],$plan['provider_id'],$plan['program'],
@@ -282,7 +292,7 @@ final class MembershipSubscriptions
         $this->club->rate('subscription-manage',$user['id'],8,300);
         return $this->transaction(function() use ($user) {
             $this->q('UPDATE club_users SET status=status WHERE id=?',[$user['id']]);
-            $this->account($user);
+            $this->renewalAccount($user);
             $plan=$this->running($user['id']);
             if (!$plan || !$plan['payment_method_id'] || $plan['state']==='processing') {
                 throw new ClubError('Review the current payment status before changing the card.',409);
@@ -346,7 +356,7 @@ final class MembershipSubscriptions
             $plan=$this->lock($id);
             if (!$plan || !in_array($plan['state'],['scheduled','active'],true) || $plan['setup_checkout_id']
                 || $plan['intent_id'] || (int)$plan['due_at']>$now) return;
-            $account=$this->account(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
+            $account=$this->renewalAccount(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
             if ($plan['program']!==$account['program'] || $this->dueDate($account['id'])>(int)$plan['due_at']) {
                 throw new ClubError('The renewal is no longer eligible.',409);
             }
@@ -384,7 +394,7 @@ final class MembershipSubscriptions
             $client=$this->client($this->provider($plan));
             $intent=$this->intent($client,$plan);
             if ($intent->status==='requires_confirmation') {
-                $account=$this->account(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
+                $account=$this->renewalAccount(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
                 if ($account['program']!==$plan['program'] || $this->dueDate($account['id'])>(int)$plan['due_at']) {
                     throw new ClubError('The renewal period changed.',409);
                 }
@@ -500,7 +510,7 @@ final class MembershipSubscriptions
 
     public function cancel(array $user): void
     {
-        $this->account($user);
+        $this->renewalAccount($user);
         $this->transaction(function() use ($user) {
             $this->q('UPDATE club_users SET status=status WHERE id=?',[$user['id']]);
             $this->cancelForRemoval($user['id']);

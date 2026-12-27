@@ -1,6 +1,15 @@
 .wf-panel #content .wf-embedded-payment {display:block;min-width:0;margin-top:.35rem}
 .wf-billing-links,.wf-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
 .wf-billing-links{margin:1rem 0 1.25rem}
+.wf-panel #content .wf-billing-identity{color:#426154;margin:.25rem 0 1rem}
+.wf-panel #content .wf-manual-renewal{margin:1.2rem 0 1.6rem}
+.wf-panel #content .wf-manual-renewal p{margin:.4rem 0 1rem}
+.wf-panel #content .wf-renewal-plan form{margin:0}
+.wf-panel #content .wf-renewal-plan .choice,.wf-panel #content .wf-phone-payment .choice{
+    font:500 .96rem/1.55 "DM Sans",sans-serif;
+}
+.wf-panel #content .wf-renewal-plan button{white-space:normal;max-width:100%}
+.wf-panel #content .wf-phone-payment button:disabled{opacity:.62;cursor:not-allowed}
 .wf-panel #content .wf-saved-cards{overflow-wrap:anywhere}
 .wf-card-list{list-style:none;padding:0;margin:1rem 0;display:grid;gap:.85rem}
 .wf-card-list li{padding:1rem;border:1px solid #d2ddcf;border-radius:1rem;background:#fffdf8}

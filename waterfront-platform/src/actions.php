@@ -477,6 +477,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         case 'subscription-cancel':
             $club->subscriptions()->cancel($u);
             return ['message'=>'Automatic renewal is off. Your current paid membership remains valid through its end date.'];
+        case 'membership-renew-manual':
+            $club->billing()->manualRenewal($u,inputText($data,'member'),inputText($data,'environment'),inputText($data,'due'));
+            return ['message'=>'Choose your plan and payment method to complete the renewal.'];
         case 'membership-renewal-request':
             $club->membership()->requestRenewal($u);
             return ['message'=>'Your renewal request is ready for the club team to review. No payment has been taken.'];
@@ -528,7 +531,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $result=$club->annualCards()->chargeByPhone($u,inputText($data,'offer'),inputText($data,'member'),
                 inputText($data,'method'),$interval,inputText($data,'environment'),$amount,isChecked($data,'phone_confirmation'));
             return ['message'=>$result['status']==='confirmed'
-                ? (inputText($data,'environment')==='sandbox'?'Test payment confirmed.':'Payment verified. You can activate the membership.')
+                ? (inputText($data,'environment')==='sandbox'?'Test payment confirmed.':'Payment verified. Review the membership term below.')
                 : 'Payment pending. Check the membership status before trying again.'];
         case 'annual-card-prepare':
             if (isset($data['environment']) && inputText($data,'environment')!==($club->paymentProviders()->annualPublicConfig($u['email'])['environment'] ?? '')) {

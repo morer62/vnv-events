@@ -8,6 +8,13 @@ final class MembershipBilling
     private const INITIAL_MEMBER_CENTS = 29000;
     private const ET = 'America/New_York';
     public const SANDBOX_SPONSOR_CONCEPT = 'Waterfront sponsor · Sandbox only';
+    public const TEST_RENEWAL = 'Sandbox renewal only';
+    public const MANUAL_RENEWAL = 'Manual renewal requested through Membership & Payments';
+
+    public static function paymentUrl(string $memberId=''): string
+    {
+        return 'membership-access.php'.($memberId!==''?'?member='.rawurlencode($memberId):'');
+    }
 
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
 
@@ -366,10 +373,87 @@ final class MembershipBilling
         } catch (Throwable $e) { if ($ownTransaction && $this->db->inTransaction()) $this->db->rollBack(); throw $e; }
     }
 
+    /** A test receipt can be used to try a renewal without granting any club access. */
+    public function testPeriodEnd(string $memberId): int
+    {
+        $last=$this->q("SELECT s.verified_at,c.interval_unit FROM club_membership_sandbox_payments s
+            JOIN club_membership_sandbox_checkouts c ON c.offer_id=s.offer_id
+            JOIN club_membership_offers o ON o.id=s.offer_id
+            JOIN club_membership_requests r ON r.id=o.request_id
+            WHERE o.user_id=? AND o.state='direct' AND r.state='offer_pending'
+            ORDER BY s.verified_at DESC,o.created_at DESC LIMIT 1",[$memberId])->fetch();
+        if (!$last) return 0;
+        $start=(int)$last['verified_at'];
+        return MembershipSubscriptions::nextPeriod($start,$last['interval_unit'],$start);
+    }
+
+    public function pendingRenewal(string $memberId,bool $sandbox): ?array
+    {
+        $filter=$sandbox ? 's.offer_id IS NULL' : '(o.agreement_text IS NULL OR o.agreement_text<>?)';
+        $args=$sandbox?[$memberId]:[$memberId,self::TEST_RENEWAL];
+        return $this->q("SELECT r.id,r.state,o.state AS offer_state,o.created_by,o.id AS offer_id
+            FROM club_membership_requests r LEFT JOIN club_membership_offers o ON o.request_id=r.id
+            LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
+            WHERE r.user_id=? AND r.kind='renewal' AND r.state IN ('requested','offer_pending')
+            AND $filter",$args)->fetch() ?: null;
+    }
+
+    /** Open a single renewal in the normal ledger. Only the payment form can charge it. */
+    public function manualRenewal(array $actor,string $memberId,string $environment,string $due): void
+    {
+        if ($actor['role']==='admin') {
+            $member=$this->club->managedAccount($actor,$memberId);
+        } else {
+            $member=$actor;
+            if ($memberId!==$actor['id']) throw new ClubError('Use your own membership.',403);
+        }
+        $this->member($member);
+        $this->db->beginTransaction();
+        try {
+            $this->q('UPDATE club_users SET status=status WHERE id=?',[$memberId]);
+            $gate=$this->gate($member['email']);
+            $sandbox=$gate['sandbox'];
+            $subscriptions=$this->club->subscriptions();
+            $account=$subscriptions->renewalAccount($member);
+            $period=$subscriptions->renewalDate($memberId,$sandbox);
+            if (!$gate['provider_ready'] || $environment!==($sandbox?'sandbox':'production')
+                || $due!==(string)$period || $subscriptions->running($memberId)) {
+                throw new ClubError('Review your current payment and renewal options before continuing.',409);
+            }
+            $existing=$this->pendingRenewal($memberId,$sandbox);
+            if ($existing) {
+                if ($existing['offer_state']!=='direct') throw new ClubError('Review the pending renewal first.',409);
+                $this->db->commit();
+                return;
+            }
+            $rates=$this->configuration();
+            $program=$account['program'];
+            $price=self::rate($rates,$program);
+            if (!$price) throw new ClubError('The renewal price is unavailable.',409);
+            $this->club->guardAnnualCapacity($account['county'],$memberId);
+            $now=max(time(),1+(int)$this->q('SELECT MAX(created_at) FROM club_membership_requests WHERE user_id=?',[$memberId])->fetchColumn());
+            $request=Club::issueId();
+            $offer=Club::issueId();
+            $concept=$program==='sponsor'?'Waterfront annual sponsor membership':'Waterfront annual membership';
+            $this->q("INSERT INTO club_membership_requests (id,user_id,kind,state,created_at,decided_at,decided_by)
+                VALUES (?,?,'renewal','offer_pending',?,?,?)",[$request,$memberId,$now,$now,$actor['id']]);
+            $this->q("INSERT INTO club_membership_offers (id,request_id,user_id,concept,amount_cents,agreement_text,state,created_by,created_at,offered_at)
+                VALUES (?,?,?,?,?,?,'direct',?,?,?)",[$offer,$request,$memberId,$concept,$price,$sandbox?self::TEST_RENEWAL:self::MANUAL_RENEWAL,$actor['id'],$now,$now]);
+            $this->q('INSERT INTO club_membership_offer_programs (offer_id,program,monthly_cents) VALUES (?,?,?)',
+                [$offer,$program,self::rate($rates,$program,'month')]);
+            $this->club->audit($actor['id'],'manual_renewal_opened',$offer);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
     public function statements(array $member): array
     {
         $this->member($member);
         return $this->q("SELECT o.id,o.concept,o.state,o.amount_cents,COALESCE(p.program,'member') AS program,
+            r.kind, CASE WHEN o.agreement_text=? THEN 1 ELSE 0 END AS test_only,
             v.verified_at,t.paid_at,t.starts_at,t.ends_at,g.grant_type,r.state AS request_state,p.interval_unit,p.monthly_cents,
             CASE WHEN c.offer_id IS NULL THEN p.monthly_cents END AS monthly_option,
             sc.interval_unit AS test_interval,s.amount_cents AS test_amount,
@@ -383,7 +467,22 @@ final class MembershipBilling
             LEFT JOIN club_membership_sandbox_checkouts sc ON sc.offer_id=o.id
             LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             WHERE o.user_id=? AND (o.state='direct' OR v.offer_id IS NOT NULL OR t.offer_id IS NOT NULL)
-            ORDER BY o.created_at DESC LIMIT 100",[$member['id']])->fetchAll();
+            ORDER BY o.created_at DESC,o.id DESC LIMIT 100",[self::TEST_RENEWAL,$member['id']])->fetchAll();
+    }
+
+    public static function currentOffer(array $statements,bool $sandbox): ?array
+    {
+        $confirmed=null;
+        foreach ($statements as $statement) {
+            if ($statement['state']!=='direct' || $statement['request_state']!=='offer_pending'
+                || (!$sandbox && $statement['test_only'])) continue;
+            if ($sandbox && $statement['test_amount']!==null && !$statement['verified_at']) {
+                $confirmed ??= $statement;
+                continue;
+            }
+            return $statement;
+        }
+        return $confirmed;
     }
 
     public function sandboxTestConfirmed(array $member, string $offerId): bool
@@ -396,6 +495,7 @@ final class MembershipBilling
     public function offerForRequest(string $id): ?array
     {
         return $this->q("SELECT o.id,o.user_id,o.concept,o.amount_cents,v.verified_at,t.ends_at,s.verified_at AS sandbox_at,
+            CASE WHEN o.agreement_text=? THEN 1 ELSE 0 END AS test_only,
             sc.interval_unit AS test_interval,s.amount_cents AS test_amount,
             op.program,op.interval_unit,op.monthly_cents, EXISTS (SELECT 1 FROM club_membership_checkouts c WHERE c.offer_id=o.id) AS has_checkout,
             EXISTS (SELECT 1 FROM club_membership_sandbox_checkouts c WHERE c.offer_id=o.id) AS has_test_checkout
@@ -404,7 +504,17 @@ final class MembershipBilling
             LEFT JOIN club_membership_sandbox_checkouts sc ON sc.offer_id=o.id
             LEFT JOIN club_membership_sandbox_payments s ON s.offer_id=o.id
             LEFT JOIN club_membership_verified_payments v ON v.offer_id=o.id
-            LEFT JOIN club_membership_terms t ON t.offer_id=o.id WHERE o.request_id=? AND o.state='direct'",[$id])->fetch() ?: null;
+            LEFT JOIN club_membership_terms t ON t.offer_id=o.id WHERE o.request_id=? AND o.state='direct'",[self::TEST_RENEWAL,$id])->fetch() ?: null;
+    }
+
+    public function operatorOffer(array $admin,array $member,bool $sandbox): ?array
+    {
+        $this->club->staffOnly($admin,true);
+        $current=self::currentOffer($this->statements($member),$sandbox);
+        if (!$current) return null;
+        $request=$this->q('SELECT request_id FROM club_membership_offers WHERE id=? AND user_id=?',
+            [$current['id'],$member['id']])->fetchColumn();
+        return $this->offerForRequest($request);
     }
 
     public static function allowsCourtesy(?array $offer,string $program): bool
@@ -427,7 +537,7 @@ final class MembershipBilling
             throw new ClubError('No payment is due in the current payment mode.',409);
         }
         $this->club->rate('annual-payment-email',$offer,3,86400);
-        $url = storefrontUrl() . '/index.php?view=billing';
+        $url = storefrontUrl() . '/' . self::paymentUrl();
         if (setting('WATERFRONT_ENV') === 'local') {
             $dir = setting('WATERFRONT_CAPTURE_DIR');
             if ($dir === '' || !is_dir($dir) || file_put_contents($dir . '/mail.jsonl',
