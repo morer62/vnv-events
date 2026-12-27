@@ -180,9 +180,10 @@ if (process.argv.includes('--annual')) {
   assert.equal(landing.status,200);
   const html = await landing.text();
   assert.doesNotMatch(html,/wf-founding-price|Standard annual membership:|\$\d/,'Annual prices belong in the private portal');
-  assert.match(html,/<div class="hero-scene">\s*<img[^>]+\/media\/mimosa-cruise\.webp/);
+  assert.match(html,/<video class="wf-hero-preview" muted loop playsinline[^>]+\/media\/club-preview\.webp/);
+  assert.match(html,/<source[^>]+\/media\/club-preview\.mp4/);
   const mediaUrls = Array.from(html.matchAll(/<source[^>]+src="([^"]+\/media\/[\w-]+\.mp4)"/g),match=>match[1]);
-  assert.equal(new Set(mediaUrls).size,7,'Home must render the club film and all six experience videos');
+  assert.equal(new Set(mediaUrls).size,8,'Home must render the preview, club film and all six experience videos');
   for (const url of mediaUrls) {
     const clip = await fetch(new URL(url,origin),{headers:{Range:'bytes=0-63'}});
     try {
@@ -190,7 +191,7 @@ if (process.argv.includes('--annual')) {
       assert.match(clip.headers.get('content-type') ?? '',/^video\/mp4/);
     } finally { await clip.body?.cancel(); }
   }
-  console.log('Waterfront home includes the original hero image and seven streamable videos, without public pricing.');
+  console.log('Waterfront home includes the silent preview and seven other streamable videos, without public pricing.');
   const signup = await fetch(origin + '/club/index.php?view=signup');
   assert.equal(signup.status,200);
   const profileTypes = await signup.text();

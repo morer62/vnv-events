@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'app-download-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'club-preview-1'}) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,7 +37,12 @@
 <a class="quiet" href="#film">{{ film_ready ? 'Watch the club film' : 'Discover the club we’re creating' }}</a>
 </div>
 <div class="hero-scene">
-{% if media['mimosa-cruise'].poster %}<img src="{{ media_url ~ '/mimosa-cruise.webp' ~ media_version }}" alt="Friends making room at a yacht brunch table, an imagined club experience" width="1400" height="1100">
+{% if preview_ready %}
+    <video class="wf-hero-preview" muted loop playsinline preload="none" width="1080" height="1920"
+        poster="{{ media_url }}/club-preview.webp" aria-label="South Florida moms and local hosts share brunch, family activities, yoga and an evening gala.">
+        <source src="{{ media_url }}/club-preview.mp4" type="video/mp4">
+    </video>
+    <button class="wf-preview-toggle" type="button" hidden>Play preview</button>
 {% else %}
 <div class="editorial-preview">
 <span>The Waterfront Mom Club</span>
@@ -47,7 +52,6 @@
 <small>THE FOUNDING CIRCLE</small>
 </div>
 {% endif %}
-<span class="scene-label">A new circle, taking shape.</span>
 </div>
 </section>
 {% if not private_link %}
@@ -71,17 +75,31 @@
 <h2>Come on your own.<br>Come back to familiar faces.</h2>
 <p>Your host makes the first introduction. A few weeks later, it’s a woman you met at brunch who waves you over at yoga. That’s the idea behind Waterfront Mom Club. We bring the same women together in small groups and make room for the people they love.</p>
 </section>
-<section id="film" class="film wrap" aria-label="Club concept film">{% if film_ready %}<video controls playsinline preload="metadata" width="1280" height="720" poster="{{ media_url ~ '/club-film.webp' ~ media_version }}">
+{% if film_ready %}
+<section id="film" class="film wrap" aria-labelledby="wf-film-title">
+<div class="wf-film-player">
+<video controls playsinline preload="none" width="1280" height="720" poster="{{ media_url ~ '/club-film.webp' ~ media_version }}" aria-label="The Waterfront Mom Club film">
 <source src="{{ media_url ~ '/club-film.mp4' ~ media_version }}" type="video/mp4">
 <track kind="captions" srclang="en" label="English" src="{{ media_url ~ '/club-film.vtt' }}" default>
 </video>
-<p>A look inside the club we’re creating. The film combines concept scenes and licensed footage with AI narration. Experiences and venues are subject to confirmation.</p>
 <details>
 <summary>Read the film transcript</summary>
+<p>The film combines concept scenes and licensed footage with AI narration. Experiences and venues are subject to confirmation.</p>
 <p>Some mornings begin with a friend waving you aboard. There’s a seat beside her, fresh coffee on the table, and Miami drifting past. Some afternoons belong to the two of you. She picks your polish. You let her tell the whole story. He might prefer a little flour on his sleeves. Especially when you get the first taste of what you made together. And sometimes, it’s just you. A stretch by the water and coffee with someone you’re getting to know. Bring the person you love to supper. Take your time over dessert. Then, on gala night, hear the band play one more song. Stay for it. The Waterfront Mom Club. A private social club for mothers. Tell us you’d like to join.</p>
 </details>
-{% endif %}
+</div>
+<div class="wf-film-benefits">
+    <p class="eyebrow">Inside the club</p>
+    <h2 id="wf-film-title">Your time, <em>your circle.</em></h2>
+    <ul>
+        <li><strong>Time for yourself</strong>Start the morning with yoga by the water and linger over coffee.</li>
+        <li><strong>Friendships that grow</strong>Meet other South Florida moms in small groups and stay in touch between gatherings.</li>
+        <li><strong>Moments with your family</strong>Make pasta with your child or dress up for a dinner date with your partner.</li>
+        <li><strong>Member invitations</strong>Explore upcoming experiences and preferred rates from local hosts in the Waterfront Mom Club app.</li>
+    </ul>
+</div>
 </section>
+{% endif %}
 <section id="experiences" class="experiences wrap">
 <div class="section-intro">
 <p class="eyebrow">A collection of time well spent</p>
@@ -189,7 +207,7 @@
 
 {% include 'templates/components/waterfrontInterestWizard.twig' %}
 <script defer src="{{ asset_for('assets/waterfront/phone.js', {v: '1'}) }}"></script>
-<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'responsive-mast-1'}) }}">
+<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'club-preview-1'}) }}">
 </script>
 </body>
 </html>

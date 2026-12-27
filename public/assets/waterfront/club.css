@@ -158,8 +158,9 @@ nav a {
 }
 .hero {
   display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  min-height: 660px;
+  grid-template-columns: minmax(0, 1fr) min(46%, 680px);
+  max-width: 1520px;
+  margin-inline: auto;
 }
 .hero-copy {
   padding: 70px 10% 65px 12%;
@@ -219,22 +220,30 @@ h2 em {
   position: relative;
   background: #c8d8d3;
   min-width: 0;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  align-self: stretch;
   overflow: hidden;
 }
-.hero-scene > img {
+.wf-hero-preview {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  position: absolute;
 }
-.scene-label {
+.wf-preview-toggle {
   position: absolute;
-  bottom: 24px;
-  left: 30px;
-  background: var(--paper);
-  padding: 5px 13px;
-  font-family: var(--serif);
-  font-style: italic;
+  right: 20px;
+  bottom: 20px;
+  min-height: 44px;
+  border: 1px solid #ffffff80;
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: #142f3ae6;
+  color: white;
+  cursor: pointer;
+  font-size: 13px;
 }
 .editorial-preview {
   height: 100%;
@@ -324,6 +333,13 @@ h2 {
   max-width: 65ch;
   margin: auto;
 }
+.film {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(28px, 5vw, 72px);
+  padding-block: clamp(24px, 4vw, 56px);
+}
 .film video {
   display: block;
   width: 100%;
@@ -332,13 +348,36 @@ h2 {
   object-fit: contain;
   background: var(--ink);
   border: 0;
+  border-radius: 16px;
 }
-.film > p,
-.film summary {
-  font-size: 12px;
+.wf-film-player details {
+  margin-top: 12px;
+  font-size: 14px;
 }
-.film:empty {
-  display: none;
+.wf-film-player summary {
+  cursor: pointer;
+  color: var(--sea);
+  font-weight: 500;
+}
+.wf-film-benefits h2 {
+  font-size: clamp(36px, 4vw, 56px);
+}
+.wf-film-benefits ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.wf-film-benefits li {
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.wf-film-benefits strong {
+  display: block;
+  font: 24px/1.3 var(--serif);
+  color: var(--sea);
+  margin-bottom: 4px;
 }
 .experiences {
   padding-block: 70px 90px;
@@ -739,14 +778,12 @@ dialog h2 {
   nav:not(#wfPublicNav) > a:first-child {
     display: none;
   }
-  .hero {
-    min-height: auto;
-  }
+  .film { grid-template-columns: 1fr; }
   .hero-copy {
     padding: 50px 10%;
   }
-  h1 {
-    font-size: 78px;
+  .hero h1 {
+    font-size: min(10vw, 78px);
   }
   .experience-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -771,12 +808,12 @@ dialog h2 {
   .hero-copy {
     padding: 32px 6%;
   }
-  h1 {
-    font-size: 87px;
+  .hero h1 {
+    font-size: clamp(60px, 19vw, 87px);
   }
   .hero-scene {
-    min-height: 350px;
-    max-height: 480px;
+    aspect-ratio: 9 / 16;
+    max-height: max(125vw, 84svh);
   }
   .editorial-preview {
     min-height: 350px;

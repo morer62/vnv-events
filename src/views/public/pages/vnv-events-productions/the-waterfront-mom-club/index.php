@@ -60,6 +60,8 @@ foreach (array_keys(WaterfrontExperiences::all()) as $slug) {
 echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "experiences" => WaterfrontExperiences::all(),
     "media" => $media,
+    "preview_ready" => is_file($homeMediaDirectory . "club-preview.mp4")
+        && is_file($homeMediaDirectory . "club-preview.webp"),
     "film_ready" => is_file($homeMediaDirectory . "club-film.mp4"),
     "media_url" => ($waterfront_front_door ?? false)
         ? WaterfrontClub::url() . "/media"

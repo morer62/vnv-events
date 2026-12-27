@@ -37,10 +37,11 @@ try {
     assert.equal(response?.status,200);
     const home = await response.text();
     assert.match(home, /id="wfInterestWizard"/);
-    assert.match(home, /<div class="hero-scene">\s*<img[^>]+\/media\/mimosa-cruise\.webp/);
+    assert.match(home, /<video class="wf-hero-preview" muted loop playsinline[^>]+\/media\/club-preview\.webp/);
+    assert.match(home, /<source[^>]+\/media\/club-preview\.mp4/);
     assert.match(home, /<source[^>]+\/media\/club-film\.mp4/);
-    assert.equal((home.match(/<source[^>]+\/media\/[\w-]+\.mp4/g) || []).length,7,
-        'the home includes the original club film and all six experience videos');
+    assert.equal((home.match(/<source[^>]+\/media\/[\w-]+\.mp4/g) || []).length,8,
+        'the home includes the preview, the club film and all six experience videos');
     assert.doesNotMatch(home,/wf-founding-price|Standard annual membership:|\$\d/);
     browser = await chromium.launch({executablePath:process.env.WATERFRONT_QA_CHROME || undefined});
     for (const [width,height,city,county,program] of [

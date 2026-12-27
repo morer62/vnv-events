@@ -33,6 +33,43 @@
       if (event.key === "Escape" && !document.querySelector("dialog[open]")) closeMenu(true);
     });
   }
+  const preview = document.querySelector(".wf-hero-preview");
+  if (preview) {
+    const toggle = document.querySelector(".wf-preview-toggle");
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let enabled = !motion.matches;
+    let visible = false;
+    const syncPreview = () => {
+      if (enabled && visible && !document.hidden && !document.querySelector("dialog[open]")) {
+        preview.play().catch(() => {
+          // A browser may require a tap to start playback.
+          toggle.textContent = "Play preview";
+        });
+      } else {
+        preview.pause();
+      }
+    };
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      enabled = preview.paused;
+      syncPreview();
+    });
+    preview.addEventListener("play", () => { toggle.textContent = "Pause preview"; });
+    preview.addEventListener("pause", () => { toggle.textContent = "Play preview"; });
+    motion.addEventListener("change", () => {
+      enabled = !motion.matches;
+      syncPreview();
+    });
+    document.addEventListener("visibilitychange", syncPreview);
+    const dialogObserver = new MutationObserver(syncPreview);
+    document.querySelectorAll("dialog").forEach(dialog => {
+      dialogObserver.observe(dialog, { attributeFilter: ["open"] });
+    });
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncPreview();
+    }).observe(preview);
+  }
   const dialogs = [...document.querySelectorAll("dialog[data-slug]")];
   let origin = null;
   const partnerWizard = document.querySelector("[data-wf-partner-wizard]");
