@@ -3,10 +3,13 @@
     const form = document.querySelector('[data-wf-card]');
     if (!form) return;
     const endpoint = new URL(form.getAttribute('action'), window.location.href);
-    if (endpoint.origin !== window.location.origin || !endpoint.pathname.endsWith('/membership-access.php')) return;
+    const ticket = form.hasAttribute('data-wf-ticket');
+    if (endpoint.origin !== window.location.origin || (ticket
+        ? !endpoint.pathname.endsWith('/index.php') || endpoint.searchParams.get('view') !== 'tickets'
+        : !endpoint.pathname.endsWith('/membership-access.php'))) return;
     const {provider, key, location: locationId, environment, amount, setup} = form.dataset;
-    const prepareAction = setup === 'card' ? 'card-add' : setup === 'renewal' ? 'subscription-card-prepare' : 'annual-card-prepare';
-    const confirmAction = setup === 'card' ? 'card-confirm' : setup === 'renewal' ? 'subscription-card-confirm' : 'annual-card-confirm';
+    const prepareAction = ticket ? 'ticket-card-prepare' : setup === 'card' ? 'card-add' : setup === 'renewal' ? 'subscription-card-prepare' : 'annual-card-prepare';
+    const confirmAction = ticket ? 'ticket-card-confirm' : setup === 'card' ? 'card-confirm' : setup === 'renewal' ? 'subscription-card-confirm' : 'annual-card-confirm';
     const stripeMode = provider === 'stripe';
     if (!stripeMode && provider !== 'square') return;
     const sdkUrl = stripeMode ? 'https://js.stripe.com/v3/'
@@ -208,6 +211,11 @@
         confirmed = true;
         body.hidden = true;
         open.hidden = true;
+        if (ticket) {
+            report('Payment confirmed. Opening My Tickets…');
+            window.location.replace(new URL('index.php?view=tickets', endpoint).href);
+            return;
+        }
         report(setup ? 'Card saved. Updating your account…' : 'Payment submitted. Updating your membership details…');
         if (form.hasAttribute('data-wf-first-payment')) {
             window.location.replace(new URL('index.php?view=home', endpoint).href);

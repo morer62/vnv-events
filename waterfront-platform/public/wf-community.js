@@ -47,9 +47,10 @@
         const link = document.createElement('a');
         link.href = profile.url;
         link.className = 'wf-map-profile ' + profile.type;
+        if (profile.club_event) link.classList.add('club-event');
         const title = document.createElement('span');
         title.className = 'wf-map-type';
-        title.textContent = categories[profile.category];
+        title.textContent = (profile.club_event ? 'Club event · ' : '') + categories[profile.category];
         const name = document.createElement('strong');
         name.textContent = profile.name;
         const label = document.createElement('small');
@@ -75,14 +76,15 @@
     function addMarker({ city, group }) {
         const bubble = document.createElement('span');
         bubble.className = 'wf-map-bubble';
-        bubble.append(portrait(group[0]));
+        const featured = group.find(item => item.club_event);
+        bubble.append(portrait(featured || group[0]));
         if (group.length > 1) {
             const count = document.createElement('span');
             count.className = 'wf-map-count';
             count.textContent = group.length;
             bubble.append(count);
         }
-        const icon = L.divIcon({ className: 'wf-map-marker experience', html: bubble, iconSize: [52, 52] });
+        const icon = L.divIcon({ className: 'wf-map-marker experience' + (featured ? ' club-event' : ''), html: bubble, iconSize: [52, 52] });
         const label = group.length === 1 ? group[0].name : group.length + ' nearby listings';
         const marker = L.marker(position(city), { icon, title: label, autoPanOnFocus: false }).addTo(markers);
         const element = marker.getElement();
@@ -94,7 +96,8 @@
             dismissPreview();
             selected = element;
             selected.setAttribute('aria-expanded', 'true');
-            previewList.replaceChildren(...group.map(profileLink));
+            const listings = [...group].sort((a,b) => Number(b.club_event) - Number(a.club_event));
+            previewList.replaceChildren(...listings.map(profileLink));
             preview.hidden = false;
             previewList.scrollTop = 0;
             previewList.querySelector('a').focus({ preventScroll: true });

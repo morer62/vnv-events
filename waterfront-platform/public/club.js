@@ -531,3 +531,41 @@ document.querySelectorAll('.wf-listing-media').forEach(panel => {
     };
     panel.addEventListener('change',validate);
 });
+
+// A club conversation stays scoped to its event and account on the server.
+const clubThread = document.querySelector('[data-club-thread]');
+if (clubThread) {
+    const feed = new URL(window.location.href);
+    feed.searchParams.set('feed','1');
+    const isAdmin = clubThread.dataset.admin === '1';
+    const peer = clubThread.dataset.peer;
+    const scrollToLatest = () => { clubThread.scrollTop = clubThread.scrollHeight; };
+    scrollToLatest();
+    async function readClubMessages() {
+        try {
+            if (document.hidden) return;
+            const response = await fetch(feed,{cache:'no-store',credentials:'same-origin'});
+            if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
+            const messages = await response.json();
+            if (messages.length === clubThread.childElementCount) return;
+            const atEnd = clubThread.scrollHeight - clubThread.scrollTop - clubThread.clientHeight < 40;
+            for (const item of messages.slice(clubThread.childElementCount)) {
+                const own = Boolean(Number(item.from_club)) === isAdmin;
+                const line = document.createElement('div');
+                line.className = own ? 'mine' : 'reply';
+                const name = document.createElement('strong');
+                name.textContent = own ? 'You' : peer;
+                const body = document.createElement('p');
+                body.textContent = item.body;
+                line.append(name,body);
+                clubThread.append(line);
+            }
+            if (atEnd) scrollToLatest();
+        } catch {
+            // Keep the conversation visible while the connection recovers.
+        } finally {
+            window.setTimeout(readClubMessages,5000);
+        }
+    }
+    window.setTimeout(readClubMessages,5000);
+}

@@ -27,7 +27,7 @@ namespace Stripe {
                 }
                 public function retrieve(string $id, array $params): object
                 {
-                    if ($params!==['expand'=>['latest_charge']]) throw new \RuntimeException('Missing charge details');
+                    if ($params!==['expand'=>['latest_charge','payment_method']]) throw new \RuntimeException('Missing charge details');
                     return $this->intent;
                 }
             };

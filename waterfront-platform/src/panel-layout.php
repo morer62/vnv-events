@@ -53,6 +53,7 @@ function panelNavigation(array $u, array $home): array
             ['Interest Insights', '?view=operations&section=interest-insights', 'chart', 'interest-insights'],
             ['Membership requests', '?view=operations&section=membership', 'ticket', 'membership'],
             ['Experiences', '?view=operations&section=events', 'calendar', 'events'],
+            ...(!empty($home['club_chat']) ? [['Club messages','?view=club-chat','chat','club-chat']] : []),
             ['CRM', '?view=operations&section=crm', 'users', 'crm'],
             ...($home['community_enabled'] ? [['Memories & Moderation', '?view=operations&section=moderation', 'image', 'moderation']] : []),
         ], 'Settings'=>[
@@ -77,9 +78,15 @@ function panelNavigation(array $u, array $home): array
         ['Payment Methods',MembershipBilling::paymentUrl().'?section=cards','card','payment-methods'],
         ['Payment History',MembershipBilling::paymentUrl().'?section=history','chart','payment-history'],
     ] : [['My Membership','?view=membership','crown','membership']];
+    $clubLinks=[
+        ['Club events','?view=experiences&club=1','crown','club-events'],
+        ...(!empty($home['ticket_access']) ? [['My Tickets','?view=tickets','ticket','tickets']] : []),
+        ...(!empty($home['club_chat']) ? [['Club messages','?view=club-chat','chat','club-chat']] : []),
+    ];
     if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
         $links=[['Home','?view=home','home','home']];
         if (!empty($home['discovery_preview'])) {
+            array_push($links,...$clubLinks);
             $links[]=['Discover','?view=experiences','calendar','experiences'];
             $links[]=['My Events','?view=mine','ticket','mine'];
             $links[]=['This Week','?view=week','calendar','week'];
@@ -97,7 +104,7 @@ function panelNavigation(array $u, array $home): array
         return ['My club'=>$links];
     }
     return ['My club'=>[
-        ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
+        ['Home', '?view=home', 'home', 'home'], ...$clubLinks, ['Discover', '?view=experiences', 'calendar', 'experiences'],
         ...(!empty($home['sponsor_active']) ? [['Hosted Experiences', '?view=hosted-experiences', 'calendar', 'hosted-experiences']] : []),
         ...(!empty($home['host_crm']) ? [['Guest CRM', '?view=guest-crm', 'users', 'guest-crm']] : []),
         ['My Events', '?view=mine', 'ticket', 'mine'],
@@ -136,8 +143,9 @@ function openPanel(array $u, array $home, string $view, string $section): void
         'users'=>inputText($_GET,'tab')==='members'?'membership':'users',
         'crm-settings','crm-lead','crm-history'=>'crm',default=>$section,
     } : match ($view) { 'delete'=>'settings', 'member-profile','club-profile'=>'profile', default=>$view };
+    if ($view==='experiences' && inputText($_GET,'club')==='1') $key='club-events';
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
-        default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
+        default=>($home['onboarding_program'] ?? '')==='sponsor' || !empty($home['sponsor_active']) ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);
     $entry = in_array($view,['billing','payment-methods','payment-history'],true) ? 'index.php' : '';
     $label = $role;

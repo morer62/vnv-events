@@ -36,6 +36,10 @@ final class EmbeddedStripe
 
     private static function metadata(array $offer, bool $sandbox): array
     {
+        if (isset($offer['experience_id'])) {
+            return ['waterfront_program'=>'club_ticket','waterfront_flow'=>'ticket',
+                'ticket_id'=>$offer['id'],'experience_id'=>$offer['experience_id'],'user_id'=>$offer['user_id']];
+        }
         return [
             'waterfront_program' => $sandbox ? 'membership_sandbox' : 'membership',
             'offer_id' => $offer['id'],
@@ -124,11 +128,14 @@ final class EmbeddedStripe
                 throw self::review();
             }
             $result=['status'=>'confirmed','reference'=>$reference,'payment'=>$reference];
-            if ($intent->setup_future_usage==='off_session' && is_object($intent->payment_method)
+            if (($intent->setup_future_usage ?? null)==='off_session' && is_object($intent->payment_method)
                 && $intent->payment_method->id===$charge->payment_method && $intent->payment_method->customer===$intent->customer) {
                 $result['card']=$intent->payment_method;
             }
             return $result;
+        }
+        if ($status === 'canceled' && isset($offer['experience_id']) && $intent->amount_received===0) {
+            return ['status'=>'cancelled','reference'=>$reference];
         }
         if ($status === 'processing') return ['status'=>'pending','reference'=>$reference];
         if (!in_array($status, ['requires_payment_method','requires_confirmation','requires_action'], true)
@@ -141,6 +148,18 @@ final class EmbeddedStripe
         }
         return ['status'=>'ready','reference'=>$reference,'client_secret'=>$intent->client_secret,
             'action_required'=>$status==='requires_action'];
+    }
+
+    public function expireTicket(array $sale): array
+    {
+        $state=$this->retrieve($sale,$this->sandbox,$sale['reference']);
+        if ($state['status']!=='ready') return $state;
+        try {
+            $this->client->paymentIntents->cancel($sale['reference']);
+        } catch (\Stripe\Exception\InvalidRequestException) {
+            // A concurrent confirmation may have won the race.
+        }
+        return $this->retrieve($sale,$this->sandbox,$sale['reference']);
     }
 
     public function chargeSaved(array $offer,bool $sandbox,string $reference,string $method): array

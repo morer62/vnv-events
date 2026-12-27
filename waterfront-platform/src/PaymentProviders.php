@@ -103,7 +103,8 @@ final class PaymentProviders
 
     private function hasPendingCheckouts(): bool
     {
-        return (bool)$this->query("SELECT 1 FROM club_membership_subscriptions WHERE state NOT IN ('canceled','expired','test_complete') LIMIT 1")->fetchColumn()
+        return (bool)$this->query("SELECT 1 FROM club_ticket_sales WHERE status='pending' LIMIT 1")->fetchColumn()
+            || (bool)$this->query("SELECT 1 FROM club_membership_subscriptions WHERE state NOT IN ('canceled','expired','test_complete') LIMIT 1")->fetchColumn()
             || (int)$this->query("SELECT COUNT(*) FROM club_membership_checkouts c LEFT JOIN club_membership_terms t
             ON t.offer_id=c.offer_id WHERE t.offer_id IS NULL")->fetchColumn() > 0
             || (int)$this->query("SELECT COUNT(*) FROM club_membership_sandbox_checkouts c
@@ -212,7 +213,7 @@ final class PaymentProviders
         }
         if (!in_array($provider['provider_type'],['stripe','square'],true)) throw new ClubError('Unsupported provider.',409);
         if ($this->hasPendingCheckouts()) {
-            throw new ClubError('Resolve outstanding membership checkouts before changing the active provider.', 409);
+            throw new ClubError('Resolve outstanding payments before changing the active provider.', 409);
         }
         $this->db->beginTransaction();
         try {
@@ -233,7 +234,7 @@ final class PaymentProviders
         $provider = $this->row($id) ?? throw new ClubError('Payment provider not found.', 404);
         if ((int)$provider['is_active'] !== 1) return;
         if ($this->hasPendingCheckouts()) {
-            throw new ClubError('Resolve outstanding membership checkouts before deactivating the provider.', 409);
+            throw new ClubError('Resolve outstanding payments before deactivating the provider.', 409);
         }
         $this->query('UPDATE club_payment_providers SET is_active=0,updated_by=?,updated_at=? WHERE id=?',
             [$operator['id'],time(),$id]);
@@ -305,6 +306,15 @@ final class PaymentProviders
             'square'=>$provider['location_id']!=='' && $provider['public_key']!=='' && $provider['secret_key']!=='',
             default=>false,
         };
+    }
+
+    public function ticketConfig(): ?array
+    {
+        $mode=$this->membershipMode();
+        if (!$mode) return null;
+        $provider=$this->activeCredentials();
+        if (!$provider || $provider['provider_type']!=='stripe' || $provider['environment']!==$mode) return null;
+        return ['type'=>'stripe','key'=>$provider['public_key'],'environment'=>$mode,'id'=>$provider['id']];
     }
 
     public function annualPublicConfig(string $email): ?array

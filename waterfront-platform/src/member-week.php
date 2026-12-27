@@ -9,7 +9,9 @@ $items = $home['discovery_preview'] ? array_filter($home['experiences'],static f
 $states = ['confirmed'=>'Confirmed','requested'=>'Awaiting organizer confirmation',
     'invited'=>'Invitation','waitlist'=>'Waiting list'];
 $counts = ['My plans'=>0,'Interested'=>0,'Explore'=>0];
+$reservedByEvent=array_column($home['reservations'],null,'experience_id');
 foreach ($items as &$item) {
+    if ($item['method']==='paid' && isset($reservedByEvent[$item['id']])) $item['status']='confirmed';
     $item['status'] ??= '';
     $item['checked_in_at'] ??= null;
     $item['saved'] = in_array($item['id'],$interests??[],true);
@@ -33,6 +35,16 @@ unset($item);
     <?php foreach ($counts as $label=>$count): ?><span><?= h($label) ?> <strong><?= $count ?></strong></span><?php endforeach; ?>
 </div>
 <?php if (!$items): ?><p>No club experiences this week. <a href="?view=experiences">Browse upcoming experiences</a></p><?php endif; ?>
+<?php $highlighted=array_filter($items,static fn($event)=>$event['club_event'] && $event['ends_at']>time());
+if ($highlighted): ?>
+    <div class="wf-club-featured"><p class="kicker">Club highlights</p>
+    <?php foreach ($highlighted as $featured): ?>
+        <a class="wf-home-event wf-club-pick" href="?view=experiences&amp;details=<?= h($featured['id']) ?>#discover-details">
+            <time><?= h(eastern($featured['starts_at'])) ?></time><strong><?= h($featured['title']) ?></strong>
+        </a>
+    <?php endforeach; ?>
+    </div>
+<?php endif; ?>
 <?php $day=''; foreach ($items as $item):
     $date = $monday->setTimestamp((int)$item['starts_at']);
     $label = $date->format('l, M j');
@@ -42,7 +54,7 @@ unset($item);
     if ($item['status']==='requested' && $item['reported_at']) $badge='Payment reported · awaiting verification';
     if ($item['status']==='confirmed' && $item['method']==='organizer' && !$item['checked_in_at']) $badge=$item['verified_at']?'Payment verified by organizer':'Confirmed by organizer';
     ?>
-    <article class="wf-club-event-card wf-week-item" data-event="<?= h($item['id']) ?>" id="week-<?= h($item['id']) ?>">
+    <article class="wf-club-event-card wf-week-item<?= $item['club_event']?' wf-club-pick':'' ?>" data-event="<?= h($item['id']) ?>" id="week-<?= h($item['id']) ?>">
         <time datetime="<?= h($date->format(DATE_ATOM)) ?>"><?= h($date->format('g:i A')) ?></time>
         <div><span class="wf-user-badge<?= $item['status']==='confirmed'?' is-active':'' ?>"><?= h($badge) ?></span>
             <h3><?= h($item['title']) ?></h3><p><?= h($item['location']) ?></p>

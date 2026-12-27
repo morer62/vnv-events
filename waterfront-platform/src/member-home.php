@@ -114,8 +114,15 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             ['This Week',isset($map)?'#my-calendar':'?view=week','calendar'], ['Member Privileges','?view=my-benefits','crown'],
             $communityLink, ['My Membership',$billingHref,'card'],
         ]);
+        if ($discover && $home['ticket_access']) {
+            array_unshift($shortcuts,['Club events','?view=experiences&club=1','crown'],['My Tickets','?view=tickets','ticket']);
+            if ($sponsorHome && isset($map)) {
+                $shortcuts[]=$communityLink;
+                $shortcuts[]=['This Week','#my-calendar','calendar'];
+            }
+        }
     ?>
-    <nav class="wf-lounge-shortcuts" aria-label="Club shortcuts">
+    <nav class="wf-lounge-shortcuts<?= count($shortcuts)===6?' wf-six-shortcuts':'' ?>" aria-label="Club shortcuts">
         <?php foreach ($shortcuts as [$label,$href,$icon]): ?>
         <a href="<?= h($href) ?>"><?= panelIcon($icon) ?><span><?= h($label) ?></span></a>
         <?php endforeach; ?>

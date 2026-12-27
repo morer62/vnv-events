@@ -1072,3 +1072,37 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
 .wf-billing-editor input{width:100%;min-height:44px}
 .wf-panel #content .wf-billing-editor button{min-height:44px;border-radius:.6rem}
 @media(max-width:420px){.wf-panel #content .wf-billing-card{grid-template-columns:1fr}.wf-panel #content .wf-billing-card .wf-billing-next>:is(form,form button){width:100%}}
+
+.wf-panel #content .wf-club-pick {
+    border: 1px solid #bc9046;
+    background: linear-gradient(120deg,#fffaf0,#fffefb);
+    box-shadow: inset 0 0 0 2px #fff,0 .25rem .85rem #6e522013;
+}
+.wf-panel #content .wf-club-pick :is(.kicker,.wf-club-event-category) { color:#745020; }
+.wf-panel #content .wf-club-featured { display:grid; gap:.6rem; margin:1rem 0 1.35rem; }
+.wf-panel #content .wf-club-featured a {
+    display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; padding:.85rem 1rem;
+    border-radius:.85rem; text-decoration:none; color:#173e33;
+}
+.wf-club-featured a:hover strong { text-decoration:underline; }
+.wf-panel #content .wf-club-tiers { margin-top:1.5rem; }
+.wf-panel #content .wf-club-tiers .wf-ticket-card { display:grid; gap:.55rem; align-content:start; }
+.wf-panel #content .wf-club-tiers .wf-ticket-card :is(p,h4) { margin:0; }
+.wf-panel #content .wf-club-tiers a.button { width:fit-content; margin-top:.4rem; }
+.wf-panel #content .wf-ticket-checkout,.wf-panel #content .wf-club-thread { max-width:48rem; margin-inline:auto; }
+.wf-panel #content .wf-ticket-checkout .wf-embedded-payment { margin-top:1.25rem; }
+.wf-panel #content .wf-club-thread [role=log] {
+    display:flex; flex-direction:column; gap:.9rem; max-height:48vh; overflow-y:auto; margin:1rem 0;
+}
+.wf-panel #content .wf-club-thread :is(.mine,.reply) {
+    padding:.85rem 1rem; max-width:85%; border-radius:1.1rem; background:#edf3eb; align-self:flex-start;
+}
+.wf-panel #content .wf-club-thread .mine { align-self:flex-end; background:#f7ecd7; }
+.wf-panel #content .wf-club-thread [role=log] p { white-space:pre-wrap; margin:.25rem 0 0; }
+.wf-panel #content .wf-club-thread textarea { width:100%; }
+.wf-panel #content .wf-club-event-card code { overflow-wrap:anywhere; color:#30564a; font-size:.85rem; }
+.wf-lounge-shortcuts.wf-six-shortcuts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media(max-width:440px) {
+    .wf-lounge-shortcuts.wf-six-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .wf-panel #content .wf-club-thread :is(.mine,.reply) { max-width:94%; }
+}

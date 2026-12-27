@@ -23,10 +23,24 @@ $canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
 <section class="wf-event-full wf-ticket-layout" id="experience-tickets" aria-labelledby="wf-ticket-title">
     <div class="wf-ticket-heading">
         <div><h4 id="wf-ticket-title">Tickets</h4>
-            <p><?= $canConfigureTickets ? 'Configure ticket types, stages and places before publishing. Paid ticket sales are not enabled.' : 'Ticket configuration is read-only. Manage guests in Reservations &amp; Check-in.' ?></p>
+            <p><?= $canConfigureTickets ? 'Set each ticket type, sales window and allocation. Members and sponsors can buy either category.' : 'Ticket configuration is read-only. Manage arrivals in Reservations &amp; Check-in.' ?></p>
         </div>
-        <span class="wf-user-badge"><?= h($canConfigureTickets ? 'Draft setup' : ($e['method'] === 'manual' ? 'Manual admissions' : ($e['method'] === 'free' ? 'Free RSVP' : 'Read-only'))) ?></span>
+        <span class="wf-user-badge"><?= h($canConfigureTickets ? 'Draft setup' : match($e['method']) {'manual'=>'Manual admissions','free'=>'Free RSVP','paid'=>'Online sales',default=>'Read-only'}) ?></span>
     </div>
+    <?php if ($e['method']==='paid' && !$mobilePanel && !PlayReview::enabled()):
+        $sold=$club->ticketSales()->receipts($u,$eventId); ?>
+        <section class="wf-ticket-card">
+            <h5><?= count($sold) ?> tickets sold · <?= h(MembershipBilling::dollars((int)array_sum(array_column($sold,'amount_cents')))) ?> USD</h5>
+            <ul class="wf-ticket-list">
+            <?php foreach ($sold as $sale): ?>
+                <li><strong><?= h($sale['buyer']) ?> · <?= h($sale['ticket_type']) ?></strong>
+                    <span><?= h(MembershipBilling::dollars((int)$sale['amount_cents'])) ?></span>
+                    <p><?= h(ucfirst($sale['ticket_category']).' · '.$sale['stage'].' · '.eastern($sale['verified_at'])) ?></p>
+                </li>
+            <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
     <?php if (!empty($e['host_organization']) && $e['status']==='published'): $admissions=$club->experienceAdmissions($u,$eventId); ?>
     <section class="wf-ticket-card" aria-labelledby="wf-admissions-title">
         <h5 id="wf-admissions-title">Admission summary</h5>
@@ -47,7 +61,7 @@ $canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
             <?php if ($typeNames): ?>
                 <ul class="wf-ticket-list">
                 <?php foreach ($ticketConfig['types'] as $type): ?>
-                    <li><strong><?= h($type['name']) ?></strong><span><?= h(MembershipBilling::dollars((int)$type['price_cents'])) ?></span>
+                    <li><strong><?= h(ucfirst($type['category']).' · '.$type['name']) ?></strong><span><?= h(MembershipBilling::dollars((int)$type['price_cents'])) ?></span>
                         <?php if ($type['description'] !== ''): ?><p><?= h($type['description']) ?></p><?php endif; ?>
                     </li>
                 <?php endforeach; ?>
@@ -58,6 +72,7 @@ $canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
                 <?php startForm('ticket-draft-configure', ['experience'=>$eventId, 'kind'=>'type']); ?>
                 <div class="wf-ticket-fields">
                     <label>Ticket name <input name="name" required maxlength="120"></label>
+                    <label>Category <select name="ticket_category"><option value="general">General</option><option value="sponsor">Sponsor</option></select></label>
                     <label>Price in USD <?= wfMoneyInput('price') ?></label>
                     <label class="wf-ticket-span">Description <textarea name="description" rows="2" maxlength="500"></textarea></label>
                 </div>
@@ -112,6 +127,11 @@ $canConfigureTickets = $e['status'] === 'draft' && !$showArchive;
             </div>
             <?php button('Save inventory'); ?>
             </details>
+        <?php endif; ?>
+        <?php if ($canConfigureTickets && !isset($e['host_organization']) && !$mobilePanel && !PlayReview::enabled()
+            && array_sum(array_column($ticketConfig['inventory'],'quantity'))>0): ?>
+            <p><?= (int)array_sum(array_column($ticketConfig['inventory'],'quantity')) ?> of <?= (int)$e['capacity'] ?> places allocated. Prices and quantities are fixed once published.</p>
+            <?php startForm('publish-paid-experience',['experience'=>$eventId]); button('Publish & sell tickets'); ?>
         <?php endif; ?>
     </section>
 </section>

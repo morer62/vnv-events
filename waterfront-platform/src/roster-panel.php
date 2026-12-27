@@ -18,7 +18,7 @@ $checkedIn=count(array_filter($arrivals,static fn($row)=>!empty($row['checked_in
 <table class="wf-user-table wf-roster-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Guest</th><th scope="col" role="columnheader">Reservation</th><th scope="col" role="columnheader">Arrival</th></tr></thead><tbody role="rowgroup">
 <?php foreach ($arrivals as $row): ?><tr role="row"><td role="cell" class="wf-roster-guest"><?= h($row['name']) ?>
 <?php if ($row['verified_at']): ?><br><span class="wf-user-badge is-active">Payment verified</span><?php endif; ?>
-</td><td role="cell" class="wf-roster-reference"><span class="wf-roster-inline-label" aria-hidden="true">Reservation</span><code><?= h($row['id']) ?></code><?php if ($row['ticket_type']): ?><br><?= h($row['ticket_type']) ?> · Complimentary<?php endif; ?></td>
+</td><td role="cell" class="wf-roster-reference"><span class="wf-roster-inline-label" aria-hidden="true">Reservation</span><code><?= h($row['id']) ?></code><?php if ($row['ticket_type']): ?><br><?= h($row['ticket_type']) ?> · <?= $row['paid_ticket']?'Paid':'Complimentary' ?><?php endif; ?></td>
 <td role="cell" class="wf-roster-action"><?php if ($row['checked_in_at']): ?><span class="wf-user-badge is-active">Arrival recorded</span>
 <?php elseif ($rosterContext['state']==='open'): startForm('check-in',['experience'=>$rEvent['id'],'reservation'=>$row['id']]); button('Check in');
 else: ?><span class="wf-user-badge is-pending">Not checked in</span><?php endif; ?></td></tr><?php endforeach; ?>

@@ -798,7 +798,7 @@ try {
         $db->exec("INSERT INTO club_experiences VALUES ('".Club::issueId()."','Waterfront walk','A morning walk.','solo','Park, Fort Lauderdale',".($now+86400).",".($now+90000).",".($now+85000).",20,'published','free')");`]);
     for (const {page,program} of profiles) {
         await page.goto(origin+'/club/index.php?view=home');
-        await page.locator('#wf-sidebar').getByRole('link',{name:'Experience map',exact:true}).waitFor({state:'attached'});
+        await page.locator('#wf-sidebar').getByRole('link',{name:'Experience map',exact:true,includeHidden:true}).waitFor({state:'attached'});
         await page.locator('#wf-map.leaflet-container').waitFor();
         assert.equal(await page.locator('#community [data-kind=member]').count(),0);
         assert.equal(await page.locator('#community [data-share-city]').count(),0);

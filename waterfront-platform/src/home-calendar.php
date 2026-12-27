@@ -20,6 +20,19 @@ $hasEvents=false;
         </div>
         <a class="wf-lounge-text-link" href="?view=mine">My events <?= panelIcon('arrow') ?></a>
     </header>
+    <?php $highlights=array_filter($map['events'],static fn($event)=>$event['club_event'] && $event['starts_at']>=$calendar['first'] && $event['starts_at']<$calendar['until']); ?>
+    <?php if ($highlights): ?>
+        <div class="wf-club-featured">
+            <p class="kicker">Club highlights</p>
+            <?php foreach ($highlights as $highlight): ?>
+                <a class="wf-home-event wf-club-pick" href="<?= h($eventHref($highlight['id'])) ?>">
+                    <time><?= h(eastern($highlight['starts_at'])) ?></time>
+                    <strong><?= h($highlight['title']) ?></strong>
+                    <span><?= isset($plans[$highlight['id']])?'My plans':($highlight['method']==='paid'?'Tickets':'Club event') ?></span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
     <nav aria-label="Calendar week">
         <a href="<?= h($weekUrl($calendar['previous'])) ?>" aria-label="Previous week">←</a>
         <strong><?= h($calendar['label']) ?></strong>
@@ -53,7 +66,7 @@ $hasEvents=false;
                     'confirmed'=>'Confirmed', 'personal'=>'My plan', 'requested'=>'Awaiting confirmation',
                     'invited'=>'Invited', 'waitlist'=>'Waitlist', default=>!empty($event['own_host'])?'Hosting':Club::CATEGORIES[$event['category']],
                 }; ?>
-                <a href="<?= h($eventHref($event['id'])) ?>" class="wf-home-event">
+                <a href="<?= h($eventHref($event['id'])) ?>" class="wf-home-event<?= $event['club_event']?' wf-club-pick':'' ?>">
                     <time datetime="<?= h(gmdate(DATE_ATOM,(int)$event['starts_at'])) ?>"><?= h((new DateTimeImmutable('@'.$event['starts_at']))->setTimezone(new DateTimeZone('America/New_York'))->format('g:i A')) ?></time>
                     <strong><?= h($event['title']) ?></strong>
                     <span><?= h($state) ?></span>

@@ -1,9 +1,13 @@
 <?php
 $categories=array_intersect_key($home['categories'],array_flip(array_column($home['experiences'],'category')));
 $visible=$category===''?$home['experiences']:array_filter($home['experiences'],static fn(array $event):bool=>$event['category']===$category);
+$clubOnly=inputText($_GET,'club')==='1';
+if ($clubOnly) $visible=array_filter($visible,static fn($event)=>$event['club_event']);
+usort($visible,static fn($a,$b)=>(int)$b['club_event']<=>(int)$a['club_event']);
 ?>
 <?php if ($categories): ?><nav class="wf-club-event-filters" aria-label="Experience categories">
-    <a href="?view=experiences"<?= $category===''?' aria-current="page"':'' ?>>All experiences</a>
+    <a href="?view=experiences&amp;club=1"<?= $clubOnly?' aria-current="page"':'' ?>>Club events</a>
+    <a href="?view=experiences"<?= !$clubOnly && $category===''?' aria-current="page"':'' ?>>All experiences</a>
     <?php foreach ($categories as $key=>$label): ?>
         <a href="?view=experiences&amp;category=<?= h($key) ?>"<?= $category===$key?' aria-current="page"':'' ?>><?= h($label) ?></a>
     <?php endforeach; ?>
@@ -15,9 +19,9 @@ $visible=$category===''?$home['experiences']:array_filter($home['experiences'],s
 <?php foreach ($visible as $item):
     $date=(new DateTimeImmutable('@'.(int)$item['starts_at']))->setTimezone(new DateTimeZone('America/New_York'));
     $status=$reservationsPerEvent[$item['id']]['status'] ?? '';
-    $kind=match($item['method']) {'free'=>'Free RSVP','organizer'=>'Organizer registration','manual'=>'Complimentary tickets',default=>'Registration details'};
+    $kind=match($item['method']) {'paid'=>'Tickets available','free'=>'Free RSVP','organizer'=>'Organizer registration','manual'=>'Complimentary tickets',default=>'Registration details'};
 ?>
-<article class="wf-club-event-card">
+<article class="wf-club-event-card<?= $item['club_event']?' wf-club-pick':'' ?>">
     <?php if (!empty($item['has_cover'])): ?>
         <a href="<?= h($discoveryUrl.'&details='.$item['id']) ?>#discover-details" aria-label="<?= h('Open '.$item['title']) ?>">
             <img class="wf-event-thumb" src="?view=experience-photo&amp;id=<?= h($item['id']) ?>&amp;slot=0" alt="" loading="lazy">
@@ -25,7 +29,7 @@ $visible=$category===''?$home['experiences']:array_filter($home['experiences'],s
     <?php endif; ?>
     <div class="wf-club-event-card-top">
         <span class="wf-club-event-date" aria-hidden="true"><span><?= h($date->format('M')) ?></span><strong><?= h($date->format('j')) ?></strong></span>
-        <span class="wf-club-event-category"><?= h($home['categories'][$item['category']] ?? '') ?></span>
+        <span class="wf-club-event-category"><?= $item['club_event']?'Club event · ':'' ?><?= h($home['categories'][$item['category']] ?? '') ?></span>
     </div>
     <h2><?= h($item['title']) ?></h2>
     <?php if (!empty($item['host_organization'])): ?><p><?= h($item['host_organization']) ?></p><?php endif; ?>

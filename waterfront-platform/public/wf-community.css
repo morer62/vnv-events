@@ -208,6 +208,11 @@
 .wf-map-marker, .wf-map-face { --accent: var(--green); }
 .wf-map-marker.sponsor, .wf-map-face.sponsor { --accent: var(--gold); }
 .wf-map-marker.experience, .wf-map-face.experience { --accent: #71537a; }
+.wf-map-marker.experience.club-event { --accent:#a67629; }
+.wf-map-marker.club-event .wf-map-bubble { outline: 4px solid #d4ac5a; outline-offset: 1px; }
+.wf-map-marker.club-event .wf-map-count { background:#72501d; }
+.wf-community .wf-map-profile.experience.club-event { border-color:#bd8f40; background:#fff6df; }
+.wf-community .wf-map-profile.experience.club-event :is(.wf-map-type,small) { color:#77521e; }
 .wf-map-marker.mixed { --accent: var(--ink); }
 .wf-map-bubble, .wf-map-face {
     display: grid;

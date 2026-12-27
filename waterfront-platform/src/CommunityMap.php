@@ -94,6 +94,7 @@ final class CommunityMap
                 $place=self::cityFor((string)$addresses[$eventId],$cities) ?? self::cityFor($event['location'],$cities);
                 $host=$sponsors[$event['host_id']??'']??null;
                 $entry=['name'=>$event['title'],'type'=>'experience','category'=>$event['category'],
+                    'club_event'=>!empty($event['club_event']),
                     'photo'=>!empty($event['has_cover']) ? '?view=experience-photo&id='.$eventId.'&slot=0' : '',
                     'day'=>ExperienceCalendar::localTime($event['starts_at'])->format('Y-m-d'),
                     'date'=>ExperienceCalendar::localDate($event['starts_at']),

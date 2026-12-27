@@ -197,6 +197,18 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
     }
     $u = clubAccess($club, $token);
     switch ($action) {
+        case 'ticket-card-prepare':
+        case 'ticket-card-confirm':
+            try {
+                return $action==='ticket-card-prepare' ? $club->ticketSales()->prepare($u,$data)
+                    : $club->ticketSales()->confirm($u,inputText($data,'reference'));
+            } catch (\Stripe\Exception\ApiErrorException $error) {
+                error_log('Waterfront ticket payment failed ('.get_class($error).').');
+                throw new ClubError('Please check your ticket status before trying again.',503);
+            }
+        case 'club-event-message':
+            $club->sendEventMessage($u,inputText($data,'experience'),inputText($data,'member'),inputText($data,'body'));
+            return ['message'=>'Message sent.'];
         case 'website-interest-transition':
             $tab = $club->websiteRequests()->transition($u, inputText($data,'request'), inputText($data,'transition'));
             return ['message'=>'Website request updated.', 'request_tab'=>$tab];
@@ -422,7 +434,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'The host can now make the requested changes and resubmit.','experience'=>$id];
         case 'ticket-draft-configure':
             $club->saveTicketConfiguration($u,inputText($data,'experience'),inputText($data,'kind'),$data);
-            return ['message'=>'Ticket draft saved. Paid sales are not available yet.'];
+            return ['message'=>'Ticket draft saved.'];
         case 'update-experience':
             $club->updateExperience($u, inputText($data, 'experience'), array_filter($data, 'is_scalar'),postedExperienceMedia($data,$files));
             return ['message'=>'Draft updated.'];
@@ -442,12 +454,14 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message' => isChecked($data, 'assigned') ? 'Staff member assigned.' : 'Staff member unassigned.'];
         case 'publish-experience':
         case 'publish-manual-experience':
+        case 'publish-paid-experience':
         case 'publish-organizer-experience':
         case 'cancel-experience':
             $club->publishExperience($u, inputText($data, 'experience'), $action !== 'cancel-experience', $action === 'publish-manual-experience',
-                $action==='publish-organizer-experience'?inputText($data,'organizer_revision'):null);
+                $action==='publish-organizer-experience'?inputText($data,'organizer_revision'):null,$action==='publish-paid-experience');
             return ['message'=>match($action) {
                 'publish-manual-experience'=>'Experience published for complimentary admissions only.',
+                'publish-paid-experience'=>'Club experience published with online ticket sales.',
                 'publish-experience'=>'Experience published.',
                 'publish-organizer-experience'=>'Experience published with organizer registration.',
                 default=>'Experience cancelled.',

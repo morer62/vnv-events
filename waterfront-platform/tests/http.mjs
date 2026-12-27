@@ -777,7 +777,7 @@ try {
                     await workspace.getByRole('heading',{name:'Your sponsor workspace'}).waitFor();
                     await assertPrimary(workspace.getByRole('link',{name:'Manage Experiences',exact:true}));
                     const sponsorShortcuts=workspace.getByRole('navigation',{name:'Club shortcuts'});
-                    assert.deepEqual(await sponsorShortcuts.getByRole('link').allTextContents(),['Hosted Experiences','My Membership','Club Experiences','Payment History']);
+                    assert.deepEqual(await sponsorShortcuts.getByRole('link').allTextContents(),['Club events','My Tickets','Hosted Experiences','My Membership','Club Experiences','Payment History','Find profiles','This Week']);
                     await workspace.getByRole('heading',{name:hostTitle,exact:true}).waitFor();
                     await assertPrimary(workspace.getByRole('link',{name:'Guest list & check-in'}));
                     assert.match(await workspace.getByRole('link',{name:'Guest list & check-in'}).getAttribute('href'),new RegExp('event='+hostEventId+'#roster-results$'));
@@ -998,7 +998,7 @@ try {
                     assert.equal(await home.getByText('Membership active',{exact:true}).count(),1);
                     assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
                     const shortcuts=home.getByRole('navigation',{name:'Club shortcuts'});
-                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['This Week','Member Privileges','Find profiles','My Membership']);
+                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['Club events','My Tickets','This Week','Member Privileges','Find profiles','My Membership']);
                     await shortcuts.getByRole('link',{name:'This Week'}).click();
                     await home.locator('#my-calendar').getByRole('link',{name:'Open weekly agenda'}).click();
                     await page.locator('.wf-week').waitFor();

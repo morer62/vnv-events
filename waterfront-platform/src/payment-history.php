@@ -2,7 +2,13 @@
 $periods=[];
 $timezone=new DateTimeZone('America/New_York');
 $previewLedger=$annualGate['sandbox'] && $u['status']==='pending';
-foreach ($annualBilling->paymentHistory($u,$previewLedger) as $payment) {
+$payments=$annualBilling->paymentHistory($u,$previewLedger);
+foreach ($home['tickets'] ?? [] as $ticket) {
+    $payments[]=['kind'=>'ticket','concept'=>$ticket['title'].' · '.$ticket['ticket_type'],
+        'period'=>'','starts_at'=>null,'ends_at'=>null]+$ticket;
+}
+usort($payments,static fn($a,$b)=>(int)$b['verified_at']<=>(int)$a['verified_at']);
+foreach ($payments as $payment) {
     $date=(new DateTimeImmutable('@'.$payment['verified_at']))->setTimezone($timezone);
     $month=$date->format('F Y');
     $periods[$month][]=$payment;
@@ -16,11 +22,12 @@ foreach ($annualBilling->paymentHistory($u,$previewLedger) as $payment) {
         <nav class="wf-billing-links" aria-label="Membership">
             <a href="<?= h(MembershipBilling::paymentUrl()) ?>">← My Membership</a>
             <a href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a>
+            <?php if (!empty($home['ticket_access'])): ?><a href="index.php?view=tickets">My Tickets</a><?php endif; ?>
         </nav>
         <?php if (!$periods): ?>
             <section class="wf-billing-card" aria-label="Payment status">
                 <div><h3>No payments recorded</h3>
-                    <p>Your confirmed membership payments will appear here.</p>
+                    <p>Your confirmed membership payments will appear here, along with ticket purchases.</p>
                 </div>
                 <?php if ($annualDirect && !$annualDirect['verified_at'] && !$annualSandboxConfirmed): ?>
                     <a class="button" href="<?= h(MembershipBilling::paymentUrl()) ?>">Choose a plan and pay</a>
@@ -32,13 +39,13 @@ foreach ($annualBilling->paymentHistory($u,$previewLedger) as $payment) {
                 <summary><span><?= h($month) ?></span><strong><?= h(MembershipBilling::dollars((int)array_sum(array_column($payments,'amount_cents')))) ?> USD</strong></summary>
                 <ul class="wf-billing-history">
                 <?php foreach ($payments as $payment):
-                    $concept=MembershipBilling::displayConcept($payment['concept']);
+                    $concept=$payment['kind']==='ticket'?$payment['concept']:MembershipBilling::displayConcept($payment['concept']);
                     if ($payment['period']==='month') $concept=str_replace('annual','monthly',$concept);
                 ?>
                     <li>
-                        <div><strong><?= h($concept) ?></strong></div>
+                        <div><strong><?php if ($payment['kind']==='ticket'): ?><a href="index.php?view=tickets#ticket-<?= h($payment['id']) ?>"><?= h($concept) ?></a><?php else: ?><?= h($concept) ?><?php endif; ?></strong></div>
                         <span class="wf-billing-history-amount"><?= h(MembershipBilling::dollars((int)$payment['amount_cents'])) ?></span>
-                        <small><?= h(MembershipBilling::date((int)$payment['verified_at'])) ?> · <?= $payment['kind']==='renewal'?'Renewal':'Initial payment' ?></small>
+                        <small><?= h(MembershipBilling::date((int)$payment['verified_at'])) ?> · <?= match($payment['kind']) {'ticket'=>'Club ticket','renewal'=>'Renewal',default=>'Initial payment'} ?></small>
                         <?php if ($payment['starts_at'] && $payment['ends_at']): ?>
                             <small>Membership period · <?= h(profileDate((int)$payment['starts_at'])) ?> – <?= h(profileDate((int)$payment['ends_at']-1)) ?></small>
                         <?php endif; ?>

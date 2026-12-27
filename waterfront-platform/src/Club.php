@@ -11,6 +11,7 @@ final class ClubError extends RuntimeException
 
 require_once __DIR__ . '/ExperienceMedia.php';
 require_once __DIR__ . '/HostGuests.php';
+require_once __DIR__ . '/ClubTicketSales.php';
 
 final class Club
 {
@@ -42,6 +43,17 @@ final class Club
     public function billing(): MembershipBilling { return new MembershipBilling($this->db, $this); }
     public function subscriptions(): MembershipSubscriptions { return new MembershipSubscriptions($this->db,$this); }
     public function paymentMethods(): ClientPaymentMethods { return new ClientPaymentMethods($this->db,$this); }
+    public function ticketSales(): ClubTicketSales
+    {
+        return new ClubTicketSales($this->db,$this,$this->transaction(...),$this->lockEvent(...));
+    }
+
+    public function requireClubAccess(array $user): void
+    {
+        if ($user['role']!=='member' || (!$this->memberAccess()->active($user['id']) && !$this->paidPreview($user))) {
+            throw new ClubError('Club access is required.',403);
+        }
+    }
     public function websiteRequests(): WebsiteRequests { return new WebsiteRequests($this->db, $this); }
     public function serviceArea(): ServiceArea { return new ServiceArea($this->db, $this); }
     public function applicationProfiles(): ApplicationProfiles { return new ApplicationProfiles($this->db, $this); }
@@ -646,6 +658,9 @@ final class Club
             $this->lockMemberAccount($u,(string)$password);
             $id = $u['id'];
             $this->subscriptions()->cancelForRemoval($id);
+            $hasSales=$this->query("SELECT 1 FROM club_ticket_sales WHERE user_id=? AND status<>'cancelled' LIMIT 1",[$id])->fetchColumn();
+            $this->query("DELETE FROM club_ticket_sales WHERE user_id=? AND status='cancelled'",[$id]);
+            $this->query('DELETE FROM club_event_messages WHERE member_id=?',[$id]);
             $protected = $this->query("SELECT o.id FROM club_membership_offers o WHERE o.user_id=? AND (
                 o.state='signed' OR o.signed_at IS NOT NULL
                 OR EXISTS (SELECT 1 FROM club_membership_checkouts c WHERE c.offer_id=o.id)
@@ -655,7 +670,7 @@ final class Club
                 OR EXISTS (SELECT 1 FROM club_membership_terms t WHERE t.offer_id=o.id)
                 OR EXISTS (SELECT 1 FROM club_sponsor_terms t WHERE t.offer_id=o.id)
             )",[$id])->fetchAll(PDO::FETCH_COLUMN);
-            if ($protected && !$retainRecords) {
+            if (($protected || $hasSales) && !$retainRecords) {
                 throw new ClubError('Confirm account deletion in Settings. Signed agreements and payment records are retained.',409);
             }
             // Release free reservations and promote a waitlisted member when applicable.
@@ -666,7 +681,7 @@ final class Club
             }
             $this->query('DELETE FROM club_partner_codes WHERE member_id=?', [$u['id']]);
             $this->query('DELETE FROM club_audit WHERE subject=?', [$u['id']]);
-            if ($protected || $this->subscriptions()->latest($id)) {
+            if ($protected || $hasSales || $this->subscriptions()->latest($id)) {
                 $this->retainMembershipRecords($id,$protected);
             } else {
                 $this->query('DELETE FROM club_membership_offers WHERE user_id=?',[$id]);
@@ -1077,7 +1092,8 @@ final class Club
             $scope.=" AND NOT EXISTS (SELECT 1 FROM club_blocks b WHERE (b.actor_id=? AND b.blocked_id=h.user_id) OR (b.actor_id=h.user_id AND b.blocked_id=?))";
             array_push($args,$viewer,$viewer);
         }
-        return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.capacity,e.method$channels$ownHost
+        return $this->query("SELECT e.id,e.title,e.description,e.category,e.location,e.starts_at,e.ends_at,e.deadline,e.capacity,e.method$channels$ownHost,
+            NOT EXISTS (SELECT 1 FROM club_experience_hosts owner WHERE owner.experience_id=e.id) AS club_event
             FROM club_experiences e$join WHERE e.status='published' AND e.ends_at>? AND $listingVisible $scope ORDER BY e.starts_at,e.id LIMIT 70",
             $args)->fetchAll();
     }
@@ -1114,7 +1130,8 @@ final class Club
             CASE WHEN c.reservation_id IS NOT NULL THEN 1 ELSE 0 END AS complimentary,t.name AS ticket_type
             FROM club_reservations r JOIN club_experiences e ON e.id=r.experience_id LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id
             LEFT JOIN club_host_guests g ON g.experience_id=r.experience_id AND g.user_id=r.user_id
-            LEFT JOIN club_event_ticket_types t ON t.id=c.ticket_type_id
+            LEFT JOIN club_ticket_sales sale ON sale.id=r.id AND sale.status=\'paid\'
+            LEFT JOIN club_event_ticket_types t ON t.id=COALESCE(c.ticket_type_id,sale.ticket_type_id)
             WHERE r.user_id=? ORDER BY e.starts_at DESC,r.id LIMIT 100', [$u['id']])->fetchAll();
     }
 
@@ -1327,6 +1344,7 @@ final class Club
         $this->transaction(function () use ($u, $eventId) {
             $event = $this->lockEvent($eventId);
             if (time() >= (int) $event['starts_at']) throw new ClubError('Reservations cannot be cancelled here after the experience starts.', 409);
+            if ($event['method']==='paid') throw new ClubError('Contact the club about changes to your ticket.',409);
             if ($event['method']==='organizer') {
                 if (!$this->query("UPDATE club_reservations SET status='cancelled' WHERE user_id=? AND experience_id=? AND status='requested'",
                     [$u['id'],$eventId])->rowCount()) throw new ClubError('Contact the organizer to change a confirmed place.',409);
@@ -1711,12 +1729,13 @@ final class Club
         return $id;
     }
 
-    /** Configuration only: paid ticket sales remain disabled. */
+    /** Ticket terms and capacity are fixed on publication. */
     public function ticketConfiguration(array $u, string $eventId): array
     {
         $this->staffOnly($u, true);
         return [
-            'types'=>$this->query('SELECT * FROM club_event_ticket_types WHERE experience_id=? ORDER BY name', [$eventId])->fetchAll(),
+            'types'=>$this->query("SELECT t.*,COALESCE(c.category,'general') AS category FROM club_event_ticket_types t
+                LEFT JOIN club_ticket_categories c ON c.ticket_type_id=t.id WHERE t.experience_id=? ORDER BY t.name", [$eventId])->fetchAll(),
             'stages'=>$this->query('SELECT * FROM club_event_ticket_stages WHERE experience_id=? ORDER BY starts_at', [$eventId])->fetchAll(),
             'inventory'=>$this->query('SELECT i.* FROM club_event_ticket_inventory i JOIN club_event_ticket_types t ON t.id=i.ticket_type_id WHERE t.experience_id=?', [$eventId])->fetchAll(),
         ];
@@ -1756,7 +1775,11 @@ final class Club
                 $description = trim((string)($data['description'] ?? ''));
                 if ($name === '' || mb_strlen($name) > 120 || mb_strlen($description) > 500) throw new ClubError('Provide a ticket name and a description of up to 500 characters.');
                 $cents = MembershipBilling::parseDollars((string)($data['price'] ?? ''));
-                $this->query('INSERT INTO club_event_ticket_types (id,experience_id,name,description,price_cents) VALUES (?,?,?,?,?)', [self::issueId(),$eventId,$name,$description,$cents]);
+                $category=$data['ticket_category'] ?? 'general';
+                if (!in_array($category,['general','sponsor'],true)) throw new ClubError('Choose a ticket category.');
+                $typeId=self::issueId();
+                $this->query('INSERT INTO club_event_ticket_types (id,experience_id,name,description,price_cents) VALUES (?,?,?,?,?)', [$typeId,$eventId,$name,$description,$cents]);
+                $this->query('INSERT INTO club_ticket_categories (ticket_type_id,category) VALUES (?,?)',[$typeId,$category]);
             } elseif ($kind === 'stage') {
                 $name = trim((string)($data['name'] ?? ''));
                 $start = self::localTime($data['starts'] ?? '');
@@ -1898,10 +1921,10 @@ final class Club
         return $date->getTimestamp();
     }
 
-    public function publishExperience(array $u, string $id, bool $publish, bool $manualTickets=false, ?string $organizerRevision=null): void
+    public function publishExperience(array $u, string $id, bool $publish, bool $manualTickets=false, ?string $organizerRevision=null, bool $paidTickets=false): void
     {
         $this->staffOnly($u, true);
-        $this->transaction(fn()=>$this->applyPublication($u,$id,$publish,$manualTickets,$organizerRevision));
+        $this->transaction(fn()=>$this->applyPublication($u,$id,$publish,$manualTickets,$organizerRevision,null,$paidTickets));
     }
 
     public function publishReviewedFirst(array $admin,string $owner,string $id): void
@@ -1917,7 +1940,7 @@ final class Club
         $this->applyPublication($admin,$id,true,false,$revision,$owner);
     }
 
-    private function applyPublication(array $u,string $id,bool $publish,bool $manualTickets,?string $organizerRevision,?string $reviewedOwner=null): void
+    private function applyPublication(array $u,string $id,bool $publish,bool $manualTickets,?string $organizerRevision,?string $reviewedOwner=null,bool $paidTickets=false): void
     {
             $e = $this->lockEvent($id);
             if ($this->query('SELECT 1 FROM club_archived_experiences WHERE experience_id=?', [$id])->fetchColumn()) {
@@ -1940,7 +1963,11 @@ final class Club
                 } elseif ($channels) {
                     throw new ClubError('Review the organizer options and use “Publish with organizer registration”.',409);
                 }
-                if ($hasTiers && !$manualTickets) throw new ClubError('Use “Publish for manual admissions” for an event with ticket tiers.',409);
+                if ($paidTickets) {
+                    if ($host || $manualTickets || $organizerRevision!==null) throw new ClubError('Only Waterfront can sell club tickets.',403);
+                    $this->ticketSales()->validateInventory($e);
+                }
+                if ($hasTiers && !$manualTickets && !$paidTickets) throw new ClubError('Select online sales or manual admissions for this experience.',409);
                 if ($manualTickets && !$this->query('SELECT 1 FROM club_event_ticket_inventory i
                     JOIN club_event_ticket_types t ON t.id=i.ticket_type_id JOIN club_event_ticket_stages s ON s.id=i.stage_id
                     WHERE t.experience_id=? AND s.experience_id=? AND i.quantity>0 LIMIT 1',[$id,$id])->fetchColumn()) {
@@ -1955,7 +1982,7 @@ final class Club
             }
             if (!$publish && ($e['status'] !== 'published' || time() >= (int) $e['starts_at'])) throw new ClubError('Only upcoming public events can be cancelled here.', 409);
             if (!in_array($e['method'],['free','manual','organizer'],true)) throw new ClubError('Use the ticket operations workflow for this event.',409);
-            $method=$publish ? ($organizerRevision!==null?'organizer':($manualTickets?'manual':'free')) : $e['method'];
+            $method=$publish ? ($paidTickets?'paid':($organizerRevision!==null?'organizer':($manualTickets?'manual':'free'))) : $e['method'];
             $this->query('UPDATE club_experiences SET status=?,method=? WHERE id=?', [$publish ? 'published' : 'cancelled', $method, $id]);
             if (!$publish) {
                 $this->query("INSERT INTO club_notices (id,user_id,kind,title,created_at)
@@ -2022,9 +2049,11 @@ final class Club
 
     private function confirmedRoster(string $eventId): array
     {
-        return $this->query("SELECT r.id,r.checked_in_at,u.name,t.name AS ticket_type,g.verified_at FROM club_reservations r JOIN club_users u ON u.id=r.user_id
+        return $this->query("SELECT r.id,r.checked_in_at,u.name,t.name AS ticket_type,g.verified_at,sale.id AS paid_ticket FROM club_reservations r JOIN club_users u ON u.id=r.user_id
             LEFT JOIN club_host_guests g ON g.experience_id=r.experience_id AND g.user_id=r.user_id
-            LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id LEFT JOIN club_event_ticket_types t ON t.id=c.ticket_type_id
+            LEFT JOIN club_courtesy_tickets c ON c.reservation_id=r.id
+            LEFT JOIN club_ticket_sales sale ON sale.id=r.id AND sale.status='paid'
+            LEFT JOIN club_event_ticket_types t ON t.id=COALESCE(c.ticket_type_id,sale.ticket_type_id)
             WHERE r.experience_id=? AND r.status='confirmed' ORDER BY u.name,r.id", [$eventId])->fetchAll();
     }
 
@@ -2040,7 +2069,7 @@ final class Club
             if (!$this->query("UPDATE club_reservations SET checked_in_at=? WHERE id=? AND experience_id=? AND status='confirmed' AND checked_in_at IS NULL",
                 [time(), $reservation, $eventId])->rowCount()) throw new ClubError('Already checked in or reservation unavailable.', 409);
             $this->audit($u['id'], match($e['method']) {
-                'manual'=>'courtesy_ticket_checkin','organizer'=>'organizer_guest_checkin',default=>'free_rsvp_checkin',
+                'paid'=>'club_ticket_checkin','manual'=>'courtesy_ticket_checkin','organizer'=>'organizer_guest_checkin',default=>'free_rsvp_checkin',
             }, $reservation);
         });
     }
@@ -2068,8 +2097,8 @@ final class Club
 
     public function setCalendarPlan(array $u,string $id,bool $on): void
     {
-        $active=$u['role']==='member' && $this->memberAccess()->active($u['id']);
-        if (!$active && !$this->paidPreview($u)) throw new ClubError('Club access is required.',403);
+        $this->requireClubAccess($u);
+        $active=$this->memberAccess()->active($u['id']);
         if (!preg_match('/\A[a-f0-9]{32}\z/D',$id)) throw new ClubError('Experience not available.',404);
         if ($on) {
             $event=array_column($this->experiences($active,$u['id'],showCover:!$active),null,'id')[$id] ?? null;
@@ -2119,7 +2148,8 @@ final class Club
         if ($u['role'] !== 'member' || $u['status'] !== 'active') throw new ClubError('Member access required.',403);
         $eligible=self::organizerEligibleSql(time());
         return $this->query("SELECT e.id,e.title,e.location,e.starts_at,e.ends_at,e.deadline,e.method,r.status,r.checked_in_at,g.reported_at,g.verified_at,
-            oc.checkout_url, CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host
+            oc.checkout_url, CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host,
+            NOT EXISTS (SELECT 1 FROM club_experience_hosts owner WHERE owner.experience_id=e.id) AS club_event
             FROM club_experiences e LEFT JOIN club_reservations r ON r.experience_id=e.id AND r.user_id=?
             LEFT JOIN club_host_guests g ON g.experience_id=e.id AND g.user_id=r.user_id
             LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved'
@@ -2131,6 +2161,48 @@ final class Club
     private function notify(string $user, string $kind, string $title): void
     {
         $this->query('INSERT INTO club_notices (id,user_id,kind,title,created_at) VALUES (?,?,?,?,?)', [self::issueId(),$user,$kind,$title,time()]);
+    }
+
+    public function eventConversations(array $viewer): array
+    {
+        $admin=$viewer['role']==='admin';
+        if ($admin) $this->staffOnly($viewer,true);
+        else $this->requireClubAccess($viewer);
+        $filter=$admin?'':' AND m.member_id=?';
+        return $this->query("SELECT m.experience_id,m.member_id,u.name,e.title,MAX(m.created_at) AS latest
+            FROM club_event_messages m JOIN club_experiences e ON e.id=m.experience_id JOIN club_users u ON u.id=m.member_id
+            WHERE u.role='member' AND u.status IN ('active','pending') $filter
+            GROUP BY m.experience_id,m.member_id,u.name,e.title ORDER BY latest DESC,m.experience_id,m.member_id",
+            $admin?[]:[$viewer['id']])->fetchAll();
+    }
+
+    public function eventConversation(array $viewer,string $event,string $member): array
+    {
+        $admin=$viewer['role']==='admin';
+        if ($admin) $this->staffOnly($viewer,true);
+        else {
+            $this->requireClubAccess($viewer);
+            $member=$viewer['id'];
+        }
+        $thread=$this->query("SELECT e.title,e.id AS experience_id,u.id AS member_id,u.name
+            FROM club_experiences e JOIN club_users u ON u.id=? AND u.role='member' AND u.status IN ('active','pending')
+            WHERE e.id=? AND e.status='published' AND NOT EXISTS (SELECT 1 FROM club_experience_hosts h WHERE h.experience_id=e.id)",
+            [$member,$event])->fetch();
+        if (!$thread) throw new ClubError('This conversation is unavailable.',404);
+        $thread['messages']=$this->query('SELECT body,from_club,created_at FROM club_event_messages
+            WHERE experience_id=? AND member_id=? ORDER BY created_at,id',[$event,$member])->fetchAll();
+        if ($admin && !$thread['messages']) throw new ClubError('This conversation is unavailable.',404);
+        return $thread;
+    }
+
+    public function sendEventMessage(array $viewer,string $event,string $member,string $body): void
+    {
+        $this->rate('club-event-message',$viewer['id'],30,300);
+        $body=trim($body);
+        if ($body==='' || mb_strlen($body)>2000) throw new ClubError('Enter a message of up to 2,000 characters.');
+        $thread=$this->eventConversation($viewer,$event,$member);
+        $this->query('INSERT INTO club_event_messages (id,experience_id,member_id,from_club,body,created_at) VALUES (?,?,?,?,?,?)',
+            [self::issueId(),$event,$thread['member_id'],(int)($viewer['role']==='admin'),$body,time()]);
     }
 
     public function notices(array $u): array

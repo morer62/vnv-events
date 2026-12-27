@@ -615,6 +615,40 @@ CREATE TABLE IF NOT EXISTS club_event_ticket_inventory (
     FOREIGN KEY (ticket_type_id) REFERENCES club_event_ticket_types(id),
     FOREIGN KEY (stage_id) REFERENCES club_event_ticket_stages(id)
 );
+CREATE TABLE IF NOT EXISTS club_ticket_categories (
+    ticket_type_id CHAR(32) PRIMARY KEY,
+    category VARCHAR(16) NOT NULL,
+    FOREIGN KEY (ticket_type_id) REFERENCES club_event_ticket_types(id)
+);
+CREATE TABLE IF NOT EXISTS club_ticket_sales (
+    id CHAR(32) PRIMARY KEY,
+    experience_id CHAR(32) NOT NULL,
+    user_id CHAR(32) NOT NULL,
+    ticket_type_id CHAR(32) NOT NULL,
+    stage_id CHAR(32) NOT NULL,
+    provider_id CHAR(32) NOT NULL,
+    environment VARCHAR(12) NOT NULL,
+    reference VARCHAR(190) NOT NULL UNIQUE,
+    amount_cents INT NOT NULL,
+    status VARCHAR(12) NOT NULL,
+    created_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL,
+    paid_at BIGINT,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id),
+    FOREIGN KEY (user_id) REFERENCES club_users(id),
+    FOREIGN KEY (provider_id) REFERENCES club_payment_providers(id),
+    FOREIGN KEY (ticket_type_id,stage_id) REFERENCES club_event_ticket_inventory(ticket_type_id,stage_id)
+);
+CREATE TABLE IF NOT EXISTS club_event_messages (
+    id CHAR(32) PRIMARY KEY,
+    experience_id CHAR(32) NOT NULL,
+    member_id CHAR(32) NOT NULL,
+    from_club INT NOT NULL,
+    body VARCHAR(2000) NOT NULL,
+    created_at BIGINT NOT NULL,
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id),
+    FOREIGN KEY (member_id) REFERENCES club_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS club_reservations (
     id CHAR(32) PRIMARY KEY,
     user_id CHAR(32) NOT NULL,

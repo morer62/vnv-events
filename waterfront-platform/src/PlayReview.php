@@ -135,6 +135,7 @@ final class PlayReview
             'sponsor-publication','sponsor-follow','community-location',
             'annual-membership-email','annual-membership-checkout','annual-membership-activate',
             'annual-card-prepare','annual-card-confirm','membership-phone-payment','membership-renew-manual',
+            'ticket-card-prepare','ticket-card-confirm','publish-paid-experience','club-event-message',
             'card-confirm','subscription-card-prepare','subscription-card-confirm',
             'subscription-start','subscription-manage','subscription-cancel','card-add','card-change',
             'membership-test-link','membership-payment-link','membership-payment-verify','membership-manual-grant',

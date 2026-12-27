@@ -41,6 +41,23 @@ try {
 if (in_array($event->type,['checkout.session.completed','checkout.session.expired','payment_intent.succeeded','setup_intent.succeeded','setup_intent.canceled'],true)) {
     $object=$event->data->object;
     $metadata=$object->metadata;
+    if (($metadata->waterfront_program ?? '')==='club_ticket') {
+        if ($event->type!=='payment_intent.succeeded' || !empty($event->account) || !isset($matched['environment'])
+            || ($event->livemode ?? null)!==($matched['environment']==='production')
+            || !preg_match('/\A[a-f0-9]{32}\z/D',$metadata->ticket_id ?? '')) {
+            http_response_code(400);
+            exit;
+        }
+        try {
+            $club->ticketSales()->webhook($matched,$metadata->ticket_id,(string)$object->id);
+        } catch (Throwable $error) {
+            error_log('Waterfront ticket reconciliation failed ('.get_class($error).').');
+            http_response_code(503);
+            exit;
+        }
+        http_response_code(204);
+        exit;
+    }
     if (($metadata->waterfront_program ?? '')==='saved_card' && in_array($object->object,['checkout.session','setup_intent'],true)) {
         if (!empty($event->account) || !isset($matched['environment']) || ($event->livemode ?? null)!==($matched['environment']==='production')
             || !preg_match('/\A[a-f0-9]{32}\z/D',$metadata->card_setup ?? '')) {
