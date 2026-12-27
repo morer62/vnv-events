@@ -6,11 +6,17 @@ $annualPrice=MembershipBilling::rate($rates,$program);
 $monthlyPrice=MembershipBilling::rate($rates,$program,'month');
 $pendingRenewal=$annualBilling->pendingRenewal($u['id'],$annualGate['sandbox']) || ($paymentDue && !$annualSandboxConfirmed);
 $waiting=$subscription && $subscription['state']==='checkout';
+$setupReference=$waiting ? $subscription['checkout_id'] : ($subscription['setup_checkout_id'] ?? '');
+$renewalSetup=str_starts_with((string)$setupReference,'seti_');
 $canRenew=$subscriptions->canStart($u['email']);
 ?>
 <section class="wf-renewal" id="renewals" aria-labelledby="wf-renewal-title">
     <h2 id="wf-renewal-title">Renewals</h2>
-    <?php if ($subscription && !$waiting):
+    <?php if ($renewalSetup && ($profileCardProvider['type'] ?? '')==='stripe'): ?>
+        <p>Choose the card for your renewal. Your next payment is due <?= h(MembershipBilling::date((int)$subscription['due_at'])) ?>.</p>
+        <?php require __DIR__.'/card-setup-panel.php'; ?>
+        <?php if ($waiting): startForm('subscription-cancel'); button('Cancel card setup'); endif; ?>
+    <?php elseif ($subscription && !$waiting):
         $status=$subscription['state'];
         $price=MembershipBilling::dollars((int)$subscription['amount_cents']);
         $period=$subscription['interval_unit'];

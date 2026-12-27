@@ -30,11 +30,12 @@ final class StripeRenewalFixture
     {
         $n=count($this->requests)+1;
         $this->requests[]=$data;
-        $type=isset($data['email'])?'cus_':(isset($data['mode'])?($this->live?'cs_live_':'cs_test_'):'pi_');
+        $type=isset($data['email'])?'cus_':(isset($data['usage'])?'seti_':(isset($data['mode'])?($this->live?'cs_live_':'cs_test_'):'pi_'));
         $id=$type.'fixture'.$n;
         return $this->objects[$id]=(object)([
             'id'=>$id,'livemode'=>$this->live,'metadata'=>(object)$data['metadata'],
             'status'=>isset($data['mode'])?'open':'requires_confirmation','url'=>'https://checkout.stripe.com/c/pay/'.$id,
+            'client_secret'=>$id.'_secret_fixture',
         ]+$data);
     }
 
@@ -59,7 +60,7 @@ final class StripeRenewalFixture
     {
         $session=$this->objects[$sessionId];
         $session->status='complete';
-        $session->setup_intent='seti_'.$sessionId;
+        $session->setup_intent=str_starts_with($sessionId,'seti_')?$sessionId:'seti_'.$sessionId;
         $method=(object)['id'=>'pm_'.$sessionId,'type'=>'card','customer'=>$session->customer,'livemode'=>$this->live,
             'card'=>(object)['brand'=>'visa','last4'=>'4242','exp_month'=>12,'exp_year'=>2035]];
         $this->objects[$session->setup_intent]=(object)[
@@ -143,14 +144,19 @@ denied(fn()=>$subs->start($member,'month','100',(string)$due,true),409);
 denied(fn()=>$subs->start($member,'month','2900','0',true),409);
 $link=$subs->start($member,'month','2900',(string)$due,true);
 $plan=$subs->running($member['id']);
-expectCheck($fake->requests[1]['mode']==='setup' && !isset($fake->requests[1]['subscription_data'],$fake->requests[1]['line_items']),
+expectCheck($fake->requests[1]['usage']==='off_session' && !isset($fake->requests[1]['subscription_data'],$fake->requests[1]['line_items'])
+    && str_starts_with($plan['checkout_id'],'seti_') && str_starts_with($link,'https://waterfront.example.test/club/membership-access.php'),
     'Card setup creates no Stripe subscription or charge');
+expectCheck($subs->cardSetup($member,$plan['id'],false)['status']==='ready','The renewal card is collected in the dashboard');
+denied(fn()=>$subs->cardSetup($other,$plan['id'],false),403);
 expectCheck($subs->start($member,'month','2900',(string)$due,true)===$link && count($fake->requests)===2,'Repeated checkout uses one session');
 denied(fn()=>$club->membership()->requestRenewal($member),409);
 denied(fn()=>$club->grantCourtesyTerm($admin,$member['id'],'member',date('Y-m-d',time()+86400*70),'QA duplicate membership'),409);
 $subs->sync($plan['id'],$provider);
 expectCheck(!$billing->statements($member),'An open checkout does not create a term');
 $fake->saveCard($plan['checkout_id']);
+expectCheck($subs->cardSetup($member,$plan['id'],true)['status']==='confirmed','The browser verifies the saved renewal card');
+expectCheck($subs->cardSetup($member,$plan['id'],true)['status']==='confirmed','A webhook arriving before the browser preserves confirmation');
 $subs->sync($plan['id'],$provider);
 $subs->runDue();
 expectCheck($subs->running($member['id'])['state']==='scheduled' && !$billing->statements($member) && !$fake->charges,
@@ -194,13 +200,18 @@ $club->sponsors()->save($sponsor,['organization'=>'QA partner','description'=>'A
 $club->sponsors()->review($admin,$sponsor['id'],true);
 $club->grantCourtesyTerm($admin,$sponsor['id'],'sponsor',date('Y-m-d',time()+86400*90),'QA sponsor term');
 $sponsor['status']='active';
-$wallet->add($sponsor,true);
+$setupResult=$wallet->add($sponsor,true,true);
+expectCheck($setupResult['status']==='ready' && str_starts_with($setupResult['client_secret'],'seti_')
+    && $setupResult===$wallet->add($sponsor,true,true),'Retrying an embedded card setup reuses the original intent');
 $setup=$db->query("SELECT * FROM club_client_saved_payment_methods WHERE state='pending'")->fetch();
+expectCheck($wallet->confirm($sponsor,$setup['id'])['status']==='pending','A browser cannot confirm an incomplete setup');
 $fake->saveCard($setup['setup_checkout_id']);
 $wallet->sync($setup['id'],$provider,null,$member['id']);
 expectCheck(!$wallet->list($sponsor['id'],$providerId),'A different member cannot confirm the card');
 $wallet->sync($setup['id'],$provider,$setup['setup_checkout_id']);
 $wallet->sync($setup['id'],$provider,$setup['setup_checkout_id']);
+expectCheck($wallet->confirm($sponsor,$setup['id'])['status']==='confirmed'
+    && count($wallet->forPhone($sponsor['id'],$providerId))===1,'A verified card retains the separate phone authorization');
 $wallet->add($sponsor,true);
 $second=$db->query("SELECT * FROM club_client_saved_payment_methods WHERE state='pending'")->fetch();
 $fake->saveCard($second['setup_checkout_id']);

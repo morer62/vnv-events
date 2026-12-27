@@ -296,10 +296,12 @@ try {
         header('Location: index.php?'.http_build_query($return),true,303);
         exit;
     }
-    $billingAction = in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm',
+    $cardRequest=in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm',
+        'card-add','card-confirm','subscription-card-prepare','subscription-card-confirm'],true);
+    $billingAction = $cardRequest || in_array(inputText($_POST,'action'),[
         'annual-membership-checkout','membership-renewal-request','membership-offer-sign',
-        'subscription-start','subscription-manage','subscription-cancel','card-add','card-change','membership-renew-manual'],true);
-    $cardAction=in_array(inputText($_POST,'action'),['card-add','card-change'],true);
+        'subscription-start','subscription-manage','subscription-cancel','card-change','membership-renew-manual'],true);
+    $cardAction=in_array(inputText($_POST,'action'),['card-add','card-confirm','card-change'],true);
     if (inputText($_POST,'action')==='membership-phone-payment' && ($mobilePanel || !$u || $u['role']!=='admin'
         || !($view==='member-profile' || ($view==='operations' && inputText($_GET,'section')==='membership')
             || ($operatorPayments && $portalMember===inputText($_POST,'member'))))) {
@@ -331,8 +333,12 @@ try {
     $error = '';
     $checkoutRetryAfter = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $cardRequest=in_array(inputText($_POST,'action'),['annual-card-prepare','annual-card-confirm'],true);
         try {
+            if ($cardRequest && !$u) throw new ClubError('Please sign in again to continue.',401);
+            if ($cardRequest && !str_contains($_SERVER['HTTP_ACCEPT'] ?? '','application/json')) {
+                http_response_code(409);
+                exit('Refresh the page to continue with your card.');
+            }
             if (!hash_equals($_SESSION['csrf'], inputText($_POST, 'csrf'))) throw new ClubError('Refresh the page and try again.', 403);
             $action = inputText($_POST, 'action');
             if ($operatorPayments && in_array($action,['annual-membership-activate','annual-membership-email','membership-phone-payment'],true)) {
@@ -349,6 +355,7 @@ try {
             }
             if ($cardRequest) {
                 header('Content-Type: application/json; charset=UTF-8');
+                header('Cache-Control: private, no-store');
                 echo json_encode($result,JSON_THROW_ON_ERROR);
                 exit;
             }
@@ -508,14 +515,14 @@ try {
             exit('An approved membership is required.');
         }
         if ($home['billing_access'] && in_array($view,['billing','payment-methods'],true)) {
-            header(str_replace("form-action 'self'", "form-action 'self' https://checkout.stripe.com", $pagePolicy));
             $activeProvider=$club->paymentProviders()->activeCredentials();
             $savedCards=[];
             if (($activeProvider['provider_type'] ?? '')==='stripe') {
                 $methods=$club->paymentMethods();
-                if ($view==='payment-methods' && inputText($_GET,'saved')!=='') {
+                if ($view==='payment-methods') {
                     try {
-                        $methods->sync(inputText($_GET,'saved'),$activeProvider,owner:$u['id']);
+                        if (inputText($_GET,'saved')!=='') $methods->sync(inputText($_GET,'saved'),$activeProvider,owner:$u['id']);
+                        $methods->resumePending($u,$activeProvider);
                     } catch (ClubError $e) { $error=$e->getMessage(); }
                 }
                 $savedCards=$methods->list($u['id'],$activeProvider['id']);
@@ -539,7 +546,7 @@ try {
         if ($view==='profile' && $canApply) {
             header(str_replace("img-src 'self'", "img-src 'self' blob:", $pagePolicy));
         }
-        if ($view==='billing' && $annualGate['provider_ready'] && $annualDirect && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']) {
+        if ($home['billing_access'] && in_array($view,['billing','payment-methods'],true) && $annualGate['provider_ready']) {
             $profileCardProvider=$club->paymentProviders()->annualPublicConfig($u['email']);
             if ($profileCardProvider) annualCardPolicy($profileCardProvider, $fontPolicy);
         }
@@ -1260,8 +1267,8 @@ if (!$profileReview) panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
 <table class="wf-user-table wf-provider-table"><thead><tr><th>Provider</th><th>Name</th><th>Environment</th><th>Currency</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead><tbody>
 <?php foreach ($providerRows as $p): ?>
 <tr><td data-label="Provider"><strong><?= h(ucfirst($p['provider_type'])) ?></strong></td>
-<td data-label="Name"><?= h($p['provider_name']) ?></td>
-<td data-label="Environment"><?= h($p['environment']==='production'?'Production':'Sandbox') ?></td>
+<td data-label="Name"><?= h(trim(preg_replace('/\bsandbox\b/i','',$p['provider_name']))) ?></td>
+<td data-label="Environment"><?= h($p['environment']==='production'?'Production':'Internal') ?></td>
 <td data-label="Currency"><?= h($p['currency']) ?></td>
 <td data-label="Status"><span class="wf-user-badge<?= $p['is_active']?' is-active':'' ?>"><?= $p['is_active']?'Active':'Inactive' ?></span></td>
 <td data-label="Verified"><span>
@@ -1284,12 +1291,12 @@ else: ?><small><?= $p['is_verified']?'Add the webhook secret in Edit to activate
 <?php startForm('payment-provider-save',$editing?['provider_id'=>$editing['id']]:[]); ?>
 <label>Provider <select name="provider_type" required><option value="stripe"<?= ($editing['provider_type']??'stripe')==='stripe'?' selected':'' ?>>Stripe</option><option value="square"<?= ($editing['provider_type']??'')==='square'?' selected':'' ?>>Square</option></select></label>
 <label>Name <input name="provider_name" required maxlength="100" value="<?= h($editing['provider_name']??'') ?>"></label>
-<label>Environment <select name="environment"><option value="sandbox"<?= ($editing['environment']??'sandbox')==='sandbox'?' selected':'' ?>>Sandbox</option><option value="production"<?= ($editing['environment']??'')==='production'?' selected':'' ?>>Production</option></select></label>
+<label>Environment <select name="environment"><option value="sandbox"<?= ($editing['environment']??'sandbox')==='sandbox'?' selected':'' ?>>Internal</option><option value="production"<?= ($editing['environment']??'')==='production'?' selected':'' ?>>Production</option></select></label>
 <label>Publishable key / Square application ID <input name="public_key" required maxlength="255" autocomplete="off" value="<?= h($editing['public_key']??'') ?>"></label>
 <label>Secret key / Square access token <input name="secret_key" type="password" autocomplete="new-password" maxlength="1024"<?= $editing?'':' required' ?> placeholder="<?= $editing?'Leave blank to keep existing secret':'Required for a new provider' ?>"></label>
 <label>Webhook signing secret (Stripe only) <input name="webhook_secret" type="password" autocomplete="new-password" maxlength="1024" placeholder="<?= $editing?'Leave blank to keep existing secret':'Add before activating Stripe' ?>"></label>
 <label>Square location ID (Square only) <input name="location_id" maxlength="100" value="<?= h($editing['location_id']??'') ?>"></label>
-<p class="wf-provider-help">Stripe webhook <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Enable <code>payment_intent.succeeded</code>, <code>checkout.session.completed</code>, <code>checkout.session.expired</code> and <code>checkout.session.async_payment_succeeded</code>. Use the endpoint signing secret. Saved secrets are never displayed again.</p>
+<p class="wf-provider-help">Stripe webhook <code><?= h(storefrontUrl().'/membership-webhook.php') ?></code>. Enable <code>payment_intent.succeeded</code>, <code>setup_intent.succeeded</code>, <code>setup_intent.canceled</code>, <code>checkout.session.completed</code>, <code>checkout.session.expired</code> and <code>checkout.session.async_payment_succeeded</code>. Use the endpoint signing secret. Saved secrets are never displayed again.</p>
 <p>Square: enter the application ID, access token and location ID for the same environment. Test the location before activating. Only the active, verified provider appears on the membership page.</p>
 <?php button($editing?'Save provider changes':'Add provider'); ?>
 <button type="button" class="wf-provider-cancel" data-close-payment-provider>Cancel</button>

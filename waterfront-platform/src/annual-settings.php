@@ -7,7 +7,7 @@ $active = null;
 foreach ($club->paymentProviders()->list($u) as $providerRow) {
     if (!empty($providerRow['is_active'])) { $active=$providerRow; break; }
 }
-$providerLabel = !$active ? 'No active provider' : ucfirst($active['provider_type']).' · '.ucfirst($active['environment'])
+$providerLabel = !$active ? 'No active provider' : ucfirst($active['provider_type']).' · '.($active['environment']==='production'?'Production':'Internal')
     .(!empty($active['is_verified'])?' · Verified':' · Needs verification');
 $billingEditorUrl = '?view=operations&section=annual-billing&edit=1#billing-editor';
 $isBillingRetry = inputText($_POST,'action')==='membership-billing-save';

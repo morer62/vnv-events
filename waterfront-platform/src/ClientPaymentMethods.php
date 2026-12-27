@@ -90,7 +90,31 @@ final class ClientPaymentMethods
         return $this->clientFactory ? ($this->clientFactory)($provider) : new StripeClient($provider['secret_key']);
     }
 
-    public function add(array $user,bool $authorize,bool $byPhone=false): string
+    public static function createSetup(object $client,array $provider,string $customer,array $metadata): object
+    {
+        $intent=$client->setupIntents->create([
+            'customer'=>$customer,'usage'=>'off_session','payment_method_types'=>['card'],'metadata'=>$metadata,
+        ]);
+        if (!str_starts_with($intent->id,'seti_') || $intent->livemode!==($provider['environment']==='production')
+            || $intent->customer!==$customer || $intent->usage!=='off_session') {
+            throw new ClubError('Please review the card details and try again.',409);
+        }
+        return $intent;
+    }
+
+    public static function setupResponse(object $intent,string $id): array
+    {
+        if ($intent->status==='succeeded') return ['status'=>'confirmed'];
+        if ($intent->status==='processing') return ['status'=>'pending'];
+        if (!in_array($intent->status,['requires_payment_method','requires_confirmation','requires_action'],true)
+            || !str_starts_with((string)$intent->client_secret,$intent->id.'_secret_')) {
+            throw new ClubError('Please start a new card setup.',409);
+        }
+        return ['status'=>'ready','setup'=>$id,'client_secret'=>$intent->client_secret,
+            'action_required'=>$intent->status==='requires_action'];
+    }
+
+    public function add(array $user,bool $authorize,bool $byPhone=false): array
     {
         $this->club->rate('saved-card',$user['id'],8,300);
         return $this->transaction($user['id'],function() use ($user,$authorize,$byPhone) {
@@ -108,27 +132,53 @@ final class ClientPaymentMethods
                 }
                 $customer=$created->id;
             }
-            $row=['id'=>Club::issueId(),'user_id'=>$user['id'],'provider_customer_id'=>$customer];
-            $url=storefrontUrl().'/'.MembershipBilling::paymentUrl().'?section=cards';
-            $session=$client->checkout->sessions->create([
-                'mode'=>'setup','customer'=>$customer,'currency'=>'usd','payment_method_types'=>['card'],
-                'metadata'=>self::metadata($row),'setup_intent_data'=>['metadata'=>self::metadata($row)],
-                'success_url'=>$url.'&saved='.$row['id'],'cancel_url'=>$url,
-            ]);
-            self::validate($session,$row,$provider);
-            if ($session->mode!=='setup' || $session->status!=='open'
-                || !str_starts_with((string)$session->url,'https://checkout.stripe.com/') || preg_match('/[\r\n]/',$session->url)) {
-                throw new ClubError('The card setup page is unavailable.',409);
+            $pending=$this->q("SELECT * FROM club_client_saved_payment_methods WHERE user_id=? AND provider_id=?
+                AND state='pending' AND setup_checkout_id LIKE 'seti_%' ORDER BY created_at DESC LIMIT 1",
+                [$user['id'],$provider['id']])->fetch();
+            if ($pending) {
+                $intent=$client->setupIntents->retrieve($pending['setup_checkout_id']);
+                self::validate($intent,$pending,$provider);
+                if ($intent->status!=='canceled' && (bool)$pending['authorized_at']===$authorize
+                    && (bool)$pending['phone_authorized_at']===$byPhone) {
+                    return self::setupResponse($intent,$pending['id'])+['setup'=>$pending['id']];
+                }
+                if (in_array($intent->status,['succeeded','processing'],true)) {
+                    throw new ClubError('Refresh Payment Methods to review your previous card.',409);
+                }
+                if ($intent->status!=='canceled') $client->setupIntents->cancel($intent->id);
+                $this->q("UPDATE club_client_saved_payment_methods SET state='expired' WHERE id=?",[$pending['id']]);
             }
+            $row=['id'=>Club::issueId(),'user_id'=>$user['id'],'provider_customer_id'=>$customer];
+            $intent=self::createSetup($client,$provider,$customer,self::metadata($row));
+            self::validate($intent,$row,$provider);
             $this->q("INSERT INTO club_client_saved_payment_methods
                 (id,user_id,provider_id,provider_customer_id,setup_checkout_id,authorized_at,phone_authorized_at,state,created_at)
-                VALUES (?,?,?,?,?,?,?,'pending',?)",[$row['id'],$user['id'],$provider['id'],$customer,$session->id,
+                VALUES (?,?,?,?,?,?,?,'pending',?)",[$row['id'],$user['id'],$provider['id'],$customer,$intent->id,
                 $authorize?time():null,$byPhone?time():null,time()]);
-            return $session->url;
+            return self::setupResponse($intent,$row['id']);
         });
     }
 
-    /** The browser return and signed webhook both re-fetch the same setup. */
+    public function confirm(array $user,string $id): array
+    {
+        $provider=$this->provider($user);
+        $this->sync($id,$provider,owner:$user['id']);
+        $state=$this->q('SELECT state FROM club_client_saved_payment_methods WHERE id=? AND user_id=? AND provider_id=?',
+            [$id,$user['id'],$provider['id']])->fetchColumn();
+        if (in_array($state,['active','duplicate'],true)) return ['status'=>'confirmed'];
+        if ($state==='pending') return ['status'=>'pending'];
+        throw new ClubError('Please start a new card setup.',409);
+    }
+
+    public function resumePending(array $user,array $provider): void
+    {
+        $pending=$this->q("SELECT id FROM club_client_saved_payment_methods WHERE user_id=? AND provider_id=?
+            AND state='pending' AND setup_checkout_id LIKE 'seti_%' ORDER BY created_at DESC LIMIT 1",
+            [$user['id'],$provider['id']])->fetchColumn();
+        if ($pending) $this->sync($pending,$provider,owner:$user['id']);
+    }
+
+    /** Keep previous hosted references readable while new cards use embedded setup intents. */
     public function sync(string $id,array $provider,?string $sessionId=null,?string $owner=null): void
     {
         $row=$this->q("SELECT * FROM club_client_saved_payment_methods WHERE id=? AND provider_id=? AND state='pending'",
@@ -138,19 +188,27 @@ final class ClientPaymentMethods
             $current=$this->q("SELECT * FROM club_client_saved_payment_methods WHERE id=? AND state='pending'",[$row['id']])->fetch();
             if (!$current) return;
             $client=$this->client($provider);
-            $session=$client->checkout->sessions->retrieve($row['setup_checkout_id']);
-            self::validate($session,$row,$provider);
-            if ($session->id!==$row['setup_checkout_id'] || $session->mode!=='setup') throw new ClubError('Invalid card setup.',409);
-            if ($session->status==='expired') {
+            $reference=$row['setup_checkout_id'];
+            if (str_starts_with($reference,'cs_')) {
+                $session=$client->checkout->sessions->retrieve($reference);
+                self::validate($session,$row,$provider);
+                if ($session->id!==$reference || $session->mode!=='setup') throw new ClubError('Invalid card setup.',409);
+                if ($session->status==='expired') {
+                    $this->q("UPDATE club_client_saved_payment_methods SET state='expired' WHERE id=?",[$row['id']]);
+                    return;
+                }
+                if ($session->status!=='complete') return;
+                $reference=$session->setup_intent;
+            }
+            $intent=$client->setupIntents->retrieve($reference,['expand'=>['payment_method']]);
+            self::validate($intent,$row,$provider);
+            if ($intent->id!==$reference || $intent->usage!=='off_session') throw new ClubError('The saved card could not be confirmed.',409);
+            if ($intent->status==='canceled') {
                 $this->q("UPDATE club_client_saved_payment_methods SET state='expired' WHERE id=?",[$row['id']]);
                 return;
             }
-            if ($session->status!=='complete') return;
-            $intent=$client->setupIntents->retrieve($session->setup_intent,['expand'=>['payment_method']]);
-            self::validate($intent,$row,$provider);
-            if ($intent->status!=='succeeded' || $intent->usage!=='off_session' || $intent->id!==$session->setup_intent) {
-                throw new ClubError('The saved card could not be confirmed.',409);
-            }
+            if ($intent->status!=='succeeded') return;
+            if (!is_object($intent->payment_method)) throw new ClubError('The card could not be verified.',409);
             $this->save($row['user_id'],$provider,$row['provider_customer_id'],$intent->payment_method,
                 $row['authorized_at']!==null,false,$row['id'],$row['phone_authorized_at']!==null);
             $plan=$this->club->subscriptions()->running($row['user_id']);

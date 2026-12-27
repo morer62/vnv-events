@@ -38,10 +38,10 @@ try {
     http_response_code(503);
     exit;
 }
-if (in_array($event->type,['checkout.session.completed','checkout.session.expired','payment_intent.succeeded'],true)) {
+if (in_array($event->type,['checkout.session.completed','checkout.session.expired','payment_intent.succeeded','setup_intent.succeeded','setup_intent.canceled'],true)) {
     $object=$event->data->object;
     $metadata=$object->metadata;
-    if (($metadata->waterfront_program ?? '')==='saved_card' && $object->object==='checkout.session') {
+    if (($metadata->waterfront_program ?? '')==='saved_card' && in_array($object->object,['checkout.session','setup_intent'],true)) {
         if (!empty($event->account) || !isset($matched['environment']) || ($event->livemode ?? null)!==($matched['environment']==='production')
             || !preg_match('/\A[a-f0-9]{32}\z/D',$metadata->card_setup ?? '')) {
             http_response_code(400);

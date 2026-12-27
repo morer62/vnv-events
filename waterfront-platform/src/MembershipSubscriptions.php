@@ -150,35 +150,51 @@ final class MembershipSubscriptions
         }
     }
 
-    private static function link(object $session): string
+    private static function billingUrl(): string
     {
-        if ($session->status!=='open' || !str_starts_with((string)$session->url,'https://checkout.stripe.com/')
-            || preg_match('/[\r\n]/',$session->url)) throw new ClubError('The secure card form is unavailable.',409);
-        return $session->url;
+        return storefrontUrl().'/'.MembershipBilling::paymentUrl().'#renewals';
     }
 
-    private function setup(object $client,array $plan): object
+    private function setup(object $client,array $plan,array $provider): object
     {
-        $url=storefrontUrl().'/'.MembershipBilling::paymentUrl();
-        $meta=self::metadata($plan);
-        $session=$client->checkout->sessions->create([
-            'mode'=>'setup','payment_method_types'=>['card'],'currency'=>'usd','customer'=>$plan['customer_id'],
-            'client_reference_id'=>$plan['id'],'success_url'=>$url.'?confirmed=1#renewals','cancel_url'=>$url.'#renewals',
-            'metadata'=>$meta,'setup_intent_data'=>['metadata'=>$meta],
-        ]);
-        self::validate($session,$plan);
-        if ($session->mode!=='setup' || !str_starts_with($session->id,$plan['environment']==='sandbox'?'cs_test_':'cs_live_')) {
-            throw new ClubError('Unexpected card setup session.',409);
+        return ClientPaymentMethods::createSetup($client,$provider,$plan['customer_id'],self::metadata($plan));
+    }
+
+    private function setupReference(object $client,array $plan,string $id,bool $cancel=false): object
+    {
+        if (str_starts_with($id,'seti_')) {
+            $intent=$client->setupIntents->retrieve($id,['expand'=>['payment_method']]);
+            self::validate($intent,$plan);
+            if ($intent->id!==$id || $intent->usage!=='off_session') throw new ClubError('Invalid renewal card setup.',409);
+            if ($cancel && in_array($intent->status,['requires_payment_method','requires_action','requires_confirmation'],true)) {
+                return $client->setupIntents->cancel($id);
+            }
+            return $intent;
         }
-        return $session;
-    }
-
-    private function session(object $client,array $plan,string $id): object
-    {
         $session=$client->checkout->sessions->retrieve($id);
         self::validate($session,$plan);
         if ($session->id!==$id || $session->mode!=='setup') throw new ClubError('Unexpected card setup reference.',409);
+        if ($cancel && $session->status==='open') return $client->checkout->sessions->expire($id);
         return $session;
+    }
+
+    public function cardSetup(array $user,string $id,bool $confirm): array
+    {
+        $plan=$this->running($user['id']);
+        if (!$plan || $plan['id']!==$id || $user['role']!=='member' || empty($user['verified_at'])
+            || $user['status']==='suspended') throw new ClubError('Review your renewal options.',403);
+        $provider=$this->provider($plan);
+        $setup=$plan['state']==='checkout' ? $plan['checkout_id'] : $plan['setup_checkout_id'];
+        if (!$setup && in_array($plan['state'],['scheduled','active'],true)) return ['status'=>'confirmed'];
+        if (!str_starts_with((string)$setup,'seti_')) throw new ClubError('Review your renewal options.',409);
+        if (!$confirm) {
+            $intent=$this->setupReference($this->client($provider),$plan,$setup);
+            if ($intent->status!=='succeeded') return ClientPaymentMethods::setupResponse($intent,$id);
+        }
+        $this->sync($id,$provider,$setup);
+        $current=$this->running($user['id']);
+        return ['status'=>$current && $current['id']===$id && in_array($current['state'],['scheduled','active'],true) && !$current['setup_checkout_id']
+            ? 'confirmed':'pending'];
     }
 
     public function start(array $user,string $interval,string $price,string $date,bool $consent): string
@@ -208,13 +224,12 @@ final class MembershipSubscriptions
                 if ($prior['state']!=='checkout' || $prior['provider_id']!==$provider['id']) {
                     throw new ClubError('This membership already has a renewal plan.',409);
                 }
-                $session=$this->session($client,$prior,$prior['checkout_id']);
-                if ($session->status==='open' && $prior['interval_unit']===$interval
+                if (str_starts_with($prior['checkout_id'],'seti_') && $prior['interval_unit']===$interval
                     && (int)$prior['amount_cents']===$amount && (int)$prior['due_at']===$due) {
-                    return self::link($session);
+                    return self::billingUrl();
                 }
-                if ($session->status==='open') $session=$client->checkout->sessions->expire($session->id);
-                if ($session->status!=='expired') throw new ClubError('Your last card setup is being confirmed. Refresh this page.',409);
+                $previous=$this->setupReference($client,$prior,$prior['checkout_id'],true);
+                if (!in_array($previous->status,['expired','canceled'],true)) throw new ClubError('Your last card setup is being confirmed. Refresh this page.',409);
                 $this->q("UPDATE club_membership_subscriptions SET state='expired' WHERE id=?",[$prior['id']]);
             }
             $now=time();
@@ -231,15 +246,14 @@ final class MembershipSubscriptions
                 }
                 $plan['customer_id']=$customer->id;
             }
-            $session=$saved ? null : $this->setup($client,$plan);
-            $link=$session ? self::link($session) : storefrontUrl().'/'.MembershipBilling::paymentUrl().'#renewals';
+            $session=$saved ? null : $this->setup($client,$plan,$provider);
             $this->q("INSERT INTO club_membership_subscriptions
                 (id,user_id,provider_id,program,interval_unit,amount_cents,checkout_id,customer_id,environment,state,due_at,cycle_anchor,created_at,payment_method_id)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$plan['id'],$account['id'],$plan['provider_id'],$plan['program'],
                 $interval,$amount,$session->id ?? 'saved_'.$plan['id'],$plan['customer_id'],$plan['environment'],
                 $session?'checkout':'scheduled',$plan['due_at'],$plan['due_at'],$created,$saved['provider_payment_method_id'] ?? null]);
             $this->club->audit($account['id'],'renewal_authorized',$plan['id']);
-            return $link;
+            return self::billingUrl();
         });
     }
 
@@ -262,17 +276,23 @@ final class MembershipSubscriptions
             $client=$this->client($provider);
             $setup=$plan['state']==='checkout' ? $plan['checkout_id'] : $plan['setup_checkout_id'];
             if ($setup && (!$reference || $reference===$setup)) {
-                $session=$this->session($client,$plan,$setup);
-                if ($session->status==='expired') {
+                $session=$this->setupReference($client,$plan,$setup);
+                if (in_array($session->status,['expired','canceled'],true)) {
                     $this->q("UPDATE club_membership_subscriptions SET state=?,setup_checkout_id=NULL WHERE id=?",
                         [$plan['state']==='checkout'?'expired':$plan['state'],$id]);
                     return;
                 }
-                if ($session->status!=='complete') return;
-                $intent=$client->setupIntents->retrieve($session->setup_intent,['expand'=>['payment_method']]);
+                if (str_starts_with($setup,'cs_')) {
+                    if ($session->status!=='complete') return;
+                    $intent=$client->setupIntents->retrieve($session->setup_intent,['expand'=>['payment_method']]);
+                    if ($intent->id!==$session->setup_intent) throw new ClubError('Invalid renewal card setup.',409);
+                } else {
+                    $intent=$session;
+                    if ($intent->status!=='succeeded') return;
+                }
                 self::validate($intent,$plan);
                 $method=$intent->payment_method;
-                if ($intent->id!==$session->setup_intent || $intent->status!=='succeeded' || $intent->usage!=='off_session'
+                if ($intent->status!=='succeeded' || $intent->usage!=='off_session'
                     || !is_object($method) || $method->type!=='card' || $method->customer!==$plan['customer_id']
                     || !str_starts_with($method->id,'pm_') || $method->livemode!==$intent->livemode) {
                     throw new ClubError('The saved card could not be confirmed.',409);
@@ -297,11 +317,12 @@ final class MembershipSubscriptions
             if (!$plan || !$plan['payment_method_id'] || $plan['state']==='processing') {
                 throw new ClubError('Review the current payment status before changing the card.',409);
             }
-            $client=$this->client($this->provider($plan));
+            $provider=$this->provider($plan);
+            $client=$this->client($provider);
             if ($plan['setup_checkout_id']) {
-                $session=$this->session($client,$plan,$plan['setup_checkout_id']);
-                if ($session->status==='open') return self::link($session);
-                if ($session->status==='complete') throw new ClubError('Refresh your membership page to confirm this card.',409);
+                if (str_starts_with($plan['setup_checkout_id'],'seti_')) return self::billingUrl();
+                $session=$this->setupReference($client,$plan,$plan['setup_checkout_id'],true);
+                if ($session->status!=='expired') throw new ClubError('Refresh your membership page to confirm this card.',409);
             }
             if ($plan['intent_id']) {
                 $intent=$this->intent($client,$plan);
@@ -310,9 +331,9 @@ final class MembershipSubscriptions
                 }
                 if ($intent->status!=='canceled') throw new ClubError('The previous payment needs review.',409);
             }
-            $session=$this->setup($client,$plan);
+            $session=$this->setup($client,$plan,$provider);
             $this->q('UPDATE club_membership_subscriptions SET setup_checkout_id=? WHERE id=?',[$session->id,$plan['id']]);
-            return self::link($session);
+            return self::billingUrl();
         });
     }
 

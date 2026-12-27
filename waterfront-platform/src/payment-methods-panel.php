@@ -1,10 +1,10 @@
 <?php declare(strict_types=1);
-$canSave=($activeProvider['provider_type'] ?? '')==='stripe' && $annualGate['provider_ready'];
+$canSave=($profileCardProvider['type'] ?? '')==='stripe' && $annualGate['provider_ready'];
 $renewal=$club->subscriptions()->running($u['id']);
 $priority=0;
 ?>
 <section class="wf-member-profile wf-atelier-page">
-    <section class="wf-profile-card wf-annual-profile wf-saved-cards">
+    <section class="wf-profile-card wf-annual-profile wf-saved-cards" id="payment-methods">
         <p class="kicker">The Waterfront Mom Club</p>
         <h1>Payment Methods</h1>
         <div class="wf-billing-links">
@@ -66,17 +66,11 @@ $priority=0;
             <?php else: ?>
                 <p>No saved cards yet.</p>
             <?php endif; ?>
-            <section class="wf-renewal-plan">
-                <h2>Add a card</h2>
-                <?php startForm('card-add'); ?>
-                <label class="choice"><input type="checkbox" name="save_card" value="1" required>
-                    Save my card securely with Stripe for future payments.</label>
-                <label class="choice"><input type="checkbox" name="phone_consent" value="1">
-                    Allow Waterfront to charge this card when I call and approve the amount for my membership.</label>
-                <label class="choice"><input type="checkbox" name="renewal_consent" value="1">
-                    Allow Waterfront to use this card for my chosen automatic renewal plan, including as a backup, until I revoke permission.</label>
-                <?php button('Add card'); ?>
-            </section>
+            <?php if ($renewal && ($renewal['state']==='checkout' || $renewal['setup_checkout_id'])): ?>
+                <a class="button" href="<?= h(MembershipBilling::paymentUrl()) ?>#renewals">Finish renewal setup</a>
+            <?php else: ?>
+                <?php $renewalSetup=false; require __DIR__.'/card-setup-panel.php'; ?>
+            <?php endif; ?>
         <?php endif; ?>
     </section>
 </section>

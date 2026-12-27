@@ -458,7 +458,10 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>'Account details saved.'];
         case 'card-add':
             if (!isChecked($data,'save_card')) throw new ClubError('Confirm that you want to save this card.');
-            return ['billing_url'=>$club->paymentMethods()->add($u,isChecked($data,'renewal_consent'),isChecked($data,'phone_consent'))];
+            $result=$club->paymentMethods()->add($u,isChecked($data,'renewal_consent'),isChecked($data,'phone_consent'));
+            return $result['status']==='confirmed' ? $club->paymentMethods()->confirm($u,$result['setup']) : $result;
+        case 'card-confirm':
+            return $club->paymentMethods()->confirm($u,inputText($data,'setup'));
         case 'card-change':
             $change=inputText($data,'change');
             if ($change==='authorize' && !isChecked($data,'renewal_consent')) throw new ClubError('Authorize this card for renewals first.');
@@ -474,6 +477,9 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
                 inputText($data,'price'),inputText($data,'due'),isChecked($data,'automatic_renewal'))];
         case 'subscription-manage':
             return ['billing_url'=>$club->subscriptions()->manage($u)];
+        case 'subscription-card-prepare':
+        case 'subscription-card-confirm':
+            return $club->subscriptions()->cardSetup($u,inputText($data,'enrollment'),$action==='subscription-card-confirm');
         case 'subscription-cancel':
             $club->subscriptions()->cancel($u);
             return ['message'=>'Automatic renewal is off. Your current paid membership remains valid through its end date.'];

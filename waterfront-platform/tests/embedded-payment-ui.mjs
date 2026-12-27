@@ -19,7 +19,16 @@ const fixture = type => execFileSync('php',['-r',`
     $_SESSION=['csrf'=>'fixture'];
     require 'src/embedded-payment-panel.php';
 `],{encoding:'utf8',windowsHide:true});
-const panels={stripe:fixture('stripe'),square:fixture('square')};
+const setupFixture = renewal => execFileSync('php',['-r',`
+    require 'src/MembershipBilling.php';
+    function h($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
+    $profileCardProvider=['key'=>'public_fixture'];
+    $renewalSetup=${renewal?'true':'false'};
+    $subscription=['id'=>str_repeat('a',32),'interval_unit'=>'month','amount_cents'=>2900];
+    $_SESSION=['csrf'=>'fixture'];
+    require 'src/card-setup-panel.php';
+`],{encoding:'utf8',windowsHide:true});
+const panels={stripe:fixture('stripe'),square:fixture('square'),card:setupFixture(false),renewal:setupFixture(true)};
 const server = createServer((req,res)=>{
     const url = new URL(req.url,'http://127.0.0.1');
     const name = url.pathname.slice(1);
@@ -44,6 +53,10 @@ const stripe = `window.Stripe=()=>({
         on:(_,callback)=>{window.cardChanged=callback;},
         mount:target=>{target.textContent='Card field'; window.cardChanged({complete:true});}
     })}),
+    confirmCardSetup:async (secret,options)=>{
+        window.setupAttempts=(window.setupAttempts||0)+1;
+        return {setupIntent:{status:'succeeded'}};
+    },
     confirmCardPayment:async (secret,options)=>{
         window.stripeAttempts=(window.stripeAttempts||0)+1;
         window.challengeOnly=options===undefined;
@@ -59,7 +72,7 @@ try {
         const browser = await engine.launch({headless:true, ...(engine===chromium && process.env.WATERFRONT_QA_CHROME
             ? {executablePath:process.env.WATERFRONT_QA_CHROME}: {})});
         try {
-            for (const type of ['stripe','square']) {
+            for (const type of ['stripe','square','card','renewal']) {
                 const page=await browser.newPage({viewport:{width:320,height:740}});
                 page.setDefaultTimeout(6000);
                 const requests=[],errors=[],sdk=[];
@@ -71,20 +84,41 @@ try {
                         const data=req.postData();
                         const action=data.match(/name="action"\r\n\r\n([^\r]+)/)?.[1];
                         requests.push({action,data});
+                        if (action==='card-add' || action==='subscription-card-prepare') {
+                            return route.fulfill({json:{status:'ready',setup:'fixture',client_secret:'secret_fixture'}});
+                        }
+                        if (action==='card-confirm' || action==='subscription-card-confirm') {
+                            return route.fulfill({json:{status:'confirmed'}});
+                        }
                         if (action==='annual-card-prepare') return route.fulfill({json:{status,reference:'ref_test',
                             client_secret:'secret_fixture',action_required:actionRequired}});
                         return route.fulfill({json:{status:'pending'}});
                     }
                     if(req.url().startsWith(base)) return route.continue();
                     sdk.push(new URL(req.url()).hostname);
-                    return route.fulfill({contentType:'application/javascript',body:type==='stripe'?stripe:square});
+                    return route.fulfill({contentType:'application/javascript',body:type==='square'?square:stripe});
                 });
                 await page.goto(base+'/?provider='+type);
-                const open=page.getByRole('button',{name:'Pay annual membership'});
+                const open=page.locator('[data-wf-card-open]');
                 const submit=page.locator('[data-wf-card-submit]');
                 await open.click();
                 await page.getByText('Card field',{exact:true}).waitFor();
-                assert.deepEqual(sdk,[type==='stripe'?'js.stripe.com':'sandbox.web.squarecdn.com']);
+                assert.deepEqual(sdk,[type==='square'?'sandbox.web.squarecdn.com':'js.stripe.com']);
+                if (type==='card' || type==='renewal') {
+                    if (type==='card') {
+                        assert.ok(await submit.isDisabled());
+                        await page.locator('[name=save_card]').check();
+                        await page.locator('[name=phone_consent]').check();
+                    }
+                    await submit.click();
+                    await page.waitForURL(type==='card'?/membership-access\.php\?section=cards&refresh=\d+#payment-methods/:/membership-access\.php\?refresh=\d+#renewals/);
+                    assert.deepEqual(requests.map(r=>r.action),type==='card'?['card-add','card-confirm']:['subscription-card-prepare','subscription-card-confirm']);
+                    assert.doesNotMatch(requests[1].data,/secret_fixture|name="amount"|name="card"/);
+                    assert.deepEqual(errors,[]);
+                    await page.close();
+                    console.log(label,type,'embedded setup passed');
+                    continue;
+                }
                 await page.locator('[data-wf-card-submit]:enabled').waitFor();
                 assert.match(await submit.innerText(),/Pay now · \$101\.50 USD/);
                 assert.doesNotMatch(await page.locator('main').innerText(),/\b(?:test|sandbox)\b/i);

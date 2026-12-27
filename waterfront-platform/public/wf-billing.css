@@ -45,6 +45,14 @@
 .wf-panel #content .wf-renewal .wf-billing-next { display: flex; flex-wrap: wrap; gap: .7rem; }
 .wf-panel #content .wf-renewal .wf-billing-next form { margin: 0; }
 .wf-panel #content .wf-embedded-payment form {display:block;max-width:none;scroll-margin-top:6rem}
+.wf-panel #content #wf-card-setup .choice{font:500 .96rem/1.55 "DM Sans",sans-serif}
+.wf-panel #content #wf-card-setup{margin:1rem 0}
+.wf-panel #content #wf-card-setup .choice{display:flex;align-items:flex-start;gap:.65rem;margin:.8rem 0}
+.wf-panel #content #wf-card-setup .choice input{flex:0 0 1.2rem;height:1.2rem;accent-color:#23554e}
+.wf-panel #content #wf-card-setup [data-wf-card-submit]{white-space:normal}
+.wf-panel #content #wf-card-setup .wf-card-fields{margin-bottom:1rem}
+.wf-panel #content #wf-card-setup [data-wf-card-submit]{margin-top:1rem}
+.wf-panel #content #wf-card-setup button:focus-visible{outline:3px solid #946c2f;outline-offset:3px}
 .wf-panel #content .wf-embedded-payment [data-wf-card-open]:not([hidden]),
 .wf-panel #content .wf-embedded-payment [data-wf-card-submit] {
     display:flex;align-items:center;justify-content:center;gap:.55rem;padding:.78rem 1rem;
