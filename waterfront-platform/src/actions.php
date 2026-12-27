@@ -116,6 +116,7 @@ function clubHome(Club $club, ?array $u, bool $webDiscovery=false): array
     $preview = $webDiscovery && $u && $club->billing()->discoveryPreview($u);
     $community = $member ? $club->community() : null;
     $profileOwner = ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && in_array($u['status'], ['pending','active'], true);
+    $reviewHost=$webDiscovery && $profileOwner && $club->sponsors()->canReviewHosted($u);
     return [
         'user' => $u ? Club::profile($u) : null,
         'categories' => Club::CATEGORIES,
@@ -123,7 +124,7 @@ function clubHome(Club $club, ?array $u, bool $webDiscovery=false): array
         'activities' => $enabled ? Editorial::activities() : [],
         'marks' => $enabled && $member ? $club->marks($u) : [],
         'discovery_preview' => $preview,
-        'experiences' => $preview || $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id']),$u['id']) : [],
+        'experiences' => $preview || $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id']),$u['id'],showCover:$preview) : [],
         'external_tickets' => $member ? $club->externalTickets($u) : [],
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],
@@ -134,7 +135,8 @@ function clubHome(Club $club, ?array $u, bool $webDiscovery=false): array
         'connections' => $community && Community::connectionsEnabled() ? $community->connections($u) : null,
         'sponsor_profile' => ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) ? $club->sponsors()->profile($u) : null,
         'sponsor_active' => $member ? $club->sponsors()->active($u) : false,
-        'host_crm' => $member && $club->hostCrm()->available($u),
+        'sponsor_review' => $reviewHost,
+        'host_crm' => ($member || ($reviewHost && $preview)) && $club->hostCrm()->available($u),
         'host_invitations' => $member ? $club->hostInvitations($u) : [],
         'access_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id']) : null,
         'sponsor_term' => ($u['role'] ?? '') === 'member' ? $club->memberAccess()->term($u['id'],true) : null,

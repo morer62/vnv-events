@@ -24,19 +24,23 @@ if (!empty($canApply)) {
 }
 wfProfileHeader($identity,$roleLabel,$photo,$subtitle,$actions,$ownerCover?$privatePhoto.'1':'',$profileExtras && !$organizationPage);
 ?>
-<?php if ($active || $organizationPage): ?>
+<?php if ($active || $organizationPage || !empty($home['sponsor_review'])): ?>
 <nav class="wf-portrait-nav" aria-label="Profile shortcuts">
     <?php if ($organizationPage): ?>
         <?php if (!empty($business)): ?><a href="#sponsor-services"><?= panelIcon('image') ?> Services</a><?php endif; ?>
         <a href="?view=profile"><?= panelIcon('user') ?> My profile</a>
         <a href="<?= !empty($home['billing_access'])?h(MembershipBilling::paymentUrl()):'?view=membership' ?>"><?= panelIcon('crown') ?> Membership</a>
     <?php else: ?>
-        <?php if ($partner): ?><a href="?view=organization"><?= panelIcon('users') ?> My Organization</a><?php endif; ?>
+        <?php if ($partner && $active): ?><a href="?view=organization"><?= panelIcon('users') ?> My Organization</a><?php endif; ?>
         <a href="<?= !empty($home['billing_access'])?h(MembershipBilling::paymentUrl()):'?view=membership' ?>"><?= panelIcon('crown') ?> Membership</a>
         <?php if ($profileExtras): ?><a href="#profile-photos"><?= panelIcon('image') ?> Portfolio</a><?php endif; ?>
         <?php if ($partner && !empty($business)): ?><a href="#sponsor-services"><?= panelIcon('users') ?> Services</a><?php endif; ?>
         <?php if ($home['connections']): ?><a href="#private-connections"><?= panelIcon('users') ?> Connections</a><?php endif; ?>
         <a href="?view=settings"><?= panelIcon('settings') ?> Settings</a>
+    <?php endif; ?>
+    <?php if ($partner && ($home['sponsor_active'] || !empty($home['sponsor_review']))): ?>
+        <a href="?view=hosted-experiences"><?= panelIcon('calendar') ?> Hosted Experiences</a>
+        <?php if ($home['host_crm']): ?><a href="?view=guest-crm"><?= panelIcon('users') ?> Guest CRM</a><?php endif; ?>
     <?php endif; ?>
 </nav>
 <?php endif; ?>

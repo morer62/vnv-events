@@ -52,6 +52,12 @@
 .wf-journal-navigation[hidden] {display:none}
 .wf-journal-navigation {display:flex;justify-content:center;align-items:center;gap:1.2rem;margin:.65rem 0 .1rem}
 .wf-journal-navigation span {color:#fff}
+.wf-panel #content .wf-host-detail .wf-journal .wf-journal-cover img,
+.wf-panel #content .wf-club-event-details .wf-journal .wf-journal-cover img{
+    width:100%;height:clamp(14rem,42vw,30rem);max-height:50vh;object-fit:contain;
+    background:#f0f2eb;aspect-ratio:auto;
+}
+.wf-panel #content .wf-host-detail .wf-journal .wf-journal-thumb img{object-fit:contain}
 @media (min-width:940px) {
     .wf-journal-info.has-venue {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
     .wf-panel #content .wf-journal .wf-journal-cover img {aspect-ratio:2.45/1}

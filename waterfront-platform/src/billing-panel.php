@@ -36,6 +36,7 @@ foreach ($home['membership_requests'] as $request) {
     <?php if ($paymentDue): ?>
     <section class="wf-billing-card" aria-labelledby="wf-pay-next">
         <div><p class="kicker"><?= $annualDirect['kind']==='renewal' ? 'Manual renewal' : 'Approved membership' ?></p><h3 id="wf-pay-next"><?= h(MembershipBilling::displayConcept($monthly ? str_replace('annual','monthly',$annualDirect['concept']) : $annualDirect['concept'])) ?></h3>
+        <?php if ($annualDirect['kind']==='initial'): ?><p>Payment due · No payment recorded.</p><?php endif; ?>
         <?php if (!$canCheckout && !$annualSandboxConfirmed): ?><p>Your approved price is reserved.</p><?php endif; ?>
         <?php if ($monthlyOption && $canCheckout): ?>
             <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?interval=<?= $monthly?'year':'month' ?>#membership-billing">
@@ -60,7 +61,8 @@ foreach ($home['membership_requests'] as $request) {
                 <?php if ($term): ?><p>Valid through <?= h(profileDate($term['ends_at']-1)) ?></p>
                 <?php elseif ($annualSandboxConfirmed): ?><p><?= h(MembershipBilling::dollars((int)$annualDirect['test_amount'])) ?> per <?= h($annualDirect['test_interval']) ?></p><?php endif; ?>
             </div>
-            <a class="button" href="index.php?view=experiences">Explore experiences <?= panelIcon('arrow') ?></a>
+            <?php if (!empty($home['host_crm'])): ?><a class="button" href="index.php?view=guest-crm">Guest CRM <?= panelIcon('arrow') ?></a>
+            <?php else: ?><a class="button" href="index.php?view=experiences">Explore experiences <?= panelIcon('arrow') ?></a><?php endif; ?>
         </section>
     <?php elseif ($term): ?><p><?= $term['state']==='expired'?'Access ended':'Current term ends' ?> <?= h(MembershipBilling::date($term['ends_at'])) ?></p><?php endif; ?>
     <?php if ($onboarding && (in_array($u['status'],['active','expired'],true) || $annualSandboxConfirmed || !empty($subscription))): ?>

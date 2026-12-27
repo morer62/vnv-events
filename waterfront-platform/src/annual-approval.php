@@ -16,10 +16,10 @@ $concept=MembershipBilling::displayConcept($annualOffer['concept']);
 <p>Payment verified <?= h(MembershipBilling::date((int)$annualOffer['verified_at'])) ?>. Awaiting Level 1 activation.</p>
 <?php if ($admin): startForm('annual-membership-activate',['offer'=>$annualOffer['id']]); button('Verify payment and activate access'); endif; ?>
 <?php elseif ($annualOffer['sandbox_at'] && (!$paymentGate['open'] || $annualOffer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT)): ?>
-<p>Payment submitted. Review the membership before granting access.</p>
+<p>Payment confirmed · <?= h(MembershipBilling::date((int)$annualOffer['sandbox_at'])) ?></p>
 <?php else: ?>
 <?php $canPay = $paymentGate['provider_ready'] && ($paymentGate['sandbox'] || ($annualOffer['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT && empty($annualOffer['test_only']))); ?>
-<?php if ($canPay): ?><p>The applicant can pay in My Membership.</p><?php endif; ?>
+<?php if ($canPay): ?><p>Payment due. The applicant can pay in My Membership.</p><?php endif; ?>
 <?php if (!$canPay): ?><p>Check the active provider and payment settings.
 <?php if ($admin): ?><a href="index.php?view=operations&amp;section=annual-billing#annual-gateway">Review payment gateway setup</a><?php endif; ?></p><?php endif; ?>
 <?php if ($admin && $canPay):

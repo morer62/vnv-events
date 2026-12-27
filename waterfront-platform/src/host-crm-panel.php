@@ -11,12 +11,17 @@ if ($showForm && inputText($_POST,'action')==='host-contact-save' && !empty($err
     $contact['source_id']=inputText($_POST,'source');
 }
 $eventLabel=static fn(array $event): string=>$event['title'].' · '.ExperienceCalendar::localDate($event['starts_at']);
-$openEvents=array_filter($events,static fn($event)=>min((int)$event['deadline'],(int)$event['starts_at'])>time() && in_array($event['method'],['free','organizer'],true));
+$openEvents=$home['sponsor_active'] ? array_filter($events,static fn($event)=>min((int)$event['deadline'],(int)$event['starts_at'])>time() && in_array($event['method'],['free','organizer'],true)) : [];
 ?>
 <section class="wf-panel-page wf-operations-page wf-guest-crm">
-    <?php panelPageIntro('Vendor / Sponsor workspace','Guest CRM','users',
-        'Your private list of guests and contacts. Guests move to Attendees when you check them in.',
+    <?php panelPageIntro($home['sponsor_profile']['organization'] ?? 'Vendor / Sponsor workspace','Guest CRM','users',
+        'Your private guest list. Attendees appear here after check-in.',
         ['url'=>'?view=guest-crm&new=1#guest-contact','label'=>'Add contact','primary'=>true]); ?>
+    <nav class="wf-host-nav" aria-label="Sponsor workspace">
+        <a href="?view=hosted-experiences"><?= panelIcon('calendar') ?> Hosted Experiences</a>
+        <a href="?view=home"><?= panelIcon('home') ?> Club home</a>
+        <?php if (!empty($home['billing_access'])): ?><a href="<?= h(MembershipBilling::paymentUrl()) ?>?section=history"><?= panelIcon('chart') ?> Payment History</a><?php endif; ?>
+    </nav>
     <?php if ($showForm): ?>
     <section class="wf-invite-panel" id="guest-contact">
         <h2><?= $editing ? 'Edit contact' : 'Add contact' ?></h2>
@@ -70,7 +75,7 @@ $openEvents=array_filter($events,static fn($event)=>min((int)$event['deadline'],
         </div>
     </form>
     <h2>Contacts (<?= count($contacts) ?>)</h2>
-    <?php if (!$contacts): ?><p>No contacts found.</p>
+    <?php if (!$contacts): ?><p><?= array_filter($filters)?'No contacts match your filters.':'Add your first contact or open an experience to view its guest list.' ?></p>
     <?php else: ?>
     <div class="wf-table-wrap" role="region" aria-label="Guest contacts" tabindex="0">
         <table class="wf-user-table">
@@ -95,11 +100,11 @@ $openEvents=array_filter($events,static fn($event)=>min((int)$event['deadline'],
         </table>
     </div>
     <?php endif; ?>
-    <?php if ($openEvents): ?><p>To invite returning guests, choose an upcoming experience.</p><?php endif; ?>
+    <?php if ($openEvents): ?><p>To invite returning guests, choose an upcoming experience.</p>
     <div class="wf-row-actions">
         <?php foreach ($openEvents as $event): ?>
         <a class="wf-row-action" href="?view=hosted-experiences&amp;event=<?= h($event['id']) ?>#invite-guests"><?= h($eventLabel($event)) ?></a>
         <?php endforeach; ?>
-        <a class="wf-row-action" href="?view=hosted-experiences">Hosted Experiences</a>
     </div>
+    <?php endif; ?>
 </section>

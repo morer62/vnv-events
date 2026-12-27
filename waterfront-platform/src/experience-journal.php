@@ -1,7 +1,8 @@
 <?php declare(strict_types=1);
 // Shared by the member, sponsor and administrator. The media lookup enforces visibility.
 try {
-    $journalMedia = $club->experienceMedia($u, $e['id']);
+    $journalMedia = !empty($home['discovery_preview']) && $view==='experiences'
+        ? $club->publishedPreviewMedia($u,$e['id']) : $club->experienceMedia($u, $e['id']);
 } catch (ClubError $error) {
     // An expired term or a recently withdrawn listing cannot expose private venue data.
     if (!in_array($error->status, [403,404], true)) throw $error;

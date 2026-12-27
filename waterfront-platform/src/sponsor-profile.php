@@ -11,7 +11,7 @@ $actions=$reviewPage?[['?view=operations&section=users&tab=members&person='.$spo
 $subtitle=$reviewPage?'Hosted by '.$applicant['name']:'';
 $eventUrl=static fn(string $id):string => $reviewing
     ? '?view=operations&section=events&details='.$id
-    : '?view=experiences&details='.$id.'#discover-details';
+    : ($clubPreview ? '?view=hosted-experiences&details='.$id : '?view=experiences&details='.$id.'#discover-details');
 ?>
 <div class="wf-sponsor-page">
     <?php if ($clubPreview && !$reviewPage): ?>
@@ -48,6 +48,10 @@ $eventUrl=static fn(string $id):string => $reviewing
         <?php if ($business): ?><a href="#sponsor-services">Services</a><?php endif; ?>
         <?php if ($reviewPage): ?><a href="#membership-review">Membership</a>
         <a href="?view=operations&amp;section=sponsors&amp;person=<?= h($sponsorId) ?>&amp;listing_editor=1#partner-editor">Manage listing</a><?php endif; ?>
+        <?php if ($clubPreview && !$reviewPage && (!empty($home['sponsor_review']) || !empty($home['sponsor_active']))): ?>
+            <a href="?view=hosted-experiences">Hosted Experiences</a>
+            <?php if ($home['host_crm']): ?><a href="?view=guest-crm">Guest CRM</a><?php endif; ?>
+        <?php endif; ?>
         <?php if (!empty($proposals) || !empty($drafts)): ?><a href="#experience-proposals">Proposals</a><?php endif; ?>
         <?php if ($visible): ?><a href="#sponsor-experiences">Experiences</a>
         <a href="#club-timeline">Updates</a><?php endif; ?>
@@ -70,7 +74,9 @@ $eventUrl=static fn(string $id):string => $reviewing
             <?php foreach ($upcoming as $event): ?>
                 <article>
                     <?php if ($event['has_cover']): ?>
-                    <img loading="lazy" src="?view=experience-photo&amp;id=<?= h($event['id']) ?>&amp;slot=0" alt="<?= h($event['title']) ?>">
+                    <a href="<?= h($eventUrl($event['id'])) ?>" aria-label="<?= h('Open '.$event['title']) ?>">
+                        <img loading="lazy" src="?view=experience-photo&amp;id=<?= h($event['id']) ?>&amp;slot=0" alt="">
+                    </a>
                     <?php endif; ?>
                     <div>
                         <time datetime="<?= h(gmdate(DATE_ATOM,(int)$event['starts_at'])) ?>"><?= h(ExperienceCalendar::localDate($event['starts_at'])) ?></time>

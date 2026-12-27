@@ -386,6 +386,7 @@ try {
                 await experience.getByRole('option',{name:venue}).click();
                 assert.equal(await experience.getByLabel('Venue address').inputValue(),venue);
                 await experience.getByLabel('Description',{exact:true}).fill('A fictional monthly waterfront group brunch.');
+                await experience.getByLabel('Cover photo').setInputFiles('public/member-home-terrace-v1.webp');
                 const memberPrice=experience.getByLabel('Preferred pricing for members');
                 await memberPrice.pressSequentially('23');
                 assert.equal(await memberPrice.inputValue(),'$23.00');
@@ -399,7 +400,7 @@ try {
                 assert.equal(await experience.locator('input[name=deadline]').count(),0);
                 await experience.getByRole('button',{name:'Save experience and send application'}).click();
                 await page.waitForURL(/view=hosted-experiences&saved=/);
-                const savedRow=page.locator('#hosted-table tr').filter({hasText:'QA January brunch'});
+                const savedRow=page.locator('#hosted-table article').filter({hasText:'QA January brunch'});
                 await savedRow.getByText('Saved',{exact:true}).waitFor();
                 assert.equal(await experience.evaluate(el=>el.open),false);
                 await savedRow.getByRole('link',{name:'Edit',exact:true}).click();
@@ -770,6 +771,23 @@ try {
         assert.equal(await annual.getByText('Scheduled opening',{exact:true}).count(),0);
         await page.setViewportSize({width:390,height:844});
         await page.screenshot({path:join(dir,`${program}-payment-ready-mobile.png`),animations:'disabled'});
+        if (program==='sponsor') {
+            await page.goto(origin+'/club/index.php?view=home');
+            await page.getByRole('heading',{name:'Membership payment due'}).waitFor();
+            assert.equal(await page.locator('#wf-sidebar').getByRole('link',{name:'Guest CRM'}).count(),0);
+            await page.locator('.wf-lounge-shortcuts').getByRole('link',{name:'Payment History'}).click();
+            await page.getByRole('heading',{name:'No payments recorded'}).waitFor();
+            await page.goto(origin+'/club/index.php?view=hosted-experiences');
+            const listing=page.locator('.wf-host-entry').filter({hasText:'QA January brunch'});
+            await listing.locator('img').evaluate(el=>el.decode());
+            await listing.click();
+            await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
+            await page.locator('.wf-host-detail .wf-journal-cover img').evaluate(el=>el.decode());
+            assert.equal(await page.locator('#hosted-table').count(),0);
+            assert.equal(await page.locator('.wf-host-detail h1').innerText(),'QA January brunch');
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+            await page.screenshot({path:join(dir,'sponsor-experience-390.png'),animations:'disabled'});
+        }
     }
     // A confirmed checkout must open discovery without granting a paid term or exposing private profiles.
     php(['-r',`require 'src/bootstrap.php'; $db=connectClub(); $now=time();
@@ -789,7 +807,16 @@ try {
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
             await page.screenshot({path:join(dir,`${program}-discovery-${width}.png`),animations:'disabled'});
         }
-        await page.locator('.wf-lounge-hero').getByRole('link',{name:'Explore Experiences'}).click();
+        if (program==='sponsor') {
+            await page.locator('.wf-lounge-hero').getByRole('link',{name:'Guest CRM'}).click();
+            await page.getByRole('heading',{name:'Guest CRM'}).waitFor();
+            await page.getByRole('link',{name:'Add contact'}).click();
+            await page.locator('#guest-contact input[name="name"]').fill('Private guest');
+            await page.locator('#guest-contact button').click();
+            await page.getByText('Private guest',{exact:true}).waitFor();
+            await page.goto(origin+'/club/index.php?view=home');
+            await page.locator('.wf-lounge-shortcuts').getByRole('link',{name:'Club Experiences'}).click();
+        } else await page.locator('.wf-lounge-hero').getByRole('link',{name:'Explore Experiences'}).click();
         await page.getByRole('link',{name:'View experience: Waterfront walk'}).click();
         await page.getByText('A morning walk.').waitFor();
         assert.equal(await page.getByRole('button',{name:'RSVP'}).count(),0);
@@ -798,7 +825,7 @@ try {
         assert.equal(await page.locator('.wf-statement li').count(),1);
         assert.equal(await page.locator('input[name=payment_method]').count(),0);
         await page.goto(origin+'/club/membership-access.php');
-        await page.getByRole('link',{name:'Explore experiences',exact:true}).waitFor();
+        await page.locator('#membership-billing').getByRole('link',{name:program==='sponsor'?'Guest CRM':'Explore experiences',exact:true}).waitFor();
         assert.equal(await page.locator('#wf-payment-form').count(),0);
     }
     php(['-r',`require 'src/bootstrap.php'; connectClub()->exec('UPDATE club_membership_billing SET payments_enabled=0 WHERE id=1');`]);

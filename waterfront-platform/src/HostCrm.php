@@ -16,6 +16,9 @@ final class HostCrm
 
     public function available(array $actor): bool
     {
+        if ($this->club->sponsors()->canReviewHosted($actor)) {
+            return $this->club->billing()->discoveryPreview($actor);
+        }
         if (!$this->club->sponsors()->active($actor) || !$this->club->memberAccess()->active($actor['id'])) return false;
         $now=time();
         return (bool)$this->query("SELECT 1 FROM club_sponsor_terms s

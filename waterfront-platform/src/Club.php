@@ -1041,7 +1041,7 @@ final class Club
             [self::issueId(), $actor, $action, $subject, time()]);
     }
 
-    public function experiences(bool $organizerChannels = false, string $viewer = '', string $hostId = ''): array
+    public function experiences(bool $organizerChannels = false, string $viewer = '', string $hostId = '',bool $showCover=false): array
     {
         $hostEligible=self::organizerEligibleSql(time());
         $listingVisible="NOT EXISTS (SELECT 1 FROM club_sponsor_publications pub
@@ -1049,6 +1049,9 @@ final class Club
             WHERE pub.first_experience_id=e.id AND NOT $hostEligible)";
         $channels=$organizerChannels ? ',h.user_id AS host_id,h.organization AS host_organization,h.reviewed_at AS published_at,oc.checkout_url,oc.contact_kind,oc.contact_value,
             EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover' : '';
+        if ($showCover && !$organizerChannels) {
+            $channels=',EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover';
+        }
         $ownHost=$organizerChannels && $viewer!=='' ? ',CASE WHEN h.user_id=? THEN 1 ELSE 0 END AS own_host' : '';
         $join=$organizerChannels ? " LEFT JOIN club_experience_hosts h ON h.experience_id=e.id AND h.review_state='approved' AND $hostEligible
             LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id AND e.method='organizer' AND $hostEligible" : '';
@@ -1432,9 +1435,10 @@ final class Club
     public function hostedExperiences(array $u): array
     {
         $pending=$this->sponsors()->canDraft($u);
-        if (!$pending) $this->requireExperienceHost($u);
+        if (!$pending && !$this->sponsors()->canReviewHosted($u)) $this->requireExperienceHost($u);
         $scope=$pending ? " AND e.status='draft' AND h.review_state='draft'" : '';
-        return $this->query("SELECT e.*,h.organization,h.review_state,h.review_note,ar.archived_at,oc.checkout_url,oc.contact_kind,oc.contact_value
+        return $this->query("SELECT e.*,h.organization,h.review_state,h.review_note,ar.archived_at,oc.checkout_url,oc.contact_kind,oc.contact_value,
+            EXISTS (SELECT 1 FROM club_experience_images m WHERE m.experience_id=e.id AND m.slot=0) AS has_cover
             FROM club_experience_hosts h JOIN club_experiences e ON e.id=h.experience_id
             LEFT JOIN club_archived_experiences ar ON ar.experience_id=e.id
             LEFT JOIN club_experience_organizer_channels oc ON oc.experience_id=h.experience_id

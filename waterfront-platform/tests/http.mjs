@@ -768,7 +768,7 @@ try {
                     await workspace.getByRole('heading',{name:'Your sponsor workspace'}).waitFor();
                     await assertPrimary(workspace.getByRole('link',{name:'Manage Experiences',exact:true}));
                     const sponsorShortcuts=workspace.getByRole('navigation',{name:'Club shortcuts'});
-                    assert.deepEqual(await sponsorShortcuts.getByRole('link').allTextContents(),['Hosted Experiences','My Organization','Club Experiences','Sponsor Membership']);
+                    assert.deepEqual(await sponsorShortcuts.getByRole('link').allTextContents(),['Hosted Experiences','My Membership','Club Experiences','Payment History']);
                     await workspace.getByRole('heading',{name:hostTitle,exact:true}).waitFor();
                     await assertPrimary(workspace.getByRole('link',{name:'Guest list & check-in'}));
                     assert.match(await workspace.getByRole('link',{name:'Guest list & check-in'}).getAttribute('href'),new RegExp('event='+hostEventId+'#roster-results$'));
@@ -780,7 +780,7 @@ try {
                     const hostedHeader=page.locator('.wf-page-intro');
                     await assertPrimary(hostedHeader.getByRole('link',{name:'New proposal'}));
                     assert.ok(await page.locator('#hosted-table').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('#host-experience-guide')) & Node.DOCUMENT_POSITION_FOLLOWING)));
-                    await page.locator('tr').filter({hasText:hostTitle}).getByRole('link',{name:'Guest list & check-in'}).click();
+                    await page.locator('.wf-host-card').filter({hasText:hostTitle}).getByRole('link',{name:'Guest list & check-in'}).click();
                     await page.getByRole('heading',{name:hostTitle,exact:true,level:2}).waitFor();
                     assert.equal(await page.getByText('Arrival recorded',{exact:true}).count(),1);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

@@ -615,7 +615,7 @@ try {
         $view='module-unavailable';
     }
     $home['sponsor_drafts']=$u && $club->sponsors()->canDraft($u);
-    if ($u && $view==='hosted-experiences' && !$home['sponsor_active'] && !$home['sponsor_drafts']) {
+    if ($u && $view==='hosted-experiences' && !$home['sponsor_active'] && !$home['sponsor_drafts'] && !$home['sponsor_review']) {
         http_response_code(403);
         $view='module-unavailable';
     }
@@ -649,8 +649,9 @@ try {
             catch (ClubError $e) { http_response_code($e->status); $error=$e->getMessage(); }
         }
     }
-    $hostEvents = in_array($view, ['home','hosted-experiences'], true) && ($home['sponsor_active'] || $home['sponsor_drafts'])
-        && ($view!=='home' || $club->memberAccess()->active($u['id'])) ? $club->hostedExperiences($u) : [];
+    $hostEvents = ($view==='home' && ($home['sponsor_active'] || $home['sponsor_review']))
+        || ($view==='hosted-experiences' && ($home['sponsor_active'] || $home['sponsor_review'] || $home['sponsor_drafts']))
+        ? $club->hostedExperiences($u) : [];
     $metrics = $admin && $view === 'home' ? $club->overview($u) : [];
     $proposalCounts = $admin && $view === 'home' ? $club->proposalCounts($u) : [];
     $websiteRequests = null;
@@ -678,7 +679,7 @@ try {
         }
         if ($view === 'photo') outputClubPhoto($club->community(),clubAccess($club,$token),inputText($_GET,'photo_id'));
         if ($view === 'experience-photo') {
-            $jpeg=$club->experiencePhoto(clubAccess($club,$token),inputText($_GET,'id'),inputText($_GET,'slot'));
+            $jpeg=$club->experiencePhoto(clubAccess($club,$token),inputText($_GET,'id'),inputText($_GET,'slot'),$home['discovery_preview']);
             header('Content-Type: image/jpeg'); header('Content-Length: '.strlen($jpeg));
             header('Cross-Origin-Resource-Policy: same-origin'); header('Cache-Control: private, no-store');
             echo $jpeg; exit;
@@ -1060,7 +1061,7 @@ require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
 <?php if (!empty($business)): $serviceOwner=$u['id']; require dirname(__DIR__).'/src/sponsor-services.php'; endif; ?></section>
 <?php elseif ($view==='guest-crm' && $home['host_crm']): ?>
 <?php require dirname(__DIR__) . '/src/host-crm-panel.php'; ?>
-<?php elseif ($view==='hosted-experiences' && ($home['sponsor_active'] || $home['sponsor_drafts'])): ?>
+<?php elseif ($view==='hosted-experiences' && ($home['sponsor_active'] || $home['sponsor_drafts'] || $home['sponsor_review'])): ?>
 <?php require dirname(__DIR__) . '/src/hosted-experiences-panel.php'; ?>
 <?php elseif ($view === 'week'): ?>
 <?php require dirname(__DIR__) . '/src/member-week.php'; ?>
@@ -1084,9 +1085,7 @@ if ($e): ?><article class="wf-club-event-details" id="discover-details" aria-lab
 <p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2 id="wf-event-name"><?= h($e['title']) ?></h2>
 <div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$e['starts_at'])) ?>"><?= h(eastern($e['starts_at'])) ?></time> · <?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?></p>
 <p><?= panelIcon('pin') ?><?= h($e['location']) ?></p></div>
-<?php if ($home['discovery_preview']): ?>
-    <div class="wf-rich wf-club-event-description"><?= wfRich($e['description']) ?></div>
-<?php else: require dirname(__DIR__) . '/src/experience-journal.php'; endif; ?>
+<?php require dirname(__DIR__) . '/src/experience-journal.php'; ?>
 <?php if ($u['role'] === 'member' && !$home['discovery_preview']):
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';

@@ -182,6 +182,20 @@ final class Sponsors
         }
     }
 
+    /** An approved sponsor can inspect its own listings while awaiting payment. */
+    public function canReviewHosted(array $member): bool
+    {
+        if (($member['role'] ?? '')!=='member' || ($member['status'] ?? '')!=='pending' || empty($member['verified_at'])) return false;
+        return (bool)$this->query("SELECT 1 FROM club_users u
+            JOIN club_sponsor_profiles s ON s.user_id=u.id AND s.state='approved'
+            JOIN club_membership_paths p ON p.user_id=u.id AND p.program='sponsor'
+            JOIN club_membership_requests r ON r.user_id=u.id AND r.kind='initial'
+            WHERE u.id=? AND u.status='pending' AND u.verified_at IS NOT NULL
+            AND (r.state='offer_pending' OR (r.state='requested' AND EXISTS (
+                SELECT 1 FROM club_sponsor_publications pub WHERE pub.request_id=r.id AND pub.user_id=u.id)))",
+            [$member['id']])->fetchColumn();
+    }
+
     public function canDraft(array $member): bool
     {
         if (($member['role'] ?? '')!=='member' || ($member['status'] ?? '')!=='pending' || empty($member['verified_at'])) return false;

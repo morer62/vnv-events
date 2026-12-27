@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 $pendingDraft=!empty($home['sponsor_drafts']);
+$canManage=$pendingDraft || $home['sponsor_active'];
 $firstProposal=!$hostEvents;
 $firstIdea=$firstProposal ? ($club->billing()->path($u) ?? []) : [];
 $hasFirstIdea=!empty($firstIdea['vendor_title']) && !empty($firstIdea['vendor_plan']);
@@ -13,14 +14,6 @@ $showNew=$newProposalError || $repeatSource || in_array(inputText($_GET,'draft')
 $saved=inputText($_GET,'saved');
 $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==='draft' && in_array($item['review_state'],['draft','changes'],true);
 ?>
-<section class="wf-panel-page wf-operations-page">
-    <?php panelPageIntro('Vendor / Sponsor workspace','Hosted Experiences','calendar',
-        $pendingDraft ? 'Your drafts stay private. Once your membership is active, you can send them for publication review.' : 'Track proposals and open guest lists for published experiences.',
-        ['url'=>'?view=hosted-experiences&draft=new#new-host-experience','label'=>$firstDraft?'Add first experience':'New proposal','primary'=>true]); ?>
-    <?php if ($pendingDraft): ?><p><a href="?view=profile">← My Profile</a> · <a href="?view=profile#sponsor-services">My services</a></p><?php endif; ?>
-    <?php if (!empty($home['host_crm'])): ?><p><a class="wf-row-action" href="?view=guest-crm">Guest CRM ↗</a></p><?php endif; ?>
-    <?php if ($rosterContext): $hostRoster=true; require __DIR__ . '/roster-panel.php'; endif; ?>
-    <h2>Your experiences (<?= count($hostEvents) ?>)</h2>
     <?php $hostState=static function(array $e):string {
         return match(true) {
             (bool)$e['archived_at'] => 'Archived',
@@ -34,29 +27,24 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
     };
     $hostSelection=inputText($_GET,'details') ?: inputText($_GET,'edit');
     $e=array_column($hostEvents,null,'id')[$hostSelection] ?? null; ?>
-    <div class="wf-table-wrap wf-focus-table" id="hosted-table" role="region" aria-label="Your hosted experiences" tabindex="0">
-    <table class="wf-user-table"><thead><tr><th scope="col">Experience</th><th scope="col">Miami time</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
-    <?php foreach ($hostEvents as $item): ?><tr<?= $saved===$item['id']?' class="wf-host-saved"':'' ?>>
-        <td><strong><?= h($item['title']) ?></strong> <?php if ($saved===$item['id']): ?><span class="wf-user-badge is-active">Saved</span><?php endif; ?><br><small><?= h($item['location']) ?></small></td>
-        <td><?= h(ExperienceCalendar::localDate($item['starts_at'])) ?><br><small><?= h(ExperienceCalendar::durationLabel((int)ceil(($item['ends_at']-$item['starts_at'])/60))) ?></small></td><td><span class="wf-user-badge<?= $item['status']==='published'?' is-active':'' ?>"><?= h($hostState($item)) ?></span></td>
-        <td><div class="wf-row-actions">
-            <a class="wf-row-action" href="?view=hosted-experiences&amp;details=<?= h($item['id']) ?>#host-<?= h($item['id']) ?>">Open details</a>
-            <?php if ($canEdit($item)): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;edit=<?= h($item['id']) ?>#host-<?= h($item['id']) ?>">Edit</a><?php endif; ?>
-            <?php if (!$firstDraft): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;repeat=<?= h($item['id']) ?>#new-host-experience">Repeat</a><?php endif; ?>
-            <?php if (!$item['archived_at'] && $item['status']==='published'): ?>
-            <a class="wf-row-action" href="?view=hosted-experiences&amp;event=<?= h($item['id']) ?>#roster-results">Guest list &amp; check-in</a>
-            <?php endif; ?>
-            <?php if (!$pendingDraft && $home['community_enabled'] && $item['status']==='published' && (int)$item['ends_at']<time()): ?>
-            <a class="wf-row-action" href="?view=memories&amp;experience=<?= h($item['id']) ?>">Event photos</a>
-            <?php endif; ?>
-        </div></td>
-    </tr><?php endforeach; if (!$hostEvents): ?><tr><td colspan="4">Your saved experiences will appear here. Use <?= $firstDraft?'Add first experience':'New proposal' ?> to get started.</td></tr><?php endif; ?>
-    </tbody></table></div>
-    <?php if ($e): $editable=$canEdit($e); ?>
-    <article id="host-<?= h($e['id']) ?>" class="wf-experience-card wf-list-detail">
-        <div class="wf-experience-head"><div><a href="?view=hosted-experiences#hosted-table">Back to hosted experiences</a>
-        <p class="kicker"><?= h($hostState($e)) ?> · <?= h(ExperienceCalendar::localDate($e['starts_at'])) ?></p><h3><?= h($e['title']) ?></h3></div></div>
-        <p><?= h($e['location']) ?> · <?= (int)$e['capacity'] ?> places · <?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?></p>
+<section class="wf-panel-page wf-operations-page wf-host-workspace">
+    <?php if ($e):
+        $editable=$canManage && $canEdit($e);
+        $date=ExperienceCalendar::localDate($e['starts_at']);
+    ?>
+    <article id="host-<?= h($e['id']) ?>" class="wf-list-detail wf-host-detail">
+        <nav class="wf-host-nav" aria-label="Experience navigation">
+            <a href="?view=hosted-experiences#hosted-table">← Hosted Experiences</a>
+            <?php if ($home['host_crm']): ?><a href="?view=guest-crm">Guest CRM <?= panelIcon('arrow') ?></a><?php endif; ?>
+        </nav>
+        <p class="kicker"><?= h($hostState($e)) ?> · <?= h(Club::CATEGORIES[$e['category']] ?? '') ?></p>
+        <h1><?= h($e['title']) ?></h1>
+        <div class="wf-host-facts">
+            <span><?= panelIcon('calendar') ?> <?= h($date) ?></span>
+            <span><?= panelIcon('pin') ?> <?= h($e['location']) ?></span>
+            <span><?= panelIcon('users') ?> <?= (int)$e['capacity'] ?> places</span>
+            <span><?= panelIcon('info') ?> <?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?></span>
+        </div>
         <?php if ($e['review_state']==='changes' && $e['review_note']!==''): ?><p><strong>Waterfront feedback:</strong> <?= h($e['review_note']) ?></p><?php endif; ?>
         <?php require __DIR__ . '/experience-journal.php'; ?>
         <?php if ($editable): ?>
@@ -68,11 +56,62 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
         </details>
         <?php if (!$pendingDraft): ?><div class="wf-experience-actions"><?php startForm('host-experience-submit',['experience'=>$e['id']]); button('Send for Waterfront review'); ?></div><?php endif; ?>
         <?php endif; ?>
-        <?php if (!$e['archived_at'] && $e['status']==='published'): ?>
-        <div class="wf-experience-actions"><a class="button" href="?view=hosted-experiences&amp;event=<?= h($e['id']) ?>#roster-results">Guest list &amp; check-in</a></div>
-        <?php endif; ?>
+        <div class="wf-experience-actions">
+            <?php if ($home['sponsor_active'] && !$e['archived_at'] && $e['status']==='published'): ?>
+                <a class="button" href="?view=hosted-experiences&amp;event=<?= h($e['id']) ?>#roster-results">Guest list &amp; check-in</a>
+            <?php endif; ?>
+            <?php if ($canManage && !$firstDraft): ?><a class="wf-row-action" href="?view=hosted-experiences&amp;repeat=<?= h($e['id']) ?>#new-host-experience">Repeat on a new date</a><?php endif; ?>
+            <?php if (!$canManage && !$home['host_crm'] && !empty($home['billing_access'])): ?><a class="button" href="<?= h(MembershipBilling::paymentUrl()) ?>">Pay membership to activate Guest CRM</a><?php endif; ?>
+        </div>
     </article>
-    <?php endif; ?>
+    </section>
+    <?php return; endif; ?>
+    <?php panelPageIntro('Vendor / Sponsor workspace','Hosted Experiences','calendar',
+        $canManage ? 'Open a proposal to review its photos and details. Manage guests from published experiences.' : 'View your published experiences and private drafts.',
+        $canManage ? ['url'=>'?view=hosted-experiences&draft=new#new-host-experience','label'=>$firstDraft?'Add first experience':'New proposal','primary'=>true] : null); ?>
+    <nav class="wf-host-nav" aria-label="Sponsor workspace">
+        <a href="?view=home">← Club home</a>
+        <?php if ($home['host_crm']): ?><a href="?view=guest-crm">Guest CRM <?= panelIcon('arrow') ?></a>
+        <?php elseif ($home['sponsor_review'] && !empty($home['billing_access'])): ?><a href="<?= h(MembershipBilling::paymentUrl()) ?>">Pay membership to activate Guest CRM <?= panelIcon('arrow') ?></a><?php endif; ?>
+        <?php if ($pendingDraft): ?><a href="?view=profile#sponsor-services">My services</a><?php endif; ?>
+    </nav>
+    <?php if ($rosterContext): $hostRoster=true; require __DIR__ . '/roster-panel.php'; endif; ?>
+    <h2>Your experiences (<?= count($hostEvents) ?>)</h2>
+    <div class="wf-host-grid" id="hosted-table" role="region" aria-label="Your hosted experiences">
+    <?php foreach ($hostEvents as $item):
+        $details='?view=hosted-experiences&details='.$item['id'];
+    ?>
+        <article class="wf-host-card">
+            <a class="wf-host-entry" href="<?= h($details) ?>">
+                <?php if ($item['has_cover']): ?>
+                    <img src="?view=experience-photo&amp;id=<?= h($item['id']) ?>&amp;slot=0" alt="" loading="lazy">
+                <?php endif; ?>
+                <div class="wf-host-card-copy">
+                    <div class="wf-host-state">
+                        <span class="wf-user-badge<?= $item['status']==='published'?' is-active':'' ?>"><?= h($hostState($item)) ?></span>
+                        <?php if ($saved===$item['id']): ?><span class="wf-user-badge is-active">Saved</span><?php endif; ?>
+                    </div>
+                    <h3><?= h($item['title']) ?></h3>
+                    <p><?= panelIcon('calendar') ?> <?= h(ExperienceCalendar::localDate($item['starts_at'])) ?></p>
+                    <p><?= panelIcon('pin') ?> <?= h($item['location']) ?></p>
+                    <span class="wf-host-open">Open details <?= panelIcon('arrow') ?></span>
+                </div>
+            </a>
+            <?php if ($canManage): ?><div class="wf-host-nav">
+                <?php if ($canEdit($item)): ?><a href="?view=hosted-experiences&amp;edit=<?= h($item['id']) ?>#host-<?= h($item['id']) ?>">Edit</a><?php endif; ?>
+                <?php if (!$firstDraft): ?><a href="?view=hosted-experiences&amp;repeat=<?= h($item['id']) ?>#new-host-experience">Repeat</a><?php endif; ?>
+                <?php if (!$item['archived_at'] && $item['status']==='published'): ?>
+                    <a href="?view=hosted-experiences&amp;event=<?= h($item['id']) ?>#roster-results">Guest list &amp; check-in</a>
+                    <?php if ($home['community_enabled'] && (int)$item['ends_at']<time()): ?>
+                        <a href="?view=memories&amp;experience=<?= h($item['id']) ?>">Event photos</a>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div><?php endif; ?>
+        </article>
+    <?php endforeach; ?>
+    </div>
+    <?php if (!$hostEvents): ?><p>Your saved experiences will appear here.</p><?php endif; ?>
+    <?php if (!$canManage): ?></section><?php return; endif; ?>
     <details id="host-experience-guide" class="wf-invite-panel wf-host-guide">
         <summary>How to propose an experience</summary>
         <ol>

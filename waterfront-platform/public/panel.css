@@ -269,6 +269,52 @@
 #new-host-experience,#edit-published-experience{scroll-margin-top:5rem}
 #hosted-table{scroll-margin-top:6rem}
 .wf-panel #hosted-table .wf-host-saved td{background:#e6f4ee}
+.wf-panel #content .wf-host-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr));
+    gap:1.25rem;scroll-margin-top:6rem;margin:1rem 0;
+}
+.wf-panel #content .wf-host-grid .wf-host-card,.wf-panel #content .wf-host-workspace .wf-host-detail{
+    min-width:0;margin:0;padding:0;overflow:hidden;background:#fffdf8;
+    border:1px solid #d6e0d4;border-radius:1.2rem;box-shadow:0 .45rem 1.45rem #193a330c;
+}
+.wf-panel #content .wf-host-workspace .wf-host-detail{
+    display:block;padding:clamp(1rem,3vw,2rem);scroll-margin-top:6rem;
+}
+.wf-panel #content .wf-host-detail h1,.wf-panel #content .wf-host-card h3{
+    margin:.4rem 0 .8rem;overflow-wrap:anywhere;
+    font:400 clamp(1.55rem,3.5vw,2.35rem)/1.15 var(--serif,Georgia,serif);color:#173b32;
+}
+.wf-panel #content .wf-host-detail h1{font-size:clamp(2rem,4vw,3.3rem)}
+.wf-panel #content .wf-host-entry{display:block;text-decoration:none;color:#173b32}
+.wf-panel #content .wf-host-entry:hover{background:#f3f7ef;color:#173b32}
+.wf-panel #content .wf-host-entry img{
+    display:block;width:100%;height:clamp(11rem,19vw,15rem);object-fit:contain;background:#edf0e9;
+}
+.wf-host-card-copy{padding:1.2rem}
+.wf-panel #content .wf-host-card-copy p,.wf-host-facts span,.wf-host-open,.wf-host-nav a{
+    display:flex;align-items:center;gap:.5rem;overflow-wrap:anywhere;color:#32554b;
+}
+.wf-panel #content .wf-host-card-copy p{margin:.35rem 0;font-size:.92rem}
+.wf-host-state,.wf-host-nav,.wf-host-facts{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem 1.2rem}
+.wf-host-facts{font-size:.95rem}
+.wf-host-facts svg,.wf-host-card-copy svg,.wf-host-nav svg{flex:none;color:#90692b}
+.wf-host-open{margin-top:1rem;font-weight:600}
+.wf-panel #content .wf-host-nav{margin:.25rem 0 1rem}
+.wf-panel #content .wf-host-nav a{min-height:44px;color:#214f40;font-size:.94rem;font-weight:550;text-decoration:none}
+.wf-panel #content .wf-host-nav a:hover{text-decoration:underline}
+.wf-panel #content .wf-host-card .wf-host-nav{border-top:1px solid #dae2d6;padding:.35rem 1.2rem;margin:0;gap:.4rem 1rem}
+.wf-panel #content .wf-host-detail .wf-experience-actions{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+.wf-panel #content .wf-host-detail .wf-experience-actions:empty{display:none}
+.wf-panel #content .wf-sponsor-payment{border-left:3px solid #b4995d}
+.wf-panel #content .wf-sponsor-hero{min-height:clamp(15rem,24vw,21rem)}
+.wf-panel #content .wf-lounge-feature-copy .wf-lounge-button+.wf-lounge-button{margin-left:.45rem}
+.wf-panel #content .wf-lounge-feature-art img[src*="experience-photo"]{object-fit:contain;background:#ecefe7}
+.wf-panel #content .wf-guest-crm .wf-row-actions{gap:.75rem}
+.wf-panel #content .wf-guest-crm .wf-row-actions :is(button,a){min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:520px){
+    .wf-panel #content .wf-host-card .wf-host-nav{padding:.4rem 1rem}
+    .wf-panel #content .wf-host-nav{gap:.2rem .85rem}
+}
 .wf-panel #hosted-table .wf-row-actions{flex-wrap:wrap}
 .wf-admissions-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin:0 0 .7rem}
 .wf-admissions-counts div{padding:.65rem;border:1px solid #d5e3da;border-radius:.55rem;background:#f2f7ef}

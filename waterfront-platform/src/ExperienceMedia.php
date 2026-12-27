@@ -13,14 +13,16 @@ trait ExperienceMedia
             return;
         }
         if (($user['role'] ?? '')!=='member') throw new ClubError('Experience not available.',403);
-        if (!$this->memberAccess()->active($user['id']) && !$this->sponsors()->canDraft($user)) {
+        $active=$this->memberAccess()->active($user['id']);
+        if (!$active && !$this->sponsors()->canDraft($user) && !$this->sponsors()->canReviewHosted($user)) {
             throw new ClubError('Experience not available.',403);
         }
         $event=$this->query('SELECT e.status,e.ends_at,h.user_id FROM club_experiences e
             LEFT JOIN club_experience_hosts h ON h.experience_id=e.id WHERE e.id=?',[$id])->fetch();
-        if ($event && $event['status']==='published' && (int)$event['ends_at']>time() && $this->memberAccess()->active($user['id'])) return;
+        if ($event && $event['status']==='published' && (int)$event['ends_at']>time() && $active) return;
         if ($event && $event['user_id']===$user['id']) {
             if ($event['status']==='draft' && $this->sponsors()->canDraft($user)) return;
+            if ($this->sponsors()->canReviewHosted($user)) return;
             $this->requireExperienceHost($user);
             return;
         }
@@ -42,10 +44,23 @@ trait ExperienceMedia
         return $this->listingMedia($id);
     }
 
-    public function experiencePhoto(array $user,string $id,string $slot): string
+    public function publishedPreviewMedia(array $user,string $id): array
+    {
+        if (!$this->canPreviewListing($user,$id)) {
+            throw new ClubError('Experience not available.',403);
+        }
+        return ['slots'=>$this->listingMedia($id)['slots'],'address'=>''];
+    }
+
+    private function canPreviewListing(array $user,string $id): bool
+    {
+        return $this->billing()->discoveryPreview($user) && in_array($id,array_column($this->experiences(),'id'),true);
+    }
+
+    public function experiencePhoto(array $user,string $id,string $slot,bool $preview=false): string
     {
         if (!preg_match('/\A(?:[0-9]|10)\z/D',$slot)) throw new ClubError('Photo not found.',404);
-        $this->authorizeExperienceMedia($user,$id);
+        if (!$preview || !$this->canPreviewListing($user,$id)) $this->authorizeExperienceMedia($user,$id);
         $image=$this->query('SELECT jpeg FROM club_experience_images WHERE experience_id=? AND slot=?',[$id,(int)$slot])->fetchColumn();
         if (!is_string($image) || $image==='') throw new ClubError('Photo not found.',404);
         return $image;

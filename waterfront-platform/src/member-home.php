@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 $memberActive = $u['status']==='active';
 $discover = $memberActive || !empty($home['discovery_preview']);
-$sponsorHome = $memberActive && !empty($home['sponsor_active']);
+$sponsorHome = !empty($home['sponsor_active']) || !empty($home['sponsor_review']);
 $firstName = preg_split('/\s+/u', trim($u['name']), 2)[0] ?? $u['name'];
 $billingHref = !empty($home['billing_access']) ? MembershipBilling::paymentUrl() : '?view=membership';
 $statusCopy = $memberActive ? ($sponsorHome ? 'Sponsor membership active' : 'Membership active')
@@ -33,15 +33,17 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
 <?php };
 ?>
 <section class="wf-home wf-lounge" aria-labelledby="wf-home-title">
-    <header class="wf-lounge-hero">
+    <header class="wf-lounge-hero<?= $sponsorHome?' wf-sponsor-hero':'' ?>">
         <img class="wf-lounge-hero-image" src="assets.php?file=home-terrace" width="1440" height="960" alt="" fetchpriority="high">
         <div class="wf-lounge-hero-copy">
             <p class="kicker"><?= $sponsorHome ? 'The Waterfront Partner Circle' : 'The Waterfront Mom Club' ?></p>
             <h1 id="wf-home-title"><?= h($sponsorHome ? 'Your sponsor workspace' : 'Welcome, '.$firstName) ?></h1>
-            <p><?= $sponsorHome ? 'Bring your next experience to the Waterfront community.' : 'Curated moments for mothers: time with your kids, time with your family and time that’s yours.' ?></p>
+            <p><?= $sponsorHome ? h($home['sponsor_profile']['organization']) : 'Curated moments for mothers: time with your kids, time with your family and time that’s yours.' ?></p>
             <div class="wf-lounge-actions">
                 <a class="button wf-lounge-button" href="<?= h($primaryHref) ?>"<?= !empty($canApply) ? ' data-wf-application-entry' : '' ?>><?= h($primaryLabel) ?> <?= panelIcon('arrow') ?></a>
-                <?php if (isset($map)): ?><a class="wf-lounge-map-link" href="#community"><?= panelIcon('pin') ?> Community map</a><?php endif; ?>
+                <?php if ($sponsorHome && $home['host_crm']): ?><a class="wf-lounge-map-link" href="?view=guest-crm"><?= panelIcon('users') ?> Guest CRM</a>
+                <?php elseif ($sponsorHome && !$discover): ?><a class="wf-lounge-map-link" href="?view=hosted-experiences"><?= panelIcon('calendar') ?> View experiences</a>
+                <?php elseif (isset($map)): ?><a class="wf-lounge-map-link" href="#community"><?= panelIcon('pin') ?> Community map</a><?php endif; ?>
             </div>
         </div>
         <small class="wf-lounge-image-credit">Concept image</small>
@@ -67,7 +69,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             <a class="button" href="<?= h($billingHref) ?>"><?= ($subscription['state'] ?? '')==='past_due' ? 'Review payment' : 'Renew membership' ?></a>
         </section>
     <?php endif; ?>
-    <?php if (!$discover): ?>
+    <?php if (!$discover && !$sponsorHome): ?>
     <?php if (!empty($canApply) && !$editingApplication && $showApplicationInvite): ?>
         <dialog class="wf-application-invite" aria-labelledby="wf-invite-title" data-wf-application-invite>
             <div class="wf-invite-art"><img src="assets.php?file=home-terrace" alt="" width="1440" height="960"></div>
@@ -100,13 +102,14 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             !empty($home['community_enabled'])=>['Our Community','?view=memories','users'],
             default=>['My Events','?view=mine','ticket'],
         };
-        $shortcuts = !$memberActive ? [
+        $shortcuts = $sponsorHome ? [
+            ['Hosted Experiences','?view=hosted-experiences','calendar'],
+            $home['host_crm'] ? ['Guest CRM','?view=guest-crm','users'] : ['My Membership',$billingHref,'crown'],
+            $discover ? ['Club Experiences','?view=experiences','ticket'] : ['My Profile','?view=profile','user'],
+            !empty($home['billing_access']) ? ['Payment History',MembershipBilling::paymentUrl().'?section=history','chart'] : ['My Organization','?view=organization','users'],
+        ] : (!$memberActive ? [
             ['Discover','?view=experiences','calendar'], $communityLink,
             ['My Membership',$billingHref,'crown'], ['Payment History',MembershipBilling::paymentUrl().'?section=history','chart'],
-        ] : ($sponsorHome ? [
-            ['Hosted Experiences','?view=hosted-experiences','calendar'], ['My Organization','?view=organization','users'],
-            ['Club Experiences','?view=experiences','ticket'],
-            $home['host_crm'] ? ['Guest CRM','?view=guest-crm','users'] : ['Sponsor Membership',$billingHref,'card'],
         ] : [
             ['This Week',isset($map)?'#my-calendar':'?view=week','calendar'], ['Member Privileges','?view=my-benefits','crown'],
             $communityLink, ['My Membership',$billingHref,'card'],
@@ -117,7 +120,7 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         <a href="<?= h($href) ?>"><?= panelIcon($icon) ?><span><?= h($label) ?></span></a>
         <?php endforeach; ?>
     </nav>
-    <?php if (isset($map)): ?>
+    <?php if (isset($map) && !$sponsorHome): ?>
         <?php require __DIR__.'/community-map.php'; ?>
         <?php require __DIR__.'/home-calendar.php'; ?>
     <?php endif; ?>
@@ -132,10 +135,18 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         $proposalState = match($proposal['review_state'] ?? '') {
             'changes'=>'Changes requested', 'submitted'=>'In Waterfront review', default=>'Draft',
         };
+        $feature=$nextHosted ?? $proposal;
+        $featurePhoto=!empty($feature['has_cover'])?'?view=experience-photo&id='.$feature['id'].'&slot=0':'';
     ?>
+    <?php if (!$discover && !empty($home['billing_access']) && !$annualSandboxConfirmed && !$annualDirect['verified_at'] && !$annualDirect['paid_at']): ?>
+        <section class="wf-home-card wf-sponsor-payment" aria-label="Sponsor membership">
+            <div><h2>Membership payment due</h2><p>Your organization is approved. Complete your payment to open Guest CRM.</p></div>
+        </section>
+    <?php endif; ?>
     <section class="wf-lounge-feature" aria-labelledby="wf-home-hosted">
         <div class="wf-lounge-feature-art">
-            <img src="assets.php?file=home-morning-terrace" width="496" height="864" loading="lazy" decoding="async" alt=""><small>Concept image</small>
+            <img src="<?= h($featurePhoto ?: 'assets.php?file=home-morning-terrace') ?>" width="496" height="864" loading="lazy" decoding="async" alt="<?= h($feature['title']??'') ?>">
+            <?php if (!$featurePhoto): ?><small>Concept image</small><?php endif; ?>
         </div>
         <div class="wf-lounge-feature-copy">
             <p class="kicker"><?= $nextHosted ? 'Next hosted experience' : 'Your experience proposals' ?></p>
@@ -143,9 +154,10 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             <?php if ($nextHosted): $printEventFacts($nextHosted); ?>
             <?php elseif ($proposal): ?><p class="wf-lounge-note"><?= h($proposalState) ?></p>
             <?php else: ?><p class="wf-lounge-note">Share an idea with Waterfront before inviting guests.</p><?php endif; ?>
-            <?php if ($nextHosted): ?><a class="button wf-lounge-button" href="?view=hosted-experiences&amp;event=<?= h($nextHosted['id']) ?>#roster-results">Guest list &amp; check-in <?= panelIcon('arrow') ?></a>
+            <?php if ($nextHosted): ?><a class="button wf-lounge-button" href="?view=hosted-experiences&amp;details=<?= h($nextHosted['id']) ?>">View experience <?= panelIcon('arrow') ?></a>
+            <?php if ($memberActive): ?><a class="button wf-lounge-button" href="?view=hosted-experiences&amp;event=<?= h($nextHosted['id']) ?>#roster-results">Guest list &amp; check-in <?= panelIcon('arrow') ?></a><?php endif; ?>
             <?php elseif ($proposal): ?><a class="button wf-lounge-button" href="<?= h($proposalHref) ?>">View proposal <?= panelIcon('arrow') ?></a>
-            <?php else: ?><a class="button wf-lounge-button" href="?view=hosted-experiences&amp;draft=new#new-host-experience">Propose an experience <?= panelIcon('arrow') ?></a><?php endif; ?>
+            <?php elseif ($memberActive): ?><a class="button wf-lounge-button" href="?view=hosted-experiences&amp;draft=new#new-host-experience">Propose an experience <?= panelIcon('arrow') ?></a><?php endif; ?>
         </div>
     </section>
     <?php if ($nextHosted && $proposal): ?>
@@ -155,6 +167,10 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     </section>
     <?php endif; ?>
 
+    <?php if (isset($map)): ?>
+        <?php require __DIR__.'/community-map.php'; ?>
+        <?php require __DIR__.'/home-calendar.php'; ?>
+    <?php endif; ?>
     <?php else:
         $experiences = $home['experiences'];
         $reservation = ExperienceCalendar::upcomingPlans($home,$dashboardNow)[0] ?? null;

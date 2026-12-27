@@ -18,7 +18,14 @@ foreach ($annualBilling->paymentHistory($u,$previewLedger) as $payment) {
             <a href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a>
         </nav>
         <?php if (!$periods): ?>
-            <p>Your confirmed membership payments will appear here.</p>
+            <section class="wf-billing-card" aria-label="Payment status">
+                <div><h3>No payments recorded</h3>
+                    <p>Your confirmed membership payments will appear here.</p>
+                </div>
+                <?php if ($annualDirect && !$annualDirect['verified_at'] && !$annualSandboxConfirmed): ?>
+                    <a class="button" href="<?= h(MembershipBilling::paymentUrl()) ?>">Choose a plan and pay</a>
+                <?php endif; ?>
+            </section>
         <?php endif; ?>
         <?php foreach ($periods as $month=>$payments): ?>
             <details class="wf-statement" open>

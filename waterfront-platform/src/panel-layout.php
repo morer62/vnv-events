@@ -85,12 +85,17 @@ function panelNavigation(array $u, array $home): array
         }
         $links[]=['My Profile','?view=profile','user','profile'];
         array_push($links,...$payments);
-        if (!empty($home['sponsor_drafts'])) $links[]=['Hosted Experiences','?view=hosted-experiences','calendar','hosted-experiences'];
+        if (!empty($home['sponsor_drafts']) || !empty($home['sponsor_review'])) {
+            $links[]=['Hosted Experiences','?view=hosted-experiences','calendar','hosted-experiences'];
+        }
+        if (!empty($home['host_crm'])) $links[]=['Guest CRM','?view=guest-crm','users','guest-crm'];
         $links[]=$settings;
         return ['My club'=>$links];
     }
     return ['My club'=>[
         ['Home', '?view=home', 'home', 'home'], ['Discover', '?view=experiences', 'calendar', 'experiences'],
+        ...(!empty($home['sponsor_active']) ? [['Hosted Experiences', '?view=hosted-experiences', 'calendar', 'hosted-experiences']] : []),
+        ...(!empty($home['host_crm']) ? [['Guest CRM', '?view=guest-crm', 'users', 'guest-crm']] : []),
         ['My Events', '?view=mine', 'ticket', 'mine'],
         ['This Week', '?view=week', 'calendar', 'week'],
         ...($u['status'] === 'active' ? [['Preferred Partners', '?view=partners', 'image', 'partners']] : []),
@@ -105,8 +110,6 @@ function panelNavigation(array $u, array $home): array
         $settings,
         ...($u['status']==='active' && (($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']))
             ? [['My Organization', '?view=organization', 'users', 'organization']] : []),
-        ...(!empty($home['sponsor_active']) ? [['Hosted Experiences', '?view=hosted-experiences', 'calendar', 'hosted-experiences']] : []),
-        ...(!empty($home['host_crm']) ? [['Guest CRM', '?view=guest-crm', 'users', 'guest-crm']] : []),
         ...($u['status'] === 'active' && $u['role'] === 'member' ? [['Notifications', '?view=notices', 'bell', 'notices']] : []),
     ]];
 }

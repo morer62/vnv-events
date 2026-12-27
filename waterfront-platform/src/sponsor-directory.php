@@ -11,15 +11,18 @@ if ($sponsorId!==''):
         $visible=!$clubPreview || $home['sponsor_active'] || !empty($publishedSponsor);
         $applicationPreview=$clubPreview && $u['status']==='pending' && !$visible;
         if ($applicationPreview) $business=$club->sponsors()->details($u,$sponsorId);
-        $drafts=$applicationPreview && !empty($home['sponsor_drafts']) ? $club->hostedExperiences($u) : [];
+        $drafts=$clubPreview && (!empty($home['sponsor_drafts']) || !empty($home['sponsor_review']) || !empty($home['sponsor_active']))
+            ? array_filter($club->hostedExperiences($u),static fn(array $event):bool=>$event['status']==='draft' && !$event['archived_at']) : [];
         require __DIR__.'/sponsor-profile.php';
         if ($drafts): ?>
             <section class="wf-profile-card wf-review-proposals" id="experience-proposals">
                 <h2>Experience proposals</h2>
                 <ul class="wf-sponsor-review-list">
                 <?php foreach ($drafts as $draft): ?>
-                    <li><strong><?= h($draft['title']) ?></strong>
-                        <span><?= h(ExperienceCalendar::localDate($draft['starts_at'])) ?> · <?= $draft['id']===$business['first_experience_id']?'First experience · ':'' ?>Draft</span>
+                    <li><a href="?view=hosted-experiences&amp;details=<?= h($draft['id']) ?>"><?= h($draft['title']) ?></a>
+                        <span><?= h(ExperienceCalendar::localDate($draft['starts_at'])) ?> · <?= $draft['id']===($business['first_experience_id']??null)?'First experience · ':'' ?><?= h(match($draft['review_state']) {
+                            'submitted'=>'Awaiting review','changes'=>'Changes requested',default=>'Draft'
+                        }) ?></span>
                     </li>
                 <?php endforeach; ?>
                 </ul>

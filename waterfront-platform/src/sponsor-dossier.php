@@ -53,7 +53,7 @@ require __DIR__.'/sponsor-profile.php';
     <div class="wf-experience-actions"><?php startForm('sponsor-profile-review',['member'=>$serviceOwner,'approve'=>'1']); button('Approve profile');
     startForm('sponsor-profile-review',['member'=>$serviceOwner]); button('Decline profile'); ?></div>
 <?php elseif ($publicationApproved && $queueTab==='applications'): ?>
-    <p class="wf-space-status">Approved for club members. Membership access requires separate activation.</p>
+    <p class="wf-space-status">The organization is approved. <?= !empty($annualOffer['sandbox_at']) || !empty($annualOffer['verified_at']) ? 'Payment confirmed.' : 'Membership payment is still due.' ?></p>
 <?php elseif ($queueTab==='applications' && $applicant['request_id'] && in_array($sponsor['state'] ?? '',['pending','approved'],true)
     && ($reviewExperience || empty($business['first_experience_id']))): ?>
     <section class="wf-profile-card">
