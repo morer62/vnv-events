@@ -182,7 +182,7 @@ if (process.argv.includes('--annual')) {
   assert.doesNotMatch(html,/wf-founding-price|Standard annual membership:|\$\d/,'Annual prices belong in the private portal');
   assert.match(html,/<video class="wf-hero-preview" muted loop playsinline[^>]+\/media\/club-preview\.webp/);
   assert.match(html,/<source[^>]+\/media\/club-preview\.mp4/);
-  const mediaUrls = Array.from(html.matchAll(/<source[^>]+src="([^"]+\/media\/[\w-]+\.mp4)"/g),match=>match[1]);
+  const mediaUrls = Array.from(html.matchAll(/<source[^>]+src="([^"]+\/media\/[\w-]+\.mp4(?:\?[^"]*)?)"/g),match=>match[1]);
   assert.equal(new Set(mediaUrls).size,8,'Home must render the preview, club film and all six experience videos');
   for (const url of mediaUrls) {
     const clip = await fetch(new URL(url,origin),{headers:{Range:'bytes=0-63'}});
