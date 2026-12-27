@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AccessibilityInfo, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from 'expo-secure-store';
+import { Image as ExpoImage } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { baseUrl, categories, experienceDate, request, tabsForRole } from './src/client.mjs';
 import { ClubPanel } from './src/ClubPanel';
@@ -317,9 +318,13 @@ function ClubApp() {
         <Text style={s.authWordmark}>The Waterfront</Text>
         <View style={s.brandLine}><View style={s.rule}/><Text style={s.brandClub}>MOM CLUB</Text><View style={s.rule}/></View>
       </View>
-      <View style={s.authScene}>
-        <Image source={require('./assets/member-home-terrace-v1.webp')} style={StyleSheet.absoluteFill} resizeMode="contain" />
-      </View>
+      <ExpoImage
+        source={require('./assets/member-home-terrace-v1.webp')}
+        style={s.authScene}
+        contentFit="contain"
+        allowDownscaling={false}
+        accessible={false}
+      />
       <View style={[s.panel, s.authPanel]}>
         <Text accessibilityRole="header" style={s.authTitle}>{{ signup:'Create your account', login:'Welcome back', forgot:'Reset your password', resend:'Verify your email' }[page]}</Text>
         {page !== 'login' && <Text style={s.copy}>{page === 'signup' ? 'Choose how you’d like to join the club.' : 'We’ll send a secure link to your email.'}</Text>}

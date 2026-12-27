@@ -3,14 +3,14 @@
     "name": "The Waterfront Mom Club",
     "slug": "waterfront-mom-club",
     "owner": "vnv_developers",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "scheme": "waterfrontmomclub",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.vnvevents.waterfrontmomclub",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
