@@ -10,9 +10,6 @@ $statusCopy = $memberActive ? ($sponsorHome ? 'Sponsor membership active' : 'Mem
 $sponsorTerm = $sponsorHome ? ($home['sponsor_term'] ?? null) : ($home['access_term'] ?? null);
 $statusDetail = ($sponsorTerm['state'] ?? '')==='active'
     ? 'Valid through '.profileDate($sponsorTerm['ends_at']-1) : '';
-if (!$memberActive && ($annualDirect ?? null) && $statusCopy==='Application approved') {
-    $statusDetail = 'Payment temporarily unavailable';
-}
 $primaryHref = !$memberActive
     ? (!empty($canApply) ? '?view=profile&application=continue#membership-billing' : $billingHref)
     : ($sponsorHome ? '?view=hosted-experiences' : '?view=experiences');
@@ -91,7 +88,6 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
         <?php if (!$mobilePanel && !empty($annualDirect) && !$annualDirect['verified_at'] && !$annualSandboxConfirmed && $annualGate['provider_ready']): ?>
             <a class="button" href="<?= h($billingHref) ?>">Choose a plan and pay</a>
         <?php endif; ?>
-        <?php if (!$mobilePanel && $onboarding && $annualDirect && empty($annualDirect['verified_at'])) require __DIR__.'/annual-payment-status.php'; ?>
     </section>
     <?php else:
         $communityLink = match(true) {

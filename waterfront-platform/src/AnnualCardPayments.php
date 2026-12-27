@@ -75,11 +75,11 @@ final class AnnualCardPayments
             $sandbox=$reconcile;
             if ($sandbox===null) {
                 $gate=$this->club->billing()->gate($offer['member_email']);
-                if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Payment is not open for this account.',409);
+                if (!$gate['provider_ready']) throw new ClubError('Please contact Waterfront for help with your payment.',409);
                 $sandbox=$gate['sandbox'];
             }
             if (!$sandbox && ($offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT
-                || $offer['agreement_text']===MembershipBilling::TEST_RENEWAL)) throw new ClubError('Test only.',409);
+                || $offer['agreement_text']===MembershipBilling::TEST_RENEWAL)) throw new ClubError('Please review the current membership in Membership & Payments.',409);
             $provider=$signedProvider ?? $this->club->paymentProviders()->activeCredentials();
             if (!$provider || $provider['environment']!==($sandbox?'sandbox':'production')) throw new ClubError('Payment provider is not ready.',409);
             $stripe=$provider['provider_type']==='stripe';

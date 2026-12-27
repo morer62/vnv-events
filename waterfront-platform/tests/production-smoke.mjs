@@ -70,7 +70,7 @@ for (const email of emails) {
       const page = await response.text();
       assert.ok(page.includes(marker) && !page.includes('The club is temporarily unavailable.'), `Private page ${view} is incomplete`);
       if (process.argv.includes('--opening') && view.includes('section=annual-billing&edit=1') && email === emails[0]) {
-        const status = page.match(/id="annual-gateway"[\s\S]*?<p role="status"><strong>(Test payments|Live payments|Payments paused|Payment setup required)<\/strong>/)?.[1];
+        const status = page.match(/id="annual-gateway"[\s\S]*?<p role="status"><strong>(Payments enabled|Payment settings|Payment setup required)<\/strong>/)?.[1];
         assert.ok(status && !page.includes('name="opens_at"'), 'Membership payment settings unavailable');
         console.log(`Membership payments: ${status}.`);
       }

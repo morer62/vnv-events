@@ -14,7 +14,6 @@ $priority=0;
         <?php if (!$canSave): ?>
             <p>Saved cards require an active Stripe provider. Check Membership &amp; Payments for available options.</p>
         <?php else: ?>
-            <?php if ($annualGate['sandbox']): ?><p class="wf-billing-notice">Test mode · Use a test card. Test cards stay in Sandbox.</p><?php endif; ?>
             <p>Waterfront uses your default authorized card first, then your authorized backups in the order shown. You can revoke permission at any time.</p>
             <?php if ($renewal && $renewal['state']==='past_due'): ?>
                 <p class="wf-billing-notice" role="alert">Your payment needs attention. Add and authorize a new card to retry your renewal.</p>

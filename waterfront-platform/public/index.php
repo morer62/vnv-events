@@ -162,12 +162,11 @@ function membershipOfferForm(Club $club, string $requestId, ?array $offer, bool 
         if ($offer['state'] === 'signed') echo '<p><a href="?view=membership-pdf&amp;id=' . h($offer['id']) . '">View signed PDF</a></p>';
         else echo '<p>Member sign-in link: <a href="' . h(storefrontUrl() . '/index.php?view=login') . '">Open member sign-in</a>. The agreement appears in their profile.</p>';
         if ($offer['state'] === 'signed' && !$offer['paid_at'] && !$offer['verified_at'] && $club->membershipCheckoutReady()) {
-            $mode = $club->membershipPaymentEnvironment() === 'production' ? 'payment' : 'TEST payment';
             if ($offer['checkout_url'] && str_starts_with($offer['checkout_url'],'https://checkout.stripe.com/')) {
-                echo '<label>Private ' . h($mode) . ' link <input readonly value="' . h($offer['checkout_url']) . '"></label>';
+                echo '<label>Private payment link <input readonly value="' . h($offer['checkout_url']) . '"></label>';
             } else {
                 startForm('membership-payment-link',['offer'=>$offer['id']]);
-                button('Create private ' . $mode . ' link');
+                button('Create private payment link');
             }
         }
         if ($admin && $offer['state'] === 'signed' && !$offer['paid_at'] && $offer['checkout_url'] && !$offer['verified_at']) {
@@ -476,7 +475,7 @@ try {
                 header('Retry-After: ' . $e->retryAfter);
                 if (inputText($_POST,'action')==='annual-membership-checkout') {
                     $checkoutRetryAfter = $e->retryAfter;
-                    $error = 'Checkout is temporarily paused after several attempts. Please wait before trying again.';
+                    $error = 'Please wait a moment before trying again.';
                 }
             }
         }
@@ -1247,9 +1246,8 @@ if (!$profileReview) panelPageIntro('Club operations',$pageTitle,$pageIcon); ?>
 <section class="wf-block"><h2>Payment providers</h2>
 <p>Manage Waterfront's own payment accounts. Credentials are kept in its private vault, separate from VNV Events. Only Level 1 can configure and activate a provider.</p>
 <p class="wf-payment-notice" role="status"><?= h(match($club->billing()->gate()['status']) {
-    'sandbox'=>'Test payments available for approved members and sponsors.',
-    'open'=>'Live payments available for approved members and sponsors.',
-    'paused'=>'New membership payments are paused.',
+    'sandbox','open'=>'Approved members and sponsors can pay.',
+    'paused'=>'Select Allow payments in Membership Pricing & Payments to accept new payments.',
     default=>'Check the active provider and membership payment settings.',
 }) ?></p>
 <p>Manage member and sponsor rates in <a href="?view=operations&amp;section=annual-billing">Membership Pricing &amp; Payments</a>.</p>
@@ -1455,7 +1453,7 @@ if (!empty($annualPath['program'])):
         if ($annualPath['vendor_title']): ?>
         <label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif;
         button('Authorize and allow to pay');
-        if ($paymentGate['sandbox']): ?><p>After approval, the applicant can make a test payment from Home.</p><?php endif;
+        if ($paymentGate['provider_ready']): ?><p>After approval, the applicant can pay from Home.</p><?php endif;
     endif;
 elseif ($membershipEnabled && !$isSponsorApplication): startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'offer_pending']); button('Approve for contract'); endif;
 startForm('membership-review',['member'=>$applicant['id'],'kind'=>'initial','decision'=>'declined']); button('Decline application');

@@ -61,10 +61,10 @@ final class MembershipPayments
             if ($direct) {
                 $this->query('UPDATE club_membership_billing SET payments_enabled=payments_enabled WHERE id=1');
                 $gate = $this->club->billing()->gate($offer['member_email']);
-                if (!$gate['open'] && !$gate['sandbox']) throw new ClubError('Membership checkout is closed.',409);
+                if (!$gate['provider_ready']) throw new ClubError('Please contact Waterfront for help with this payment.',409);
                 $sandbox = $gate['sandbox'];
                 if ($offer['concept']===MembershipBilling::SANDBOX_SPONSOR_CONCEPT && !$sandbox) {
-                    throw new ClubError('This test offer cannot be used for live checkout.',409);
+                    throw new ClubError('Review the current membership in Membership & Payments.',409);
                 }
                 if ($this->query('SELECT program FROM club_membership_offer_programs WHERE offer_id=?',[$offerId])->fetchColumn()==='sponsor'
                     && $this->query('SELECT state FROM club_sponsor_profiles WHERE user_id=?',[$offer['user_id']])->fetchColumn()!=='approved') {
@@ -81,7 +81,7 @@ final class MembershipPayments
             $checkoutTable = self::checkoutTable($sandbox);
             $paymentTable = self::paymentTable($sandbox);
             if ($sandbox && $this->query("SELECT offer_id FROM $paymentTable WHERE offer_id=?",[$offerId])->fetchColumn()) {
-                throw new ClubError('This test payment has already been confirmed.',409);
+                throw new ClubError('This payment has already been submitted.',409);
             }
             $prior = $this->query("SELECT provider_account,provider_session,checkout_url FROM $checkoutTable WHERE offer_id=?", [$offerId])->fetch();
             if ($prior) {
@@ -152,7 +152,7 @@ final class MembershipPayments
         if (!preg_match('/\Acs_[A-Za-z0-9_]{8,185}\z/D', $sessionId)) throw new ClubError('Invalid checkout reference.', 400);
         $session = $this->gateway->retrieve($sessionId, $account);
         if ($sandbox && (!str_starts_with($sessionId,'cs_test_') || ($session->livemode ?? null)!==false)) {
-            throw new ClubError('A test checkout session is required.',409);
+            throw new ClubError('Review the current payment link before continuing.',409);
         }
         $checkoutTable = self::checkoutTable($sandbox);
         $paymentTable = self::paymentTable($sandbox);

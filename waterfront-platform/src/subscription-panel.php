@@ -7,14 +7,9 @@ $monthlyPrice=MembershipBilling::rate($rates,$program,'month');
 $pendingRenewal=$annualBilling->pendingRenewal($u['id'],$annualGate['sandbox']) || ($paymentDue && !$annualSandboxConfirmed);
 $waiting=$subscription && $subscription['state']==='checkout';
 $canRenew=$subscriptions->canStart($u['email']);
-$testRenewal=($subscription['environment'] ?? '')==='sandbox' || $annualGate['sandbox'];
 ?>
 <section class="wf-renewal" id="renewals" aria-labelledby="wf-renewal-title">
     <h2 id="wf-renewal-title">Renewals</h2>
-    <?php if ($testRenewal): ?><p class="wf-billing-notice">Test mode · Renewals simulate a payment without extending access.</p><?php endif; ?>
-    <?php if (!$subscription && ($subscriptions->latest($u['id'])['state'] ?? '')==='test_complete'): ?>
-        <p role="status">Test renewal confirmed. No real charge was made.</p>
-    <?php endif; ?>
     <?php if ($subscription && !$waiting):
         $status=$subscription['state'];
         $price=MembershipBilling::dollars((int)$subscription['amount_cents']);
@@ -40,13 +35,13 @@ $testRenewal=($subscription['environment'] ?? '')==='sandbox' || $annualGate['sa
     <?php else: ?>
         <p>Choose your <?= $program==='sponsor'?'sponsor':'member' ?> plan.</p>
         <?php if ($due>time()): ?>
-            <p><?= $testRenewal?'Simulated renewal date':'Your next payment is due' ?> · <?= h(MembershipBilling::date($due)) ?></p>
+            <p>Next renewal · <?= h(MembershipBilling::date($due)) ?></p>
         <?php else: ?>
             <p>Your renewal is due now.</p>
         <?php endif; ?>
         <?php if ($waiting): ?><p>Complete your secure card setup to confirm automatic renewal.</p><?php endif; ?>
         <?php if ($pendingRenewal): ?><p>Complete your current payment before choosing another renewal.</p>
-        <?php elseif (!$annualGate['provider_ready']): ?><p>Online checkout is temporarily unavailable. You can review rates here.</p>
+        <?php elseif (!$annualGate['provider_ready']): ?><p><a href="mailto:contact@vnvevents.com">Contact Waterfront</a> for assistance with your renewal.</p>
         <?php elseif (!$waiting): ?>
             <div class="wf-renewal-plan wf-manual-renewal">
                 <h3>Manual renewal</h3>
@@ -75,7 +70,7 @@ $testRenewal=($subscription['environment'] ?? '')==='sandbox' || $annualGate['sa
             </article>
             <?php endforeach; ?>
         </div>
-        <?php if ($waiting): startForm('subscription-cancel'); button('Cancel checkout'); endif; ?>
-        <p>Cancel automatic renewal anytime here. Your paid access continues until the end of the term.</p>
+        <?php if ($waiting): startForm('subscription-cancel'); button('Cancel card setup'); endif; ?>
+        <p>You can turn off automatic renewal at any time.</p>
     <?php endif; ?>
 </section>

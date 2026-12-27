@@ -531,11 +531,11 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             $result=$club->annualCards()->chargeByPhone($u,inputText($data,'offer'),inputText($data,'member'),
                 inputText($data,'method'),$interval,inputText($data,'environment'),$amount,isChecked($data,'phone_confirmation'));
             return ['message'=>$result['status']==='confirmed'
-                ? (inputText($data,'environment')==='sandbox'?'Test payment confirmed.':'Payment verified. Review the membership term below.')
+                ? 'Payment submitted. Review the membership details below.'
                 : 'Payment pending. Check the membership status before trying again.'];
         case 'annual-card-prepare':
             if (isset($data['environment']) && inputText($data,'environment')!==($club->paymentProviders()->annualPublicConfig($u['email'])['environment'] ?? '')) {
-                throw new ClubError('The payment mode changed. Reload your membership page.',409);
+                throw new ClubError('Please refresh Membership & Payments and review your payment options.',409);
             }
             return $club->annualCards()->prepare($u,inputText($data,'offer'),inputText($data,'interval'),inputText($data,'saved_method'));
         case 'annual-card-confirm':
@@ -598,7 +598,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             return ['message'=>PlayReview::enabled() ? 'Sample provider validated locally. No payment service was contacted.' : 'Payment provider credentials verified.'];
         case 'payment-provider-activate':
             $club->paymentProviders()->activate($u,inputText($data,'provider_id'));
-            return ['message'=>'Payment provider activated. Checkout remains subject to the private server gate.'];
+            return ['message'=>'Payment provider activated.'];
         case 'payment-provider-deactivate':
             $club->paymentProviders()->deactivate($u,inputText($data,'provider_id'));
             return ['message'=>'Payment provider deactivated.'];
@@ -614,9 +614,7 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
             if ($provider) $club->paymentProviders()->activeForCheckout();
             $account = $provider ? 'platform' : $club->paymentSettings()->activeTestAccount();
             $club->membershipPayments($provider)->createLink($u,inputText($data,'offer'),$account);
-            return ['message'=>$provider && $provider['environment'] === 'production'
-                ? 'Private payment link is ready in the offer. No charge has been made yet.'
-                : 'Private TEST checkout link is ready in the offer. No real charge has been made.'];
+            return ['message'=>'The private payment link is ready in the offer.'];
         case 'check-in':
             $club->checkIn($u, inputText($data, 'experience'), inputText($data, 'reservation'));
             return ['message'=>'Arrival recorded.'];

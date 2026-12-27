@@ -8,11 +8,10 @@ if ($canChooseMonth) $plans['month']=(int)$annualOffer['monthly_cents'];
     <?php if (!$phoneCards): ?>
         <p>Ask the customer to open Payment Methods, save a card and allow phone payments. Then refresh this page.</p>
         <?php if (!empty($operatorPayments)): ?>
-        <button type="button" disabled><?= $testMode?'Charge test card':'Charge saved card' ?></button>
+        <button type="button" disabled>Charge saved card</button>
         <p>Customer link <a href="<?= h(storefrontUrl().'/'.MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a></p>
         <?php endif; ?>
     <?php else: ?>
-        <?php if ($testMode): ?><p class="wf-phone-mode">Stripe Sandbox · Test payment</p><?php endif; ?>
         <?php startForm('membership-phone-payment',[
             'offer'=>$annualOffer['id'],'member'=>$annualOffer['user_id'],'environment'=>$provider['environment'],
         ]); ?>
@@ -34,6 +33,6 @@ if ($canChooseMonth) $plans['month']=(int)$annualOffer['monthly_cents'];
         </div>
         <label class="choice"><input type="checkbox" name="phone_confirmation" value="1" required>
             I confirmed the caller’s identity and their approval to charge this amount to the selected card.</label>
-        <?php button($testMode?'Charge test card':'Charge saved card'); ?>
+        <?php button('Charge saved card'); ?>
     <?php endif; ?>
 </section>

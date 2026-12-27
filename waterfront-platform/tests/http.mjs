@@ -237,7 +237,8 @@ try {
     assert.match(billingPage,/Membership Pricing &amp; Payments/);
     assert.match(billingPage,/value="\$290\.00"/);
     assert.doesNotMatch(billingPage,/founder_price|Founding member/);
-    assert.match(billingPage,/>Payments paused<\/strong>/);
+    assert.match(billingPage,/>Payment settings<\/strong>/);
+    assert.match(billingPage,/>Allow payments<\/button>/);
     assert.doesNotMatch(billingPage,/wf-table-wrap[^>]+Membership rates and schedule/);
     const rateRetry=await webAction(billingView+'&edit=1',adminCookie,{action:'membership-billing-save',
         member_price:'$303.25',sponsor_price:'$499.00',member_monthly_price:'$0.50'});
@@ -292,14 +293,14 @@ try {
     assert.equal((await webRead('view=billing',mobileApprovalCookie)).status,403);
     assert.doesNotMatch(await (await webRead(accountView,mobileApprovalCookie)).text(),/view=billing|wf-payment-form|Membership statements|USD per year/);
     assert.match(approvedAnnual,/Membership statements/);
-    assert.match(approvedAnnual,/Waiting for checkout/);
-    assert.match(approvedAnnual,/data-state="unavailable"/);
+    assert.match(approvedAnnual,/data-wf-payment-help/);
     assert.match(approvedAnnual,/Your approved price is reserved/);
     assert.doesNotMatch(approvedAnnual,/wf-table-wrap[^>]+Membership statements/);
     assert.doesNotMatch(approvedAnnual,/>Pay annual membership</);
     assert.doesNotMatch(approvedAnnual,/Continue my application|Send application for review/);
     const approvedHome=await (await webRead('view=home',annualCookie)).text();
-    assert.match(approvedHome,/Membership Status[\s\S]*Application approved[\s\S]*Payment temporarily unavailable/);
+    assert.match(approvedHome,/Membership Status[\s\S]*Application approved/);
+    assert.doesNotMatch(approvedHome,/Payment temporarily unavailable|Checkout closed|Test payment/i);
     assert.doesNotMatch(approvedHome,/Club shortcuts|Featured experience|Pay annual membership/);
     // Separate the synthetic signup/authorization scenario from the large
     // operations suite that also uses the exact same loopback IP.

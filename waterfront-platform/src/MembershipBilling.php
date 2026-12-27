@@ -104,7 +104,11 @@ final class MembershipBilling
 
     public static function displayConcept(string $concept): string
     {
-        return $concept==='Waterfront founding membership · 1 year' ? 'Waterfront annual membership' : $concept;
+        return match ($concept) {
+            'Waterfront founding membership · 1 year' => 'Waterfront annual membership',
+            self::SANDBOX_SPONSOR_CONCEPT => 'Waterfront annual sponsor membership',
+            default => $concept,
+        };
     }
 
     public function enroll(string $id, ?string $program): void
@@ -150,9 +154,9 @@ final class MembershipBilling
 
     public static function paymentStatus(array $gate, array $row): string
     {
-        if ($gate['sandbox']) return !empty($row['sandbox_at']) ? 'Test payment confirmed' : 'Approved · Test payment available';
-        if ($gate['open'] && ($row['concept'] ?? '')!==self::SANDBOX_SPONSOR_CONCEPT) return 'Approved · Awaiting payment';
-        return 'Approved · Payment unavailable';
+        if ($gate['sandbox'] && !empty($row['sandbox_at'])) return 'Payment submitted';
+        if ($gate['sandbox'] || ($gate['open'] && ($row['concept'] ?? '')!==self::SANDBOX_SPONSOR_CONCEPT)) return 'Approved · Awaiting payment';
+        return 'Approved';
     }
 
     public function toggle(array $admin, bool $enabled): void
@@ -547,8 +551,7 @@ final class MembershipBilling
             $mail = configuredClubMailer();
             $mail->addAddress($recipient['email']);
             $mail->Subject = 'Your Waterfront membership payment is ready';
-            $mail->Body = ($gate['sandbox'] ? 'Your test payment is available. Use a test card only. No real charge will be made.' : 'Your membership is approved for payment.')
-                . "\nSign in to your private Waterfront account to view your payment options.\n" . $url;
+            $mail->Body = "Your Waterfront membership is approved. Sign in to choose your plan and complete your payment.\n" . $url;
             $mail->send();
         }
         $this->club->audit($admin['id'],'annual_payment_notice_sent',$offer);

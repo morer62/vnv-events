@@ -13,7 +13,7 @@ $annualRate = MembershipBilling::rate($annualRates,$currentProgram);
             <p>Awaiting payment authorization</p>
         <?php endif; ?>
     <?php if (!$mobilePanel && !$canApply): ?>
-        <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>"><?= $annualDirect && $annualGate['provider_ready'] && !$annualSandboxConfirmed && !$annualDirect['verified_at'] ? ($annualGate['sandbox']?'Make a test payment':'Pay membership') : 'Membership &amp; Payments' ?> ↗</a>
+        <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>"><?= $annualDirect && $annualGate['provider_ready'] && !$annualSandboxConfirmed && !$annualDirect['verified_at'] ? 'Pay membership' : 'Membership &amp; Payments' ?> ↗</a>
         <?php if (!empty($home['billing_access'])): ?><a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a><?php endif; ?>
     <?php endif; ?>
     <?php require __DIR__ . '/profile-access.php'; ?>

@@ -18,7 +18,6 @@ $renewable=$payer['status']==='active' || ($paymentGate['sandbox'] && !empty($an
             <a href="index.php<?= h(MemberProfiles::url($payer['id'])) ?>">← View profile</a>
             <a class="wf-row-action" href="index.php?view=operations&amp;section=membership">Membership requests</a>
         </div>
-        <?php if ($paymentGate['sandbox']): ?><p class="wf-billing-notice">Sandbox · Test payments only</p><?php endif; ?>
         <?php if ($payer['status']==='active' && $due>time()): ?>
             <p>Membership valid through <?= h(MembershipBilling::date($due)) ?></p>
         <?php endif; ?>
@@ -34,7 +33,7 @@ $renewable=$payer['status']==='active' || ($paymentGate['sandbox'] && !empty($an
             <p><?= $subscription['state']==='past_due'?'Payment needs attention.':'An automatic renewal is already scheduled.' ?> The customer can manage it in Membership &amp; Payments.</p>
         <?php elseif ($renewable && (!$annualOffer || ($paymentGate['sandbox'] && $annualOffer['sandbox_at'])) && $paymentGate['provider_ready']): ?>
             <h3>Manual renewal</h3>
-            <?php if ($due>time() && $paymentGate['sandbox']): ?><p>Simulated renewal date · <?= h(MembershipBilling::date($due)) ?></p><?php endif; ?>
+            <?php if ($due>time() && $paymentGate['sandbox']): ?><p>Next renewal · <?= h(MembershipBilling::date($due)) ?></p><?php endif; ?>
             <?php startForm('membership-renew-manual',['member'=>$payer['id'],'due'=>$due,'environment'=>$paymentGate['sandbox']?'sandbox':'production']);
             button('Renew manually'); ?>
         <?php endif; ?>

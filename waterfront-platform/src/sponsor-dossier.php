@@ -63,7 +63,7 @@ require __DIR__.'/sponsor-profile.php';
         startForm('sponsor-publication',['request'=>$applicant['request_id'],'authorize'=>$authorize?'1':'0']); ?>
         <?php if ($reviewExperience): ?><label class="choice"><input type="checkbox" name="vendor_verified" value="1" required> First experience and preferred pricing verified.</label><?php endif; ?>
         <?php if ($annualOffer || $canAuthorizeSponsor): ?>
-            <p><?= $paymentGate['sandbox']?'The sponsor can make a test payment after approval.':($paymentGate['open']?'The sponsor can pay after approval.':'Check the payment provider before accepting payments.') ?></p>
+            <p><?= $paymentGate['provider_ready']?'The sponsor can pay after approval.':'Check the payment provider before accepting payments.' ?></p>
         <?php endif; ?>
         <?php button($authorize?'Authorize and allow to pay':'Approve & publish'); ?>
     </section>

@@ -16,11 +16,10 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
 <section class="wf-block wf-billing-admin" id="annual-gateway" data-state="<?= h($gate['status']) ?>" aria-labelledby="annual-gateway-title">
     <h2 id="annual-gateway-title">Membership payment gateway</h2>
     <p role="status"><strong><?= h(match ($gate['status']) {
-        'sandbox'=>'Test payments', 'open'=>'Live payments', 'paused'=>'Payments paused', default=>'Payment setup required',
+        'sandbox','open'=>'Payments enabled', 'paused'=>'Payment settings', default=>'Payment setup required',
     }) ?></strong> · <?= h(match ($gate['status']) {
-        'open'=>'Approved members and sponsors can pay.',
-        'sandbox'=>'Approved members and sponsors can use a test card. No real charges or automatic access.',
-        'paused'=>'Turn on membership payments to accept new payments.',
+        'open','sandbox'=>'Approved members and sponsors can pay.',
+        'paused'=>'Select Allow payments to accept new payments.',
         default=>'Activate a verified payment provider and check its settings.',
     }) ?></p>
     <dl class="wf-billing-checklist">
@@ -37,7 +36,7 @@ $billingInput = static fn (string $key, string $saved): string => $isBillingRetr
         <?php button(!empty($rates['payments_enabled'])?'Pause new payments':'Allow payments'); ?>
     <?php endif; ?>
     </div>
-    <p class="wf-form-help">The active provider determines the payment mode. Pausing new payments leaves authorized renewals in place.</p>
+    <p class="wf-form-help">The active provider determines the payment mode. Existing renewal authorizations continue independently.</p>
 </section>
 <section class="wf-block wf-billing-admin" aria-labelledby="annual-rates-title">
 <div class="wf-billing-rates-heading"><h2 id="annual-rates-title">Membership rates</h2>

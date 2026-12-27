@@ -252,7 +252,7 @@ try {
             assert.equal(await wizard.isVisible(),false);
             assert.equal(await startApplication.evaluate(button=>document.activeElement===button),true);
             await startApplication.click();
-            assert.equal(await page.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
+            assert.equal(await page.getByRole('button',{name:/Pay annual|Pay monthly/}).count(),0);
             if (program === 'member') {
                 assert.equal(await annual.getByRole('button',{name:'Send application for review'}).count(),0);
                 assert.match(await annual.getByLabel('Phone number').inputValue(),/954.*555.*0110/);
@@ -409,7 +409,7 @@ try {
             } else await annual.getByRole('button',{name:'Send application for review'}).click();
             await annual.getByText('In review',{exact:true}).waitFor();
             assert.equal(await annual.locator('.wf-onboarding-status').count(),1);
-            assert.equal(await annual.getByRole('button',{name:/Send application|Pay annual|Make a test payment/}).count(),0);
+            assert.equal(await annual.getByRole('button',{name:/Send application|Pay annual|Pay monthly/}).count(),0);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
             await page.setViewportSize({width,height});
             const edit = annual.getByRole('button',{name:'Edit application',exact:true});
@@ -717,9 +717,9 @@ try {
         const paymentCard=annual.getByRole('region',{name:program==='sponsor'?/annual sponsor membership/:/annual membership/i});
         await paymentCard.getByText('Approved membership',{exact:true}).waitFor();
         approvedAmounts.set(program,await paymentCard.locator('.wf-billing-amount').innerText());
-        await paymentCard.locator('[data-state=unavailable]').waitFor();
+        await paymentCard.locator('[data-wf-payment-help]').waitFor();
         assert.equal(await annual.locator('time').count(),0);
-        assert.equal(await annual.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
+        assert.equal(await annual.getByRole('button',{name:/Pay annual|Pay monthly/}).count(),0);
         assert.match(await annual.getByRole('list',{name:'Membership statements'}).innerText(),program==='sponsor' ? /sponsor membership/ : /Waterfront annual membership/i);
         assert.ok(await annual.evaluate(node=>node.getBoundingClientRect().right<=innerWidth+1 && node.scrollWidth<=node.clientWidth+1),'the payment view fits without horizontal scrolling');
         await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
@@ -743,16 +743,19 @@ try {
         $providers->verify($operator,$provider); $providers->activate($operator,$provider);`]);
     for (const {page,program} of profiles) {
         await page.goto(origin+'/club/index.php?view=dashboard');
-        await page.getByRole('link',{name:'Make a test payment',exact:true}).click();
+        const internalLabels=/\b(?:test payment|test mode|test card|sandbox|checkout closed|payments paused|payment unavailable|no real charge)\b/i;
+        assert.doesNotMatch(await page.locator('main').innerText(),internalLabels);
+        await page.getByRole('link',{name:'Pay membership',exact:true}).click();
         await page.waitForLoadState('load');
         const annual=page.locator('#membership-billing');
         const card=annual.locator('.wf-billing-card');
-        const button=card.getByRole('button',{name:'Make a test payment',exact:true});
+        const button=card.getByRole('button',{name:'Pay annual membership',exact:true});
         for (const viewport of [{width:320,height:740},{width:390,height:844},{width:1440,height:900}]) {
             await page.setViewportSize(viewport);
             await button.waitFor();
             await page.waitForFunction(()=>parseFloat(getComputedStyle(document.querySelector('#membership-billing .wf-billing-next button')).minHeight)>=44);
-            assert.equal(await annual.getByRole('button',{name:'Make a test payment',exact:true}).count(),1);
+            assert.equal(await annual.getByRole('button',{name:'Pay annual membership',exact:true}).count(),1);
+            assert.doesNotMatch(await annual.innerText(),internalLabels);
             assert.equal(await card.locator('input[name=action]').inputValue(),'annual-card-prepare');
             assert.equal(await card.locator('[data-wf-card]').getAttribute('data-provider'),'stripe');
             assert.equal(await card.locator('[data-wf-card]').getAttribute('data-environment'),'sandbox');
@@ -771,8 +774,8 @@ try {
     for (const {context,page} of profiles) {
         await page.reload();
         const card=page.locator('#membership-billing .wf-billing-card');
-        await card.locator('[data-state=paused]').waitFor();
-        assert.equal(await card.getByRole('button',{name:'Make a test payment',exact:true}).count(),0);
+        await card.locator('[data-wf-payment-help]').waitFor();
+        assert.equal(await card.getByRole('button',{name:'Pay annual membership',exact:true}).count(),0);
         await context.close();
     }
     const database = JSON.parse(php(['-r','require "src/bootstrap.php"; $db=connectClub(); echo json_encode($db->query("SELECT (SELECT COUNT(*) FROM club_users) AS accounts, (SELECT COUNT(*) FROM club_membership_offers) AS statements, (SELECT COUNT(*) FROM club_membership_terms) AS terms, (SELECT COUNT(*) FROM club_membership_checkouts) AS checkouts")->fetch());']));
@@ -808,7 +811,7 @@ try {
     await invitePage.waitForURL(/view=dashboard/);
     await invitePage.goto(origin+'/club/index.php?view=profile');
     assert.equal(await invitePage.getByLabel('Organization',{exact:true}).inputValue(),'QA Linked Studio');
-    assert.equal(await invitePage.getByRole('button',{name:/Pay annual|Make a test payment/}).count(),0);
+    assert.equal(await invitePage.getByRole('button',{name:/Pay annual|Pay monthly/}).count(),0);
     await inviteContext.close();
     await admin.setViewportSize({width:1440,height:900});
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors&q=invited-vendor');

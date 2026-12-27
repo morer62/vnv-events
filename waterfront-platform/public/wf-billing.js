@@ -3,7 +3,7 @@
     const form = document.querySelector('[data-wf-card]');
     if (!form) return;
     const endpoint = form.getAttribute('action');
-    const {provider, key, location: locationId, environment, amount, test} = form.dataset;
+    const {provider, key, location: locationId, environment, amount} = form.dataset;
     const stripeMode = provider === 'stripe';
     if (!stripeMode && provider !== 'square') return;
     const sdkUrl = stripeMode ? 'https://js.stripe.com/v3/'
@@ -162,8 +162,7 @@
         confirmed = true;
         body.hidden = true;
         open.hidden = true;
-        report(test === '1' ? 'Test payment confirmed. No real charge was made.'
-            : 'Payment confirmed. The club team will review your membership.');
+        report('Payment submitted. Updating your membership details…');
         // A hash-only navigation leaves the old form on screen. Always re-fetch the server's statement.
         window.location.replace(endpoint+'?refresh='+Date.now()+'#membership-billing');
     }
@@ -200,7 +199,9 @@
                 if (result.error) {
                     if (['card_error','validation_error'].includes(result.error.type)) {
                         checking = false;
-                        report(result.error.message || 'Check your card and try again.',true);
+                        const detail = result.error.message || '';
+                        report(detail && !/\b(test|sandbox|live mode)\b/i.test(detail)
+                            ? detail : 'Please review your payment method or contact Waterfront for assistance.',true);
                         return;
                     }
                     return pendingPayment();

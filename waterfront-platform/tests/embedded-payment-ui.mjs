@@ -15,7 +15,7 @@ const fixture = type => execFileSync('php',['-r',`
     $interval='year';
     $annualGate=['sandbox'=>true];
     $cardProvider=['type'=>'${type}','key'=>'public_fixture','location'=>'fixture','environment'=>'sandbox'];
-    $payLabel='Make a test payment';
+    $payLabel='Pay annual membership';
     $_SESSION=['csrf'=>'fixture'];
     require 'src/embedded-payment-panel.php';
 `],{encoding:'utf8',windowsHide:true});
@@ -80,12 +80,14 @@ try {
                     return route.fulfill({contentType:'application/javascript',body:type==='stripe'?stripe:square});
                 });
                 await page.goto(base+'/?provider='+type);
-                const open=page.getByRole('button',{name:'Make a test payment'});
+                const open=page.getByRole('button',{name:'Pay annual membership'});
                 const submit=page.locator('[data-wf-card-submit]');
                 await open.click();
                 await page.getByText('Card field',{exact:true}).waitFor();
                 assert.deepEqual(sdk,[type==='stripe'?'js.stripe.com':'sandbox.web.squarecdn.com']);
                 await page.locator('[data-wf-card-submit]:enabled').waitFor();
+                assert.match(await submit.innerText(),/Pay now · \$101\.50 USD/);
+                assert.doesNotMatch(await page.locator('main').innerText(),/\b(?:test|sandbox)\b/i);
                 for(const width of [320,390,1440]) {
                     await page.setViewportSize({width,height:844});
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
