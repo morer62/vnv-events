@@ -24,6 +24,7 @@ try {
         case 'migrate-tickets':
         case 'migrate-community':
         case 'migrate-chat':
+        case 'migrate-experience-reports':
         case 'migrate-photo-posts':
         case 'migrate-host-guests':
         case 'migrate-sponsor-portfolio':
@@ -36,6 +37,7 @@ try {
             foreach (explode(';', $sql) as $i => $statement) {
                 if (!trim($statement)) continue;
                 if ($command==='migrate-chat' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_direct_message_experiences\s*\(/',$statement)) continue;
+                if ($command==='migrate-experience-reports' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_experience_reports\s*\(/',$statement)) continue;
                 if ($command==='migrate-tickets' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_(ticket_categories|ticket_sales|event_messages)\s*\(/',$statement)) continue;
                 if ($command==='migrate-subscriptions' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_(membership_subscriptions|membership_renewal_attempts|client_saved_payment_methods)\s*\(/',$statement)) continue;
                 if ($command==='migrate-annual-sandbox' && !preg_match('/^\s*CREATE TABLE IF NOT EXISTS club_membership_sandbox_(checkouts|payments)\s*\(/',$statement)) continue;
@@ -57,6 +59,7 @@ try {
             if ($command==='migrate-host-guests') { echo "Waterfront organizer guest tables available.\n"; break; }
             if ($command==='migrate-photo-posts') { echo "Waterfront profile posts available.\n"; break; }
             if ($command==='migrate-chat') { echo "Waterfront experience references available.\n"; break; }
+            if ($command==='migrate-experience-reports') { echo "Waterfront experience reports available.\n"; break; }
             if ($command==='migrate-community') { echo "Waterfront community tables available.\n"; break; }
             WaterfrontIdentityRepository::install($db);
             Sponsors::install($db);
@@ -98,7 +101,7 @@ try {
             }
             echo "Expired Waterfront tokens and rate records removed.\n";
             break;
-        default: throw new InvalidArgumentException('Available commands: migrate, migrate-billing, migrate-subscriptions, renew-memberships, migrate-sponsor-descriptions, migrate-sponsor-portfolio, migrate-host-guests, migrate-photo-posts, migrate-community, grant, invite-admin, test-email, assign, purge-expired.');
+        default: throw new InvalidArgumentException('Available commands: migrate, migrate-billing, migrate-subscriptions, renew-memberships, migrate-sponsor-descriptions, migrate-sponsor-portfolio, migrate-host-guests, migrate-photo-posts, migrate-community, migrate-experience-reports, grant, invite-admin, test-email, assign, purge-expired.');
     }
 } catch (Throwable $e) {
     fwrite(STDERR, ($e instanceof PDOException ? 'Waterfront database operation failed.' : $e->getMessage()) . PHP_EOL);

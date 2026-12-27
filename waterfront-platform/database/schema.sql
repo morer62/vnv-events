@@ -660,6 +660,23 @@ CREATE TABLE IF NOT EXISTS club_reservations (
     FOREIGN KEY (user_id) REFERENCES club_users(id) ON DELETE CASCADE,
     FOREIGN KEY (experience_id) REFERENCES club_experiences(id)
 );
+-- Confidential guest feedback and incident cases. One of each per guest and experience.
+CREATE TABLE IF NOT EXISTS club_experience_reports (
+    id CHAR(32) PRIMARY KEY,
+    experience_id CHAR(32) NOT NULL,
+    member_id CHAR(32) NOT NULL,
+    kind VARCHAR(12) NOT NULL,
+    rating VARCHAR(12),
+    message TEXT NOT NULL,
+    status VARCHAR(12) NOT NULL,
+    created_at BIGINT NOT NULL,
+    reviewed_at BIGINT,
+    reviewed_by CHAR(32),
+    UNIQUE (experience_id, member_id, kind),
+    FOREIGN KEY (experience_id) REFERENCES club_experiences(id),
+    FOREIGN KEY (member_id) REFERENCES club_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (reviewed_by) REFERENCES club_users(id) ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS club_courtesy_tickets (
     reservation_id CHAR(32) PRIMARY KEY,
     ticket_type_id CHAR(32),
