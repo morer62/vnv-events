@@ -73,7 +73,7 @@
 <p>Some invitations are just for you. Others have a place for your child or your partner. Explore the collection and tell us which one you’d love to receive first.</p>
 </div>
 <div class="experience-grid">{% for slug, experience in experiences %}<article class="experience">
-<a class="experience-image" href="#{{ slug }}" data-experience="{{ slug }}" aria-label="Explore {{ experience.name }}">{% if media[slug].poster %}<img loading="lazy" src="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}" alt="{{ experience.line }} Concept imagery." width="700" height="840">
+<a class="experience-image" href="#{{ slug }}" data-experience="{{ slug }}" aria-label="Explore {{ experience.name }}">{% if media[slug].poster %}<img loading="lazy" src="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}" alt="{{ experience.line }}" width="700" height="840">
 {% else %}
 <span class="experience-type">{{ experience.audience }}</span>
 <span class="experience-preview">{{ experience.name }}</span>
@@ -157,7 +157,7 @@
 <button type="button" class="dialog-close" aria-label="Close experience">Close ×</button>
 <div class="dialog-grid">{% if media[slug].video %}<video class="wf-experience-reel" controls playsinline preload="none" width="720" height="1280" aria-label="{{ experience.name }} concept reel" poster="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}">
 <source type="video/mp4" src="{{ media_url ~ '/' ~ slug ~ '.mp4' ~ media_version }}">
-</video>{% elseif media[slug].poster %}<img src="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}" alt="{{ experience.line }} Concept imagery.">
+</video>{% elseif media[slug].poster %}<img src="{{ media_url ~ '/' ~ slug ~ '.webp' ~ media_version }}" alt="{{ experience.line }}">
 {% endif %}
 <div>
 <p class="eyebrow">{{ experience.audience }}</p>
