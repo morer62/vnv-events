@@ -5,7 +5,7 @@
             <?php if ($view==='home'): ?><h2 id="community-title">Explore the community</h2>
             <?php else: ?><h1 id="community-title">Explore the community</h1><?php endif; ?>
         </div>
-        <?php if (!$home['sponsor_profile'] || $map['sponsor']): ?>
+        <?php if (!$map['preview'] && (!$home['sponsor_profile'] || $map['sponsor'])): ?>
         <details class="wf-map-preference">
             <summary><?= $map['city']?'My city · '.h($map['city']):'Add me to the map' ?></summary>
             <div>
@@ -32,14 +32,14 @@
     </div>
     <div class="wf-map-controls">
         <div class="wf-map-toolbar">
-            <div role="group" aria-label="Explore by type">
+            <?php if (!$map['preview']): ?><div role="group" aria-label="Explore by type">
                 <button type="button" data-kind="all" aria-pressed="true">All</button>
                 <button type="button" data-kind="experience" aria-pressed="false">Experiences</button>
                 <button type="button" data-kind="member" aria-pressed="false">Members</button>
                 <button type="button" data-kind="sponsor" aria-pressed="false">Vendors</button>
-            </div>
+            </div><?php endif; ?>
             <div class="wf-map-actions">
-                <label class="wf-map-followed"><input type="checkbox" data-followed> <span>Vendors I follow</span></label>
+                <?php if (!$map['preview']): ?><label class="wf-map-followed"><input type="checkbox" data-followed> <span>Vendors I follow</span></label><?php endif; ?>
                 <button type="button" data-reset>Reset filters</button>
             </div>
         </div>
@@ -85,7 +85,8 @@
             <div data-profiles></div>
             <div data-empty hidden>
                 <p>No matches in this area. Try another city or a wider radius.</p>
-                <?php if (!$map['city'] && (!$home['sponsor_profile'] || $map['sponsor'])): ?>
+                <a href="?view=experiences">See all upcoming experiences <?= panelIcon('arrow') ?></a>
+                <?php if (!$map['preview'] && !$map['city'] && (!$home['sponsor_profile'] || $map['sponsor'])): ?>
                     <button type="button" data-share-city>Add my city</button>
                 <?php endif; ?>
             </div>
@@ -100,7 +101,8 @@
     <p class="wf-map-note">Tap a bubble to see who’s nearby. Drag or zoom to explore. Dates use Miami time. Distances are approximate, between city centers.</p>
     <div class="wf-map-links">
         <?php if ($view==='home'): ?><a href="?view=community">Open full map <?= panelIcon('arrow') ?></a><?php endif; ?>
-        <?php if (Community::connectionsEnabled() && empty($home['connections']['enabled'])): ?>
+        <?php if ($map['preview']): ?><a href="?view=experiences">All experiences <?= panelIcon('arrow') ?></a>
+        <?php elseif (Community::connectionsEnabled() && empty($home['connections']['enabled'])): ?>
             <a href="?view=profile#private-connections">Enable private connections</a>
         <?php endif; ?>
     </div>

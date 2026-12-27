@@ -292,7 +292,10 @@ try {
     const mobileApprovalCookie=mobileApproval.headers.get('set-cookie').split(';')[0];
     assert.equal((await webRead('view=billing',mobileApprovalCookie)).status,403);
     assert.doesNotMatch(await (await webRead(accountView,mobileApprovalCookie)).text(),/view=billing|wf-payment-form|Membership statements|USD per year/);
-    assert.match(approvedAnnual,/Membership statements/);
+    assert.match(approvedAnnual,/Payment History/);
+    assert.doesNotMatch(approvedAnnual,/Membership statements/);
+    assert.match(await (await webRead('view=payment-history',annualCookie)).text(),/Your confirmed membership payments will appear here/);
+    assert.equal((await webRead('view=payment-history',mobileApprovalCookie)).status,403);
     assert.match(approvedAnnual,/data-wf-payment-help/);
     assert.match(approvedAnnual,/Your approved price is reserved/);
     assert.doesNotMatch(approvedAnnual,/wf-table-wrap[^>]+Membership statements/);
@@ -364,7 +367,8 @@ try {
     assert.equal(memberAccess.access_term.state,'active');
     assert.equal(memberAccess.membership_offers.length,0,'a direct gift creates no financial offer');
     const activeProfile=await (await webRead('view=profile',memberCookie)).text();
-    assert.match(activeProfile,/Membership active[\s\S]*Complimentary/);
+    assert.doesNotMatch(activeProfile,/id="membership-billing"/);
+    assert.match(activeProfile,/membership-access\.php/);
     assert.doesNotMatch(activeProfile,/Continue my application|Send application for review|Membership payments: Closed/);
     assert.match(await (await webRead(membershipView+'&queue=history&q=QA%20Member',adminCookie)).text(),/QA Member[\s\S]*>Active</);
     assert.equal((await webAction('view=profile',memberCookie,{action:'photo-tag-preference',tag_opt_in:'1'})).status,303);
@@ -384,7 +388,7 @@ try {
     const manualRenewal=await webAction(membershipView,adminCookie,{action:'courtesy-term-grant',...renewal});
     assert.equal(manualRenewal.status,303);
     assert.equal(manualRenewal.headers.get('location'),'index.php?view=member-profile&member='+dashboard.user.id+'#membership-dossier');
-    const renewedProfile=await (await fetch(base+'/index.php?view=profile',{headers:{Cookie:memberCookie}})).text();
+    const renewedProfile=await (await fetch(base+'/index.php?view=billing',{headers:{Cookie:memberCookie}})).text();
     assert.match(await (await webRead('view=billing',memberCookie)).text(),/Renewal: Completed/);
     assert.match(renewedProfile,/Next term valid through/);
     const sponsor = await verifiedAccount('courtesy-sponsor@example.test','QA Courtesy Sponsor');
@@ -985,14 +989,14 @@ try {
                     assert.equal(await home.getByText('Membership active',{exact:true}).count(),1);
                     assert.equal(await home.getByRole('navigation',{name:'Review queues'}).count(),0);
                     const shortcuts=home.getByRole('navigation',{name:'Club shortcuts'});
-                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['This Week','Member Privileges','Our Community','My Membership']);
+                    assert.deepEqual(await shortcuts.getByRole('link').allTextContents(),['This Week','Member Privileges','Community map','My Membership']);
                     await shortcuts.getByRole('link',{name:'This Week'}).click();
                     await home.locator('#my-calendar').getByRole('link',{name:'Open weekly agenda'}).click();
                     await page.locator('.wf-week').waitFor();
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
                     await page.goBack();
                     await shortcuts.waitFor();
-                    await shortcuts.getByRole('link',{name:'Our Community'}).click();
+                    await shortcuts.getByRole('link',{name:'Community map'}).click();
                     const map=home.locator('#community');
                     await map.locator('.leaflet-control-zoom-in').waitFor();
                     await map.locator('[data-center]').selectOption('Miami');
@@ -1042,7 +1046,7 @@ try {
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
                     if (viewport.width===390) {
                         await page.evaluate(()=>window.scrollTo(0,0));
-                        assert.ok((await home.getByRole('heading',{name:'On the Horizon'}).boundingBox()).y<viewport.height,'the next section starts within the first mobile screen');
+                        assert.ok((await home.getByRole('heading',{name:'Explore the community'}).boundingBox()).y<viewport.height,'the map starts within the first mobile screen');
                         await page.getByRole('button',{name:'Toggle navigation'}).click();
                         await page.getByRole('navigation',{name:'Dashboard',exact:true}).getByRole('link',{name:'Messages',exact:true}).waitFor();
                         await page.keyboard.press('Escape');
@@ -1090,12 +1094,13 @@ try {
                     await page.getByRole('link',{name:'Cancel and return to Settings'}).click();
                     await settings.getByRole('heading',{name:'Settings',exact:true}).waitFor();
                     await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
-                    await page.getByText('Membership active',{exact:true}).waitFor();
+                    await page.getByRole('link',{name:'Membership',exact:true}).click();
                     await page.locator('.wf-profile-access').getByText('Complimentary',{exact:true}).waitFor();
+                    await page.locator('#membership-billing').getByText('Valid through',{exact:true}).waitFor();
+                    await page.goto(base+'/index.php?view=profile',{waitUntil:'domcontentloaded'});
                     assert.equal(await page.locator('input[name="organization"]').count(),0);
                     const personal=page.getByRole('region',{name:'About me'});
                     await assertPrimary(page.locator('.wf-portrait-primary'));
-                    await page.locator('#membership-billing').getByText('Valid through',{exact:true}).waitFor();
                     await page.getByRole('link',{name:'Edit profile',exact:true}).click();
                     await personal.getByLabel('My bio',{exact:true}).waitFor();
                     const bio=personal.getByLabel('My bio',{exact:true});
@@ -1278,7 +1283,8 @@ try {
     const memberProfile = await (await fetch(base + '/index.php?view=profile',{headers:{Cookie:loggedCookie}})).text();
     assert.match(memberProfile,/Private connections/);
     assert.match(memberProfile,/Blocked members/);
-    assert.match(memberProfile,/Your referral code/);
+    assert.doesNotMatch(memberProfile,/Your referral code/);
+    assert.match(await (await webRead('view=billing',loggedCookie)).text(),/Your referral code/);
     const guide = await (await fetch(base + '/index.php?view=partners',{headers:{Cookie:loggedCookie}})).text();
     assert.match(guide,/Preferred Partners/);
     assert.match(guide,/QA Local Partner/);

@@ -391,6 +391,28 @@ final class MembershipBilling
         return MembershipSubscriptions::nextPeriod($start,$last['interval_unit'],$start);
     }
 
+    /** A verified practice payment opens only the published discovery feed during its period. */
+    public function discoveryPreview(array $member): bool
+    {
+        return $member['role']==='member' && $member['status']==='pending' && $member['verified_at']
+            && $this->gate($member['email'])['sandbox'] && $this->testPeriodEnd($member['id'])>time();
+    }
+
+    public function paymentHistory(array $member, bool $sandbox): array
+    {
+        $this->member($member);
+        $payments=$sandbox?'club_membership_sandbox_payments':'club_membership_verified_payments';
+        $interval=$sandbox?'c.interval_unit':'p.interval_unit';
+        $checkout=$sandbox?'JOIN club_membership_sandbox_checkouts c ON c.offer_id=o.id':'';
+        return $this->q("SELECT o.concept,r.kind,v.verified_at,v.amount_cents,v.currency,$interval AS period,
+            t.starts_at,t.ends_at FROM $payments v
+            JOIN club_membership_offers o ON o.id=v.offer_id
+            JOIN club_membership_requests r ON r.id=o.request_id AND r.user_id=o.user_id
+            LEFT JOIN club_membership_offer_programs p ON p.offer_id=o.id
+            LEFT JOIN club_membership_terms t ON t.offer_id=o.id
+            $checkout WHERE o.user_id=? ORDER BY v.verified_at DESC,o.id DESC",[$member['id']])->fetchAll();
+    }
+
     public function pendingRenewal(string $memberId,bool $sandbox): ?array
     {
         $filter=$sandbox ? 's.offer_id IS NULL' : '(o.agreement_text IS NULL OR o.agreement_text<>?)';

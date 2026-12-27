@@ -36,7 +36,8 @@ declare(strict_types=1);
             <a class="danger" href="?view=delete">Delete my account</a>
         </section>
         <div class="wf-profile-actions">
-            <a href="?view=profile">Profile &amp; Membership</a>
+            <a href="?view=profile">My Profile</a>
+            <a href="<?= !empty($home['billing_access'])?h(MembershipBilling::paymentUrl()):'?view=membership' ?>">My Membership</a>
             <a href="?view=privacy">Privacy notice</a>
             <?php startForm('logout'); button('Sign out'); ?>
         </div>

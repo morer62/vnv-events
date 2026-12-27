@@ -113,7 +113,7 @@
 
     function matches(entry) {
         if (kind !== 'all' && entry.type !== kind) return false;
-        if (followed.checked && !entry.following) return false;
+        if (followed?.checked && !entry.following) return false;
         if (date.value && entry.day !== date.value) return false;
         if (!category.value) return true;
         return entry.type === 'sponsor' ? entry.categories.includes(category.value) : entry.category === category.value;
@@ -195,12 +195,14 @@
         if (kind !== 'experience') date.value = '';
         if (kind === 'member' || kind === 'all') {
             category.value = '';
-            followed.checked = false;
+            if (followed) followed.checked = false;
         }
         page.querySelector('[data-date-field]').hidden = kind === 'member' || kind === 'sponsor';
         page.querySelector('[data-category-field]').hidden = kind === 'member';
-        followed.closest('label').hidden = kind === 'member';
-        followed.nextElementSibling.textContent = kind === 'experience' ? 'From vendors I follow' : 'Vendors I follow';
+        if (followed) {
+            followed.closest('label').hidden = kind === 'member';
+            followed.nextElementSibling.textContent = kind === 'experience' ? 'From vendors I follow' : 'Vendors I follow';
+        }
         clearDate.hidden = !date.value;
         if (resetArea) fit();
         else refresh();
@@ -218,6 +220,6 @@
         radius.value = '10';
         selectKind('all', true);
     });
-    followed.addEventListener('change', refresh);
+    followed?.addEventListener('change', refresh);
     new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(canvas);
 })();

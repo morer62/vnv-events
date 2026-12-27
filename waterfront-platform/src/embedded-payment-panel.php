@@ -6,7 +6,8 @@ $cardProviderName = $cardProvider['type']==='stripe' ? 'Stripe' : 'Square';
     <form method="post" action="<?= h(MembershipBilling::paymentUrl()) ?>" id="wf-payment-form" data-wf-card
           data-provider="<?= h($cardProvider['type']) ?>" data-key="<?= h($cardProvider['key']) ?>"
           data-location="<?= h($cardProvider['location'] ?? '') ?>" data-environment="<?= h($cardProvider['environment']) ?>"
-          data-amount="<?= h(number_format($paymentAmount/100,2,'.','')) ?>">
+          data-amount="<?= h(number_format($paymentAmount/100,2,'.','')) ?>"
+          <?= ($annualDirect['kind'] ?? '')==='initial'?'data-wf-first-payment':'' ?>>
         <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="annual-card-prepare">
         <input type="hidden" name="offer" value="<?= h($annualDirect['id']) ?>">
@@ -51,7 +52,7 @@ $cardProviderName = $cardProvider['type']==='stripe' ? 'Stripe' : 'Square';
             <?php else: ?>
                 <div class="wf-card-fields" role="group" aria-label="Card information" data-wf-card-fields></div>
             <?php endif; ?>
-            <p class="wf-card-help"><?= ($annualDirect['kind'] ?? '')==='renewal' ? 'This payment covers your next membership term.' : 'Your access starts after the club team reviews your payment.' ?></p>
+            <p class="wf-card-help"><?= ($annualDirect['kind'] ?? '')==='renewal' ? 'This payment covers your next membership term.' : 'Explore the club as soon as your payment is confirmed.' ?></p>
             <button type="submit" data-wf-card-submit disabled>Pay now · <?= h($cardAmount) ?> USD</button>
             <p class="wf-card-provider">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>

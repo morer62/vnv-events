@@ -12,19 +12,22 @@ $annualRate = MembershipBilling::rate($annualRates,$currentProgram);
         <?php if (!$mobilePanel && $publishedSponsor && $annualStatus==='requested' && $annualRate!==null): ?>
             <p>Awaiting payment authorization</p>
         <?php endif; ?>
-    <?php if (!$mobilePanel && !$canApply): ?>
+    <?php if (!$mobilePanel && !$canApply && !empty($home['billing_access'])): ?>
         <div class="wf-billing-links">
-        <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>"><?= $annualDirect && $annualGate['provider_ready'] && !$annualSandboxConfirmed && !$annualDirect['verified_at'] ? 'Pay membership' : 'Membership &amp; Payments' ?> ↗</a>
-        <?php if (!empty($home['billing_access'])): ?><a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a><?php endif; ?>
+        <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>"><?= $annualDirect && $annualGate['provider_ready'] && !$annualSandboxConfirmed && !$annualDirect['verified_at'] ? 'Pay membership' : 'My Membership' ?> ↗</a>
+        <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a>
         </div>
     <?php endif; ?>
     <?php require __DIR__ . '/profile-access.php'; ?>
-    <?php if ($canApply) require __DIR__ . '/application-form.php'; ?>
+    <?php if ($canApply && $view==='profile') require __DIR__ . '/application-form.php'; ?>
+    <?php if ($canApply && $view==='membership'): ?>
+        <a class="button" href="?view=profile&amp;application=continue#membership-billing"><?= h($onboarding['cta']) ?></a>
+    <?php endif; ?>
     <?php if ($currentProgram==='sponsor' && $annualStatus && $home['sponsor_profile'] && $u['status']!=='active'): $org=$home['sponsor_profile']; ?>
         <dl class="wf-profile-facts"><div><dt>Organization</dt><dd><?= h($org['organization']) ?></dd></div>
         <?php if ($annualPath['vendor_title']): ?><div><dt>First experience</dt><dd><?= h($annualPath['vendor_title']) ?></dd></div><?php endif; ?></dl>
     <?php endif; ?>
-    <?php if ($currentProgram==='sponsor' && $canApply && $business && $business['categories']): ?>
+    <?php if ($view==='profile' && $currentProgram==='sponsor' && $canApply && $business && $business['categories']): ?>
         <?php if (!empty($home['sponsor_drafts'])): ?><a class="wf-row-action" href="?view=hosted-experiences#hosted-table">Hosted Experiences</a><?php endif; ?>
         <a class="wf-row-action" href="#sponsor-services">My services</a>
     <?php endif; ?>

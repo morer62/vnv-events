@@ -18,7 +18,7 @@ $hasEvents=false;
             <p class="kicker">Miami time</p>
             <h2 id="wf-calendar-title">Your calendar</h2>
         </div>
-        <a class="wf-lounge-text-link" href="?view=mine">My events <?= panelIcon('arrow') ?></a>
+        <a class="wf-lounge-text-link" href="<?= $memberActive?'?view=mine':'?view=experiences' ?>"><?= $memberActive?'My events':'Discover' ?> <?= panelIcon('arrow') ?></a>
     </header>
     <nav aria-label="Calendar week">
         <a href="<?= h($weekUrl($calendar['previous'])) ?>" aria-label="Previous week">←</a>
@@ -72,6 +72,6 @@ $hasEvents=false;
     <?php endif; ?>
     <footer>
         <?php if ($calendar['today']<$calendar['date'] || $calendar['today']>=$calendar['next']): ?><a href="?view=home#my-calendar">Back to this week</a><?php endif; ?>
-        <a href="?view=week&amp;offset=<?= ExperienceCalendar::offsetFor($calendar['first']) ?>">Open weekly agenda <?= panelIcon('arrow') ?></a>
+        <?php if ($memberActive): ?><a href="?view=week&amp;offset=<?= ExperienceCalendar::offsetFor($calendar['first']) ?>">Open weekly agenda <?= panelIcon('arrow') ?></a><?php endif; ?>
     </footer>
 </section>

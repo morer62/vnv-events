@@ -222,8 +222,8 @@ final class AnnualCardPayments
                         VALUES (?,?,?,?,?,?)",[$id,$result['reference'],$result['payment'],$offer['amount_cents'],'USD',time()]);
                     $this->club->audit(null,$sandbox?'membership_sandbox_payment_verified':'membership_payment_verified',$id);
                     if ($phone) $this->club->audit($phone['admin'],'membership_phone_payment_verified',$id);
-                    if (!$sandbox && $offer['kind']==='renewal' && $offer['agreement_text']===MembershipBilling::MANUAL_RENEWAL) {
-                        $this->club->manualMemberships()->extendPaidRenewal($id);
+                    if (!$sandbox && ($offer['kind']==='initial' || $offer['agreement_text']===MembershipBilling::MANUAL_RENEWAL)) {
+                        $this->club->manualMemberships()->activatePaidOffer($id);
                     }
                     if ($stripe && isset($result['card'])) {
                         $this->club->paymentMethods()->saveFromPayment($offer,$provider,$result['reference'],$result['card'],$selected);

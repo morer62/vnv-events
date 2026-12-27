@@ -28,18 +28,23 @@ final class ManualMembershipGrants
         return $this->record($operator['id'],$offerId,$type,$reference,$reason,$expiryDate,false);
     }
 
-    /** Only a verified, previously approved renewal can extend an existing term automatically. */
-    public function extendPaidRenewal(string $offerId): void
+    /** Apply an approved offer inside the transaction that verified its receipt. */
+    public function activatePaidOffer(string $offerId): void
     {
-        $owner=$this->query("SELECT user_id FROM club_membership_offers WHERE id=? AND agreement_text=?",
-            [$offerId,MembershipBilling::MANUAL_RENEWAL])->fetchColumn();
-        if (!$owner || !$this->db->inTransaction()) throw new ClubError('Renewal verification required.',409);
-        $this->record($owner,$offerId,'verified_checkout','','Verified manual renewal payment.','',true);
+        if (!$this->db->inTransaction()) throw new LogicException('Payment verification required.');
+        $approval=$this->query("SELECT o.created_by,o.user_id,r.kind FROM club_membership_offers o
+            JOIN club_membership_requests r ON r.id=o.request_id AND r.user_id=o.user_id
+            WHERE o.id=? AND o.state='direct' AND r.state='offer_pending'
+            AND (r.kind='initial' OR (r.kind='renewal' AND o.agreement_text=?))",
+            [$offerId,MembershipBilling::MANUAL_RENEWAL])->fetch();
+        if (!$approval) throw new ClubError('An approved membership is required.',409);
+        $actor=$approval['kind']==='initial'?$approval['created_by']:$approval['user_id'];
+        $this->record($actor,$offerId,'verified_checkout','','Verified membership payment.','',true);
     }
 
-    private function record(string $actorId,string $offerId,string $type,string $reference,string $reason,string $expiryDate,bool $renewal): array
+    private function record(string $actorId,string $offerId,string $type,string $reference,string $reason,string $expiryDate,bool $automatic): array
     {
-        if (!$renewal) $this->db->beginTransaction();
+        if (!$automatic) $this->db->beginTransaction();
         try {
             $this->query('UPDATE club_membership_offers SET state=state WHERE id=?', [$offerId]);
             $userId=$this->query('SELECT user_id FROM club_membership_offers WHERE id=?',[$offerId])->fetchColumn();
@@ -49,7 +54,8 @@ final class ManualMembershipGrants
                 JOIN club_membership_requests r ON r.id=o.request_id JOIN club_users u ON u.id=o.user_id
                 LEFT JOIN club_member_regions g ON g.user_id=o.user_id WHERE o.id=?", [$offerId])->fetch();
             $direct = ($offer['state'] ?? '') === 'direct';
-            if ($renewal && (!$direct || $offer['kind']!=='renewal' || $offer['user_id']!==$actorId
+            $renewal=$automatic && ($offer['kind']??'')==='renewal';
+            if ($renewal && (!$direct || $offer['user_id']!==$actorId
                 || $offer['agreement_text']!==MembershipBilling::MANUAL_RENEWAL
                 || $this->club->subscriptions()->running($actorId))) {
                 throw new ClubError('The renewal needs review.',409);
@@ -136,13 +142,13 @@ final class ManualMembershipGrants
             }
             $this->query("UPDATE club_membership_requests SET state='fulfilled' WHERE id=? AND state='offer_pending'", [$offer['request_id']]);
             $this->query("UPDATE club_users SET status='active' WHERE id=? AND role='member' AND status<>'suspended'", [$offer['user_id']]);
-            if ($direct && $offer['kind']==='initial') $this->club->subscriptions()->alignInitialTerm($offer['user_id']);
-            $this->club->audit($actorId, $renewal?'manual_renewal_activated':'membership_manual_'.$type, $offerId);
+            $action=$renewal?'manual_renewal_activated':($automatic?'membership_payment_activated':'membership_manual_'.$type);
+            $this->club->audit($automatic && !$renewal?null:$actorId,$action,$offerId);
             $term = $this->query('SELECT * FROM club_membership_terms WHERE id=?', [$termId])->fetch();
-            if (!$renewal) $this->db->commit();
+            if (!$automatic) $this->db->commit();
             return $term;
         } catch (Throwable $error) {
-            if (!$renewal && $this->db->inTransaction()) $this->db->rollBack();
+            if (!$automatic && $this->db->inTransaction()) $this->db->rollBack();
             throw $error;
         }
     }

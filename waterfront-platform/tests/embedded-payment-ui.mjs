@@ -10,7 +10,7 @@ const files = Object.fromEntries(['club.css','panel.css','wf-billing.css','wf-bi
 const fixture = type => execFileSync('php',['-r',`
     require 'src/MembershipBilling.php';
     function h($s){return htmlspecialchars($s,ENT_QUOTES);}
-    $annualDirect=['id'=>str_repeat('a',32),'amount_cents'=>10150];
+    $annualDirect=['id'=>str_repeat('a',32),'amount_cents'=>10150,'kind'=>'${type==='stripe'?'initial':'renewal'}'];
     $paymentAmount=10150;
     $interval='year';
     $annualGate=['sandbox'=>true];
@@ -175,7 +175,7 @@ try {
                 }
                 status='confirmed';
                 await submit.click();
-                await page.waitForURL(/membership-access\.php\?refresh=\d+#membership-billing/);
+                await page.waitForURL(type==='stripe'?/index\.php\?view=home$/:/membership-access\.php\?refresh=\d+#membership-billing/);
                 assert.equal(requests.at(-1).action,'annual-card-prepare');
                 assert.deepEqual(errors,[]);
                 await page.close();

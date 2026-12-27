@@ -8,11 +8,12 @@ $priority=0;
         <p class="kicker">The Waterfront Mom Club</p>
         <h1>Payment Methods</h1>
         <div class="wf-billing-links">
-            <a href="<?= h(MembershipBilling::paymentUrl()) ?>">← Membership &amp; Payments</a>
+            <a href="<?= h(MembershipBilling::paymentUrl()) ?>">← My Membership</a>
+            <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=history">Payment History</a>
             <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>#renewals">Renewals</a>
         </div>
         <?php if (!$canSave): ?>
-            <p>Saved cards require an active Stripe provider. Check Membership &amp; Payments for available options.</p>
+            <p>Saved cards require an active Stripe provider. Check My Membership for available options.</p>
         <?php else: ?>
             <p>Waterfront uses your default authorized card first, then your authorized backups in the order shown. You can revoke permission at any time.</p>
             <?php if ($renewal && $renewal['state']==='past_due'): ?>

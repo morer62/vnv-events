@@ -209,6 +209,10 @@
         body.hidden = true;
         open.hidden = true;
         report(setup ? 'Card saved. Updating your account…' : 'Payment submitted. Updating your membership details…');
+        if (form.hasAttribute('data-wf-first-payment')) {
+            window.location.replace(new URL('index.php?view=home', endpoint).href);
+            return;
+        }
         // A hash-only navigation leaves the old form on screen. Always re-fetch the server's statement.
         endpoint.searchParams.set('refresh',String(Date.now()));
         endpoint.hash = setup === 'card' ? 'payment-methods' : setup === 'renewal' ? 'renewals' : 'membership-billing';

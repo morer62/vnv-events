@@ -239,7 +239,7 @@ try {
             await page.screenshot({path:join(dir,`${program}-navigation-mobile.png`),animations:'disabled'});
             await page.locator('#wf-sidebar').getByRole('link',{name:'Settings',exact:true}).click({timeout:5000});
             await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();
-            await page.locator('.wf-account-settings').getByRole('link',{name:'Profile & Membership'}).click({timeout:5000});
+            await page.locator('.wf-account-settings').getByRole('link',{name:'My Profile'}).click({timeout:5000});
             await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
             const annual = page.locator('#membership-billing');
             const startApplication = annual.getByRole('button',{name:'Continue my application'});
@@ -720,7 +720,8 @@ try {
         await paymentCard.locator('[data-wf-payment-help]').waitFor();
         assert.equal(await annual.locator('time').count(),0);
         assert.equal(await annual.getByRole('button',{name:/Pay annual|Pay monthly/}).count(),0);
-        assert.match(await annual.getByRole('list',{name:'Membership statements'}).innerText(),program==='sponsor' ? /sponsor membership/ : /Waterfront annual membership/i);
+        assert.equal(await annual.getByRole('link',{name:'Payment History'}).count(),1);
+        assert.doesNotMatch(await annual.innerText(),/Membership statements/);
         assert.ok(await annual.evaluate(node=>node.getBoundingClientRect().right<=innerWidth+1 && node.scrollWidth<=node.clientWidth+1),'the payment view fits without horizontal scrolling');
         await page.locator('[data-panel-shell][data-nav-ready]').waitFor();
         await page.locator('.wf-topbar .wf-avatar').waitFor();
@@ -729,7 +730,7 @@ try {
         await page.keyboard.press('Escape');
         await page.screenshot({path:join(dir,`${program}-approved-mobile.png`),animations:'disabled'});
         await page.goto(origin+'/club/index.php?view=experiences');
-        await page.waitForURL(/view=profile#membership-billing$/);
+        await page.waitForURL(/membership-access\.php$/);
         assert.equal(await page.getByRole('link',{name:'My Events'}).count(),0,'There is no private event access before activation');
     }
     // The provider verifier
@@ -769,6 +770,36 @@ try {
         assert.equal(await annual.getByText('Scheduled opening',{exact:true}).count(),0);
         await page.setViewportSize({width:390,height:844});
         await page.screenshot({path:join(dir,`${program}-payment-ready-mobile.png`),animations:'disabled'});
+    }
+    // A confirmed checkout must open discovery without granting a paid term or exposing private profiles.
+    php(['-r',`require 'src/bootstrap.php'; $db=connectClub(); $now=time();
+        $db->exec("INSERT INTO club_membership_sandbox_checkouts (offer_id,provider_account,provider_session,checkout_url,created_at,interval_unit)
+            SELECT o.id,'embedded:fixture','pi_'||o.id,'',$now,'month' FROM club_membership_offers o");
+        $db->exec("INSERT INTO club_membership_sandbox_payments (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at)
+            SELECT offer_id,provider_session,provider_session,2900,'USD',$now FROM club_membership_sandbox_checkouts");
+        $db->exec("INSERT INTO club_experiences VALUES ('".Club::issueId()."','Waterfront walk','A morning walk.','solo','Park, Fort Lauderdale',".($now+86400).",".($now+90000).",".($now+85000).",20,'published','free')");`]);
+    for (const {page,program} of profiles) {
+        await page.goto(origin+'/club/index.php?view=home');
+        await page.locator('#wf-sidebar').getByRole('link',{name:'Community map',exact:true}).waitFor({state:'attached'});
+        await page.locator('#wf-map.leaflet-container').waitFor();
+        assert.equal(await page.locator('#community [data-kind=member]').count(),0);
+        assert.equal(await page.locator('#community [data-share-city]').count(),0);
+        for (const width of [390,1440]) {
+            await page.setViewportSize({width,height:870});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+            await page.screenshot({path:join(dir,`${program}-discovery-${width}.png`),animations:'disabled'});
+        }
+        await page.locator('.wf-lounge-hero').getByRole('link',{name:'Explore Experiences'}).click();
+        await page.getByRole('link',{name:'View experience: Waterfront walk'}).click();
+        await page.getByText('A morning walk.').waitFor();
+        assert.equal(await page.getByRole('button',{name:'RSVP'}).count(),0);
+        await page.goto(origin+'/club/membership-access.php?section=history');
+        await page.locator('.wf-statement summary').getByText('$29.00 USD').waitFor();
+        assert.equal(await page.locator('.wf-statement li').count(),1);
+        assert.equal(await page.locator('input[name=payment_method]').count(),0);
+        await page.goto(origin+'/club/membership-access.php');
+        await page.getByRole('link',{name:'Explore experiences',exact:true}).waitFor();
+        assert.equal(await page.locator('#wf-payment-form').count(),0);
     }
     php(['-r',`require 'src/bootstrap.php'; connectClub()->exec('UPDATE club_membership_billing SET payments_enabled=0 WHERE id=1');`]);
     for (const {context,page} of profiles) {

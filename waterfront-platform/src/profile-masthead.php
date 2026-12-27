@@ -29,10 +29,10 @@ wfProfileHeader($identity,$roleLabel,$photo,$subtitle,$actions,$ownerCover?$priv
     <?php if ($organizationPage): ?>
         <?php if (!empty($business)): ?><a href="#sponsor-services"><?= panelIcon('image') ?> Services</a><?php endif; ?>
         <a href="?view=profile"><?= panelIcon('user') ?> My profile</a>
-        <a href="?view=profile#<?= $onboarding?'membership-billing':'wf-access-title' ?>"><?= panelIcon('crown') ?> Membership</a>
+        <a href="<?= !empty($home['billing_access'])?h(MembershipBilling::paymentUrl()):'?view=membership' ?>"><?= panelIcon('crown') ?> Membership</a>
     <?php else: ?>
         <?php if ($partner): ?><a href="?view=organization"><?= panelIcon('users') ?> My Organization</a><?php endif; ?>
-        <a href="#<?= $onboarding?'membership-billing':'wf-access-title' ?>"><?= panelIcon('crown') ?> Membership</a>
+        <a href="<?= !empty($home['billing_access'])?h(MembershipBilling::paymentUrl()):'?view=membership' ?>"><?= panelIcon('crown') ?> Membership</a>
         <?php if ($profileExtras): ?><a href="#profile-photos"><?= panelIcon('image') ?> Portfolio</a><?php endif; ?>
         <?php if ($partner && !empty($business)): ?><a href="#sponsor-services"><?= panelIcon('users') ?> Services</a><?php endif; ?>
         <?php if ($home['connections']): ?><a href="#private-connections"><?= panelIcon('users') ?> Connections</a><?php endif; ?>

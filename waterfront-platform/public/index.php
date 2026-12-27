@@ -292,6 +292,7 @@ try {
         $return = ['view'=>'login','next'=>'payments'];
         if ($portalMember!=='') $return['member']=$portalMember;
         if ($view==='payment-methods') $return['section']='cards';
+        if ($view==='payment-history') $return['section']='history';
         if (inputText($_GET,'interval')==='month') $return['interval']='month';
         header('Location: index.php?'.http_build_query($return),true,303);
         exit;
@@ -308,7 +309,7 @@ try {
         http_response_code(403);
         exit('This section is unavailable.');
     }
-    if ((in_array($view,['billing','payment-methods'],true) && ($mobilePanel || ($u && $u['role']!=='member' && !$operatorPayments)))
+    if ((in_array($view,['billing','payment-methods','payment-history'],true) && ($mobilePanel || PlayReview::enabled() || ($u && $u['role']!=='member' && !$operatorPayments)))
         || ($billingAction && ($mobilePanel || $view!==($cardAction?'payment-methods':'billing')
             || ($operatorPayments && (inputText($_POST,'action')!=='membership-renew-manual' || inputText($_POST,'member')!==$portalMember))))
         || ($operatorPayments && $_SERVER['REQUEST_METHOD']==='POST' && !in_array(inputText($_POST,'action'),
@@ -320,7 +321,7 @@ try {
     $paymentLogin = $view==='login' && inputText($_GET,'next')==='payments';
     $paymentReturn = MembershipBilling::paymentUrl($portalMember);
     if ($portalMember==='') {
-        if (inputText($_GET,'section')==='cards') $paymentReturn.='?section=cards';
+        if (in_array(inputText($_GET,'section'),['cards','history'],true)) $paymentReturn.='?section='.inputText($_GET,'section');
         elseif (inputText($_GET,'interval')==='month') $paymentReturn.='?interval=month';
     }
     if ($u && in_array($view,['signup','signup-sent','login','activate-member'],true)) {
@@ -487,7 +488,7 @@ try {
             }
         }
     }
-    $home = clubHome($club, $u);
+    $home = clubHome($club, $u, !$mobilePanel && !PlayReview::enabled());
     if (in_array($view,['guest-crm','guest-csv'],true) && !$home['host_crm']) {
         http_response_code(403);
         $view='module-unavailable';
@@ -510,7 +511,7 @@ try {
         require dirname(__DIR__) . '/src/onboarding-state.php';
         $home['billing_access']=!$mobilePanel && !PlayReview::enabled()
             && ($annualDirect || in_array($u['status'],['active','expired'],true));
-        if ($view==='payment-methods' && !$home['billing_access']) {
+        if (in_array($view,['payment-methods','payment-history'],true) && !$home['billing_access']) {
             http_response_code(403);
             exit('An approved membership is required.');
         }
@@ -598,8 +599,9 @@ try {
         }
     }
     if ($u && ($u['role'] ?? '')==='member' && $u['status']!=='active'
+        && !($home['discovery_preview'] && in_array($view,['community','experiences'],true))
         && in_array($view,['experiences','mine','week','partners','my-benefits','sponsors','organization','memories','community','notices'],true)) {
-        header('Location: index.php?view=profile#membership-billing',true,303);
+        header('Location: '.(!empty($home['billing_access'])?MembershipBilling::paymentUrl():'index.php?view=profile#membership-billing'),true,303);
         exit;
     }
     $allowedSections = $admin ? ['events','roster','users','interest-insights','moderation','partners','partner-categories','partner-codes','sponsors','crm','crm-settings','crm-lead','crm-history','payment-settings','smtp-settings','annual-billing','service-area'] : ['events','roster','partner-codes','crm','crm-settings','crm-lead','crm-history'];
@@ -695,8 +697,9 @@ try {
             header('Cross-Origin-Resource-Policy: same-origin'); header('Cache-Control: private, no-store');
             echo $jpeg; exit;
         }
-        if ($u && ($view==='community' || ($view==='home' && $u['role']==='member' && $u['status']==='active' && MemberProfiles::enabled()))) {
-            $map=$club->communityMap()->data($u,$home['sponsor_directory'],$home['experiences']);
+        if ($u && ($view==='community' || ($view==='home' && $u['role']==='member'
+            && ($u['status']==='active' || $home['discovery_preview']) && MemberProfiles::enabled()))) {
+            $map=$club->communityMap()->data($u,$home['sponsor_directory'],$home['experiences'],$home['discovery_preview']);
             header(str_replace("img-src 'self'", "img-src 'self' https://tile.openstreetmap.org", $pagePolicy));
             header('Referrer-Policy: origin');
             header('Cache-Control: private, no-store');
@@ -781,7 +784,7 @@ try {
 <?php if (in_array($view,['profile','organization'],true)): ?>
 <script defer src="assets.php?file=application-script&amp;v=<?= filemtime(__DIR__.'/wf-application.js') ?>"></script>
 <?php endif; ?>
-<?php if (in_array($view,['billing','payment-methods','profile'],true)): ?>
+<?php if (in_array($view,['billing','payment-methods','payment-history','profile','membership'],true)): ?>
 <link rel="stylesheet" href="assets.php?file=billing&amp;v=<?= filemtime(__DIR__.'/wf-billing.css') ?>">
 <?php if (!empty($profileCardProvider)): ?>
 <script defer src="assets.php?file=billing-script&amp;v=<?= filemtime(__DIR__.'/wf-billing.js') ?>"></script>
@@ -935,6 +938,13 @@ button($names[$view]); ?>
 <?php require dirname(__DIR__) . '/src/billing-panel.php'; ?>
 <?php elseif ($view === 'payment-methods'): ?>
 <?php require dirname(__DIR__) . '/src/payment-methods-panel.php'; ?>
+<?php elseif ($view === 'payment-history' && !empty($home['billing_access'])): ?>
+<?php require dirname(__DIR__) . '/src/payment-history.php'; ?>
+<?php elseif ($view === 'membership' && $u['role']==='member' && $onboarding): ?>
+<section class="wf-member-profile wf-atelier-page">
+<?php $term=$home['access_term']; $latestRenewal=null;
+require dirname(__DIR__).'/src/annual-profile.php'; ?>
+</section>
 <?php elseif ($view === 'profile'): ?>
 <?php $isMemberProfile = $view === 'profile' && $u['role'] === 'member'; ?>
 <section class="<?= $isMemberProfile ? 'wf-member-profile wf-atelier-page' : 'narrow' ?>">
@@ -952,9 +962,9 @@ $memberProfile = $home['member_profile'];
 $profileExtras = $memberProfile && MemberProfiles::enabled() ? $club->memberProfiles()->own($u) : null;
 $profileSlots = $profileExtras['slots'] ?? []; ?>
 <?php require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
-<div class="wf-portrait-overview<?= $profileExtras && $u['status']==='active'?' has-personal':'' ?>">
+<div class="wf-portrait-overview">
 <?php if ($profileExtras && $u['status']==='active' && !$partner): require dirname(__DIR__) . '/src/profile-editor.php'; endif; ?>
-<?php require dirname(__DIR__) . '/src/annual-profile.php'; ?>
+<?php if ($canApply || ($u['status']==='pending' && empty($home['billing_access']))): require dirname(__DIR__) . '/src/annual-profile.php'; endif; ?>
 <?php if (!$onboarding): ?><section class="wf-profile-card"><?php require dirname(__DIR__) . '/src/profile-access.php'; ?></section><?php endif; ?>
 </div>
 <?php if ($partner && !empty($business)): ?>
@@ -1059,8 +1069,9 @@ require dirname(__DIR__) . '/src/profile-masthead.php'; ?>
 <?php $mine = $view==='mine';
 panelPageIntro('The Waterfront Mom Club', $mine?'My Events':'Discover', $mine?'ticket':'calendar',
     $mine?'Your invitations, reservations and past experiences.':'Find your next club experience.',
-    $u['status']==='active' && $u['role']==='member' ? ['url'=>$mine?'?view=experiences':'?view=mine','label'=>$mine?'Discover experiences':'My Events'] : null); ?>
-<?php if ($u['status'] !== 'active'): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
+    $home['discovery_preview'] ? ['url'=>'?view=community','label'=>'Community map'] :
+    ($u['status']==='active' && $u['role']==='member' ? ['url'=>$mine?'?view=experiences':'?view=mine','label'=>$mine?'Discover experiences':'My Events'] : null)); ?>
+<?php if ($u['status'] !== 'active' && !$home['discovery_preview']): ?><p>Club access is pending. You can browse and reserve experiences after approval.</p>
 <?php elseif ($view === 'experiences'): ?>
 <?php $reservationsPerEvent = array_column($home['reservations'], null, 'experience_id');
 $discoverId=inputText($_GET,'details');
@@ -1073,8 +1084,10 @@ if ($e): ?><article class="wf-club-event-details" id="discover-details" aria-lab
 <p class="kicker"><?= h($home['categories'][$e['category']] ?? '') ?></p><h2 id="wf-event-name"><?= h($e['title']) ?></h2>
 <div class="wf-club-event-facts"><p><?= panelIcon('calendar') ?><time datetime="<?= h(gmdate(DATE_ATOM,(int)$e['starts_at'])) ?>"><?= h(eastern($e['starts_at'])) ?></time> · <?= h(ExperienceCalendar::durationLabel((int)ceil(($e['ends_at']-$e['starts_at'])/60))) ?></p>
 <p><?= panelIcon('pin') ?><?= h($e['location']) ?></p></div>
-<?php require dirname(__DIR__) . '/src/experience-journal.php'; ?>
-<?php if ($u['role'] === 'member'):
+<?php if ($home['discovery_preview']): ?>
+    <div class="wf-rich wf-club-event-description"><?= wfRich($e['description']) ?></div>
+<?php else: require dirname(__DIR__) . '/src/experience-journal.php'; endif; ?>
+<?php if ($u['role'] === 'member' && !$home['discovery_preview']):
 $reservation = $reservationsPerEvent[$e['id']] ?? [];
 $rsvpStatus = $reservation['status'] ?? '';
 if (in_array($rsvpStatus,['','cancelled'],true) && !in_array($e['id'],$home['external_tickets'],true) && empty($e['own_host'])) {

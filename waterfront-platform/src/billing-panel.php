@@ -8,20 +8,20 @@ foreach ($home['membership_requests'] as $request) {
 <section class="wf-member-profile wf-atelier-page">
 <section class="wf-profile-card wf-annual-profile" id="membership-billing" aria-labelledby="wf-annual-title">
     <p class="kicker">The Waterfront Mom Club</p>
-    <h1 id="wf-annual-title">Membership &amp; Payments</h1>
+    <h1 id="wf-annual-title">My Membership</h1>
     <?php if ($onboarding): ?>
         <p class="wf-billing-identity"><?= h($u['name']) ?> · <?= h(MembershipBilling::PROGRAMS[$onboarding['program']] ?? 'Membership') ?></p>
     <?php endif; ?>
     <div class="wf-billing-links">
-        <a href="index.php?view=profile#membership-billing">← Profile &amp; Membership</a>
+        <a href="index.php?view=home">← Club home</a>
         <?php if (!empty($home['billing_access'])): ?>
         <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=cards">Payment Methods</a>
+        <a class="wf-row-action" href="<?= h(MembershipBilling::paymentUrl()) ?>?section=history">Payment History</a>
         <a class="wf-row-action" href="#renewals">Renewals</a>
         <?php endif; ?>
     </div>
     <?php if ($onboarding):
-        $statements = $annualStatements;
-        $paymentDue = $annualDirect && !$annualDirect['verified_at'] && !$annualDirect['paid_at'];
+        $paymentDue = $annualDirect && !$annualDirect['verified_at'] && !$annualDirect['paid_at'] && !$annualSandboxConfirmed;
         $canCheckout = $paymentDue && !$annualSandboxConfirmed && !empty($profileCardProvider);
         $cardProvider = $profileCardProvider ?? null;
         $testInterval = $annualGate['sandbox'] ? ($annualDirect['test_interval'] ?? null) : null;
@@ -43,7 +43,6 @@ foreach ($home['membership_requests'] as $request) {
             </a>
         <?php endif; ?></div>
         <p class="wf-billing-amount"><?= h(MembershipBilling::dollars($paymentAmount)) ?> <small>USD per <?= h($interval) ?></small></p>
-        <?php if ($annualSandboxConfirmed): ?><div class="wf-billing-notice" role="status"><strong>Payment submitted</strong><p>Manage your renewal preferences below.</p></div><?php endif; ?>
         <?php if ($canCheckout): ?>
             <?php require __DIR__ . '/embedded-payment-panel.php'; ?>
         <?php endif; ?>
@@ -54,7 +53,16 @@ foreach ($home['membership_requests'] as $request) {
         <p>Payment verified. The Waterfront team will confirm your membership activation.</p>
     <?php endif; ?>
     <?php endif; ?>
-    <?php if ($term): ?><p><?= $term['state']==='expired'?'Access ended':'Current term ends' ?> <?= h(MembershipBilling::date($term['ends_at'])) ?></p><?php endif; ?>
+    <?php if ($u['status']==='active' || !empty($home['discovery_preview'])): ?>
+        <section class="wf-billing-card" aria-label="Membership status">
+            <div><p class="kicker"><?= h($onboarding['label']) ?></p>
+                <h3><?= ($onboarding['program']??'')==='sponsor'?'Sponsor membership':'Club membership' ?></h3>
+                <?php if ($term): ?><p>Valid through <?= h(profileDate($term['ends_at']-1)) ?></p>
+                <?php elseif ($annualSandboxConfirmed): ?><p><?= h(MembershipBilling::dollars((int)$annualDirect['test_amount'])) ?> per <?= h($annualDirect['test_interval']) ?></p><?php endif; ?>
+            </div>
+            <a class="button" href="index.php?view=experiences">Explore experiences <?= panelIcon('arrow') ?></a>
+        </section>
+    <?php elseif ($term): ?><p><?= $term['state']==='expired'?'Access ended':'Current term ends' ?> <?= h(MembershipBilling::date($term['ends_at'])) ?></p><?php endif; ?>
     <?php if ($onboarding && (in_array($u['status'],['active','expired'],true) || $annualSandboxConfirmed || !empty($subscription))): ?>
         <?php require __DIR__ . '/subscription-panel.php'; ?>
     <?php elseif (!empty($home['billing_access'])): ?>
@@ -71,43 +79,7 @@ foreach ($home['membership_requests'] as $request) {
           startForm('membership-renewal-request'); button('Request renewal review'); endif; ?>
     <?php endif; ?>
 
-    <?php if ($onboarding): ?>
-    <?php if ($statements): ?>
-        <?php $collapseStatements=$u['status']==='active' && !$paymentDue; ?>
-        <?php if ($collapseStatements): ?><details class="wf-profile-editor"><summary id="wf-statements-title">Membership statements</summary>
-        <?php else: ?><h3 id="wf-statements-title">Membership statements</h3><?php endif; ?>
-        <ul class="wf-billing-history" aria-labelledby="wf-statements-title">
-        <?php foreach ($statements as $statement): $paid = $statement['paid_at'] ?? $statement['verified_at'];
-            if ($statement['test_only'] && !$annualGate['sandbox']) continue;
-            $current = $paymentDue && $statement['id']===$annualDirect['id'];
-            $testResult = $annualGate['sandbox'] && !$paid && $statement['test_amount']!==null;
-            $chosenMonth = $current ? $monthly : ($testResult && $statement['test_interval']==='month');
-            $statementAmount = $current ? $paymentAmount : (int)($testResult?$statement['test_amount']:$statement['amount_cents']);
-            $concept = MembershipBilling::displayConcept($statement['concept']);
-        ?>
-            <li><div><strong><?= h($chosenMonth ? str_replace('annual','monthly',$concept) : $concept) ?></strong></div>
-                <span class="wf-billing-history-amount"><?= h(MembershipBilling::dollars($statement['grant_type']==='complimentary'?0:$statementAmount)) ?> USD</span>
-                <p class="wf-billing-history-status"><span class="wf-user-badge<?= $statement['paid_at']?' is-active':'' ?>"><?= h(match (true) {
-                    $statement['grant_type']==='complimentary' => 'Complimentary',
-                    (bool)$statement['paid_at'] => 'Term activated',
-                    (bool)$paid => 'Payment verified · Awaiting activation',
-                    (bool)$statement['sandbox_payment'] && $statement['request_state']==='fulfilled' => 'Courtesy access',
-                    $testResult => 'Payment submitted',
-                    $statement['request_state']!=='offer_pending' => 'No payment due',
-                    $canCheckout && $current => 'Awaiting payment', default => 'Approved',
-                }) ?></span></p>
-                <?php if ($paid && $statement['grant_type']!=='complimentary'): ?><small>Payment recorded: <?= h(MembershipBilling::date((int)$paid)) ?></small><?php endif; ?>
-                <?php if ($statement['ends_at']): ?><small>Membership term: <?= h(MembershipBilling::date((int)$statement['starts_at'])) ?> to <?= h(MembershipBilling::date((int)$statement['ends_at'])) ?></small><?php endif; ?>
-                <?php if ($canCheckout && $statement['id']===$annualDirect['id']): ?>
-                    <a href="#wf-payment-form">Go to payment</a>
-                <?php endif; ?>
-            </li>
-        <?php endforeach; ?>
-        </ul>
-        <?php if ($collapseStatements): ?></details><?php endif; ?>
-    <?php elseif ($u['status']==='expired'): ?><p>No membership payments recorded yet.</p><?php endif; ?>
-    <?php endif; ?>
-</section>
+    <?php if ($onboarding && $term) require __DIR__.'/profile-access.php'; ?>
 <?php if ($membershipEnabled && $home['membership_offers']): ?>
 <h2>Membership agreements</h2>
 <?php foreach ($home['membership_offers'] as $offer): ?><article class="wf-block"><h3><?= h($offer['concept']) ?></h3>

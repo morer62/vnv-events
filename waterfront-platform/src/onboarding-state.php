@@ -41,7 +41,7 @@ $state = match (true) {
     $annualStatus === 'declined' => ['Application reviewed','Contact the Waterfront team if you have questions about your application.','View application', 3],
     $mobilePanel && $annualStatus==='offer_pending' => ['Application approved','Your profile has been reviewed by the club team.','View membership',4],
     !empty($annualDirect['verified_at']) || $annualStatus === 'fulfilled' => ['Awaiting activation','The Waterfront team will confirm when your access begins.','View membership', 4],
-    $annualSandboxConfirmed => ['Awaiting activation','You can manage your renewal preferences in Membership & Payments.','Manage renewals', 4],
+    $annualSandboxConfirmed => ['Payment confirmed','Explore upcoming experiences and manage your renewal in My Membership.','View membership', 4],
     $annualDirect !== null && $annualGate['provider_ready'] => ['Approved · Ready to pay','Choose your plan and pay securely in your account.','Pay membership', 4],
     $annualDirect !== null => ['Application approved','View your membership details and payment options.','View payment status', 4],
     $annualStatus === 'offer_pending' => ['Application approved','Check your membership agreements for the next step.','View membership', 4],

@@ -60,9 +60,13 @@ final class CommunityMap
         return null;
     }
 
-    public function data(array $viewer,array $directory,array $experiences=[]): array
+    public function data(array $viewer,array $directory,array $experiences=[],bool $preview=false): array
     {
-        $this->requireMember($viewer);
+        if (!$preview) {
+            $this->requireMember($viewer);
+        } elseif (!MemberProfiles::enabled() || !$this->club->billing()->discoveryPreview($viewer)) {
+            throw new ClubError('An active club membership is required.',403);
+        }
         $id=$viewer['id'];
         $cities=WaterfrontInterestLocation::cities();
         $city=(string)$this->query('SELECT city FROM club_community_locations WHERE user_id=?',[$id])->fetchColumn();
@@ -72,7 +76,7 @@ final class CommunityMap
             $center=match($county) { 'Miami-Dade'=>'Miami', 'Palm Beach'=>'Boca Raton', default=>'Fort Lauderdale' };
         }
         $active=MemberAccess::activeSql('u',time());
-        $people=$this->query("SELECT u.id,u.name,l.city,
+        $people=$preview?[]:$this->query("SELECT u.id,u.name,l.city,
             EXISTS (SELECT 1 FROM club_profile_details d JOIN club_profile_images i ON i.user_id=d.user_id
                 WHERE d.user_id=u.id AND d.share_with_attendees=1 AND i.slot=0) AS shared_avatar
             FROM club_users u
@@ -87,7 +91,7 @@ final class CommunityMap
                 'photo'=>$person['shared_avatar'] ? '?view=profile-photo&id='.$person['id'].'&slot=0' : '',
                 'url'=>MemberProfiles::url($person['id'])];
         }
-        $sponsors=array_column($directory,null,'user_id');
+        $sponsors=$preview?[]:array_column($directory,null,'user_id');
         $unplaced=[];
         $events=[];
         $hostCategories=[];
@@ -140,6 +144,6 @@ final class CommunityMap
             }
         }
         ksort($cities);
-        return compact('cities','center','city','profiles','unplaced','events')+['sponsor'=>isset($sponsors[$id])];
+        return compact('cities','center','city','profiles','unplaced','events','preview')+['sponsor'=>isset($sponsors[$id])];
     }
 }

@@ -30,7 +30,7 @@ $renewable=$payer['status']==='active' || ($paymentGate['sandbox'] && !empty($an
             <h3>Automatic renewal</h3>
             <p><?= h(MembershipBilling::dollars((int)$subscription['amount_cents'])) ?> per <?= h($subscription['interval_unit']) ?>
                 · <?= h(MembershipBilling::date((int)$subscription['due_at'])) ?></p>
-            <p><?= $subscription['state']==='past_due'?'Payment needs attention.':'An automatic renewal is already scheduled.' ?> The customer can manage it in Membership &amp; Payments.</p>
+            <p><?= $subscription['state']==='past_due'?'Payment needs attention.':'An automatic renewal is already scheduled.' ?> The customer can manage it in My Membership.</p>
         <?php elseif ($renewable && (!$annualOffer || ($paymentGate['sandbox'] && $annualOffer['sandbox_at'])) && $paymentGate['provider_ready']): ?>
             <h3>Manual renewal</h3>
             <?php if ($due>time() && $paymentGate['sandbox']): ?><p>Next renewal · <?= h(MembershipBilling::date($due)) ?></p><?php endif; ?>

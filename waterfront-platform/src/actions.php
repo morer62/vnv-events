@@ -108,11 +108,12 @@ function noticeLabel(string $kind): string
     };
 }
 
-function clubHome(Club $club, ?array $u): array
+function clubHome(Club $club, ?array $u, bool $webDiscovery=false): array
 {
     $enabled = Editorial::enabled();
     $active = ($u['status'] ?? null) === 'active';
     $member = $active && $u['role'] === 'member';
+    $preview = $webDiscovery && $u && $club->billing()->discoveryPreview($u);
     $community = $member ? $club->community() : null;
     $profileOwner = ($u['role'] ?? '') === 'member' && !empty($u['verified_at']) && in_array($u['status'], ['pending','active'], true);
     return [
@@ -121,7 +122,8 @@ function clubHome(Club $club, ?array $u): array
         'tip' => $enabled ? Editorial::today() : null,
         'activities' => $enabled ? Editorial::activities() : [],
         'marks' => $enabled && $member ? $club->marks($u) : [],
-        'experiences' => $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id']),$u['id']) : [],
+        'discovery_preview' => $preview,
+        'experiences' => $preview || $member || ($active && $u['role'] === 'admin') ? $club->experiences($member && $club->memberAccess()->active($u['id']),$u['id']) : [],
         'external_tickets' => $member ? $club->externalTickets($u) : [],
         'reservations' => $member ? $club->myExperiences($u) : [],
         'notices' => $member ? $club->notices($u) : [],

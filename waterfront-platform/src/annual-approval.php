@@ -19,7 +19,7 @@ $concept=MembershipBilling::displayConcept($annualOffer['concept']);
 <p>Payment submitted. Review the membership before granting access.</p>
 <?php else: ?>
 <?php $canPay = $paymentGate['provider_ready'] && ($paymentGate['sandbox'] || ($annualOffer['concept']!==MembershipBilling::SANDBOX_SPONSOR_CONCEPT && empty($annualOffer['test_only']))); ?>
-<?php if ($canPay): ?><p>The applicant can pay in Membership &amp; Payments.</p><?php endif; ?>
+<?php if ($canPay): ?><p>The applicant can pay in My Membership.</p><?php endif; ?>
 <?php if (!$canPay): ?><p>Check the active provider and payment settings.
 <?php if ($admin): ?><a href="index.php?view=operations&amp;section=annual-billing#annual-gateway">Review payment gateway setup</a><?php endif; ?></p><?php endif; ?>
 <?php if ($admin && $canPay):

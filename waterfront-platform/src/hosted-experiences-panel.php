@@ -17,7 +17,7 @@ $canEdit=static fn(array $item):bool=>!$item['archived_at'] && $item['status']==
     <?php panelPageIntro('Vendor / Sponsor workspace','Hosted Experiences','calendar',
         $pendingDraft ? 'Your drafts stay private. Once your membership is active, you can send them for publication review.' : 'Track proposals and open guest lists for published experiences.',
         ['url'=>'?view=hosted-experiences&draft=new#new-host-experience','label'=>$firstDraft?'Add first experience':'New proposal','primary'=>true]); ?>
-    <?php if ($pendingDraft): ?><p><a href="?view=profile#membership-billing">← Profile &amp; Membership</a> · <a href="?view=profile#sponsor-services">My services</a></p><?php endif; ?>
+    <?php if ($pendingDraft): ?><p><a href="?view=profile">← My Profile</a> · <a href="?view=profile#sponsor-services">My services</a></p><?php endif; ?>
     <?php if (!empty($home['host_crm'])): ?><p><a class="wf-row-action" href="?view=guest-crm">Guest CRM ↗</a></p><?php endif; ?>
     <?php if ($rosterContext): $hostRoster=true; require __DIR__ . '/roster-panel.php'; endif; ?>
     <h2>Your experiences (<?= count($hostEvents) ?>)</h2>

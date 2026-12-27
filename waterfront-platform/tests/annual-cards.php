@@ -154,9 +154,9 @@ foreach ([true,false] as $sandbox) {
         && $plan['state']==='scheduled' && $plan['interval_unit']==='month' && (int)$plan['amount_cents']===2900
         && $plan['payment_method_id']==='pm_checkout_fixture' && (int)$db->query('SELECT COUNT(*) FROM club_membership_subscriptions')->fetchColumn()===1,
         'The first payment saves one authorized card and schedules one renewal across webhook retries');
-    if (!$sandbox) {
-        $club->manualMemberships()->grant($admin,$offer,'verified_checkout','','First membership reviewed and activated.','');
-    }
+    checkCard($club->memberAccess()->active($member['id'])===!$sandbox,'Only a verified production payment activates the paid term');
+    checkCard(count($club->billing()->paymentHistory($member,$sandbox))===1 && !$club->billing()->paymentHistory($member,!$sandbox),
+        'Monthly history includes the confirmed payment once in the correct environment');
     checkCard((int)$subs->running($member['id'])['due_at']===$subs->renewalDate($member['id'],$sandbox),
         'The first renewal is due at the end of the paid term');
     $subs->cancel($member);
@@ -223,14 +223,14 @@ foreach (['stripe','square'] as $type) {
     $ref=$cards->prepare($member,$offer,$type==='stripe'?'month':'year')['reference'];
     if ($type==='stripe') $provider->state='confirmed';
     $cards->confirm($member,$offer,$ref,$type==='square'?'cnon:fixture':'');
-    checkCard(!$club->memberAccess()->active($member['id']) && $club->billing()->statements($member)[0]['verified_at']!==null,
-        "$type: a verified payment alone does not grant access");
+    checkCard($club->memberAccess()->active($member['id']) && $club->billing()->statements($member)[0]['verified_at']!==null,
+        "$type: a verified and approved payment activates the membership");
     denyCard(fn()=>$cards->verify($staff,$offer),403,"$type: only Level 1 can verify for activation");
     $cards->verify($admin,$offer);
-    $club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Annual membership reviewed and activated.','');
+    denyCard(fn()=>$club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Annual membership reviewed and activated.',''),409,'A repeated approval cannot create a second term');
     checkCard($club->memberAccess()->active($member['id']) && (int)$db->query('SELECT COUNT(*) FROM club_membership_terms')->fetchColumn()===1
         && (int)$db->query('SELECT COUNT(*) FROM club_membership_verified_payments')->fetchColumn()===1,
-        "$type: Level 1 activates exactly one verified term");
+        "$type: the receipt activates exactly one verified term");
     $statement=$club->billing()->statements($member)[0];
     checkCard((int)$statement['amount_cents']===($type==='stripe'?2900:10150)
         && (int)$statement['ends_at']===MembershipSubscriptions::nextPeriod((int)$statement['starts_at'],$type==='stripe'?'month':'year',(int)$statement['starts_at']),
@@ -263,14 +263,13 @@ foreach ([true,false] as $sandbox) {
     $statement=$club->billing()->statements($member)[0];
     checkCard($stripe->charges===1 && $stripe->attempts===1
         && ($sandbox ? $statement['test_amount']===2900 && !$statement['verified_at'] : $statement['verified_at'] && $statement['amount_cents']===2900)
-        && !$club->memberAccess()->active($member['id']),'Phone checkout reuses the member intent and records the payment exactly once');
+        && $club->memberAccess()->active($member['id'])===!$sandbox,'Phone checkout reuses the member intent and records the payment exactly once');
     checkCard((int)$db->query("SELECT COUNT(*) FROM club_audit WHERE action='membership_phone_payment_verified'")->fetchColumn()===1,
         'The Level 1 phone payment is recorded for review');
 
     $billing=$club->billing();
     $subscriptions=new MembershipSubscriptions($db,$club,static fn()=>new stdClass());
     if (!$sandbox) {
-        $club->manualMemberships()->grant($admin,$offer,'verified_checkout','','Approved first payment.','');
         $member['status']='active';
     }
     $due=$subscriptions->renewalDate($member['id'],$sandbox);

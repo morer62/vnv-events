@@ -269,22 +269,10 @@ final class MembershipSubscriptions
         if ($this->running($id)) return;
         $sandbox=$provider['environment']==='sandbox';
         $due=$this->renewalDate($id,$sandbox);
-        if (!$sandbox && $offer['kind']==='initial') {
-            // The first paid term starts on activation. Its actual end replaces this estimate.
-            $now=time();
-            $due=self::nextPeriod($now,$interval,$now);
-        }
+        if (!$due) throw new ClubError('The membership term needs review.',409);
         $this->storePlan(['id'=>Club::issueId(),'user_id'=>$id,'provider_id'=>$provider['id'],'program'=>$offer['program'],
             'interval_unit'=>$interval,'amount_cents'=>(int)$offer['amount_cents'],'customer_id'=>$customer,
             'environment'=>$provider['environment'],'due_at'=>$due],null,$method);
-    }
-
-    public function alignInitialTerm(string $userId): void
-    {
-        $due=$this->dueDate($userId);
-        $this->q("UPDATE club_membership_subscriptions SET due_at=?,cycle_anchor=?
-            WHERE user_id=? AND environment='production' AND state IN ('scheduled','past_due') AND intent_id IS NULL",
-            [$due,$due,$userId]);
     }
 
     private function lock(string $id): ?array
@@ -407,7 +395,6 @@ final class MembershipSubscriptions
             $plan=$this->lock($id);
             if (!$plan || !in_array($plan['state'],['scheduled','active'],true) || $plan['setup_checkout_id']
                 || $plan['intent_id'] || (int)$plan['due_at']>$now) return;
-            if ($plan['environment']==='production' && !$this->dueDate($plan['user_id'])) return;
             $account=$this->renewalAccount(['id'=>$plan['user_id'],'role'=>'member','status'=>'active']);
             if ($plan['program']!==$account['program'] || $this->dueDate($account['id'])>(int)$plan['due_at']) {
                 throw new ClubError('The renewal is no longer eligible.',409);

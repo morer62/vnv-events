@@ -73,11 +73,17 @@ function panelNavigation(array $u, array $home): array
     }
     $settings = ['Settings', '?view=settings', 'settings', 'settings'];
     $payments = !empty($home['billing_access']) ? [
-        ['Membership & Payments',MembershipBilling::paymentUrl(),'ticket','billing'],
+        ['My Membership',MembershipBilling::paymentUrl(),'crown','billing'],
         ['Payment Methods',MembershipBilling::paymentUrl().'?section=cards','card','payment-methods'],
-    ] : [];
+        ['Payment History',MembershipBilling::paymentUrl().'?section=history','chart','payment-history'],
+    ] : [['My Membership','?view=membership','crown','membership']];
     if (($u['role'] ?? '')==='member' && $u['status']!=='active') {
-        $links=[['Home','?view=home','home','home'],['Profile & Membership','?view=profile','user','profile']];
+        $links=[['Home','?view=home','home','home']];
+        if (!empty($home['discovery_preview'])) {
+            $links[]=['Discover','?view=experiences','calendar','experiences'];
+            if (MemberProfiles::enabled()) $links[]=['Community map','?view=community','pin','community'];
+        }
+        $links[]=['My Profile','?view=profile','user','profile'];
         array_push($links,...$payments);
         if (!empty($home['sponsor_drafts'])) $links[]=['Hosted Experiences','?view=hosted-experiences','calendar','hosted-experiences'];
         $links[]=$settings;
@@ -94,7 +100,7 @@ function panelNavigation(array $u, array $home): array
         ...($home['community_enabled'] ? [['Memories', '?view=memories', 'image', 'memories']] : []),
         ...(MemberProfiles::enabled() && Community::connectionsEnabled() ? [['Messages', '?view=messages', 'chat', 'messages']] : []),
     ], 'Account'=>[
-        ['Profile & Membership', '?view=profile', 'user', 'profile'],
+        ['My Profile', '?view=profile', 'user', 'profile'],
         ...$payments,
         $settings,
         ...($u['status']==='active' && (($home['onboarding_program']??'')==='sponsor' || !empty($home['sponsor_profile']))
@@ -111,7 +117,6 @@ function panelShortcuts(array $groups): array
     $keys = isset($links['users']) ? ['home','users','membership','events','crm']
         : ['home','community','profile','experiences',isset($links['hosted-experiences']) ? 'hosted-experiences' : 'week'];
     if (isset($links['messages'])) $links['community'] ??= '?view=profile#private-connections';
-    if (isset($links['week'])) $links['profile'] .= '#membership-billing';
     $shortcuts = [];
     foreach ($keys as $key) if (isset($links[$key])) $shortcuts[$key] = $links[$key];
     return $shortcuts;
@@ -127,9 +132,9 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $role = match ($u['role']) { 'admin'=>'Level 1 / Administrator', 'staff'=>'Event Staff',
         default=>($home['onboarding_program'] ?? '')==='sponsor' ? 'Vendor / Sponsor Area' : 'Member Area' };
     $groups = panelNavigation($u, $home);
-    $entry = str_starts_with($view,'billing') || $view==='payment-methods' ? 'index.php' : '';
+    $entry = in_array($view,['billing','payment-methods','payment-history'],true) ? 'index.php' : '';
     $label = $role;
-    if ($view==='billing') $label='Membership & Payments';
+    if ($view==='billing') $label='My Membership';
     foreach ($groups as $links) foreach ($links as [$title, , , $linkKey]) if ($key === $linkKey) $label = $title;
     $unread = count(array_filter($home['notices'], static fn($notice) => empty($notice['read_at'])));
     $lounge = $view==='home' && $u['role']==='member';
@@ -163,7 +168,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     <a class="wf-icon-button wf-header-chat" href="<?= $entry ?>?view=messages" aria-label="Open private messages"><?= panelIcon('chat') ?></a><?php endif; ?>
     <?php if ($u['role'] === 'member' && $u['status'] === 'active'): ?><a class="wf-icon-button" href="<?= $entry ?>?view=notices" aria-label="Notifications<?= $unread ? ', ' . $unread . ' unread' : '' ?>"><?= panelIcon('bell') ?><?php if ($unread): ?><span class="wf-unread"><?= $unread ?></span><?php endif; ?></a><?php endif; ?>
     <details class="wf-account"><summary aria-label="Account menu"><span class="wf-avatar" aria-hidden="true"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span><span><?= h($u['email']) ?></span></summary>
-      <div class="wf-account-menu"><a href="<?= $entry ?>?view=profile"><?= $u['role']==='member'?'Profile &amp; Membership':'My profile' ?></a>
+      <div class="wf-account-menu"><a href="<?= $entry ?>?view=profile">My Profile</a>
         <?php if ($u['role']==='member'): ?><a href="<?= $entry ?>?view=settings">Settings</a><?php endif; ?>
         <?php startForm('logout'); button('Sign out'); ?></div>
     </details>

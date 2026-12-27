@@ -1,6 +1,17 @@
 .wf-panel #content .wf-embedded-payment {display:block;min-width:0;margin-top:.35rem}
 .wf-billing-links,.wf-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
 .wf-billing-links{margin:1rem 0 1.25rem;gap:.8rem}
+.wf-panel #content .wf-statement{margin:1rem 0;border:1px solid #d3dfd4;border-radius:1rem;background:#f7f9f3}
+.wf-panel #content .wf-statement summary{
+    display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:1.1rem 1.25rem;
+    cursor:pointer;color:#204b40;font:400 clamp(1.22rem,3vw,1.6rem)/1.3 var(--serif,Georgia,serif);
+}
+.wf-panel #content .wf-statement summary strong{font:600 .96rem/1.45 var(--sans,"DM Sans",sans-serif);white-space:nowrap}
+.wf-panel #content .wf-statement summary span::before{content:"+";color:#946c2f;margin-right:.6rem}
+.wf-panel #content .wf-statement[open] summary span::before{content:"−"}
+.wf-panel #content .wf-statement .wf-billing-history{margin:0;padding:0 1rem 1rem}
+.wf-panel #content .wf-statement .wf-billing-history li{padding:1rem;gap:.35rem .8rem;grid-template-columns:minmax(0,1fr) auto}
+.wf-panel #content .wf-billing-card>a.button{display:inline-flex;align-items:center;gap:.6rem;justify-content:center;min-height:46px;border-radius:2rem}
 .wf-panel #content .wf-billing-links a,.wf-panel #content .wf-billing-card .wf-row-action {
     display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;
     text-align:center;white-space:normal;border:1px solid #c3d2c6;border-radius:2rem;
@@ -136,6 +147,9 @@
 .wf-panel #content .wf-embedded-payment .wf-card-status.is-error:not(:empty) {background:#fff0ea;color:#902e26}
 .wf-panel #content #wf-payment-form button:focus-visible {outline:3px solid #946c2f;outline-offset:3px}
 @media(max-width:530px) {
+    .wf-panel #content .wf-statement summary{padding:1rem .8rem}
+    .wf-panel #content .wf-statement .wf-billing-history{padding:0 .55rem .55rem}
+    .wf-panel #content .wf-statement .wf-billing-history li{padding:.85rem}
     .wf-panel #content .wf-billing-card:has(.wf-embedded-payment) {grid-template-columns:minmax(0,1fr)}
     .wf-panel #content .wf-embedded-payment #wf-card-body {padding:.7rem}
     .wf-panel #content .wf-embedded-payment [data-wf-card-submit] {padding:.72rem .4rem}
