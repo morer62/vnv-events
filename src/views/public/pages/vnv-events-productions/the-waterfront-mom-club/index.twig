@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'responsive-mast-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'app-download-1'}) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -50,6 +50,22 @@
 <span class="scene-label">A new circle, taking shape.</span>
 </div>
 </section>
+{% if not private_link %}
+<section class="wf-app-download wrap" aria-labelledby="wf-app-download-title">
+    <div>
+        <h2 id="wf-app-download-title">Connect with our <em>exclusive community.</em></h2>
+        <p>Discover upcoming events and experiences in the Waterfront Mom Club app.</p>
+    </div>
+    <div class="wf-app-stores">
+        <a href="https://apps.apple.com/us/app/the-waterfront-mom-club/id6843436562">
+            <img src="{{ asset_for('assets/images/download-on-the-app-store-apple-logo.png') }}" alt="Download The Waterfront Mom Club on the App Store" width="1024" height="303">
+        </a>
+        <a href="https://play.google.com/store/apps/details?id=com.vnvevents.waterfrontmomclub">
+            <img class="wf-google-play-badge" src="{{ asset_for('assets/images/google-play-store-badge.png') }}" alt="Get The Waterfront Mom Club on Google Play" width="646" height="250">
+        </a>
+    </div>
+</section>
+{% endif %}
 <section class="welcome wrap">
 <p class="eyebrow">A familiar face at every table</p>
 <h2>Come on your own.<br>Come back to familiar faces.</h2>
