@@ -3,13 +3,6 @@ import { baseUrl } from './client.mjs';
 export const panelUrl = baseUrl + '/index.php';
 export const homeUrl = panelUrl + '?view=home';
 const panelOrigin = panelUrl.match(/^https?:\/\/[^/?#]+/)?.[0];
-export const shortcuts = {
-  home:['Home','home-outline'], users:['Users','people-outline'], membership:['Requests','mail-outline'],
-  events:['Experiences','calendar-outline'], crm:['CRM','briefcase-outline'],
-  community:['Community','people-outline'], profile:['Membership','card-outline'],
-  experiences:['Experiences','compass-outline'], week:['This Week','calendar-outline'],
-  'hosted-experiences':['Hosted','calendar-outline'],
-};
 
 export function panelSource(token) {
   if (!/^https:\/\//.test(panelUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(panelUrl)) {
@@ -36,26 +29,33 @@ export function isPanelMessage(source, currentPage, platform) {
     (source === panelOrigin || source === panelOrigin + '/');
 }
 
-// Only accept the routes emitted by panelShortcuts() in src/panel-layout.php.
-const tabRoutes = {
-  home:['?view=home'],
-  users:['?view=operations&section=users'],
-  membership:['?view=operations&section=membership'],
-  events:['?view=operations&section=events'],
-  crm:['?view=operations&section=crm'],
-  community:['?view=profile#private-connections'],
-  profile:['?view=profile','?view=profile#membership-billing'],
-  experiences:['?view=experiences'],
-  week:['?view=week'],
-  'hosted-experiences':['?view=hosted-experiences'],
+// Only accept exact destinations. The Panels button opens the complete role-specific web menu.
+const shortcuts = {
+  home:['?view=home','Home','home-outline'],
+  users:['?view=operations&section=users&tab=team','Users','people-outline'],
+  events:['?view=operations&section=events','Events','calendar-outline'],
+  'club-chat':['?view=club-chat','Messages','chatbubbles-outline'],
+  membership:['?view=operations&section=membership','Requests','mail-outline'],
+  crm:['?view=operations&section=crm','CRM','briefcase-outline'],
+  community:['?view=community','Map','map-outline'],
+  connections:['?view=connections','Connections','people-outline'],
+  messages:['?view=messages','Messages','chatbubbles-outline'],
+  'hosted-experiences':['?view=hosted-experiences','Hosted','calendar-outline'],
+  experiences:['?view=experiences','Discover','compass-outline'],
+  week:['?view=week','This Week','calendar-outline'],
+  profile:['?view=profile','Profile','person-outline'],
+  settings:['?view=settings','Settings','settings-outline'],
 };
 
 export function panelTabs(message) {
   let links;
   try { links = JSON.parse(message); } catch { return []; }
   if (!links || links.home !== '?view=home') return [];
-  return Object.entries(links).filter(([key, href]) => Object.hasOwn(tabRoutes,key)
-    && tabRoutes[key].includes(href))
-    .map(([key,href]) => ({key,href,label:key==='profile' && !links.week && !links['hosted-experiences']
-      ? 'Profile & Membership' : shortcuts[key][0],icon:shortcuts[key][1]}));
+  const admin = links.users === shortcuts.users[0];
+  const order = admin ? ['home','users','events','club-chat','membership','crm']
+    : ['home','community','connections','messages','hosted-experiences','experiences','week','profile','settings'];
+  return order.filter(key => links[key] === shortcuts[key][0]).slice(0,4).map(key => {
+    const [href,label,icon] = shortcuts[key];
+    return {key,href,label:admin && key === 'home' ? 'Overview' : label,icon};
+  });
 }

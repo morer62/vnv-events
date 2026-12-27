@@ -250,18 +250,8 @@
     pointer-events: none;
     background: linear-gradient(180deg, transparent 35%, #0c302c44);
 }
-.wf-portrait-landscape :is(small,a) { z-index: 1; }
+.wf-portrait-landscape a { z-index: 1; }
 .wf-peer-profile .wf-peer-primary { width: 100%; }
-.wf-portrait-landscape small {
-    position: absolute;
-    top: .9rem;
-    left: .9rem;
-    background: #102d25d9;
-    color: white;
-    border-radius: 1rem;
-    font-size: .68rem;
-    padding: .18rem .55rem;
-}
 .wf-portrait-identity {
     position: relative;
     display: grid;

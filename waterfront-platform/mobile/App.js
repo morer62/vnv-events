@@ -126,13 +126,17 @@ function IntroScreen({ onDone }) {
       if (event.status === 'readyToPlay') start();
     });
     if (player.status === 'readyToPlay') start();
-    // The club film runs 7.2s. The timer is a fallback, not an early cut.
-    const failsafe = setTimeout(complete, 9500);
+    // Give the 7.5-second introduction time to finish even on slower devices.
+    const failsafe = setTimeout(complete, 10500);
     return () => { ended.remove(); progress.remove(); status.remove(); clearTimeout(failsafe); };
   }, [player]);
   return <SafeAreaView style={s.intro}>
-    {!failed && <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" surfaceType="textureView" nativeControls={false} onFirstFrameRender={() => setFirstFrame(true)} />}
-    {(!firstFrame || failed) && <Image source={require('./assets/club-intro-poster.jpg')} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Waterfront club film still" />}
+    <Image source={require('./assets/member-home-terrace-v1.webp')} style={StyleSheet.absoluteFill} blurRadius={24} accessible={false} />
+    <View style={s.filmBackdrop} />
+    <View style={s.film}>
+      {!failed && <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" surfaceType="textureView" nativeControls={false} onFirstFrameRender={() => setFirstFrame(true)} />}
+      {(!firstFrame || failed) && <Image source={require('./assets/club-intro-poster.jpg')} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel="Waterfront club film still" />}
+    </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Skip introduction" onPress={complete} style={s.introSkip}>
       <Text style={s.introSkipText}>Skip</Text>
     </Pressable>
@@ -314,8 +318,7 @@ function ClubApp() {
         <View style={s.brandLine}><View style={s.rule}/><Text style={s.brandClub}>MOM CLUB</Text><View style={s.rule}/></View>
       </View>
       <View style={s.authScene}>
-        <Image source={require('./assets/member-home-terrace-v1.webp')} style={StyleSheet.absoluteFill} resizeMode="cover" />
-        <Text style={s.credit}>Concept image</Text>
+        <Image source={require('./assets/member-home-terrace-v1.webp')} style={StyleSheet.absoluteFill} resizeMode="contain" />
       </View>
       <View style={[s.panel, s.authPanel]}>
         <Text accessibilityRole="header" style={s.authTitle}>{{ signup:'Create your account', login:'Welcome back', forgot:'Reset your password', resend:'Verify your email' }[page]}</Text>
@@ -440,15 +443,16 @@ export default function App() { return <GestureHandlerRootView style={{ flex: 1 
 
 const s = StyleSheet.create({
   centered:{ flex:1, alignItems:'center', justifyContent:'center', gap:14, padding:24, backgroundColor:palette.cream },
-  intro:{ flex:1, backgroundColor:palette.ink },
+  intro:{ flex:1, backgroundColor:palette.ink, justifyContent:'center' },
+  filmBackdrop:{ ...StyleSheet.absoluteFillObject, backgroundColor:'#102e27ab' },
+  film:{ width:'100%', aspectRatio:16/9, maxHeight:'100%' },
   introSkip:{ position:'absolute', top:18, right:20, minHeight:44, minWidth:60, alignItems:'center', justifyContent:'center', borderRadius:22, backgroundColor:'#07171a99' },
   introSkipText:{ color:'#fff', fontWeight:'700' },
   screenBody:{ flex:1 },
   authContent:{maxWidth:520,paddingHorizontal:16,paddingVertical:16,gap:0,flexGrow:1,justifyContent:'center'},
   authHelp:{color:palette.ink,fontSize:13,alignSelf:'center',fontFamily:'DMSans_400Regular'},
   secure:{flexDirection:'row',alignItems:'center',gap:5},
-  authScene:{height:146,overflow:'hidden',borderTopLeftRadius:22,borderTopRightRadius:22,backgroundColor:'#f0debd'},
-  credit:{position:'absolute',bottom:8,right:10,color:'#fff',backgroundColor:'#172e24c9',fontSize:10,paddingHorizontal:8,paddingVertical:3,borderRadius:9},
+  authScene:{width:'100%',aspectRatio:3/2,overflow:'hidden',borderTopLeftRadius:22,borderTopRightRadius:22,backgroundColor:'#f0debd'},
   authPanel:{borderRadius:0,borderBottomLeftRadius:22,borderBottomRightRadius:22,borderTopWidth:0,paddingHorizontal:20,paddingTop:20,paddingBottom:14,gap:12,backgroundColor:palette.paper},
   authTitle:{fontFamily:'Baskervville_400Regular',fontSize:32,lineHeight:40,color:palette.ink,textAlign:'center'},
   authLinks:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:5},

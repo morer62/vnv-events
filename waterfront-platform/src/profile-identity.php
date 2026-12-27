@@ -28,7 +28,6 @@ function wfProfileHeader(string $name,string $role,string $photo='',string $subt
     <header class="wf-portrait-header">
         <div class="wf-portrait-landscape">
             <img src="<?= h($cover ?: 'assets.php?file=home-terrace') ?>" alt="<?= $cover?'Your cover photo':'' ?>" fetchpriority="high">
-            <?php if (!$cover): ?><small>Concept image</small><?php endif; ?>
             <?php if ($managePhotos): ?>
                 <a href="#wf-edit-photos" data-wf-open="wf-edit-photos" data-wf-slot="1" class="wf-cover-action" aria-label="Manage cover and profile photos"><?= panelIcon('image') ?> Photos</a>
             <?php endif; ?>

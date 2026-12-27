@@ -3,7 +3,7 @@ import { BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
-import { destination, homeUrl, isPanelMessage, panelSource, panelTabs, panelUrl } from './panel.mjs';
+import { destination, homeUrl, isPanelMessage, panelSource, panelTabs } from './panel.mjs';
 
 export function ClubPanel({ token, onExit }) {
   const web = useRef(null);
@@ -11,6 +11,8 @@ export function ClubPanel({ token, onExit }) {
   const history = useRef(false);
   const source = useMemo(() => panelSource(token), [token]);
   const [tabs, setTabs] = useState([]);
+  const [activePanel, setActivePanel] = useState('home');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [url, setUrl] = useState(homeUrl);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -18,8 +20,15 @@ export function ClubPanel({ token, onExit }) {
   const navigate = href => web.current?.injectJavaScript(
     'window.location.assign(' + JSON.stringify(href) + '); true;'
   );
+  const togglePanels = () => web.current?.injectJavaScript(
+    'document.querySelector("[data-panel-toggle]")?.click(); true;'
+  );
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (menuOpen) {
+        togglePanels();
+        return true;
+      }
       if (history.current) {
         web.current?.goBack();
         return true;
@@ -29,7 +38,7 @@ export function ClubPanel({ token, onExit }) {
       return true;
     });
     return () => back.remove();
-  }, [url]);
+  }, [url,menuOpen]);
 
   const open = target => {
     if (destination(target) === 'external') {
@@ -60,6 +69,10 @@ export function ClubPanel({ token, onExit }) {
         if (nativeEvent.data === 'session-missing') {
           setTabs([]);
           setError('Your web session expired. Reconnect to the club.');
+        } else if (nativeEvent.data === 'panels-open' || nativeEvent.data === 'panels-closed') {
+          setMenuOpen(nativeEvent.data === 'panels-open');
+        } else if (nativeEvent.data.startsWith('panel:')) {
+          setActivePanel(nativeEvent.data.slice(6));
         } else {
           const nextTabs = panelTabs(nativeEvent.data);
           if (nextTabs.length) setTabs(nextTabs);
@@ -72,6 +85,8 @@ export function ClubPanel({ token, onExit }) {
           const panel = document.querySelector('[data-panel-shell]');
           if (panel?.dataset.mobileTabs) {
             window.ReactNativeWebView.postMessage(panel.dataset.mobileTabs);
+            window.ReactNativeWebView.postMessage('panel:' + panel.dataset.currentPanel);
+            window.ReactNativeWebView.postMessage(panel.classList.contains('sidebar-open') ? 'panels-open' : 'panels-closed');
           } else if (!panel && document.querySelector('a[href="?view=login"]') &&
             !location.search.includes('view=login')) {
             window.ReactNativeWebView.postMessage('session-missing');
@@ -97,15 +112,15 @@ export function ClubPanel({ token, onExit }) {
         setError(''); setTabs([]); setAttempt(n => n+1);
       }}><Text style={s.retry}>Try again</Text></Pressable>
     </View> : null}
-    {tabs.length > 0 && <View style={s.bar}>{tabs.map(({key,href,label,icon}) => {
-      const selected = url.split('#')[0] === panelUrl + href.split('#')[0] &&
-        (key === 'community' ? url.endsWith('#private-connections') : key !== 'profile' || !url.endsWith('#private-connections'));
+    {tabs.length > 0 && <View style={s.bar}>{[...tabs, {key:'panels',label:'Panels',icon:'grid-outline'}].map(({key,href,label,icon}) => {
+      const selected = key === 'panels' ? menuOpen || !tabs.some(tab => tab.key === activePanel)
+        : !menuOpen && key === activePanel;
       return <Pressable key={key} style={s.action} accessibilityRole="button"
-        accessibilityState={{selected}} accessibilityLabel={label} onPress={() => navigate(href)}>
+        accessibilityState={{selected}} accessibilityLabel={label} onPress={href ? () => navigate(href) : togglePanels}>
         <View style={[s.icon,selected && s.iconActive]}>
           <Ionicons name={selected ? icon.replace('-outline','') : icon} size={21} color={selected ? '#fffdf8' : '#445d51'} />
         </View>
-        <Text style={[s.label, selected && s.selected]}>{label}</Text>
+        <Text style={[s.label, selected && s.selected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
       </Pressable>;
     })}</View>}
   </SafeAreaView>;

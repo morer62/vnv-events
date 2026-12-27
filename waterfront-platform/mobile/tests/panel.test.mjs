@@ -41,24 +41,27 @@ test('Android bridge accepts only the exact panel origin on an active panel page
 test('bottom navigation accepts only authorized panel destinations', () => {
   const links=panelTabs(JSON.stringify({home:'?view=home',profile:'?view=profile',settings:'?view=settings',
     crm:'https://example.org',users:'?view=operations&section=users&redirect=evil'}));
-  assert.deepEqual(links.map(t=>t.label),['Home','Profile & Membership']);
+  assert.deepEqual(links.map(t=>t.label),['Home','Profile','Settings']);
   assert.deepEqual(panelTabs('not JSON'),[]);
   assert.deepEqual(panelTabs('{"home":"https://example.org"}'),[]);
   assert.equal(panelTabs('{"home":"?view=home","week":"?view=week"}')[1].label,'This Week');
 });
 
 test('member, sponsor and administrator shortcuts remain distinct and cannot be rebound', () => {
-  const member = {home:'?view=home',community:'?view=profile#private-connections',
-    profile:'?view=profile#membership-billing',experiences:'?view=experiences',week:'?view=week'};
+  const member = {home:'?view=home',community:'?view=community',connections:'?view=connections',messages:'?view=messages',
+    profile:'?view=profile',experiences:'?view=experiences',week:'?view=week'};
   const {week, ...common} = member;
   const sponsor = {...common,'hosted-experiences':'?view=hosted-experiences'};
-  const admin = {home:'?view=home',users:'?view=operations&section=users',
+  const admin = {home:'?view=home',users:'?view=operations&section=users&tab=team','club-chat':'?view=club-chat',
     membership:'?view=operations&section=membership',events:'?view=operations&section=events',
     crm:'?view=operations&section=crm'};
   const labels = data => panelTabs(JSON.stringify(data)).map(t=>t.label);
-  assert.deepEqual(labels(member),['Home','Community','Membership','Experiences','This Week']);
-  assert.deepEqual(labels(sponsor),['Home','Community','Membership','Experiences','Hosted']);
-  assert.deepEqual(labels(admin),['Home','Users','Requests','Experiences','CRM']);
+  assert.deepEqual(labels(member),['Home','Map','Connections','Messages']);
+  assert.deepEqual(labels(sponsor),['Home','Map','Connections','Messages']);
+  assert.deepEqual(labels(admin),['Overview','Users','Events','Messages']);
+  assert.deepEqual(labels({home:member.home,'hosted-experiences':sponsor['hosted-experiences'],profile:member.profile}),['Home','Hosted','Profile']);
+  assert.deepEqual(labels({home:member.home,community:member.community,messages:admin['club-chat'],users:admin.users,connections:member.connections}),['Overview','Users']);
+  assert.deepEqual(labels({home:member.home,community:'?view=profile#private-connections',profile:'?view=profile#membership-billing'}),['Home']);
   assert.deepEqual(labels({home:member.home,profile:'?view=logout',community:'?view=profile',
     week:admin.users,events:'?view=operations&section=payment-settings',crm:admin.users,
     users:'?view=operations&section=users#other',constructor:'?view=home'}),['Home']);

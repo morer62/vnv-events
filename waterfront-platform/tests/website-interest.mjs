@@ -798,7 +798,22 @@ try {
         $db->exec("INSERT INTO club_membership_sandbox_payments (offer_id,provider_session,provider_payment,amount_cents,currency,verified_at)
             SELECT offer_id,provider_session,provider_session,2900,'USD',$now FROM club_membership_sandbox_checkouts");
         $db->exec("INSERT INTO club_experiences VALUES ('".Club::issueId()."','Waterfront walk','A morning walk.','solo','Park, Fort Lauderdale',".($now+86400).",".($now+90000).",".($now+85000).",20,'published','free')");`]);
-    for (const {page,program} of profiles) {
+    for (const {page,program,email} of profiles) {
+        const login = await fetch(origin+'/club/api.php?action=login', {method:'POST',
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:'Disposable-QA-323'})});
+        assert.equal(login.status,200);
+        const {token} = await login.json();
+        const app = await fetch(origin+'/club/index.php?view=home', {
+            headers:{'X-Waterfront-Panel':'1',Authorization:'Bearer '+token}});
+        assert.equal(app.status,200);
+        const appHome = await app.text();
+        assert.match(appHome,/data-mobile-tabs=/);
+        assert.match(appHome,/id="community"/);
+        assert.match(appHome,/id="my-calendar"/);
+        assert.match(appHome,/href="\?view=connections"/);
+        assert.match(appHome,/href="\?view=messages"/);
+        assert.doesNotMatch(appHome,/Concept image|href="\?view=tickets"/);
+        if (program==='sponsor') assert.match(appHome,/href="\?view=guest-crm"/);
         await page.goto(origin+'/club/index.php?view=home');
         await page.locator('#wf-sidebar').getByRole('link',{name:'Experience map',exact:true,includeHidden:true}).waitFor({state:'attached'});
         await page.locator('#wf-map.leaflet-container').waitFor();

@@ -217,7 +217,9 @@ try {
     const adminPanel = await appEntry(admin.token);
     const adminMobileCookie = adminPanel.headers.get('set-cookie').split(';')[0];
     const adminHtml = await adminPanel.text();
-    assert.deepEqual(Object.keys(appTabs(adminHtml)), ['home','users','membership','events','crm']);
+    assert.deepEqual(Object.keys(appTabs(adminHtml)), ['home','users','membership','events','club-chat','crm','profile']);
+    assert.equal(appTabs(adminHtml).users,'?view=operations&section=users&tab=team');
+    assert.equal(appTabs(adminHtml)['club-chat'],'?view=club-chat');
     assert.ok(!adminHtml.includes(admin.token));
     const memberAppPanel = await appEntry(token,adminMobileCookie);
     const memberMobileCookie = memberAppPanel.headers.get('set-cookie').split(';')[0];
@@ -683,8 +685,16 @@ try {
     assert.equal((await api('experience-interest',{experience:organizerId,checked:true},admin.token)).status,403);
     assert.equal((await api('experience-interest',{experience:organizerId,checked:true},staff.token)).status,403);
     assert.equal((await api('experience-interest',{experience:'0'.repeat(32),checked:true},token)).status,404);
-    assert.deepEqual(Object.keys(appTabs(await (await webRead(weekView,memberMobileCookie)).text())),['home','community','profile','experiences','week']);
-    assert.deepEqual(Object.keys(appTabs(await (await appEntry(sponsor.token)).text())),['home','community','profile','experiences','hosted-experiences']);
+    const mobileWeek = await (await webRead(weekView,memberMobileCookie)).text();
+    const mobileTabs = appTabs(mobileWeek);
+    assert.equal(mobileTabs.community,'?view=community');
+    assert.equal(mobileTabs.connections,'?view=connections');
+    assert.equal(mobileTabs.messages,'?view=messages');
+    assert.match(mobileWeek,/data-current-panel="week"/);
+    assert.ok(!mobileTabs.users && !mobileTabs.tickets && !mobileTabs.billing && !mobileTabs['hosted-experiences']);
+    const mobileSponsor = await (await appEntry(sponsor.token)).text();
+    assert.equal(appTabs(mobileSponsor)['hosted-experiences'],'?view=hosted-experiences');
+    assert.doesNotMatch(mobileSponsor,/href="\?view=guest-crm"/); // Complimentary access does not include the host CRM.
     assert.doesNotMatch(await (await webRead('view=mine',memberCookie)).text(),/QA Organizer Wellness Session/);
     const plan = {action:'experience-calendar',experience:organizerId,checked:'1'};
     assert.equal((await webAction(organizerMember,memberCookie,plan)).status,303);
@@ -742,6 +752,11 @@ try {
     assert.equal((await api('sponsor-follow',{sponsor:sponsor.user.id,enabled:true},token)).status,200);
     assert.equal((await api('connection-response',{member:dashboard.user.id,accept:true},sponsor.token)).status,200);
     const homeMap=await (await webRead('view=home',memberCookie)).text();
+    const mobileHome = await (await webRead('view=home',memberMobileCookie)).text();
+    assert.match(mobileHome,/id="community"/);
+    assert.match(mobileHome,/id="my-calendar"/);
+    assert.doesNotMatch(mobileHome,/Concept image|AI-generated/);
+    assert.equal((await webRead('view=tickets',memberMobileCookie)).status,403);
     assert.match(homeMap,/id="my-calendar"/);
     assert.match(homeMap,/id="community"/);
     const places=JSON.parse(homeMap.match(/data-map="([^"]+)"/)[1].replaceAll('&quot;','"').replaceAll('&amp;','&'));

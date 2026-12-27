@@ -383,6 +383,9 @@ if (shell) {
     });
     const sync = () => {
         const drawer = mobile.matches && shell.classList.contains('sidebar-open');
+        if (mobilePanel && window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage(drawer ? 'panels-open' : 'panels-closed');
+        }
         toggle.setAttribute('aria-expanded', String(mobile.matches ? drawer : !shell.classList.contains('sidebar-collapsed')));
         overlay.setAttribute('aria-hidden', String(!drawer));
         overlay.tabIndex = drawer ? 0 : -1;

@@ -126,12 +126,10 @@ function panelNavigation(array $u, array $home): array
 function panelShortcuts(array $groups): array
 {
     $links = array_column(array_merge(...array_values($groups)), 1, 3);
-    $keys = isset($links['users']) ? ['home','users','membership','events','crm']
-        : ['home','community','profile','experiences',isset($links['hosted-experiences']) ? 'hosted-experiences' : 'week'];
-    if (isset($links['messages'])) $links['community'] ??= '?view=connections';
-    $shortcuts = [];
-    foreach ($keys as $key) if (isset($links[$key])) $shortcuts[$key] = $links[$key];
-    return $shortcuts;
+    // The app opens the same sidebar for all other panels. Keep web-only destinations out of the bridge.
+    $allowed = ['home','users','events','club-chat','membership','crm','community','connections','messages',
+        'hosted-experiences','experiences','week','profile','settings'];
+    return array_intersect_key($links, array_flip($allowed));
 }
 
 function openPanel(array $u, array $home, string $view, string $section): void
@@ -153,7 +151,7 @@ function openPanel(array $u, array $home, string $view, string $section): void
     $lounge = $view==='home' && $u['role']==='member';
     ?>
 <div class="wrapper wf-panel<?= $lounge ? ' wf-panel-lounge' : '' ?>" data-panel-shell
-    <?php if (!empty($_SESSION['mobile_panel'])): ?>data-mobile-tabs="<?= h(json_encode(panelShortcuts($groups), JSON_THROW_ON_ERROR)) ?>"<?php endif; ?>>
+    <?php if (!empty($_SESSION['mobile_panel'])): ?>data-mobile-tabs="<?= h(json_encode(panelShortcuts($groups), JSON_THROW_ON_ERROR)) ?>" data-current-panel="<?= h($key) ?>"<?php endif; ?>>
 <aside class="sidebar vnv-events-sidebar" id="wf-sidebar" aria-label="Club navigation">
   <div class="sidebar-content">
   <div class="wf-sidebar-heading"><a class="sidebar-brand" href="<?= $entry ?>?view=home"><small>The Waterfront Mom Club</small><span>Welcome <?= h($u['name']) ?></span></a>

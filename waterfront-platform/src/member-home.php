@@ -42,7 +42,6 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
                 <?php elseif (isset($map)): ?><a class="wf-lounge-map-link" href="#community"><?= panelIcon('pin') ?> Experience map</a><?php endif; ?>
             </div>
         </div>
-        <small class="wf-lounge-image-credit">Concept image</small>
     </header>
     <?php if (!$mobilePanel && $memberActive && $annualDirect && !$annualDirect['verified_at'] && !$annualSandboxConfirmed): ?>
         <section class="wf-home-card wf-onboarding-home" role="status">
@@ -137,7 +136,6 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <section class="wf-lounge-feature" aria-labelledby="wf-home-hosted">
         <div class="wf-lounge-feature-art">
             <img src="<?= h($featurePhoto ?: 'assets.php?file=home-morning-terrace') ?>" width="496" height="864" loading="lazy" decoding="async" alt="<?= h($feature['title']??'') ?>">
-            <?php if (!$featurePhoto): ?><small>Concept image</small><?php endif; ?>
         </div>
         <div class="wf-lounge-feature-copy">
             <p class="kicker"><?= $nextHosted ? 'Next hosted experience' : 'Your experience proposals' ?></p>
@@ -177,15 +175,13 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
             $photo = !empty($experience['has_cover']) ? '?view=experience-photo&id='.$experience['id'].'&slot=0' : '';
             if (count($horizon)<3) $horizon[] = [$experience['title'], $eventHref($experience['id']), $categoryArtwork[$experience['category']] ?? 'morning-terrace',$photo];
         }
-        $showConcepts = !$horizon;
-        if ($showConcepts) foreach ($categoryArtwork as $category=>$image) {
+        if (!$horizon) foreach ($categoryArtwork as $category=>$image) {
             $horizon[] = [Club::CATEGORIES[$category], '?view=experiences&category='.rawurlencode($category), $image,''];
         }
     ?>
     <section class="wf-lounge-feature" aria-labelledby="wf-home-next">
         <div class="wf-lounge-feature-art">
             <img src="<?= h($featuredPhoto ?: 'assets.php?file=home-'.($categoryArtwork[$featuredCategory] ?? 'morning-terrace')) ?>" width="496" height="864" loading="lazy" decoding="async" alt="<?= $featuredPhoto?h($featured['title']):'' ?>">
-            <?php if (!$featuredPhoto): ?><small>Concept image</small><?php endif; ?>
         </div>
         <div class="wf-lounge-feature-copy">
             <p class="kicker"><?= ($reservation['status'] ?? '')==='personal' ? 'Your next plan' : ($reservation ? 'Your next reservation' : 'Featured experience') ?></p>
@@ -204,7 +200,6 @@ $printEventFacts = static function (array $event) use ($displayTime): void { ?>
     <section class="wf-lounge-horizon" aria-labelledby="wf-lounge-horizon-title">
         <header><h2 id="wf-lounge-horizon-title">On the Horizon</h2>
             <a class="wf-lounge-text-link" href="?view=experiences">View All Experiences <?= panelIcon('arrow') ?></a></header>
-        <?php if (in_array('',array_column($horizon,3),true)): ?><p class="wf-lounge-art-note"><?= $showConcepts ? 'Explore by interest · Concept images' : (count(array_filter(array_column($horizon,3)))?'Some images are illustrative':'Concept images') ?></p><?php endif; ?>
         <ul>
             <?php foreach ($horizon as [$label,$href,$image,$photo]): ?>
             <li<?= $photo?' class="wf-horizon-photo"':'' ?>>

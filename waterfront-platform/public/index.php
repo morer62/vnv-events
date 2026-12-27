@@ -226,7 +226,7 @@ try {
             exit('Please sign in again.');
         }
         PlayReview::select($match[1]);
-        $club = new Club(connectClub(), sendClubLink(...));
+        $club = new Club(connectClub(), sendClubLink(...), !PlayReview::enabled());
         if (!$club->user($match[1])) {
             http_response_code(401);
             exit('Please sign in again.');
@@ -237,7 +237,7 @@ try {
     $token = (string) ($_SESSION['token'] ?? '');
     PlayReview::select($token);
     $mobilePanel = !empty($_SESSION['mobile_panel']) || str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'WaterfrontClub');
-    $club ??= new Club(connectClub(), sendClubLink(...), !$mobilePanel && !PlayReview::enabled());
+    $club ??= new Club(connectClub(), sendClubLink(...), !PlayReview::enabled());
     $u = $club->user($token);
     $portalMember = inputText($_GET,'member');
     $operatorPayments = $membershipPortal && $view==='billing' && $u && $u['role']==='admin'
@@ -518,7 +518,7 @@ try {
             }
         }
     }
-    $home = clubHome($club, $u, !$mobilePanel && !PlayReview::enabled());
+    $home = clubHome($club, $u, !PlayReview::enabled());
     if ($view==='connections' && $u && (!$home['connections'] || !MemberProfiles::enabled())) {
         http_response_code(403);
         $view='module-unavailable';
@@ -927,7 +927,7 @@ try {
 <?php button('Save'); endif; ?></article><?php endforeach; ?>
 </div></section><?php endif; ?>
 <?php elseif (in_array($view, ['login','signup','signup-sent','forgot','resend','verify','reset','activate-admin','activate-staff','activate-member'], true)): ?>
-<section class="wf-auth"><div class="wf-auth-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Illustrative club brunch concept on the water"><div><p class="kicker">The Waterfront Mom Club</p><p>A seat for every side of you.</p><small>Club concept imagery</small></div></div><div class="wf-auth-card"><p class="kicker">Your club access</p>
+<section class="wf-auth"><div class="wf-auth-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Brunch on the water"><div><p class="kicker">The Waterfront Mom Club</p><p>A seat for every side of you.</p></div></div><div class="wf-auth-card"><p class="kicker">Your club access</p>
 <?php if ($view === 'signup-sent'): ?>
 <h1>Check your email</h1><p>Use the verification link to confirm your email. Then sign in to finish your profile and request membership.</p>
 <p><a href="?view=resend">Resend verification</a> · <a href="?view=login">Sign in</a></p>
