@@ -53,8 +53,10 @@ final class CandidateFixture extends Connection
         if (str_starts_with($sql, 'UPDATE vnv_recruitment_applications a JOIN users')) {
             $sql = str_replace('UPDATE vnv_recruitment_applications a JOIN users u ON u.id=:user_id AND u.email=a.email',
                 'UPDATE vnv_recruitment_applications AS a', $sql);
-            $sql = str_replace('SET a.user_id=u.id,a.status=\'staff\'', "SET user_id=u.id,status='staff' FROM users AS u", $sql);
-            $sql = str_replace('WHERE a.id_owner=:owner', 'WHERE u.id=:user_id AND u.email=a.email AND a.id_owner=:owner', $sql);
+            // The production host's SQLite 3.26 has no UPDATE ... FROM syntax.
+            $sql = str_replace('SET a.user_id=u.id,a.status=\'staff\'', "SET user_id=:user_id,status='staff'", $sql);
+            $sql = str_replace('WHERE a.id_owner=:owner', 'WHERE a.id_owner=:owner', $sql);
+            $sql = str_replace('AND u.level=4', 'AND EXISTS (SELECT 1 FROM users u WHERE u.id=:user_id AND u.email=a.email AND u.level=4', $sql) . ')';
         } elseif (str_starts_with($sql, 'UPDATE vnv_candidate_access c JOIN')) {
             $sql = 'UPDATE vnv_candidate_access SET password_hash=NULL,verification_hash=NULL,expires_at=NULL,activated_at=CURRENT_TIMESTAMP
                 WHERE id_owner=:owner AND application_id IN (SELECT id FROM vnv_recruitment_applications WHERE user_id=:user_id)';
