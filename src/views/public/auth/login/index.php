@@ -11,6 +11,11 @@ use App\Utils\TemplateResponse;
 use Google\Service\Oauth2;
 use Google\Service\Calendar;
 
+if (\App\Utils\SiteContext::siteKey() === 'mochi') {
+    require __DIR__.'/mochi.php';
+    exit;
+}
+
 $router = new Router();
 
 $client = new Google\Client();

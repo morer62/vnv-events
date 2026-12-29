@@ -89,6 +89,53 @@ final class MochiParentService
         $q->execute([$sessionId,$this->uuid(), 'parent_' . $action,$now]);
     }
 
+    public function learning(int $owner,int $profileId,?int $from=null,?int $to=null): array
+    {
+        $q=$this->db->prepare('SELECT language FROM mochi_child_profiles WHERE id=? AND owner_id=?');
+        $q->execute([$profileId,$owner]);
+        $language=$q->fetchColumn();
+        if (!$language) throw new DomainException('Profile unavailable.');
+        $q=$this->db->prepare("SELECT e.event_type,e.correct,e.requested,e.pressed,e.happened_at
+            FROM mochi_play_events e JOIN mochi_play_sessions s ON s.id=e.session_id
+            JOIN mochi_child_profiles p ON p.id=s.profile_id
+            WHERE p.id=? AND p.owner_id=? AND e.game_key=? AND e.happened_at BETWEEN ? AND ?
+            ORDER BY e.id DESC");
+        $q->execute([$profileId,$owner,MochiLesson::UNIT,$from??0,$to??PHP_INT_MAX]);
+        $result=['independent'=>0,'assisted'=>0,'repeated'=>0,'explored'=>0,'attempts'=>0,'completed'=>0,
+            'day'=>1,'recent'=>[],'recommendation'=>''];
+        $items=MochiLesson::unit()['items'];
+        $review=null;
+        $lastDay=null;
+        while ($event=$q->fetch(PDO::FETCH_ASSOC)) {
+            $type=$event['event_type'];
+            if ($type==='lesson_complete') {
+                $result['completed']++;
+                $lastDay??=min(7,max(1,(int)substr($event['pressed'],4)));
+                continue;
+            }
+            if ($type==='lesson_explore') {
+                $result['explored']++;
+                continue;
+            }
+            if ($event['correct']===null || !isset($items[$event['requested']])) continue;
+            $result['attempts']++;
+            $key=substr($type,7);
+            if (!in_array($key,['independent','assisted','repeated'],true)) continue;
+            $hit=(int)$event['correct']===1;
+            if ($hit) $result[$key]++;
+            $word=$items[$event['requested']]['en'];
+            if (!$lastDay && (!$hit || $key!=='independent')) $review??=$word;
+            if (count($result['recent'])<8) {
+                $result['recent'][]=['label'=>$word,'result'=>$hit?$key:'practice','at'=>(int)$event['happened_at']];
+            }
+        }
+        $result['day']=min(7,($lastDay??0)+1);
+        $result['recommendation']=$review
+            ? ($language==='en'?"Practice “{$review}” with a real object or picture.":"Practiquen «{$review}» con un objeto o una imagen.")
+            : ($language==='en'?'Try the next story together.':'Exploren juntos la siguiente historia.');
+        return $result;
+    }
+
     public function report(int $ownerId, int $profileId, int $from, int $to, string $notes = ''): string
     {
         $q = $this->db->prepare('SELECT display_name,step FROM mochi_child_profiles WHERE id=? AND owner_id=?');
@@ -143,6 +190,15 @@ final class MochiParentService
         foreach ($games as $key => $count) {
             $lines[] = '| ' . $key . ' | ' . $count . ' |';
         }
+        $lesson = $this->learning($ownerId,$profileId,$from,$to);
+        $lines[] = '## La merienda · Snack time';
+        $lines[] = '- Historias completadas: '.$lesson['completed'].' · Respuestas: '.$lesson['attempts'];
+        $lines[] = '- Aciertos independientes: '.$lesson['independent'].' · Con ayuda: '.$lesson['assisted'].' · Después de repetir: '.$lesson['repeated'];
+        $lines[] = '- Exploración sin puntuar: '.$lesson['explored'];
+        foreach ($lesson['recent'] as $response) {
+            $lines[] = '- '.date('Y-m-d H:i',$response['at']).' · '.$response['label'].' · '.$response['result'];
+        }
+        $lines[] = $lesson['recommendation'];
         $lines[] = '## Notas de papá';
         $lines[] = $safeNotes;
         $lines[] = '';

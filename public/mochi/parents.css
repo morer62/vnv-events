@@ -1,0 +1,135 @@
+body.mochi-parent {
+    margin: 0;
+    background: #f4f7fb;
+    color: #122745;
+    font: 16px/1.45 Inter, system-ui, -apple-system, sans-serif;
+    overflow-wrap: anywhere;
+}
+.mochi-parent *, .mochi-parent *::before, .mochi-parent *::after { box-sizing: border-box; }
+.mochi-parent :is(h1, h2, h3, h4, p, dl, dd, ul, ol) { margin: 0; color: inherit; }
+.mochi-parent h2 { font-size: 1.45rem; font-weight: 800; }
+.mochi-parent h3 { font-size: 1.35rem; font-weight: 800; }
+.mochi-parent h4 { font-size: 1rem; font-weight: 800; }
+.mochi-parent .layout { display: grid; grid-template-columns: 230px minmax(0,1fr); min-height: 100vh; }
+.mochi-parent .side { background: linear-gradient(160deg,#17253f,#101a31); color: white; padding: 25px 17px; }
+.mochi-parent .brand { font-size: 1.45rem; font-weight: 900; letter-spacing: -.03em; padding: 14px 12px 28px; }
+.mochi-parent .brand span, .mochi-parent .eyebrow {
+    display: block;
+    color: #bcefa2;
+    font-size: .73rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+.mochi-parent .side a { display: block; color: #e4edff; text-decoration: none; padding: 12px; border-radius: 12px; margin-bottom: 7px; }
+.mochi-parent .side a:hover, .mochi-parent .side a.active { background: #ffffff1e; }
+.mochi-parent .top, .mochi-parent .heading, .mochi-parent .session, .mochi-parent .profile header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.mochi-parent .top { background: #fff; min-height: 70px; padding: 15px clamp(18px,4vw,56px); border-bottom: 1px solid #e1e7f0; }
+.mochi-parent .content { padding: clamp(16px,4vw,50px); max-width: 1250px; margin: auto; }
+.mochi-parent .hero { background: linear-gradient(120deg,#213c74,#1b6380); border-radius: 24px; padding: clamp(22px,4vw,42px); color: #fff; }
+.mochi-parent .hero h1 { font-size: clamp(2rem,4vw,3rem); margin: 6px 0 8px; font-weight: 800; }
+.mochi-parent .hero p { color: #dcefff; }
+.mochi-parent .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.mochi-parent .hero .actions { margin-top: 20px; }
+.mochi-parent .button, .mochi-parent .create summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: #173c71;
+    color: #fff;
+    font: inherit;
+    font-weight: 750;
+    padding: 10px 16px;
+    min-height: 44px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+.mochi-parent .button:hover { filter: brightness(.94); }
+.mochi-parent .button.light { background: #fff; color: #173c71; }
+.mochi-parent .hero .button.outline { background: transparent; color: #fff; border-color: #ffffff95; }
+.mochi-parent .button.alt, .mochi-parent .create summary { background: #d8efff; color: #173c71; }
+.mochi-parent .button.danger { background: #8a3340; }
+.mochi-parent .button.launch { width: 100%; margin: 16px 0; }
+.mochi-parent :focus-visible { outline: 3px solid #317bd8; outline-offset: 3px; }
+.mochi-parent .hero :focus-visible, .mochi-parent .side :focus-visible { outline-color: #bcefa2; }
+.mochi-parent .section { margin-top: 28px; }
+.mochi-parent .muted { color: #506079; font-size: .92rem; margin: 6px 0 12px; }
+.mochi-parent .notice { background: #e6f8ee; border-radius: 12px; padding: 15px; margin: 22px 0; }
+.mochi-parent .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 20px; margin-top: 18px; }
+.mochi-parent .card { min-width: 0; background: #fff; border: 1px solid #dce5f0; border-radius: 22px; padding: clamp(17px,2.4vw,24px); box-shadow: 0 18px 38px #182b4710; }
+.mochi-parent .create[open] { flex-basis: 100%; }
+.mochi-parent .create .card, .mochi-parent #sessions .card { margin-top: 14px; }
+.mochi-parent .create form { display: grid; gap: 12px; align-items: end; grid-template-columns: 2fr 1fr auto; }
+.mochi-parent .tag { color: #174661; background: #ecf6fa; padding: 5px 10px; border-radius: 16px; font-size: .84rem; font-weight: 650; }
+.mochi-parent .lesson { margin-top: 12px; }
+.mochi-parent .progress-card { padding: 16px; background: #f4f7fb; border-radius: 14px; margin-bottom: 12px; }
+.mochi-parent .metrics, .mochi-parent .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.mochi-parent .metrics div { background: #fff; border-radius: 10px; padding: 10px; }
+.mochi-parent .metrics dt { color: #506079; font-size: .8rem; }
+.mochi-parent .metrics dd { color: #173c71; font-size: 1.35rem; font-weight: 800; }
+.mochi-parent .recommendation { margin-top: 14px; font-size: .92rem; }
+.mochi-parent .recommendation strong { display: block; margin-bottom: 3px; color: #146154; }
+.mochi-parent .profile details, .mochi-parent .session { border-top: 1px solid #e3eaf3; }
+.mochi-parent .profile summary { cursor: pointer; font-weight: 700; color: #173c71; padding: 12px 0; }
+.mochi-parent .profile details form { margin-bottom: 14px; }
+.mochi-parent .profile details button { margin-top: 12px; }
+.mochi-parent .activity { list-style: none; padding: 0 0 12px; font-size: .9rem; }
+.mochi-parent .activity li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 8px; }
+.mochi-parent .activity time { color: #506079; }
+.mochi-parent .session { padding: 14px 0; }
+.mochi-parent .session:first-child { border-top: 0; padding-top: 0; }
+.mochi-parent label { display: block; min-width: 0; font-size: .86rem; font-weight: 700; margin-top: 10px; }
+.mochi-parent :is(input,select,textarea) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    background: #fff;
+    color: #14233e;
+    border: 1px solid #b7c6d7;
+    border-radius: 10px;
+    padding: 9px;
+    margin-top: 5px;
+}
+.mochi-parent .sheet { max-width: 760px; background: white; margin: auto; padding: 24px; }
+.mochi-parent .sheet h1 { margin: 14px 0 6px; font-size: 1.7rem; font-weight: 800; }
+.mochi-parent .words { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; padding: 0; margin: 16px 0; list-style: none; }
+.mochi-parent .words li { padding: 8px; text-align: center; border: 1px solid #b7c6d7; border-radius: 10px; break-inside: avoid; }
+.mochi-parent .words span { display: block; font-size: 2rem; }
+.mochi-parent .words strong { display: block; }
+.mochi-parent .days { padding-left: 24px; }
+.mochi-parent .days li { padding: 3px 0; }
+@media (max-width: 920px) {
+    .mochi-parent .layout { display: block; }
+    .mochi-parent .side { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 10px; }
+    .mochi-parent .brand { padding: 8px; margin-right: 8px; white-space: nowrap; }
+    .mochi-parent .side a { white-space: nowrap; margin: 0; }
+    .mochi-parent .top { min-height: 56px; }
+}
+@media (max-width: 640px) {
+    .mochi-parent .create form, .mochi-parent .fields { grid-template-columns: minmax(0,1fr); }
+    .mochi-parent .hero .actions > *, .mochi-parent .hero .button { width: 100%; }
+    .mochi-parent .words { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media print {
+    @page { margin: 12mm; }
+    body.mochi-parent { background: white; color: black; font-size: 11pt; line-height: 1.25; }
+    .mochi-parent .sheet { padding: 0; }
+    .mochi-parent .sheet h1 { margin-top: 0; }
+    .mochi-parent .sheet button { display: none; }
+    .mochi-parent .words { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+    .mochi-parent .words span { font-size: 20pt; }
+    .mochi-parent .words li { padding: 5px; }
+}

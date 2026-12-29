@@ -3,15 +3,31 @@
 use App\Services\MochiPairingService;
 use App\Services\MochiPlayEngine;
 use App\Services\MochiPlaySite;
+use App\Services\MochiSoloService;
 
 MochiPlaySite::requireSite();
 header('Content-Type: application/json; charset=utf-8');
 try {
-    $service = new MochiPairingService();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $action = (string)($_POST['action'] ?? '');
+    $role = (string)($_GET['role'] ?? '');
+    if (($method === 'GET' && $role === 'solo') || ($method === 'POST' && in_array($action,['solo_demo','solo_input'],true))) {
+        $solo = new MochiSoloService();
+        $token = (string)($_COOKIE['mochi_local'] ?? '');
+        if ($method === 'POST') {
+            MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
+            $state = $action === 'solo_demo'
+                ? $solo->demo((string)($_POST['step'] ?? ''),(string)($_POST['language'] ?? 'es'))
+                : $solo->input($token,(string)($_POST['key'] ?? ''),(int)($_POST['revision'] ?? -1),(string)($_POST['input_id'] ?? ''));
+        } else {
+            $state = $solo->state($token);
+        }
+        echo json_encode(['ok'=>true,'state'=>$state],JSON_THROW_ON_ERROR);
+        exit;
+    }
+    $service = new MochiPairingService();
     if ($method === 'POST') {
         MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
-        $action = (string)($_POST['action'] ?? '');
         if ($action === 'profile') {
             $user = MochiPlaySite::requireAdmin();
             $id = $service->createProfile((int)$user->getOwner(), (string)($_POST['name'] ?? ''), (string)($_POST['language'] ?? 'es'));
@@ -33,7 +49,6 @@ try {
             echo json_encode(['ok' => false, 'error' => 'Unknown action.']);
         }
     } elseif ($method === 'GET') {
-        $role = (string)($_GET['role'] ?? '');
         if ($role === 'screen') {
             MochiPlaySite::requireAdmin();
             $token = (string)($_COOKIE['mochi_screen'] ?? '');
@@ -56,7 +71,7 @@ try {
     http_response_code($locked ? 429 : 400);
     echo json_encode(['ok' => false, 'error' => $locked ? 'Let\'s wait a little.' : $message, 'retry_after' => $locked ? (int)substr($message, 10) : 0]);
 } catch (Throwable $e) {
-    error_log('[Mochi pairing] ' . get_class($e) . ': ' . $e->getMessage());
+    error_log('[Mochi play] ' . get_class($e));
     http_response_code(503);
     echo json_encode(['ok' => false, 'error' => 'Play is temporarily unavailable.']);
 }

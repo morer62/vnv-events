@@ -166,9 +166,14 @@ final class MochiPlayEngine
 
     private function expected(array $row): string
     {
-        return match ($row['game_key']) {
-            'color-balloons' => ['red', 'blue', 'yellow'][(int)$row['rounds_completed'] % 3],
-            'lane-run' => ['left', 'right'][(int)$row['rounds_completed'] % 2],
+        return self::expectedKey($row['game_key'], (int)$row['rounds_completed']);
+    }
+
+    public static function expectedKey(string $key,int $rounds): string
+    {
+        return match ($key) {
+            'color-balloons' => ['red', 'blue', 'yellow'][$rounds % 3],
+            'lane-run' => ['left', 'right'][$rounds % 2],
             default => 'green',
         };
     }
@@ -180,7 +185,7 @@ final class MochiPlayEngine
         }
         $column = $role === 'screen' ? 'screen_token_hash' : 'tablet_token_hash';
         $suffix = $lock && $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
-        $q = $this->db->prepare("SELECT s.*,p.display_name,p.language,p.step,p.brightness,p.motion,p.volume,p.hint_fade_after FROM mochi_play_sessions s JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.$column=? LIMIT 1" . $suffix);
+        $q = $this->db->prepare("SELECT s.*,p.display_name,p.language,p.step,p.brightness,p.motion,p.volume,p.hint_fade_after FROM mochi_play_sessions s JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.$column=? AND s.code_expires_at>0 LIMIT 1" . $suffix);
         $q->execute([hash('sha256', $token)]);
         $row = $q->fetch(PDO::FETCH_ASSOC);
         if (!$row) {

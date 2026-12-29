@@ -2,6 +2,7 @@
 
 require dirname(__DIR__) . '/src/Services/MochiPairingService.php';
 require dirname(__DIR__) . '/src/Services/MochiPlayEngine.php';
+require dirname(__DIR__) . '/src/Services/MochiLesson.php';
 require dirname(__DIR__) . '/src/Services/MochiParentService.php';
 
 use App\Services\MochiPairingService;

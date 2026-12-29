@@ -4,6 +4,10 @@ use App\Services\MochiPairingService;
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
+if (($_GET['solo'] ?? '') === '1' && !isset($_GET['remote'])) {
+    require __DIR__ . '/solo.php';
+    exit;
+}
 $remote = isset($_GET['remote']);
 $profiles = [];
 $error = '';

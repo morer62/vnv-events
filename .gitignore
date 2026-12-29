@@ -6,6 +6,7 @@ public/.well-known/*
 public/.well-known/
 .idea
 .logs/*.log
+artifacts/mochi/
 
 !src/views/public/profiles/vendor
 public/phpmyadmin

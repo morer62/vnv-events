@@ -354,6 +354,31 @@ class Kernel
         try {
             $urlViews = $this->getUrlViews();
 
+            // On the dedicated family host, never resolve unrelated VNV/CMS views.
+            if (SiteContext::siteKey() === 'mochi') {
+                \App\Services\MochiPlaySite::requireSite();
+                if (!$urlViews) {
+                    header('Location: /mochi-play?solo=1', true, 302);
+                    exit;
+                }
+                if ($urlViews === ['panel','home'] || $urlViews === ['panel']) {
+                    LocationUtils::redirectInternal('panel/mochi');
+                }
+                if ($urlViews === ['login']) {
+                    $_SESSION['post_auth_redirect'] = 'panel/mochi';
+                }
+                $handoff = count($urlViews)===5 && $urlViews[0]==='panel' && $urlViews[1]==='tokenapi'
+                    && array_slice($urlViews,3)===['panel','mochi'];
+                if (!$handoff && !in_array(implode('/',$urlViews),[
+                    'login','logout','forgot_password','forgot-password','reset-password','update-password',
+                    'panel/mochi','mochi-play','api/mochi/play','api/auth/login',
+                    'api/auth/validate-token','api/auth/forgot-password',
+                ],true)) {
+                    http_response_code(404);
+                    exit('Not found.');
+                }
+            }
+
             // Acceso vía token (app móvil)
             if (count($urlViews) > 1 && $urlViews[0] === self::$protectedUrlPrefix && $urlViews[1] === "tokenapi") {
                 $token = $urlViews[2] ?? null;
@@ -480,7 +505,8 @@ class Kernel
 
                     $this->includeAdminViewAndExit($this->getPrivateView($urlViews, $user));
                 } else {
-                    if (in_array($urlViews, [['panel', 'break-club'], ['panel', 'waterfront']], true)) {
+                    if (in_array($urlViews, [['panel', 'break-club'], ['panel', 'waterfront']], true)
+                        || ($urlViews===['panel','mochi'] && SiteContext::siteKey()==='mochi')) {
                         $_SESSION['post_auth_redirect'] = implode('/', $urlViews);
                         LocationUtils::redirectInternal('login');
                     }

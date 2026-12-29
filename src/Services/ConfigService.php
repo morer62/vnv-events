@@ -92,6 +92,8 @@ class ConfigService
         
         // Database Configuration
         self::$DATABASE_URL = $_ENV['DATABASE_URL'];
+        // Mochi uses the VNV kernel, but never needs credentials for commerce or marketing.
+        if (\App\Utils\SiteContext::siteKey()==='mochi') return;
         
         // Stripe Configuration
         self::$STRIPE_KEY = $_ENV['STRIPE_KEY'];
