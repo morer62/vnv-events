@@ -1,0 +1,186 @@
+<?php
+declare(strict_types=1);
+
+use App\Services\MochiFamilyService;
+use App\Services\MochiPairingService;
+use App\Services\MochiParentService;
+use App\Services\MochiSoloService;
+
+foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
+    'Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiSoloService'] as $file) {
+    require dirname(__DIR__) . '/src/' . $file . '.php';
+}
+
+$_ENV = ['SITE_KEY' => 'mochi', 'SITE_BUSINESS_USER_ID' => '1', 'MOCHI_FAMILIES' => '1'];
+$_SESSION = [];
+$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$db->exec('PRAGMA foreign_keys = ON');
+$db->exec(file_get_contents(__DIR__ . '/mochi_local_schema.sql'));
+$db->exec(file_get_contents(__DIR__ . '/mochi_family_schema.sql'));
+$family = new MochiFamilyService($db);
+$pairing = new MochiPairingService($db, bin2hex(random_bytes(32)));
+$parent = new MochiParentService($db);
+$solo = new MochiSoloService();
+(new ReflectionProperty($solo, 'db'))->setValue($solo, $db);
+
+$checks = 0;
+function check(bool $passed, string $message): void
+{
+    global $checks;
+    if (!$passed) {
+        throw new RuntimeException($message);
+    }
+    $checks++;
+}
+
+function blocked(callable $action, string $message): void
+{
+    try {
+        $action();
+    } catch (DomainException) {
+        check(true, $message);
+        return;
+    }
+    throw new RuntimeException('Unexpected authorization: ' . $message);
+}
+
+function user(PDO $db, string $email): array
+{
+    $query = $db->prepare('SELECT * FROM users WHERE email=?');
+    $query->execute([$email]);
+    $row = $query->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        throw new RuntimeException('Expected a registered user.');
+    }
+    return $row;
+}
+
+$admin = 1;
+$db->prepare("INSERT INTO users(id,name,email,password,level,id_owner) VALUES(1,'Admin','admin@example.invalid',?,1,1)")
+    ->execute([password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT)]);
+$firstEmail = 'family-a@example.invalid';
+$secondEmail = 'family-b@example.invalid';
+$passA = bin2hex(random_bytes(16)) . 'Az!';
+$passB = bin2hex(random_bytes(16)) . 'Az!';
+$next = bin2hex(random_bytes(16)) . 'Az!';
+blocked(fn() => $family->invite(12345), 'Unknown user cannot invite');
+blocked(fn() => $family->register($firstEmail, 'Adult A', $passA, bin2hex(random_bytes(16))), 'Unknown invitation');
+$expired = $family->invite($admin);
+$db->prepare('UPDATE mochi_family_invites SET expires_at=0 WHERE code_hash=?')->execute([hash('sha256', $expired)]);
+blocked(fn() => $family->register($firstEmail, 'Adult A', $passA, $expired), 'Expired invitation');
+$inviteA = $family->invite($admin);
+check(preg_match('/^[a-f0-9]{32}$/D', $inviteA) === 1, 'Invitation format');
+blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', $inviteA), 'Short password');
+blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), $inviteA), 'Oversized password');
+$family->register($firstEmail, 'Adult A', $passA, $inviteA);
+blocked(fn() => $family->register($secondEmail, 'Adult B', $passB, $inviteA), 'Invitation cannot be replayed');
+$inviteB = $family->invite($admin);
+check($inviteA !== $inviteB, 'Distinct invitation tokens');
+blocked(fn() => $family->register(strtoupper($firstEmail), 'Adult B', $passB, $inviteB), 'Duplicate email');
+$family->register($secondEmail, 'Adult B', $passB, $inviteB);
+$adultA = user($db, $firstEmail);
+$adultB = user($db, $secondEmail);
+$a = (int)$adultA['id'];
+$b = (int)$adultB['id'];
+check($a !== $b && (int)$adultA['level'] === 2 && (int)$adultB['level'] === 2, 'Two separate level 2 parents');
+check((int)$adultA['id_owner'] === $admin && (int)$adultB['id_owner'] === $admin, 'Shared tenant');
+blocked(fn() => $family->invite($a), 'Level 2 cannot invite');
+check(password_verify($passA, $adultA['password']) && password_verify($passB, $adultB['password']), 'Passwords hashed');
+blocked(fn() => $family->changePassword($a, $passB, $next), 'Wrong current password');
+$family->changePassword($a, $passA, $next);
+check(password_verify($next, user($db, $firstEmail)['password']), 'New password works');
+check(!password_verify($passA, user($db, $firstEmail)['password']), 'Old password revoked');
+check(password_verify($passB, user($db, $secondEmail)['password']), 'Other account unchanged');
+
+$profileA = $pairing->createProfile($a, 'Child A', 'en');
+$profileB = $pairing->createProfile($b, 'Child B', 'es');
+$membership = $db->prepare('SELECT adult_id,child_id FROM mochi_family_members WHERE profile_id=?');
+$children = [];
+foreach ([$profileA => $a, $profileB => $b] as $profile => $adult) {
+    $membership->execute([$profile]);
+    $rows = $membership->fetchAll(PDO::FETCH_ASSOC);
+    check(count($rows) === 1 && (int)$rows[0]['adult_id'] === $adult, 'Profile automatically bound to its parent');
+    $children[] = (int)$rows[0]['child_id'];
+}
+check($children[0] > 0 && $children[1] > 0 && $children[0] !== $children[1], 'Different child identities');
+check(!array_intersect($children, [$admin, $a, $b]), 'Children are not adult accounts');
+foreach ($children as $child) {
+    $row = $db->query('SELECT level,id_owner,email,api_token FROM users WHERE id=' . $child)->fetch(PDO::FETCH_ASSOC);
+    check((int)$row['level'] === 5 && (int)$row['id_owner'] === $admin, 'Level 5 child belongs to shared tenant');
+    check($row['email'] === null && $row['api_token'] === null, 'Child has no direct login');
+    blocked(fn() => $family->invite($child), 'Child cannot invite');
+    blocked(fn() => $family->changePassword($child, $passA, $next), 'Child cannot change password');
+    blocked(fn() => $pairing->createProfile($child, 'Child of child', 'en'), 'Child cannot create a profile');
+    check($pairing->profiles($child) === [], 'Failed child creation rolled back');
+    blocked(fn() => $solo->launch($child, $profileA), 'Child cannot launch its own screen directly');
+}
+check($parent->profiles($admin) === [], 'Tenant account does not inherit family profiles');
+blocked(fn() => $parent->learning($admin, $profileA), 'Tenant account cannot read a different family');
+blocked(fn() => $solo->launch($admin, $profileA), 'Tenant account cannot launch a different family');
+
+foreach ([[$a, $profileA, $profileB], [$b, $profileB, $profileA]] as [$adult, $mine, $other]) {
+    foreach ([$pairing, $parent] as $service) {
+        $ids = array_map('intval', array_column($service->profiles($adult), 'id'));
+        check($ids === [$mine], 'Only own profile listed');
+    }
+    blocked(fn() => $parent->report($adult, $other, 0, time()), 'Cannot download another family report');
+    blocked(fn() => $parent->learning($adult, $other), 'Cannot read another family activity');
+    blocked(fn() => $family->child($adult, $other), 'Cannot resolve another child identity');
+    blocked(fn() => $pairing->openScreen($adult, $other), 'Cannot pair a different family');
+    blocked(fn() => $solo->launch($adult, $other), 'Cannot launch a different family lesson');
+    blocked(fn() => $parent->saveProfile($adult, $other, [
+        'display_name' => 'Unauthorised edit', 'language' => 'en', 'step' => 'M1',
+        'session_minutes' => 15, 'brightness' => 80, 'motion' => 80, 'volume' => 70, 'hint_fade_after' => 5,
+    ]), 'Cannot edit another family profile');
+}
+
+$tokenA = $solo->launch($a, $profileA);
+$contextA = $_SESSION;
+$_SESSION = [];
+$tokenB = $solo->launch($b, $profileB);
+$contextB = $_SESSION;
+check($tokenA !== $tokenB, 'Different screen tokens');
+check($solo->state($tokenB)['language'] === 'es', 'Correct profile launched');
+blocked(fn() => $solo->state($tokenA), 'Token alone cannot cross family context');
+$_SESSION = $contextA;
+check($solo->state($tokenA)['language'] === 'en', 'First family still active');
+blocked(fn() => $solo->state($tokenB), 'Second family token rejected');
+$liveA = $parent->live($a);
+$liveB = $parent->live($b);
+check(count($liveA) === 1 && (int)$liveA[0]['profile_id'] === $profileA, 'First family session list');
+check(count($liveB) === 1 && (int)$liveB[0]['profile_id'] === $profileB, 'Second family session list');
+$sessionA = (int)$liveA[0]['id'];
+$sessionB = (int)$liveB[0]['id'];
+blocked(fn() => $parent->control($b, $sessionA, 'pause'), 'Another parent cannot pause');
+blocked(fn() => $parent->control($a, $sessionB, 'end'), 'Another parent cannot end');
+blocked(fn() => $solo->launch($b, $profileA), 'Another parent cannot replace a running session');
+check($solo->state($tokenA)['status'] === 'ACTIVE', 'Denied actions did not mutate session');
+$parent->control($a, $sessionA, 'pause');
+check($solo->state($tokenA)['status'] === 'PAUSED', 'Parent paused own session');
+blocked(fn() => $parent->control($b, $sessionA, 'resume'), 'Another parent cannot resume');
+$parent->control($a, $sessionA, 'resume');
+check($solo->state($tokenA)['status'] === 'ACTIVE', 'Parent resumed own session');
+
+foreach (['lesson', 'next', 'apple'] as $key) {
+    $solo->input($tokenA, $key, $solo->state($tokenA)['revision'], bin2hex(random_bytes(18)));
+}
+check($parent->learning($a, $profileA)['attempts'] === 1, 'First family activity recorded');
+check($parent->learning($b, $profileB)['attempts'] === 0, 'Activity does not leak between families');
+$from = time() - 3600;
+$to = time() + 3600;
+$reportA = $parent->report($a, $profileA, $from, $to);
+$reportB = $parent->report($b, $profileB, $from, $to);
+check(str_contains($reportA, 'Child A') && !str_contains($reportA, 'Child B'), 'First family report isolated');
+check(str_contains($reportB, 'Child B') && !str_contains($reportB, 'Child A'), 'Second family report isolated');
+$parent->control($a, $sessionA, 'end');
+check($parent->live($a) === [], 'No first family session after ending it');
+$_SESSION = $contextB;
+check($solo->state($tokenB)['status'] === 'ACTIVE', 'Ending one session does not affect the other');
+$db->prepare('UPDATE users SET is_active=0 WHERE id=?')->execute([$b]);
+blocked(fn() => $family->changePassword($b, $passB, $next), 'Disabled parent cannot reset password');
+blocked(fn() => $solo->launch($b, $profileB), 'Disabled parent cannot start a new session');
+$db->prepare('UPDATE users SET is_active=0 WHERE id=?')->execute([$children[0]]);
+blocked(fn() => $solo->launch($a, $profileA), 'Disabled child cannot start a new session');
+
+echo "Mochi family isolation: $checks checks passed.\n";

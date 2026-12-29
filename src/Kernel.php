@@ -358,7 +358,7 @@ class Kernel
             if (SiteContext::siteKey() === 'mochi') {
                 \App\Services\MochiPlaySite::requireSite();
                 if (!$urlViews) {
-                    header('Location: /mochi-play?solo=1', true, 302);
+                    header('Location: '.\App\Services\MochiPlaySite::path('mochi-play?solo=1'), true, 302);
                     exit;
                 }
                 if ($urlViews === ['panel','home'] || $urlViews === ['panel']) {
@@ -366,6 +366,11 @@ class Kernel
                 }
                 if ($urlViews === ['login']) {
                     $_SESSION['post_auth_redirect'] = 'panel/mochi';
+                }
+                if (\App\Services\MochiFamilyService::enabled()
+                    && !in_array(implode('/',$urlViews),['login','logout','panel/mochi','mochi-play','api/mochi/play'],true)) {
+                    http_response_code(404);
+                    exit('Not found.');
                 }
                 $handoff = count($urlViews)===5 && $urlViews[0]==='panel' && $urlViews[1]==='tokenapi'
                     && array_slice($urlViews,3)===['panel','mochi'];
@@ -376,6 +381,13 @@ class Kernel
                 ],true)) {
                     http_response_code(404);
                     exit('Not found.');
+                }
+                if ($urlViews===['panel','mochi']) {
+                    $adult=LoginService::getSession();
+                    if (!$adult) LocationUtils::redirectInternal('login');
+                    \App\Services\MochiPlaySite::requireAdmin();
+                    // The family workspace is shared deliberately; never fall back to a commercial Level 1 view.
+                    $this->includeAdminViewAndExit([LocationUtils::getRootLocation().'/src/views/panel/level1/mochi/index.php',false]);
                 }
             }
 

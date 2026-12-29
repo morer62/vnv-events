@@ -4,7 +4,7 @@ use App\Services\MochiPairingService;
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
-if (($_GET['solo'] ?? '') === '1' && !isset($_GET['remote'])) {
+if (\App\Services\MochiFamilyService::enabled() || (($_GET['solo'] ?? '') === '1' && !isset($_GET['remote']))) {
     require __DIR__ . '/solo.php';
     exit;
 }
@@ -14,7 +14,7 @@ $error = '';
 if (!$remote) {
     $user = MochiPlaySite::requireAdmin();
     try {
-        $profiles = (new MochiPairingService())->profiles((int)$user->getOwner());
+        $profiles = (new MochiPairingService())->profiles(MochiPlaySite::adultId($user));
     } catch (Throwable $e) {
         error_log('[Mochi screen] ' . get_class($e));
         $error = 'Play is temporarily unavailable.';
@@ -65,7 +65,8 @@ $csrf = MochiPlaySite::csrf();
   const el = id => document.getElementById(id);
   async function api(method, params) {
     const options = {method, credentials:'same-origin', cache:'no-store'};
-    let url = '/api/mochi/play';
+    const base = <?= json_encode(MochiPlaySite::path('')) ?>;
+    let url = base + 'api/mochi/play';
     if (method === 'POST') {
       options.headers = {'Content-Type':'application/x-www-form-urlencoded'};
       options.body = new URLSearchParams({...params,csrf});
@@ -82,7 +83,7 @@ $csrf = MochiPlaySite::csrf();
   function speak(name, volume) {
     if (!soundEnabled) return;
     voice.pause(); voice.currentTime = 0;
-    voice.src = '/mochi/audio/' + name + '.mp3';
+    voice.src = base + 'mochi/audio/' + name + '.mp3';
     voice.volume = Math.max(0, Math.min(1, Number(volume ?? 70) / 100));
     voice.play().catch(() => notice('Tap Enable gentle voice to hear Mochi.'));
   }
@@ -119,7 +120,7 @@ $csrf = MochiPlaySite::csrf();
     show(state.phase === 'HOME' ? 'home-view' : state.phase === 'CONTINUE' ? 'continue-view' : 'game-view',['home-view','game-view','continue-view']);
     if (state.phase === 'HOME') {
       const grid=el('game-grid'); grid.replaceChildren();
-      state.games.forEach((game,index)=>{const card=document.createElement('div'); card.className='game-card'+(index===state.selected?' selected':''); const art=document.createElement('img');art.src='/mochi/games/'+game.key+'.png';art.alt='';art.width=300;art.height=108;art.loading='lazy';const title=document.createElement('strong');title.textContent=game.name;const tag=document.createElement('small');tag.textContent=game.group;card.append(art,title,tag);grid.append(card);});
+      state.games.forEach((game,index)=>{const card=document.createElement('div'); card.className='game-card'+(index===state.selected?' selected':''); const art=document.createElement('img');art.src=base + 'mochi/games/'+game.key+'.png';art.alt='';art.width=300;art.height=108;art.loading='lazy';const title=document.createElement('strong');title.textContent=game.name;const tag=document.createElement('small');tag.textContent=game.group;card.append(art,title,tag);grid.append(card);});
     } else if (state.phase === 'GAME') {
       el('game-prompt').textContent=state.game.step==='M1'?'Presiona el verde':state.game.step==='M2'?'Presiona el '+labels[state.expected].toLowerCase():'Presiona la flecha '+labels[state.expected];
       el('game-progress').textContent=state.game.name+' · '+state.rounds+' aciertos';

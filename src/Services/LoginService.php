@@ -103,6 +103,7 @@ class LoginService
         $this->setSession($userEntity);
         $_SESSION['vnv_credentials_verified_for'] = (int)$userEntity->getId();
 
+        if (\App\Utils\SiteContext::siteKey()==='mochi') return;
         setcookie('vnv_autologin', json_encode([
             'id' => $userEntity->getId(),
             'email' => $userEntity->getEmail()
@@ -117,6 +118,7 @@ class LoginService
     }
 
     public static function setSessionCookie(User $user) {
+        if (\App\Utils\SiteContext::siteKey()==='mochi') return;
         $cookie_settings = [
             'expires' => time() + (86400 * 30 * 6),
             'path' => '/',
@@ -163,7 +165,7 @@ class LoginService
     }
     $cookieChecked = true;
 
-    if (isset($_COOKIE['vnv_autologin'])) {
+    if (isset($_COOKIE['vnv_autologin']) && \App\Utils\SiteContext::siteKey()!=='mochi') {
         unset($_SESSION['vnv_credentials_verified_for']);
         $data = json_decode($_COOKIE['vnv_autologin'], true);
 
@@ -226,6 +228,8 @@ class LoginService
 
     public static function logout(): void {
         unset($_SESSION['user'], $_SESSION['vnv_credentials_verified_for']);
+        self::$cachedSession=null;
+        if (\App\Utils\SiteContext::siteKey()==='mochi') return;
         setcookie('vnv_autologin', '', time() - 3600, '/');
     }
 

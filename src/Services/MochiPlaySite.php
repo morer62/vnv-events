@@ -7,6 +7,17 @@ use App\Utils\SiteContext;
 
 final class MochiPlaySite
 {
+    public static function path(string $path): string
+    {
+        $base = rtrim((string)parse_url(SiteContext::publicBaseUrl(),PHP_URL_PATH),'/');
+        return $base.'/'.ltrim($path,'/');
+    }
+
+    public static function adultId(User $user): int
+    {
+        return MochiFamilyService::enabled() ? (int)$user->getId() : (int)$user->getOwner();
+    }
+
     public static function requireSite(): void
     {
         $expectedHost = parse_url(SiteContext::publicBaseUrl(), PHP_URL_HOST);
@@ -32,8 +43,13 @@ final class MochiPlaySite
             exit('Parent access required.');
         }
         $user = LoginService::getSession();
-        if (!$user || $user->getIsActive() !== 1 || $user->getLevel() !== 1 || (int)$user->getOwner() !== SiteContext::businessOwnerId()
+        if (!$user || $user->getIsActive() !== 1 || !in_array($user->getLevel(),MochiFamilyService::enabled()?[1,2]:[1],true)
+            || (int)$user->getOwner() !== SiteContext::businessOwnerId()
             || (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) !== (int)$user->getId()) {
+            http_response_code(403);
+            exit('Parent access required.');
+        }
+        if (MochiFamilyService::enabled() && (new MochiFamilyService())->adult((int)$user->getId())!==$user->getLevel()) {
             http_response_code(403);
             exit('Parent access required.');
         }
@@ -50,7 +66,7 @@ final class MochiPlaySite
     {
         $user = self::requireAdmin();
         self::requireCsrf($_POST['csrf'] ?? null);
-        if ((int)$user->getOwner() !== $ownerId) throw new \DomainException('Profile unavailable.');
+        if (self::adultId($user) !== $ownerId) throw new \DomainException('Profile unavailable.');
         $token = (new MochiSoloService())->launch($ownerId,$profileId);
         $state = $_SESSION['mochi_solo'];
         // A handoff to a child is a deliberate privilege change, never a background logout.
@@ -58,7 +74,7 @@ final class MochiPlaySite
         $_SESSION = ['mochi_solo'=>$state];
         session_regenerate_id(true);
         self::cookie('mochi_local',$token);
-        header('Location: /mochi-play?solo=1',true,303);
+        header('Location: '.self::path('mochi-play?solo=1'),true,303);
         exit;
     }
 
@@ -74,7 +90,7 @@ final class MochiPlaySite
     {
         setcookie($name, $token, [
             'expires' => time() + 3600,
-            'path' => '/',
+            'path' => self::path(''),
             'secure' => true,
             'httponly' => true,
             'samesite' => 'Strict',

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · <?= $esc($unit['title']) ?></title>
-    <link rel="stylesheet" href="/mochi/parents.css">
+    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/parents.css') ?>">
 </head>
 <body class="mochi-parent">
 <main class="sheet">

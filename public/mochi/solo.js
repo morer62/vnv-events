@@ -4,6 +4,7 @@
   const player = el('player');
   const stage = el('stage');
   const csrf = player.dataset.csrf;
+  const base = player.dataset.base || '/';
   const voice = new Audio();
   const games = {
     'bouncing-ball': ['Pelota saltarina', 'Bouncing ball'],
@@ -46,7 +47,7 @@
   function picture(key) {
     const img = node('img', 'art');
     img.alt = '';
-    img.src = '/mochi/games/' + key + '.png';
+    img.src = base + 'mochi/games/' + key + '.png';
     img.width = img.height = 400;
     return img;
   }
@@ -70,7 +71,7 @@
     if (!sound || !name || document.hidden || (state && state.status !== 'ACTIVE')) return;
     voice.volume = Math.max(0, Math.min(1, Number(state?.settings?.volume ?? 70) / 100));
     if (voice.volume <= 0) return;
-    voice.src = '/mochi/audio/' + name + '.mp3';
+    voice.src = base + 'mochi/audio/' + name + '.mp3';
     voice.play().catch(() => {});
   }
   function speakWord(word) {
@@ -282,7 +283,7 @@
         config.method = 'POST';
         config.body = new URLSearchParams({...data, csrf});
       }
-      const response = await fetch('/api/mochi/play' + (data ? '' : '?role=solo'), config);
+      const response = await fetch(base + 'api/mochi/play' + (data ? '' : '?role=solo'), config);
       const body = await response.json();
       if (!response.ok || !body.ok || !Object.hasOwn(body,'state')) throw new Error();
       state = body.state;

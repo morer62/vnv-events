@@ -6,10 +6,10 @@ $day = max(1, min(count($unit['days']), (int)$learning['day']));
 <article class="card profile" id="profile-<?= $id ?>">
     <header>
         <h3><?= $esc($p['display_name']) ?></h3>
-        <span class="tag"><?= $p['language'] === 'es' ? 'Español' : 'English' ?> · <?= (int)$p['session_minutes'] ?> min</span>
+        <span class="tag"><?= $families?'Nivel 5 · ':'' ?><?= $p['language'] === 'es' ? 'Español' : 'English' ?> · <?= (int)$p['session_minutes'] ?> min</span>
     </header>
     <p class="lesson"><strong>Day <?= $day ?> of <?= count($unit['days']) ?></strong> · <?= $esc($unit['days'][$day - 1]['title']) ?></p>
-    <form action="/panel/mochi" method="post">
+    <form action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post">
         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
         <input type="hidden" name="profile_id" value="<?= $id ?>">
         <button class="button launch" name="action" value="solo">Play on this device →</button>
@@ -39,7 +39,7 @@ $day = max(1, min(count($unit['days']), (int)$learning['day']));
     <?php endif; ?>
     <details>
         <summary>Edit profile</summary>
-        <form action="/panel/mochi" method="post">
+        <form action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post">
             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
             <input type="hidden" name="profile_id" value="<?= $id ?>">
             <label>Name<input name="display_name" value="<?= $esc($p['display_name']) ?>" required maxlength="80"></label>
@@ -74,7 +74,7 @@ $day = max(1, min(count($unit['days']), (int)$learning['day']));
     </details>
     <details>
         <summary>Download report</summary>
-        <form action="/panel/mochi" method="post">
+        <form action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post">
             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
             <input type="hidden" name="profile_id" value="<?= $id ?>">
             <div class="fields">

@@ -36,9 +36,21 @@ final class MochiPairingService
         if ($ownerId < 1 || $name === '' || mb_strlen($name) > 80 || !in_array($language, ['es', 'en'], true)) {
             throw new DomainException('Check the profile name and language.');
         }
-        $q = $this->db->prepare('INSERT INTO mochi_child_profiles (owner_id,display_name,language,step,session_minutes) VALUES (?, ?, ?, ?, ?)');
-        $q->execute([$ownerId, $name, $language, 'M1', 15]);
-        return (int)$this->db->lastInsertId();
+        $family = class_exists(MochiFamilyService::class) && MochiFamilyService::enabled();
+        if ($family) $this->db->beginTransaction();
+        try {
+            $q = $this->db->prepare('INSERT INTO mochi_child_profiles (owner_id,display_name,language,step,session_minutes) VALUES (?, ?, ?, ?, ?)');
+            $q->execute([$ownerId, $name, $language, 'M1', 15]);
+            $profile = (int)$this->db->lastInsertId();
+            if ($family) {
+                (new MochiFamilyService($this->db))->link($ownerId,$profile,$name);
+                $this->db->commit();
+            }
+            return $profile;
+        } catch (\Throwable $e) {
+            if ($family && $this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     /** @return array{token:string,state:array} */

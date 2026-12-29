@@ -1,13 +1,17 @@
 <?php
 
 use App\Services\MochiLesson;
+use App\Services\MochiFamilyService;
 use App\Services\MochiPairingService;
 use App\Services\MochiParentService;
 use App\Services\MochiPlaySite;
 use App\Utils\SiteContext;
 
 $user = MochiPlaySite::requireAdmin();
-$ownerId = (int)$user->getOwner();
+$ownerId = MochiPlaySite::adultId($user);
+$families = MochiFamilyService::enabled();
+$admin = $families && $user->getLevel()===1;
+$invitation = '';
 $service = new MochiParentService();
 $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -18,7 +22,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($action === 'create') {
+        if ($action === 'invite' && $admin) {
+            $invitation = (new MochiFamilyService())->invite($ownerId);
+        } elseif ($action === 'create') {
             $profileId = (new MochiPairingService())->createProfile(
                 $ownerId, (string)($_POST['display_name'] ?? ''), (string)($_POST['language'] ?? '')
             );
@@ -51,10 +57,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } else {
             throw new DomainException('Choose an action.');
         }
-        $_SESSION['mochi_parent_notice'] = $notice;
-        $anchor = in_array($action, ['profile', 'create'], true) ? '#profile-' . $profileId : '#sessions';
-        header('Location: /panel/mochi' . $anchor, true, 303);
-        exit;
+        if (!$invitation) {
+            $_SESSION['mochi_parent_notice'] = $notice;
+            $anchor = in_array($action, ['profile', 'create'], true) ? '#profile-' . $profileId : '#sessions';
+            header('Location: '.MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
+            exit;
+        }
     } catch (DomainException $e) {
         $notice = $e->getMessage();
     } catch (Throwable $e) {
@@ -73,9 +81,9 @@ $unit = MochiLesson::unit();
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · Parent dashboard</title>
-    <link rel="stylesheet" href="/template/css/app.css">
-    <link rel="stylesheet" href="/assets/css/vnv-panel.css">
-    <link rel="stylesheet" href="/mochi/parents.css">
+
+
+    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/parents.css') ?>">
     <script>
         // Never restore private dashboard content from a cached history entry.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -86,34 +94,49 @@ $unit = MochiLesson::unit();
 <div class="layout">
     <nav class="side" aria-label="Parent navigation">
         <div class="brand"><span>VNV core</span>Mochi</div>
-        <a class="active" href="/panel/mochi" aria-current="page">Dashboard</a>
+        <a class="active" href="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" aria-current="page">Dashboard</a>
         <a href="#profiles">Profiles</a>
         <a href="#sessions">Sessions</a>
-        <a href="/mochi-play">Pair a remote</a>
-        <a href="/logout">Log out</a>
+        <?php if ($admin): ?><a href="#families">Familias</a><?php endif; ?>
+        <?php if ($families): ?><a href="<?= MochiPlaySite::path('login?password=1') ?>">Cambiar contraseña</a>
+        <?php else: ?><a href="<?= MochiPlaySite::path('mochi-play') ?>">Pair a remote</a><?php endif; ?>
+        <a href="<?= \App\Services\MochiPlaySite::path('logout') ?>">Log out</a>
     </nav>
     <div>
-        <header class="top"><strong>Parent workspace</strong><span><?= $esc(SiteContext::siteName()) ?></span></header>
+        <header class="top"><strong><?= $admin ? 'Nivel 1 · Administración' : ($families?'Nivel 2 · Mi familia':'Parent workspace') ?></strong><span><?= $esc(SiteContext::siteName()) ?></span></header>
         <main class="content">
             <section class="hero">
                 <span class="eyebrow">This week · <?= $esc($unit['title']) ?></span>
                 <h1>Play, together.</h1>
                 <p>Choose a profile to play on this device, or practice together offline.</p>
                 <div class="actions">
-                    <form action="/panel/mochi" method="post" target="_blank" rel="noopener">
+                    <form action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post" target="_blank" rel="noopener">
                         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                         <button name="action" value="print" class="button light">Print learning sheet ↗</button>
                     </form>
-                    <a class="button outline" href="/mochi-play?solo=1">Try the demo</a>
+                    <a class="button outline" href="<?= \App\Services\MochiPlaySite::path('mochi-play?solo=1') ?>">Try the demo</a>
                 </div>
             </section>
             <?php if ($notice): ?><p class="notice" role="status"><?= $esc($notice) ?></p><?php endif; ?>
+            <?php if ($admin): ?>
+                <section id="families" class="section card">
+                    <h2>Invitar a una familia</h2>
+                    <p>Comparte el código con un adulto. Solo se puede usar una vez y vence en 24 horas.</p>
+                    <form method="post" action="<?= MochiPlaySite::path('panel/mochi') ?>#families">
+                        <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                        <button name="action" value="invite" class="button">Generar invitación</button>
+                    </form>
+                    <?php if ($invitation): ?>
+                        <p class="notice" role="status">Código: <code style="overflow-wrap:anywhere"><?= $esc($invitation) ?></code></p>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
             <section id="profiles" class="section">
                 <div class="heading">
                     <h2>Child profiles</h2>
                     <details class="create" <?= !$profiles ? 'open' : '' ?>>
                         <summary>Add a profile</summary>
-                        <form class="card" action="/panel/mochi" method="post">
+                        <form class="card" action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post">
                             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                             <label>First name or nickname<input name="display_name" maxlength="80" required autocomplete="off"></label>
                             <label>Language
@@ -140,7 +163,7 @@ $unit = MochiLesson::unit();
                                 <strong><?= $esc($session['display_name']) ?></strong> · <?= $esc($session['status']) ?>
                                 <p class="muted"><?= $esc($session['phase']) ?><?= $session['game_key'] ? ' · ' . $esc($session['game_key']) : '' ?> · <?= (int)$session['rounds_completed'] ?> correct actions</p>
                             </div>
-                            <form action="/panel/mochi" method="post" class="actions">
+                            <form action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post" class="actions">
                                 <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                                 <input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
                                 <?php if ($session['status'] === 'ACTIVE'): ?>
@@ -152,7 +175,7 @@ $unit = MochiLesson::unit();
                             </form>
                         </article>
                     <?php endforeach; ?>
-                    <a class="button alt" href="/mochi-play">Open TV screen for pairing</a>
+                    <?php if (!$families): ?><a class="button alt" href="<?= MochiPlaySite::path('mochi-play') ?>">Open TV screen for pairing</a><?php endif; ?>
                 </div>
             </section>
         </main>

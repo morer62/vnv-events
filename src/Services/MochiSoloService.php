@@ -26,15 +26,22 @@ final class MochiSoloService
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
         if ($lock && $this->db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') $sql .= ' FOR UPDATE';
         $q = $this->db()->prepare($sql);
-        $q->execute([hash('sha256',$token),SiteContext::businessOwnerId()]);
+        $owner = (int)($_SESSION['mochi_solo']['adult_id']??SiteContext::businessOwnerId());
+        $q->execute([hash('sha256',$token),$owner]);
         $row=$q->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw new DomainException('Session unavailable.');
+        if (class_exists(MochiFamilyService::class) && MochiFamilyService::enabled()) {
+            $child=(new MochiFamilyService($this->db()))->child($owner,(int)$row['profile_id']);
+            if ($child!==(int)($_SESSION['mochi_solo']['child_id']??0)) throw new DomainException('Session unavailable.');
+        }
         return $row;
     }
 
     public function launch(int $owner,int $profile): string
     {
-        if ($owner!==SiteContext::businessOwnerId()) throw new DomainException('Profile unavailable.');
+        $family = class_exists(MochiFamilyService::class) && MochiFamilyService::enabled();
+        if (!$family && $owner!==SiteContext::businessOwnerId()) throw new DomainException('Profile unavailable.');
+        $child=$family?(new MochiFamilyService($this->db()))->child($owner,$profile):0;
         $db=$this->db();
         $db->beginTransaction();
         try {
@@ -57,7 +64,8 @@ final class MochiSoloService
             $q->execute([$profile,hash('sha256',$secret),hash('sha256',random_bytes(32)),$now,$now,
                 $now+60*max(5,min(30,(int)$minutes))]);
             $db->commit();
-            $_SESSION['mochi_solo']=$this->initial($this->session($secret),$day,false);
+            $_SESSION['mochi_solo']=['adult_id'=>$owner,'child_id'=>$child];
+            $_SESSION['mochi_solo']+=$this->initial($this->session($secret),$day,false);
             return $secret;
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -90,7 +98,7 @@ final class MochiSoloService
     {
         $state['seconds_remaining']=max(0,$state['expires']-time());
         $state['lesson']=MochiLesson::view($state['lesson_state'],$state['step'],$state['language']);
-        unset($state['lesson_state'],$state['session_id'],$state['last_key'],$state['last_time'],$state['last_input'],$state['expires']);
+        unset($state['lesson_state'],$state['session_id'],$state['last_key'],$state['last_time'],$state['last_input'],$state['expires'],$state['adult_id'],$state['child_id']);
         return $state;
     }
 

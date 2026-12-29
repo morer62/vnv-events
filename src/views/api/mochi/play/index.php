@@ -25,16 +25,21 @@ try {
         echo json_encode(['ok'=>true,'state'=>$state],JSON_THROW_ON_ERROR);
         exit;
     }
+    if (\App\Services\MochiFamilyService::enabled()) {
+        http_response_code(404);
+        echo json_encode(['ok'=>false, 'error'=>'Use the local play screen.']);
+        exit;
+    }
     $service = new MochiPairingService();
     if ($method === 'POST') {
         MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
         if ($action === 'profile') {
             $user = MochiPlaySite::requireAdmin();
-            $id = $service->createProfile((int)$user->getOwner(), (string)($_POST['name'] ?? ''), (string)($_POST['language'] ?? 'es'));
+            $id = $service->createProfile(MochiPlaySite::adultId($user), (string)($_POST['name'] ?? ''), (string)($_POST['language'] ?? 'es'));
             echo json_encode(['ok' => true, 'id' => $id]);
         } elseif ($action === 'start') {
             $user = MochiPlaySite::requireAdmin();
-            $result = $service->openScreen((int)$user->getOwner(), (int)($_POST['profile_id'] ?? 0));
+            $result = $service->openScreen(MochiPlaySite::adultId($user), (int)($_POST['profile_id'] ?? 0));
             MochiPlaySite::cookie('mochi_screen', $result['token']);
             echo json_encode(['ok' => true, 'state' => $result['state']]);
         } elseif ($action === 'press') {

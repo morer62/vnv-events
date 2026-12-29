@@ -15,11 +15,11 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#f8f6ee">
     <title>Mochi Play</title>
-    <link rel="stylesheet" href="/mochi/solo.css">
-    <script src="/mochi/solo.js" defer></script>
+    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/solo.css') ?>">
+    <script src="<?= \App\Services\MochiPlaySite::path('mochi/solo.js') ?>" defer></script>
 </head>
 <body>
-<div id="player" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+<div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <header>
         <div class="brand"><span aria-hidden="true">✦</span> Mochi <b>Play</b></div>
         <div class="tools">
