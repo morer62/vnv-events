@@ -23,6 +23,8 @@
   let pending = false;
   let pollTimer;
   let catalog = false;
+  let arcade = null;
+  let stopArcade = null;
   let connectionLost = false;
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
@@ -126,6 +128,18 @@
   function home() {
     if (catalog) {
       const grid = node('div','grid games');
+      // These games have no server inputs or persistent score. Only the
+      // existing lesson and the four guided games send solo_input actions.
+      for (const [key, label] of Object.entries(window.MochiArcade?.games ?? {})) {
+        const option = button(t(...label), () => {
+          arcade = key;
+          catalog = false;
+          playClip(null);
+          render(true);
+        }, 'game-card arcade-card');
+        option.prepend(window.MochiArcade.cover(key));
+        grid.append(option);
+      }
       for (const game of state.games ?? []) {
         if (!Object.hasOwn(games, game.key)) continue;
         const option = action(t(...games[game.key]), game.key, 'game-card');
@@ -227,19 +241,25 @@
     return panel;
   }
   function render(focus = false) {
+    stopArcade?.();
+    stopArcade = null;
     document.documentElement.lang = language;
     player.style.setProperty('--light', Math.max(.65, Math.min(1, Number(state?.settings?.brightness ?? 80) / 80)));
     player.classList.toggle('still', Number(state?.settings?.motion ?? 80) < 30);
     const active = state?.status === 'ACTIVE';
-    el('home').hidden = !active || (state.phase === 'HOME' && !catalog);
+    if (!active || state.phase !== 'HOME') arcade = null;
+    el('home').hidden = !active || (state.phase === 'HOME' && !catalog && !arcade);
     el('home').textContent = t('Inicio', 'Home');
     el('sound-toggle').hidden = !!state && (!active || state.settings?.volume === 0);
     el('sound-text').textContent = sound ? t('Silenciar', 'Mute') : t('Voz', 'Voice');
-    el('reset').hidden = !active || !state.demo || state.phase !== 'HOME' || catalog;
+    el('reset').hidden = !active || !state.demo || state.phase !== 'HOME' || catalog || !!arcade;
     el('reset').textContent = t('Cambiar nivel', 'Change level');
     el('session').textContent = !active ? '' : (state.demo ? t('Demo · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = !state ? demo() : !active || state.phase === 'DONE' ? summary()
+    const content = arcade ? window.MochiArcade.play(arcade, {
+      t, node, button, title, settings: state.settings,
+      stop: cleanup => { stopArcade = cleanup; },
+    }) : !state ? demo() : !active || state.phase === 'DONE' ? summary()
       : state.phase === 'HOME' ? home() : state.phase === 'LESSON' ? lesson() : game();
     stage.replaceChildren(content);
     if (focus) el('title').focus();
@@ -258,6 +278,12 @@
     return null;
   }
   function showError() {
+    stopArcade?.();
+    if (arcade) {
+      arcade = null;
+      catalog = true;
+      render(true);
+    }
     connectionLost = true;
     voice.pause();
     const reload = button(t('Reintentar', 'Retry'), () => request());
@@ -292,6 +318,7 @@
         || previous?.status !== state?.status || previous?.phase !== state?.phase
         || previous?.demo !== state?.demo || !stage.querySelector('section');
       if (change) {
+        arcade = null;
         catalog = false;
         render(Boolean(data || previous));
         if (data) {
@@ -322,7 +349,8 @@
   }
   el('home').addEventListener('click', () => {
     if (pending) return;
-    if (catalog) { catalog = false; render(true); }
+    if (arcade) { arcade = null; catalog = true; render(true); }
+    else if (catalog) { catalog = false; render(true); }
     else input('home');
   });
   el('reset').addEventListener('click', () => { if (!pending) input('reset'); });
@@ -333,6 +361,7 @@
     playClip(sound ? 'welcome' : null);
   });
   stage.addEventListener('keydown', event => {
+    if (event.defaultPrevented) return;
     const key = event.key;
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key)) return;
     const grid = event.target.closest('.grid');

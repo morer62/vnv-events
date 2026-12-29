@@ -111,6 +111,33 @@ body.mochi-parent {
 .mochi-parent .words strong { display: block; }
 .mochi-parent .days { padding-left: 24px; }
 .mochi-parent .days li { padding: 3px 0; }
+.mochi-parent #week-words { scroll-margin-top: 1rem; }
+.mochi-parent #week-words details { border-top: 1px solid #dce5f0; }
+.mochi-parent #week-words summary {
+    min-height: 46px;
+    padding: 12px 3px;
+    cursor: pointer;
+    color: #173c71;
+    font-weight: 750;
+}
+.mochi-parent #week-words details[open] summary { color: #146154; }
+.mochi-parent #week-words ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 8px;
+    list-style: none;
+    padding: 12px 0 18px;
+}
+.mochi-parent #week-words li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .5rem;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #f4f7fb;
+}
+.mochi-parent #week-words [lang="en"] { color: #506079; font-size: .9rem; }
 @media (max-width: 920px) {
     .mochi-parent .layout { display: block; }
     .mochi-parent .side { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 10px; }

@@ -1,0 +1,103 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "title": "La merienda",
+      "task": "Señala la fruta y di: «La manzana y la banana».",
+      "words": [
+        {"id":"apple","es":"manzana","en":"apple","icon":"🍎","phrase":"Mira la manzana.","combo":"Hay una manzana y una banana."},
+        {"id":"banana","es":"banana","en":"banana","icon":"🍌","phrase":"Aquí hay una banana.","combo":"La banana y la manzana."},
+        {"id":"water","es":"agua","en":"water","icon":"💧","phrase":"Hay agua aquí.","combo":"Agua y una manzana."},
+        {"id":"table","es":"mesa","en":"table","icon":"🪑","phrase":"Mira la mesa.","combo":"La manzana está en la mesa."},
+        {"id":"cup","es":"vaso","en":"cup","icon":"🥤","phrase":"Aquí está el vaso.","combo":"El vaso tiene agua."},
+        {"id":"plate","es":"plato","en":"plate","icon":"🍽️","phrase":"Este es mi plato.","combo":"La banana está en el plato."},
+        {"id":"bread","es":"pan","en":"bread","icon":"🍞","phrase":"Huele el pan.","combo":"El pan está en la mesa."},
+        {"id":"milk","es":"leche","en":"milk","icon":"🥛","phrase":"La leche está fría.","combo":"El vaso tiene leche."}
+      ]
+    },
+    {
+      "day": 2,
+      "title": "Los colores de la mesa",
+      "task": "Elige un vaso y di: «El vaso es azul».",
+      "words": [
+        {"id":"red","es":"rojo","en":"red","icon":"🔴","phrase":"El vaso es rojo.","combo":"El plato es rojo."},
+        {"id":"yellow","es":"amarillo","en":"yellow","icon":"🟡","phrase":"Mira el amarillo.","combo":"El vaso es amarillo."},
+        {"id":"blue","es":"azul","en":"blue","icon":"🔵","phrase":"Me gusta el azul.","combo":"El vaso es azul."},
+        {"id":"green","es":"verde","en":"green","icon":"🟢","phrase":"Busca el verde.","combo":"Hay un plato verde."},
+        {"id":"color","es":"color","en":"color","icon":"🎨","phrase":"¿Qué color ves?","combo":"El color del vaso es azul."},
+        {"id":"sun","es":"sol","en":"sun","icon":"☀️","phrase":"Ya salió el sol.","combo":"El sol es amarillo."},
+        {"id":"flower","es":"flor","en":"flower","icon":"🌷","phrase":"Mira esta flor.","combo":"La flor está en la mesa."}
+      ]
+    },
+    {
+      "day": 3,
+      "title": "Comer y beber",
+      "task": "Haz el gesto y di: «Quiero beber agua».",
+      "words": [
+        {"id":"eat","es":"comer","en":"eat","icon":"🍽️","phrase":"Vamos a comer.","combo":"Voy a comer pan."},
+        {"id":"drink","es":"beber","en":"drink","icon":"🥛","phrase":"Vamos a beber.","combo":"Voy a beber agua."},
+        {"id":"want","es":"quiero","en":"want","icon":"🤲","phrase":"¡Eso quiero!","combo":"Quiero beber agua."},
+        {"id":"wash","es":"lavar","en":"wash","icon":"🫧","phrase":"Vamos a lavar.","combo":"Hay que lavar la manzana."},
+        {"id":"cut","es":"cortar","en":"cut","icon":"🧑‍🍳","phrase":"Un adulto va a cortar.","combo":"Un adulto va a cortar pan."},
+        {"id":"open","es":"abrir","en":"open","icon":"📦","phrase":"Vamos a abrir la bolsa.","combo":"Voy a abrir la bolsa de pan."},
+        {"id":"close","es":"cerrar","en":"close","icon":"🔒","phrase":"Vamos a cerrar la bolsa.","combo":"Voy a cerrar la bolsa de pan."}
+      ]
+    },
+    {
+      "day": 4,
+      "title": "Pedir con cariño",
+      "task": "Pide lo que te gusta: «Quiero pan, por favor».",
+      "words": [
+        {"id":"i","es":"yo","en":"I","icon":"🙋","phrase":"¡Aquí estoy yo!","combo":"Yo quiero una banana."},
+        {"id":"you","es":"tú","en":"you","icon":"🫵","phrase":"Ahora tú.","combo":"¿Tú quieres leche?"},
+        {"id":"please","es":"por favor","en":"please","icon":"🙏","phrase":"Pídelo por favor.","combo":"Agua, por favor."},
+        {"id":"thanks","es":"gracias","en":"thanks","icon":"💛","phrase":"¡Muchas gracias!","combo":"Gracias por el pan."},
+        {"id":"hello","es":"hola","en":"hello","icon":"👋","phrase":"¡Hola, qué alegría!","combo":"¡Hola! ¿Tú quieres agua?"},
+        {"id":"yes","es":"sí","en":"yes","icon":"✅","phrase":"¡Sí, claro!","combo":"Sí, quiero leche."},
+        {"id":"no","es":"no","en":"no","icon":"✋","phrase":"No, gracias.","combo":"No quiero pan."}
+      ]
+    },
+    {
+      "day": 5,
+      "title": "Tamaños y cantidades",
+      "task": "Compara dos vasos y di: «Quiero el vaso grande».",
+      "words": [
+        {"id":"big","es":"grande","en":"big","icon":"🐘","phrase":"¡Qué grande es!","combo":"Quiero el vaso grande."},
+        {"id":"small","es":"pequeño","en":"small","icon":"🐭","phrase":"¡Qué pequeño es!","combo":"El plato es pequeño."},
+        {"id":"more","es":"más","en":"more","icon":"➕","phrase":"¿Hay más?","combo":"Quiero más agua, por favor."},
+        {"id":"one","es":"uno","en":"one","icon":"1️⃣","phrase":"Aquí hay uno.","combo":"Quiero uno, por favor."},
+        {"id":"two","es":"dos","en":"two","icon":"2️⃣","phrase":"Cuenta hasta dos.","combo":"Hay dos en la mesa."},
+        {"id":"three","es":"tres","en":"three","icon":"3️⃣","phrase":"Cuenta hasta tres.","combo":"Hay tres en el plato."},
+        {"id":"less","es":"menos","en":"less","icon":"➖","phrase":"Un poco menos.","combo":"Quiero menos leche."}
+      ]
+    },
+    {
+      "day": 6,
+      "title": "Repaso en la cocina",
+      "task": "Prepara la mesa y di: «La cuchara está en la mesa».",
+      "words": [
+        {"id":"kitchen","es":"cocina","en":"kitchen","icon":"🏠","phrase":"Vamos a la cocina.","combo":"La cocina tiene una mesa."},
+        {"id":"spoon","es":"cuchara","en":"spoon","icon":"🥄","phrase":"Trae una cuchara.","combo":"La cuchara está en la mesa."},
+        {"id":"fork","es":"tenedor","en":"fork","icon":"🍴","phrase":"Aquí está el tenedor.","combo":"El tenedor está en el plato."},
+        {"id":"napkin","es":"servilleta","en":"napkin","icon":"🧻","phrase":"Toma una servilleta.","combo":"La servilleta está en la mesa."},
+        {"id":"fruit","es":"fruta","en":"fruit","icon":"🍇","phrase":"Hay fruta fresca.","combo":"La manzana es una fruta."},
+        {"id":"cheese","es":"queso","en":"cheese","icon":"🧀","phrase":"Mira el queso.","combo":"Quiero pan con queso."},
+        {"id":"yogurt","es":"yogur","en":"yogurt","icon":"🥣","phrase":"El yogur está frío.","combo":"Quiero yogur con fruta."}
+      ]
+    },
+    {
+      "day": 7,
+      "title": "Un picnic en el parque",
+      "task": "Prepara la cesta y di: «Llevamos fruta al picnic».",
+      "words": [
+        {"id":"picnic","es":"picnic","en":"picnic","icon":"🥪","phrase":"¡Vamos de picnic!","combo":"Llevamos fruta al picnic."},
+        {"id":"park","es":"parque","en":"park","icon":"🏞️","phrase":"Vamos al parque.","combo":"El picnic es en el parque."},
+        {"id":"basket","es":"cesta","en":"basket","icon":"🧺","phrase":"Abre la cesta.","combo":"Hay pan en la cesta."},
+        {"id":"blanket","es":"manta","en":"blanket","icon":"🟦","phrase":"Extiende la manta.","combo":"La manta es de color azul."},
+        {"id":"grass","es":"césped","en":"grass","icon":"🌿","phrase":"Toca el césped.","combo":"El césped es verde."},
+        {"id":"tree","es":"árbol","en":"tree","icon":"🌳","phrase":"Mira ese árbol.","combo":"El árbol es grande."},
+        {"id":"play","es":"jugar","en":"play","icon":"🪁","phrase":"Vamos a jugar.","combo":"Quiero jugar en el parque."}
+      ]
+    }
+  ]
+}

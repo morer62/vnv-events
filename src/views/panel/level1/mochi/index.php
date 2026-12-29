@@ -83,7 +83,7 @@ $unit = MochiLesson::unit();
     <title>Mochi · Parent dashboard</title>
 
 
-    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/parents.css') ?>">
+    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/parents.css?v=week-01') ?>">
     <script>
         // Never restore private dashboard content from a cached history entry.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -96,6 +96,7 @@ $unit = MochiLesson::unit();
         <div class="brand"><span>VNV core</span>Mochi</div>
         <a class="active" href="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" aria-current="page">Dashboard</a>
         <a href="#profiles">Profiles</a>
+        <a href="#week-words" lang="es">Palabras de la semana</a>
         <a href="#sessions">Sessions</a>
         <?php if ($admin): ?><a href="#families">Familias</a><?php endif; ?>
         <?php if ($families): ?><a href="<?= MochiPlaySite::path('login?password=1') ?>">Cambiar contraseña</a>
@@ -153,6 +154,7 @@ $unit = MochiLesson::unit();
                     <?php endforeach; ?>
                 </div>
             </section>
+            <?php require __DIR__ . '/week.php'; ?>
             <section id="sessions" class="section">
                 <h2>Live sessions</h2>
                 <div class="card">

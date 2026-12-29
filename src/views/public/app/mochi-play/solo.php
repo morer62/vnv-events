@@ -15,8 +15,9 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#f8f6ee">
     <title>Mochi Play</title>
-    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/solo.css') ?>">
-    <script src="<?= \App\Services\MochiPlaySite::path('mochi/solo.js') ?>" defer></script>
+    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/solo.css') ?>?v=arcade1">
+    <script src="<?= \App\Services\MochiPlaySite::path('mochi/arcade.js') ?>?v=arcade1" defer></script>
+    <script src="<?= \App\Services\MochiPlaySite::path('mochi/solo.js') ?>?v=arcade1" defer></script>
 </head>
 <body>
 <div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
