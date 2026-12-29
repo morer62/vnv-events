@@ -149,7 +149,7 @@ final class VnvStaffRolesRepository
         }
     }
 
-    public function change(string $subject, string $role, string $status, mixed $when, int $actor, bool $manager): void
+    public function change(string $subject, string $role, string $status, mixed $when, int $actor, bool $manager, bool $existing = false): void
     {
         if (!isset($this->catalog()[$role]) || !isset(VnvRecruitment::roles()[$role])) {
             throw new DomainException('Choose a valid role.');
@@ -181,7 +181,12 @@ final class VnvStaffRolesRepository
                     ['id' => $id])->fetchOne() ?: throw new DomainException('Staff record not found.');
             }
             $current = $this->reviews($subject)[$role] ?? null;
-            $date = VnvStaffRoles::next($current, $status, $when, $manager, $eligible);
+            if ($existing) {
+                VnvStaffRoles::confirmExisting($subject, $current, $status, $manager, $actor);
+                $date = null;
+            } else {
+                $date = VnvStaffRoles::next($current, $status, $when, $manager, $eligible);
+            }
             $this->write($subject, $role, $current->status ?? null, $status, $date, $actor ?: null);
             $this->db->commit();
         } catch (Throwable $e) {

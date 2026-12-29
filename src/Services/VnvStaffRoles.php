@@ -59,6 +59,13 @@ final class VnvStaffRoles
         return $current->interview_at ?? null;
     }
 
+    public static function confirmExisting(string $subject, ?object $current, string $status, bool $manager, int $actor): void
+    {
+        if (!$manager || $actor < 1 || $current !== null || $status !== 'approved' || !preg_match('/^u[1-9][0-9]*$/D', $subject)) {
+            throw new DomainException('An existing role can only be confirmed once for established staff.');
+        }
+    }
+
     public static function matches(object $order, string $rosterStatus, array $approved, string $role, mixed $weekly): bool
     {
         if ($rosterStatus !== 'staff' || !$approved || ($role !== '' && !isset($approved[$role])) || !is_array($weekly)) {

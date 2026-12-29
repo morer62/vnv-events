@@ -82,6 +82,11 @@ $other->end_time = '19:01';
 checkStaff(!VnvStaffRoles::overlaps($order, $other), 'Own order is excluded');
 
 $request = (object)['status' => 'requested'];
+VnvStaffRoles::confirmExisting('u42',null,'approved',true,2);
+denied(static fn() => VnvStaffRoles::confirmExisting('a42',null,'approved',true,2));
+denied(static fn() => VnvStaffRoles::confirmExisting('u42',null,'approved',false,42));
+denied(static fn() => VnvStaffRoles::confirmExisting('u42',$request,'approved',true,2));
+denied(static fn() => VnvStaffRoles::confirmExisting('u42',(object)['status'=>'revoked'],'approved',true,2));
 $interview = (object)['status' => 'interview', 'interview_at' => '2020-01-01 12:00:00'];
 $future = (new DateTimeImmutable('+1 day', new DateTimeZone('America/New_York')))->format('Y-m-d\TH:i');
 checkStaff(VnvStaffRoles::next(null, 'requested', null, false, false) === null, 'Request allowed');

@@ -12,6 +12,7 @@ use DomainException;
 final class EventOrderSettlement
 {
     public const TIP_CONCEPT = 'Gratuity/Tip';
+    public const TIP_CONCEPTS = [self::TIP_CONCEPT,'Tip Receipt','💝 Tip Receipt','tip_receipt'];
     public const TIP_CONCEPTS_SQL = "('Gratuity/Tip','Tip Receipt','💝 Tip Receipt','tip_receipt')";
     public const PERCENTAGES = [10, 15, 20];
 
@@ -104,16 +105,13 @@ final class EventOrderSettlement
         $received = (int)round($advance * 100);
         $tip = null;
         foreach ($payments as $payment) {
-            if (in_array(trim((string)$payment->payment_concept), [self::TIP_CONCEPT,'Tip Receipt','💝 Tip Receipt','tip_receipt'], true)) {
+            if (in_array(trim((string)$payment->payment_concept), self::TIP_CONCEPTS, true)) {
                 if (!$payment->is_refunded && (float)$payment->refunded_amount <= 0) {
                     $tip ??= $payment;
                 }
                 continue;
             }
-            if (!$payment->is_refunded) {
-                $received += (int)round(max(0, (float)$payment->amount - (float)$payment->refunded_amount
-                    + (float)$payment->loyalty_discount_amount) * 100);
-            }
+            $received += self::servicePaymentCents($payment);
         }
         $end = OrderEventDetails::end($order);
         $paid = $total > 0 && $received >= $total && in_array($order->status_workflow,
@@ -121,6 +119,16 @@ final class EventOrderSettlement
         $eligible = $paid && $end && $end <= ($now ?? new DateTimeImmutable('now'))
             && !$tip && empty($order->id_tip);
         return ['paid'=>$paid, 'eligible'=>$eligible, 'base_cents'=>(int)round($base*100), 'tip'=>$tip, 'end'=>$end];
+    }
+
+    public static function servicePaymentCents(object $payment): int
+    {
+        if (!empty($payment->is_suborder) || !empty($payment->id_suborder) || !empty($payment->is_refunded)
+            || in_array(trim((string)($payment->payment_concept ?? '')), self::TIP_CONCEPTS, true)) {
+            return 0;
+        }
+        return (int)round(max(0, (float)$payment->amount - (float)($payment->refunded_amount ?? 0)
+            + (float)($payment->loyalty_discount_amount ?? 0)) * 100);
     }
 
     public static function tipCents(array $state, array $input): int

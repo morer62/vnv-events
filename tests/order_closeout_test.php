@@ -23,6 +23,10 @@ $order = (object)['id'=>22,'id_owner'=>2,'id_client'=>91,'status_workflow'=>'INV
 $pay = static fn(float $amount, float $credit = 0, string $concept = 'Payment'): object =>
     (object)['payment_concept'=>$concept,'amount'=>$amount,'is_refunded'=>0,'refunded_amount'=>0,'loyalty_discount_amount'=>$credit];
 $paid = [$pay(500), $pay(450,40)];
+$check(Settlement::servicePaymentCents($paid[1]) === 49000, 'Redeemed points count toward the balance.');
+$check(Settlement::servicePaymentCents($pay(99,0,'Gratuity/Tip')) === 0, 'Tips cannot reduce the amount due.');
+$check(Settlement::servicePaymentCents((object)['amount'=>19,'is_suborder'=>1]) === 0, 'Exclude suborders.');
+$check(Settlement::servicePaymentCents((object)['amount'=>19,'is_refunded'=>1]) === 0, 'Exclude refunds.');
 $time = static fn(string $s) => new DateTimeImmutable($s,new DateTimeZone('America/New_York'));
 $early = Settlement::evaluate($order,1000,$paid,0,0,$time('2027-01-01 00:59'));
 $check($early['paid'] && !$early['eligible'],'No tip while event is still running.');

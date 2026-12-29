@@ -32,21 +32,7 @@
                 <h2 class="h5">Weekly availability</h2>
                 <p>Eastern time. For overnight shifts, enter the end time on the following day.</p>
                 <input type="hidden" name="_token" value="{{ csrf }}">
-                {% for key, day in weekdays %}
-                    {% set hours = schedule[key]|default({}) %}
-                    <fieldset class="border-top py-2">
-                        <legend class="h6">{{ day }}</legend>
-                        <div class="d-flex flex-wrap gap-2">
-                            <label>Status<select class="form-select" name="availability[{{ key }}][status]" required>
-                                <option value="">Choose</option>
-                                <option value="available" {{ hours.status|default('') == 'available' ? 'selected' }}>Available</option>
-                                <option value="unavailable" {{ hours.status|default('') == 'unavailable' ? 'selected' }}>Unavailable</option>
-                            </select></label>
-                            <label>From<input type="time" class="form-control" name="availability[{{ key }}][start]" value="{{ hours.start|default('') }}"></label>
-                            <label>Until<input type="time" class="form-control" name="availability[{{ key }}][end]" value="{{ hours.end|default('') }}"></label>
-                        </div>
-                    </fieldset>
-                {% endfor %}
+                {% include 'panel/shared/staff/_availability.twig' %}
                 <button class="btn btn-primary mt-3" name="action" value="availability">Save availability</button>
             </div></form>
         </div>

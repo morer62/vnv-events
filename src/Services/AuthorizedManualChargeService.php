@@ -38,6 +38,9 @@ class AuthorizedManualChargeService
         $providerType = strtolower((string)($activeProvider->provider_type ?? ''));
         $clientId = (int)($order->id_client ?? 0);
         $balance = $this->calculateMainOrderBalance((int)$order->id);
+        if ($order->status_workflow === 'INVOICE_PAID') {
+            $balance = 0.0;
+        }
         $method = null;
         $consent = null;
 
@@ -102,6 +105,7 @@ class AuthorizedManualChargeService
             'reference_id' => 'VNV-341' . $orderId,
             'order_id' => $orderId,
             'source' => 'admin_authorized_manual_charge',
+            'idempotency_key' => hash('sha256', $idempotencyKey),
         ]);
 
         if ($charge === false || (empty($charge->paid) && !in_array((string)($charge->status ?? ''), ['completed', 'succeeded', 'COMPLETED'], true))) {
@@ -143,18 +147,18 @@ class AuthorizedManualChargeService
         $total = (float)$this->orders->calculateTotal($orderId);
         $paid = 0.0;
         foreach ($this->payments->getMainByOrder($orderId) as $payment) {
-            $paid += max(0.0, (float)($payment->amount ?? 0) - (float)($payment->refunded_amount ?? 0));
+            $paid += EventOrderSettlement::servicePaymentCents($payment) / 100;
         }
 
         $advances = 0.0;
         try {
             $db = new Connection();
-            $db->query("SELECT COALESCE(SUM(amount),0) AS total_advanced FROM orders_advances WHERE id_order = :id AND (id_suborder IS NULL OR id_suborder = 0)");
+            $db->query("SELECT COALESCE(SUM(GREATEST(0,amount-COALESCE(refunded_amount,0))),0) AS total_advanced FROM orders_advances WHERE id_order = :id AND COALESCE(is_suborder,0)=0 AND COALESCE(id_suborder,0)=0");
             $db->bind(':id', $orderId);
             $row = $db->fetchOne();
             $advances = (float)($row->total_advanced ?? 0);
         } catch (\Throwable $e) {
-            $advances = 0.0;
+            throw new \RuntimeException('Unable to verify the outstanding balance. Do not charge the card.', 0, $e);
         }
 
         return round(max($total - $paid - $advances, 0), 2);

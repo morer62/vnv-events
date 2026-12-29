@@ -11,6 +11,15 @@
                     {% if review %}
                         <p>{{ role_statuses[status] }}{% if review.interview_at %} · {{ review.interview_at|date('M j, Y g:i A', false) }} ET{% endif %}</p>
                     {% endif %}
+                    {% if team_member and not team_member.application_id and not review %}
+                        <form method="post" action="{{ staff_path }}" class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                            <input type="hidden" name="_token" value="{{ staff_csrf }}">
+                            <input type="hidden" name="team" value="{{ team_member.id }}">
+                            <input type="hidden" name="role" value="{{ key }}">
+                            <label><input type="checkbox" name="verified_role" value="1" required> I have verified this team member’s existing qualification.</label>
+                            <button class="btn btn-sm btn-outline-success" name="action" value="confirm_existing_role">Confirm existing role</button>
+                        </form>
+                    {% endif %}
                     <form method="post" action="{{ staff_path }}" class="d-flex flex-wrap gap-2 align-items-end">
                         <input type="hidden" name="_token" value="{{ staff_csrf }}">
                         <input type="hidden" name="action" value="role_review">

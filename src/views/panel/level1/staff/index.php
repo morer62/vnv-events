@@ -103,6 +103,7 @@ $router->get(static function () use ($user, $repository, $roles, $rosterStages, 
         'lookup_name' => $selected && is_string($_GET['lookup'] ?? null) ? mb_substr($_GET['lookup'], 0, 100) : '',
         'references' => $selected ? (json_decode($selected->reference_contacts ?? '', true) ?: []) : [],
         'weekdays' => VnvRecruitment::WEEKDAYS,
+        'schedule' => $teamMember ? $roleRepo->schedule($teamId, $teamMember->availability_schedule) : [],
         'availability' => $selected ? (json_decode($selected->availability_schedule ?? '', true) ?: []) : [],
         'additional_roles' => $selected ? VnvRecruitment::additionalRoles(
             json_decode($selected->additional_roles ?? '', true) ?: [], $selected->role_key
@@ -119,10 +120,13 @@ $router->post(static function () use ($repository, $roleRepo, $user, $verified) 
     $action = $_POST['action'] ?? '';
     try {
         VnvRecruitment::requireToken('staff', $_POST['_token'] ?? null);
-        if (in_array($action, ['role_review', 'activate_candidate'], true) && !$verified) {
+        if (in_array($action, ['role_review', 'activate_candidate', 'staff_schedule', 'confirm_existing_role'], true) && !$verified) {
             throw new DomainException('Please sign in again to manage roles.');
         }
-        if ($action === 'role_review' && !$id) {
+        if (in_array($action, ['staff_schedule', 'confirm_existing_role'], true) && $id) {
+            throw new DomainException('Choose an active team profile.');
+        }
+        if (in_array($action, ['role_review', 'staff_schedule', 'confirm_existing_role'], true) && !$id) {
             $teamId = (int)($_POST['team'] ?? 0);
             $member = $repository->member($teamId);
             if (!$member || $member->status !== 'staff') {
@@ -140,6 +144,18 @@ $router->post(static function () use ($repository, $roleRepo, $user, $verified) 
             throw new DomainException('Application not found.');
         }
         switch ($action) {
+            case 'staff_schedule':
+                $roleRepo->saveSchedule($teamId, $_POST['availability'] ?? []);
+                $message = 'Confirmed availability saved.';
+                break;
+            case 'confirm_existing_role':
+                if ($member->application_id || ($_POST['verified_role'] ?? '') !== '1') {
+                    throw new DomainException('Confirm an existing qualification for a current team member.');
+                }
+                $roleRepo->change(VnvStaffRolesRepository::subject($teamId, null), (string)($_POST['role'] ?? ''),
+                    'approved', null, (int)$user->getId(), true, true);
+                $message = 'Existing qualification confirmed.';
+                break;
             case 'activate_candidate':
                 if (($_POST['phone_confirmed'] ?? '') !== '1') {
                     throw new DomainException('Confirm the phone number with the applicant before activation.');
