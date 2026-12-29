@@ -6,6 +6,7 @@ use App\Repositories\OrdersStaffInvitesRepository;
 use App\Repositories\UserInstitutionsRepository;
 use App\Repositories\InstitutionProfileRepository;
 use App\Services\LoginService;
+use App\Services\VnvStaffInvitations;
 use App\Utils\TemplateResponse;
 use App\Utils\Router;
 
@@ -56,7 +57,7 @@ $router->get(callback: function () {
 
     $invited = $invitesRepo->getInvitesByOrder($id);
 
-    return TemplateResponse::render(__DIR__ . "/index.twig", [
+    return TemplateResponse::render(__DIR__ . "/index.twig", VnvStaffInvitations::filter($order, $allStaff) + [
         "order" => $order,
         "staff" => $allStaff,
         "invited" => $invited,
@@ -70,6 +71,20 @@ $router->post(callback: function () {
     $invitesRepo = new OrdersStaffInvitesRepository();
     $id_user = $_POST["id_user"] ?? null;
     $action = $_POST["action"] ?? null;
+
+    $user = LoginService::getSession();
+    $order = (new OrdersRepository())->getOneByIdAndOwner((int)$id, (int)$user->getOwner());
+    if (!$order || (int)($_POST['id_order'] ?? 0) !== (int)$order->id) {
+        http_response_code(403);
+        return;
+    }
+    try {
+        VnvStaffInvitations::authorize($order, (int)$id_user, (string)$action);
+    } catch (DomainException $e) {
+        http_response_code(403);
+        echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+        return;
+    }
 
     if ($id_user && $action === "invite") {
         // Verificar si ya está invitado antes de invitar

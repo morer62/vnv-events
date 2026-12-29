@@ -32,10 +32,10 @@ class ContractPdfGenerator
         }
         if (!$order) throw new Exception("Order not found");
 
-        $client = $userRepo->getOne(["id" => $order->id_client]);
+        $client = $userRepo->getOne(["id" => $order->id_client], ['name','lastname','email','phone']) ?? (object)[];
         $institution = $institutionRepo->getByOwner($order->id_owner);
         $institution = json_decode(json_encode($institution), true);
-        $contract = $order->id_contract ? $contractRepo->getByIdWithoutOwnershipCheck($order->id_contract) : null;
+        $contract = $order->id_contract ? $contractRepo->getOneByIdAndOwner((int)$order->id_contract, (int)$order->id_owner) : null;
 
        
         $ip = ($_SERVER["REMOTE_ADDR"] === '::1') ? '127.0.0.1' : ($_SERVER["REMOTE_ADDR"] ?? 'Unknown');
@@ -104,7 +104,7 @@ class ContractPdfGenerator
                 .subtitle { font-size: 9px; color: #152026; margin-bottom: 20px; }
                 .grid-4 { display: table; width: 100%; margin-bottom: 15px; }
                 .grid-row { display: table-row; }
-                .grid-cell { display: table-cell; width: 25%; border: 1px solid #d6dde3; padding: 8px; background: #f8f9fa; vertical-align: top; }
+                .grid-cell { display: table-cell; width: 50%; border: 1px solid #d6dde3; padding: 8px; background: #f8f9fa; vertical-align: top; }
                 .grid-header { font-weight: bold; color: #152026; font-size: 9px; margin-bottom: 3px; }
                 .grid-content { color: #152026; font-size: 9px; line-height: 1.2; }
                 .contract-content { margin: 20px 0; line-height: 1.5; font-size: 11px; }
@@ -133,25 +133,13 @@ class ContractPdfGenerator
             <div class="title">Service Agreement</div>
             <div class="subtitle">This agreement covers the services for order VNV-341' . $order->id . '.</div>
 
-            <!-- Grid de 3 columnas: Client | Contract Info | Event Date -->
+            ' . OrderEventDetails::pdfHeader($order, $client) . '
             <div class="grid-4">
                 <div class="grid-row">
                     <div class="grid-cell">
-                        <div class="grid-header">Client</div>
-                        <div class="grid-content">' . htmlspecialchars($client->name . ' ' . $client->lastname) . '</div>
-                        <div class="grid-content">' . htmlspecialchars($institutionName) . '</div>
-                        <div class="grid-content">' . htmlspecialchars($client->email) . '</div>
-                        <div class="grid-content">' . htmlspecialchars($client->phone ?? '') . '</div>
-                    </div>
-                    <div class="grid-cell">
                         <div class="grid-header">Contract Information</div>
                         <div class="grid-content">Order ID: VNV-341' . $order->id . '</div>
-                        <div class="grid-content">Venue: ' . htmlspecialchars($order->address ?? "") . '</div>
                         <div class="grid-content">Generated: ' . $timestamp . '</div>
-                    </div>
-                    <div class="grid-cell">
-                        <div class="grid-header">Event Date</div>
-                        <div class="grid-content">' . date("F j, Y", strtotime($order->event_date)) . '</div>
                     </div>
                     <div class="grid-cell">
                         <div class="grid-header">Signature</div>

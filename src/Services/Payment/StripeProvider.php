@@ -82,7 +82,8 @@ class StripeProvider extends AbstractPaymentProvider
             }
 
             // Create charge directly (no Stripe Connect)
-            $charge = $this->stripe->charges->create($chargeParams);
+            $charge = $this->stripe->charges->create($chargeParams,
+                isset($metadata['idempotency_key']) ? ['idempotency_key'=>$metadata['idempotency_key']] : []);
 
             return (object) [
                 'id' => $charge->id,
@@ -104,6 +105,9 @@ class StripeProvider extends AbstractPaymentProvider
                 ? $customerMessage
                 : 'Your card was declined. Please use another payment method.');
             $this->logError("Card declined for amount $amount", $e);
+            if (($metadata['payment_type'] ?? '') === 'tip') {
+                return (object)['status' => 'declined', 'paid' => false];
+            }
             return false;
         } catch (ApiErrorException $e) {
             $this->setLastError('The payment provider could not process this payment. Please try again.');
@@ -170,7 +174,7 @@ class StripeProvider extends AbstractPaymentProvider
                     'customer' => $customerId,
                     'description' => $description,
                     'metadata' => $metadata,
-                ]);
+                ], isset($metadata['idempotency_key']) ? ['idempotency_key'=>$metadata['idempotency_key']] : []);
 
                 return (object) [
                     'id' => $charge->id,

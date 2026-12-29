@@ -6,6 +6,7 @@ use App\Services\PublicRequestNotification;
 use App\Services\PublicSeoService;
 use App\Services\VnvProductionsFormGuard;
 use App\Services\VnvRecruitment;
+use App\Services\VnvCandidateAccess;
 use App\Utils\LocationUtils;
 use App\Utils\Router;
 use App\Utils\SiteContext;
@@ -47,7 +48,7 @@ $router->post(static function () {
     $owner = VnvRecruitment::owner();
     $formFields = array_flip(['first_name', 'last_name', 'email', 'phone', 'county', 'track', 'role_key',
         'portfolio_url', 'video_url', 'experience', 'driving_confirmed', 'consent', 'bartender_age_confirmed', 'bartender_guest_capacity',
-        'english_confirmed', 'expected_hourly_min', 'expected_hourly_max']);
+        'english_confirmed', 'expected_hourly_min', 'expected_hourly_max', 'candidate_access']);
     $old = array_filter(array_intersect_key($_POST, $formFields), 'is_string');
     $old = array_map(static fn(string $value): string => mb_substr($value, 0, 1600), $old);
     $old['additional_roles'] = VnvRecruitment::additionalRoles($_POST['additional_roles'] ?? [], $old['role_key'] ?? '');
@@ -75,7 +76,16 @@ $router->post(static function () {
         $resume = VnvRecruitment::resume($resumeFile);
         $repository = new VnvRecruitmentRepository($owner);
         $id = $repository->submit($application, $resume);
+        $requested = ($old['candidate_access'] ?? '') === '1';
+        $sent = false;
         if ($id !== null) {
+            if ($requested && !isset($_SESSION['user'])) {
+                try {
+                    $sent = VnvCandidateAccess::sendVerification($repository, $id, $application['email']);
+                } catch (Throwable $e) {
+                    error_log('Candidate verification unavailable: ' . get_class($e));
+                }
+            }
             $role = VnvRecruitment::roles()[$application['role_key']]['label'];
             $track = VnvRecruitment::TRACKS[$application['track']];
             $county = VnvRecruitment::COUNTIES[$application['county']];
@@ -96,7 +106,7 @@ $router->post(static function () {
                 error_log('Recruitment notification failed for application #' . $id);
             }
         }
-        $_SESSION['vnv_recruitment_result'] = ['submitted' => true];
+        $_SESSION['vnv_recruitment_result'] = ['submitted' => true, 'requested' => $requested, 'sent' => $sent];
     } catch (DomainException $e) {
         $_SESSION['vnv_recruitment_result'] = ['error' => $e->getMessage(), 'old' => $old, 'reselect_resume' => $reselectResume];
     } catch (Throwable $e) {

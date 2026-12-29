@@ -34,7 +34,7 @@ final class InvoiceService
         $this->db->bind(':name', trim((string)$order->client_name));
         $this->db->bind(':email', (string)$order->client_email);
         $this->db->bind(':phone', (string)$order->client_phone);
-        $this->db->bind(':address', (string)($order->billing_address ?: $order->address));
+        $this->db->bind(':address', OrderEventDetails::billingAddress($order));
         $this->db->bind(':actor', $actorId);
         $this->db->execute();
         $invoice = $this->invoices->findByOrder($ownerId, $orderId);
@@ -174,13 +174,13 @@ final class InvoiceService
 
     private function payments(int $orderId): array
     {
-        $this->db->query("SELECT 'PAYMENT' entry_type,p.id,p.amount,COALESCE(p.refunded_amount,0) refunded_amount,GREATEST(p.amount-COALESCE(p.refunded_amount,0),0) net_amount,COALESCE(p.provider_type,p.method,'Payment') method,COALESCE(p.stripe_charge_id,'') reference_id,p.card_brand,p.card_last4,COALESCE(p.paid_at,p.created_at) paid_at,p.payment_concept note,CASE WHEN COALESCE(p.is_suborder,0)=1 THEN CONCAT('Suborder #',p.id_suborder) ELSE CONCAT('Order #',p.id_order) END source_label FROM orders_payments p LEFT JOIN orders_suborder s ON s.id=p.id_suborder WHERE (COALESCE(p.is_suborder,0)=0 AND p.id_order=:id) OR (COALESCE(p.is_suborder,0)=1 AND s.id_order=:id_sub AND COALESCE(s.is_archived,0)=0) UNION ALL SELECT 'ADVANCE',a.id,a.amount,COALESCE(a.refunded_amount,0),GREATEST(a.amount-COALESCE(a.refunded_amount,0),0),CASE WHEN a.stripe_charge_id IS NULL OR a.stripe_charge_id='' THEN 'Manual advance' ELSE 'Provider advance' END,COALESCE(a.stripe_charge_id,''),NULL,NULL,a.created_at,a.note,CASE WHEN COALESCE(a.is_suborder,0)=1 THEN CONCAT('Suborder #',a.id_suborder) ELSE CONCAT('Order #',a.id_order) END FROM orders_advances a LEFT JOIN orders_suborder s2 ON s2.id=a.id_suborder WHERE (COALESCE(a.is_suborder,0)=0 AND a.id_order=:id2) OR (COALESCE(a.is_suborder,0)=1 AND s2.id_order=:id2_sub AND COALESCE(s2.is_archived,0)=0) ORDER BY paid_at");
+        $this->db->query("SELECT 'PAYMENT' entry_type,p.id,p.amount,COALESCE(p.refunded_amount,0) refunded_amount,GREATEST(p.amount-COALESCE(p.refunded_amount,0),0) net_amount,COALESCE(p.provider_type,p.method,'Payment') method,COALESCE(p.stripe_charge_id,'') reference_id,p.card_brand,p.card_last4,COALESCE(p.paid_at,p.created_at) paid_at,p.payment_concept note,CASE WHEN COALESCE(p.is_suborder,0)=1 THEN CONCAT('Suborder #',p.id_suborder) ELSE CONCAT('Order #',p.id_order) END source_label FROM orders_payments p LEFT JOIN orders_suborder s ON s.id=p.id_suborder WHERE COALESCE(TRIM(p.payment_concept),'') NOT IN ".EventOrderSettlement::TIP_CONCEPTS_SQL." AND ((COALESCE(p.is_suborder,0)=0 AND p.id_order=:id) OR (COALESCE(p.is_suborder,0)=1 AND s.id_order=:id_sub AND COALESCE(s.is_archived,0)=0)) UNION ALL SELECT 'ADVANCE',a.id,a.amount,COALESCE(a.refunded_amount,0),GREATEST(a.amount-COALESCE(a.refunded_amount,0),0),CASE WHEN a.stripe_charge_id IS NULL OR a.stripe_charge_id='' THEN 'Manual advance' ELSE 'Provider advance' END,COALESCE(a.stripe_charge_id,''),NULL,NULL,a.created_at,a.note,CASE WHEN COALESCE(a.is_suborder,0)=1 THEN CONCAT('Suborder #',a.id_suborder) ELSE CONCAT('Order #',a.id_order) END FROM orders_advances a LEFT JOIN orders_suborder s2 ON s2.id=a.id_suborder WHERE (COALESCE(a.is_suborder,0)=0 AND a.id_order=:id2) OR (COALESCE(a.is_suborder,0)=1 AND s2.id_order=:id2_sub AND COALESCE(s2.is_archived,0)=0) ORDER BY paid_at");
         $this->db->bind(':id',$orderId);$this->db->bind(':id_sub',$orderId);$this->db->bind(':id2',$orderId);$this->db->bind(':id2_sub',$orderId);return $this->db->fetchAll();
     }
 
     private function order(int $ownerId,int $orderId): object
     {
-        $this->db->query("SELECT o.*,CONCAT_WS(' ',u.name,u.lastname) client_name,u.email client_email,u.phone client_phone,(SELECT billing_address FROM orders_payments p WHERE p.id_order=o.id AND p.billing_address IS NOT NULL AND p.billing_address<>'' ORDER BY p.id DESC LIMIT 1) billing_address FROM orders o LEFT JOIN users u ON u.id=o.id_client WHERE o.id=:id AND o.id_owner=:owner LIMIT 1");
+        $this->db->query("SELECT o.*,CONCAT_WS(' ',u.name,u.lastname) client_name,u.email client_email,u.phone client_phone,(SELECT billing_address FROM orders_payments p WHERE p.id_order=o.id AND COALESCE(p.id_suborder,0)=0 AND p.billing_address IS NOT NULL AND p.billing_address<>'' ORDER BY p.id DESC LIMIT 1) billing_address FROM orders o LEFT JOIN users u ON u.id=o.id_client WHERE o.id=:id AND o.id_owner=:owner LIMIT 1");
         $this->db->bind(':id',$orderId);$this->db->bind(':owner',$ownerId);$row=$this->db->fetchOne();if(!$row)throw new RuntimeException('Order not found or access denied.');return $row;
     }
 

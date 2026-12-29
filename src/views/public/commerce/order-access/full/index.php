@@ -26,8 +26,12 @@ $router->get(function () {
     $token = $_GET["token"] ?? null;
     if (!$token) LocationUtils::redirectInternal("/404");
 
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) LocationUtils::redirectInternal("/404");
+    try {
+        $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        LocationUtils::redirectInternal('/404');
+        return;
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -35,7 +39,7 @@ $router->get(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) LocationUtils::redirectInternal("/404");
+    if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) LocationUtils::redirectInternal("/404");
 
     $paymentProvidersRepo = new PaymentProvidersRepository();
     $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
@@ -143,8 +147,11 @@ $router->get(function () {
 // POST
 $router->post(function () {
     $token = $_POST["token"] ?? null;
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) return Response::createResponse("Invalid token");
+    try {
+        $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        return Response::createResponse('Invalid token');
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -152,7 +159,7 @@ $router->post(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) {
+    if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) {
         return TemplateResponse::render(__DIR__ . "/error.twig", [
             "error" => TranslationService::trans('planner_hub.no_orders_found')
         ]);
@@ -224,6 +231,16 @@ $router->post(function () {
         $sumAdvances = 0;
     }
     $totalAmount = max($totalAmount - $sumAdvances, 0);
+
+    // Do not charge the entire invoice again when a payment was already posted.
+    $db->query("SELECT COUNT(*) AS payments FROM orders_payments WHERE id_order=:id
+        AND COALESCE(id_suborder,0)=0 AND COALESCE(is_suborder,0)=0 AND paid_at IS NOT NULL");
+    $db->bind(':id', $orderId);
+    if ($totalAmount <= 0 || $order->status_workflow === 'INVOICE_PAID' || (int)$db->fetchOne()->payments > 0) {
+        return TemplateResponse::render(__DIR__ . '/error.twig', [
+            'error' => 'The balance has changed. Reopen your order to see the amount due.'
+        ]);
+    }
 
     // Obtener información del cliente desde la base de datos
     $userRepo = new \App\Repositories\UserRepository();
@@ -365,6 +382,13 @@ $router->post(function () {
 
     // The charge and accounting record are committed. Notifications, email,
     // invoices, rewards and receipt generation run only after the redirect.
+    // The confirmation screen must see the ledger entry before the redirect.
+    // The existing notification worker can retry safely: EARN is unique per order.
+    try {
+        (new \App\Services\LoyaltyRewardsService())->earnForEventOrder($orderId);
+    } catch (\Throwable $error) {
+        error_log('[Rewards] Deferred retry for paid order #' . $orderId);
+    }
     PostResponseTaskService::enqueue(static function () use (
         $orderId,
         $receiptOrderId,

@@ -105,6 +105,9 @@ class OrdersRepository extends BaseRepository
 
         // Obtener impuestos y descuentos desde la orden
         $order = $this->getOne(["id" => $orderId]);
+        if ($order && empty($order->is_gourmet_to_go) && \App\Services\OrderEventDetails::enabled((int)$order->id_owner)) {
+            return round(\App\Services\OrderCalculatorService::calculateTotal($order)['total'], 2);
+        }
         $discount = 0;
 
         if ($order->discount_type === 'percent') {

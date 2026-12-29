@@ -1,0 +1,69 @@
+{% if vnv_event_details and not isSubOrder|default(false) %}
+<fieldset class="card p-3 mb-4" data-order-details>
+    <legend class="h5">Event &amp; billing details</legend>
+    <input type="hidden" name="event_details_present" value="1">
+    <div class="row g-3">
+        <div class="col-sm-6">
+            <label for="order-end-date" class="form-label">Event end date</label>
+            <input id="order-end-date" name="event_end_date" type="date" class="form-control" value="{{ order.event_end_date|default('') }}">
+        </div>
+        <div class="col-sm-6">
+            <label for="order-service-date" class="form-label">Service date</label>
+            <input id="order-service-date" name="service_date" type="date" class="form-control" value="{{ order.service_date|default('') }}">
+        </div>
+        <div class="col-12">
+            <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="separate-billing" name="different_billing_address" value="1" {{ order.invoice_billing_address|default('') ? 'checked' : '' }}>
+                <label for="separate-billing" class="form-check-label">Use a different billing address</label>
+            </div>
+            <div id="invoice-address-box" class="mt-2">
+                <label class="form-label" for="invoice-address">Billing address</label>
+                <input id="invoice-address" type="text" name="invoice_billing_address" class="form-control" maxlength="500" autocomplete="billing street-address" value="{{ order.invoice_billing_address|default('') }}">
+            </div>
+        </div>
+    </div>
+    <dl class="row mb-0 mt-3">
+        <dt class="col-sm-4">Event starts</dt><dd class="col-sm-8" data-summary-start></dd>
+        <dt class="col-sm-4">Event ends</dt><dd class="col-sm-8" data-summary-end></dd>
+        <dt class="col-sm-4">Service date</dt><dd class="col-sm-8" data-summary-service></dd>
+        <dt class="col-sm-4">Event location</dt><dd class="col-sm-8 text-break" data-summary-location></dd>
+        <dt class="col-sm-4">Bill to</dt><dd class="col-sm-8 text-break" data-summary-billing></dd>
+    </dl>
+</fieldset>
+<script>
+(() => {
+    const panel = document.querySelector('[data-order-details]');
+    const form = panel.closest('form');
+    const field = name => form.elements.namedItem(name);
+    const start = field('event_date'), last = field('event_end_date'), service = field('service_date');
+    const billing = field('invoice_billing_address'), different = field('different_billing_address');
+    const show = (key, value) => panel.querySelector('[data-summary-' + key + ']').textContent = value || '—';
+    const date = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : '';
+    const time = value => value ? new Date('2000-01-01T' + value).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit'}) : '';
+    function update() {
+        const begin = (field('start_time') || field('hour_start'))?.value;
+        const end = (field('end_time') || field('hour_end'))?.value;
+        const location = field('address')?.value;
+        const delivery = field('is_gourmet_to_go')?.checked;
+        panel.hidden = Boolean(delivery);
+        panel.disabled = Boolean(delivery);
+        billing.closest('div').hidden = !different.checked;
+        billing.disabled = !different.checked;
+        billing.required = different.checked;
+        const next = start.value && begin && end && end <= begin;
+        const minimumEnd = next ? new Date(Date.parse(start.value) + 86400000).toISOString().slice(0,10) : start.value;
+        last.min = minimumEnd;
+        service.min = start.value;
+        service.max = last.value || minimumEnd;
+        show('start', [date(start.value),time(begin)].filter(Boolean).join(' · '));
+        show('end', [date(last.value || minimumEnd),time(end)].filter(Boolean).join(' · '));
+        show('service', date(service.value || start.value));
+        show('location', location);
+        show('billing', different.checked ? billing.value : location);
+    }
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    update();
+})();
+</script>
+{% endif %}

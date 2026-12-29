@@ -31,8 +31,12 @@ $router->get(function () {
     $token = $_GET["token"] ?? null;
     if (!$token) LocationUtils::redirectInternal("/404");
 
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) LocationUtils::redirectInternal("/404");
+    try {
+        $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        LocationUtils::redirectInternal('/404');
+        return;
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -40,7 +44,7 @@ $router->get(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) LocationUtils::redirectInternal("/404");
+    if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) LocationUtils::redirectInternal("/404");
 
     $paymentProvidersRepo = new PaymentProvidersRepository();
     $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
@@ -150,8 +154,11 @@ $router->get(function () {
 
 $router->post(function () {
     $token = $_POST["token"] ?? null;
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) return Response::createResponse("Invalid token");
+    try {
+        $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        return Response::createResponse('Invalid token');
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -159,9 +166,15 @@ $router->post(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) {
+    if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) {
         return TemplateResponse::render(__DIR__ . "/error.twig", [
             "error" => TranslationService::trans('planner_hub.no_orders_found')
+        ]);
+    }
+
+    if (in_array($order->status_workflow, ['INVOICE_PAID', 'INVOICE_PARTIAL'], true)) {
+        return TemplateResponse::render(__DIR__ . '/error.twig', [
+            'error' => 'A payment was already recorded. Please reopen your order for the latest balance.'
         ]);
     }
 

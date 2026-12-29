@@ -111,7 +111,10 @@ final class WeeklyExecutionService
             if ($suborderId === null && $rowSuborderId !== 0) {
                 continue;
             }
-            $paid += max(0, (float)($payment->amount ?? 0) - (float)($payment->refunded_amount ?? 0));
+            if (in_array(trim((string)($payment->payment_concept ?? '')), ['Gratuity/Tip','Tip Receipt','💝 Tip Receipt','tip_receipt'], true)) continue;
+            if (!empty($payment->is_refunded)) continue;
+            $paid += max(0, (float)($payment->amount ?? 0) - (float)($payment->refunded_amount ?? 0)
+                + (float)($payment->loyalty_discount_amount ?? 0));
         }
         return $paid;
     }
@@ -139,7 +142,7 @@ final class WeeklyExecutionService
         $payload = [
             'order_id' => (int)$order->id,
             'user_id' => (int)$order->id_client,
-            'exp' => time() + (86400 * 30),
+            'exp' => OrderAccessLink::expires((string)($order->event_end_date ?? $order->event_date ?? '')),
         ];
         $secret = $_ENV['VNV_SECRET_KEY'] ?? 'mySuperSecretKey';
         $payload['hash'] = hash_hmac('sha256', json_encode($payload), $secret);

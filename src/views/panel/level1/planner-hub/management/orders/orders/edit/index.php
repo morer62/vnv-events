@@ -13,7 +13,6 @@ use App\Repositories\OrdersServiceRepository;
 use App\Repositories\OrdersServicesAssignedRepository;
 use App\Repositories\OrdersPaymentSplitRepository;
 use App\Services\NotificationService;
-use App\Repositories\TipsRepository;
 use App\Services\ManagerAvailabilityService;
 use App\Services\GourmetToGoOrder;
 use App\Services\ArchivedOrderService;
@@ -34,7 +33,6 @@ $router->get(callback: function () {
     $servicesRepo = new OrdersServiceRepository();
     $assignedRepo = new OrdersServicesAssignedRepository();
     $docRepo = new \App\Repositories\DocumentsLogsRepository();
-    $tipsRepo = new TipsRepository();
     $user = LoginService::getSession();
 
     $id = $_GET["id"] ?? null;
@@ -118,7 +116,6 @@ $router->get(callback: function () {
         $services = $servicesRepo->getAllBy([...LoginService::getOwnerAsArray(), "is_archived" => 0]);
     }
 
-    $tips = $tipsRepo->getActiveTips();
     $managerDb = new Connection();
     $managerDb->query("SELECT DISTINCT u.id,u.name,u.lastname,u.email,u.level FROM users u LEFT JOIN event_manager_profiles p ON p.manager_id=u.id AND p.id_owner=:owner WHERE u.is_active=1 AND ((u.id_owner=:owner AND u.level=4 AND p.is_event_manager=1) OR (u.level=1 AND (u.id=:owner OR LOWER(u.email)=LOWER(:fallback)))) ORDER BY u.level,u.name,u.lastname");
     $managerDb->bind(':owner', (int)$order->id_owner);
@@ -142,10 +139,11 @@ $router->get(callback: function () {
     return TemplateResponse::render(__DIR__ . "/index.twig", [
             ...$context,
             "order" => $order,
+            "vnv_event_details" => \App\Services\OrderEventDetails::enabled((int)$order->id_owner),
             "clients" => $clients,
             "contracts" => $contracts,
             "services" => $services,
-            "tips" => $tips,
+            "legacy_tip_percentage" => !empty($order->id_tip) ? (float)((new \App\Repositories\TipsRepository())->getOne(["id" => $order->id_tip])->percentage ?? 0) : 0,
             "assigned" => $assigned,
             "can_set_gourmet" => $canSetGourmet,
             "is_gourmet" => $isGourmet,
@@ -247,19 +245,6 @@ $router->post(function () {
         }
     }
 
-    // Si hay split registrado y es "split"
-    if ($split && $split->split_type === 'split') {
-        $totalNew = $repo->calculateTotal($id); // según los nuevos servicios
-        $alreadyPaid = $split->first_amount;
-
-        if ($totalNew <= $alreadyPaid) {
-            // Mostrar opción: "Marcar como pagado completo"
-            $canClose = true;
-        } else {
-            $newSecondAmount = $totalNew - $alreadyPaid;
-            $splitRepo->updateSecondAmount($id, $newSecondAmount);
-        }
-    }
 
     $totalTeamNeeded = isset($_POST["total_team_needed"]) ? (int) $_POST["total_team_needed"] : 0;
 
@@ -279,7 +264,6 @@ $router->post(function () {
         }
     }
 
-    $id_tip = !empty($_POST["id_tip"]) ? $_POST["id_tip"] : null;
     $setupMinutes = max(0, (int)($_POST['setup_minutes'] ?? ($order->setup_minutes ?? 60)));
     $managerId = !empty($_POST['main_manager_id']) ? (int)$_POST['main_manager_id'] : null;
     $availabilityEngine = new ManagerAvailabilityService();
@@ -311,7 +295,6 @@ $router->post(function () {
             "address" => $_POST["address"],
             "notes" => $_POST["notes"] ?? "",
             "proposal_requires_approval" => isset($_POST["proposal_requires_approval"]) ? 1 : 0,
-            "id_tip" => $id_tip,
             "setup_minutes" => $setupMinutes,
             "main_manager_id" => $managerId,
             "manager_assignment_status" => $managerId ? 'ASSIGNED' : 'PENDING',
@@ -328,10 +311,9 @@ $router->post(function () {
             "start_time" => $_POST["start_time"],
             "end_time" => $endTime,
             "address" => $_POST["address"],
-            "discount_type" => $_POST["discount_type"] ?? "amount",
-            "discount_value" => $_POST["discount_value"] ?? 0,
+            "discount_type" => \App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($order->is_gourmet_to_go) && empty($isGourmet) ? 'amount' : ($_POST["discount_type"] ?? "amount"),
+            "discount_value" => \App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($order->is_gourmet_to_go) && empty($isGourmet) ? round((float)$actual_discount_value, 2) : ($_POST["discount_value"] ?? 0),
             "tax_percentage" => $_POST["tax_percentage"] ?? 0,
-            "id_tip" => $id_tip,
             "notes" => $_POST["notes"] ?? "",
             "proposal_requires_approval" => isset($_POST["proposal_requires_approval"]) ? 1 : 0,
             "total_team_needed" => $totalTeamNeeded,
@@ -357,6 +339,15 @@ $router->post(function () {
         }
     }
 
+    if (isset($_POST['event_details_present']) && \App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($isGourmet)) {
+        try {
+            $data += \App\Services\OrderEventDetails::fromForm($_POST, (string)$_POST['event_date'], (string)$_POST['start_time'], (string)$endTime);
+        } catch (\DomainException $error) {
+            MessageUtil::setMessage($error->getMessage());
+            LocationUtils::redirectInternal("panel/planner-hub/management/orders/orders/edit?id=" . (int)$id);
+            return;
+        }
+    }
     $orderDb = !$isLimited && ($isGourmet || $wasGourmet) ? $repo->db : null;
     if ($orderDb) {
         $assignedRepo->db = $orderDb;
@@ -449,6 +440,12 @@ $router->post(function () {
 
     // 🔔 Notificar al cliente y al owner sobre la edición de la orden
     $order = $repo->getOne(["id" => $id]);
+    if ($order && !$isLimited && $split && $split->split_type === 'split') {
+        $remaining = round($repo->calculateTotal($id) - (float)$split->first_amount, 2);
+        if ($remaining > 0) {
+            $splitRepo->updateSecondAmount($id, $remaining);
+        }
+    }
     try {
         if ($order) {
             NotificationService::sendToUsers(

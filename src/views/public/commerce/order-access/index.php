@@ -3,8 +3,6 @@
 use App\Repositories\OrdersRepository;
 use App\Repositories\DocumentsLogsRepository;
 use App\Repositories\OrdersContractRepository;
-use App\Repositories\OrdersAcceptanceContractsRepository;
-use App\Repositories\OrdersAcceptanceContractTemplateRepository;
 use App\Repositories\OrdersPaymentsRepository;
 use App\Repositories\OrdersServicesAssignedRepository;
 use App\Repositories\OrdersServiceRepository;
@@ -151,8 +149,6 @@ $router->get(function () {
     $orderRepo = new OrdersRepository();
     $docRepo = new DocumentsLogsRepository();
     $contractRepo = new OrdersContractRepository();
-    $acceptanceRepo = new OrdersAcceptanceContractsRepository();
-    $acceptanceTemplateRepo = new OrdersAcceptanceContractTemplateRepository();
     $paymentRepo = new OrdersPaymentsRepository();
     $assignedRepo = new OrdersServicesAssignedRepository();
     $serviceRepo = new OrdersServiceRepository();
@@ -244,27 +240,12 @@ $router->get(function () {
         'INVOICE_PARTIAL',
         'INVOICE_PAID',
     ], true);
-    $hasSignedAcceptance = false;
     foreach ($docs as $doc) {
         if (strtolower(trim((string)($doc->doc_type ?? ''))) === 'contract_signed') {
             $hasSigned = true;
-        }
-        if (strtolower(trim((string)($doc->doc_type ?? ''))) === 'order_acceptance_signed') {
-            $hasSignedAcceptance = true;
-        }
-        if ($hasSigned && $hasSignedAcceptance) break;
-    }
-    
-    if (!$hasSignedAcceptance) {
-        $acceptanceContract = $acceptanceRepo->getByOrder($order->id);
-        if ($acceptanceContract) {
-            $hasSignedAcceptance = true;
+            break;
         }
     }
-
-    $acceptanceTemplate = $acceptanceTemplateRepo->getOrCreateByOwner($order->id_owner);
-    $acceptanceText = $acceptanceTemplate->content ?? TranslationService::trans('planner_hub.accept_order_confirmation');
-    $acceptanceText = str_replace('#ORDER_ID#', 'VNV-341' . $order->id, $acceptanceText);
 
     // Obtener contrato
     $contract = $order->id_contract ? $contractRepo->getByIdWithoutOwnershipCheck($order->id_contract) : null;
@@ -387,7 +368,7 @@ $router->get(function () {
     // Calcular el monto total pagado (usando la misma consulta que se usa más abajo)
     try {
         $db = new \App\Repositories\Connection();
-        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND (id_suborder IS NULL OR id_suborder = 0)");
+        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND COALESCE(TRIM(payment_concept),'') NOT IN ".\App\Services\EventOrderSettlement::TIP_CONCEPTS_SQL." AND (id_suborder IS NULL OR id_suborder = 0)");
         $db->bind(":id", $order->id);
         $db->execute();
         $row = $db->fetchAll()[0] ?? null;
@@ -472,20 +453,26 @@ $router->get(function () {
 
     $payment_type = $order->payment_split_type == 2 ? 'split' : 'one';
     
-    $tipSuccess = isset($_GET['tip_success']) && $_GET['tip_success'] == '1';
-    $lastTipPayment = null;
-    if ($tipSuccess) {
+    $settlement = \App\Services\EventOrderSettlement::forOrder($order);
+    $closeout = $settlement['paid'] && (int)$order->id_client === (int)$decoded['user_id'];
+    $rewards = $feedback = null;
+    if ($closeout) {
         try {
-            $db = new \App\Repositories\Connection();
-            $db->query("SELECT * FROM orders_payments WHERE id_order = :id AND payment_concept = 'Gratuity/Tip' ORDER BY paid_at DESC LIMIT 1");
-            $db->bind(":id", $order->id);
-            $db->execute();
-            $lastTipPayment = $db->fetchAll()[0] ?? null;
+            $rewards = \App\Services\EventOrderSettlement::rewards($order);
         } catch (\Throwable $e) {
-            $lastTipPayment = null;
+            error_log('[Rewards] Summary unavailable for order #' . (int)$order->id);
+        }
+        $feedback = (new \App\Services\OrderFeedbackService(new \App\Repositories\Connection()))->formFor($token);
+        if (!$sessionUser && isset($_GET['rewards'])) {
+            $_SESSION['post_auth_redirect'] = 'order-access?token=' . rawurlencode($token) . '#vnv-rewards';
+            LocationUtils::redirectInternal('login');
+            return;
         }
     }
-
+    $lastTipPayment = $closeout ? $settlement['tip'] : null;
+    $tipSuccess = $lastTipPayment && isset($_GET['tip_success']);
+    $showTip = $closeout && $settlement['eligible'] && $isPaymentReady && $feedback !== null;
+    if ($closeout) $paymentStatus = 'complete';
     $paymentRequest = [
         "enabled" => false,
         "type" => null,
@@ -526,10 +513,8 @@ $router->get(function () {
     }
 
     $baseUrl = $_ENV["APP_URL"] ?? 'http://localhost/vnv-venue';
-    $showEventDaySignatureReminder = $hasSigned
-        && $paymentStatus === 'complete'
-        && !$hasSignedAcceptance
-        && (string)($order->event_date ?? '') === date('Y-m-d');
+    $tipWays = array_map(static fn(int $percent) => ['id'=>$percent, 'percentage'=>$percent],
+        \App\Services\EventOrderSettlement::PERCENTAGES);
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "order" => $order,
@@ -540,13 +525,16 @@ $router->get(function () {
         "can_view_all_orders" => $canViewAllOrders,
         "all_orders_url" => $allOrdersUrl,
         "hasSigned" => $hasSigned,
-        "hasSignedAcceptance" => $hasSignedAcceptance,
+        "closeout" => $closeout, "settlement" => $settlement, "rewards" => $rewards,
+        "feedback" => $feedback, "show_tip_option" => $showTip, "suggested_tips" => $tipWays,
+        "tip_csrf" => $showTip ? \App\Services\EventOrderSettlement::csrf($token) : null,
+        "tip_only" => false, "order_total" => $settlement["base_cents"] / 100,
+        "client_email" => $client->email ?? "", "loyalty_can_redeem" => $savedPaymentContext["loyalty_can_redeem"] ?? false,
+        "loyalty_balance" => $savedPaymentContext["loyalty_balance"] ?? null,
         "paymentStatus" => $paymentStatus,
-        "show_event_day_signature_reminder" => $showEventDaySignatureReminder,
         "payment_type" => $order->payment_split_type == 2 ? 'split' : 'one',
 
         "contract_summary" => $contract ? $contract->content : TranslationService::trans('planner_hub.no_contract_assigned'),
-        "acceptance_text" => $acceptanceText,
         "first_payment_amount" => $firstPayment,
         "second_payment_amount" => $secondPayment,
         "second_payment_original" => $secondPaymentOriginal,
@@ -580,6 +568,7 @@ $router->get(function () {
         "paypal_client_id" => ($activeProvider && $activeProvider->provider_type === 'paypal') ? ($activeProvider->api_key ?? '') : '',
         "paypal_environment" => ($activeProvider && $activeProvider->provider_type === 'paypal') ? ($activeProvider->environment ?? 'sandbox') : 'sandbox',
         "payment_request" => $paymentRequest,
+        "payment_amount" => (int)($paymentRequest['amount_cents'] ?? 0) / 100,
         "can_use_saved_payment_methods" => $savedPaymentContext["can_use_saved_payment_methods"] ?? false,
         "saved_payment_methods" => $savedPaymentContext["saved_payment_methods"] ?? [],
         "supports_future_payment_methods" => $savedPaymentContext["supports_future_payment_methods"] ?? false,

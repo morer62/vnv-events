@@ -75,7 +75,7 @@ class ReminderService
                 ];
             }
 
-            $contractToken = $this->generateContractToken($order->id, $order->id_client);
+            $contractToken = $this->generateContractToken($order->id, $order->id_client, (string)$order->event_date);
             $subject = "📝 Contract Signature Required - VNV-Events - Order #VNV341{$order->id}";
             $body = $this->getContractReminderEmailBody($order, $contractToken);
             
@@ -130,7 +130,7 @@ class ReminderService
                 ];
             }
 
-            $paymentToken = $this->generatePaymentToken($order->id, $order->id_client);
+            $paymentToken = $this->generatePaymentToken($order->id, $order->id_client, (string)$order->event_date);
             $subject = "💳 Payment Reminder - VNV-Events - Order #VNV341{$order->id}";
             $body = $this->getPaymentReminderEmailBody($order, $paymentToken, $reminderType);
             
@@ -174,21 +174,21 @@ class ReminderService
         }
     }
 
-    private function generateContractToken(int $orderId, int $clientId): string
+    private function generateContractToken(int $orderId, int $clientId, ?string $eventDate = null): string
     {
         $secret = $_ENV["VNV_SECRET_KEY"] ?? "mySuperSecretKey";
         $payload = [
             "order_id" => $orderId,
             "user_id" => $clientId,
-            "exp" => time() + (86400 * 30)
+            "exp" => OrderAccessLink::expires($eventDate)
         ];
         $payload["hash"] = hash_hmac("sha256", json_encode($payload), $secret);
         return base64_encode(json_encode($payload));
     }
 
-    private function generatePaymentToken(int $orderId, int $clientId): string
+    private function generatePaymentToken(int $orderId, int $clientId, ?string $eventDate = null): string
     {
-        return $this->generateContractToken($orderId, $clientId);
+        return $this->generateContractToken($orderId, $clientId, $eventDate);
     }
 
     private function getContractReminderEmailBody($order, string $token): string

@@ -16,11 +16,12 @@ if (!$token) {
     LocationUtils::redirectInternal("/404");
 }
 
-$decoded = json_decode(base64_decode($token), true);
-if (!$decoded || !isset($decoded["order_id"])) {
-    LocationUtils::redirectInternal("/404");
+try {
+    $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+} catch (\InvalidArgumentException) {
+    LocationUtils::redirectInternal('/404');
+    return;
 }
-
 $orderId = intval($decoded["order_id"]);
 $orderRepo = new OrdersRepository();
 $order = $orderRepo->getByIdWithoutOwnershipCheck($orderId);
@@ -29,7 +30,7 @@ if ($order) {
     $order = (object)$order;
 }
 
-if (!$order) {
+if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) {
     LocationUtils::redirectInternal("/404");
 }
 
@@ -38,38 +39,30 @@ if ($next === "second") {
     $nextUrl = "order-access/second/?token=" . urlencode($token);
 }
 
+$settlement = \App\Services\EventOrderSettlement::forOrder($order);
+$closeout = $settlement['paid'] && !$nextUrl;
+$rewards = $feedback = null;
 $showTipOption = false;
-$orderTotal = 0;
+$orderTotal = $settlement['base_cents'] / 100;
 $activeProvider = null;
 $paymentOwnerId = null;
-
-if (empty($order->id_tip) && empty($next) && !empty($order->id_owner)) {
-    $paymentsRepo = new OrdersPaymentsRepository();
-    $payments = $paymentsRepo->getAllBy(["id_order" => $orderId]);
-    
-    $mainPayments = array_filter($payments, function($p) {
-        return empty($p->id_suborder) || $p->id_suborder == 0;
-    });
-    
-    $totalPaid = 0;
-    foreach ($mainPayments as $p) {
-        $totalPaid += (float)$p->amount;
+if ($closeout) {
+    try {
+        $rewards = \App\Services\EventOrderSettlement::rewards($order);
+    } catch (\Throwable $error) {
+        error_log('[Rewards] Summary unavailable for order #' . $orderId);
     }
-    
-    $orderTotal = $orderRepo->calculateTotal($orderId);
-    
-    if ($tipOnly || $totalPaid >= $orderTotal) {
-        $paymentProvidersRepo = new PaymentProvidersRepository();
-        $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
-        $activeProvider = $paymentProvidersRepo->getActiveProviderForOwner($paymentOwnerId);
-        if ($activeProvider && $activeProvider->is_verified && in_array($activeProvider->provider_type, ['stripe', 'square', 'paypal'], true)) {
-            $showTipOption = true;
-        }
-    }
+    $feedback = (new \App\Services\OrderFeedbackService(new \App\Repositories\Connection()))->formFor($token);
 }
-
-$tipsRepo = new TipsRepository();
-$suggestedTips = $tipsRepo->getActiveTips();
+if ($closeout && $settlement['eligible'] && $feedback !== null) {
+    $paymentProvidersRepo = new PaymentProvidersRepository();
+    $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
+    $activeProvider = $paymentProvidersRepo->getActiveProviderForOwner($paymentOwnerId);
+    $showTipOption = $activeProvider && $activeProvider->is_verified
+        && in_array($activeProvider->provider_type, ['stripe','square','paypal'], true);
+}
+$suggestedTips = array_map(static fn(int $percent) => ['id'=>$percent, 'percentage'=>$percent],
+    \App\Services\EventOrderSettlement::PERCENTAGES);
 
 // Obtener información del cliente
 $clientEmail = '';
@@ -123,7 +116,9 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "token" => $token,
     "next_url" => $nextUrl,
     "show_tip_option" => $showTipOption,
-    "tip_only" => $tipOnly,
+    "tip_csrf" => $showTipOption ? \App\Services\EventOrderSettlement::csrf($token) : null,
+    "tip_only" => $tipOnly, "closeout" => $closeout, "settlement" => $settlement,
+    "rewards" => $rewards, "feedback" => $feedback,
     "order" => $order,
     "order_total" => $orderTotal,
     "suggested_tips" => $suggestedTips,

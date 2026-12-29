@@ -11,15 +11,23 @@ if (!$paymentId || !$token) {
     LocationUtils::redirectInternal("/404");
 }
 
-$decoded = json_decode(base64_decode($token), true);
-if (!$decoded || !isset($decoded["order_id"])) {
-    LocationUtils::redirectInternal("/404");
+try {
+    $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+} catch (\InvalidArgumentException) {
+    LocationUtils::redirectInternal('/404');
+    exit;
 }
 
+$order = (new \App\Repositories\OrdersRepository())->getByIdWithoutOwnershipCheck($decoded['order_id']);
+if (!$order || !\App\Services\OrderAccessLink::belongsTo((object)$order, $decoded)) {
+    LocationUtils::redirectInternal('/404');
+    exit;
+}
 $paymentsRepo = new OrdersPaymentsRepository();
 $payment = $paymentsRepo->getOne(["id" => $paymentId]);
 
-if (!$payment || $payment->id_order != $decoded["order_id"]) {
+if (!$payment || (int)$payment->id_order !== $decoded['order_id']
+    || !in_array(trim((string)$payment->payment_concept), ['Gratuity/Tip','Tip Receipt','💝 Tip Receipt','tip_receipt'], true)) {
     LocationUtils::redirectInternal("/404");
 }
 
@@ -34,8 +42,8 @@ if ($isUrl) {
     try {
         $context = stream_context_create([
             'ssl' => [
-                'verify_peer' => false,
-                'verify_peer_name' => false,
+                'verify_peer' => true,
+                'verify_peer_name' => true,
             ],
             'http' => [
                 'ignore_errors' => true,

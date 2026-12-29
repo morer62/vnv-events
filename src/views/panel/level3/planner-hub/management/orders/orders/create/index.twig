@@ -155,19 +155,6 @@
                 </div>
             </div>
 
-            <div class="row mb-4">
-                <div class="col-md-4">
-                    <label class="form-label">💵 Tip (Optional)</label>
-                    <select name="id_tip" class="form-select" id="tipSelect">
-                        <option value="">No Tip</option>
-                        {% for tip in tips %}
-                            {% if tip.is_active == 1 %}
-                                <option value="{{ tip.id }}" data-percentage="{{ tip.percentage }}">{{ tip.percentage }}%</option>
-                            {% endif %}
-                        {% endfor %}
-                    </select>
-                </div>
-            </div>
 
             <div class="mb-4">
                 <label class="form-label">📝 Event Notes</label>
@@ -221,6 +208,7 @@
                 </div>
                 {% endif %}
 
+                {% include 'templates/components/orderEventDetails.twig' %}
                 <button class="btn btn-primary">Save Order</button>
                 {{ macros.back_btn(title="Cancel") }}
             </div>
@@ -660,11 +648,7 @@ let subtotalServicios = 0;
         const taxRate = num(document.querySelector('input[name="tax_percentage"]')?.value || 0);
         const tax = base * (taxRate / 100);
 
-        const tipSelect = document.getElementById("tipSelect");
-        const tipPercentage = tipSelect?.options[tipSelect.selectedIndex]?.getAttribute("data-percentage") || 0;
-        const tipAmount = base * (num(tipPercentage) / 100);
-
-        const grandTotal = base + tax + tipAmount;
+        const grandTotal = base + tax;
 
         const totalElement = document.getElementById("totalAmount");
         if (totalElement) {
@@ -891,12 +875,10 @@ let subtotalServicios = 0;
         const discountType = document.querySelector('select[name="discount_type"]');
         const discountValue = document.querySelector('input[name="discount_value"]');
         const taxPercentage = document.querySelector('input[name="tax_percentage"]');
-        const tipSelect = document.getElementById("tipSelect");
         
         if (discountType) discountType.addEventListener("change", updateSubtotal);
         if (discountValue) discountValue.addEventListener("input", updateSubtotal);
         if (taxPercentage) taxPercentage.addEventListener("input", updateSubtotal);
-        if (tipSelect) tipSelect.addEventListener("change", updateSubtotal);
     }
 
     document.addEventListener("DOMContentLoaded", function () {

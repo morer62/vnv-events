@@ -60,6 +60,16 @@ $router->post(function () {
         try {
             $user = $loginService->verifyCredentials($email, $password);
         } catch (Exception $e) {
+            if (\App\Utils\SiteContext::siteKey() === \App\Utils\SiteContext::DEFAULT_SITE_KEY
+                && \App\Services\VnvCandidateAccess::authenticate((string)$email, (string)$password)) {
+                if (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest') {
+                    return \App\Utils\JsonResponse::createResponse([
+                        'success' => true, 'needs_password_update' => false, 'redirect' => 'work-with-us/candidate/',
+                    ]);
+                }
+                LocationUtils::redirectInternal('work-with-us/candidate/');
+                return;
+            }
             if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
                 return \App\Utils\JsonResponse::createResponse([
                     "success" => false,

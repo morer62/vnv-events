@@ -13,7 +13,6 @@ use App\Repositories\OrdersServiceRepository;
 use App\Repositories\OrdersServicesAssignedRepository;
 use App\Repositories\OrdersPaymentSplitRepository;
 use App\Services\NotificationService;
-use App\Repositories\TipsRepository;
 
 
 
@@ -30,7 +29,6 @@ $router->get(callback: function () {
     $servicesRepo = new OrdersServiceRepository();
     $assignedRepo = new OrdersServicesAssignedRepository();
     $docRepo = new \App\Repositories\DocumentsLogsRepository();
-    $tipsRepo = new TipsRepository();
     $user = LoginService::getSession();
 
     $id = $_GET["id"] ?? null;
@@ -114,15 +112,15 @@ $router->get(callback: function () {
         $services = $servicesRepo->getAllBy([...LoginService::getOwnerAsArray(), "is_archived" => 0]);
     }
 
-    $tips = $tipsRepo->getActiveTips();
     
     return TemplateResponse::render(__DIR__ . "/index.twig", [
             ...$context,
             "order" => $order,
+            "vnv_event_details" => \App\Services\OrderEventDetails::enabled((int)$order->id_owner),
             "clients" => $clients,
             "contracts" => $contracts,
             "services" => $services,
-            "tips" => $tips,
+            "legacy_tip_percentage" => !empty($order->id_tip) ? (float)((new \App\Repositories\TipsRepository())->getOne(["id" => $order->id_tip])->percentage ?? 0) : 0,
             "assigned" => $assignedRepo->getAllBy([
                 "id_order" => $order->id
             ]),
@@ -186,19 +184,6 @@ $router->post(function () {
     // Si ya se ha recibido pago, permitir edición limitada (fecha, dirección, hora inicio, contrato)
     $isLimited = ($order->status_workflow === 'INVOICE_PARTIAL' || $order->status_workflow === 'INVOICE_PAID');
 
-    // Si hay split registrado y es "split"
-    if ($split && $split->split_type === 'split') {
-        $totalNew = $repo->calculateTotal($id); // según los nuevos servicios
-        $alreadyPaid = $split->first_amount;
-
-        if ($totalNew <= $alreadyPaid) {
-            // Mostrar opción: "Marcar como pagado completo"
-            $canClose = true;
-        } else {
-            $newSecondAmount = $totalNew - $alreadyPaid;
-            $splitRepo->updateSecondAmount($id, $newSecondAmount);
-        }
-    }
 
     $totalTeamNeeded = isset($_POST["total_team_needed"]) ? (int) $_POST["total_team_needed"] : 0;
 
@@ -219,7 +204,6 @@ $router->post(function () {
         }
     }
 
-    $id_tip = !empty($_POST["id_tip"]) ? $_POST["id_tip"] : null;
     
     if ($isLimited) {
         $data = [
@@ -229,7 +213,6 @@ $router->post(function () {
             "address" => $_POST["address"],
             "notes" => $_POST["notes"] ?? "",
             "proposal_requires_approval" => isset($_POST["proposal_requires_approval"]) ? 1 : 0,
-            "id_tip" => $id_tip,
         ];
     } else {
         // Normalizar método de pago (split)
@@ -251,10 +234,9 @@ $router->post(function () {
             "start_time" => $_POST["start_time"],
             "end_time" => $_POST["end_time"],
             "address" => $_POST["address"],
-            "discount_type" => $_POST["discount_type"] ?? "amount",
-            "discount_value" => $_POST["discount_value"] ?? 0,
+            "discount_type" => \App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($order->is_gourmet_to_go) && empty($isGourmet) ? 'amount' : ($_POST["discount_type"] ?? "amount"),
+            "discount_value" => \App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($order->is_gourmet_to_go) && empty($isGourmet) ? round((float)$actual_discount_value, 2) : ($_POST["discount_value"] ?? 0),
             "tax_percentage" => $_POST["tax_percentage"] ?? 0,
-            "id_tip" => $id_tip,
             "notes" => $_POST["notes"] ?? "",
             "proposal_requires_approval" => isset($_POST["proposal_requires_approval"]) ? 1 : 0,
             "total_team_needed" => $totalTeamNeeded,
@@ -269,6 +251,15 @@ $router->post(function () {
         }
     }
 
+    if (isset($_POST['event_details_present']) && \App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($isGourmet)) {
+        try {
+            $data += \App\Services\OrderEventDetails::fromForm($_POST, (string)$_POST['event_date'], (string)$_POST['start_time'], (string)$_POST['end_time']);
+        } catch (\DomainException $error) {
+            MessageUtil::setMessage($error->getMessage());
+            LocationUtils::redirectInternal("panel/planner-hub/management/orders/orders/edit?id=" . (int)$id);
+            return;
+        }
+    }
     $repo->update($data, ["id" => $id]);
 
     // Actualizar servicios sólo si no es edición limitada
@@ -329,6 +320,12 @@ $router->post(function () {
 
     // 🔔 Notificar al cliente y al owner sobre la edición de la orden
     $order = $repo->getOne(["id" => $id]);
+    if ($order && !$isLimited && $split && $split->split_type === 'split') {
+        $remaining = round($repo->calculateTotal($id) - (float)$split->first_amount, 2);
+        if ($remaining > 0) {
+            $splitRepo->updateSecondAmount($id, $remaining);
+        }
+    }
     try {
         if ($order) {
             NotificationService::sendToUsers(

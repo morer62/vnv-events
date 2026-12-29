@@ -1,6 +1,8 @@
 <?php
 
 use App\Repositories\VnvRecruitmentRepository;
+use App\Repositories\VnvStaffRolesRepository;
+use App\Services\VnvStaffRoles;
 use App\Services\LoginService;
 use App\Services\VnvRecruitment;
 use App\Utils\LocationUtils;
@@ -21,10 +23,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && array_key_exists('name', $_GET)
 
 header('Cache-Control: private, no-store');
 $repository = new VnvRecruitmentRepository(VnvRecruitment::owner());
+$roleRepo = new VnvStaffRolesRepository(VnvRecruitment::owner());
+$verified = (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) === (int)$user->getId();
 $roles = VnvRecruitment::roles();
 $rosterStages = VnvRecruitment::STAGES + ['inactive' => 'Inactive account or institution'];
 $router = new Router();
-$router->get(static function () use ($user, $repository, $roles, $rosterStages) {
+$router->get(static function () use ($user, $repository, $roles, $rosterStages, $roleRepo, $verified) {
     $id = max(0, (int)($_GET['id'] ?? 0));
     if (isset($_GET['resume'])) {
         $resume = $repository->resume($id);
@@ -60,14 +64,23 @@ $router->get(static function () use ($user, $repository, $roles, $rosterStages) 
     }
     $filter = array_keys(VnvRecruitment::DEPARTMENTS[$department]['roles'] ?? []);
     $linkedMember = $selected && $selected->user_id ? $repository->member((int)$selected->user_id) : false;
-    $roster = !$selected && $scope !== 'applications' ? $repository->roster() : [];
+    $teamId = (int)($_GET['team'] ?? 0);
+    $teamMember = $teamId && !$selected ? $repository->member($teamId) : false;
+    if ($teamId && (!$teamMember || $teamMember->status !== 'staff' || !$verified)) {
+        http_response_code(403);
+        return;
+    }
+    $subject = $selected ? 'a' . $selected->id : ($teamMember
+        ? VnvStaffRolesRepository::subject($teamId, $teamMember->application_id) : null);
+    $reviews = $verified && $subject ? $roleRepo->reviews($subject) : [];
+    $roster = !$teamMember && !$selected && $scope !== 'applications' ? $repository->roster() : [];
     $rosterRows = array_filter($roster, static function (object $member) use ($scope, $roles, $department): bool {
         $memberDepartment = $roles[$member->role_key]['department'] ?? 'unassigned';
         return ($member->status === 'staff') === ($scope === 'active')
             && ($department === '' || $department === $memberDepartment);
     });
     uasort($rosterRows, static fn (object $first, object $second): int => strcasecmp($first->name, $second->name));
-    $rows = $selected || $scope === 'active' || $department === 'unassigned'
+    $rows = $teamMember || $selected || $scope === 'active' || $department === 'unassigned'
         ? [] : $repository->page($scope, $filter, ($page - 1) * 40, array_keys($roster));
     $groups = [];
     foreach (array_slice($rows, 0, 40) as $row) {
@@ -81,6 +94,12 @@ $router->get(static function () use ($user, $repository, $roles, $rosterStages) 
         'stages' => $rosterStages, 'tracks' => VnvRecruitment::TRACKS, 'counties' => VnvRecruitment::COUNTIES,
         'roles' => $roles, 'departments' => VnvRecruitment::DEPARTMENTS, 'groups' => $groups, 'application' => $selected,
         'roster' => $rosterRows, 'linked_member' => $linkedMember,
+        'verified' => $verified, 'team_member' => $teamMember, 'subject' => $subject,
+        'catalog' => $verified && $subject ? $roleRepo->catalog() : [], 'reviews' => $reviews,
+        'role_statuses' => VnvStaffRoles::STATUSES, 'transitions' => VnvStaffRoles::TRANSITIONS,
+        'history' => $verified && $subject ? $roleRepo->history($subject) : [],
+        'can_activate' => $verified && $selected && $selected->status === 'approved' && $repository->candidateVerified($id),
+        'approved_role' => in_array('approved', array_column($reviews, 'status'), true),
         'lookup_name' => $selected && is_string($_GET['lookup'] ?? null) ? mb_substr($_GET['lookup'], 0, 100) : '',
         'references' => $selected ? (json_decode($selected->reference_contacts ?? '', true) ?: []) : [],
         'weekdays' => VnvRecruitment::WEEKDAYS,
@@ -91,7 +110,7 @@ $router->get(static function () use ($user, $repository, $roles, $rosterStages) 
     ]);
 });
 
-$router->post(static function () use ($repository) {
+$router->post(static function () use ($repository, $roleRepo, $user, $verified) {
     $id = max(0, (int)($_POST['id'] ?? 0));
     $redirect = VnvRecruitment::PANEL . '?id=' . $id;
     if (is_string($_POST['lookup'] ?? null) && $_POST['lookup'] !== '') {
@@ -100,7 +119,17 @@ $router->post(static function () use ($repository) {
     $action = $_POST['action'] ?? '';
     try {
         VnvRecruitment::requireToken('staff', $_POST['_token'] ?? null);
-        if (in_array($action, ['archive_member', 'restore_member'], true)) {
+        if (in_array($action, ['role_review', 'activate_candidate'], true) && !$verified) {
+            throw new DomainException('Please sign in again to manage roles.');
+        }
+        if ($action === 'role_review' && !$id) {
+            $teamId = (int)($_POST['team'] ?? 0);
+            $member = $repository->member($teamId);
+            if (!$member || $member->status !== 'staff') {
+                throw new DomainException('Active staff member required.');
+            }
+            $redirect = VnvRecruitment::PANEL . '?team=' . $teamId;
+        } elseif (in_array($action, ['archive_member', 'restore_member'], true)) {
             $scope = $action === 'archive_member' ? 'active' : 'archived';
             $redirect = VnvRecruitment::PANEL . '?scope=' . $scope;
             $department = $_POST['department'] ?? '';
@@ -111,6 +140,25 @@ $router->post(static function () use ($repository) {
             throw new DomainException('Application not found.');
         }
         switch ($action) {
+            case 'activate_candidate':
+                if (($_POST['phone_confirmed'] ?? '') !== '1') {
+                    throw new DomainException('Confirm the phone number with the applicant before activation.');
+                }
+                $repository->activateCandidate($id);
+                $message = 'Level 4 Team Member created.';
+                break;
+            case 'role_review':
+                if ($id) {
+                    $app = $repository->find($id);
+                    if ($app->user_id && ($repository->member((int)$app->user_id)->status ?? '') !== 'staff') {
+                        throw new DomainException('Active staff member required.');
+                    }
+                }
+                $subject = $id ? 'a' . $id : VnvStaffRolesRepository::subject($teamId, $member->application_id);
+                $roleRepo->change($subject, (string)($_POST['role'] ?? ''), (string)($_POST['status'] ?? ''),
+                    $_POST['interview_at'] ?? null, (int)$user->getId(), true);
+                $message = 'Role review saved.';
+                break;
             case 'archive_member':
             case 'restore_member':
                 $archiving = $action === 'archive_member';

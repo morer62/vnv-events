@@ -14,9 +14,9 @@ final class VnvRecruitmentRepository
 {
     private Connection $db;
 
-    public function __construct(private int $owner)
+    public function __construct(private int $owner, ?Connection $connection = null)
     {
-        $this->db = new Connection();
+        $this->db = $connection ?? new Connection();
     }
 
     private function query(string $sql, array $params = []): Connection
@@ -48,6 +48,7 @@ final class VnvRecruitmentRepository
             $this->db->bind(':extension', $resume['extension']);
             $this->db->bind(':bytes', $resume['bytes'], PDO::PARAM_LOB);
             $this->db->execute();
+            (new VnvStaffRolesRepository($this->owner, $this->db))->seed($id, $application);
             $this->db->commit();
             return $id;
         } catch (Throwable $e) {
@@ -63,6 +64,116 @@ final class VnvRecruitmentRepository
     {
         $this->query('UPDATE vnv_recruitment_applications SET notified_at=UTC_TIMESTAMP() WHERE id_owner=:owner AND id=:id',
             ['id' => $id])->execute();
+    }
+
+    public function reserveCandidate(int $id, string $hash): bool
+    {
+        $this->query("INSERT INTO vnv_candidate_access (id_owner,application_id,verification_hash,expires_at)
+            SELECT a.id_owner,a.id,:hash,UTC_TIMESTAMP() + INTERVAL 24 HOUR
+            FROM vnv_recruitment_applications a
+            WHERE a.id_owner=:owner AND a.id=:id AND a.status='new' AND a.user_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email=a.email)", ['hash' => $hash, 'id' => $id])->execute();
+        return $this->db->rowCount() === 1;
+    }
+
+    public function verifyCandidate(string $hash, string $passwordHash): int
+    {
+        $this->db->beginTransaction();
+        try {
+            $row = $this->query("SELECT a.id FROM vnv_candidate_access c
+                JOIN vnv_recruitment_applications a ON a.id_owner=c.id_owner AND a.id=c.application_id
+                WHERE c.id_owner=:owner AND c.verification_hash=:hash AND c.expires_at>UTC_TIMESTAMP()
+                  AND c.verified_at IS NULL AND c.activated_at IS NULL AND a.user_id IS NULL
+                  AND a.status IN ('new','virtual','onsite','training','approved')
+                  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email=a.email)
+                FOR UPDATE", ['hash' => $hash])->fetchOne();
+            if (!$row) {
+                throw new DomainException('This verification link is invalid or expired.');
+            }
+            $this->query('UPDATE vnv_candidate_access SET verification_hash=NULL,expires_at=NULL,
+                verified_at=UTC_TIMESTAMP(),password_hash=:password WHERE id_owner=:owner AND application_id=:id',
+                ['id' => (int)$row->id, 'password' => $passwordHash])->execute();
+            $this->db->commit();
+            return (int)$row->id;
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    private function candidate(string $condition, array $params): object|false
+    {
+        return $this->query("SELECT a.id,a.first_name,a.last_name,a.status,a.role_key,
+                a.additional_roles,a.availability_schedule,a.virtual_at,a.onsite_at,a.training_date,a.training_end,
+                c.password_hash FROM vnv_candidate_access c
+            JOIN vnv_recruitment_applications a ON a.id_owner=c.id_owner AND a.id=c.application_id
+            WHERE c.id_owner=:owner AND c.verified_at IS NOT NULL AND c.activated_at IS NULL
+              AND c.password_hash IS NOT NULL AND a.user_id IS NULL
+              AND a.status IN ('new','virtual','onsite','training','approved')
+              AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email=a.email)
+              AND $condition", $params)->fetchOne();
+    }
+
+    public function candidateByEmail(string $email): object|false
+    {
+        return $this->candidate('a.email=:email', ['email' => $email]);
+    }
+
+    public function candidateById(int $id): object|false
+    {
+        $account = $this->candidate('a.id=:id', ['id' => $id]);
+        if ($account) {
+            unset($account->password_hash);
+        }
+        return $account;
+    }
+
+    public function candidateVerified(int $id): bool
+    {
+        return (bool)$this->candidateById($id);
+    }
+
+    /** Move the one verified hash, institution relationship and staff link in a single transaction. */
+    public function activateCandidate(int $id): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $row = $this->query("SELECT a.first_name,a.last_name,a.email,a.phone,c.password_hash
+                FROM vnv_recruitment_applications a JOIN vnv_candidate_access c
+                    ON c.application_id=a.id AND c.id_owner=a.id_owner
+                WHERE a.id_owner=:owner AND a.id=:id AND a.status='approved' AND a.completed_at IS NOT NULL
+                    AND a.user_id IS NULL AND c.verified_at IS NOT NULL AND c.activated_at IS NULL
+                    AND c.password_hash IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email=a.email)
+                FOR UPDATE", ['id' => $id])->fetchOne();
+            $reviews = (new VnvStaffRolesRepository($this->owner, $this->db))->reviews('a' . $id);
+            if (!$row || !in_array('approved', array_column($reviews, 'status'), true)) {
+                throw new DomainException('Verify the email, complete training and approve a role before activation.');
+            }
+            $institution = $this->query('SELECT ip.id FROM institution_profile ip JOIN users u ON u.id=ip.id_owner
+                WHERE ip.id_owner=:owner AND u.level=1 AND u.is_active=1 LIMIT 1', [])->fetchOne();
+            if (!$institution) {
+                throw new DomainException('No active VNV institution found.');
+            }
+            $this->query("INSERT INTO users (name,lastname,email,password,password_updated,phone,phone_validation,
+                    phone_code,membership_due_date,level,id_owner,is_active)
+                VALUES (:first,:last,:email,:hash,1,:phone,1,'',NULL,4,:owner,1)", [
+                'first' => $row->first_name, 'last' => $row->last_name, 'email' => $row->email,
+                'hash' => $row->password_hash, 'phone' => \App\Utils\FormatPhone::formatPhone($row->phone),
+            ])->execute();
+            $user = (int)$this->db->lastId();
+            $this->db->query('INSERT INTO user_institutions (user_id,institution_id,is_active,created_at,updated_at)
+                VALUES (:id,:institution,1,NOW(),NOW())');
+            $this->db->bind(':id', $user);
+            $this->db->bind(':institution', (int)$institution->id);
+            $this->db->execute();
+            if (!$this->linkApproved($user, $row->email)) {
+                throw new DomainException('The account could not be linked.');
+            }
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
     }
 
     public function find(int $id): object|false
@@ -156,7 +267,14 @@ final class VnvRecruitmentRepository
                     WHERE ui.user_id=u.id AND ui.is_active=1 AND ip.id_owner=a.id_owner))",
             ['user_id' => $userId, 'email' => strtolower(trim($email))]);
         $db->execute();
-        return $db->rowCount() === 1;
+        if ($db->rowCount() !== 1) {
+            return false;
+        }
+        $this->query('UPDATE vnv_candidate_access c JOIN vnv_recruitment_applications a
+            ON a.id_owner=c.id_owner AND a.id=c.application_id
+            SET c.password_hash=NULL,c.verification_hash=NULL,c.expires_at=NULL,c.activated_at=UTC_TIMESTAMP()
+            WHERE c.id_owner=:owner AND a.user_id=:user_id', ['user_id' => $userId])->execute();
+        return true;
     }
 
     public function linkExisting(int $id): bool
@@ -186,7 +304,7 @@ final class VnvRecruitmentRepository
         $userFilter = $userId === null ? '' : ' AND user_id=:user_id';
         $params = $userId === null ? [] : ['user_id' => $userId];
         return array_column($this->query(
-            "SELECT id,user_id,role_key,status,expected_hourly_min,expected_hourly_max FROM vnv_recruitment_applications
+            "SELECT id,user_id,role_key,status,availability_schedule,expected_hourly_min,expected_hourly_max FROM vnv_recruitment_applications
              WHERE id_owner=:owner AND user_id IS NOT NULL$userFilter", $params
         )->fetchAll(), null, 'user_id');
     }
@@ -223,6 +341,7 @@ final class VnvRecruitmentRepository
                 'role_name' => $account->role_name,
                 'application_id' => $application->id ?? null,
                 'role_key' => $application->role_key ?? null,
+                'availability_schedule' => $application->availability_schedule ?? null,
                 'expected_hourly_min' => $application->expected_hourly_min ?? null,
                 'expected_hourly_max' => $application->expected_hourly_max ?? null,
                 'status' => $activeAccount ? ($statuses[$account->id] ?? $application->status ?? 'staff') : 'inactive',

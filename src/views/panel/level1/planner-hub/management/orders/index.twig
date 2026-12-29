@@ -64,9 +64,16 @@
             <div class="col-12 col-md-4 col-lg-3 mb-4">
                 <div class="card border-0 shadow-sm h-100">
                     <div class="card-body text-center py-4">
-                        <h5 class="card-title mb-2 text-muted">Tips</h5>
-                        <p class="card-text small text-muted">Configure tip percentages for orders.</p>
-                        <a href="{{ path('panel/planner-hub/management/orders/tips') }}" class="btn btn-primary btn-sm mt-2">Go to Tips</a>
+                        {% if vnv_staff_access %}
+                            <h5 class="card-title mb-2 text-muted">Event closeout</h5>
+                            <p class="card-text small text-muted">Review client feedback and confirm the team before distributing tips.</p>
+                            <a href="{{ path('panel/planner-hub/management/payroll/pending-tips') }}" class="btn btn-primary btn-sm mt-2">Pending Tips</a>
+                            <a href="{{ path('panel/planner-hub/management/orders/feedback') }}" class="btn btn-outline-primary btn-sm mt-2">Event Feedback</a>
+                        {% else %}
+                            <h5 class="card-title mb-2 text-muted">Tips</h5>
+                            <p class="card-text small text-muted">Configure tip percentages for orders.</p>
+                            <a href="{{ path('panel/planner-hub/management/orders/tips') }}" class="btn btn-primary btn-sm mt-2">Go to Tips</a>
+                        {% endif %}
                     </div>
                 </div>
             </div>

@@ -62,7 +62,7 @@ $router->get(function () {
         $payload = [
             'order_id' => $orderId,
             'user_id' => (int)($order->id_client ?? $user->getId()),
-            'exp' => time() + (86400 * 30),
+            'exp' => \App\Services\OrderAccessLink::expires((string)($order->event_end_date ?? $order->event_date ?? '')),
         ];
         $payload['hash'] = hash_hmac('sha256', json_encode([
             'order_id' => $payload['order_id'],
@@ -71,7 +71,7 @@ $router->get(function () {
         ]), $secret);
 
         $order->contract_token = base64_encode(json_encode($payload));
-        $order->action_url = $appUrl . '/order-access?token=' . $order->contract_token;
+        $order->action_url = $appUrl . '/order-access?token=' . urlencode($order->contract_token);
 
         $orderBalance = 0.0;
         foreach ($suborderRepo->getByOrder($orderId) as $suborder) {
@@ -163,8 +163,12 @@ $router->get(function () {
     }
 
     $musicSessions = array_slice($sessionsRepo->getPublicSessionsByPlatform(null, null, null), 0, 3);
-    $rewards = ['available_points'=>0,'pending_points'=>0,'available_value'=>0,'pending_value'=>0];
-    try { $rewards=(new LoyaltyRewardsService())->balance((int)$user->getOwner(),(int)$user->getId()); }
+    $rewards = null;
+    try {
+        if ((int)($_SESSION['vnv_credentials_verified_for'] ?? 0) === (int)$user->getId()) {
+            $rewards = (new LoyaltyRewardsService())->balance((int)$user->getOwner(), (int)$user->getId());
+        }
+    }
     catch (Throwable $e) { error_log('[Level5 home] Rewards summary failed: '.$e->getMessage()); }
 
     return TemplateResponse::render(__DIR__ . '/index.twig', [

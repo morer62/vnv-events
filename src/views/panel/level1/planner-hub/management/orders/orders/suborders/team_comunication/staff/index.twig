@@ -23,6 +23,7 @@
   <section class="mb-5">
     <h3 class="fw-bold mb-4">👥 Staff Management</h3>
     
+    {% include 'panel/shared/staff/_invite_filter.twig' %}
     <div class="row">
       <!-- Available Staff -->
       <div class="col-md-6">
@@ -50,6 +51,8 @@
                       <span class="badge bg-success">Invited</span>
                     {% else %}
                       <form method="post" style="display:inline;">
+                        <input type="hidden" name="_token" value="{{ invite_csrf|default('') }}">
+                        <input type="hidden" name="role" value="{{ role_filter|default('') }}">
                         <input type="hidden" name="id" value="{{ id }}">
                         <input type="hidden" name="id_user" value="{{ member.id }}">
                         <input type="hidden" name="action" value="invite">
@@ -94,6 +97,7 @@
                       </small>
                     </div>
                     <form method="post" style="display:inline;">
+                      <input type="hidden" name="_token" value="{{ invite_csrf|default('') }}">
                       <input type="hidden" name="id" value="{{ id }}">
                       <input type="hidden" name="id_user" value="{{ invite.id_user }}">
                       <input type="hidden" name="action" value="remove">

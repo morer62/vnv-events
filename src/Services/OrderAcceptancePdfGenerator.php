@@ -33,7 +33,7 @@ class OrderAcceptancePdfGenerator
             throw new Exception('Order not found');
         }
 
-        $client = $userRepo->getOne(['id' => $order->id_client]);
+        $client = $userRepo->getOne(['id' => $order->id_client], ['name','lastname','email','phone']) ?? (object)[];
         $institution = $institutionRepo->getByOwner((int)$order->id_owner);
         $institutionData = $institution ? json_decode(json_encode($institution), true) : [];
         $template = $templateRepo->getOrCreateByOwner((int)$order->id_owner);
@@ -51,7 +51,6 @@ class OrderAcceptancePdfGenerator
         $companyEmail = $institutionData['email'] ?? '';
         $companyPhone = $institutionData['phone'] ?? '';
         $clientName = trim((string)(($client->name ?? '') . ' ' . ($client->lastname ?? ''))) ?: ($client->email ?? 'Client');
-        $clientEmail = $client->email ?? '';
 
         $signatureHtml = '<div class="signature-text">' . htmlspecialchars($typedInitials ?: $clientName) . '</div>';
         if ($signatureImagePath) {
@@ -72,9 +71,6 @@ class OrderAcceptancePdfGenerator
                 .bar { height: 4px; background: #0b8f84; margin: 14px 0 22px; }
                 h1 { font-size: 24px; margin: 0 0 4px; color: #111820; }
                 .subtitle { color: #52606b; margin-bottom: 18px; }
-                .grid { display: table; width: 100%; border-collapse: collapse; margin: 18px 0; }
-                .row { display: table-row; }
-                .cell { display: table-cell; width: 33.33%; border: 1px solid #d8e0e6; padding: 10px; vertical-align: top; }
                 .label { color: #52606b; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; font-weight: bold; margin-bottom: 4px; }
                 .value { font-size: 11px; color: #152026; }
                 .acceptance { border: 1px solid #cfe5e2; background: #f4fbfa; padding: 14px; margin: 18px 0; }
@@ -101,24 +97,7 @@ class OrderAcceptancePdfGenerator
             <h1>Order Receipt Acceptance</h1>
             <div class="subtitle">Confirmation of receipt in accordance with the amount paid for Order VNV-341' . (int)$order->id . '.</div>
 
-            <div class="grid">
-                <div class="row">
-                    <div class="cell">
-                        <div class="label">Client</div>
-                        <div class="value">' . htmlspecialchars($clientName) . '</div>
-                        <div class="value">' . htmlspecialchars($clientEmail) . '</div>
-                    </div>
-                    <div class="cell">
-                        <div class="label">Event</div>
-                        <div class="value">' . htmlspecialchars(date('F j, Y', strtotime((string)$order->event_date))) . '</div>
-                        <div class="value">' . htmlspecialchars((string)($order->start_time ?? '')) . ' - ' . htmlspecialchars((string)($order->end_time ?? '')) . '</div>
-                    </div>
-                    <div class="cell">
-                        <div class="label">Location</div>
-                        <div class="value">' . htmlspecialchars((string)($order->address ?? '')) . '</div>
-                    </div>
-                </div>
-            </div>
+            ' . OrderEventDetails::pdfHeader($order, $client) . '
 
             <div class="acceptance">' . $acceptanceText . '</div>
 

@@ -92,7 +92,7 @@ class SquareProvider extends AbstractPaymentProvider
             $amountMoney->setCurrency(strtoupper($this->currency));
 
             // Create payment request
-            $idempotencyKey = uniqid('payment_', true);
+            $idempotencyKey = $metadata['idempotency_key'] ?? uniqid('payment_', true);
             $body = new CreatePaymentRequest([
                 'sourceId' => $token,
                 'idempotencyKey' => $idempotencyKey,
@@ -120,7 +120,6 @@ class SquareProvider extends AbstractPaymentProvider
             }
 
             // Same API as SquareServiceV2: $client->payments->create()
-            $this->logError("Square charge attempt - LocationID: {$this->locationId}, Amount: {$amount}, Token: " . substr($token, 0, 20) . "...");
             $response = $this->square->payments->create($body);
 
             $errors = $response->getErrors();

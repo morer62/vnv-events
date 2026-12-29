@@ -18,8 +18,10 @@ class OrderAccessSavedPaymentMethodService
         $session = LoginService::getSession();
         $clientId = (int)($order->id_client ?? 0);
         $supportsFuture = in_array($providerType, ['stripe', 'square'], true);
-        $canUseSaved = $session && (int)$session->getLevel() === 5 && (int)$session->getId() === $clientId && $supportsFuture;
-        $canUseRewards = $allowRewards && $session && (int)$session->getLevel() === 5 && (int)$session->getId() === $clientId;
+        $canUseSaved = $session && (int)$session->getLevel() === 5 && (int)$session->getId() === $clientId
+            && (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) === $clientId && $supportsFuture;
+        $canUseRewards = $allowRewards && $session && (int)$session->getLevel() === 5 && (int)$session->getId() === $clientId
+            && (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) === $clientId;
         $rewards = $canUseRewards ? (new LoyaltyRewardsService())->balance($businessId, $clientId, 'vnvevents') : null;
 
         return [
@@ -41,7 +43,8 @@ class OrderAccessSavedPaymentMethodService
 
         $session = LoginService::getSession();
         $clientId = (int)($order->id_client ?? 0);
-        if (!$session || (int)$session->getLevel() !== 5 || (int)$session->getId() !== $clientId) {
+        if (!$session || (int)$session->getLevel() !== 5 || (int)$session->getId() !== $clientId
+            || (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) !== $clientId) {
             throw new \RuntimeException('Please log in as the order client to use rewards.');
         }
 
@@ -116,7 +119,8 @@ class OrderAccessSavedPaymentMethodService
 
         if ($savedMethodId > 0) {
             $session = LoginService::getSession();
-            if (!$session || (int)$session->getLevel() !== 5 || (int)$session->getId() !== $clientId) {
+            if (!$session || (int)$session->getLevel() !== 5 || (int)$session->getId() !== $clientId
+                || (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) !== $clientId) {
                 $this->releaseRewards($rewards['token']);
                 return ['charge' => false, 'error' => 'Please log in as the order client to use a saved payment method.'];
             }
@@ -191,6 +195,10 @@ class OrderAccessSavedPaymentMethodService
             ];
         }
 
+        if ($paymentType === 'tip') {
+            // A one-off gratuity does not authorize storing or reusing a payment method.
+            return ['charge'=>$charge, 'charged_amount'=>$amountToCharge, 'loyalty'=>$rewards, 'error'=>null];
+        }
         $card = $this->extractCardDetails($charge);
         $saved = $this->methods->recordFromSuccessfulPayment([
             'id_user_business' => $businessId,

@@ -22,6 +22,9 @@
         {% if breakClubNav %}<li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/event-productions') }}"><i data-feather="calendar"></i><span>Event Productions</span></a></li>{% endif %}
         {% if productionsCenterNav %}<li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/productions-management-center') }}"><i data-feather="layers"></i><span>Production</span></a></li>{% endif %}
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/orders/orders/execution') }}"><i data-feather="briefcase"></i><span>Event Orders</span></a></li>
+        {% if vnv_staff_access %}
+            <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/orders/feedback') }}"><i data-feather="message-square"></i><span>Event Feedback</span></a></li>
+        {% endif %}
         {% if env.SITE_KEY|default('vnvevents')|lower != 'vnvevents' %}
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/store/gourmet-express') }}"><i data-feather="coffee"></i><span>Gourmet To Go</span></a></li>
         {% endif %}

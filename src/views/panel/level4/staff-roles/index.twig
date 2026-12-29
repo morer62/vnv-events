@@ -1,0 +1,55 @@
+{% extends 'templates/base.admin.twig' %}
+{% block body %}
+<main class="container-fluid py-4">
+    <h1 class="h2 mb-3">My roles and availability</h1>
+    {% if notice %}<p role="status" class="alert {{ notice.ok ? 'alert-success' : 'alert-danger' }}">{{ notice.message }}</p>{% endif %}
+    <div class="row g-3">
+        <div class="col-lg-6">
+            {% for area, roles in areas %}
+                <section class="card mb-3"><div class="card-body">
+                    <h2 class="h5">{{ area }}</h2>
+                    {% for role in roles %}
+                        {% set review = reviews[role.role_key]|default(null) %}
+                        <div class="border-top py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <strong>{{ role.label }}</strong>
+                            {% if review %}
+                                <span>{{ statuses[review.status] }}{% if review.interview_at %} · {{ review.interview_at|date('M j, Y g:i A', false) }} ET{% endif %}</span>
+                            {% endif %}
+                            {% if not review or review.status in ['declined','revoked'] %}
+                                <form method="post">
+                                    <input type="hidden" name="_token" value="{{ csrf }}">
+                                    <input type="hidden" name="role" value="{{ role.role_key }}">
+                                    <button class="btn btn-sm btn-outline-primary" name="action" value="request">Request interview</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div></section>
+            {% endfor %}
+        </div>
+        <div class="col-lg-6">
+            <form class="card" method="post"><div class="card-body">
+                <h2 class="h5">Weekly availability</h2>
+                <p>Eastern time. For overnight shifts, enter the end time on the following day.</p>
+                <input type="hidden" name="_token" value="{{ csrf }}">
+                {% for key, day in weekdays %}
+                    {% set hours = schedule[key]|default({}) %}
+                    <fieldset class="border-top py-2">
+                        <legend class="h6">{{ day }}</legend>
+                        <div class="d-flex flex-wrap gap-2">
+                            <label>Status<select class="form-select" name="availability[{{ key }}][status]" required>
+                                <option value="">Choose</option>
+                                <option value="available" {{ hours.status|default('') == 'available' ? 'selected' }}>Available</option>
+                                <option value="unavailable" {{ hours.status|default('') == 'unavailable' ? 'selected' }}>Unavailable</option>
+                            </select></label>
+                            <label>From<input type="time" class="form-control" name="availability[{{ key }}][start]" value="{{ hours.start|default('') }}"></label>
+                            <label>Until<input type="time" class="form-control" name="availability[{{ key }}][end]" value="{{ hours.end|default('') }}"></label>
+                        </div>
+                    </fieldset>
+                {% endfor %}
+                <button class="btn btn-primary mt-3" name="action" value="availability">Save availability</button>
+            </div></form>
+        </div>
+    </div>
+</main>
+{% endblock %}

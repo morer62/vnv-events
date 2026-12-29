@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Work With Us | VNV Events</title>
+    <link rel="stylesheet" href="{{ asset_for('assets/css/vnv-recruitment.css', {v:'6'}) }}">
+</head>
+<body>
+<main class="vnv-work">
+    <section class="vnv-work-section vnv-work-wrap">
+        <h1>Work With Us</h1>
+        {% if notice %}<p role="alert">{{ notice }}</p>{% endif %}
+        {% if account %}
+            <h2>{{ account.first_name }} {{ account.last_name }}</h2>
+            <p>{{ stages[account.status] }}</p>
+            {% for role in choices %}
+                {% set review = reviews[role]|default(null) %}
+                <h3>{{ catalog[role].label }}</h3>
+                {% if review %}
+                    <p>{{ statuses[review.status] }}{% if review.interview_at %} · {{ review.interview_at|date('M j, Y g:i A', false) }} ET{% endif %}</p>
+                {% endif %}
+                {% if not review or review.status in ['revoked','declined'] %}
+                    <form method="post">
+                        <input type="hidden" name="_token" value="{{ csrf }}">
+                        <input type="hidden" name="role" value="{{ role }}">
+                        <button name="action" value="request" class="vnv-work-button">Request an interview</button>
+                    </form>
+                {% endif %}
+            {% endfor %}
+            <form method="post">
+                <input type="hidden" name="_token" value="{{ csrf }}">
+                <button name="action" value="logout" class="vnv-work-button">Sign out</button>
+            </form>
+        {% elseif verify %}
+            <form class="vnv-work-form" method="post">
+                <input type="hidden" name="_token" value="{{ csrf }}">
+                <label>New password<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+                <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+                <button class="vnv-work-button" name="action" value="verify">Verify email</button>
+            </form>
+        {% else %}
+            <a class="vnv-work-button" href="{{ path('login') }}">Sign in</a>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

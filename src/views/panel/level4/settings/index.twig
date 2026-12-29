@@ -12,6 +12,7 @@
             <div class="card-body">
                 <h2 id="vnv-staff-settings" class="h4">VNV staff roster</h2>
                 {% if staff_membership.status == 'staff' %}
+                    <a class="btn btn-outline-primary mb-3" href="{{ path('panel/staff-roles') }}">My roles and availability</a>
                     <p>Leave the active roster if you’re no longer available for event work. You can still access your account and work history.</p>
                     <form method="post">
                         <input type="hidden" name="_token" value="{{ roster_csrf }}">

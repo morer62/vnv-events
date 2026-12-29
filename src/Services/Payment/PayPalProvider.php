@@ -151,6 +151,15 @@ class PayPalProvider extends AbstractPaymentProvider
             
             $order = $orderResult['data'];
             $orderStatus = $order['status'] ?? '';
+            if (($metadata['payment_type'] ?? '') === 'tip') {
+                $unit = $order['purchase_units'][0] ?? [];
+                if (count($order['purchase_units'] ?? []) !== 1
+                    || ($unit['reference_id'] ?? '') !== 'tip-'.(int)$metadata['order_id']
+                    || (int)round((float)($unit['amount']['value'] ?? 0) * 100) !== $this->toCents($amount)
+                    || ($unit['amount']['currency_code'] ?? '') !== strtoupper($this->currency)) {
+                    return false;
+                }
+            }
             
             // Check if order is already captured
             $capture = $order['purchase_units'][0]['payments']['captures'][0] ?? null;
@@ -223,7 +232,8 @@ class PayPalProvider extends AbstractPaymentProvider
                             'currency_code' => strtoupper($this->currency),
                             'value' => number_format($amount, 2, '.', '')
                         ],
-                        'description' => $metadata['description'] ?? 'Payment to VNV Events'
+                        'description' => $metadata['description'] ?? 'Payment to VNV Events',
+                        'reference_id' => $metadata['reference_id'] ?? 'default'
                     ]
                 ],
                 'application_context' => [

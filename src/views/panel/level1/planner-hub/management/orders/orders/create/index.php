@@ -16,7 +16,6 @@ use App\Repositories\OrdersStatusHistoryRepository;
 use App\Services\NotificationService;
 use App\Services\EmailService;
 use App\Repositories\NotificationsRepository;
-use App\Repositories\TipsRepository;
 use App\Services\ManagerAvailabilityService;
 use App\Services\GourmetToGoOrder;
 use App\Services\OrderCalculatorService;
@@ -29,7 +28,6 @@ $router->get(function () {
     $serviceRepo = new OrdersServiceRepository();
     $contractRepo = new OrdersContractRepository();
     $userRepo = new UserRepository();
-    $tipsRepo = new TipsRepository();
     $user = LoginService::getSession();
 
     if ($user->getLevel() === 4) {
@@ -67,7 +65,6 @@ $router->get(function () {
         ]);
     }
 
-    $tips = $tipsRepo->getActiveTips();
     $managerDb = new Connection();
     $managerDb->query("SELECT DISTINCT u.id,u.name,u.lastname,u.email,u.level FROM users u LEFT JOIN event_manager_profiles p ON p.manager_id=u.id AND p.id_owner=:owner WHERE u.is_active=1 AND ((u.id_owner=:owner AND u.level=4 AND p.is_event_manager=1) OR (u.level=1 AND (u.id=:owner OR LOWER(u.email)=LOWER(:fallback)))) ORDER BY u.level,u.name,u.lastname");
     $managerDb->bind(':owner', $user->getOwner());
@@ -125,13 +122,13 @@ $router->get(function () {
         'base_url' => $_ENV["APP_URL"],
         "parentOrder" => $parentOrder,
         "isSubOrder" => $isSubOrder,
+            "vnv_event_details" => \App\Services\OrderEventDetails::enabled((int)$user->getOwner()),
         "can_set_gourmet" => $canSetGourmet,
         "delivery_service_ids" => $canSetGourmet ? GourmetToGoOrder::deliveryServices((int)$user->getOwner())['fee_ids'] : [],
         "prefillEmail" => $prefillEmail,
         "prefillClient" => $prefillClient,
-        "tips" => $tips
-        ,"managers" => $managers
-        ,"leadIntake" => $leadIntake
+        "managers" => $managers,
+        "leadIntake" => $leadIntake
     ]);
 });
 
@@ -200,7 +197,6 @@ $router->post(function () {
     $discount_type = $_POST["discount_type"] ?? "amount";
     $discount_value = $_POST["discount_value"] ?? 0;
     $tax_percentage = $_POST["tax_percentage"] ?? 10;
-    $id_tip = !empty($_POST["id_tip"]) ? $_POST["id_tip"] : null;
     $notes = $_POST["notes"] ?? "";
     $services = $_POST["selectedServices"] ?? "";
     $userLocalTimestamp = $_POST["user_local_timestamp"] ?? null;
@@ -315,7 +311,17 @@ $router->post(function () {
             }
         }
         
+        if (isset($_POST['event_details_present']) && \App\Services\OrderEventDetails::enabled((int)($ownerData['id_owner'] ?? $user->getOwner())) && empty($isGourmet)) {
+            try {
+                $eventDetails = \App\Services\OrderEventDetails::fromForm($_POST, (string)$date, (string)$hourStart, (string)$hourEnd);
+            } catch (\DomainException $error) {
+                MessageUtil::setMessage($error->getMessage());
+                LocationUtils::redirectInternal("panel/planner-hub/management/orders/orders/create");
+                return;
+            }
+        }
         $orderData = [
+            ...($eventDetails ?? []),
             ...$ownerData,
             ...$userIdData,
             "id_client" => $client,
@@ -327,10 +333,9 @@ $router->post(function () {
             "main_manager_id" => !empty($_POST['main_manager_id']) ? (int)$_POST['main_manager_id'] : null,
             "id_contract" => $id_contract,
             "payment_status" => "paid_full",
-            "discount_type" => $discount_type,
-            "discount_value" => $actual_discount_value,
+            "discount_type" => \App\Services\OrderEventDetails::enabled((int)($ownerData['id_owner'] ?? $user->getOwner())) ? 'amount' : $discount_type,
+            "discount_value" => round((float)$actual_discount_value, 2),
             "tax_percentage" => $tax_percentage,
-            "id_tip" => $id_tip,
             "notes" => $notes,
             "payment_split_type" => $_POST["payment_split_type"] ?? 2,
             "payment_split_percent_1" => $_POST["payment_split_percent_1"] ?? 50,
@@ -450,7 +455,7 @@ $router->post(function () {
             $payload = [
                 "order_id" => (int)$orderId,
                 "user_id" => (int)$client,
-                "exp" => time() + 60 * 60 * 24 * 30,
+                "exp" => \App\Services\OrderAccessLink::expires((string)($eventDetails['event_end_date'] ?? $date)),
             ];
             $payload["hash"] = hash_hmac("sha256", json_encode([
                 "order_id" => $payload["order_id"],
@@ -546,7 +551,7 @@ $router->post(function () {
             }
             
             if ($isSubOrder) {
-                $discountType = $db_discount_type;
+                $discountType = \App\Services\OrderEventDetails::enabled((int)($ownerData['id_owner'] ?? $user->getOwner())) ? 'amount' : $db_discount_type;
                 $discountValue = $actual_discount_value;
                 $actualDiscount = ($discountType === 'percentage') ? $subtotal * ($discountValue / 100) : $discountValue;
                 
@@ -572,13 +577,13 @@ $router->post(function () {
                 $payload = [
                     "order_id" => $parentOrderId,
                     "user_id" => $client,
-                    "exp" => time() + 60 * 60 * 24 * 30,
+                    "exp" => \App\Services\OrderAccessLink::expires((string)($eventDetails['event_end_date'] ?? $date)),
                 ];
             } else {
                 $payload = [
                     "order_id" => $orderId,
                     "user_id" => $client,
-                    "exp" => time() + 60 * 60 * 24 * 30,
+                    "exp" => \App\Services\OrderAccessLink::expires((string)($eventDetails['event_end_date'] ?? $date)),
                 ];
             }
             $payload["hash"] = hash_hmac("sha256", json_encode([

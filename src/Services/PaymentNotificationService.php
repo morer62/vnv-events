@@ -27,7 +27,8 @@ class PaymentNotificationService
         }
         
         // Obtener pagos de la orden
-        $payments = $paymentRepo->getAllBy(["id_order" => $orderId]);
+        $payments = array_filter($paymentRepo->getMainByOrder($orderId), static fn($payment) =>
+            !in_array(trim((string)($payment->payment_concept ?? '')), ['Gratuity/Tip','Tip Receipt','💝 Tip Receipt','tip_receipt'], true));
         
         // Calcular montos
         $amounts = OrderCalculatorService::calculateTotal($order);

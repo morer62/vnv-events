@@ -26,7 +26,7 @@ class TipReceiptPdfGenerator
             $order = (object)$order;
         }
 
-        $client = $userRepo->getOne(["id" => $order->id_client]);
+        $client = $userRepo->getOne(["id" => $order->id_client], ['name','lastname','email','phone']) ?? (object)[];
         $institution = $institutionRepo->getByOwner($order->id_owner);
         $institution = json_decode(json_encode($institution), true);
 
@@ -110,6 +110,7 @@ class TipReceiptPdfGenerator
             </div>
 
             <div class="receipt-title">TIP RECEIPT</div>
+            ' . OrderEventDetails::pdfHeader($order, $client) . '
 
             <div class="info-section">
                 <div class="info-row">
@@ -119,14 +120,6 @@ class TipReceiptPdfGenerator
                 <div class="info-row">
                     <div class="info-label">Order ID:</div>
                     <div class="info-value">VNV-341' . $order->id . '</div>
-                </div>
-                <div class="info-row">
-                    <div class="info-label">Client Name:</div>
-                    <div class="info-value">' . htmlspecialchars($client->name . ' ' . $client->lastname) . '</div>
-                </div>
-                <div class="info-row">
-                    <div class="info-label">Event Date:</div>
-                    <div class="info-value">' . date("F j, Y", strtotime($order->event_date)) . '</div>
                 </div>
                 <div class="info-row">
                     <div class="info-label">Order Total:</div>

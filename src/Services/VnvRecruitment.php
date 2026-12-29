@@ -200,23 +200,7 @@ final class VnvRecruitment
         if ((float)$data['expected_hourly_min'] > (float)$data['expected_hourly_max']) {
             throw new DomainException('The maximum hourly amount must be at least the minimum.');
         }
-        $availability = self::availabilityFields($post['availability'] ?? []);
-        foreach (self::WEEKDAYS as $day => $label) {
-            $hours = $availability[$day];
-            if ($hours['status'] === 'unavailable') {
-                $availability[$day] = ['status' => 'unavailable'];
-                continue;
-            }
-            if ($hours['status'] !== 'available') {
-                throw new DomainException("Choose whether you are available on $label.");
-            }
-            if (!preg_match('/\A(?:[01]\d|2[0-3]):[0-5]\d\z/', $hours['start'])
-                || !preg_match('/\A(?:[01]\d|2[0-3]):[0-5]\d\z/', $hours['end'])
-                || $hours['start'] === $hours['end']) {
-                throw new DomainException("Choose different start and end times for $label.");
-            }
-        }
-        $data['availability_schedule'] = json_encode($availability, JSON_THROW_ON_ERROR);
+        $data['availability_schedule'] = self::weeklySchedule($post['availability'] ?? []);
         $samples = array_map(static fn(string $key): string => $roles[$key]['sample'], $selectedRoles);
         foreach (['portfolio', 'video'] as $kind) {
             $field = $kind . '_url';
@@ -256,6 +240,27 @@ final class VnvRecruitment
         }
         $data['reference_contacts'] = json_encode($references, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
         return $data;
+    }
+
+    public static function weeklySchedule(mixed $input): string
+    {
+        $availability = self::availabilityFields($input);
+        foreach (self::WEEKDAYS as $day => $label) {
+            $hours = $availability[$day];
+            if ($hours['status'] === 'unavailable') {
+                $availability[$day] = ['status' => 'unavailable'];
+                continue;
+            }
+            if ($hours['status'] !== 'available') {
+                throw new DomainException("Choose whether you are available on $label.");
+            }
+            if (!preg_match('/\A(?:[01]\d|2[0-3]):[0-5]\d\z/', $hours['start'])
+                || !preg_match('/\A(?:[01]\d|2[0-3]):[0-5]\d\z/', $hours['end'])
+                || $hours['start'] === $hours['end']) {
+                throw new DomainException("Choose different start and end times for $label.");
+            }
+        }
+        return json_encode($availability, JSON_THROW_ON_ERROR);
     }
 
     public static function additionalRoles(mixed $input, string $primary): array

@@ -158,6 +158,16 @@
       line-height: 1.7;
     }
 
+    .vnv-rewards-card {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: clamp(18px, 3vw, 30px); margin-bottom: 20px; border-radius: 22px;
+      color: #153b33 !important; background: linear-gradient(115deg, #fffdf4, #eff7ee);
+      border: 1px solid #d2dfd7; text-decoration: none; box-shadow: 0 6px 24px #132c2810;
+    }
+    .vnv-rewards-card:focus-visible { outline: 3px solid #976023; outline-offset: 3px; }
+    .vnv-rewards-card strong { display: block; font-size: clamp(1.4rem, 3vw, 2.2rem); font-variant-numeric: tabular-nums; }
+    .vnv-rewards-card .vnv-rewards-caption { font-size: .9rem; font-weight: 700; color: #275e52; }
+    .vnv-rewards-card .vnv-rewards-action { font-weight: 700; color: #174a40; }
     .vnv-stat-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -469,6 +479,17 @@
   </style>
 
   <div class="vnv-shell">
+    {% if rewards %}
+    <a class="vnv-rewards-card" href="{{ path('panel/rewards') }}">
+      <div>
+        <span class="vnv-rewards-caption"><i class="fa-solid fa-gift" aria-hidden="true"></i> VNV Rewards</span>
+        <strong>{{ rewards.available_points|number_format(2) }} points · ${{ rewards.available_value|number_format(2) }} available</strong>
+        <span>Use your available points toward future purchases.</span>
+        {% if rewards.pending_points > 0 %}<small class="d-block">{{ rewards.pending_points|number_format(2) }} points pending</small>{% endif %}
+      </div>
+      <span class="vnv-rewards-action">View rewards →</span>
+    </a>
+    {% endif %}
     <section class="vnv-client-hero">
       <span class="vnv-kicker"><i class="fa-solid fa-gem"></i> VNV Client Portal</span>
       <h1>Welcome back{% if user.name is defined and user.name %}, {{ user.name }}{% endif %}. Your event life, organized.</h1>
@@ -505,7 +526,6 @@
           <strong>{{ stats.active_tickets }}</strong>
           <span>Active tickets</span>
         </a>
-        <a class="vnv-stat" href="{{ path('panel/rewards') }}"><strong>{{ rewards.available_points|number_format(2) }}</strong><span>Rewards · ${{ rewards.available_value|number_format(2) }} available{% if rewards.pending_points > 0 %} · {{ rewards.pending_points|number_format(2) }} pending{% endif %}</span></a>
       </div>
     </section>
 
@@ -617,7 +637,7 @@
           <div class="vnv-list-row">
             <div>
               <strong>Signature pending · VNV-341{{ order.id }}</strong>
-              <span>{{ order.event_date|date('M j, Y') }} · Contract/acceptance review may be required.</span>
+              <span>{{ order.event_date|date('M j, Y') }} · Review your contract.</span>
             </div>
             <a class="vnv-inline-link" href="{{ order.action_url }}" target="_blank" rel="noopener">Open</a>
           </div>

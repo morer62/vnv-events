@@ -1,0 +1,15 @@
+{% if invite_csrf|default(false) %}
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-end mb-3">
+        <input type="hidden" name="id" value="{{ id|default(order.id) }}">
+        <label>Approved role
+            <select class="form-select" name="role">
+                <option value="">Any approved role</option>
+                {% for key, item in catalog %}
+                    <option value="{{ key }}" {{ role_filter == key ? 'selected' }}>{{ item.area_label }} · {{ item.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="btn btn-outline-primary">Filter</button>
+    </form>
+    <p>Showing approved staff available for the full event with no overlapping confirmed assignments. Existing invitations remain visible.</p>
+{% endif %}

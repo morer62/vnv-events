@@ -406,8 +406,29 @@
       <a href="{{ path('panel/planner-hub/team/orders/calendar') }}" class="btn-vnv-light">
         <i class="fa-solid fa-calendar-days"></i> Calendar View
       </a>
+      {% if eventTeamAccess %}
+      <a href="{{ path('panel/planner-hub/team/payroll/tips') }}" class="btn-vnv-light"><i class="fa-solid fa-coins"></i> My Tips</a>
+      <a href="{{ path('panel/planner-hub/team/orders/feedback') }}" class="btn-vnv-light"><i class="fa-solid fa-comment-dots"></i> Event Feedback</a>
+      {% endif %}
     </div>
   </section>
+
+  {% if staffRoles is not null %}
+    <section class="card shadow-sm mb-4 border-0" aria-labelledby="team-role-summary">
+      <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="flex-grow-1">
+          <h2 class="h5 mb-2" id="team-role-summary">My roles</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge rounded-pill bg-success text-white px-3 py-2">{{ staffRoles.approved|length }} approved</span>
+            <span class="badge rounded-pill bg-warning text-dark px-3 py-2">{{ staffRoles.pending|length }} pending</span>
+          </div>
+          {% if staffRoles.approved %}<p class="mt-2 mb-0"><strong>Approved:</strong> {{ staffRoles.approved|join(' · ') }}</p>{% endif %}
+          {% if staffRoles.pending %}<p class="mt-2 mb-0"><strong>Pending:</strong> {{ staffRoles.pending|join(' · ') }}</p>{% endif %}
+        </div>
+        <a class="btn btn-dark fw-bold" href="{{ path('panel/staff-roles') }}">Roles &amp; availability</a>
+      </div>
+    </section>
+  {% endif %}
 
   {% if isEventManager %}
     <div class="alert {{ futureAvailabilityBlocks > 0 ? 'alert-info' : 'alert-warning' }} d-flex flex-wrap justify-content-between align-items-center gap-3 shadow-sm">

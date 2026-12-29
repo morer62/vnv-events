@@ -87,8 +87,10 @@ function approvedStaffCandidate(int $id): ?object
         || SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY) {
         return null;
     }
-    $application = (new VnvRecruitmentRepository(VnvRecruitment::owner()))->find($id);
-    return $application && $application->status === 'approved' && $application->completed_at ? $application : null;
+    $repo = new VnvRecruitmentRepository(VnvRecruitment::owner());
+    $application = $repo->find($id);
+    return $application && $application->status === 'approved' && $application->completed_at
+        && !$repo->candidateVerified($id) ? $application : null;
 }
 
 $router->get(function () {

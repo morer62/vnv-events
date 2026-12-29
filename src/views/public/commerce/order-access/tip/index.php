@@ -34,21 +34,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $token = $_POST["token"] ?? null;
 $cardToken = $_POST["customer_token"] ?? null;
 $savedPaymentMethodId = (int)($_POST["saved_payment_method_id"] ?? 0);
-$customerEmail = trim($_POST["customer_email"] ?? "");
-$tipAmount = floatval($_POST["tip_amount"] ?? 0);
-
-// Validar token primero
-if (!$token) {
-    echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.invalid_token')]);
+try {
+    $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+} catch (\InvalidArgumentException) {
+    http_response_code(403);
+    echo json_encode(['success'=>false, 'error'=>'Invalid or expired order link.']);
     exit;
 }
-
-$decoded = json_decode(base64_decode($token), true);
-if (!$decoded || !isset($decoded["order_id"])) {
-    echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.invalid_token')]);
-    exit;
-}
-
 $orderId = intval($decoded["order_id"]);
 $userId = intval($decoded["user_id"]);
 
@@ -59,7 +51,7 @@ if ($order) {
     $order = (object)$order;
 }
 
-if (!$order || empty($order->id_owner)) {
+if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) {
     echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.no_orders_found')]);
     exit;
 }
@@ -68,11 +60,15 @@ if (!$order || empty($order->id_owner)) {
 $userRepo = new \App\Repositories\UserRepository();
 $client = $userRepo->getOneWithoutOwnership(["id" => $order->id_client]);
 
-// Si no se proporcionó email en el POST, obtenerlo del cliente en la BD
-if (empty($customerEmail) && $client && !empty($client->email)) {
-    $customerEmail = trim($client->email);
+$customerEmail = trim((string)($client->email ?? ''));
+try {
+    $tipCents = \App\Services\EventOrderSettlement::requestedTip($order, $_POST);
+    $tipAmount = $tipCents / 100;
+} catch (\Throwable $error) {
+    http_response_code(409);
+    echo json_encode(['success'=>false,'error'=>'This order is not available for a tip. Refresh your link.']);
+    exit;
 }
-
 $paymentProvidersRepo = new PaymentProvidersRepository();
 $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
     $activeProvider = $paymentProvidersRepo->getActiveProviderForOwner($paymentOwnerId);
@@ -82,25 +78,12 @@ if (!$activeProvider || !$activeProvider->is_verified || !in_array($activeProvid
     exit;
 }
 
-// Validar campos requeridos después de intentar obtener el email del cliente
-if ((!$cardToken && $savedPaymentMethodId <= 0) || empty($customerEmail) || $tipAmount < 1) {
-    $missingFields = [];
-    if (!$cardToken) $missingFields[] = 'customer_token';
-    if (empty($customerEmail)) $missingFields[] = 'customer_email';
-    if ($tipAmount < 1) $missingFields[] = 'tip_amount';
-    
-    error_log("[TIP PAYMENT] Missing fields: " . implode(', ', $missingFields));
-    error_log("[TIP PAYMENT] POST data: " . json_encode($_POST));
-    error_log("[TIP PAYMENT] Client email from DB: " . ($client && isset($client->email) ? $client->email : 'not found'));
-    error_log("[TIP PAYMENT] Order ID: " . $orderId . ", Client ID: " . ($order->id_client ?? 'not found'));
-    
-    echo json_encode([
-        'success' => false, 
-        'error' => TranslationService::trans('planner_hub.missing_required_fields') . ' (' . implode(', ', $missingFields) . ')'
-    ]);
+if ((!$cardToken && $savedPaymentMethodId <= 0) || !filter_var($customerEmail, FILTER_VALIDATE_EMAIL)
+    || ($savedPaymentMethodId > 0 && (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) !== $userId)
+    || !empty($_POST['save_payment_method']) || !empty($_POST['auto_charge_consent'])) {
+    echo json_encode(['success'=>false,'error'=>'Check the payment method and try again.']);
     exit;
 }
-
 // Construir nombre completo del cliente
 $customerName = "";
 if ($client) {
@@ -114,6 +97,11 @@ try {
     $provider = PaymentProviderFactory::create($activeProvider);
     $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
     $savedPaymentService = new OrderAccessSavedPaymentMethodService();
+    if ($tipAmount < $provider->getMinimumAmount()) {
+        echo json_encode(['success'=>false, 'error'=>'Please enter an amount of at least $' . number_format($provider->getMinimumAmount(), 2) . '.']);
+        exit;
+    }
+    $attempt = \App\Services\EventOrderSettlement::reserveTip($order, $tipCents, $activeProvider->provider_type);
     $chargeResult = $savedPaymentService->chargeFromPost($provider, $activeProvider, $order, (int)$paymentOwnerId, $tipAmount, [
         'note' => TranslationService::trans('planner_hub.gratuity_tip_order', ['order_id' => $order->id]),
         'reference_id' => 'VNV-341' . $order->id,
@@ -122,20 +110,19 @@ try {
         'source' => 'order_access_tip',
         'order_id' => $order->id,
         'payment_type' => 'tip',
+        'idempotency_key' => $attempt,
     ]);
     $charge = $chargeResult['charge'] ?? false;
 
-    if ($charge === false) {
-        echo json_encode(['success' => false, 'error' => $chargeResult['error'] ?? TranslationService::trans('planner_hub.payment_could_not_be_processed')]);
+    if ($charge && in_array(strtolower((string)($charge->status ?? '')), ['payment_failed','failed','declined','canceled'], true)) {
+        \App\Services\EventOrderSettlement::finishTip($order, $attempt, null);
+        echo json_encode(['success'=>false, 'error'=>'The payment was declined. Please check your card.']);
         exit;
     }
-    if (isset($charge->status) && $charge->status === 'payment_failed') {
-        echo json_encode(['success' => false, 'error' => $charge->_error_details['message'] ?? TranslationService::trans('planner_hub.payment_failed')]);
-        exit;
-    }
-    if (empty($charge->paid) && (empty($charge->status) || !in_array($charge->status, ['completed', 'succeeded', 'COMPLETED'], true))) {
-        echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.payment_was_not_completed', ['status' => $charge->status ?? 'unknown'])]);
-        exit;
+    if (!$charge || empty($charge->paid) || empty($charge->id)
+        || (int)round((float)($charge->amount ?? 0)*100) !== $tipCents
+        || strtoupper((string)($charge->currency ?? '')) !== strtoupper((string)($activeProvider->currency ?? 'USD'))) {
+        throw new \RuntimeException('Unconfirmed payment.');
     }
 
     $cardBrand = null;
@@ -164,15 +151,9 @@ try {
     ];
 
     $providerName = $activeProvider->provider_type === 'stripe' ? 'Stripe' : ($activeProvider->provider_type === 'square' ? 'Square' : $activeProvider->provider_type);
-    $pdfPath = TipReceiptPdfGenerator::generateAndSave(
-        $orderId,
-        $tipAmount,
-        $providerName,
-        $cardDetails
-    );
-
+    // Persist a successful charge before attempting a PDF; a document failure must not trigger another charge.
     $paymentsRepo = new OrdersPaymentsRepository();
-    $paymentsRepo->add([
+    if (!$paymentsRepo->add([
         'id_order' => $orderId,
         'amount' => $tipAmount,
         'method' => $activeProvider->provider_type,
@@ -182,42 +163,40 @@ try {
         'card_last4' => $cardLast4,
         'card_exp_month' => $cardExpMonth,
         'card_exp_year' => $cardExpYear,
-        'payment_concept' => TranslationService::trans('planner_hub.tip_receipt'),
-        'receipt_pdf' => $pdfPath
-    ]);
-    
-    if ($pdfPath) {
-        $docRepo = new DocumentsLogsRepository();
-        
-        $isUrl = filter_var($pdfPath, FILTER_VALIDATE_URL) !== false;
-        $hash = null;
-        if (!$isUrl && file_exists($pdfPath)) {
-            $hash = hash_file("sha256", $pdfPath);
-        }
-        
-        $docRepo->add([
-            'id_order' => $orderId,
-            'id_user' => $userId,
-            'file_path' => $pdfPath,
-            'doc_type' => 'tip_receipt',
-            'hash' => $hash,
-            'ip' => $_SERVER["REMOTE_ADDR"] ?? null,
-            'user_agent' => $_SERVER["HTTP_USER_AGENT"] ?? null,
-            'extra' => json_encode(['tip_amount' => $tipAmount, 'payment_id' => $charge->id])
-        ]);
+        'payment_concept' => \App\Services\EventOrderSettlement::TIP_CONCEPT,
+    ])) {
+        throw new \RuntimeException('Payment recording needs reconciliation.');
     }
-    
-    echo json_encode([
-        'success' => true,
-        'message' => TranslationService::trans('planner_hub.tip_processed_successfully'),
-        'pdf_path' => $pdfPath
-    ]);
+    $paymentId = $paymentsRepo->getLastId();
+    if ($paymentId <= 0) throw new \RuntimeException('Missing payment reference.');
+    \App\Services\EventOrderSettlement::finishTip($order, $attempt, $paymentId);
+    try {
+        $pdfPath = TipReceiptPdfGenerator::generateAndSave($orderId, $tipAmount, $providerName, $cardDetails);
+        if ($pdfPath) {
+            $paymentsRepo->update(['receipt_pdf'=>$pdfPath], ['id'=>$paymentId, 'id_order'=>$orderId]);
+            $docRepo = new DocumentsLogsRepository();
+            $isUrl = filter_var($pdfPath, FILTER_VALIDATE_URL) !== false;
+            $hash = !$isUrl && file_exists($pdfPath) ? hash_file('sha256', $pdfPath) : null;
+            $docRepo->add([
+                'id_order' => $orderId,
+                'id_user' => $userId,
+                'file_path' => $pdfPath,
+                'doc_type' => 'tip_receipt',
+                'hash' => $hash,
+                'ip' => $_SERVER["REMOTE_ADDR"] ?? null,
+                'user_agent' => $_SERVER["HTTP_USER_AGENT"] ?? null,
+                'extra' => json_encode(['tip_amount' => $tipAmount, 'payment_id' => $charge->id])
+            ]);
+        }
+    } catch (\Throwable $error) {
+        error_log('[Tips] Receipt needs regeneration for payment #' . $paymentId);
+    }
+    echo json_encode(['success'=>true, 'message'=>TranslationService::trans('planner_hub.tip_processed_successfully')]);
     exit;
-} catch (\Exception $e) {
-    echo json_encode([
-        'success' => false,
-        'error' => $e->getMessage()
-    ]);
+} catch (\Throwable $e) {
+    error_log('[Tips] Check payment status for order #' . $orderId . ' (' . get_class($e) . ')');
+    http_response_code(409);
+    echo json_encode(['success'=>false, 'error'=>'Please contact VNV Events to confirm the payment status before trying again.']);
     exit;
 }
 

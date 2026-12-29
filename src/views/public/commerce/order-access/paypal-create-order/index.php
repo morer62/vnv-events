@@ -24,9 +24,11 @@ if (!$token) {
     exit;
 }
 
-$decoded = json_decode(base64_decode($token), true);
-if (!$decoded || !isset($decoded['order_id'])) {
-    echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.invalid_token')]);
+try {
+    $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+} catch (\InvalidArgumentException) {
+    http_response_code(403);
+    echo json_encode(['success'=>false,'error'=>'Invalid order link.']);
     exit;
 }
 
@@ -36,7 +38,7 @@ $order = $orderRepo->getByIdWithoutOwnershipCheck($orderId);
 if ($order) {
     $order = (object)$order;
 }
-if (!$order || empty($order->id_owner)) {
+if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) {
     echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.no_orders_found')]);
     exit;
 }
@@ -52,8 +54,14 @@ if (!$activeProvider || $activeProvider->provider_type !== 'paypal' || !$activeP
 $amount = null;
 $label = '';
 
-if ($tipAmount !== null && $tipAmount > 0) {
-    $amount = $tipAmount;
+if ($tipAmount !== null) {
+    try {
+        $amount = \App\Services\EventOrderSettlement::requestedTip($order, $_POST) / 100;
+    } catch (\Throwable $error) {
+        http_response_code(409);
+        echo json_encode(['success'=>false,'error'=>'A tip is not available for this order.']);
+        exit;
+    }
     $label = TranslationService::trans('planner_hub.gratuity_tip_order', ['order_id' => $order->id]);
 } elseif ($paymentType === 'first' || $paymentType === 'second' || $paymentType === 'full') {
     $assignedRepo = new \App\Repositories\OrdersServicesAssignedRepository();
@@ -95,11 +103,13 @@ if ($tipAmount !== null && $tipAmount > 0) {
     $paymentsRepo = new OrdersPaymentsRepository();
     $payments = $paymentsRepo->getAllBy(['id_order' => $order->id]);
     $mainPayments = array_filter($payments, function ($p) {
-        return empty($p->id_suborder) || $p->id_suborder == 0;
+        return empty($p->id_suborder) && empty($p->is_suborder) && empty($p->is_refunded)
+            && !in_array(trim((string)$p->payment_concept), ['Gratuity/Tip','Tip Receipt','💝 Tip Receipt','tip_receipt'], true);
     });
     $totalPaid = 0;
     foreach ($mainPayments as $p) {
-        $totalPaid += (float)$p->amount;
+        $totalPaid += max(0, (float)$p->amount - (float)($p->refunded_amount ?? 0)
+            + (float)($p->loyalty_discount_amount ?? 0));
     }
     $remaining = max($total - $totalPaid, 0);
 
@@ -132,6 +142,7 @@ try {
     $cancelUrl = rtrim($baseUrl, '/') . '/order-access?token=' . urlencode($token);
     $orderResult = $provider->createOrder((float)$amount, [
         'description' => $label,
+        'reference_id' => $tipAmount !== null ? 'tip-' . $orderId : 'default',
         'return_url' => $returnUrl,
         'cancel_url' => $cancelUrl,
         'brand_name' => 'VNV Order',

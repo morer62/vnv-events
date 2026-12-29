@@ -374,7 +374,7 @@ class OrdersCalendarService
             'range_label' => $this->formatRange($startTime, $endTime),
             'sort_time' => $hasTime ? $primaryTime : '99:99:99',
             'has_time' => $hasTime,
-            'detail_url' => LocationUtils::pathFor($detailRoutePrefix . urlencode($this->buildOrderAccessToken($id, $clientId))),
+            'detail_url' => LocationUtils::pathFor($detailRoutePrefix . urlencode($this->buildOrderAccessToken($id, $clientId, (string)($order->event_end_date ?? $order->event_date)))),
             'edit_url' => 'panel/planner-hub/management/orders/orders/edit?id=' . $id,
             'staff_url' => $staffRoutePrefix . $id,
             'payments_url' => 'panel/planner-hub/management/orders/orders/payments?id=' . $id,
@@ -389,13 +389,13 @@ class OrdersCalendarService
         ];
     }
 
-    private function buildOrderAccessToken(int $orderId, int $clientId): string
+    private function buildOrderAccessToken(int $orderId, int $clientId, string $eventDate): string
     {
         $secret = $_ENV["VNV_SECRET_KEY"] ?? "mySuperSecretKey";
         $payload = [
             'order_id' => $orderId,
             'user_id' => $clientId,
-            'exp' => time() + 60 * 60 * 24,
+            'exp' => OrderAccessLink::expires($eventDate),
         ];
         $payload['hash'] = hash_hmac('sha256', json_encode([
             'order_id' => $payload['order_id'],

@@ -53,6 +53,10 @@
         {% if state.submitted|default(false) %}
             <div class="vnv-work-feedback" role="status">
                 <h3>Thank you for applying.</h3>
+                {% if state.requested|default(false) %}
+                    <p>{{ state.sent ? 'Check your email to verify your application and set a password.' : 'If you do not receive a verification email, contact the team about your application.' }}</p>
+                    <a href="{{ path('login') }}">Sign in</a>
+                {% endif %}
                 <p>Our team will review your application and contact you if there’s a match.</p>
             </div>
         {% else %}
@@ -227,6 +231,10 @@
                     </section>
                     <label class="vnv-work-check"><input type="checkbox" name="english_confirmed" value="1" required {{ old.english_confirmed|default('') == '1' ? 'checked' }}> I can communicate effectively in English.</label>
                     <label class="vnv-work-check"><input type="checkbox" name="consent" value="1" required {{ old.consent|default('') == '1' ? 'checked' }}> <span>VNV Events may contact me about this application. <a href="{{ path('privacy-policy/') }}">Privacy policy</a></span></label>
+                    <label class="vnv-work-check">
+                        <input type="checkbox" name="candidate_access" value="1" {{ old.candidate_access|default('') == '1' ? 'checked' }}>
+                        <span>Create an application account. Verify your email to follow your application. Team access requires approval.</span>
+                    </label>
                 </fieldset>
                 <div class="vnv-work-actions">
                     <button class="vnv-work-back" type="button" data-work-back hidden>Back</button>

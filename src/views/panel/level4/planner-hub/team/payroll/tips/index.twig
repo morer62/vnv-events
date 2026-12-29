@@ -1,0 +1,32 @@
+{% extends 'templates/base.admin.twig' %}
+
+{% block body %}
+<section class="container py-4">
+    <h1 class="h3">My Tips</h1>
+    <p class="text-muted">Your share of each confirmed distribution for this company.</p>
+    <div class="card shadow-sm border-0 rounded-4 p-3">
+        {% if error %}
+            <p role="alert" class="text-danger">{{ error }}</p>
+        {% elseif tips is empty %}
+            <p class="m-0">No tips have been assigned to you yet.</p>
+        {% else %}
+        <div class="table-responsive" tabindex="0" role="region" aria-label="My tips">
+            <table class="table align-middle text-nowrap mb-0">
+                <thead><tr><th>Order</th><th>Event date</th><th>Tip received</th><th class="text-end">Your share</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for tip in tips %}
+                    <tr>
+                        <th scope="row">VNV341{{ tip.id_order }}</th>
+                        <td>{{ tip.event_date ? tip.event_date|date('M j, Y') : 'Not set' }}</td>
+                        <td>{{ tip.tip_received_at ? tip.tip_received_at|date('M j, Y') : '—' }}</td>
+                        <td class="text-end fw-bold">${{ (tip.amount_cents / 100)|number_format(2) }}</td>
+                        <td><span class="badge {{ tip.status == 'Paid' ? 'bg-success' : 'bg-light text-dark' }}">{{ tip.status }}</span></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

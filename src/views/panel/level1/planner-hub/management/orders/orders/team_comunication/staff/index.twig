@@ -9,7 +9,10 @@
     ← Back to Team Area
   </a>
 
+{% include 'panel/shared/staff/_invite_filter.twig' %}
 <form method="post" class="d-flex gap-2 mb-4">
+    <input type="hidden" name="_token" value="{{ invite_csrf|default('') }}">
+    <input type="hidden" name="role" value="{{ role_filter|default('') }}">
     <input type="hidden" name="id_order" value="{{ order.id }}">
     <input type="hidden" name="action" value="invite">
     <select name="id_user" class="form-select w-50" required>
@@ -46,6 +49,7 @@
                 </td>
                 <td>
                     <form method="post" class="d-inline">
+                        <input type="hidden" name="_token" value="{{ invite_csrf|default('') }}">
                         <input type="hidden" name="id_order" value="{{ order.id }}">
                         <input type="hidden" name="id_user" value="{{ invite.id_user }}">
                         <input type="hidden" name="action" value="remove">

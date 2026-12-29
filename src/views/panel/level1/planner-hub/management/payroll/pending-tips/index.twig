@@ -1,0 +1,132 @@
+{% extends 'templates/base.admin.twig' %}
+{% set route = 'panel/planner-hub/management/payroll/pending-tips' %}
+
+{% block body %}
+<section class="container py-4">
+    <h1 class="h3">Pending Tips</h1>
+    <p class="text-muted">Review attendance and record each split. This page never transfers money.</p>
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Tip distribution">
+        <a class="btn {{ pending is defined ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ path(route) }}">Pending</a>
+        <a class="btn {{ history is defined ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ path(route, { tab:'history' }) }}">Distribution history</a>
+        <a class="btn btn-outline-secondary" href="{{ path('panel/planner-hub/management/payroll') }}">Payroll</a>
+    </nav>
+    <div class="card shadow-sm border-0 rounded-4 p-3 p-md-4">
+    {% if error %}
+        <p role="alert" class="text-danger">{{ error }}</p>
+    {% elseif tip is defined %}
+        <h2 class="h4">Order VNV341{{ tip.id_order }} · Tip #{{ tip.id_payment }}</h2>
+        <p>Event date: {{ tip.event_date ? tip.event_date|date('M j, Y') : 'Not set' }}
+            · <strong>${{ (roster is defined ? tip.amount : tip.amount_cents / 100)|number_format(2) }}</strong></p>
+        {% if roster is defined %}
+            {% if roster is empty %}
+                <p>There are no active team members for this company.</p>
+            {% else %}
+            <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="distribute">
+                <input type="hidden" name="payment" value="{{ tip.id_payment }}">
+                <input type="hidden" name="expected_cents" value="{{ expected_cents }}">
+                <fieldset class="mb-3">
+                    <legend class="h5">How should the tip be split?</legend>
+                    <label class="me-3"><input type="radio" name="mode" value="equal" checked> Equal shares</label>
+                    <label><input type="radio" name="mode" value="percent"> By percentage</label>
+                </fieldset>
+                <h3 class="h5">Who worked this event?</h3>
+                <p class="text-muted">Select only those who attended. Assignments are suggestions. Include any last-minute help from the company team.</p>
+                <p id="tip-percent-help" class="small">For a custom split, enter a percentage for each checked attendee, totaling 100%. You can give one person 100% and mark others 0%.</p>
+                <div class="table-responsive mb-3" tabindex="0" role="region" aria-label="Attendance and percentages">
+                <table class="table align-middle">
+                    <thead><tr><th>Attended</th><th>Assignment</th><th>Custom %</th></tr></thead>
+                    <tbody>
+                    {% for person in roster %}
+                    <tr>
+                        <td><label class="d-flex gap-2 align-items-center py-2">
+                            <input type="checkbox" name="attendees[]" value="{{ person.id }}">
+                            {{ person.name }} {{ person.lastname }} <small class="text-muted">#{{ person.id }}</small>
+                        </label></td>
+                        <td>
+                            {% if person.manager %}<span class="badge bg-light text-dark">Manager</span>{% endif %}
+                            {% if person.invited %}<span class="badge bg-light text-dark">Accepted invite</span>{% endif %}
+                            {% if person.assigned %}<span class="badge bg-light text-dark">Assigned task</span>{% endif %}
+                            {% if not person.manager and not person.invited and not person.assigned %}<small>Additional team member</small>{% endif %}
+                        </td>
+                        <td><input class="form-control" style="min-width: 6rem; max-width: 8rem" type="number" min="0" max="100" step="0.01"
+                            name="percent[{{ person.id }}]" aria-label="Percentage for {{ person.name }} {{ person.lastname }}" aria-describedby="tip-percent-help"></td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                <label class="d-block mb-3"><input type="checkbox" name="confirmed" value="1" required>
+                    I confirm the attendance and the split. I understand this record cannot be edited.</label>
+                <button class="btn btn-primary" type="submit">Confirm distribution</button>
+            </form>
+            {% endif %}
+        {% else %}
+            <p>{{ tip.split_mode == 'equal' ? 'Equal shares' : 'Custom percentages' }} · Confirmed {{ tip.confirmed_at|date('M j, Y g:i A') }} by user #{{ tip.confirmed_by }}</p>
+            {% if review %}<p class="alert alert-warning">The original payment changed, was refunded or is no longer available. Review it before recording any more payments.</p>{% endif %}
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Distribution details">
+            <table class="table align-middle">
+                <thead><tr><th>Attendee</th><th>Share</th><th>Amount</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for share in shares %}
+                <tr>
+                    <td>{{ share.name }} {{ share.lastname }} <small>#{{ share.id_user }}</small></td>
+                    <td>{{ tip.split_mode == 'equal' ? 'Equal' : (share.weight / 100)|number_format(2) ~ '%' }}</td>
+                    <td>${{ (share.amount_cents / 100)|number_format(2) }}</td>
+                    <td>
+                        {% if share.paid_at %}
+                            Paid {{ share.paid_at|date('M j, Y g:i A') }} · Recorded by #{{ share.paid_by }}
+                        {% elseif share.amount_cents == 0 %}
+                            No payment due
+                        {% elseif review %}
+                            Under review
+                        {% else %}
+                            <details>
+                                <summary>Pending · Mark paid</summary>
+                                <form method="post" class="mt-2">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <input type="hidden" name="action" value="mark-paid">
+                                    <input type="hidden" name="payment" value="{{ tip.id_payment }}">
+                                    <input type="hidden" name="recipient" value="{{ share.id_user }}">
+                                    <label class="d-block mb-2"><input type="checkbox" name="paid" value="1" required>
+                                        I already paid this share outside the system.</label>
+                                    <button class="btn btn-sm btn-primary">Record payment</button>
+                                </form>
+                            </details>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        {% endif %}
+    {% else %}
+        {% set items = history is defined ? history : pending %}
+        {% if items is empty %}
+            <p class="mb-0">{{ history is defined ? 'No distributions yet.' : 'No tips are waiting for distribution.' }}</p>
+        {% else %}
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Tip payments">
+        <table class="table align-middle text-nowrap mb-0">
+            <thead><tr><th>Order</th><th>Event date</th><th>{{ history is defined ? 'Distributed' : 'Received' }}</th>
+                <th>Tip</th><th>{{ history is defined ? 'Status' : 'Attendance' }}</th><th>Action</th></tr></thead>
+            <tbody>
+            {% for item in items %}
+                <tr>
+                    <th scope="row">VNV341{{ item.id_order }} <small class="d-block text-muted">Tip #{{ item.id_payment }}</small></th>
+                    <td>{{ item.event_date ? item.event_date|date('M j, Y') : 'Not set' }}</td>
+                    <td>{{ (history is defined ? item.confirmed_at : item.paid_at)|date('M j, Y') }}</td>
+                    <td>${{ (history is defined ? item.amount_cents / 100 : item.amount)|number_format(2) }}</td>
+                    <td>{{ history is defined ? (item.outstanding ? item.outstanding ~ ' pending' : 'Paid') : 'Awaiting confirmation' }}</td>
+                    <td><a class="btn btn-outline-primary btn-sm" href="{{ path(route, { payment:item.id_payment }) }}">{{ history is defined ? 'View distribution' : 'Confirm attendance' }}</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% endif %}
+    {% endif %}
+    </div>
+</section>
+{% endblock %}

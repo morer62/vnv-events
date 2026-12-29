@@ -30,8 +30,12 @@ $router->get(function () {
     $token = $_GET["token"] ?? null;
     if (!$token) LocationUtils::redirectInternal("/404");
 
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) LocationUtils::redirectInternal("/404");
+    try {
+        $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        LocationUtils::redirectInternal('/404');
+        return;
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -39,7 +43,7 @@ $router->get(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) LocationUtils::redirectInternal("/404");
+    if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) LocationUtils::redirectInternal("/404");
 
     $paymentProvidersRepo = new PaymentProvidersRepository();
     $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
@@ -107,7 +111,7 @@ $router->get(function () {
     // Restar pagos previos registrados (por si ya hubo parcial/full)
     try {
         $db = new Connection();
-        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND (id_suborder IS NULL OR id_suborder = 0)");
+        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND COALESCE(TRIM(payment_concept),'') NOT IN ".\App\Services\EventOrderSettlement::TIP_CONCEPTS_SQL." AND (id_suborder IS NULL OR id_suborder = 0)");
         $db->bind(":id", $order->id);
         $db->execute();
         $row = $db->fetchAll()[0] ?? null;
@@ -162,8 +166,11 @@ $router->get(function () {
 
 $router->post(function () {
     $token = $_POST["token"] ?? null;
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) return Response::createResponse("Invalid token");
+    try {
+        $decoded = \App\Services\OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        return Response::createResponse('Invalid token');
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -171,7 +178,7 @@ $router->post(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) {
+    if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) {
         return TemplateResponse::render(__DIR__ . "/error.twig", [
             "error" => TranslationService::trans('planner_hub.no_orders_found')
         ]);
@@ -245,7 +252,7 @@ $router->post(function () {
     // Restar pagos previos registrados (por si ya hubo parcial/full)
     try {
         $db = new Connection();
-        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND (id_suborder IS NULL OR id_suborder = 0)");
+        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND COALESCE(TRIM(payment_concept),'') NOT IN ".\App\Services\EventOrderSettlement::TIP_CONCEPTS_SQL." AND (id_suborder IS NULL OR id_suborder = 0)");
         $db->bind(":id", $order->id);
         $db->execute();
         $row = $db->fetchAll()[0] ?? null;
@@ -269,14 +276,14 @@ $router->post(function () {
     error_log("[SECOND_PAYMENT][POST] Segundo pago (secondAmount): {$secondAmount}");
     error_log("================================================");
 
-        // Validate that amount does not exceed second installment
-    $amountInput = (float)($_POST["advance_amount"] ?? $secondAmount);
-    error_log("[SECOND_PAYMENT][POST] Monto a cobrar (amountInput): {$amountInput}");
-    if ($amountInput > $secondAmount) {
-        error_log("[SECOND_PAYMENT][POST] Amount exceeds second payment: {$amountInput} > {$secondAmount}");
+    // A final payment must settle the entire remaining balance, before applying rewards.
+    $amountInput = $secondAmount;
+    if ($secondAmount <= 0 || $order->status_workflow === 'INVOICE_PAID'
+        || (isset($_POST['advance_amount']) && (!is_numeric($_POST['advance_amount'])
+            || round((float)$_POST['advance_amount'], 2) !== $secondAmount))) {
         return Response::createResponse(json_encode([
             "success" => false,
-            "error" => TranslationService::trans('planner_hub.amount_cannot_exceed_second_payment', ['amount' => number_format($secondAmount, 2)])
+            "error" => "The remaining balance has changed. Reopen your order before paying."
         ]));
     }
 
@@ -424,6 +431,13 @@ $router->post(function () {
     $receiptIp = $_SERVER["REMOTE_ADDR"] ?? null;
     $receiptUserAgent = $_SERVER["HTTP_USER_AGENT"] ?? null;
 
+    // The confirmation screen must see the ledger entry before the redirect.
+    // The existing notification worker can retry safely: EARN is unique per order.
+    try {
+        (new \App\Services\LoyaltyRewardsService())->earnForEventOrder($orderId);
+    } catch (\Throwable $error) {
+        error_log('[Rewards] Deferred retry for paid order #' . $orderId);
+    }
     PostResponseTaskService::enqueue(static function () use (
         $orderId,
         $receiptOrderId,

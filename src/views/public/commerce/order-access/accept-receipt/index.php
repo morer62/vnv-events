@@ -56,6 +56,10 @@ $router->post(function () {
     if (!$order) {
         return Response::createResponse("Order not found");
     }
+    if (\App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($order->is_gourmet_to_go)) {
+        LocationUtils::redirectInternal('order-access?token=' . urlencode($token));
+        return;
+    }
 
     if ($acceptanceRepo->getByOrder($orderId)) {
         return Response::createResponse("This receipt acceptance has already been signed.");

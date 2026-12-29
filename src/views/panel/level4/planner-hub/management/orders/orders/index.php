@@ -151,7 +151,7 @@ $router->get(callback: function () {
         $payload = [
             "order_id" => (int)$order->id,
             "user_id" => (int)$order->id_client,
-            "exp" => time() + (86400 * 30)
+            "exp" => \App\Services\OrderAccessLink::expires((string)($order->event_end_date ?? $order->event_date ?? ''))
         ];
         $payload["hash"] = hash_hmac("sha256", json_encode($payload), $secret);
         $order->contract_token = base64_encode(json_encode($payload));

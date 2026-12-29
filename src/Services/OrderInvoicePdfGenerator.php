@@ -32,7 +32,7 @@ class OrderInvoicePdfGenerator
             throw new Exception("Order not found");
         }
 
-        $client = $userRepo->getOne(["id" => $order->id_client]);
+        $client = $userRepo->getOne(["id" => $order->id_client], ['name','lastname','email','phone']) ?? (object)[];
         $institution = $institutionRepo->getByOwner($order->id_owner);
         $institution = json_decode(json_encode($institution), true);
 
@@ -64,7 +64,8 @@ class OrderInvoicePdfGenerator
         // Discount/Tax/Total
         $discountType = $order->discount_type ?? 'amount';
         $discountValue = (float)($order->discount_value ?? 0);
-        $discountAmount = ($discountType === 'percentage')
+        $discountAmount = ($discountType === 'percentage' && (!empty($order->is_gourmet_to_go)
+            || !OrderEventDetails::enabled((int)$order->id_owner)))
             ? $subtotal * ($discountValue / 100)
             : $discountValue;
         $discountAmount = max(0.0, $discountAmount);
@@ -131,8 +132,8 @@ class OrderInvoicePdfGenerator
                 .header { border-top:4px solid #4a90e2; padding-top:10px; display:flex; justify-content:space-between; }
                 .title { font-size:20px; margin: 16px 0 8px; }
                 .muted { color:#66737d; font-size:11px; }
-                .grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; }
-                .cell { background:#eef2f5; padding:10px; border-radius:6px; font-size:11px; }
+                .grid { display:table; width:100%; }
+                .cell { display:table-cell; width:50%; background:#eef2f5; padding:10px; border-radius:6px; font-size:11px; }
                 .cell b { display:block; color:#334048; margin-bottom:4px; font-size:10px; text-transform:uppercase; }
                 table { width:100%; border-collapse:collapse; margin-top:12px; }
                 th, td { border:1px solid #d6dde3; padding:8px; }
@@ -151,18 +152,8 @@ class OrderInvoicePdfGenerator
             </div>
 
             <div class="title">Order Summary</div>
-            <div class="grid">
-                <div class="cell"><b>Client</b>' . htmlspecialchars(($client->name ?? '') . ' ' . ($client->lastname ?? '')) . '</div>
-                <div class="cell"><b>Email</b>' . htmlspecialchars($client->email ?? '') . '</div>
-                <div class="cell"><b>Phone</b>' . htmlspecialchars($client->phone ?? '') . '</div>
-                <div class="cell"><b>Order ID</b>VNV-341' . $order->id . '</div>
-            </div>
-            <div class="grid" style="margin-top:8px;">
-                <div class="cell"><b>Event Date</b>' . htmlspecialchars($order->event_date ?? '') . '</div>
-                <div class="cell"><b>Address</b>' . htmlspecialchars($order->address ?? '') . '</div>
-                <div class="cell"><b>Start</b>' . htmlspecialchars($order->start_time ?? '') . '</div>
-                <div class="cell"><b>End</b>' . htmlspecialchars($order->end_time ?? '') . '</div>
-            </div>
+            <div class="muted"><b>Order ID</b> VNV-341' . $order->id . '</div>
+            ' . OrderEventDetails::pdfHeader($order, $client) . '
 
             <table>
                 <thead>

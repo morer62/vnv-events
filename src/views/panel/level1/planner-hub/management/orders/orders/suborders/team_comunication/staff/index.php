@@ -5,6 +5,7 @@ use App\Utils\TemplateResponse;
 use App\Utils\MessageUtil;
 use App\Utils\LocationUtils;
 use App\Services\LoginService;
+use App\Services\VnvStaffInvitations;
 use App\Repositories\OrdersRepository;
 use App\Repositories\OrdersSuborderRepository;
 use App\Repositories\UserRepository;
@@ -78,7 +79,7 @@ $router->get(function () {
 
     $invited = $invitesRepo->getInvitesBySuborder($suborderId);
 
-    return TemplateResponse::render(__DIR__ . '/index.twig', [
+    return TemplateResponse::render(__DIR__ . '/index.twig', VnvStaffInvitations::filter($order, $allStaff) + [
         'id' => $suborderId,
         'suborder' => $suborder,
         'order' => $order,
@@ -133,6 +134,13 @@ $router->post(function () {
         die("❌ Order not found or not accessible.");
     }
 
+    try {
+        VnvStaffInvitations::authorize($order, $staffId, (string)$action);
+    } catch (DomainException $e) {
+        http_response_code(403);
+        echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+        return;
+    }
     if ($staffId && $action === "invite") {
         $existingInvite = $invitesRepo->getInvite($suborderId, $staffId);
         if (!$existingInvite) {

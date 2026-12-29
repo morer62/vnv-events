@@ -7,6 +7,17 @@
 {{ macros.breadcrumb2() }}
 
 <section class="row row-cols-1 row-cols-md-2 g-4">
+    {% if user.level == 1 %}
+    <div class="col">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center py-4">
+                <h5 class="card-title mb-2 text-muted">Pending Tips</h5>
+                <p class="card-text small text-muted">Confirm attendance, split tips and review distribution history.</p>
+                <a href="{{ path(current_location ~ '/pending-tips') }}" class="btn btn-primary btn-sm mt-2">Go to Pending Tips</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
     <!-- Paid -->
     <div class="col">
         <div class="card border-0 shadow-sm h-100">

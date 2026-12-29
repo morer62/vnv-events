@@ -17,11 +17,11 @@ class OrderProposalPdfGenerator
     {
         $orderData = (new OrdersRepository())->getByIdWithoutOwnershipCheck((int)$proposal->id_order);
         $order = $orderData ? (object)$orderData : null;
-        if (!$order) {
+        if (!$order || (isset($proposal->id_owner) && (int)$order->id_owner !== (int)$proposal->id_owner)) {
             throw new RuntimeException('Order not found while generating proposal approval.');
         }
 
-        $client = (new UserRepository())->getOne(['id' => (int)$order->id_client]);
+        $client = (new UserRepository())->getOne(['id' => (int)$order->id_client], ['name','lastname','email','phone']) ?? (object)[];
         $institution = (new InstitutionProfileRepository())->getByOwner((int)$order->id_owner);
         $clientName = trim((string)(($client->name ?? '') . ' ' . ($client->lastname ?? ''))) ?: (string)($client->email ?? 'Client');
         $companyName = (string)($institution->company_name ?? $institution->name ?? 'VNV Events');
@@ -53,7 +53,8 @@ class OrderProposalPdfGenerator
         </style></head><body>
             <div class="header"><div class="brand">' . htmlspecialchars($companyName, ENT_QUOTES, 'UTF-8') . '</div>
             <h1>Menu / Proposal Approval</h1>
-            <div class="meta">Order VNV-341' . (int)$order->id . ' &middot; Event ' . htmlspecialchars(date('F j, Y', strtotime((string)$order->event_date)), ENT_QUOTES, 'UTF-8') . ($guestCount ? ' &middot; Guests ' . $guestCount : '') . '</div></div>
+            <div class="meta">Order VNV-341' . (int)$order->id . ($guestCount ? ' &middot; Guests ' . $guestCount : '') . '</div></div>
+            ' . OrderEventDetails::pdfHeader($order, $client) . '
             <main>' . (string)$revision->content_html . '</main>
             <section class="signature"><strong>Approved and electronically signed by ' . htmlspecialchars($clientName, ENT_QUOTES, 'UTF-8') . '</strong><br>' . $signatureHtml . '<div>' . htmlspecialchars($displayDate, ENT_QUOTES, 'UTF-8') . '</div></section>
             <div class="audit">Approval record retained by VNV Events.<br>IP: ' . htmlspecialchars((string)($_SERVER['REMOTE_ADDR'] ?? ''), ENT_QUOTES, 'UTF-8') . '<br>User agent: ' . htmlspecialchars((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), ENT_QUOTES, 'UTF-8') . '</div>

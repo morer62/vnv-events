@@ -12,6 +12,11 @@ use App\Repositories\TeamMemberContractsRepository;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
 use App\Services\AutomationCenterService;
+use App\Services\VnvRecruitment;
+use App\Services\VnvStaffRoles;
+use App\Repositories\VnvRecruitmentRepository;
+use App\Repositories\VnvStaffRolesRepository;
+use App\Utils\SiteContext;
 
 $router = new Router();
 
@@ -110,9 +115,28 @@ $router->get(function () {
         $storeRoleDescription = 'Focus on assigned deliveries, route execution, and proof of delivery.';
     }
 
+    $staffRoles = null;
+    if (SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY && $currentOwnerId === VnvRecruitment::owner()
+        && $user->getLevel() === 4 && (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) === (int)$user->getId()) {
+        try {
+            $member = (new VnvRecruitmentRepository($currentOwnerId))->member((int)$user->getId());
+            if ($member && $member->status === 'staff') {
+                $roles = new VnvStaffRolesRepository($currentOwnerId);
+                $subject = VnvStaffRolesRepository::subject($member->id, $member->application_id);
+                $staffRoles = VnvStaffRoles::summary($roles->catalog(), $roles->reviews($subject));
+            }
+        } catch (Throwable $e) {
+            error_log('Staff role summary unavailable: ' . get_class($e));
+        }
+    }
+
     $frogIsReviewer=false;$frogReviewCount=0;$frogState=['state'=>'sad','greeting'=>''];try{if($currentOwnerId){$automation=new AutomationCenterService($currentOwnerId);$frogIsReviewer=$automation->isReviewer((int)$user->getId());$frogReviewCount=$frogIsReviewer?count($automation->pendingReview(100)):0;$frogState=$automation->mascotState($frogReviewCount);}}catch(Throwable $e){}
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         'user' => $user,
+        'staffRoles' => $staffRoles,
+        'eventTeamAccess' => SiteContext::siteKey() === SiteContext::DEFAULT_SITE_KEY
+            && $currentOwnerId === VnvRecruitment::owner() && $user->getLevel() === 4
+            && (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) === (int)$user->getId(),
         'userInstitutions' => $userInstitutions,
         'currentInstitution' => $currentInstitution,
         'currentInstitutionRole' => $currentInstitutionRole,

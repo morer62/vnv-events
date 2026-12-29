@@ -92,7 +92,7 @@ $router->get(callback: function () {
         $payload = [
             "order_id" => (int)$order->id,
             "user_id" => (int)$order->id_client,
-            "exp" => time() + (86400 * 30)
+            "exp" => \App\Services\OrderAccessLink::expires((string)($order->event_end_date ?? $order->event_date ?? ''))
         ];
         $payload["hash"] = hash_hmac("sha256", json_encode([
             "order_id" => $payload["order_id"],
@@ -181,6 +181,10 @@ function vnv_client_order_action_label(object $order): string
         return 'Click to Pay';
     }
 
+    if ($status === 'INVOICE_PAID' && \App\Services\OrderEventDetails::enabled((int)$order->id_owner)
+        && empty($order->is_gourmet_to_go)) {
+        return 'View rewards & event feedback';
+    }
     if ($status === 'INVOICE_PAID' && empty($order->has_signed_acceptance)) {
         return 'Click to Sign as Received';
     }
@@ -205,7 +209,8 @@ function vnv_client_order_status_label(object $order): string
         'INVOICE_DRAFT' => 'Signature Pending',
         'INVOICE_READY' => 'Payment Pending',
         'INVOICE_PARTIAL' => 'Partially Paid',
-        'INVOICE_PAID' => empty($order->has_signed_acceptance) ? 'Receipt Signature Pending' : 'Completed',
+        'INVOICE_PAID' => \App\Services\OrderEventDetails::enabled((int)$order->id_owner) && empty($order->is_gourmet_to_go)
+            ? 'Paid in full' : (empty($order->has_signed_acceptance) ? 'Receipt Signature Pending' : 'Completed'),
         'INVOICE_EXPIRED' => 'Expired',
         default => 'Order Details',
     };

@@ -1,0 +1,49 @@
+{% extends 'templates/base.admin.twig' %}
+
+{% block body %}
+<section class="container py-4">
+    <h1 class="h3">Event Feedback</h1>
+    <p class="text-muted">{{ admin ? 'Messages from clients about paid orders.' : 'Client comments for your events, including past and archived events.' }}</p>
+    {% if admin %}
+        <nav class="nav nav-pills gap-2 mb-4" aria-label="Feedback status">
+            <a class="nav-link {{ not archived ? 'active' : '' }}" href="?tab=pending" {% if not archived %}aria-current="page"{% endif %}>Pending</a>
+            <a class="nav-link {{ archived ? 'active' : '' }}" href="?tab=archived" {% if archived %}aria-current="page"{% endif %}>Archived</a>
+        </nav>
+    {% endif %}
+    <div class="card shadow-sm rounded-4 border-0 p-3">
+        {% for message in messages %}
+            <article class="py-3 px-1 {{ not loop.last ? 'border-bottom' : '' }}">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                    <h2 class="h6 mb-0">
+                        {% if admin %}
+                            {% set history = 'panel/planner-hub/management/orders/orders/' %}
+                            <a href="{{ path(history ~ (message.order_archived ? 'archived' : 'status')) }}?{{ message.order_archived ? 'search' : 'id' }}={{ message.order_id }}">VNV341{{ message.order_id }}</a>
+                        {% else %}
+                            VNV341{{ message.order_id }}
+                        {% endif %}
+                        · {{ message.event_date ? message.event_date|date('M j, Y') : 'Date not set' }}
+                    </h2>
+                    <span class="text-muted small">{{ message.created_at|date('M j, Y · g:i A', 'America/New_York') }} ET</span>
+                </div>
+                {% if admin and message.name %}<p class="mb-0 mt-2 fw-semibold">{{ message.name|e }}</p>{% endif %}
+                <p class="my-3 text-break">{{ message.body|e|nl2br }}</p>
+                {% if admin %}
+                    <form method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="feedback_id" value="{{ message.id }}">
+                        <button type="submit" name="action" value="{{ archived ? 'restore' : 'archive' }}" class="btn btn-sm btn-outline-secondary">{{ archived ? 'Move to pending' : 'Archive message' }}</button>
+                    </form>
+                {% endif %}
+            </article>
+        {% else %}
+            <p class="m-0">{{ admin ? (archived ? 'No archived messages.' : 'No pending messages.') : 'No feedback for your events yet.' }}</p>
+        {% endfor %}
+    </div>
+    {% if page > 1 or has_next %}
+        <nav class="d-flex justify-content-between gap-2" aria-label="Feedback pages">
+            {% if page > 1 %}<a class="btn btn-outline-primary" href="?tab={{ archived ? 'archived' : 'pending' }}&amp;page={{ page - 1 }}">Previous</a>{% endif %}
+            {% if has_next %}<a class="btn btn-outline-primary ms-auto" href="?tab={{ archived ? 'archived' : 'pending' }}&amp;page={{ page + 1 }}">Next</a>{% endif %}
+        </nav>
+    {% endif %}
+</section>
+{% endblock %}

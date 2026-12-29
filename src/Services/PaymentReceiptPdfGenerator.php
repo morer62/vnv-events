@@ -11,6 +11,7 @@ use App\Repositories\OrdersPaymentsRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\InstitutionProfileRepository;
 use App\Utils\FileUtils;
+use DateTimeImmutable;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Exception;
@@ -29,7 +30,7 @@ class PaymentReceiptPdfGenerator
         if (!$order) {
             throw new Exception("Order not found");
         }
-        $client = $userRepo->getOne(["id" => $order->id_client]);
+        $client = $userRepo->getOne(["id" => $order->id_client], ['name','lastname','email','phone']) ?? (object)[];
         $institution = $institutionRepo->getByOwner($order->id_owner);
         $institution = json_decode(json_encode($institution), true);
 
@@ -69,7 +70,10 @@ class PaymentReceiptPdfGenerator
         }
 
         $isSub = $suborderId !== null;
-        $suborder = $isSub ? $suborderRepo->getOne(["id" => $suborderId]) : null;
+        $suborder = $isSub ? $suborderRepo->getOne(["id" => $suborderId, "id_order" => $orderId]) : null;
+        if ($isSub && !$suborder) {
+            throw new Exception('Suborder not found for this order.');
+        }
 
         // Usar hora local del servidor sin conversiones de timezone
         $timestamp = date("F j, Y - g:i A");
@@ -242,6 +246,8 @@ class PaymentReceiptPdfGenerator
             }
         }
 
+        $eventDate = DateTimeImmutable::createFromFormat('!Y-m-d', (string)($order->event_date ?? ''));
+        $dueDate = $eventDate && $eventDate->format('Y-m-d') === $order->event_date ? $eventDate->format('M j, Y') : '—';
         $html = '
         <html>
         <head>
@@ -259,7 +265,7 @@ class PaymentReceiptPdfGenerator
                 .subtitle { font-size: 9px; color: #152026; margin-bottom: 20px; }
                 .grid-4 { display: table; width: 100%; margin-bottom: 15px; }
                 .grid-row { display: table-row; }
-                .grid-cell { display: table-cell; width: 25%; border: 1px solid #d6dde3; padding: 8px; background: #f8f9fa; vertical-align: top; }
+                .grid-cell { display: table-cell; width: 33.33%; border: 1px solid #d6dde3; padding: 8px; background: #f8f9fa; vertical-align: top; }
                 .grid-header { font-weight: bold; color: #152026; font-size: 9px; margin-bottom: 3px; }
                 .grid-content { color: #152026; font-size: 9px; line-height: 1.2; }
                 table { width: 100%; border-collapse: collapse; margin: 15px 0; }
@@ -293,7 +299,7 @@ class PaymentReceiptPdfGenerator
                     </div>
                 </div>
                 <div class="invoice-info">
-                    <div class="invoice-number">Invoice #0001300</div>
+                    <div class="invoice-number">Order VNV-341' . (int)$order->id . '</div>
                     <div>Issue Date</div>
                     <div>' . date("M j, Y", strtotime($order->created_at ?? 'now')) . '</div>
                 </div>
@@ -304,30 +310,22 @@ class PaymentReceiptPdfGenerator
             <div class="title">Order Summary</div>
             <div class="subtitle">Thank you for your business.</div>
 
-            <!-- Grid de 4 columnas: Client | Invoice Info | Deposit | Balance -->
+            ' . OrderEventDetails::pdfHeader($order, $client) . '
             <div class="grid-4">
                 <div class="grid-row">
-                    <div class="grid-cell">
-                        <div class="grid-header">Client</div>
-                        <div class="grid-content">' . htmlspecialchars($client->name . ' ' . $client->lastname) . '</div>
-                        <div class="grid-content">' . htmlspecialchars($institutionName) . '</div>
-                        <div class="grid-content">' . htmlspecialchars($client->email) . '</div>
-                        <div class="grid-content">' . htmlspecialchars($client->phone ?? '') . '</div>
-                    </div>
                     <div class="grid-cell">
                         <div class="grid-header">Invoice Information</div>
                         <div class="grid-content">PDF created on ' . date("F j, Y") . '</div>
                         <div class="grid-content">$' . number_format($total, 2) . '</div>
-                        <div class="grid-content">Service Date: ' . date("F j, Y", strtotime($order->event_date)) . '</div>
                     </div>
                     <div class="grid-cell">
                         <div class="grid-header">Deposit</div>
-                        <div class="grid-content">To pay on ' . date("M j, Y", strtotime($order->event_date)) . '</div>
+                        <div class="grid-content">To pay on ' . $dueDate . '</div>
                         <div class="grid-content">$' . number_format($depositAmount, 2) . '</div>
                     </div>
                     <div class="grid-cell">
                         <div class="grid-header">Balance</div>
-                        <div class="grid-content">To pay on ' . date("M j, Y", strtotime($order->event_date)) . '</div>
+                        <div class="grid-content">To pay on ' . $dueDate . '</div>
                         <div class="grid-content">$' . number_format($remainingBalance, 2) . '</div>
                     </div>
                 </div>
@@ -391,7 +389,7 @@ class PaymentReceiptPdfGenerator
                         </div>
                     </div>
                     <div class="invoice-info">
-                        <div class="invoice-number">Invoice #0001300</div>
+                        <div class="invoice-number">Order VNV-341' . (int)$order->id . '</div>
                         <div>Issue Date</div>
                         <div>' . date("M j, Y", strtotime($order->created_at ?? 'now')) . '</div>
                     </div>
@@ -404,12 +402,12 @@ class PaymentReceiptPdfGenerator
                             <div class="payment-grid-cell">
                                 <div class="payment-header">Deposit</div>
                                 <div class="payment-amount">$' . number_format($depositAmount, 2) . '</div>
-                                <div class="payment-status">' . $depositStatus . ' • Due on ' . date("M j, Y", strtotime($order->event_date)) . '</div>
+                                <div class="payment-status">' . $depositStatus . ' • Due on ' . $dueDate . '</div>
                             </div>
                             <div class="payment-grid-cell">
                                 <div class="payment-header">Balance</div>
                                 <div class="payment-amount">$' . number_format($remainingBalance, 2) . '</div>
-                                <div class="payment-status">' . $balanceStatus . ' • Due on ' . date("M j, Y", strtotime($order->event_date)) . '</div>
+                                <div class="payment-status">' . $balanceStatus . ' • Due on ' . $dueDate . '</div>
                             </div>
                         </div>
                     </div>
