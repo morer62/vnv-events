@@ -18,7 +18,9 @@ $legacy=new PDO('sqlite:file:'.$source.'?mode=ro');
 if ($legacy->query('PRAGMA integrity_check')->fetchColumn()!=='ok') exit(4);
 $old=$legacy->query('SELECT id,name,preferred_language FROM learn_profiles ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 if (array_column($old,'id')!==['christopher','vivian'] || $legacy->query('SELECT COUNT(*) FROM learn_progress')->fetchColumn()!=0) exit(5);
-$legacy->exec('VACUUM INTO '.$legacy->quote($target));
+// The source is a completed, read-only SQLite backup, not an open live database.
+$legacy=null;
+if (!copy($source,$target) || hash_file('sha256',$target)!==hash_file('sha256',$source)) exit(7);
 $db=new PDO('sqlite:'.$target);
 $db->exec('PRAGMA foreign_keys=ON');
 $_ENV=['SITE_KEY'=>'mochi','MOCHI_FAMILIES'=>'1','SITE_BUSINESS_USER_ID'=>'1',
