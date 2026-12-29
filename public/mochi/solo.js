@@ -36,7 +36,10 @@
   const button = (label, callback, cls = 'secondary') => {
     const item = node('button', cls, label);
     item.type = 'button';
-    item.addEventListener('click', () => { if (!pending) callback(); });
+    // A read-only session refresh must not swallow a local game control.
+    item.addEventListener('click', () => {
+      if (!pending || (arcade && item.closest('.arcade'))) callback();
+    });
     return item;
   };
   const action = (label, key, cls) => button(label, () => input(key), cls);
@@ -348,7 +351,7 @@
     }
   }
   el('home').addEventListener('click', () => {
-    if (pending) return;
+    if (pending && !arcade) return;
     if (arcade) { arcade = null; catalog = true; render(true); }
     else if (catalog) { catalog = false; render(true); }
     else input('home');

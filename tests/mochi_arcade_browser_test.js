@@ -101,7 +101,22 @@ async function test(browser, mobile) {
     assert.equal(await preview(page), frozen);
     assert.equal(await score(page), points);
     assert.ok(await page.locator('.arcade-controls button').evaluateAll(nodes => nodes.every(item => item.disabled)));
-    await click(page, resume);
+    if (game === 'Carritos') {
+      // Deliver the refresh only after the user has resumed. Touch must still work.
+      let release;
+      const held = new Promise(resolve => { release = resolve; });
+      await page.route('**/api/mochi/play?role=solo', async route => {
+        await held;
+        await route.continue();
+      }, { times: 1 });
+      const read = page.waitForRequest(req => req.url().endsWith('?role=solo'));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await read;
+      try {
+        await click(page, resume);
+        await page.getByRole('button', {name:pause, exact:true}).waitFor({timeout:1000});
+      } finally { release(); }
+    } else await click(page, resume);
     await page.waitForTimeout(140);
     assert.notEqual(await preview(page), frozen);
     assert.ok(await score(page) >= points);
