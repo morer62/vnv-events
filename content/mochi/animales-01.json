@@ -1,0 +1,79 @@
+{
+  "groups": [
+    {
+      "title": "Animales de compañía",
+      "animals": [
+        {"id": "perro", "word": "perro", "phrase": "El perro mueve la cola.", "second": "El perro juega con la pelota."},
+        {"id": "gato", "word": "gato", "phrase": "El gato duerme al sol.", "second": "El gato se lame las patas."},
+        {"id": "conejo", "word": "conejo", "phrase": "El conejo mueve la nariz.", "second": "El conejo salta sobre el pasto."},
+        {"id": "hamster", "word": "hámster", "phrase": "El hámster corre en su rueda.", "second": "El hámster guarda semillas en sus mejillas."},
+        {"id": "tortuga", "word": "tortuga", "phrase": "La tortuga camina despacio.", "second": "La tortuga esconde la cabeza."},
+        {"id": "pez", "word": "pez", "phrase": "El pez nada entre plantas.", "second": "El pez mueve sus aletas."},
+        {"id": "canario", "word": "canario", "phrase": "El canario canta en una rama.", "second": "El canario tiene plumas amarillas."},
+        {"id": "raton", "word": "ratón", "phrase": "El ratón olfatea una semilla.", "second": "El ratón asoma su nariz."},
+        {"id": "cobaya", "word": "cobaya", "phrase": "La cobaya come una hoja.", "second": "La cobaya se esconde entre el heno."},
+        {"id": "periquito", "word": "periquito", "phrase": "El periquito abre las alas.", "second": "El periquito salta de rama en rama."}
+      ]
+    },
+    {
+      "title": "En la granja",
+      "animals": [
+        {"id": "vaca", "word": "vaca", "phrase": "La vaca come pasto.", "second": "La vaca camina con su ternero."},
+        {"id": "caballo", "word": "caballo", "phrase": "El caballo corre por el campo.", "second": "El caballo levanta la cabeza."},
+        {"id": "cerdo", "word": "cerdo", "phrase": "El cerdo juega en el lodo.", "second": "El cerdo mueve su hocico."},
+        {"id": "oveja", "word": "oveja", "phrase": "La oveja tiene lana suave.", "second": "La oveja sigue a su cordero."},
+        {"id": "cabra", "word": "cabra", "phrase": "La cabra sube a una roca.", "second": "La cabra mordisquea unas hojas."},
+        {"id": "gallina", "word": "gallina", "phrase": "La gallina cuida sus huevos.", "second": "La gallina llama a sus pollitos."},
+        {"id": "gallo", "word": "gallo", "phrase": "El gallo canta al amanecer.", "second": "El gallo luce su cresta roja."},
+        {"id": "pato", "word": "pato", "phrase": "El pato nada en el estanque.", "second": "El pato sacude sus plumas."},
+        {"id": "burro", "word": "burro", "phrase": "El burro tiene orejas largas.", "second": "El burro trota por el camino."},
+        {"id": "pavo", "word": "pavo", "phrase": "El pavo abre su cola.", "second": "El pavo busca granos en el suelo."}
+      ]
+    },
+    {
+      "title": "En la selva y la sabana",
+      "animals": [
+        {"id": "leon", "word": "león", "phrase": "El león ruge muy fuerte.", "second": "El león descansa bajo un árbol."},
+        {"id": "elefante", "word": "elefante", "phrase": "El elefante levanta la trompa.", "second": "El elefante salpica agua con su trompa."},
+        {"id": "jirafa", "word": "jirafa", "phrase": "La jirafa tiene el cuello largo.", "second": "La jirafa alcanza las hojas altas."},
+        {"id": "cebra", "word": "cebra", "phrase": "La cebra tiene rayas blancas y negras.", "second": "La cebra corre junto a su manada."},
+        {"id": "mono", "word": "mono", "phrase": "El mono trepa por un árbol.", "second": "El mono come una fruta."},
+        {"id": "tigre", "word": "tigre", "phrase": "El tigre tiene rayas oscuras.", "second": "El tigre camina entre las plantas."},
+        {"id": "rinoceronte", "word": "rinoceronte", "phrase": "El rinoceronte tiene un cuerno grande.", "second": "El rinoceronte se baña en lodo."},
+        {"id": "hipopotamo", "word": "hipopótamo", "phrase": "El hipopótamo abre la boca.", "second": "El hipopótamo asoma los ojos del agua."},
+        {"id": "gorila", "word": "gorila", "phrase": "El gorila come hojas verdes.", "second": "El gorila se golpea el pecho."},
+        {"id": "panda", "word": "panda", "phrase": "El panda come bambú.", "second": "El panda se recuesta en una rama."}
+      ]
+    },
+    {
+      "title": "En el jardín y el bosque",
+      "animals": [
+        {"id": "rana", "word": "rana", "phrase": "La rana salta al agua.", "second": "La rana croa junto al estanque."},
+        {"id": "mariposa", "word": "mariposa", "phrase": "La mariposa vuela entre flores.", "second": "La mariposa abre sus alas de colores."},
+        {"id": "abeja", "word": "abeja", "phrase": "La abeja zumba cerca de una flor.", "second": "La abeja recoge polen."},
+        {"id": "caracol", "word": "caracol", "phrase": "El caracol avanza muy despacio.", "second": "El caracol tiene una concha en espiral."},
+        {"id": "hormiga", "word": "hormiga", "phrase": "La hormiga carga una hoja.", "second": "La hormiga camina en fila."},
+        {"id": "mariquita", "word": "mariquita", "phrase": "La mariquita tiene puntitos negros.", "second": "La mariquita se posa en una hoja."},
+        {"id": "ardilla", "word": "ardilla", "phrase": "La ardilla trepa por el tronco.", "second": "La ardilla guarda una nuez."},
+        {"id": "erizo", "word": "erizo", "phrase": "El erizo tiene púas en la espalda.", "second": "El erizo se hace una bolita."},
+        {"id": "zorro", "word": "zorro", "phrase": "El zorro tiene una cola peluda.", "second": "El zorro camina entre los árboles."},
+        {"id": "buho", "word": "búho", "phrase": "El búho abre sus grandes ojos.", "second": "El búho gira la cabeza."}
+      ]
+    },
+    {
+      "title": "En el mar y la costa",
+      "animals": [
+        {"id": "pinguino", "word": "pingüino", "phrase": "El pingüino camina sobre el hielo.", "second": "El pingüino nada con sus alas."},
+        {"id": "delfin", "word": "delfín", "phrase": "El delfín salta sobre las olas.", "second": "El delfín nada junto a su cría."},
+        {"id": "ballena", "word": "ballena", "phrase": "La ballena sube a respirar.", "second": "La ballena levanta su enorme cola."},
+        {"id": "tiburon", "word": "tiburón", "phrase": "El tiburón nada en el mar.", "second": "El tiburón mueve la cola."},
+        {"id": "pulpo", "word": "pulpo", "phrase": "El pulpo tiene ocho brazos.", "second": "El pulpo se esconde entre rocas."},
+        {"id": "cangrejo", "word": "cangrejo", "phrase": "El cangrejo camina de lado.", "second": "El cangrejo abre sus pinzas."},
+        {"id": "foca", "word": "foca", "phrase": "La foca descansa en la playa.", "second": "La foca se zambulle en el agua."},
+        {"id": "estrellademar", "word": "estrella de mar", "phrase": "La estrella de mar tiene cinco brazos.", "second": "La estrella de mar toca la arena."},
+        {"id": "caballito", "word": "caballito de mar", "phrase": "El caballito de mar nada despacio.", "second": "El caballito de mar enrolla su cola."},
+        {"id": "medusa", "word": "medusa", "phrase": "La medusa flota en el agua.", "second": "La medusa mueve sus tentáculos."}
+      ]
+    }
+  ]
+}
