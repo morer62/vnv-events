@@ -116,8 +116,15 @@ try {
         assert.match(await page.getByRole('link',{name:'View receipt'}).getAttribute('href'),/payment_id=14/);
       }
     }
+    await open('pending');
+    assert.equal(await page.locator('[data-order-rewards]').count(),0);
+    assert.match(await page.locator('#vnv-rewards').innerText(),/pending confirmation/);
     await open('guest');
-    const signIn=page.getByRole('link',{name:'Sign in to see my points'});
+    const signIn=page.getByRole('link',{name:'Sign in to manage rewards'});
+    const orderPoints=page.locator('[data-order-rewards]');
+    assert.match(await orderPoints.innerText(),/20\.00 points · \$2\.00/);
+    assert.ok((await orderPoints.boundingBox()).y < (await signIn.boundingBox()).y);
+    assert.doesNotMatch(await page.locator('#vnv-rewards').innerText(),/Sign in to see/i);
     assert.equal(await signIn.getAttribute('href'),'/order-access?token=fixture-token&rewards=1');
     assert.ok((await signIn.boundingBox()).height>=44);
     for (const [label,href] of [
@@ -136,6 +143,7 @@ try {
     assert.doesNotMatch(await page.locator('#vnv-rewards').innerText(),/100\.00 points/);
     await open('paid');
     assert.equal(await signIn.count(),0);
+    assert.match(await orderPoints.innerText(),/20\.00 points · \$2\.00/);
     assert.equal(await page.getByRole('link',{name:'View my rewards history'}).getAttribute('href'),'/panel/rewards');
     assert.match(await page.locator('#vnv-rewards').innerText(),/100\.00 points · \$10\.00 available/);
     await page.getByText('Send a message',{exact:true}).click();

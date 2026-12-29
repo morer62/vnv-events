@@ -2,24 +2,29 @@
 <section class="text-start mt-3 mb-4" id="vnv-rewards" aria-labelledby="vnv-rewards-title">
     <div class="p-3 p-md-4 border rounded-4 bg-light">
         <h2 class="h5 mb-2" id="vnv-rewards-title" tabindex="-1">VNV Rewards</h2>
+        {% if rewards.order_points is not null %}
+            <p class="mb-1 fw-semibold">Points earned on this order</p>
+            <p class="h3 mb-1 fw-bold text-success" data-order-rewards>{{ rewards.order_points|number_format(2) }} points
+                {% if rewards.order_value is not null %} · ${{ rewards.order_value|number_format(2) }}{% endif %}</p>
+            {% if rewards.available_at and rewards.order_points > 0 %}
+                <p class="small mb-2">Available from {{ rewards.available_at|date('M j, Y, g:i A', 'America/New_York') }} ET</p>
+            {% endif %}
+        {% else %}
+            <p class="mb-2">Your points for this order are pending confirmation.</p>
+        {% endif %}
         {% if rewards.balance %}
-            <p class="h4 mb-1">{{ rewards.balance.available_points|number_format(2) }} points · ${{ rewards.balance.available_value|number_format(2) }} available</p>
+            <p class="mb-1 fw-semibold">Your account balance</p>
+            <p class="h5 mb-1">{{ rewards.balance.available_points|number_format(2) }} points · ${{ rewards.balance.available_value|number_format(2) }} available</p>
             {% if rewards.balance.pending_points > 0 %}<p class="mb-1">{{ rewards.balance.pending_points|number_format(2) }} points pending</p>{% endif %}
         {% endif %}
-        <p class="mb-2">Use your available points toward your next event with VNV Events.</p>
-        {% if rewards.order_points is not null %}
-            <p class="mb-2"><strong>This order:</strong> {{ rewards.order_points|number_format(2) }} points
-                {% if rewards.available_at %} · Available {{ rewards.available_at|date('M j, Y, g:i A', 'America/New_York') }} ET{% endif %}
-            </p>
-        {% endif %}
+        <p class="mb-3">Use your available points toward your next purchase with VNV Events.</p>
         {% if rewards.balance %}
             <a href="{{ path('panel/rewards') }}" class="btn btn-success fw-bold px-4 py-2">View my rewards history</a>
         {% elseif rewards.signed_in|default(false) %}
-            <p class="mb-2">To see your points, sign in with the account you used for this order.</p>
+            <p class="mb-2">For your account balance and history, use the account linked to this order.</p>
             <a href="{{ path('logout') }}" class="btn btn-outline-success px-4 py-2">Sign out to switch accounts</a>
         {% else %}
-            <p class="mb-2">See your total points and how much you can spend.</p>
-            <a href="{{ path('order-access', {token:token, rewards:1}) }}" class="btn btn-success fw-bold px-4 py-2">Sign in to see my points</a>
+            <a href="{{ path('order-access', {token:token, rewards:1}) }}" class="btn btn-outline-success fw-bold px-4 py-2">Sign in to manage rewards</a>
         {% endif %}
         <div class="border-top pt-3 mt-3">
             <h3 class="h6 fw-bold mb-1">Take your points with you</h3>

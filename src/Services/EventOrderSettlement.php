@@ -156,16 +156,40 @@ final class EventOrderSettlement
         $id = (int)$order->id_client;
         $verified = $customer && (int)$customer->getLevel() === 5 && (int)$customer->getId() === $id
             && (int)$customer->getOwner() === $owner && (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) === $id;
-        $db = new Connection();
-        $db->query("SELECT SUM(points) earned, MAX(available_at) available_at
-            FROM loyalty_transactions WHERE id_owner=:owner AND id_user=:user AND site_key='vnvevents'
-            AND source_type='EVENT_ORDER' AND source_id=:id AND transaction_type IN ('EARN','REVERSE')
-            AND status NOT IN ('CANCELLED','REVERSED')");
-        $db->bind(':owner',$owner);
-        $db->bind(':user',$id);
-        $db->bind(':id',(int)$order->id);
+        $balance = $verified ? (new LoyaltyRewardsService())->balance($owner, $id) : null;
+        return self::orderRewards($order, new Connection()) + [
+            'signed_in' => $customer !== null,
+            'balance' => $balance,
+        ];
+    }
+
+    /** A shared order link shows only this purchase, never rewards from other orders. */
+    public static function orderRewards(object $order, Connection $db): array
+    {
+        $db->query("SELECT SUM(t.points) earned, SUM(t.monetary_value) earned_value,
+            MAX(CASE WHEN t.transaction_type='EARN' THEN t.available_at END) available_at
+            FROM loyalty_transactions t
+            WHERE t.id_owner=:owner AND t.id_user=:user AND t.site_key='vnvevents'
+            AND t.status NOT IN ('CANCELLED','REVERSED')
+            AND ((t.source_type='EVENT_ORDER' AND t.source_id=:id AND t.transaction_type IN ('EARN','REVERSE'))
+              OR (t.transaction_type='REVERSE' AND t.parent_transaction_id IN (
+                  SELECT e.id FROM loyalty_transactions e
+                  WHERE e.id_owner=t.id_owner AND e.id_user=t.id_user AND e.site_key=t.site_key
+                  AND e.transaction_type='EARN' AND e.source_type='EVENT_ORDER' AND e.source_id=:parent_order
+                  AND e.status NOT IN ('CANCELLED','REVERSED')
+              ))
+              OR (t.transaction_type='REVERSE' AND t.source_type='EVENT_PAYMENT_REFUND'
+                  AND t.source_id IN (SELECT p.id FROM orders_payments p WHERE p.id_order=:payment_order)))");
+        $db->bind(':owner', (int)$order->id_owner);
+        $db->bind(':user', (int)$order->id_client);
+        $db->bind(':id', (int)$order->id);
+        $db->bind(':parent_order', (int)$order->id);
+        $db->bind(':payment_order', (int)$order->id);
         $entry = $db->fetchOne();
-        return ['order_points'=>$entry->earned, 'available_at'=>$entry->available_at, 'signed_in'=>$customer !== null,
-            'balance'=>$verified ? (new LoyaltyRewardsService())->balance($owner, $id) : null];
+        return [
+            'order_points' => $entry->earned === null ? null : max(0, (float)$entry->earned),
+            'order_value' => $entry->earned_value === null ? null : max(0, (float)$entry->earned_value),
+            'available_at' => $entry->available_at,
+        ];
     }
 }

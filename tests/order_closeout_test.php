@@ -63,4 +63,30 @@ $check(OrderAccessLink::belongsTo($order,OrderAccessLink::verify($token,$now)),'
 $deny(fn()=>OrderAccessLink::verify($token,$expires+1));
 $deny(fn()=>OrderAccessLink::verify(base64_encode(json_encode($claims+['hash'=>str_repeat('a',64)])),$now));
 $check(!OrderAccessLink::belongsTo((object)['id'=>22,'id_client'=>92],OrderAccessLink::verify($token,$now)),'Different customer');
+$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$db = new class($pdo) extends \App\Repositories\Connection {
+    public function __construct(PDO $pdo) {
+        (new ReflectionProperty(\App\Repositories\Connection::class, 'dbh'))->setValue($this, $pdo);
+    }
+};
+$pdo->exec(<<<'SQL'
+CREATE TABLE orders_payments (id INT, id_order INT);
+CREATE TABLE loyalty_transactions (id INT, id_owner INT, id_user INT, site_key TEXT, transaction_type TEXT,
+    status TEXT, points NUMERIC, monetary_value NUMERIC, source_type TEXT, source_id INT, parent_transaction_id INT, available_at TEXT);
+INSERT INTO orders_payments VALUES (101,22),(102,23);
+INSERT INTO loyalty_transactions VALUES
+    (1,2,91,'vnvevents','EARN','PENDING',20,2,'EVENT_ORDER',22,NULL,'2027-01-04 01:00:00'),
+    (2,2,91,'vnvevents','EARN','AVAILABLE',80,8,'EVENT_ORDER',23,NULL,NULL),
+    (3,2,92,'vnvevents','EARN','AVAILABLE',200,20,'EVENT_ORDER',22,NULL,NULL),
+    (4,3,91,'vnvevents','EARN','AVAILABLE',500,50,'EVENT_ORDER',22,NULL,NULL),
+    (5,2,91,'vnvevents','EARN','CANCELLED',50,5,'EVENT_ORDER',22,NULL,NULL),
+    (6,2,91,'vnvevents','REDEEM','REDEEMED',-10,-1,'EVENT_ORDER',22,NULL,NULL),
+    (7,2,91,'vnvevents','REVERSE','PENDING',-2,-0.2,NULL,NULL,1,NULL),
+    (8,2,91,'vnvevents','REVERSE','REDEEMED',-3,-0.3,'EVENT_PAYMENT_REFUND',101,NULL,NULL),
+    (9,2,91,'vnvevents','REVERSE','REDEEMED',-3,-0.3,'EVENT_PAYMENT_REFUND',102,NULL,NULL);
+SQL);
+$earned = Settlement::orderRewards($order,$db);
+$check($earned['order_points']===15.0 && $earned['order_value']===1.50, 'Only this order, net of its reversals.');
+$check($earned['available_at']==='2027-01-04 01:00:00' && !isset($earned['balance']), 'Private account balance not exposed.');
+$check(Settlement::orderRewards((object)['id'=>29,'id_owner'=>2,'id_client'=>91],$db)['order_points']===null, 'No invented points.');
 echo "PASS: $count order closeout checks.\n";
