@@ -20,3 +20,7 @@ CREATE TABLE IF NOT EXISTS mochi_family_invites (
 CREATE TABLE IF NOT EXISTS mochi_login_limits (
     source_hash TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS mochi_adult_consents (
+    adult_id INTEGER PRIMARY KEY REFERENCES users(id),
+    accepted_at INTEGER NOT NULL, version TEXT NOT NULL
+);

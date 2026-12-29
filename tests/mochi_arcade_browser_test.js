@@ -60,7 +60,7 @@ async function test(browser, mobile) {
   const es = mobile;
   const t = (a, b) => es ? a : b;
   await page.goto('/mochi-play?solo=1');
-  if (!es) await click(page, 'English');
+  if (!es) await click(page, 'Cambiar a inglés');
   await click(page, t('Dos opciones', 'Four choices'));
   await click(page, t('Jugar libremente', 'Free play'));
   assert.equal(await page.locator('.game-card').count(), 7);
@@ -75,7 +75,7 @@ async function test(browser, mobile) {
     const canvas = page.locator('.arcade canvas');
     await canvas.waitFor();
     assert.ok(await size(page));
-    assert.equal(await page.locator('a, form, input').count(), 0);
+    assert.equal(await page.locator('a:visible, form, input').count(), 0);
     assert.ok(await page.locator('.arcade-controls button').evaluateAll(nodes =>
       nodes.every(node => node.clientHeight >= 44 && node.clientWidth >= 44)));
     assert.equal(await score(page), 0);

@@ -5,18 +5,22 @@ use App\Services\MochiFamilyService;
 use App\Services\MochiPairingService;
 use App\Services\MochiParentService;
 use App\Services\MochiPlaySite;
+use App\Services\MochiPlayEngine;
 use App\Utils\SiteContext;
 
 $user = MochiPlaySite::requireAdmin();
 $ownerId = MochiPlaySite::adultId($user);
 $families = MochiFamilyService::enabled();
-$admin = $families && $user->getLevel()===1;
+$admin = $families && $user->getLevel() === 1;
 $invitation = '';
 $service = new MochiParentService();
 $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$url = static fn(string $path): string => $esc(MochiPlaySite::path($path));
+$panel = $url('panel/mochi');
 $notice = $_SESSION['mochi_parent_notice'] ?? '';
 unset($_SESSION['mochi_parent_notice']);
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
     try {
@@ -28,11 +32,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $profileId = (new MochiPairingService())->createProfile(
                 $ownerId, (string)($_POST['display_name'] ?? ''), (string)($_POST['language'] ?? '')
             );
-            $notice = 'Profile created. Ready to play.';
+            $notice = 'Perfil creado. Ya puedes entrar a su espacio.';
         } elseif ($action === 'profile') {
             $service->saveProfile($ownerId, $profileId, $_POST);
-            $notice = 'Profile saved.';
+            $notice = 'Cambios guardados.';
         } elseif ($action === 'solo') {
+            if (!in_array($_POST['destination'] ?? 'default', ['default', 'games', 'videos'], true)) {
+                throw new DomainException('Destino no disponible.');
+            }
             MochiPlaySite::launchSolo($ownerId, $profileId);
         } elseif ($action === 'print') {
             $unit = MochiLesson::unit();
@@ -40,12 +47,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             exit;
         } elseif (in_array($action, ['pause', 'resume', 'end'], true)) {
             $service->control($ownerId, (int)($_POST['session_id'] ?? 0), $action);
-            $notice = 'Session updated.';
+            $notice = 'Sesión actualizada.';
         } elseif ($action === 'report') {
-            $from = strtotime((string)($_POST['from'] ?? '') . ' 00:00:00');
-            $to = strtotime((string)($_POST['to'] ?? '') . ' 23:59:59');
-            if ($from === false || $to === false || date('Y-m-d', $from) !== $_POST['from']
-                || date('Y-m-d', $to) !== $_POST['to']) {
+            $fromDate = (string)($_POST['from'] ?? '');
+            $toDate = (string)($_POST['to'] ?? '');
+            $from = strtotime($fromDate . ' 00:00:00');
+            $to = strtotime($toDate . ' 23:59:59');
+            if ($from === false || $to === false || date('Y-m-d', $from) !== $fromDate
+                || date('Y-m-d', $to) !== $toDate) {
                 throw new DomainException('Choose a valid date range.');
             }
             $markdown = $service->report($ownerId, $profileId, $from, $to, (string)($_POST['notes'] ?? ''));
@@ -55,99 +64,147 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             echo $markdown;
             exit;
         } else {
-            throw new DomainException('Choose an action.');
+            throw new DomainException('Acción no disponible.');
         }
         if (!$invitation) {
             $_SESSION['mochi_parent_notice'] = $notice;
             $anchor = in_array($action, ['profile', 'create'], true) ? '#profile-' . $profileId : '#sessions';
-            header('Location: '.MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
+            header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
             exit;
         }
     } catch (DomainException $e) {
-        $notice = $e->getMessage();
+        $notice = match ($e->getMessage()) {
+            'Choose a valid date range.', 'Choose a valid profile and date range.' => 'Elige un período válido de hasta un año.',
+            'Check the profile name and language.', 'Please check the profile settings.' => 'Revisa los datos del perfil.',
+            'Session unavailable or already changed.', 'Session changed. Refresh the page.' => 'La sesión cambió. Actualiza el panel.',
+            default => 'No se pudo completar esta acción. Revisa los datos y vuelve a intentarlo.',
+        };
     } catch (Throwable $e) {
         error_log('[Mochi parent] ' . get_class($e));
-        $notice = 'The action could not be completed. Please try again.';
+        $notice = 'No se pudo completar la acción. Vuelve a intentarlo.';
     }
 }
+
 $profiles = $service->profiles($ownerId);
 $sessions = $service->live($ownerId);
 $unit = MochiLesson::unit();
+$games = array_column(MochiPlayEngine::GAMES, 'name', 'key');
+$statusLabels = ['ACTIVE' => 'Activa', 'PAUSED' => 'En pausa', 'PAIRING' => 'Conectando'];
+$phaseLabels = ['HOME' => 'Inicio', 'GAME' => 'Juego', 'LESSON' => 'Lección', 'DONE' => 'Finalizada',
+    'CONTINUE' => 'Pausa de juego', 'VIDEOS' => 'Videos', 'VIDEO' => 'Video', 'GAMES' => 'Juegos'];
+$icon = static function (string $name): string {
+    $shapes = [
+        'menu' => 'M3 6h18M3 12h18M3 18h18',
+        'close' => 'M5 5l14 14M5 19L19 5',
+        'home' => 'M3 10l9-7 9 7v11h-6v-8H9v8H3z',
+        'family' => 'M15 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 4a4 4 0 0 1 0 7M17 14a5 5 0 0 1 5 5v1',
+        'book' => 'M12 6Q8 3 3 5v15q5-2 9 1 4-3 9-1V5q-5-2-9 1v15',
+        'clock' => 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+        'lock' => 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+        'exit' => 'M10 3H3v18h7M9 12h12m-5-5 5 5-5 5',
+        'add' => 'M5 12h14M12 5v14',
+        'arrow' => 'M4 12h16m-6-6 6 6-6 6',
+        'games' => 'M7 6h10q4 0 5 12-1 5-6-1H8q-5 6-6 1Q3 6 7 6M6 11h5M8.5 8.5v5M15 12h.1M18 10h.1',
+        'videos' => 'M3 5h18v14H3zM10 9l5 3-5 3z',
+        'print' => 'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
+    ];
+    return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+        . ' stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' . $shapes[$name] . '"/></svg>';
+};
+$navigation = [
+    'Mi familia' => [
+        ['#inicio', 'Inicio', 'home'],
+        ['#profiles', 'Perfiles infantiles', 'family'],
+        ['#week-words', 'Palabras de la semana', 'book'],
+        ['#sessions', 'Sesiones', 'clock'],
+    ],
+    'Cuenta' => [
+        $families ? [$url('login?password=1'), 'Cambiar contraseña', 'lock'] : [$url('mochi-play'), 'Conectar un control', 'games'],
+        [$url('logout'), 'Cerrar sesión', 'exit'],
+    ],
+];
+if ($admin) {
+    $navigation['Administración'] = [['#families', 'Invitar a una familia', 'add']];
+}
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
-    <title>Mochi · Parent dashboard</title>
-
-
-    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/parents.css?v=week-01') ?>">
+    <title>Mochi · Panel familiar</title>
+    <link rel="stylesheet" href="<?= $url('template/css/app.css') ?>">
+    <link rel="stylesheet" href="<?= $url('assets/css/vnv-panel.css') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-02') ?>">
     <script>
-        // Never restore private dashboard content from a cached history entry.
+        // A child must never see an adult dashboard restored from browser history.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
         addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     </script>
 </head>
 <body class="mochi-parent">
-<div class="layout">
-    <nav class="side" aria-label="Parent navigation">
-        <div class="brand"><span>VNV core</span>Mochi</div>
-        <a class="active" href="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" aria-current="page">Dashboard</a>
-        <a href="#profiles">Profiles</a>
-        <a href="#week-words" lang="es">Palabras de la semana</a>
-        <a href="#sessions">Sessions</a>
-        <?php if ($admin): ?><a href="#families">Familias</a><?php endif; ?>
-        <?php if ($families): ?><a href="<?= MochiPlaySite::path('login?password=1') ?>">Cambiar contraseña</a>
-        <?php else: ?><a href="<?= MochiPlaySite::path('mochi-play') ?>">Pair a remote</a><?php endif; ?>
-        <a href="<?= \App\Services\MochiPlaySite::path('logout') ?>">Log out</a>
+<div class="layout" id="inicio">
+    <nav id="sidebar" class="sidebar vnv-events-sidebar" aria-label="Menú familiar">
+        <div class="sidebar-content">
+            <div class="sidebar-brand">
+                <span>Mochi</span>Hola, <?= $esc($user->getName()) ?>
+            </div>
+            <button type="button" class="menu-close" aria-label="Cerrar menú"><?= $icon('close') ?></button>
+            <div class="sidebar-nav">
+                <?php foreach ($navigation as $label => $links): ?>
+                    <details open class="sidebar-item">
+                        <summary class="sidebar-link"><?= $esc($label) ?></summary>
+                        <ul class="sidebar-dropdown">
+                            <?php foreach ($links as [$href, $text, $glyph]): ?>
+                                <li class="sidebar-item">
+                                    <a class="sidebar-link" href="<?= $href ?>"><?= $icon($glyph) ?><span><?= $esc($text) ?></span></a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </details>
+                <?php endforeach; ?>
+            </div>
+        </div>
     </nav>
-    <div>
-        <header class="top"><strong><?= $admin ? 'Nivel 1 · Administración' : ($families?'Nivel 2 · Mi familia':'Parent workspace') ?></strong><span><?= $esc(SiteContext::siteName()) ?></span></header>
+    <div class="shade" hidden></div>
+    <div class="workspace">
+        <header class="top">
+            <button type="button" class="menu-toggle" aria-controls="sidebar" aria-label="Mostrar u ocultar el menú" aria-expanded="false"><?= $icon('menu') ?></button>
+            <strong>Panel familiar</strong>
+            <?php if ($families): ?><span><?= $admin ? 'Nivel 1 · Administración' : 'Nivel 2 · Mi familia' ?></span><?php endif; ?>
+        </header>
         <main class="content">
             <section class="hero">
-                <span class="eyebrow">This week · <?= $esc($unit['title']) ?></span>
-                <h1>Play, together.</h1>
-                <p>Choose a profile to play on this device, or practice together offline.</p>
+                <span class="eyebrow"><?= $esc(SiteContext::siteName()) ?> · <?= $esc($unit['title']) ?></span>
+                <h1>Aprendamos juntos</h1>
+                <p>Elige un perfil para entrar a su espacio, jugar o ver videos.</p>
                 <div class="actions">
-                    <form action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post" target="_blank" rel="noopener">
+                    <a class="button light" href="#profiles">Mi familia <?= $icon('arrow') ?></a>
+                    <form action="<?= $panel ?>" method="post" target="_blank" rel="noopener">
                         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-                        <button name="action" value="print" class="button light">Print learning sheet ↗</button>
+                        <button name="action" value="print" class="button outline"><?= $icon('print') ?> Imprimir ficha</button>
                     </form>
-                    <a class="button outline" href="<?= \App\Services\MochiPlaySite::path('mochi-play?solo=1') ?>">Try the demo</a>
+                    <a class="button outline" href="<?= $url('mochi-play?solo=1') ?>">Probar sin guardar</a>
                 </div>
             </section>
             <?php if ($notice): ?><p class="notice" role="status"><?= $esc($notice) ?></p><?php endif; ?>
-            <?php if ($admin): ?>
-                <section id="families" class="section card">
-                    <h2>Invitar a una familia</h2>
-                    <p>Comparte el código con un adulto. Solo se puede usar una vez y vence en 24 horas.</p>
-                    <form method="post" action="<?= MochiPlaySite::path('panel/mochi') ?>#families">
-                        <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-                        <button name="action" value="invite" class="button">Generar invitación</button>
-                    </form>
-                    <?php if ($invitation): ?>
-                        <p class="notice" role="status">Código: <code style="overflow-wrap:anywhere"><?= $esc($invitation) ?></code></p>
-                    <?php endif; ?>
-                </section>
-            <?php endif; ?>
             <section id="profiles" class="section">
                 <div class="heading">
-                    <h2>Child profiles</h2>
-                    <details class="create" <?= !$profiles ? 'open' : '' ?>>
-                        <summary>Add a profile</summary>
-                        <form class="card" action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post">
+                    <h2>Perfiles infantiles</h2>
+                    <details class="create" <?= !$profiles || ($action ?? '') === 'create' ? 'open' : '' ?>>
+                        <summary><?= $icon('add') ?> Agregar niño</summary>
+                        <form class="card" action="<?= $panel ?>" method="post">
                             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-                            <label>First name or nickname<input name="display_name" maxlength="80" required autocomplete="off"></label>
-                            <label>Language
-                                <select name="language"><option value="es">Español</option><option value="en">English</option></select>
+                            <label>Nombre o apodo<input name="display_name" maxlength="80" required autocomplete="off"></label>
+                            <label>Idioma
+                                <select name="language"><option value="es">Español</option><option value="en">Inglés</option></select>
                             </label>
-                            <button name="action" value="create" class="button">Create profile</button>
+                            <button name="action" value="create" class="button">Crear perfil</button>
                         </form>
                     </details>
                 </div>
-                <p class="muted">Playing on this device signs you out of the parent dashboard. Sign in again when you return.</p>
+                <p class="muted">Al entrar al espacio infantil se cierra tu sesión. Para volver al panel, inicia sesión de nuevo.</p>
                 <div class="grid">
                     <?php foreach ($profiles as $p): ?>
                         <?php require __DIR__ . '/profile.php'; ?>
@@ -156,32 +213,84 @@ $unit = MochiLesson::unit();
             </section>
             <?php require __DIR__ . '/week.php'; ?>
             <section id="sessions" class="section">
-                <h2>Live sessions</h2>
+                <h2>Sesiones</h2>
                 <div class="card">
-                    <?php if (!$sessions): ?><p class="muted">No active play sessions.</p><?php endif; ?>
+                    <?php if (!$sessions): ?><p class="muted">No hay sesiones activas.</p><?php endif; ?>
                     <?php foreach ($sessions as $session): ?>
                         <article class="session">
                             <div>
-                                <strong><?= $esc($session['display_name']) ?></strong> · <?= $esc($session['status']) ?>
-                                <p class="muted"><?= $esc($session['phase']) ?><?= $session['game_key'] ? ' · ' . $esc($session['game_key']) : '' ?> · <?= (int)$session['rounds_completed'] ?> correct actions</p>
+                                <strong><?= $esc($session['display_name']) ?></strong> · <?= $esc($statusLabels[$session['status']] ?? 'En curso') ?>
+                                <p class="muted"><?= $esc($phaseLabels[$session['phase']] ?? 'Actividad') ?><?= isset($games[$session['game_key']]) ? ' · ' . $esc($games[$session['game_key']]) : '' ?> · <?= (int)$session['rounds_completed'] ?> aciertos</p>
                             </div>
-                            <form action="<?= \App\Services\MochiPlaySite::path('panel/mochi') ?>" method="post" class="actions">
+                            <form action="<?= $panel ?>" method="post" class="actions">
                                 <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                                 <input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
                                 <?php if ($session['status'] === 'ACTIVE'): ?>
-                                    <button class="button alt" name="action" value="pause">Pause</button>
+                                    <button class="button alt" name="action" value="pause">Pausar</button>
                                 <?php elseif ($session['status'] === 'PAUSED'): ?>
-                                    <button class="button alt" name="action" value="resume">Resume</button>
+                                    <button class="button alt" name="action" value="resume">Reanudar</button>
                                 <?php endif; ?>
-                                <button class="button danger" name="action" value="end">End</button>
+                                <button class="button danger" name="action" value="end">Finalizar</button>
                             </form>
                         </article>
                     <?php endforeach; ?>
-                    <?php if (!$families): ?><a class="button alt" href="<?= MochiPlaySite::path('mochi-play') ?>">Open TV screen for pairing</a><?php endif; ?>
+                    <?php if (!$families): ?><a class="button alt" href="<?= $url('mochi-play') ?>">Conectar un control</a><?php endif; ?>
                 </div>
             </section>
+            <?php if ($admin): ?>
+                <section id="families" class="section card">
+                    <h2>Invitar a una familia</h2>
+                    <p class="muted">Comparte el código con un adulto. Solo se puede usar una vez y vence en 24 horas.</p>
+                    <form method="post" action="<?= $panel ?>#families">
+                        <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                        <button name="action" value="invite" class="button">Generar invitación</button>
+                    </form>
+                    <?php if ($invitation): ?>
+                        <p class="notice" role="status">Código: <code><?= $esc($invitation) ?></code></p>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
         </main>
     </div>
 </div>
+<script>
+    const layout = document.querySelector('.layout');
+    const sidebar = document.querySelector('#sidebar');
+    const toggle = document.querySelector('.menu-toggle');
+    const close = document.querySelector('.menu-close');
+    const shade = document.querySelector('.shade');
+    const workspace = document.querySelector('.workspace');
+    const mobile = matchMedia('(max-width: 991.98px)');
+    function setMenu(open, focus = false) {
+        const modal = open && mobile.matches;
+        layout.classList.toggle('menu-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        sidebar.inert = !open;
+        workspace.inert = modal;
+        shade.hidden = !modal;
+        document.body.classList.toggle('locked', modal);
+        if (focus) (modal ? close : toggle).focus();
+    }
+    setMenu(!mobile.matches);
+    mobile.addEventListener('change', () => setMenu(!mobile.matches));
+    toggle.addEventListener('click', () => setMenu(!layout.classList.contains('menu-open'), true));
+    close.addEventListener('click', () => setMenu(false, true));
+    shade.addEventListener('click', () => setMenu(false, true));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && mobile.matches && !shade.hidden) setMenu(false, true);
+    });
+    sidebar.addEventListener('click', event => {
+        if (mobile.matches && event.target.closest('a')) setMenu(false);
+    });
+    function markSection() {
+        const section = location.hash.startsWith('#profile-') ? '#profiles' : (location.hash || '#inicio');
+        for (const link of sidebar.querySelectorAll('a')) {
+            if (link.getAttribute('href') === section) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        }
+    }
+    markSection();
+    addEventListener('hashchange', markSection);
+</script>
 </body>
 </html>

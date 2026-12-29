@@ -358,6 +358,10 @@ class Kernel
             if (SiteContext::siteKey() === 'mochi') {
                 \App\Services\MochiPlaySite::requireSite();
                 if (!$urlViews) {
+                    if (\App\Services\MochiFamilyService::enabled()) {
+                        require __DIR__.'/views/public/app/mochi-play/home.php';
+                        exit;
+                    }
                     header('Location: '.\App\Services\MochiPlaySite::path('mochi-play?solo=1'), true, 302);
                     exit;
                 }
@@ -368,9 +372,13 @@ class Kernel
                     $_SESSION['post_auth_redirect'] = 'panel/mochi';
                 }
                 if (\App\Services\MochiFamilyService::enabled()
-                    && !in_array(implode('/',$urlViews),['login','logout','panel/mochi','mochi-play','api/mochi/play'],true)) {
+                    && !in_array(implode('/',$urlViews),['login','signup','logout','panel/mochi','mochi-play','api/mochi/play'],true)) {
                     http_response_code(404);
                     exit('Not found.');
+                }
+                if ($urlViews===['signup'] && \App\Services\MochiFamilyService::enabled()) {
+                    require __DIR__.'/views/public/auth/signup/mochi.php';
+                    exit;
                 }
                 $handoff = count($urlViews)===5 && $urlViews[0]==='panel' && $urlViews[1]==='tokenapi'
                     && array_slice($urlViews,3)===['panel','mochi'];

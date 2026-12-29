@@ -10,6 +10,7 @@ use PDO;
 
 final class MochiFamilyService
 {
+    public const CONSENT_VERSION = 'family-v1';
     private PDO $db;
 
     public function __construct(?PDO $db=null)
@@ -36,6 +37,7 @@ final class MochiFamilyService
 
     public function limitLogin(string $source): void
     {
+        if (empty($_ENV['VNV_SECRET_KEY'])) throw new DomainException('Mochi family access unavailable.');
         $key=hash_hmac('sha256',$source,(string)$_ENV['VNV_SECRET_KEY']);
         $now=time();
         $this->db->prepare('DELETE FROM mochi_login_limits WHERE expires_at<=?')->execute([$now]);
@@ -44,7 +46,7 @@ final class MochiFamilyService
         $q->execute([$key,$now+600]);
         $q=$this->db->prepare('SELECT attempts FROM mochi_login_limits WHERE source_hash=?');
         $q->execute([$key]);
-        if ((int)$q->fetchColumn()>15) throw new DomainException('Try again later.');
+        if ((int)$q->fetchColumn()>15) throw new DomainException('Try again later.',429);
     }
 
     public function invite(int $adminId): string
@@ -58,38 +60,47 @@ final class MochiFamilyService
 
     private function password(string $password): string
     {
-        if (strlen($password)<12 || strlen($password)>72 || str_contains($password,"\0")) {
+        if (mb_strlen($password)<12 || strlen($password)>72 || trim($password)==='' || str_contains($password,"\0")) {
             throw new DomainException('Use 12 to 72 characters.');
         }
         return HashService::hashPassword($password);
     }
 
-    public function register(string $email,string $name,string $password,string $invite): void
+    public function register(string $email,string $name,string $password,string $invite='',bool $adultConsent=false): void
     {
+        if (!self::enabled() || !$adultConsent) throw new DomainException('Adult consent required.');
         $name=trim(strip_tags($name));
         $email=mb_strtolower(trim($email));
+        $invite=trim($invite);
         if ($name==='' || mb_strlen($name)>80 || !filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254 ||
-            !preg_match('/^[a-f0-9]{32}$/D',trim($invite))) {
-            throw new DomainException('Check your details and invitation.');
+            ($invite!=='' && !preg_match('/^[a-f0-9]{32}$/D',$invite))) {
+            throw new DomainException('Check your details.');
         }
         $password=$this->password($password);
         $this->db->beginTransaction();
         try {
-            $hash=hash('sha256',trim($invite));
-            $q=$this->db->prepare('UPDATE mochi_family_invites SET used_at=? WHERE code_hash=? AND used_at IS NULL
-                AND expires_at>? AND created_by IN (SELECT id FROM users WHERE id_owner=? AND level=1 AND is_active=1)');
-            $q->execute([time(),$hash,time(),SiteContext::businessOwnerId()]);
-            if ($q->rowCount()!==1) throw new DomainException('Invitation unavailable or expired.');
+            $now=time();
+            if ($invite!=='') {
+                $hash=hash('sha256',$invite);
+                $q=$this->db->prepare('UPDATE mochi_family_invites SET used_at=? WHERE code_hash=? AND used_at IS NULL
+                    AND expires_at>? AND created_by IN (SELECT id FROM users WHERE id_owner=? AND level=1 AND is_active=1)');
+                $q->execute([$now,$hash,$now,SiteContext::businessOwnerId()]);
+                if ($q->rowCount()!==1) throw new DomainException('Invitation unavailable or expired.');
+            }
             $q=$this->db->prepare('INSERT INTO users(name,email,password,level,id_owner) VALUES(?,?,?,2,?)');
             $q->execute([$name,$email,$password,SiteContext::businessOwnerId()]);
             $id=$this->db->lastInsertId();
-            $q=$this->db->prepare('UPDATE mochi_family_invites SET used_by=? WHERE code_hash=?');
-            $q->execute([$id,$hash]);
+            $q=$this->db->prepare('INSERT INTO mochi_adult_consents(adult_id,accepted_at,version) VALUES(?,?,?)');
+            $q->execute([$id,$now,self::CONSENT_VERSION]);
+            if ($invite!=='') {
+                $q=$this->db->prepare('UPDATE mochi_family_invites SET used_by=? WHERE code_hash=?');
+                $q->execute([$id,$hash]);
+            }
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             if ($e instanceof DomainException) throw $e;
-            throw new DomainException('Could not register. Check the email and invitation.');
+            throw new DomainException('Could not register. Check your email and details.');
         }
     }
 

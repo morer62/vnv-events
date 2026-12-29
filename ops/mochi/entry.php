@@ -15,17 +15,8 @@ if (!is_string($request) || !preg_match('~^/learn(?:/([a-z0-9/-]*))?$~D',$reques
     exit;
 }
 $route=trim($parts[1]??'','/');
-if (!in_array($route,['','login','logout','panel/mochi','mochi-play','api/mochi/play'],true)) {
+if (!in_array($route,['','login','signup','logout','panel/mochi','mochi-play','api/mochi/play'],true)) {
     http_response_code(404);
-    exit;
-}
-if ($route==='') {
-    header('Cache-Control: private, no-store');
-    header('X-Robots-Tag: noindex, nofollow');
-    header("Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'");
-    header('Referrer-Policy: no-referrer');
-    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
-    echo '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mochi Educational</title><link rel="stylesheet" href="/learn/mochi/parents.css"></head><body class="mochi-parent"><main class="content"><section class="hero"><span class="eyebrow">Mochi Educational · VNV Events</span><h1>¿Jugamos?</h1><p>Descubre palabras en inglés con un cuento y tres retos.</p><div class="actions"><a class="button light" href="/learn/mochi-play?solo=1">Probar sin cuenta</a><a class="button outline" href="/learn/login">Acceso de adultos</a></div></section></main></body></html>';
     exit;
 }
 ini_set('display_errors','0');

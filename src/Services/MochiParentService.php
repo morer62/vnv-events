@@ -43,14 +43,24 @@ final class MochiParentService
             || $fade === false || $fade < 2 || $fade > 12) {
             throw new DomainException('Please check the profile settings.');
         }
-        $q = $this->db->prepare('UPDATE mochi_child_profiles SET display_name=?,language=?,step=?,session_minutes=?,brightness=?,motion=?,volume=?,hint_fade_after=? WHERE id=? AND owner_id=?');
-        $q->execute([$name,$language,$step,$minutes,$brightness,$motion,$volume,$fade,$profileId,$ownerId]);
-        if ($q->rowCount() === 0) {
-            $verify = $this->db->prepare('SELECT 1 FROM mochi_child_profiles WHERE id=? AND owner_id=?');
-            $verify->execute([$profileId,$ownerId]);
-            if (!$verify->fetchColumn()) {
-                throw new DomainException('Profile unavailable.');
+        $family=class_exists(MochiFamilyService::class) && MochiFamilyService::enabled();
+        if ($family) $this->db->beginTransaction();
+        try {
+            $child=$family?(new MochiFamilyService($this->db))->child($ownerId,$profileId):null;
+            $q = $this->db->prepare('UPDATE mochi_child_profiles SET display_name=?,language=?,step=?,session_minutes=?,brightness=?,motion=?,volume=?,hint_fade_after=? WHERE id=? AND owner_id=?');
+            $q->execute([$name,$language,$step,$minutes,$brightness,$motion,$volume,$fade,$profileId,$ownerId]);
+            if ($q->rowCount() === 0) {
+                $verify = $this->db->prepare('SELECT 1 FROM mochi_child_profiles WHERE id=? AND owner_id=?');
+                $verify->execute([$profileId,$ownerId]);
+                if (!$verify->fetchColumn()) throw new DomainException('Profile unavailable.');
             }
+            if ($family) {
+                $this->db->prepare('UPDATE users SET name=? WHERE id=? AND level=5')->execute([$name,$child]);
+                $this->db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($family && $this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
         }
     }
 
@@ -123,7 +133,7 @@ final class MochiParentService
             if (!in_array($key,['independent','assisted','repeated'],true)) continue;
             $hit=(int)$event['correct']===1;
             if ($hit) $result[$key]++;
-            $word=$items[$event['requested']]['en'];
+            $word=$items[$event['requested']][$language==='en'?'en':'es'];
             if (!$lastDay && (!$hit || $key!=='independent')) $review??=$word;
             if (count($result['recent'])<8) {
                 $result['recent'][]=['label'=>$word,'result'=>$hit?$key:'practice','at'=>(int)$event['happened_at']];

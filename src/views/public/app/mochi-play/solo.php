@@ -14,16 +14,18 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#f8f6ee">
-    <title>Mochi Play</title>
-    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/solo.css') ?>?v=arcade1">
+    <title>Mochi · Juegos y videos</title>
+    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/solo.css') ?>?v=family3">
+    <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family3" defer></script>
     <script src="<?= \App\Services\MochiPlaySite::path('mochi/arcade.js') ?>?v=arcade1" defer></script>
-    <script src="<?= \App\Services\MochiPlaySite::path('mochi/solo.js') ?>?v=arcade2" defer></script>
+    <script src="<?= \App\Services\MochiPlaySite::path('mochi/solo.js') ?>?v=family4" defer></script>
 </head>
 <body>
 <div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <header>
-        <div class="brand"><span aria-hidden="true">✦</span> Mochi <b>Play</b></div>
+        <div class="brand"><span aria-hidden="true">✦</span> Mochi <b id="brand-word">Juega</b></div>
         <div class="tools">
+            <a id="adult-access" href="<?= MochiPlaySite::path('login') ?>">Acceso de adultos</a>
             <button type="button" id="home" hidden>Inicio</button>
             <button type="button" id="sound-toggle" aria-pressed="false">
                 <span aria-hidden="true">♪</span> <span id="sound-text">Voz</span>

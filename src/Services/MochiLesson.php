@@ -10,6 +10,16 @@ final class MochiLesson
 {
     public const UNIT = 'snack-v1';
 
+    private const DAYS = [
+        1=>['La merienda','Snack time',['apple','banana','water']],
+        2=>['Colores de la mesa','Colors at the table',['red','yellow','blue']],
+        3=>['Comer y beber','Eating and drinking',['eat','drink','want']],
+        4=>['Pedir con cariño','Asking politely',['i','you','please']],
+        5=>['Tamaños y cantidades','Sizes and amounts',['big','small','more']],
+        6=>['Repaso en la cocina','Review in the kitchen',[]],
+        7=>['Un picnic en el parque','A picnic in the park',[]],
+    ];
+
     public static function unit(): array
     {
         $items = [];
@@ -26,15 +36,7 @@ final class MochiLesson
             $items[$key] = compact('key','icon','en','es');
         }
         $days = [];
-        foreach ([
-            ['La merienda',['apple','banana','water']],
-            ['Colores de la mesa',['red','yellow','blue']],
-            ['Comer y beber',['eat','drink','want']],
-            ['Pedir con cariño',['i','you','please']],
-            ['Tamaños y cantidades',['big','small','more']],
-            ['Repaso en la cocina',[]],
-            ['Un picnic en el parque',[]],
-        ] as [$title,$keys]) {
+        foreach (self::DAYS as [$title,,$keys]) {
             $days[] = ['title'=>$title,'words'=>array_map(fn($k)=>$items[$k]['en'],$keys)];
         }
         return ['title'=>'La merienda','items'=>$items,'days'=>$days];
@@ -48,7 +50,7 @@ final class MochiLesson
             ['red','yellow','blue','apple']],
         3=>['Tenemos hambre y sed. Podemos comer una manzana y beber agua.','We are hungry and thirsty. We can eat an apple and drink water.',
             ['eat','drink','want','water']],
-        4=>['Vamos a pedir algo: “I want water, please.”','Let’s ask for something: “I want water, please.”',
+        4=>['Vamos a pedir algo: «Quiero agua, por favor».','Let’s ask for something: “I want water, please.”',
             ['i','you','please','want']],
         5=>['Hay un vaso grande y uno pequeño. ¿Quieres más agua?','There is a big cup and a small cup. Do you want more water?',
             ['big','small','more','water']],
@@ -61,11 +63,11 @@ final class MochiLesson
     private const QUESTIONS = [
         1=>[['apple','¿Dónde está la manzana?','Find the apple.'],['banana','¿Dónde está la banana?','Find the banana.'],['water','¿Qué puedes beber?','What can you drink?']],
         2=>[['red','¿De qué color es la manzana?','What color is the apple?'],['yellow','¿De qué color es la banana?','What color is the banana?'],['blue','Busca el color del vaso.','Find the color of the cup.']],
-        3=>[['eat','¿Qué haces con la manzana?','What do you do with the apple?'],['drink','¿Qué haces con el agua?','What do you do with the water?'],['want','Completa: I ___ water.','Complete: I ___ water.']],
-        4=>[['i','¿Cómo dices “yo”?','Which word means yourself?'],['you','¿Cómo dices “tú”?','Which word means the other person?'],['please','Completa: I want water, ___.','Complete: I want water, ___.']],
-        5=>[['big','¿Cuál es grande?','Which is big?'],['small','¿Cuál es pequeño?','Which is small?'],['more','Completa: I want ___ water.','Complete: I want ___ water.']],
-        6=>[['banana','Busca la fruta amarilla.','Find the yellow fruit.'],['drink','¿Qué hacemos con el agua?','What do we do with water?'],['please','Completa: I want an apple, ___.','Complete: I want an apple, ___.']],
-        7=>[['apple','Una fruta roja para el picnic.','Pack a red fruit for the picnic.'],['water','¿Qué llevamos para beber?','What should we pack to drink?'],['more','Pide más: I want ___ water, please.','Ask for more: I want ___ water, please.']],
+        3=>[['eat','¿Qué haces con la manzana?','What do you do with the apple?'],['drink','¿Qué haces con el agua?','What do you do with the water?'],['want','Completa: Yo ___ agua.','Complete: I ___ water.']],
+        4=>[['i','¿Qué palabra usas para hablar de ti?','Which word means yourself?'],['you','¿Y para hablarle a otra persona?','Which word means the other person?'],['please','Completa: Quiero agua, ___.','Complete: I want water, ___.']],
+        5=>[['big','¿Cuál es grande?','Which is big?'],['small','¿Cuál es pequeño?','Which is small?'],['more','Completa: Quiero ___ agua.','Complete: I want ___ water.']],
+        6=>[['banana','Busca la fruta amarilla.','Find the yellow fruit.'],['drink','¿Qué hacemos con el agua?','What do we do with water?'],['please','Completa: Quiero una manzana, ___.','Complete: I want an apple, ___.']],
+        7=>[['apple','Una fruta roja para el picnic.','Pack a red fruit for the picnic.'],['water','¿Qué llevamos para beber?','What should we pack to drink?'],['more','Pide más: Quiero ___ agua, por favor.','Ask for more: I want ___ water, please.']],
     ];
 
     public static function start(int $day): array
@@ -88,30 +90,42 @@ final class MochiLesson
         $day = $state['day'];
         $n = $state['number'];
         $english = $language==='en';
+        $locale = $english ? 'en' : 'es';
         $items = self::unit()['items'];
         $complete = $n===4;
         $story = self::SCENES[$day][$english?1:0];
         $choices = [];
         $prompt = '';
         $hint = null;
+        $feedback = $state['feedback'];
         if ($n>0 && !$complete) {
             $q = self::QUESTIONS[$day][$n-1];
             $prompt = $q[$english?2:1];
             foreach (self::choices($state,$step) as $key) {
                 $item = $items[$key];
-                $choices[] = ['key'=>$key, 'icon'=>$item['icon'], 'label'=>$item['en']];
+                $choices[] = ['key'=>$key, 'icon'=>$item['icon'], 'label'=>$item[$locale]];
             }
             if ($state['help']) {
-                $hint = $items[$q[0]]['icon'].' '.$items[$q[0]]['en'];
+                $hint = $items[$q[0]]['icon'].' '.$items[$q[0]][$locale];
+            }
+            // An open session may still contain a success message from the previous build.
+            if ($state['correct'] && $feedback !== '') {
+                $feedback = self::successMessage($items[$q[0]][$locale], $english);
             }
         }
         $words = [];
         foreach (array_slice(self::SCENES[$day][2],0,3) as $key) {
-            $words[] = ['icon'=>$items[$key]['icon'],'label'=>$items[$key]['en']];
+            $words[] = ['icon'=>$items[$key]['icon'],'label'=>$items[$key][$locale]];
         }
         return ['title'=>$english?'Snack time':'La merienda','day'=>$day,'total'=>3,'number'=>min(3,$n),'words'=>$words,
-            'story'=>$story,'prompt'=>$prompt,'choices'=>$choices,'hint'=>$hint,'feedback'=>$state['feedback'],
+            'dayTitle'=>self::DAYS[$day][$english?1:0],
+            'story'=>$story,'prompt'=>$prompt,'choices'=>$choices,'hint'=>$hint,'feedback'=>$feedback,
             'canAdvance'=>!$complete && ($n===0 || $state['correct']),'complete'=>$complete];
+    }
+
+    private static function successMessage(string $label, bool $english): string
+    {
+        return ($english?'You found it! ':'¡Lo encontraste! ').$label;
     }
 
     /** An exploration never grades a question. Only a distinct answer counts as an attempt. */
@@ -131,7 +145,7 @@ final class MochiLesson
             }
             return $event;
         }
-        if ($n===4) throw new DomainException('Choose another activity.');
+        if ($n===4) throw new DomainException($english?'Choose another activity.':'Elige otra actividad.');
         if ($key==='explore') {
             $event['type']='lesson_explore';
             $state['feedback']=$english?'Let’s explore!':'¡Vamos a explorar!';
@@ -142,13 +156,13 @@ final class MochiLesson
             if ($n>0 && !$state['correct']) $state['repeat']=true;
             return $event;
         }
-        if (!$n || $state['correct']) throw new DomainException('Tap next to continue.');
+        if (!$n || $state['correct']) throw new DomainException($english?'Tap next to continue.':'Toca Siguiente para continuar.');
         if ($key==='hint') {
             $event['type']='lesson_hint';
             $state['help']=true;
             return $event;
         }
-        if (!in_array($key,self::choices($state,$step),true)) throw new DomainException('Choose a picture.');
+        if (!in_array($key,self::choices($state,$step),true)) throw new DomainException($english?'Choose a picture.':'Elige una imagen.');
         $target = self::QUESTIONS[$day][$n-1][0];
         $correct = $key===$target;
         $assisted = $state['help'] || $state['misses']>0;
@@ -156,7 +170,7 @@ final class MochiLesson
             'requested'=>$target,'correct'=>(int)$correct,'assisted'=>(int)$assisted];
         $state['correct']=$correct;
         if ($correct) {
-            $state['feedback']=($english?'You found it! ':'¡Lo encontraste! ').self::unit()['items'][$target]['en'];
+            $state['feedback']=self::successMessage(self::unit()['items'][$target][$english?'en':'es'], $english);
         } else {
             $state['misses']++;
             $state['help']=$state['misses']>=2 || $state['help'];

@@ -38,33 +38,46 @@ async function profile(page,name,step,language){
   await card.locator('summary').first().click();
   await card.locator('[name=step]').selectOption(step);
   await card.locator('[value=profile]').click();
-  await card.locator('[value=solo]').waitFor();
+  await card.locator('button[value=default]').waitFor();
 }
 async function login(page){
   await page.goto('/panel/mochi');
   await page.locator('input[name=email]').fill('parent@example.invalid');
   await page.locator('input[name=password]').fill(password);
-  await page.locator('form button').click();
+  await page.locator('form button[type=submit]').click();
   await page.locator('details.create').waitFor();
 }
 async function play(page,count,language){
   const es=language==='es';
+  const labels=es?['manzana','banana','agua']:['apple','banana','water'];
+  await page.getByRole('button',{name:es?'Empezar el cuento':'Start the story',exact:true}).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'),language);
+  await click(page,es?'Voz':'Voice');
   await click(page,es?'Empezar el cuento':'Start the story');
+  await page.locator('.words .word').first().waitFor();
+  assert.deepEqual(await page.locator('.words .word').evaluateAll(items=>items.map(item=>item.lang)),[language,language,language]);
+  assert.deepEqual(await page.locator('.words .word').evaluateAll(items=>items.map(item=>item.lastChild.textContent)),labels);
   await click(page,es?'¡Vamos!':'Let’s go!');
   await page.locator('.lesson .grid button').first().waitFor();
   assert.equal(await page.locator('.lesson .grid button').count(),count);
-  assert.equal(await page.locator('a,form,input').count(),0);
+  assert.equal(await page.locator('a:visible,form,input').count(),0);
   await snap(page,es?'solo-mobile':'solo-desktop');
-  for(const [index,key] of ['apple','banana','water'].entries()){
+  for(const [index,key] of labels.entries()){
     if(index===1)await click(page,es?'Pista':'Hint');
     if(index===2)await click(page,es?'Repetir':'Repeat');
+    assert.ok(await page.locator('.lesson .grid button').evaluateAll((items,lang)=>items.every(item=>item.lang===lang),language));
     await click(page,key);
+    await page.getByText((es?'¡Lo encontraste! ':'You found it! ')+key,{exact:true}).waitFor();
     await click(page,index===2?(es?'Ver resultado':'See results'):(es?'Siguiente reto':'Next challenge'));
   }
   await page.locator('.results').waitFor();
+  const spoken=await page.evaluate(()=>window.spoken);
+  assert.ok(spoken.length>0 && spoken.every(item=>item.local && item.lang.startsWith(language)));
+  for (const label of labels) assert.ok(spoken.some(item=>item.text===(es?'¡Lo encontraste! ':'You found it! ')+label));
+  await click(page,es?'Silenciar':'Mute');
   await snap(page,es?'result-mobile':'result-desktop');
   const panel=await page.request.get('/panel/mochi');
-  assert.ok(panel.status()===403 || (panel.url().endsWith('/login') && !(await panel.text()).includes('Learning report')));
+  assert.ok(panel.status()===403 || (panel.url().endsWith('/login') && !(await panel.text()).includes('Progreso')));
 }
 (async()=>{
   await start();
@@ -74,6 +87,19 @@ async function play(page,count,language){
     const make=async (mobile)=>{
       const ctx=await browser.newContext({baseURL,viewport:mobile?{width:390,height:844}:{width:1280,height:800},isMobile:mobile,hasTouch:mobile});
       const page=await ctx.newPage();
+      // Keep browser QA offline, even when the machine has no installed voices.
+      await page.addInitScript(()=>{
+        window.spoken=[];
+        window.SpeechSynthesisUtterance=class { constructor(text){this.text=text;} };
+        Object.defineProperty(window,'speechSynthesis',{value:{
+          cancel(){},
+          getVoices:()=>[
+            {localService:false,lang:'es-US'}, {localService:false,lang:'en-US'},
+            {localService:true,lang:'en-US'}, {localService:true,lang:'es-MX'},
+          ],
+          speak:item=>window.spoken.push({text:item.text,lang:item.lang,local:item.voice.localService}),
+        }});
+      });
       page.setDefaultTimeout(6000);
       page.on('pageerror',e=>pageErrors.push(e.message));
       return page;
@@ -89,7 +115,7 @@ async function play(page,count,language){
     assert.ok((await verified.json()).success);
     const webview=await browser.newContext({baseURL});
     const handoff=await webview.request.get('/Panel/Tokenapi/'+account.token+'/panel/mochi');
-    assert.ok(handoff.url().endsWith('/panel/mochi') && (await handoff.text()).includes('Child profiles'));
+    assert.ok(handoff.url().endsWith('/panel/mochi') && (await handoff.text()).includes('Perfiles infantiles'));
     await mobile.close();
     await webview.close();
     assert.equal((await parent.request.get('/panel/planner-hub/management/orders')).status(),404);
@@ -104,13 +130,13 @@ async function play(page,count,language){
     await snap(print,'learning-sheet');
     await Promise.all([p1,p2].map(async (page,index)=>{
       await page.goto('/panel/mochi');
-      await page.locator('article.profile').nth(index).locator('[value=solo]').click();
+      await page.locator('article.profile').nth(index).locator('button[value=default]').click();
       await page.waitForURL('**/mochi-play?solo=1');
     }));
     await Promise.all([play(p1,2,'es'),play(p2,4,'en')]);
     await parent.reload();
-    await parent.locator('article.profile').first().getByText('1 completed · 3 attempts').waitFor();
-    assert.equal(await parent.getByText('1 completed · 3 attempts').count(),2);
+    await parent.locator('article.profile').first().getByText('1 lección completada · 3 intentos').waitFor();
+    assert.equal(await parent.getByText('1 lección completada · 3 intentos').count(),2);
     await snap(parent,'learning-parent');
     const card=parent.locator('article.profile').first();
     const form=card.locator('form:has([value=report])');
@@ -120,7 +146,7 @@ async function play(page,count,language){
     const markdown=await report.text();
     assert.match(markdown,/Test A/);
     assert.doesNotMatch(markdown,/Test B/);
-    assert.match(markdown,/apple/);
+    assert.match(markdown,/manzana/);
     assert.deepEqual(pageErrors,[]);
     console.log('PASS: login, mobile token handoff, simultaneous play, print, isolated reports and parent access lock.');
   }finally{await browser.close();}

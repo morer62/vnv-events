@@ -76,6 +76,12 @@ p { margin-top: .75rem; font-size: clamp(1.08rem, 2.4vw, 1.4rem); text-wrap: pre
 .tools button, .actions button { border-radius: 2rem; }
 .hero { display: grid; gap: 1.6rem; align-items: center; }
 .hero > div { min-width: 0; }
+#adult-access { color: var(--teal); padding: .65rem; font-weight: 700; min-height: 44px; }
+.film-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); }
+.film-card { display: grid; gap: .65rem; align-content: start; }
+.film-cover, .film-player { width:100%; height:auto; display:block; aspect-ratio:16/9; border-radius:1rem; }
+.film-player { max-height:60dvh; background:#152628; margin:1.25rem auto; }
+.videos h1 { font-size:clamp(1.6rem,4vw,2.35rem); }
 .art {
   display: block;
   width: min(100%, 15rem);

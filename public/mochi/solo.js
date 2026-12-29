@@ -5,7 +5,6 @@
   const stage = el('stage');
   const csrf = player.dataset.csrf;
   const base = player.dataset.base || '/';
-  const voice = new Audio();
   const games = {
     'bouncing-ball': ['Pelota saltarina', 'Bouncing ball'],
     'jumping-car': ['Carrito saltador', 'Jumping car'],
@@ -25,6 +24,10 @@
   let catalog = false;
   let arcade = null;
   let stopArcade = null;
+  let films = false;
+  let selectedFilm = null;
+  let stopFilm = null;
+  let initialView = new URLSearchParams(location.search).get('view');
   let connectionLost = false;
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
@@ -38,7 +41,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (arcade && item.closest('.arcade'))) callback();
+      if (!pending || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -70,33 +73,28 @@
     art.append(...parts.map(emoji));
     return art;
   }
-  function playClip(name) {
-    voice.pause();
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
-    if (!sound || !name || document.hidden || (state && state.status !== 'ACTIVE')) return;
-    voice.volume = Math.max(0, Math.min(1, Number(state?.settings?.volume ?? 70) / 100));
-    if (voice.volume <= 0) return;
-    voice.src = base + 'mochi/audio/' + name + '.mp3';
-    voice.play().catch(() => {});
-  }
-  function speakWord(word) {
-    if (!sound || document.hidden || state?.status !== 'ACTIVE' || !window.speechSynthesis
-      || !/^[a-z ]{1,24}$/i.test(word)) return;
-    const local = window.speechSynthesis.getVoices().find(item => item.localService === true && /^en[-_]/i.test(item.lang));
+  function speak(text = '') {
+    const speech = window.speechSynthesis;
+    if (!speech) return;
+    speech.cancel();
+    if (!sound || !text || document.hidden || (state && state.status !== 'ACTIVE')
+      || !window.SpeechSynthesisUtterance) return;
+    // Never fall back to an online voice or to the wrong language.
+    const local = speech.getVoices().find(item =>
+      item.localService === true && item.lang.toLowerCase().split(/[-_]/)[0] === language);
     if (!local) return;
-    playClip(null);
-    const utterance = new SpeechSynthesisUtterance(word);
+    const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = local;
     utterance.lang = local.lang;
     utterance.rate = .8;
-    utterance.volume = Math.max(0, Math.min(1, Number(state.settings?.volume ?? 0) / 100));
-    if (utterance.volume > 0) window.speechSynthesis.speak(utterance);
+    utterance.volume = Math.max(0, Math.min(1, Number(state?.settings?.volume ?? 70) / 100));
+    if (utterance.volume > 0) speech.speak(utterance);
   }
   function vocabulary(words) {
     const list = node('div','scene words');
     for (const word of words) {
       const item = node('span','word',word.label);
-      item.lang = 'en';
+      item.lang = language;
       item.prepend(emoji(word.icon));
       list.append(item);
     }
@@ -114,11 +112,11 @@
       option.prepend(emoji(icon));
       profiles.append(option);
     }
-    const switchLanguage = button(t('English', 'Español'), () => {
+    const switchLanguage = button(t('Cambiar a inglés', 'Switch to Spanish'), () => {
       language = t('en','es');
+      speak();
       render(true);
     });
-    switchLanguage.lang = t('en','es');
     copy.append(node('p','eyebrow',t('Demostración', 'Demo')), title(t('¡Vamos a jugar!', 'Let’s play!')),
       node('p','',t('Elige cómo quieres jugar.', 'Choose how you want to play.')), profiles,
       node('p','subtle',t('Sin cuenta ni nombres.', 'No account or names needed.')));
@@ -137,7 +135,7 @@
         const option = button(t(...label), () => {
           arcade = key;
           catalog = false;
-          playClip(null);
+          speak();
           render(true);
         }, 'game-card arcade-card');
         option.prepend(window.MochiArcade.cover(key));
@@ -158,10 +156,11 @@
     const options = node('div','actions');
     const lesson = state.lesson;
     options.append(action(t('Empezar el cuento', 'Start the story'), 'lesson', 'primary'),
-      button(t('Jugar libremente', 'Free play'), () => { catalog = true; render(true); }));
-    copy.append(node('p','eyebrow',t('Tu cuento de hoy', 'Today’s story')),
+      button(t('Jugar libremente', 'Free play'), () => { catalog = true; render(true); }),
+      button(t('Ver videos', 'Watch videos'), () => { films = true; speak(); render(true); }));
+    copy.append(node('p','eyebrow',state.display_name?t('¡Hola, ', 'Hello, ')+state.display_name+'!':t('Tu cuento de hoy', 'Today’s story')),
       title(lesson?.title || t('La merienda', 'Snack time')),
-      node('p','',t('Descubre palabras en inglés jugando.', 'Discover words as you play.')), options);
+      node('p','',t('Descubre palabras jugando.', 'Discover words as you play.')), options);
     section.append(picture('bouncing-ball'),copy);
     return section;
   }
@@ -172,7 +171,7 @@
     const progress = node('div','progress');
     progress.setAttribute('aria-hidden','true');
     for (let n = 1; n <= book.total; n++) progress.append(node('span',n <= book.number ? 'filled' : ''));
-    const labels = intro ? book.title : t('Reto ', 'Challenge ') + book.number + ' / ' + book.total;
+    const labels = intro ? book.dayTitle : t('Reto ', 'Challenge ') + book.number + ' / ' + book.total;
     panel.append(node('p','eyebrow',labels), progress, title(intro ? book.story : book.prompt));
     if (intro) panel.append(book.words?.length ? vocabulary(book.words) : scene(scenes[book.day - 1] || scenes[0]));
     if (book.feedback) panel.append(node('p','feedback',book.feedback));
@@ -188,7 +187,7 @@
       for (const choice of book.choices) {
         const option = action(choice.label, choice.key, book.hint?.endsWith(' ' + choice.label) ? 'hint' : '');
         option.setAttribute('aria-label', choice.label);
-        option.lang = 'en';
+        option.lang = language;
         option.prepend(emoji(choice.icon));
         options.append(option);
       }
@@ -218,7 +217,7 @@
       if (key === 'left' || key === 'right') option.prepend(emoji(key === 'left' ? '←' : '→'));
       options.append(option);
     }
-    panel.append(options, node('p','subtle',state.rounds + t(' aciertos', ' correct')));
+    panel.append(options, node('p','subtle',state.rounds + t(state.rounds === 1 ? ' acierto' : ' aciertos', ' correct')));
     return panel;
   }
   function summary() {
@@ -237,29 +236,39 @@
     } else {
       panel.append(title(t('¡Lo lograste!', 'You did it!')), scene('🍎🍌💧'),
         node('p','',state.lesson.total + t(' retos completados', ' challenges completed')));
-      options.append(action(t('Siguiente cuento', 'Next story'),'lesson','primary'),
+      options.append(action(state.lesson.day === 7 ? t('Repetir cuento', 'Repeat story') : t('Siguiente cuento', 'Next story'),'lesson','primary'),
         action(t('Inicio','Home'),'home'));
     }
     panel.append(options);
     return panel;
   }
   function render(focus = false) {
+    stopFilm?.();
+    stopFilm = null;
     stopArcade?.();
     stopArcade = null;
     document.documentElement.lang = language;
+    document.title = t('Mochi · Juegos', 'Mochi · Play');
     player.style.setProperty('--light', Math.max(.65, Math.min(1, Number(state?.settings?.brightness ?? 80) / 80)));
     player.classList.toggle('still', Number(state?.settings?.motion ?? 80) < 30);
     const active = state?.status === 'ACTIVE';
-    if (!active || state.phase !== 'HOME') arcade = null;
-    el('home').hidden = !active || (state.phase === 'HOME' && !catalog && !arcade);
+    if (!active || state.phase !== 'HOME') { arcade = null; films = false; selectedFilm = null; }
+    el('home').hidden = !active || (state.phase === 'HOME' && !catalog && !arcade && !films);
+    el('brand-word').textContent = t('Juega','Play');
+    el('adult-access').textContent = t('Acceso de adultos','Adult login');
+    el('adult-access').hidden = !!state && state.status!=='ENDED' && !(state.phase==='HOME' && !films && !catalog && !arcade);
     el('home').textContent = t('Inicio', 'Home');
-    el('sound-toggle').hidden = !!state && (!active || state.settings?.volume === 0);
+    el('sound-toggle').hidden = films || (!!state && (!active || state.settings?.volume === 0));
     el('sound-text').textContent = sound ? t('Silenciar', 'Mute') : t('Voz', 'Voice');
-    el('reset').hidden = !active || !state.demo || state.phase !== 'HOME' || catalog || !!arcade;
+    el('reset').hidden = !active || !state.demo || state.phase !== 'HOME' || catalog || !!arcade || films;
     el('reset').textContent = t('Cambiar nivel', 'Change level');
-    el('session').textContent = !active ? '' : (state.demo ? t('Demo · ', 'Demo · ') : '')
+    el('session').textContent = !active ? '' : (state.demo ? t('Prueba · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = arcade ? window.MochiArcade.play(arcade, {
+    const content = films ? window.MochiVideos.show({
+      base, node, button, title, t, settings: state.settings, current: selectedFilm, change: true,
+      open: id => { selectedFilm = id; render(true); },
+      cleanup: fn => { stopFilm = fn; },
+    }) : arcade ? window.MochiArcade.play(arcade, {
       t, node, button, title, settings: state.settings,
       stop: cleanup => { stopArcade = cleanup; },
     }) : !state ? demo() : !active || state.phase === 'DONE' ? summary()
@@ -271,16 +280,19 @@
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
     request({action:'solo_input', key, revision:state.revision, input_id:crypto.randomUUID()});
   }
-  function voiceFor(previous, key) {
-    if (!state || state.status !== 'ACTIVE') return null;
-    if (key === 'repeat') return 'choose';
-    if (state.phase === 'LESSON' && state.lesson.number && state.lesson.canAdvance) return 'good';
-    if (state.phase === 'CONTINUE') return 'continue';
-    if (state.phase === 'GAME' && state.rounds > (previous?.rounds ?? 0)) return 'good';
-    if (state.phase === 'GAME' && state.expected === 'green') return 'green';
-    return null;
+  function voiceFor(key) {
+    if (!state || state.status !== 'ACTIVE') return '';
+    if (state.phase === 'LESSON') {
+      const book = state.lesson;
+      if (book.feedback) return book.feedback;
+      if (key === 'hint' && book.hint) return t('Pista: ', 'Hint: ') + book.hint;
+      if (key === 'repeat' && !book.number) return book.words.map(item => item.label).join(', ');
+      return book.number ? book.prompt : book.story;
+    }
+    return el('title').textContent;
   }
   function showError() {
+    if (films) { films = false; selectedFilm = null; render(true); }
     stopArcade?.();
     if (arcade) {
       arcade = null;
@@ -288,7 +300,7 @@
       render(true);
     }
     connectionLost = true;
-    voice.pause();
+    speak();
     const reload = button(t('Reintentar', 'Retry'), () => request());
     el('notice').replaceChildren(node('p','',t('No se pudo conectar.', 'Unable to connect.')), reload);
     if (!state) {
@@ -323,17 +335,20 @@
       if (change) {
         arcade = null;
         catalog = false;
+        films = false;
+        selectedFilm = null;
+        if (initialView && state?.status==='ACTIVE' && state.phase==='HOME' && !state.demo) {
+          catalog = initialView==='games';
+          films = initialView==='videos';
+          initialView = null;
+        }
         render(Boolean(data || previous));
         if (data) {
-          const word = previous?.lesson?.choices?.find(choice => choice.key === data.key);
-          if (word && state?.phase === 'LESSON' && state.lesson.canAdvance) speakWord(word.label);
-          else if (data.key === 'repeat' && state?.lesson?.words?.length && !state.lesson.number) {
-            speakWord(state.lesson.words.map(item => item.label).join(' '));
-          } else playClip(voiceFor(previous, data.key));
-        } else if (state?.status !== 'ACTIVE') playClip(null);
+          speak(voiceFor(data.key));
+        } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (state?.status === 'ACTIVE') {
         const minutes = Math.ceil(state.seconds_remaining / 60);
-        el('session').textContent = (state.demo ? t('Demo · ', 'Demo · ') : '')
+        el('session').textContent = (state.demo ? t('Prueba · ', 'Demo · ') : '')
           + t('Día ', 'Day ') + state.lesson.day + ' · ' + minutes + ' min';
       }
       connectionLost = false;
@@ -351,8 +366,10 @@
     }
   }
   el('home').addEventListener('click', () => {
-    if (pending && !arcade) return;
-    if (arcade) { arcade = null; catalog = true; render(true); }
+    if (pending && !arcade && !films) return;
+    speak();
+    if (films) { if (selectedFilm===null) films=false; selectedFilm=null; render(true); }
+    else if (arcade) { arcade = null; catalog = true; render(true); }
     else if (catalog) { catalog = false; render(true); }
     else input('home');
   });
@@ -361,7 +378,7 @@
     sound = !sound;
     el('sound-toggle').setAttribute('aria-pressed', String(sound));
     el('sound-text').textContent = sound ? t('Silenciar', 'Mute') : t('Voz', 'Voice');
-    playClip(sound ? 'welcome' : null);
+    speak(sound ? el('title').textContent : '');
   });
   stage.addEventListener('keydown', event => {
     if (event.defaultPrevented) return;
@@ -379,7 +396,7 @@
     }
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { playClip(null); clearTimeout(pollTimer); }
+    if (document.hidden) { speak(); clearTimeout(pollTimer); }
     else request();
   });
   window.addEventListener('pageshow', event => { if (event.persisted) request(); });

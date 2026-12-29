@@ -21,7 +21,7 @@ final class MochiSoloService
     private function session(string $token, bool $lock=false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new DomainException('Session unavailable.');
-        $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume FROM mochi_play_sessions s
+        $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
         if ($lock && $this->db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') $sql .= ' FOR UPDATE';
@@ -76,6 +76,7 @@ final class MochiSoloService
     private function initial(array $row, int $day, bool $demo): array
     {
         return ['demo'=>$demo,'status'=>'ACTIVE','language'=>$row['language'],'step'=>$row['step'],
+            'display_name'=>$demo?'':(string)($row['display_name']??''),
             'settings'=>['brightness'=>(int)$row['brightness'],'motion'=>(int)$row['motion'],'volume'=>(int)$row['volume']],
             'revision'=>0,'phase'=>'HOME','game'=>null,'rounds'=>0,'hints'=>false,'expected'=>null,
             'games'=>MochiPlayEngine::GAMES,'expires'=>(int)$row['expires_at'],'lesson_state'=>MochiLesson::start($day),

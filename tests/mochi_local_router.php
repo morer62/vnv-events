@@ -6,9 +6,36 @@ if (getenv('MOCHI_LOCAL_E2E') !== '1' || !in_array($_SERVER['REMOTE_ADDR'] ?? ''
 }
 $root = dirname(__DIR__);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH);
-if (preg_match('~^/mochi/(?:[a-z-]+\.(?:js|css)|(?:audio|games)/[a-z-]+\.(?:mp3|png))$~D',$path)
+if (preg_match('~^/(?:mochi/(?:[a-z-]+\.(?:js|css|png)|(?:audio|games)/[a-z-]+\.(?:mp3|png)|videos/[a-z0-9-]+\.(?:mp4|png|vtt))|template/css/app\.css|assets/css/vnv-panel\.css)$~D',$path)
     && is_file($root . '/public' . $path)) {
     return false;
+}
+if (getenv('MOCHI_TEST_FAMILIES') === '1' && preg_match('~^/mochi/(?:videos/)?([a-z0-9-]+\.(?:mp4|png|vtt))$~D',$path,$matches)) {
+    $file=$root.'/artifacts/mochi/studio/family-media/'.$matches[1];
+    if (is_file($file)) {
+        header('Content-Type: '.match(pathinfo($file,PATHINFO_EXTENSION)){'mp4'=>'video/mp4','vtt'=>'text/vtt',default=>'image/png'});
+        $length=filesize($file);
+        $start=0;
+        $end=$length-1;
+        header('Accept-Ranges: bytes');
+        if (preg_match('/^bytes=(\d+)-(\d*)$/', $_SERVER['HTTP_RANGE']??'', $range)) {
+            $start=(int)$range[1];
+            $end=$range[2]===''?$end:min($end,(int)$range[2]);
+            if ($start>$end) { http_response_code(416); exit; }
+            http_response_code(206);
+            header("Content-Range: bytes $start-$end/$length");
+        }
+        header('Content-Length: '.($end-$start+1));
+        $stream=fopen($file,'rb');
+        fseek($stream,$start);
+        while($start<=$end && !feof($stream)) {
+            $bytes=fread($stream,min(65536,$end-$start+1));
+            echo $bytes;
+            $start+=strlen($bytes);
+        }
+        fclose($stream);
+        exit;
+    }
 }
 $autoload = getenv('VNV_TEST_VENDOR_DIR') . '/autoload.php';
 require $autoload;
@@ -24,14 +51,17 @@ $_ENV['SITE_BUSINESS_USER_ID'] = '2';
 $_ENV['MOCHI_PAIRING_SECRET'] = str_repeat('local-test-secret-', 3);
 $_ENV['DATABASE_URL'] = 'sqlite:' . getenv('MOCHI_TEST_DB_PATH');
 $_ENV['APP_URL'] = $_ENV['SITE_PUBLIC_BASE_URL'];
-$_ENV['VNV_SECRET_KEY'] = bin2hex(random_bytes(32));
+$_ENV['VNV_SECRET_KEY'] = hash('sha256', (string)getenv('MOCHI_TEST_DB_PATH'));
+if (getenv('MOCHI_TEST_FAMILIES') === '1') $_ENV['MOCHI_FAMILIES'] = '1';
 $_ENV['CORS_ALLOWED_ORIGINS'] = '~^http://localhost:[0-9]+$~D';
 $loginFixture = getenv('MOCHI_TEST_PARENT_PASSWORD');
 if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
     $db = new PDO($_ENV['DATABASE_URL']);
     $db->exec(file_get_contents(__DIR__ . '/mochi_local_schema.sql'));
     if ($loginFixture) {
-        $db->exec('CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, lastname TEXT, email TEXT, password TEXT,
+        if (getenv('MOCHI_TEST_FAMILIES') === '1') {
+            $db->exec(file_get_contents(__DIR__.'/mochi_family_schema.sql'));
+        } else $db->exec('CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, lastname TEXT, email TEXT, password TEXT,
             phone TEXT,phone_validation INTEGER, membership_due_date TEXT,level INTEGER,phone_code TEXT,id_owner INTEGER,
             membership_type TEXT,is_active INTEGER,api_token TEXT,allow_chat_with_clients INTEGER);
             CREATE TABLE user_roles(user_id INTEGER, role_id INTEGER);

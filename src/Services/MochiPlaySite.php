@@ -74,7 +74,9 @@ final class MochiPlaySite
         $_SESSION = ['mochi_solo'=>$state];
         session_regenerate_id(true);
         self::cookie('mochi_local',$token);
-        header('Location: '.self::path('mochi-play?solo=1'),true,303);
+        $destination = $_POST['destination'] ?? '';
+        $view = in_array($destination, ['games','videos'], true) ? '&view='.$destination : '';
+        header('Location: '.self::path('mochi-play?solo=1'.$view),true,303);
         exit;
     }
 
