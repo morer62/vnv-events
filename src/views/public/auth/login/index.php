@@ -44,6 +44,8 @@ $router->get(function () use ($client) {
     }
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
+        'rewards_login' => str_starts_with((string)($_SESSION['post_auth_redirect'] ?? ''), 'order-access?token=')
+            && str_ends_with((string)$_SESSION['post_auth_redirect'], '#vnv-rewards'),
         "googleAuthUrl" => $client->createAuthUrl(),
         "apple_url" => AppleSignInService::getAppleSignInUrl(),
         "eventCsrf" => $_SESSION['event_execution_csrf'] ??= bin2hex(random_bytes(32))

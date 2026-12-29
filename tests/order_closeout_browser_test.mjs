@@ -83,6 +83,9 @@ try {
         const body=render(url.searchParams.get('mode'),url.searchParams.get('provider'));
         return route.fulfill({contentType:'text/html; charset=utf-8',body:shell+body+'</html>'});
       }
+      if (url.pathname.startsWith('/assets/images/') && request.resourceType()==='image') {
+        return route.fulfill({path:fileURLToPath(new URL('../public'+url.pathname,import.meta.url)),contentType:'image/png'});
+      }
       if (url.pathname==='/order-access' && url.searchParams.get('tip_success')==='1') {
         return route.fulfill({contentType:'text/html; charset=utf-8', body:shell+render('tipped','stripe')+'</html>'});
       }
@@ -114,9 +117,26 @@ try {
       }
     }
     await open('guest');
-    assert.equal(await page.getByRole('link',{name:'Sign in to see your balance'}).count(),1);
+    const signIn=page.getByRole('link',{name:'Sign in to see my points'});
+    assert.equal(await signIn.getAttribute('href'),'/order-access?token=fixture-token&rewards=1');
+    assert.ok((await signIn.boundingBox()).height>=44);
+    for (const [label,href] of [
+      ['Download VNV Events on the App Store','https://apps.apple.com/us/app/vnv-events/id6747983836'],
+      ['Get VNV Events on Google Play','https://play.google.com/store/apps/details?id=com.vnvevents.eplannerhub'],
+    ]) {
+      const store=page.getByRole('link',{name:label});
+      assert.equal(await store.getAttribute('href'),href);
+      assert.equal(await store.getAttribute('rel'),'noopener noreferrer');
+      await store.scrollIntoViewIfNeeded();
+      await store.locator('img').evaluate(image=>image.decode());
+    }
+    assert.doesNotMatch(await page.locator('#vnv-rewards').innerText(),/100\.00 points/);
+    await open('other-account');
+    assert.equal(await page.getByRole('link',{name:'Sign out to switch accounts'}).getAttribute('href'),'/logout');
     assert.doesNotMatch(await page.locator('#vnv-rewards').innerText(),/100\.00 points/);
     await open('paid');
+    assert.equal(await signIn.count(),0);
+    assert.equal(await page.getByRole('link',{name:'View my rewards history'}).getAttribute('href'),'/panel/rewards');
     assert.match(await page.locator('#vnv-rewards').innerText(),/100\.00 points · \$10\.00 available/);
     await page.getByText('Send a message',{exact:true}).click();
     const message=page.locator('#order-feedback-body');

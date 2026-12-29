@@ -165,7 +165,7 @@ final class EventOrderSettlement
         $db->bind(':user',$id);
         $db->bind(':id',(int)$order->id);
         $entry = $db->fetchOne();
-        return ['order_points'=>$entry->earned, 'available_at'=>$entry->available_at,
+        return ['order_points'=>$entry->earned, 'available_at'=>$entry->available_at, 'signed_in'=>$customer !== null,
             'balance'=>$verified ? (new LoyaltyRewardsService())->balance($owner, $id) : null];
     }
 }

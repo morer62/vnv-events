@@ -42,7 +42,8 @@ $data=[
     'suggested_tips'=>array_map(static fn($v)=>['id'=>$v,'percentage'=>$v],EventOrderSettlement::PERCENTAGES),
     'tip_only'=>false, 'tip_csrf'=>'mock-tip', 'token'=>'fixture-token',
     'order_total'=>$state['base_cents']/100, 'currency_code'=>'USD',
-    'rewards'=>['balance'=>$mode==='guest' ? null : ['available_points'=>100,'available_value'=>10,'pending_points'=>20],
+    'rewards'=>['balance'=>in_array($mode,['guest','other-account'],true) ? null : ['available_points'=>100,'available_value'=>10,'pending_points'=>20],
+        'signed_in'=>$mode!=='guest',
         'order_points'=>20, 'available_at'=>'2027-01-05 12:00:00'],
     'activeProvider'=>(object)['provider_type'=>$provider,'currency'=>'USD'],
     'client_email'=>'client@example.test','payment_provider_name'=>ucfirst($provider),
@@ -72,6 +73,7 @@ $templates=[
 $data['create']=$mode==='create';
 $twig=new Environment(new ChainLoader([new ArrayLoader($templates),new FilesystemLoader($root)]),['strict_variables'=>true]);
 $twig->addFunction(new TwigFunction('path',static fn($path,$params=[])=>'/'.$path.($params?'?'.http_build_query($params):'')));
+$twig->addFunction(new TwigFunction('asset_for',static fn($uri)=>'/'.$uri));
 $twig->addFunction(new TwigFunction('trans',static fn($key)=>str_replace('_',' ',substr($key,strlen('planner_hub.')))));
 $view=match($mode) {
     'create','edit','suborder'=>'details',

@@ -323,7 +323,7 @@ body{
                         Client & Team Access
                     </span>
 
-                    <h1>Sign in to continue</h1>
+                    <h1>{{ rewards_login|default(false) ? 'Sign in to see your points' : 'Sign in to continue' }}</h1>
 
                     <p>
                         Access your VNV Events account to review event details, manage services, check updates, communicate with the team and continue planning with confidence.
@@ -343,7 +343,11 @@ body{
                     <div class="vnv-login-card-inner">
                         <h2 class="vnv-login-card-title">Welcome back</h2>
                         <div class="vnv-login-card-sub">
-                            Sign in to access your dashboard, event information and account tools.
+                            {% if rewards_login|default(false) %}
+                                Use the account linked to your order to see your VNV Rewards balance.
+                            {% else %}
+                                Sign in to access your dashboard, event information and account tools.
+                            {% endif %}
                         </div>
 
                         <form method="post">

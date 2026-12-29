@@ -128,12 +128,7 @@
             <h2 id="vnvMobileAppPromptTitle">Download the VNV Events app</h2>
             <p>Manage your event, orders, payments, files, messages and music sessions from your phone.</p>
             <div class="vnv-app-prompt-actions">
-                <a class="vnv-app-store-link" href="https://play.google.com/store/apps/details?id=com.vnvevents.eplannerhub" target="_blank" rel="noopener">
-                    <img src="{{ asset_for('assets/images/google-play-store-badge.png') }}" alt="Get it on Google Play" width="150" height="45" loading="lazy" decoding="async">
-                </a>
-                <a class="vnv-app-store-link" href="https://apps.apple.com/us/app/vnv-events/id6747983836" target="_blank" rel="noopener">
-                    <img src="{{ asset_for('assets/images/download-on-the-app-store-apple-logo.png') }}" alt="Download on the App Store" width="150" height="45" loading="lazy" decoding="async">
-                </a>
+                {% include 'public/auth/_app_store_links.twig' %}
             </div>
         </div>
     </div>
