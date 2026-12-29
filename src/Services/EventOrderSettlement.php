@@ -13,7 +13,17 @@ final class EventOrderSettlement
 {
     public const TIP_CONCEPT = 'Gratuity/Tip';
     public const TIP_CONCEPTS = [self::TIP_CONCEPT,'Tip Receipt','💝 Tip Receipt','tip_receipt'];
-    public const TIP_CONCEPTS_SQL = "('Gratuity/Tip','Tip Receipt','💝 Tip Receipt','tip_receipt')";
+    // The production payment_concept column is latin1. Compare the old emoji label
+    // as bytes instead of mixing its Unicode collation with that of the column.
+    public static function tipSql(string $column): string
+    {
+        if (!in_array($column, ['payment_concept','op.payment_concept','p.payment_concept'], true)) {
+            throw new \InvalidArgumentException('Invalid payment concept column');
+        }
+        $legacy = strtoupper(bin2hex(self::TIP_CONCEPTS[2]));
+        return "(COALESCE(TRIM($column),'') IN ('Gratuity/Tip','Tip Receipt','tip_receipt')
+            OR HEX(TRIM(COALESCE($column,'')))='$legacy')";
+    }
     public const PERCENTAGES = [10, 15, 20];
 
     public static function csrf(string $token): string

@@ -368,7 +368,7 @@ $router->get(function () {
     // Calcular el monto total pagado (usando la misma consulta que se usa más abajo)
     try {
         $db = new \App\Repositories\Connection();
-        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND COALESCE(TRIM(payment_concept),'') NOT IN ".\App\Services\EventOrderSettlement::TIP_CONCEPTS_SQL." AND (id_suborder IS NULL OR id_suborder = 0)");
+        $db->query("SELECT COALESCE(SUM(amount + COALESCE(loyalty_discount_amount,0)),0) AS total_paid FROM orders_payments WHERE id_order = :id AND NOT ".\App\Services\EventOrderSettlement::tipSql('payment_concept')." AND (id_suborder IS NULL OR id_suborder = 0)");
         $db->bind(":id", $order->id);
         $db->execute();
         $row = $db->fetchAll()[0] ?? null;

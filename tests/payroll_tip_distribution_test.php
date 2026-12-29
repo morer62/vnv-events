@@ -8,6 +8,7 @@ use App\Services\PayrollTipService;
 
 $root = dirname(__DIR__);
 require $root.'/src/Repositories/Connection.php';
+require $root.'/src/Services/EventOrderSettlement.php';
 require $root.'/src/Services/PayrollTipAllocation.php';
 require $root.'/src/Services/PayrollTipService.php';
 

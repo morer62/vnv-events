@@ -58,26 +58,29 @@ final class PayrollTipService
     }
 
     // Match a receipt to its payment, never to every payment on the same order.
-    private const SOURCE = "FROM orders_payments p JOIN orders o ON o.id=p.id_order
+    private static function sourceSql(): string
+    {
+        return "FROM orders_payments p JOIN orders o ON o.id=p.id_order
         WHERE o.id_owner=:owner AND p.paid_at IS NOT NULL AND p.amount>0
         AND COALESCE(p.is_refunded,0)=0 AND COALESCE(p.refunded_amount,0)=0
         AND COALESCE(p.is_suborder,0)=0 AND COALESCE(p.id_suborder,0)=0
-        AND (TRIM(p.payment_concept) IN ('Gratuity/Tip','Tip Receipt','💝 Tip Receipt','tip_receipt')
+        AND (" . EventOrderSettlement::tipSql('p.payment_concept') . "
             OR (p.receipt_pdf IS NOT NULL AND p.receipt_pdf<>''
                 AND EXISTS (SELECT 1 FROM document_logs dl WHERE dl.id_order=p.id_order
                     AND dl.doc_type='tip_receipt' AND dl.file_path=p.receipt_pdf)))";
+    }
 
     public function pending(int $owner): array
     {
         return $this->query('SELECT p.id AS id_payment, p.id_order, p.paid_at, p.amount, o.event_date '
-            . self::SOURCE . ' AND NOT EXISTS (SELECT 1 FROM payroll_tip_distributions d WHERE d.id_payment=p.id)
+            . self::sourceSql() . ' AND NOT EXISTS (SELECT 1 FROM payroll_tip_distributions d WHERE d.id_payment=p.id)
             ORDER BY p.paid_at DESC, p.id DESC', ['owner'=>$owner])->fetchAll();
     }
 
     private function source(int $owner, int $payment, bool $lock=false): ?object
     {
         $row = $this->query('SELECT p.id AS id_payment, p.id_order, p.paid_at, p.amount, o.event_date '
-            . self::SOURCE . ' AND p.id=:payment' . ($lock ? ' FOR UPDATE' : ''),
+            . self::sourceSql() . ' AND p.id=:payment' . ($lock ? ' FOR UPDATE' : ''),
             ['owner'=>$owner, 'payment'=>$payment])->fetchOne();
         return $row ?: null;
     }
