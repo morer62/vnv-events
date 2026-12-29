@@ -102,7 +102,10 @@ node tools/mochi-voice.cjs 7
 node tools/mochi-stage.cjs
 node tools/mochi-covers.cjs
 node tools/mochi-render.cjs 1 7
+node tools/mochi-review.cjs --verify
 ```
+
+Abre `artifacts/mochi/Semana-01.html` en el navegador para revisar los capítulos sin conexión, ir a la primera aparición de cada palabra y abrir cada archivo. `Palabras-semana-01.csv` es el registro único exportado. La opción `--verify` comprueba la duración, el número de turnos, los subtítulos y la decodificación de cada película, no la calidad de interpretación ni la pronunciación.
 
 La narración usa la voz sintética es-VE-SebastianNeural. Solo se envían frases del guion, nunca datos de familias. El caché de voces y la pista PCM son material de trabajo. Los MP4 (1280 × 720), subtítulos SRT, registros CSV y miniaturas PNG quedan en `artifacts/mochi`, fuera de Git y del sitio público. Para generar un solo día indica el número, por ejemplo `node tools/mochi-render.cjs 1`. No se sobrescriben los MP4. Antes de publicar hay que escuchar el audio y verificar la pronunciación, el ritmo y la legibilidad en pantallas pequeñas.
 
