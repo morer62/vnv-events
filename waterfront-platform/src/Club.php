@@ -171,39 +171,38 @@ final class Club
         }
     }
 
-    public function signup(array $data): void
+    public function signup(array $data, ?array $intake = null): void
     {
         if (($data['adult_terms'] ?? null) !== true && ($data['adult_terms'] ?? null) !== '1') {
             throw new ClubError('Please confirm that you are 18 or older and accept the terms.');
         }
         $email = self::email($data['email'] ?? '');
         $name = self::name($data['name'] ?? '');
-        // Older clients may omit county; the administrator must then assign it
-        // before approval. New web/native forms require the selection.
-        $county = trim((string)($data['county'] ?? ''));
+        // Internal account setup may omit the county. Public registrations use the verified location.
+        $county = $intake['location']['county'] ?? trim((string)($data['county'] ?? ''));
         if ($county !== '' && !in_array($county, $this->serviceArea()->enabled(), true)) throw new ClubError('Choose a county in the club’s service area.');
         $program = is_string($data['program'] ?? null) ? $data['program'] : '';
         if ($program !== '' && !isset(MembershipBilling::PROGRAMS[$program])) throw new ClubError('Choose a valid profile type.');
-        $referral = strtoupper(trim((string)($data['referral_code'] ?? '')));
-        if ($referral !== '' && !preg_match('/\A[A-F0-9]{10}\z/', $referral)) throw new ClubError('Enter a valid referral code.');
+        $contact = null;
+        if ($intake !== null) {
+            if ($program !== 'member' && $program !== 'sponsor') throw new ClubError('Choose how to join the club.');
+            $contact = WebsiteRequests::registrationContact($data, $program);
+        }
         $hash = WaterfrontIdentityRepository::hash(self::password($data['password'] ?? ''));
         $this->rate('signup-email', $email, 3, 3600);
         try {
-            $link = $this->transaction(function () use ($email, $name, $hash, $county, $referral, $program) {
+            $link = $this->transaction(function () use ($email, $name, $hash, $county, $program, $intake, $contact) {
                 $id = self::issueId();
-                $referrer = null;
-                if ($referral !== '') {
-                    $active = MemberAccess::activeSql('u', time());
-                    $referrer = $this->query("SELECT u.id FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
-                        WHERE r.referral_code=? AND $active",[$referral])->fetchColumn();
-                    if (!$referrer) throw new ClubError('This referral code is not available.');
-                }
                 $now = time();
                 $this->query('INSERT INTO club_users (id,email,name,password_hash,created_at,terms_version,terms_at) VALUES (?,?,?,?,?,?,?)',
                     [$id, $email, $name, $hash, $now, self::TERMS, $now]);
-                $this->query('INSERT INTO club_member_regions (user_id,county,referral_code,referred_by) VALUES (?,?,?,?)',
-                    [$id,$county,strtoupper(substr(self::issueId(),0,10)),$referrer]);
+                $this->query('INSERT INTO club_member_regions (user_id,county,referral_code) VALUES (?,?,?)',
+                    [$id,$county,strtoupper(substr(self::issueId(),0,10))]);
                 $this->billing()->enroll($id, $program ?: null);
+                if ($intake !== null) {
+                    $this->saveContact($id, $contact['phone'], '');
+                    $this->websiteRequests()->submit($intake['id'], $intake['location'], $contact);
+                }
                 return $this->token($id, 'verify', 86400);
             });
         } catch (PDOException $e) {
@@ -563,15 +562,9 @@ final class Club
 
     public function memberRegion(array $u): array
     {
-        if ($u['role'] !== 'member' || !in_array($u['status'], ['pending','active'], true)) return ['county'=>'','referral_code'=>'','referrals'=>0];
-        $row = $this->query('SELECT county,referral_code FROM club_member_regions WHERE user_id=?',[$u['id']])->fetch();
-        if ($u['status'] === 'pending') return ['county'=>$row['county'] ?? '','referral_code'=>'','referrals'=>0];
-        return [
-            'county'=>$row['county'] ?? '',
-            'referral_code'=>$row['referral_code'] ?? '',
-            'referrals'=>(int)$this->query('SELECT COUNT(*) FROM club_member_regions r JOIN club_users u ON u.id=r.user_id
-                WHERE r.referred_by=? AND u.verified_at IS NOT NULL',[$u['id']])->fetchColumn(),
-        ];
+        if ($u['role'] !== 'member' || !in_array($u['status'], ['pending','active'], true)) return ['county'=>''];
+        $county = $this->query('SELECT county FROM club_member_regions WHERE user_id=?', [$u['id']])->fetchColumn();
+        return ['county'=>$county ?: ''];
     }
 
     private function capacityRow(string $scope): int

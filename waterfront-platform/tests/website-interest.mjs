@@ -63,7 +63,7 @@ try {
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin,{waitUntil:'domcontentloaded'});
         assert.equal(await page.locator('form#waterfront-form').count(),0);
-        const launch = page.locator('.hero').getByRole('link',{name:/Open interest form/});
+        const launch = page.locator('.hero').getByRole('link',{name:/Create account/});
         const headerLaunch = page.locator('.mast').getByRole('link',{name:'Request to join'});
         const invitation = page.getByRole('dialog',{name:/Come for brunch.*Stay for the friends/});
         await invitation.waitFor();
@@ -85,7 +85,7 @@ try {
         assert.ok(heroBounds && heroBounds.y + heroBounds.height <= height,'hero interest link is above the fold');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
         const dialog = page.locator('#wfInterestWizard');
-        await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
+        await dialog.getByRole('heading',{name:'How would you like to join?'}).waitFor();
         assert.ok(await dialog.locator('iframe').isVisible());
         assert.ok(await dialog.getByRole('button',{name:/Continue/}).isDisabled());
         await page.keyboard.press('Escape');
@@ -113,11 +113,21 @@ try {
             assert.ok(await menu.evaluate(el => Math.min(...[...el.querySelectorAll('a')].map(a => parseFloat(getComputedStyle(a).fontSize))) >= 15));
         }
         await headerLaunch.click();
-        await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
+        await dialog.getByRole('heading',{name:'How would you like to join?'}).waitFor();
         await page.keyboard.press('Escape');
         await page.waitForFunction(mobile => document.activeElement?.matches(
             mobile ? '[data-wf-menu-toggle]' : '.mast [data-wf-interest-open]'), width <= 960);
         await launch.click();
+        if (width === 320) {
+            await page.goto(origin+'/?join=1&app=1');
+            await dialog.waitFor();
+            const dimensions=await dialog.evaluate(el=>[el.getBoundingClientRect().width,el.scrollWidth,innerWidth]);
+            assert.equal(dimensions[0],dimensions[2]);
+            assert.ok(dimensions[1]<=dimensions[2]);
+        }
+        const profile = program || 'member';
+        await dialog.locator('input[name=program][value='+profile+']').check();
+        assert.equal(await dialog.locator('[name=referral_code]').count(),0);
         // The public endpoint rejects a forged CSRF token and never accepts county claims from the browser.
         assert.equal((await page.request.post(origin+'/?action=apply',{form:{action:'verify_location',_token:'forged',location:city,county:'Palm Beach'}})).status(),422);
         const address = dialog.getByRole('combobox',{name:'Address, city or ZIP code'});
@@ -136,16 +146,24 @@ try {
         }
         await dialog.getByText(city+' · '+county+' County',{exact:true}).waitFor();
         await dialog.getByRole('button',{name:/Continue/}).click();
-        await dialog.getByRole('heading',{name:'What sounds like your kind of day?'}).waitFor();
+        const selection = dialog.locator('fieldset[data-program='+profile+']');
+        await selection.waitFor();
         await page.screenshot({path:join(dir,`interests-${width}.png`)});
         assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-        if (width === 320) {
-            await dialog.getByRole('button',{name:/Skip for now/}).click();
+        await dialog.getByRole('button',{name:/Continue/}).click();
+        await dialog.getByRole('alert').getByText(/Choose at least one/).waitFor();
+        if (profile === 'sponsor') {
+            await dialog.getByLabel('Food & hospitality').check();
+            await dialog.getByLabel('Business or organization').fill('QA Waterfront Vendor');
+            await dialog.getByLabel('Your first experience').fill('A monthly brunch for local families.');
+            await dialog.locator('[name=commitment]').check();
         } else {
-            for (const choice of await dialog.getByRole('checkbox').all()) await choice.check();
-            assert.equal(await dialog.locator('input[name="interests[]"]:checked').count(),6);
-            await dialog.getByRole('button',{name:/Continue/}).click();
+            const choices = await selection.getByRole('checkbox').all();
+            for (const choice of width===320 ? choices.slice(0,1) : choices) await choice.check();
         }
+        await dialog.getByRole('button',{name:/Continue/}).click();
+        await dialog.getByLabel('Password').fill('Disposable-QA-323');
+        await dialog.locator('[name=adult_terms]').check();
         await dialog.getByLabel('Full name').fill('Website QA '+width);
         await dialog.getByLabel('Email').fill(`waterfront-${width}@example.test`);
         const memberPhone=dialog.getByLabel('Phone');
@@ -158,7 +176,7 @@ try {
                 form:{...incomplete,consent:'1',recaptcha_token:'local-fixture-token'},maxRedirects:0,
             });
             assert.equal(blank.status(),303);
-            assert.equal(blank.headers().location,'/#interest');
+            assert.equal(blank.headers().location,'/?join=1&app=1');
             assert.equal(php(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_website_requests")->fetchColumn();']),'0');
         }
         if (width===390) {
@@ -174,39 +192,11 @@ try {
             assert.equal(await memberPhone.inputValue(),'(954) 555-01 10');
         }
         await dialog.getByRole('checkbox',{name:/Waterfront may contact me/}).check();
-        if (width === 320) {
-            await dialog.getByRole('button',{name:/Send my interest/}).click();
-            await dialog.getByRole('heading',{name:'We received your request.'}).waitFor();
-            assert.equal(await dialog.getByRole('link',{name:/Create an account/}).getAttribute('href'),'/club/index.php?view=signup');
-            assert.equal(await dialog.getByRole('link',{name:'Sign in'}).getAttribute('href'),'/club/index.php?view=login');
-            await dialog.getByRole('button',{name:/wait to be contacted/}).click();
-            assert.ok(!(await dialog.isVisible()));
-        } else {
-            await dialog.getByRole('button',{name:program ? 'Send & sign up' : 'Send & sign in'}).click();
-            await page.waitForURL(url=>url.pathname==='/club/index.php' && url.searchParams.get('view')===(program?'signup':'login'));
-            await page.getByRole('heading',{name:program?'Create your free account':'Sign in'}).waitFor();
-        }
+        await dialog.getByRole('button',{name:/Create account/}).click();
+        await page.getByRole('heading',{name:'Check your email'}).waitFor();
         if (program) {
             const email = `waterfront-${width}@example.test`;
-            assert.equal(await page.getByLabel('Your name').inputValue(),'Website QA '+width);
-            assert.equal(await page.getByLabel('Email address').inputValue(),email);
-            assert.equal(await page.getByLabel('County').inputValue(),county);
             assert.ok(!page.url().includes(email));
-            const saved=page.locator('.wf-signup-prefill');
-            await saved.getByText('Your phone number is already with your request.',{exact:true}).waitFor();
-            assert.ok(await saved.getByLabel('Your name').isHidden());
-            assert.equal(await page.locator('input[name=phone]').count(),0);
-            assert.ok(await page.locator('input[name=program][value=member]').isChecked());
-            if (width===390) {
-                await saved.getByText('Edit contact details',{exact:true}).click();
-                await saved.getByLabel('Your name').waitFor();
-                await saved.getByText('Edit contact details',{exact:true}).click();
-            }
-            await page.locator(`input[name=program][value=${program}]`).check();
-            await page.getByLabel(/Password \(at least/).fill('Disposable-QA-323');
-            await page.getByRole('checkbox',{name:/I am 18 or older/}).check();
-            await page.getByRole('button',{name:'Create your free account'}).click();
-            await page.getByRole('heading',{name:'Check your email'}).waitFor();
             await page.getByRole('link',{name:'Sign in',exact:true}).last().click();
             await page.getByLabel('Email address').fill(email);
             await page.getByLabel('Password',{exact:true}).fill('Disposable-QA-323');
@@ -507,7 +497,7 @@ try {
             continue;
         }
         await page.goto(origin+'/?join=1#interest',{waitUntil:'domcontentloaded'});
-        await dialog.getByRole('heading',{name:'Where are you based?'}).waitFor();
+        await dialog.getByRole('heading',{name:'How would you like to join?'}).waitFor();
         assert.equal(new URL(page.url()).searchParams.has('join'),false);
         assert.deepEqual(errors,[]);
         await context.close();
@@ -515,7 +505,8 @@ try {
     const rows = JSON.parse(php(['-r','require "src/bootstrap.php"; echo json_encode(connectClub()->query("SELECT county,phone,interests,status FROM club_website_requests ORDER BY name")->fetchAll());']));
     assert.deepEqual(rows.map(row => row.county),['Palm Beach','Broward','Miami-Dade','Palm Beach']);
     assert.ok(rows.every(row => row.status==='new' && row.phone==='+1 (954) 555-0110'));
-    assert.deepEqual(JSON.parse(rows[1].interests),[]);
+    assert.deepEqual(JSON.parse(rows[1].interests),['waterfront-brunch']);
+    assert.deepEqual(JSON.parse(rows[3].interests).categories,['food']);
     assert.deepEqual(JSON.parse(rows[0].interests),['waterfront-brunch','move-together','fresh-air','with-the-kids','time-for-me','night-out']);
     const partnerContext=await browser.newContext({viewport:{width:390,height:844}});
     await partnerContext.route('https://www.google.com/recaptcha/api.js?**',route=>route.fulfill({
@@ -539,21 +530,21 @@ try {
     }
     await partner.getByRole('link',{name:/Explore partnerships/}).click();
     await partner.waitForURL(/\/partners\/$/);
-    assert.equal(await partner.locator('#wfInterestInvitation,#wfInterestWizard').count(),0);
+    assert.equal(await partner.locator('#wfInterestInvitation').count(),0);
     await partner.getByRole('heading',{name:/Host an experience/}).waitFor();
     assert.ok(await partner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    const partnerForm=partner.locator('#waterfront-partner-form');
-    const sponsorSignup=await partner.getByRole('link',{name:/Join as a sponsor/}).getAttribute('href');
-    await partner.goto(origin+sponsorSignup);
+    const partnerForm=partner.locator('#waterfront-interest-form');
+    await partner.getByRole('link',{name:/Join as a sponsor/}).click();
     assert.ok(await partner.locator('input[name=program][value=sponsor]').isChecked());
-    await partner.goBack();
+    await partner.locator('input[name=program][value=member]').check();
+    await partner.locator('input[name=program][value=sponsor]').check();
     const locationStep=partnerForm.locator('[data-vnv-step="1"]');
     const locationInput=locationStep.getByRole('combobox');
     const locationNext=locationStep.getByRole('button',{name:/Continue/});
     assert.ok(await locationNext.isDisabled());
-    assert.ok(!(await partnerForm.getByLabel('Contact name').isVisible()));
+    assert.ok(!(await partnerForm.getByLabel('Full name').isVisible()));
     await locationInput.fill('Tampa');
-    await locationStep.getByRole('button',{name:'Check location'}).click();
+    await locationStep.getByRole('button',{name:'Check my area'}).click();
     await partnerForm.getByRole('alert').getByText(/Currently accepting locations in: Broward, Miami-Dade, Palm Beach/).waitFor();
     assert.ok(await locationNext.isDisabled());
     await locationInput.fill('Fort Lau');
@@ -570,14 +561,16 @@ try {
     await partnerForm.getByLabel('Family experiences').check();
     await partnerForm.getByLabel('How would guests attend?').selectOption('paid');
     await partnerForm.getByRole('textbox',{name:'Your first experience',exact:true}).fill('A local QA workshop for moms and their kids.');
-    assert.equal(await partnerForm.locator('[name=commitment]').count(),0);
+    await partnerForm.getByLabel('Business or organization').fill('QA Wellness Studio');
+    await partnerForm.locator('[name=commitment]').check();
     await proposalStep.getByRole('button',{name:/Continue/}).click();
     const contactStep=partnerForm.locator('[data-vnv-step="3"]');
     await contactStep.getByRole('button',{name:/Back/}).click();
     assert.ok(await partnerForm.getByLabel('Wellness & movement').isChecked());
     await proposalStep.getByRole('button',{name:/Continue/}).click();
-    await partnerForm.getByLabel('Business or organization').fill('QA Wellness Studio');
-    await partnerForm.getByLabel('Contact name').fill('Local Partner QA');
+    await partnerForm.getByLabel('Full name').fill('Local Partner QA');
+    await partnerForm.getByLabel('Password').fill('Disposable-QA-323');
+    await partnerForm.locator('[name=adult_terms]').check();
     await partnerForm.getByLabel('Email',{exact:true}).fill('partner-proposal@example.test');
     const partnerPhone=partnerForm.getByLabel('Phone');
     assert.ok(!(await partnerPhone.evaluate(input=>input.checkValidity())));
@@ -586,7 +579,8 @@ try {
     assert.ok(await partnerPhone.evaluate(input=>input.checkValidity()));
     await partnerForm.getByLabel(/may contact me/).check();
     const partnerPayload=await partnerForm.evaluate(form=>Object.fromEntries(new FormData(form)));
-    partnerPayload['partner_interests[]']=['wellness','family'];
+    // Playwright's form object accepts one scalar per key. The browser submits all checked categories.
+    partnerPayload['partner_interests[]']='wellness';
     const currentTotal=()=>php(['-r','require "src/bootstrap.php"; echo connectClub()->query("SELECT COUNT(*) FROM club_website_requests")->fetchColumn();']);
     await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,_token:'forged',recaptcha_token:'local-fixture-token'},maxRedirects:0});
     assert.equal(currentTotal(),'4','Wrong CSRF never writes a proposal');
@@ -598,18 +592,26 @@ try {
     }
     await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,location_proof:'forged',city:'Tampa',county:'Broward',recaptcha_token:'local-fixture-token'},maxRedirects:0});
     assert.equal(currentTotal(),'4','Unverified or client-asserted counties never create a proposal');
-    assert.equal((await partner.request.post(origin+'/?action=apply',{form:{...partnerPayload,recaptcha_token:'local-fixture-token'},maxRedirects:0})).status(),404);
-    await partnerForm.getByRole('button',{name:/Send my proposal/}).click();
-    await partner.getByRole('heading',{name:'We received your proposal.'}).waitFor();
-    await partner.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,recaptcha_token:'local-fixture-token'},maxRedirects:0});
-    assert.equal(currentTotal(),'5','One public submission created one record; replay created none');
-    await partner.getByRole('link',{name:/Create a Vendor \/ Sponsor account/}).click();
-    await partner.getByRole('heading',{name:'Create your free account'}).waitFor();
-    assert.equal(await partner.getByLabel('Your name').inputValue(),'Local Partner QA');
-    assert.equal(await partner.getByLabel('Email address').inputValue(),'partner-proposal@example.test');
-    await partner.getByText('Your phone number is already with your request.',{exact:true}).waitFor();
-    assert.equal(await partner.locator('input[name=phone]').count(),0);
-    assert.ok(await partner.locator('input[name=program][value=sponsor]').isChecked());
+    const crossPage = await partner.request.post(origin+'/?action=apply',{
+        form:{...partnerPayload,commitment:'',recaptcha_token:'local-fixture-token'},maxRedirects:0,
+    });
+    assert.equal(crossPage.headers().location,'/?join=1');
+    assert.equal(currentTotal(),'4','The shared form requires the monthly commitment on both pages');
+    await partnerForm.getByRole('button',{name:/Create account/}).click();
+    await partner.getByRole('heading',{name:'Check your email'}).waitFor();
+    assert.equal(currentTotal(),'5');
+    const retry = await partner.request.post(origin+'/?action=apply',{
+        form:{...partnerPayload,recaptcha_token:'local-fixture-token'},maxRedirects:0,
+    });
+    assert.equal(retry.headers().location,'/?join=1');
+    assert.equal(currentTotal(),'5','A consumed proof cannot create a second application');
+    await partner.goto(origin+'/club/index.php?view=signup&program=sponsor');
+    await partnerForm.waitFor();
+    assert.ok(await partnerForm.locator('input[name=program][value=sponsor]').isChecked());
+    await partner.goto(origin+'/?join=1&app=1');
+    await partnerForm.waitFor();
+    assert.equal(await partner.locator('.hero, #wfInterestInvitation, [name=referral_code]').count(),0);
+    assert.ok(await partnerForm.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await partnerContext.close();
     const adminContext = await browser.newContext();
     const admin = await adminContext.newPage();
@@ -645,11 +647,12 @@ try {
     await admin.getByRole('button',{name:'Add county',exact:true}).click();
     await admin.getByRole('button',{name:'Pause Hillsborough'}).waitFor();
     const areaContext=await browser.newContext();
+    // Start the county-change scenario in a new rate-limit window on the disposable database.
+    php(['-r','require "src/bootstrap.php"; connectClub()->exec("DELETE FROM club_limits");']);
     const areaPage=await areaContext.newPage();
     await areaPage.goto(origin+'/partners/');
-    const areaForm=areaPage.locator('#waterfront-partner-form');
+    const areaForm=areaPage.locator('#waterfront-interest-form');
     const areaToken=await areaForm.locator('input[name=_token]').inputValue();
-    const areaId=await areaForm.locator('input[name=request_id]').inputValue();
     const verifyArea=(path, token, location)=>areaPage.request.post(origin+path+'?action=apply',{form:{_token:token,action:'verify_location',location}});
     const verified=await verifyArea('/partners/',areaToken,'33602');
     assert.equal(verified.status(),200);
@@ -658,17 +661,22 @@ try {
     assert.equal(verifiedArea.location.lat,null);
     await areaPage.goto(origin+'/#interest');
     const homeToken=await areaPage.locator('#waterfront-interest-form input[name=_token]').inputValue();
+    assert.equal(homeToken,areaToken,'Both pages use the same registration session');
     const verifiedMember=await verifyArea('/',homeToken,'Tampa');
     assert.equal(verifiedMember.status(),200);
     const memberProof=(await verifiedMember.json()).proof;
-    await areaPage.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,_token:areaToken,request_id:areaId,
-        location_proof:memberProof,recaptcha_token:'local-fixture-token'},maxRedirects:0});
-    assert.equal(currentTotal(),'5','Member verification cannot be reused as partner verification');
+    const sharedSubmission=await areaPage.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,_token:areaToken,
+        location_proof:memberProof,email:'cross-page@example.test',recaptcha_token:'local-fixture-token'},maxRedirects:0});
+    if (sharedSubmission.headers().location !== '/club/index.php?view=signup-sent') {
+        await areaPage.goto(origin+sharedSubmission.headers().location);
+        assert.fail(await areaPage.locator('[data-wf-error]').innerText());
+    }
+    assert.equal(currentTotal(),'6','A verified location can be used from either entry point');
     await admin.getByRole('button',{name:'Pause Hillsborough'}).click();
     await admin.getByRole('button',{name:'Enable Hillsborough'}).waitFor();
-    await areaPage.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,_token:areaToken,request_id:areaId,
+    await areaPage.request.post(origin+'/partners/?action=apply',{form:{...partnerPayload,_token:areaToken,email:'paused-area@example.test',
         location_proof:verifiedArea.proof,recaptcha_token:'local-fixture-token'},maxRedirects:0});
-    assert.equal(currentTotal(),'5','Previously verified locations are rejected once the county is paused');
+    assert.equal(currentTotal(),'6','Previously verified locations are rejected once the county is paused');
     assert.equal((await verifyArea('/partners/',areaToken,'Tampa')).status(),422);
     await areaContext.close();
     await admin.goto(origin+'/club/index.php?view=operations&section=sponsors');
@@ -934,7 +942,7 @@ try {
         await context.close();
     }
     const database = JSON.parse(php(['-r','require "src/bootstrap.php"; $db=connectClub(); echo json_encode($db->query("SELECT (SELECT COUNT(*) FROM club_users) AS accounts, (SELECT COUNT(*) FROM club_membership_offers) AS statements, (SELECT COUNT(*) FROM club_membership_terms) AS terms, (SELECT COUNT(*) FROM club_membership_checkouts) AS checkouts")->fetch());']));
-    assert.deepEqual(database,{accounts:3,statements:2,terms:0,checkouts:0});
+    assert.deepEqual(database,{accounts:7,statements:2,terms:0,checkouts:0});
     await admin.setViewportSize({width:390,height:844});
     await admin.goto(origin+'/club/index.php?view=operations&section=users&tab=members');
     await admin.getByRole('link',{name:'Add Member or Partner'}).click();

@@ -203,8 +203,8 @@ if (process.argv.includes('--interest')) {
   const html = await landing.text();
   assert.ok(html.includes('id="wfInterestWizard"') && !html.includes('id="waterfront-form"'), 'Public interest wizard is not deployed');
   assert.match(html,/<input name="phone"[^>]*\brequired\b/,'Member interest must require a phone number');
-  assert.ok(html.includes('id="wfInterestInvitation"') && html.includes('data-wf-continue-to="signup"')
-    && html.includes('data-wf-continue-to="login"'), 'Invitation or direct account actions are missing');
+  assert.ok(html.includes('id="wfInterestInvitation"') && html.includes('name="action" value="signup"')
+    && html.includes('name="password"') && !html.includes('name="referral_code"'), 'Unified signup is missing');
   assert.ok(html.includes('class="wf-hero-interest"'), 'Public home does not announce the interest form');
   const portal = await fetch(origin + '/club/');
   assert.equal(portal.status, 200);
@@ -241,18 +241,19 @@ if (process.argv.includes('--partner-landing')) {
   assert.equal(partnerResponse.status,200);
   const partner=await partnerResponse.text();
   assert.match(partner,/<link rel="canonical" href="https:\/\/waterfront\.vnvevents\.com\/partners\/">/);
-  assert.match(partner,/id="waterfront-partner-form"[\s\S]*name="proposal"[\s\S]*name="organization"/);
+  assert.match(partner,/id="waterfront-interest-form"[\s\S]*name="organization"[\s\S]*name="proposal"/);
   assert.match(partner,/<input name="phone"[^>]*\brequired\b/,'Partner proposals must require a phone number');
   assert.match(partner,/name="recaptcha_token"[^>]*data-site-key="[^"]+"/);
-  assert.doesNotMatch(partner,/wfInterestWizard|wfInterestInvitation/);
+  assert.match(partner,/id="wfInterestWizard"/);
+  assert.doesNotMatch(partner,/id="wfInterestInvitation"/);
   assert.match(await (await fetch(origin+'/sitemap.xml')).text(),/https:\/\/waterfront\.vnvevents\.com\/partners\//);
-  console.log('Partner landing, separate form, redesigned invitation and six experience reels verified in production.');
+  console.log('Partner landing, unified form, invitation and six experience reels verified in production.');
 }
 if (process.argv.includes('--service-area')) {
   const response=await fetch(origin+'/partners/');
   const html=await response.text();
   assert.equal(response.status,200);
-  assert.match(html,/data-vnv-step="1"[\s\S]*Where will you host\?[\s\S]*data-vnv-step="2"[\s\S]*data-vnv-step="3"/);
+  assert.match(html,/data-vnv-step="1"[\s\S]*name="program"[\s\S]*data-vnv-step="2"[\s\S]*data-vnv-step="3"/);
   assert.match(html,/Currently accepting locations in: Broward, Miami-Dade, Palm Beach\./);
   const csrf=html.match(/name="_token" value="([a-f0-9]+)"/)?.[1];
   const cookie=response.headers.get('set-cookie')?.split(';')[0];

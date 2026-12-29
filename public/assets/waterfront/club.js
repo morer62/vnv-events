@@ -72,8 +72,7 @@
   }
   const dialogs = [...document.querySelectorAll("dialog[data-slug]")];
   let origin = null;
-  const partnerWizard = document.querySelector("[data-wf-partner-wizard]");
-  const wizard = partnerWizard || document.querySelector("#wfInterestWizard");
+  const wizard = document.querySelector("#wfInterestWizard");
   const invitation = document.querySelector("#wfInterestInvitation");
   const form = wizard?.querySelector("form");
   const lookup = form?.querySelector("#wfInterestLocation");
@@ -82,6 +81,8 @@
   const proof = form?.elements.location_proof;
   const steps = [...(form?.querySelectorAll("[data-vnv-step]") || [])];
   const choices = [...(form?.querySelectorAll("[name='interests[]']") || [])];
+  const paths = [...(form?.querySelectorAll("fieldset[data-program]") || [])];
+  const program = form?.elements.program;
   let step = 1;
   let launcher = null;
   let lookupSequence = 0;
@@ -106,7 +107,7 @@
     if (!error) return;
     error.textContent = message;
     error.hidden = !message;
-    if (message && (partnerWizard || wizard?.open)) error.scrollIntoView({block: "nearest"});
+    if (message && wizard?.open) error.scrollIntoView({block: "nearest"});
   }
 
   function showStep(next, focus = true) {
@@ -116,8 +117,13 @@
     wizard.querySelectorAll("[data-vnv-step-dot]").forEach((dot) => {
       dot.classList.toggle("is-active", Number(dot.dataset.vnvStepDot) <= next);
     });
-    wizard.querySelector("[data-wf-progress]").textContent = `Step ${next} of 3 · ${["Location", partnerWizard ? "Proposal" : "Interests", "Contact"][next - 1]}`;
-    if (focus) steps[next - 1].querySelector("h3").focus();
+    const labels = ["Profile & location", program.value === "sponsor" ? "Your experience" : "Interests", "Account"];
+    wizard.querySelector("[data-wf-progress]").textContent = `Step ${next} of 3 · ${labels[next - 1]}`;
+    if (focus) {
+      wizard.scrollTop = 0;
+      const heading = next === 2 ? paths.find(path => !path.disabled) : steps[next - 1];
+      heading?.querySelector("h3").focus({preventScroll:true});
+    }
   }
 
   function showMap(lat, lng) {
@@ -139,9 +145,24 @@
     link.hidden = false;
   }
 
-  function updateChoices() {
-    const next = steps[1]?.querySelector("[data-vnv-next]");
-    if (next) next.textContent = choices.some((choice) => choice.checked) ? "Continue →" : "Skip for now →";
+  function updateProgram() {
+    for (const path of paths) {
+      path.disabled = path.hidden = path.dataset.program !== program.value;
+    }
+    form.querySelector("[data-wf-location-help]").textContent = program.value === "sponsor"
+      ? "Where will you host? We save only the city and county."
+      : "Where are you based? We save only the city and county.";
+    steps[0].querySelector("[data-vnv-next]").disabled = !proof.value || !program.value;
+  }
+
+  function validChoices() {
+    const path = paths.find(item => !item.disabled);
+    if (!path?.querySelector("input[type=checkbox]:checked:not([name=commitment])")) {
+      showError(program.value === "sponsor" ? "Choose at least one experience category." : "Choose at least one interest.");
+      path?.querySelector("input[type=checkbox]")?.focus({preventScroll:true});
+      return false;
+    }
+    return path.reportValidity();
   }
 
   function rememberInvitation() {
@@ -161,14 +182,19 @@
     const suggested = experienceInterests[source?.dataset.interest];
     const choice = choices.find((item) => item.value === suggested);
     if (choice) choice.checked = true;
-    updateChoices();
+    const suggestedProgram = source?.dataset.program || (suggested ? "member" : "");
+    if (suggestedProgram && program.value !== suggestedProgram) {
+      program.value = suggestedProgram;
+      updateProgram();
+      step = 1;
+    }
     wizard.showModal();
     const result = form?.querySelector("[data-wf-location-result]");
     if (form) {
       if (step === 1) showMap(Number(result.dataset.lat ?? NaN), Number(result.dataset.lng ?? NaN));
       showStep(step, false);
     }
-    wizard.querySelector("[data-wf-interest-close]").focus();
+    wizard.querySelector(".wf-interest-close").focus({preventScroll:true});
   }
 
   function clearSuggestions() {
@@ -192,7 +218,7 @@
         body: new URLSearchParams({action: "suggest_location", _token: form.elements._token.value, location: value}),
       });
       const data = response.ok ? await response.json() : {};
-      if (request.signal.aborted || (!partnerWizard && !wizard.open) || step !== 1 || document.activeElement !== lookup || lookup.value.trim() !== value
+      if (request.signal.aborted || !wizard.open || step !== 1 || document.activeElement !== lookup || lookup.value.trim() !== value
         || !Array.isArray(data.suggestions) || !data.suggestions.length) return;
       suggestions = data.suggestions.slice(0, 5);
       suggestionIndex = -1;
@@ -264,14 +290,15 @@
       form.querySelector("[data-wf-location-caption]").textContent = "You’re in the club’s area.";
       form.querySelector("[data-wf-location-attribution]").hidden = !google;
       showMap(lat, lng);
-      steps[0].querySelector("[data-vnv-next]").disabled = false;
+      updateProgram();
+      if (!program.value) showError("Choose Member or Sponsor to continue.");
     } catch {
       if (sequence === lookupSequence) showError("Location lookup didn’t respond. Please try again.");
     } finally {
       clearTimeout(timeout);
       if (sequence === lookupSequence) {
         check.disabled = false;
-        check.textContent = partnerWizard ? "Check location" : "Check my area";
+        check.textContent = "Check my area";
       }
     }
   }
@@ -310,13 +337,17 @@
   );
   wizard?.addEventListener("click", (event) => {
     if (event.target.closest("[data-wf-interest-close]")) wizard.close();
-    if (event.target === wizard) {
+    if (event.target === wizard && !form.elements.app) {
       const rect = wizard.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) wizard.close();
     }
   });
   wizard?.addEventListener("close", () => {
     clearSuggestions();
+    if (form.elements.app) {
+      location.assign("/club/index.php?view=login");
+      return;
+    }
     const returnTo = launcher && menu?.hidden && menu.contains(launcher) ? menuToggle : launcher;
     (returnTo || document.querySelector(".hero [data-wf-interest-open]"))?.focus({preventScroll: true});
   });
@@ -333,7 +364,7 @@
       lookupSequence++;
       pendingLookup?.abort();
       check.disabled = false;
-      check.textContent = partnerWizard ? "Check location" : "Check my area";
+      check.textContent = "Check my area";
       proof.value = "";
       steps[0].querySelector("[data-vnv-next]").disabled = true;
       form.querySelector("[data-wf-location-label]").textContent = "Service area";
@@ -365,7 +396,11 @@
       if (option) selectSuggestion(Number(option.dataset.option));
     });
     lookup.addEventListener("blur", clearSuggestions);
-    choices.forEach((choice) => choice.addEventListener("change", updateChoices));
+    updateProgram();
+    form.addEventListener("change", (event) => {
+      if (event.target.name === "program") updateProgram();
+      showError("");
+    });
     form.addEventListener("click", (event) => {
       if (event.target.closest("[data-vnv-back]")) {
         showError("");
@@ -377,40 +412,27 @@
       }
       if (event.target.closest("[data-vnv-next]") && (step !== 1 || proof.value)) {
         showError("");
-        if (partnerWizard && step === 2) {
-          if (!steps[1].querySelector("input[name='partner_interests[]']:checked")) {
-            showError("Choose at least one experience category.");
-            steps[1].querySelector("input[name='partner_interests[]']").focus({preventScroll:true});
-            return;
-          }
-          for (const field of steps[1].querySelectorAll("input, select, textarea")) {
-            if (!field.reportValidity()) return;
-          }
-        }
+        if (step === 2 && !validChoices()) return;
         showStep(step + 1);
       }
     });
     form.addEventListener("submit", (event) => {
-      if (step === 3 && proof.value && form.reportValidity()) {
-        if (form.elements.continue_to) form.elements.continue_to.value = event.submitter?.dataset.wfContinueTo || "";
-        return;
-      }
+      if (step === 3 && proof.value && program.value && form.reportValidity()) return;
       event.preventDefault();
       event.stopPropagation();
-      if (step === 3 && !proof.value) {
+      if (step === 3 && (!proof.value || !program.value)) {
         showStep(1);
-        showError("Confirm your location again.");
+        showError("Confirm your profile and location again.");
       }
     });
-    if (proof.value && error && !error.hidden) step = 3;
-    if (partnerWizard) showStep(step, false);
+    if (proof.value && program.value && !error.hidden) step = 3;
   }
   addEventListener("hashchange", synchronize);
   synchronize();
   const incoming = new URL(location.href);
   const joinFromPortal = incoming.searchParams.get("join") === "1" && !incoming.searchParams.has("verify");
-  if (wizard?.dataset.open === "1" || joinFromPortal) {
-    if (joinFromPortal) {
+  if (wizard?.dataset.open === "1" || joinFromPortal || (location.pathname === "/partners/" && location.hash === "#propose")) {
+    if (joinFromPortal && !form?.elements.app) {
       incoming.searchParams.delete("join");
       // The fragment points no-script visitors to the interest section.
       if (incoming.hash === "#interest") incoming.hash = "";

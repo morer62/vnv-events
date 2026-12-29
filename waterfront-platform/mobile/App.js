@@ -11,6 +11,7 @@ import { getItemAsync, setItemAsync, deleteItemAsync, WHEN_UNLOCKED_THIS_DEVICE_
 import { Image as ExpoImage } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { baseUrl, categories, experienceDate, request, tabsForRole } from './src/client.mjs';
+import { WebView } from 'react-native-webview';
 import { ClubPanel } from './src/ClubPanel';
 
 import { useFonts } from 'expo-font';
@@ -71,12 +72,6 @@ function Button({ children, onPress, disabled, secondary, danger, block }) {
   return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
     style={({ pressed }) => [s.button, secondary && s.secondary, danger && s.danger, block && s.buttonBlock, (disabled || pressed) && s.dim]}>
     <Text style={[s.buttonText, secondary && s.secondaryText]}>{children}</Text>
-  </Pressable>;
-}
-function Check({ checked, onPress, children, dark = false, disabled = false }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} style={s.check} onPress={onPress} disabled={disabled}>
-    <Text style={[s.box, checked && s.boxOn]}>{checked ? '✓' : ''}</Text>
-    <Text style={[s.copy, s.checkText, dark && s.light]}>{children}</Text>
   </Pressable>;
 }
 function Input({ label, value, change, password, email, multiline, maxLength, autoComplete }) {
@@ -161,11 +156,6 @@ function ClubApp() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [counties, setCounties] = useState([]);
-  const [county, setCounty] = useState('');
-  const [referralCode, setReferralCode] = useState('');
-  const [program, setProgram] = useState('member');
-  const [terms, setTerms] = useState(false);
   const requests = useRef(0);
   const mutations = useRef(false);
   const scroll = useRef(null);
@@ -185,7 +175,7 @@ function ClubApp() {
     requests.current += 1;
     setToken(null);
     setData(empty);
-    setName(''); setEmail(''); setCounty(''); setReferralCode(''); setTerms(false); setProgram('member');
+    setName(''); setEmail('');
     setOperations(emptyOperations);
     setRoster([]);
     setSelectedEvent('');
@@ -218,7 +208,6 @@ function ClubApp() {
       } else {
         setOperations(emptyOperations);
       }
-      if (next.counties) setCounties(next.counties);
       setData(next);
       setError('');
     } catch (e) {
@@ -268,7 +257,6 @@ function ClubApp() {
           setRoster(nextRoster.attendees);
         }
       }
-      if (action === 'signup') navigate('login');
       if (result.message) { setNotice(result.message); AccessibilityInfo.announceForAccessibility(result.message); }
     } catch (e) {
       if (token && e.status === 401) await clearSession();
@@ -326,32 +314,16 @@ function ClubApp() {
         accessible={false}
       />
       <View style={[s.panel, s.authPanel]}>
-        <Text accessibilityRole="header" style={s.authTitle}>{{ signup:'Create your account', login:'Welcome back', forgot:'Reset your password', resend:'Verify your email' }[page]}</Text>
-        {page !== 'login' && <Text style={s.copy}>{page === 'signup' ? 'Choose how you’d like to join the club.' : 'We’ll send a secure link to your email.'}</Text>}
-        {page === 'signup' && <Input label="Your name" value={name} change={setName} />}
+        <Text accessibilityRole="header" style={s.authTitle}>{{ login:'Welcome back', forgot:'Reset your password', resend:'Verify your email' }[page]}</Text>
+        {page !== 'login' && <Text style={s.copy}>We’ll send a secure link to your email.</Text>}
         <Input label="Email address" value={email} change={setEmail} email />
-        {page === 'signup' && <>
-          <Text style={s.label}>How would you like to join?</Text>
-          <View style={s.authLinks}>{[['member','Member'],['sponsor','Vendor / Sponsor']].map(([value,label]) =>
-            <Check key={value} checked={program===value} onPress={() => setProgram(value)}>{label}</Check>)}</View>
-          <Text style={s.label}>Your county</Text>
-          {!counties.length && <Button secondary onPress={() => reload(null)}>Reload service areas</Button>}
-          {counties.map(item => <Check key={item} checked={county===item} onPress={() => setCounty(item)}>{item}</Check>)}
-          <Input label="Referral code (optional)" maxLength={10} value={referralCode} change={setReferralCode} autoComplete="off" />
-        </>}
-        {['signup','login'].includes(page) && <Input key={page} label={page === 'signup' ? 'Password (at least 8 characters)' : 'Password'} value={password} change={setPassword} autoComplete={page === 'signup' ? 'new-password' : 'current-password'} password />}
+        {page === 'login' && <Input label="Password" value={password} change={setPassword} autoComplete="current-password" password />}
         {page === 'login' && <View style={s.authLinks}>
           <View style={s.secure}><Ionicons name="lock-closed-outline" size={15} color={palette.sage}/><Text style={s.authHelp}>Secure access</Text></View>
           <Pressable accessibilityRole="button" onPress={() => navigate('forgot')} style={s.authLink}><Text style={s.authLinkText}>Forgot Password?</Text></Pressable>
         </View>}
-        {page === 'signup' && <>
-          <Check checked={terms} onPress={() => setTerms(!terms)}>I am 18 or older and accept the club terms.</Check>
-          <Button secondary onPress={() => web('terms')}>Read the terms</Button>
-        </>}
-        <Button block disabled={busy || page === 'signup' && (!terms || !county || password.length < 8)}
-          onPress={() => submit(page, page === 'signup' ? { email, password, name, county, program, referral_code:referralCode, adult_terms: terms }
-            : page === 'login' ? { email, password } : { email })}>
-          {busy ? 'Please wait…' : page === 'login' ? 'Sign In' : page === 'signup' ? 'Create Account' : 'Send email'}
+        <Button block disabled={busy} onPress={() => submit(page, page === 'login' ? { email, password } : { email })}>
+          {busy ? 'Please wait…' : page === 'login' ? 'Sign In' : 'Send email'}
         </Button>
         {page === 'login' ? <>
           <View style={s.authLinks}>
@@ -436,12 +408,58 @@ function ClubApp() {
       <Stack.Screen name="intro" options={{ headerShown: false }}>
         {() => <IntroScreen onDone={() => { setPage('login'); if (navigationRef.isReady()) navigationRef.resetRoot({ index: 0, routes: [{ name: 'login' }] }); }} />}
       </Stack.Screen>
-      {['login', 'signup', 'forgot', 'resend'].map(name => <Stack.Screen name={name} key={name}
-        options={{ title: { intro: 'The Waterfront Mom Club', login: 'Sign In', signup: 'Create Account', forgot: 'Forgot Password', resend: 'Resend Verification' }[name] }}>
+      <Stack.Screen name="signup" options={{ title: 'Create Account' }}>
+        {() => <SignupScreen onExit={sent => {
+          setPage('login');
+          navigationRef.resetRoot({index: 0, routes: [{ name: 'login' }]});
+          if (sent) setNotice('Check your email. Verify your address, then sign in to finish your profile.');
+        }} />}
+      </Stack.Screen>
+      {['login', 'forgot', 'resend'].map(name => <Stack.Screen name={name} key={name}
+        options={{ title: { intro: 'The Waterfront Mom Club', login: 'Sign In', forgot: 'Forgot Password', resend: 'Resend Verification' }[name] }}>
         {() => renderScreen(null, name)}
       </Stack.Screen>)}
     </Stack.Navigator>}
   </NavigationContainer>;
+}
+
+const signupUrl = baseUrl.replace(/\/club$/, '') + '/?join=1&app=1';
+
+function SignupScreen({ onExit }) {
+  const [failed, setFailed] = useState(false);
+  const handleNavigation = ({ url, isTopFrame }) => {
+    if (isTopFrame === false) return true;
+    if (url === baseUrl + '/index.php?view=signup-sent' || url === baseUrl + '/index.php?view=login') {
+      onExit(url.endsWith('signup-sent'));
+      return false;
+    }
+    if (url === baseUrl + '/index.php?view=terms' || url === baseUrl + '/index.php?view=privacy') {
+      Linking.openURL(url).catch(() => setFailed(true));
+      return false;
+    }
+    return url === signupUrl || url === signupUrl.split('?')[0] + '?action=apply';
+  };
+  return <SafeAreaView style={s.safe}>
+    {failed ? <View style={s.centered}>
+      <Text style={s.copy}>We couldn’t open registration. Please try again.</Text>
+      <Button onPress={() => setFailed(false)}>Try again</Button>
+      <Button secondary onPress={() => onExit(false)}>Back to Sign In</Button>
+    </View> : <WebView source={{ uri: signupUrl }} originWhitelist={['*']}
+      cacheEnabled={false} incognito sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false}
+      allowFileAccess={false} mixedContentMode="never" javaScriptCanOpenWindowsAutomatically={false}
+      onShouldStartLoadWithRequest={handleNavigation}
+      onNavigationStateChange={({url}) => {
+        if (url.startsWith(baseUrl + '/index.php?view=')) handleNavigation({url});
+      }}
+      onOpenWindow={({nativeEvent}) => {
+        if (nativeEvent.targetUrl.startsWith('https://www.openstreetmap.org/')) {
+          Linking.openURL(nativeEvent.targetUrl).catch(() => setFailed(true));
+        } else handleNavigation({url:nativeEvent.targetUrl});
+      }}
+      onError={() => setFailed(true)}
+      onContentProcessDidTerminate={() => setFailed(true)} onRenderProcessGone={() => setFailed(true)}
+      startInLoadingState />}
+  </SafeAreaView>;
 }
 
 export default function App() { return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ClubApp /></SafeAreaProvider></GestureHandlerRootView>; }
@@ -491,9 +509,7 @@ const s = StyleSheet.create({
   secondaryText:{ color:palette.sage }, danger:{ backgroundColor:palette.danger }, dim:{ opacity:0.65 },
   inputBlock:{gap:5},input:{minHeight:50,paddingHorizontal:14,paddingVertical:9,borderColor:'#acb5a8',borderWidth:1,borderRadius:12,backgroundColor:'#fff',color:palette.ink,fontSize:16,fontFamily:'DMSans_400Regular'},
   inputFocus:{borderColor:'#9a7131',borderWidth:2,paddingHorizontal:13,paddingVertical:8},
-  check:{ minHeight:45, flexDirection:'row', alignItems:'center', gap:9 }, checkText:{ flexShrink:1 },
-  box:{ width:24, height:24, borderWidth:1, borderColor:palette.sage, backgroundColor:palette.paper, color:palette.paper, borderRadius:4, textAlign:'center', fontWeight:'700', overflow:'hidden' },
-  boxOn:{ backgroundColor:palette.sage }, filters:{ flexDirection:'row', flexWrap:'wrap', columnGap:13 },
+  filters:{ flexDirection:'row', flexWrap:'wrap', columnGap:13 },
   notice:{ padding:11, backgroundColor:'#e2e9db', color:'#183c31', borderRadius:8, fontSize:16 },
   error:{ padding:11, backgroundColor:'#f6dfda', color:palette.danger, borderRadius:8, fontSize:16 },
   bottomActions:{ flexDirection:'row', alignItems:'center', backgroundColor:palette.ink, paddingTop:8, borderTopWidth:1, borderTopColor:'#354a4d' },

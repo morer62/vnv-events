@@ -3,14 +3,14 @@
     "name": "The Waterfront Mom Club",
     "slug": "waterfront-mom-club",
     "owner": "vnv_developers",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "scheme": "waterfrontmomclub",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.vnvevents.waterfrontmomclub",
-      "buildNumber": "11",
+      "buildNumber": "12",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -18,8 +18,8 @@
     },
     "android": {
       "package": "com.vnvevents.waterfrontmomclub",
-      "version": "1.0.7",
-      "versionCode": 11,
+      "version": "1.0.8",
+      "versionCode": 12,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

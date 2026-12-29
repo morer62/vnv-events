@@ -14,7 +14,10 @@ if (!($waterfront_front_door ?? false)) {
     header('Location: ' . WaterfrontClub::url(), true, 301);
     return;
 }
-header("X-Robots-Tag: " . (!empty($_GET['verify']) ? 'noindex, nofollow' : 'index, follow'));
+$partnerPage = $waterfront_partners_page ?? false;
+$joining = ($_GET['join'] ?? '') === '1' && empty($_GET['verify']);
+$app = $joining && ($_GET['app'] ?? '') === '1';
+header("X-Robots-Tag: " . ($joining || !empty($_GET['verify']) ? 'noindex, nofollow' : 'index, follow'));
 $notice = $_SESSION["waterfront_notice"] ?? null;
 unset($_SESSION["waterfront_notice"]);
 $verify = is_string($_GET["verify"] ?? null) ? $_GET["verify"] : "";
@@ -46,6 +49,7 @@ if (!$interestProof || $interestProof['expires'] < time() || !in_array($interest
     $interestProof = null;
     unset($interestDraft['location_proof']);
 }
+$program = $interestDraft['program'] ?? $_GET['program'] ?? ($partnerPage ? 'sponsor' : '');
 $media = [];
 foreach (array_keys(WaterfrontExperiences::all()) as $slug) {
     $media[$slug] = [
@@ -57,7 +61,12 @@ foreach (array_keys(WaterfrontExperiences::all()) as $slug) {
         ),
     ];
 }
-echo TemplateResponse::render(__DIR__ . "/index.twig", [
+echo TemplateResponse::render(__DIR__ . ($partnerPage ? '/partners.twig' : '/index.twig'), [
+    "app" => $app,
+    "joining" => $joining,
+    "program" => in_array($program, ['member', 'sponsor'], true) ? $program : '',
+    "partner_choices" => WebsiteRequests::PARTNER_INTERESTS,
+    "formats" => WebsiteRequests::PARTNER_FORMATS,
     "experiences" => WaterfrontExperiences::all(),
     "media" => $media,
     "preview_ready" => is_file($homeMediaDirectory . "club-preview.mp4")
@@ -74,7 +83,7 @@ echo TemplateResponse::render(__DIR__ . "/index.twig", [
     "club_url" => WaterfrontClub::url(),
     "submit_url" =>
         $waterfront_front_door ?? false
-            ? "/?action=apply"
+            ? ($partnerPage ? '/partners/' : '/') . '?action=apply'
             : SiteContext::publicBaseUrl() . "/api/public/waterfront",
     "vnv_url" => SiteContext::publicBaseUrl(),
     "interest_choices" => WebsiteRequests::INTERESTS,

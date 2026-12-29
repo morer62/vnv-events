@@ -334,8 +334,12 @@ try {
         elseif (inputText($_GET,'interval')==='month') $paymentReturn.='?interval=month';
     }
     if ($u && in_array($view,['signup','signup-sent','login','activate-member'],true)) {
-        setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
         header('Location: '.($paymentLogin?$paymentReturn:'index.php?view='.($deletionLogin?'delete':'dashboard')),true,303);
+        exit;
+    }
+    if ($view === 'signup') {
+        $program = inputText($_GET, 'program') === 'sponsor' ? '&program=sponsor' : '';
+        header('Location: /?join=1' . $program, true, 303);
         exit;
     }
     $notice = $_SESSION['notice'] ?? '';
@@ -386,9 +390,6 @@ try {
                     header('Location: index.php?view=login', true, 303);
                     exit;
                 }
-            }
-            if (in_array($action,['signup','login','logout','delete','reset','change-password','confirm-email'],true)) {
-                setcookie(WebsiteRequests::SIGNUP_COOKIE, '', WebsiteRequests::signupCookieOptions($secure, true));
             }
             if (!in_array($action,['chat-send','club-event-message'],true)) {
                 $_SESSION['notice'] = $result['message'] ?? 'Welcome back.';
@@ -452,7 +453,6 @@ try {
                 'check-in','confirm-organizer-guest','verify-organizer-payment' => $u['role']==='member'
                     ? '?view=hosted-experiences&event='.rawurlencode(inputText($_POST,'experience')).'#roster-results'
                     : experienceUrl(['details'=>inputText($_POST,'experience'),'tab'=>'guests'],'#roster-results'),
-                'signup' => '?view=signup-sent',
                 'verify','reset','change-password','confirm-email','activate-admin','activate-staff','activate-member' => '?view=login',
                 'change-email' => '?view=settings#sign-in-email',
                 'delete' => '?view=login',
@@ -623,19 +623,6 @@ try {
         if ($home['billing_access'] && in_array($view,['billing','payment-methods'],true) && $annualGate['provider_ready']) {
             $profileCardProvider=$club->paymentProviders()->annualPublicConfig($u['email']);
             if ($profileCardProvider) annualCardPolicy($profileCardProvider, $fontPolicy);
-        }
-    }
-    $signupDraft = [];
-    $signupFromRequest = false;
-    if ($view === 'signup' && !$u) {
-        if (is_string($_COOKIE[WebsiteRequests::SIGNUP_COOKIE] ?? null)) {
-            $signupDraft = $club->websiteRequests()->signupPrefill($_COOKIE[WebsiteRequests::SIGNUP_COOKIE]);
-            $signupFromRequest = (bool)$signupDraft;
-        }
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            foreach (['name','email','county','program','referral_code'] as $key) $signupDraft[$key] = inputText($_POST,$key);
-        } elseif (!$signupFromRequest && inputText($_GET,'program')==='sponsor') {
-            $signupDraft['program']='sponsor';
         }
     }
     $staff = $u && in_array($u['role'], ['admin','staff'], true) && $u['status'] === 'active';
@@ -927,8 +914,8 @@ try {
 <section class="hero"><div><p class="kicker">A South Florida social club</p>
 <h1>Make some time for yourself.</h1>
 <p>Curated moments for mothers: time with your kids, time with your family and time that’s yours.</p>
-<a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Open interest form <span aria-hidden="true">↗</span></a>
-<p>Interested in joining? Send an interest request. No account needed.</p>
+<a class="button" href="https://waterfront.vnvevents.com/?join=1#interest">Create account <span aria-hidden="true">↗</span></a>
+<p>Choose your profile, check your area and tell us what you’d like to experience.</p>
 </div><video controls preload="none" playsinline poster="https://waterfront.vnvevents.com/media/club-film.webp?v=events-films-20261226" aria-label="Meet The Waterfront Mom Club">
 <source src="https://waterfront.vnvevents.com/media/club-film.mp4?v=events-films-20261226" type="video/mp4">
 <track kind="captions" src="https://waterfront.vnvevents.com/media/club-film.vtt" srclang="en" label="English">
@@ -961,39 +948,25 @@ try {
 <label class="choice"><input type="checkbox" value="1" name="checked" <?= in_array($item['id'], $home['marks'], true) ? 'checked' : '' ?>> Save for later</label>
 <?php button('Save'); endif; ?></article><?php endforeach; ?>
 </div></section><?php endif; ?>
-<?php elseif (in_array($view, ['login','signup','signup-sent','forgot','resend','verify','reset','activate-admin','activate-staff','activate-member'], true)): ?>
+<?php elseif (in_array($view, ['login','signup-sent','forgot','resend','verify','reset','activate-admin','activate-staff','activate-member'], true)): ?>
 <section class="wf-auth"><div class="wf-auth-scene"><img src="https://waterfront.vnvevents.com/media/mimosa-cruise.webp" width="1400" height="1100" alt="Brunch on the water"><div><p class="kicker">The Waterfront Mom Club</p><p>A seat for every side of you.</p></div></div><div class="wf-auth-card"><p class="kicker">Your club access</p>
 <?php if ($view === 'signup-sent'): ?>
 <h1>Check your email</h1><p>Use the verification link to confirm your email. Then sign in to finish your profile and request membership.</p>
 <p><a href="?view=resend">Resend verification</a> · <a href="?view=login">Sign in</a></p>
 <?php else: ?>
-<?php $names = ['login'=>'Sign in','signup'=>'Create your free account','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access','activate-staff'=>'Activate team access','activate-member'=>'Accept your Waterfront invitation']; ?>
+<?php $names = ['login'=>'Sign in','forgot'=>'Reset your password','resend'=>'Resend verification email','verify'=>'Verify your email','reset'=>'Choose a new password','activate-admin'=>'Activate administrator access','activate-staff'=>'Activate team access','activate-member'=>'Accept your Waterfront invitation']; ?>
 <h1><?= h($names[$view]) ?></h1>
 <?php if ($deletionLogin): ?><p>Sign in to review and confirm account deletion.</p><?php endif; ?>
 <?php if ($paymentLogin): ?><p>Sign in to manage your Waterfront membership and payments.</p><?php endif; ?>
 <?php startForm($view, in_array($view, ['verify','reset','activate-admin','activate-staff','activate-member'], true) ? ['token'=>inputText($_GET,'token')] : []); ?>
-<?php if ($view === 'signup'): ?>
-<?php if ($signupFromRequest): ?>
-<div class="wf-signup-prefill"><p><strong>Details from your request</strong><br><?= h($signupDraft['name']) ?> · <?= h($signupDraft['email']) ?> · <?= h($signupDraft['county']) ?></p>
-<?php if ((bool)$signupDraft['phone_provided']): ?><p class="wf-form-help">Your phone number is already with your request.</p><?php endif; ?>
-<details<?= $error!=='' ? ' open' : '' ?>><summary>Edit contact details</summary>
-<?php endif; ?>
-<?php field('Your name', 'name', 'text', 'name', $signupDraft['name'] ?? '');
-field('Email address', 'email', 'email', 'email', $signupDraft['email'] ?? ''); ?>
-<label>County <select name="county" required><option value="">Choose your county</option>
-<?php foreach ($club->serviceArea()->enabled() as $county): ?><option value="<?= h($county) ?>"<?= ($signupDraft['county'] ?? '')===$county ? ' selected' : '' ?>><?= h($county) ?></option><?php endforeach; ?></select></label>
-<?php if ($signupFromRequest): ?></details></div><?php endif; ?>
-<fieldset class="wf-signup-path"><legend>How would you like to join?</legend>
-<?php foreach (MembershipBilling::PROGRAMS as $value=>$label): ?><label class="choice"><input type="radio" name="program" value="<?= h($value) ?>" required<?= ($signupDraft['program'] ?? '')===$value?' checked':'' ?>> <strong><?= h($label) ?></strong></label><?php endforeach; ?>
-</fieldset><p class="wf-form-help">Registration reserves applicable member pricing. It does not take payment or activate access.</p>
-<label>Referral code (optional) <input name="referral_code" maxlength="10" autocomplete="off" value="<?= h($signupDraft['referral_code'] ?? '') ?>"></label>
-<?php elseif (!in_array($view, ['verify','reset','activate-admin','activate-staff','activate-member'], true)):
+<?php if (!in_array($view, ['verify','reset','activate-admin','activate-staff','activate-member'], true)):
     field('Email address', 'email', 'email', 'email');
 endif;
-if (in_array($view, ['login','signup','reset','activate-admin','activate-staff','activate-member'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
-if (in_array($view,['signup','activate-member'],true)): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
+if (in_array($view, ['login','reset','activate-admin','activate-staff','activate-member'], true)) field($view === 'login' ? 'Password' : 'Password (at least 8 characters)', 'password', 'password', $view === 'login' ? 'current-password' : 'new-password');
+if ($view === 'activate-member'): ?><label class="choice"><input required type="checkbox" name="adult_terms" value="1"> I am 18 or older and accept the <a href="?view=terms">club terms</a>.</label><p>See our <a href="?view=privacy">privacy notice</a>.</p><?php endif;
 button($names[$view]); ?>
 <?php if ($view === 'login'): ?>
+<p><a href="?view=signup">Create account</a></p>
 <p><a href="?view=forgot">Forgot password?</a> · <a href="?view=resend">Resend verification</a></p>
 <p>Already a Waterfront member through VNV Events? <a href="https://vnvevents.com/panel/waterfront">Use your existing VNV account</a>.</p>
 <?php endif; ?>

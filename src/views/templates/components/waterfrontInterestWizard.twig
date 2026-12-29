@@ -1,101 +1,124 @@
-{% if not private_link %}
+{% if not private_link and not partner_view and not app %}
 <dialog class="wf-interest-dialog wf-invitation-dialog" id="wfInterestInvitation" aria-labelledby="wfInvitationTitle">
     <button type="button" class="wf-interest-close" data-wf-invitation-close aria-label="Close invitation">×</button>
     <div class="wf-invitation-layout">
         <div class="wf-invitation-scene">
-            <img src="{{ media_url }}/mimosa-cruise.webp" alt="" width="1400" height="1100">
-            <p class="eyebrow">FOUNDING CIRCLE · NOW FORMING</p>
-            <div><p>A new circle, taking shape.</p><small>Broward · Miami-Dade · Palm Beach</small></div>
+        <img src="{{ media_url }}/mimosa-cruise.webp" alt="" width="1400" height="1100">
+        <p class="eyebrow">FOUNDING CIRCLE · NOW FORMING</p>
+        <div><p>A new circle, taking shape.</p><small>Broward · Miami-Dade · Palm Beach</small></div>
         </div>
         <div class="wf-invitation-copy">
-            <h2 id="wfInvitationTitle">Come for brunch.<br><em>Stay for the friends.</em></h2>
-            <p>A private circle for South Florida moms, with yacht brunches, spa afternoons with your daughter and nights that are just yours.</p>
-            <ul class="wf-invitation-benefits" role="list">
-                <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h14l-3 3H6l-3-3Zm3-2 5-9v9H6Zm7 0V7l3 5h-3Z"/></svg>Waterfront brunches and morning yoga</li>
-                <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 16-5.7-5.5C.7 7 5 2.8 8.4 5.9L10 7.4l1.6-1.5c3.4-3.1 7.7 1.1 4.1 4.6L10 16Z"/></svg>Mother and daughter, mother and son days</li>
-                <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2.8 2.2 4.6 5 .7-3.6 3.5.8 5-4.4-2.3-4.4 2.3.8-5-3.6-3.5 5-.7L10 2.8Z"/></svg>Founding members book first</li>
-            </ul>
-            <div class="wf-interest-actions">
-                <button type="button" class="button" data-wf-invitation-start>Save my seat →</button>
-                <button type="button" class="wf-interest-quiet" data-wf-invitation-close>Not now</button>
-            </div>
-            <p class="fine">3 quick questions · under a minute · no account needed</p>
-            <p class="fine">Already a member? <a href="/club/index.php?view=login">Sign in</a></p>
+        <h2 id="wfInvitationTitle">Come for brunch.<br><em>Stay for the friends.</em></h2>
+        <p>A private circle for South Florida moms, with yacht brunches, spa afternoons with your daughter and nights that are just yours.</p>
+        <ul class="wf-invitation-benefits" role="list">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h14l-3 3H6l-3-3Zm3-2 5-9v9H6Zm7 0V7l3 5h-3Z"/></svg>Waterfront brunches and morning yoga</li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 16-5.7-5.5C.7 7 5 2.8 8.4 5.9L10 7.4l1.6-1.5c3.4-3.1 7.7 1.1 4.1 4.6L10 16Z"/></svg>Mother and daughter, mother and son days</li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2.8 2.2 4.6 5 .7-3.6 3.5.8 5-4.4-2.3-4.4 2.3.8-5-3.6-3.5 5-.7L10 2.8Z"/></svg>Founding members book first</li>
+        </ul>
+        <div class="wf-interest-actions">
+            <button type="button" class="button" data-wf-invitation-start>Save my seat →</button>
+            <button type="button" class="wf-interest-quiet" data-wf-invitation-close>Not now</button>
+        </div>
+        <p class="fine">Three steps to create your account.</p>
+        <p class="fine">Already a member? <a href="/club/index.php?view=login">Sign in</a></p>
         </div>
     </div>
 </dialog>
 {% endif %}
 <dialog class="wf-interest-dialog" id="wfInterestWizard" aria-labelledby="wfInterestTitle"
-    data-open="{{ interest_flash.success|default(false) or interest_flash.error|default(false) ? '1' : '0' }}">
-    <button type="button" class="wf-interest-close" data-wf-interest-close aria-label="Close interest form">×</button>
-    <p class="eyebrow">The Waterfront Mom Club</p>
-    <h2 id="wfInterestTitle">{{ interest_flash.success|default(false) ? 'We received your request.' : 'Find your place in the club.' }}</h2>
-    {% if interest_flash.success|default(false) %}
-        <div class="vnv-request-panel">
-            <p>You can create an account and request membership now, or wait for our team to get in touch. Your interest request is already saved.</p>
-            <div class="wf-interest-actions">
-                <a class="button" href="/club/index.php?view=signup">Create an account ↗</a>
-                <a class="wf-interest-quiet" href="/club/index.php?view=login">Sign in</a>
-                <button class="wf-interest-quiet" type="button" data-wf-interest-close>I’ll wait to be contacted</button>
-            </div>
-            <p class="fine">Creating an account does not activate a membership or charge you.</p>
-        </div>
+    data-open="{{ joining or interest_flash.error|default(false) ? '1' : '0' }}">
+    {% if app %}
+        <a class="wf-interest-close" href="/club/index.php?view=login" aria-label="Back to sign in">×</a>
     {% else %}
-        <p class="wf-interest-progress-note" data-wf-progress aria-live="polite">Step 1 of 3 · Location</p>
-        {% include 'templates/components/publicRequestProgress.twig' with {step_count: 3} only %}
-        <form id="waterfront-interest-form" method="post" action="{{ submit_url }}" novalidate>
-            {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_waterfront_apply'} %}
-            <input type="hidden" name="action" value="express_interest">
-            <input type="hidden" name="continue_to" value="">
-            <input type="hidden" name="_token" value="{{ token }}">
-            <input type="hidden" name="location_proof" value="{{ interest_draft.location_proof|default('') }}">
-            <div class="honey" aria-hidden="true"><label>Leave this field empty <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
-            <p class="notice error" data-wf-error role="alert" {{ not interest_flash.error|default(false) ? 'hidden' : '' }}>{{ interest_flash.error|default('') }}</p>
-            {% include 'templates/components/waterfrontRequestLocation.twig' with {is_partner: false} %}
-            <section class="vnv-request-step" data-vnv-step="2" aria-labelledby="wfInterestsTitle" hidden>
-                <div class="vnv-request-panel">
-                    <h3 id="wfInterestsTitle" tabindex="-1">What sounds like your kind of day?</h3>
-                    <fieldset>
-                        <legend>Choose as many as you like, or skip this step. These are ideas, not event bookings.</legend>
-                        <div class="wf-interest-choices">
-                            {% for slug, choice in interest_choices %}
-                                <label class="wf-interest-choice">
-                                    <input type="checkbox" name="interests[]" value="{{ slug }}" {{ slug in interest_draft.interests|default([]) ? 'checked' : '' }}>
-                                    <span><strong>{{ choice[0] }}</strong><small>{{ choice[1] }}</small></span>
-                                </label>
-                            {% endfor %}
-                        </div>
-                    </fieldset>
-                    <div class="wf-interest-actions">
-                        <button type="button" class="wf-interest-quiet" data-vnv-back>← Back</button>
-                        <button type="button" class="button" data-vnv-next>Continue →</button>
-                    </div>
-                </div>
-            </section>
-            <section class="vnv-request-step" data-vnv-step="3" aria-labelledby="wfContactTitle" hidden>
-                <div class="vnv-request-panel">
-                    <h3 id="wfContactTitle" tabindex="-1">Let’s keep in touch.</h3>
-                    <p>Tell us how to reach you. Only the club team receives this request.</p>
-                    <label>Full name<input name="name" autocomplete="name" minlength="2" maxlength="120" value="{{ interest_draft.name|default('') }}" required></label>
-                    <div class="form-pair">
-                        <label>Email<input name="email" type="email" autocomplete="email" maxlength="190" value="{{ interest_draft.email|default('') }}" required></label>
-                        <label>Phone number <span class="fine">(required)</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" data-wf-us-phone placeholder="(954) 555-01 18" value="{{ interest_draft.phone|default('') }}" required></label>
-                    </div>
-                    <label class="wf-interest-consent">
-                        <input type="checkbox" name="consent" value="1" {{ interest_draft.consent|default(false) ? 'checked' : '' }} required>
-                        <span>Waterfront may contact me about this request. <a href="{{ vnv_url }}/community-privacy" target="_blank" rel="noopener">Privacy notice</a>.</span>
-                    </label>
-                    <div class="wf-interest-actions">
-                        <button type="button" class="wf-interest-quiet" data-vnv-back>← Back</button>
-                        <button type="submit" class="button">Send my interest →</button>
-                    </div>
-                    <div class="wf-interest-account-actions">
-                        <span>Want to continue to your account instead?</span>
-                        <button type="submit" class="wf-interest-quiet" data-wf-continue-to="signup">Send &amp; sign up</button>
-                        <button type="submit" class="wf-interest-quiet" data-wf-continue-to="login">Send &amp; sign in</button>
-                    </div>
-                </div>
-            </section>
-        </form>
+        <button type="button" class="wf-interest-close" data-wf-interest-close aria-label="Close registration">×</button>
     {% endif %}
+    <p class="eyebrow">The Waterfront Mom Club</p>
+    <h2 id="wfInterestTitle">Find your place in the club.</h2>
+    <p class="wf-interest-progress-note" data-wf-progress aria-live="polite">Step 1 of 3 · Profile &amp; location</p>
+    {% include 'templates/components/publicRequestProgress.twig' with {step_count: 3} only %}
+    <form id="waterfront-interest-form" method="post" action="{{ submit_url }}" novalidate>
+        {% include 'templates/components/vnvProductionsFormSecurity.twig' with {security_action: 'vnv_waterfront_apply'} %}
+        <input type="hidden" name="action" value="signup">
+        {% if app %}<input type="hidden" name="app" value="1">{% endif %}
+        <input type="hidden" name="_token" value="{{ token }}">
+        <input type="hidden" name="location_proof" value="{{ interest_draft.location_proof|default('') }}">
+        <div class="honey" aria-hidden="true"><label>Leave this field empty <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>
+        <p class="notice error" data-wf-error role="alert" {{ not interest_flash.error|default(false) ? 'hidden' : '' }}>{{ interest_flash.error|default('') }}</p>
+        {% include 'templates/components/waterfrontRequestLocation.twig' %}
+        <section class="vnv-request-step" data-vnv-step="2" hidden>
+            <fieldset data-program="member" hidden disabled>
+                <legend><h3 tabindex="-1">What sounds like your kind of day?</h3></legend>
+                <p>Choose at least one interest. Pick as many as you like.</p>
+                <div class="wf-interest-choices">
+                    {% for slug, choice in interest_choices %}
+                        <label class="wf-interest-choice">
+                            <input type="checkbox" name="interests[]" value="{{ slug }}" {{ slug in interest_draft.interests|default([]) ? 'checked' : '' }}>
+                            <span><strong>{{ choice[0] }}</strong><small>{{ choice[1] }}</small></span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <fieldset data-program="sponsor" hidden disabled>
+                <legend><h3 tabindex="-1">What would you host?</h3></legend>
+                <p>Choose one or more categories for your experiences.</p>
+                <div class="wf-interest-choices">
+                    {% for slug, title in partner_choices %}
+                        <label class="wf-interest-choice">
+                            <input type="checkbox" name="partner_interests[]" value="{{ slug }}" {{ slug in interest_draft.partner_interests|default([]) ? 'checked' : '' }}>
+                            <strong>{{ title }}</strong>
+                        </label>
+                    {% endfor %}
+                </div>
+                <label>Business or organization
+                    <input name="organization" autocomplete="organization" required minlength="2" maxlength="140" value="{{ interest_draft.organization|default('') }}">
+                </label>
+                <label>Your first experience
+                    <textarea name="proposal" rows="3" required minlength="15" maxlength="1600" placeholder="What will guests do together?">{{ interest_draft.proposal|default('') }}</textarea>
+                </label>
+                <label>How would guests attend?
+                    <select name="format" required>
+                        {% for key, label in formats %}
+                            <option value="{{ key }}" {{ interest_draft.format|default('discuss') == key ? 'selected' : '' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label class="wf-interest-consent">
+                    <input type="checkbox" name="commitment" value="1" required {{ interest_draft.commitment|default(false) ? 'checked' : '' }}>
+                    <span>I’ll host at least one experience each month for the club.</span>
+                </label>
+            </fieldset>
+            <div class="wf-interest-actions">
+                <button type="button" class="wf-interest-quiet" data-vnv-back>← Back</button>
+                <button type="button" class="button" data-vnv-next>Continue →</button>
+            </div>
+        </section>
+        <section class="vnv-request-step" data-vnv-step="3" aria-labelledby="wfContactTitle" hidden>
+            <div class="vnv-request-panel">
+                <h3 id="wfContactTitle" tabindex="-1">Create your account</h3>
+                <p>Verify your email, then sign in to finish your profile. There’s no charge to register.</p>
+                <label>Full name<input name="name" autocomplete="name" minlength="2" maxlength="120" value="{{ interest_draft.name|default('') }}" required></label>
+                <div class="form-pair">
+                    <label>Email<input name="email" type="email" autocomplete="email" maxlength="190" value="{{ interest_draft.email|default('') }}" required></label>
+                    <label>Phone number <span class="fine">(required)</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" data-wf-us-phone placeholder="(954) 555-0118" value="{{ interest_draft.phone|default('') }}" required></label>
+                </div>
+                <label>Password
+                    <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+                </label>
+                <p class="fine">Use at least 8 characters, including a letter.</p>
+                <label class="wf-interest-consent">
+                    <input type="checkbox" name="adult_terms" value="1" {{ interest_draft.adult_terms|default(false) ? 'checked' : '' }} required>
+                    <span>I am 18 or older and accept the <a href="/club/index.php?view=terms" target="_blank" rel="noopener">club terms</a>.</span>
+                </label>
+                <label class="wf-interest-consent">
+                    <input type="checkbox" name="consent" value="1" {{ interest_draft.consent|default(false) ? 'checked' : '' }} required>
+                    <span>Waterfront may contact me about my application. <a href="/club/index.php?view=privacy" target="_blank" rel="noopener">Privacy notice</a>.</span>
+                </label>
+                <div class="wf-interest-actions">
+                    <button type="button" class="wf-interest-quiet" data-vnv-back>← Back</button>
+                    <button type="submit" class="button">Create account →</button>
+                </div>
+                <p class="fine">Already have an account? <a href="/club/index.php?view=login">Sign in</a></p>
+            </div>
+        </section>
+        </form>
 </dialog>

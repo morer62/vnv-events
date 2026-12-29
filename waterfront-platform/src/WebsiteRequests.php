@@ -22,9 +22,6 @@ final class WebsiteRequests
         'other' => 'Something else',
     ];
     public const PARTNER_FORMATS = ['paid'=>'Paid tickets','complimentary'=>'Complimentary','discuss'=>'Let’s discuss'];
-    public const SIGNUP_COOKIE = 'wf_interest_signup';
-    private const SIGNUP_WINDOW = 1800;
-
     public function __construct(private readonly PDO $db, private readonly Club $club) {}
 
     public static function contact(array $data): array
@@ -62,17 +59,6 @@ final class WebsiteRequests
         return is_string($data[$key] ?? null) ? trim($data[$key]) : '';
     }
 
-    public static function partnerDraft(array $data): array
-    {
-        $summary = [];
-        foreach (['name'=>120,'email'=>190,'phone'=>32,'organization'=>140,'proposal'=>1600,'format'=>24,'location_proof'=>32] as $field=>$length) {
-            $summary[$field] = mb_substr(self::field($data,$field),0,$length);
-        }
-        $summary['interests'] = self::partnerInterests($data) ?? [];
-        $summary['consent'] = ($data['consent'] ?? '')==='1';
-        return $summary;
-    }
-
     private static function partnerInterests(array $data): ?array
     {
         $choices = $data['partner_interests'] ?? [];
@@ -81,8 +67,16 @@ final class WebsiteRequests
         return array_values(array_unique($choices));
     }
 
-    public function submitPartner(string $id, array $location, array $data): void
+    public static function registrationContact(array $data, string $program): array
     {
+        if ($program === 'member') {
+            $contact = self::contact($data);
+            if (!$contact['interests']) throw new ClubError('Choose at least one interest.');
+            return $contact;
+        }
+        if (($data['commitment'] ?? null) !== '1') {
+            throw new ClubError('Confirm that you will host at least one experience each month.');
+        }
         $contact = self::contact(array_replace($data,['interests'=>[]]));
         $organization = self::field($data,'organization');
         $proposal = self::field($data,'proposal');
@@ -93,7 +87,7 @@ final class WebsiteRequests
         if (!$interests) throw new ClubError('Choose at least one experience category from the list.');
         if (!isset(self::PARTNER_FORMATS[$format])) throw new ClubError('Choose how you’d like to offer the experience.');
         $contact['interests'] = ['type'=>'partner_proposal_v1','organization'=>$organization,'proposal'=>$proposal,'format'=>$format,'categories'=>$interests];
-        $this->submit($id,$location,$contact);
+        return $contact;
     }
 
     public static function partnerProposal(array $value): ?array
@@ -112,26 +106,6 @@ final class WebsiteRequests
             VALUES (?,?,?,?,?,?,?,'new',?,?) $duplicate")
             ->execute([$id,$contact['name'],$contact['email'],$contact['phone'],$location['city'],$location['county'],
                 json_encode($contact['interests'], JSON_THROW_ON_ERROR),time(),time()]);
-    }
-
-    public static function signupCookieOptions(bool $secure, bool $clear = false): array
-    {
-        return ['expires'=>time() + ($clear ? -3600 : self::SIGNUP_WINDOW), 'path'=>'/club/index.php',
-            'secure'=>$secure, 'httponly'=>true, 'samesite'=>'Lax'];
-    }
-
-    /** This short-lived handoff only fills editable fields; it never verifies identity or grants access. */
-    public function signupPrefill(string $id): array
-    {
-        if (!preg_match('/^[a-f0-9]{32}$/D', $id)) return [];
-        $query = $this->db->prepare("SELECT name,email,county,interests,CASE WHEN phone<>'' THEN 1 ELSE 0 END AS phone_provided
-            FROM club_website_requests WHERE id=? AND received_at>=?");
-        $query->execute([$id,time()-self::SIGNUP_WINDOW]);
-        $row = $query->fetch();
-        if (!$row) return [];
-        $partner = self::partnerProposal(json_decode($row['interests'],true) ?: []);
-        unset($row['interests']);
-        return $row + ['program'=>$partner ? 'sponsor' : 'member'];
     }
 
     public function board(array $user, string $tab, int $page): array

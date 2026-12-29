@@ -644,10 +644,7 @@ body:has(.wf-application-dialog[open]) { overflow:hidden; }
     padding:12px 14px; overflow-wrap:anywhere;
 }
 .wf-annual-statement p { margin:.35rem 0; }
-.wf-signup-path, .wf-annual-profile fieldset { border:1px solid #c9d9ce; border-radius:12px; padding:10px 14px; }
-.wf-signup-prefill { margin:0 0 1rem; padding:.75rem 1rem; border:1px solid #c9d9ce; border-radius:12px; background:#eef3eb; overflow-wrap:anywhere; }
-.wf-signup-prefill p { margin:.25rem 0; }
-.wf-signup-prefill summary { cursor:pointer; min-height:44px; align-content:center; }
+.wf-annual-profile fieldset { border:1px solid #c9d9ce; border-radius:12px; padding:10px 14px; }
 
 /* Member-facing additions: the existing Waterfront profile, and the shared VNV chat skin. */
 .wf-profile-photos,.wf-profile-privacy{scroll-margin-top:5.5rem}

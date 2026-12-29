@@ -26,9 +26,13 @@ async function api(action, data, token, params = {}) {
     return fetch(base + '/api.php?' + new URLSearchParams({action,...params}), { headers, method:data === undefined ? 'GET':'POST', body:data === undefined ? undefined : JSON.stringify(data) });
 }
 
+function seedAccount(info) {
+    cli(['-r', 'require "src/bootstrap.php"; (new Club(connectClub(),sendClubLink(...)))->signup(json_decode($argv[1],true));', JSON.stringify(info)]);
+}
+
 async function verifiedAccount(email, name, role) {
     const info = { ...signup, email, name };
-    assert.equal((await api('signup',info)).status,200);
+    seedAccount(info);
     const lastMail = JSON.parse((await readFile(join(dir,'mail.jsonl'),'utf8')).trim().split('\n').at(-1));
     assert.equal(lastMail.to,email);
     assert.equal((await api('verify',{token:new URL(lastMail.url).searchParams.get('token')})).status,200);
@@ -129,7 +133,8 @@ try {
         assert.equal((await fetch(base + '/src/bootstrap.php')).status,404);
         assert.equal((await fetch(base + '/.env')).status,404);
     }
-    assert.equal((await api('signup',signup)).status,200);
+    assert.equal((await api('signup',signup)).status,422,'A flat signup cannot bypass location and interest checks');
+    seedAccount(signup);
     assert.equal((await api('login',signup)).status,403);
     const entry = JSON.parse((await readFile(join(dir,'mail.jsonl'),'utf8')).trim());
     const url = new URL(entry.url);
@@ -1312,11 +1317,9 @@ try {
     const sessionCookie = signIn.headers.get('set-cookie').split(';')[0];
     const signInHtml = await signIn.text();
     assert.match(signInHtml,/data-password-toggle[^>]+aria-label="Show password"/);
-    const signUpPage = await fetch(base + '/index.php?view=signup');
-    const signUpHtml = await signUpPage.text();
-    assert.match(signUpHtml,/name="password"[^>]+minlength="8"/);
-    assert.match(signUpHtml,/name="county" required/);
-    assert.match(signUpHtml,/Referral code \(optional\)/);
+    const signUpPage = await fetch(base + '/index.php?view=signup', {redirect:'manual'});
+    assert.equal(signUpPage.status,303);
+    assert.equal(signUpPage.headers.get('location'),'/?join=1');
     assert.match(signInHtml, /https:\/\/vnvevents\.com\/panel\/waterfront">Use your existing VNV account/);
     const csrf = signInHtml.match(/name="csrf" value="([a-f0-9]{64})"/)[1];
     const webLogin = await fetch(base + '/index.php?view=login',{
@@ -1337,7 +1340,7 @@ try {
     assert.match(memberProfile,/Private connections/);
     assert.match(memberProfile,/Blocked members/);
     assert.doesNotMatch(memberProfile,/Your referral code/);
-    assert.match(await (await webRead('view=billing',loggedCookie)).text(),/Your referral code/);
+    assert.doesNotMatch(await (await webRead('view=billing',loggedCookie)).text(),/Your referral code/);
     const guide = await (await fetch(base + '/index.php?view=partners',{headers:{Cookie:loggedCookie}})).text();
     assert.match(guide,/Preferred Partners/);
     assert.match(guide,/QA Local Partner/);

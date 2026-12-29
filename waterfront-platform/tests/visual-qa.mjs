@@ -28,7 +28,8 @@ async function api(action, data, token) {
 }
 async function account(role) {
   const email = `${role}@visual-waterfront.example.test`;
-  assert.equal((await api('signup', { email, name:`Visual ${role}`, password, adult_terms:true, county:'Broward' })).status, 200);
+  const info = { email, name:`Visual ${role}`, password, adult_terms:true, county:'Broward' };
+  execFileSync('php',['-r','require "src/bootstrap.php"; (new Club(connectClub(),sendClubLink(...)))->signup(json_decode($argv[1],true));',JSON.stringify(info)],{env,windowsHide:true});
   const mail = JSON.parse((await readFile(join(output, 'mail.jsonl'), 'utf8')).trim().split('\n').at(-1));
   assert.equal((await api('verify', { token:new URL(mail.url).searchParams.get('token') })).status, 200);
   if (role !== 'member') execFileSync('php', ['bin/club.php', 'grant', role, email], { env, windowsHide:true });

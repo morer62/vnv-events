@@ -11,11 +11,9 @@
       <?php endif; ?>
     </dl><?php elseif ($u['status']==='pending'): ?><p>Club access starts after the Waterfront team activates your membership.</p><?php endif; ?>
     <details class="wf-profile-editor">
-      <summary>Access &amp; referrals</summary>
+      <summary>Service area</summary>
     <?php if ($region=$home['member_region']): ?><dl class="wf-profile-facts">
       <div><dt>County</dt><dd><?= h($region['county'] ?: 'Not assigned yet') ?></dd></div>
-      <?php if ($region['referral_code']): ?><div><dt>Your referral code</dt><dd><code><?= h($region['referral_code']) ?></code></dd></div>
-      <div><dt>Verified referrals</dt><dd><?= h($region['referrals']) ?></dd></div><?php endif; ?>
     </dl><?php endif; ?>
     </details>
   </div>

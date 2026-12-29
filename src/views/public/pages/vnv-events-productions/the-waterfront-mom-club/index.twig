@@ -18,9 +18,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'club-preview-1'}) }}">
+<link rel="stylesheet" href="{{ asset_for('assets/waterfront/club.css', {v: 'club-join-1'}) }}">
 </head>
-<body>
+<body{% if app %} class="wf-join-app"{% endif %}>
+{% if not app %}
 <a class="skip" href="#main">Skip to content</a>
 {% include 'public/pages/vnv-events-productions/the-waterfront-mom-club/_mast.twig' with {partner_view: false} %}
 <main id="main">
@@ -31,8 +32,8 @@
 </h1>
 <p>A private social club for mothers in South Florida. Meet friends over brunch on the water, spend an afternoon with your child, or dress up for a night with your partner.</p>
 <div class="wf-hero-interest">
-<a class="button" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Open interest form <span aria-hidden="true">↗</span></a>
-<p>Interested in joining? Tell us a little about yourself. No account needed.</p>
+<a class="button" href="#interest" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Create account <span aria-hidden="true">↗</span></a>
+<p>Choose your profile, check your area and create your account in three steps.</p>
 </div>
 <a class="quiet" href="#film">{{ film_ready ? 'Watch the club film' : 'Discover the club we’re creating' }}</a>
 </div>
@@ -123,8 +124,9 @@
 </section>
 <section class="partners wrap" id="partners" aria-labelledby="wf-home-partner-title">
 <div><p class="eyebrow">For local businesses</p><h2 id="wf-home-partner-title">Bring your expertise<br><em>to the club.</em></h2></div>
-<div><p>Join as a sponsor and introduce your business to our South Florida community. When you’re ready, host a complimentary experience or offer members a preferred rate.</p>
-<a class="button" href="/partners/">Explore partnerships <span aria-hidden="true">↗</span></a></div>
+<div><p>Host a monthly experience and introduce your business to local families through something you love to do.</p>
+<a class="button" href="/partners/">Explore partnerships <span aria-hidden="true">↗</span></a>
+<a class="button" href="/?join=1&amp;program=sponsor" data-wf-interest-open data-program="sponsor" aria-haspopup="dialog" aria-controls="wfInterestWizard">Join as a sponsor ↗</a></div>
 </section>
 <section class="membership" id="membership">
 <div class="wrap membership-inner">
@@ -150,7 +152,7 @@
 <em>from the start?</em>
 </h2>
 <p>Check your area, choose a few experiences you’d enjoy and let us know how to reach you.</p>
-<p class="fine">No account is needed to express interest.</p>
+<p class="fine">Create your account now and finish your profile after you verify your email.</p>
 </div>
 <div>
 {% if notice %}<div class="notice{{ notice.error|default(false) ? ' error' : '' }}" role="{{ notice.error|default(false) ? 'alert' : 'status' }}">{{ notice.text }}</div>
@@ -171,8 +173,8 @@
 <button class="button" type="submit">{{ application.verified_at ? 'Update my interests' : 'Confirm my email and application' }}</button>
 </form>
 {% else %}
-<button class="button" type="button" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Open interest form ↗</button>
-<noscript><p>Enable JavaScript to express interest, or <a href="/club/index.php?view=signup">create an account</a>.</p></noscript>
+<button class="button" type="button" data-wf-interest-open aria-haspopup="dialog" aria-controls="wfInterestWizard">Create account ↗</button>
+<noscript><p>Enable JavaScript to complete your registration.</p></noscript>
 {% endif %}
 </div>
 </section>
@@ -205,9 +207,10 @@
 </dialog>
 {% endfor %}
 
-{% include 'templates/components/waterfrontInterestWizard.twig' %}
+{% endif %}
+{% include 'templates/components/waterfrontInterestWizard.twig' with {partner_view: false} %}
 <script defer src="{{ asset_for('assets/waterfront/phone.js', {v: '1'}) }}"></script>
-<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'club-preview-1'}) }}">
+<script defer src="{{ asset_for('assets/waterfront/club.js', {v: 'club-join-1'}) }}">
 </script>
 </body>
 </html>

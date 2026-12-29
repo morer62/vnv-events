@@ -179,7 +179,8 @@ function clubAction(Club $club, string $action, array $data, string $token, arra
         $data = array_filter($data, 'is_scalar');
     }
     switch ($action) {
-        case 'signup': $club->signup($data); return ['message' => $mailMessage];
+        case 'signup':
+            throw new ClubError('Complete your registration at waterfront.vnvevents.com to confirm your area and interests.');
         case 'resend':
         case 'forgot': $club->recovery($data, $action === 'resend'); return ['message' => $mailMessage];
         case 'verify':
