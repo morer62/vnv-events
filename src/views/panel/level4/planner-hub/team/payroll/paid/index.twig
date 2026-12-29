@@ -1,11 +1,46 @@
 {% extends 'templates/base.admin.twig' %}
 
 {% block body %}
-<section class="container py-5">
-  <div class="p-4 bg-white rounded-4 shadow-sm text-center">
-    <h1 class="h3 fw-bold mb-2">Team Dashboard</h1>
-    <p class="text-muted mb-4">Use your dashboard to access your team tools.</p>
-    <a href="{{ path('panel/home') }}" class="btn btn-primary fw-bold">Go to Team Home</a>
-  </div>
+<section class="container py-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h3 mb-0">My payroll receipts</h1>
+        <a class="btn btn-outline-dark" href="{{ path('panel/planner-hub/team/payroll/pending') }}">My Payroll</a>
+    </div>
+    <div class="card shadow-sm border-0 rounded-4 p-3">
+        {% if error %}
+            <p class="text-danger" role="alert">Unable to load receipts. Check your active company and sign in again.</p>
+        {% elseif payments is empty %}
+            <p class="m-0">No payroll payments found.</p>
+        {% else %}
+            <div class="table-responsive" tabindex="0" role="region" aria-label="My payroll receipts">
+                <table class="table align-middle text-nowrap mb-0">
+                    <thead><tr><th>Paid date</th><th>Sessions</th><th>Amount</th><th>Method</th><th>Proof</th></tr></thead>
+                    <tbody>
+                        {% for payment in payments %}
+                            <tr>
+                                <td>{{ payment.paid_at|date('M j, Y') }}</td>
+                                <td>{{ payment.hours_count }}</td>
+                                <td>{{ payment.amount_cents is not null ? '$' ~ (payment.amount_cents / 100)|number_format(2) : '—' }}</td>
+                                <td>{{ payment.method == 'stripe' ? 'Stripe' : (payment.method == 'manual' ? 'Manual' : '—') }}</td>
+                                <td>
+                                    {% if payment.proof_url starts with proof_prefix %}
+                                        <a class="btn btn-sm btn-outline-primary" href="{{ path(payment.proof_url) }}" download>Download proof</a>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+        {% if not error %}
+            <div class="d-flex gap-2 mt-3">
+                {% if page > 1 %}<a class="btn btn-outline-primary" href="?page={{ page - 1 }}">Previous</a>{% endif %}
+                {% if has_next %}<a class="btn btn-outline-primary ms-auto" href="?page={{ page + 1 }}">Next</a>{% endif %}
+            </div>
+        {% endif %}
+    </div>
 </section>
 {% endblock %}

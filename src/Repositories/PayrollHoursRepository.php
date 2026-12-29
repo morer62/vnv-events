@@ -6,10 +6,10 @@ use PDO;
 
 class PayrollHoursRepository extends BaseRepository
 {
-    public function __construct()
+    public function __construct(?Connection $connection = null)
     {
         $this->table = "payroll_hours";
-        $this->db = new Connection();
+        $this->db = $connection ?? new Connection();
     }
 
     public function getHistoryWithUserAndStatus($from = "", $to = "", int|string $user = null, $is_paid = false, $idOwner = null): array
@@ -171,11 +171,26 @@ class PayrollHoursRepository extends BaseRepository
         return $result ?: null;
     }
 
+    public function changeVnvHour(int $hourId, int $employee, ?string $field, string $value): bool
+    {
+        if ($field !== null && !in_array($field,['notes','start_time','end_time'],true)) {
+            throw new \InvalidArgumentException('Invalid payroll field.');
+        }
+        $statement = $field === null ? 'DELETE FROM payroll_hours' : "UPDATE payroll_hours SET $field=:value";
+        $this->db->query($statement.' WHERE id=:id AND id_user=:employee AND id_owner=2 AND is_paid=0
+            AND NOT EXISTS (SELECT 1 FROM vnv_payroll_locks WHERE hour_id=payroll_hours.id)');
+        $this->db->bind(':id',$hourId);
+        $this->db->bind(':employee',$employee);
+        if ($field !== null) $this->db->bind(':value',$value);
+        $this->db->execute();
+        return $this->db->rowCount()===1;
+    }
+
     public function deleteHourById(int $hourId): bool
     {
         $this->db->query("
             DELETE FROM {$this->table}
-            WHERE id = :id
+            WHERE id = :id AND id_owner<>2
         ");
         $this->db->bind(":id", $hourId);
 

@@ -3,6 +3,14 @@
 {% block body %}
 <h1 class="h3 mb-4">Payroll Payment Details</h1>{{ macros.breadcrumb2() }}
 <a href="{{ path('panel/planner-hub/management/payroll/paid') }}" class="btn btn-sm btn-light mb-3">← Back to Payroll History</a>
+{% if vnv_history %}
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <span>Method: {{ payment.payment_method|default('') == 'stripe' ? 'Stripe Connect' : (payment.payment_method|default('') == 'manual' ? 'Manual' : '—') }}</span>
+        {% if payment.proof_url starts with proof_prefix %}
+            <a class="btn btn-sm btn-outline-primary" href="{{ path(payment.proof_url) }}" download>Download Proof</a>
+        {% endif %}
+    </div>
+{% endif %}
 <div class="alert alert-success"><strong>Total actually paid: {{ payment.paid_amount_calculated is not null ? '$' ~ payment.paid_amount_calculated|number_format(2) : 'Not recorded' }}</strong><br>Rate used: {{ payment.hourly_rate_effective is not null ? '$' ~ payment.hourly_rate_effective|number_format(2) ~ '/hr' : 'Not recorded' }} · {{ payment.total_hours_decimal|number_format(2) }} hours{% if payment.aditional_info %}<br>Payment notes: {{ payment.aditional_info }}{% endif %}</div>
 <div class="table-responsive"><table class="table table-bordered text-center align-middle" style="min-width:900px"><thead><tr><th>Employee</th><th>Work Date</th><th>Start</th><th>End</th><th>Hours</th><th>Notes</th><th>Paid</th></tr></thead><tbody>
 {% for h in hours %}<tr><td>{{ h.email }}</td><td>{{ h.start_time|date("l, M d, Y") }}</td><td>{{ h.start_time|date("h:i A") }}</td><td>{{ h.end_time|date("h:i A") }}</td><td>{{ h.total_hours }}</td><td>{{ h.notes ?: '—' }}</td><td>{{ h.paid_amount is not null ? '$' ~ h.paid_amount|number_format(2) : 'Not recorded' }}</td></tr>{% else %}<tr><td colspan="7" class="text-muted">No hours linked to this payment.</td></tr>{% endfor %}

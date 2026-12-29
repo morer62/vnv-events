@@ -79,6 +79,12 @@
 
 {% if vnvTeam %}
     <li class="sidebar-item">
+        <a class="sidebar-link" href="{{ path('panel/planner-hub/team/payroll/pending') }}">
+            <i class="align-middle" data-feather="credit-card"></i>
+            <span class="align-middle">My Payroll</span>
+        </a>
+    </li>
+    <li class="sidebar-item">
         <a class="sidebar-link" href="{{ path('panel/planner-hub/team/payroll/tips') }}">
             <i class="align-middle" data-feather="dollar-sign"></i>
             <span class="align-middle">My Tips</span>

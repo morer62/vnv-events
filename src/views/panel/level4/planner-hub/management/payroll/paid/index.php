@@ -3,6 +3,8 @@
 use App\Repositories\PayrollPaymentsRepository;
 use App\Repositories\UserRepository;
 use App\Services\LoginService;
+use App\Services\VnvPayrollProof;
+use App\Utils\SiteContext;
 use App\Services\TimeService;
 use App\Utils\TemplateResponse;
 use App\Utils\Router;
@@ -30,6 +32,16 @@ $router->get(function () {
         }
     }
     
+    $vnvHistory = (int)$currentOwnerId === SiteContext::DEFAULT_BUSINESS_OWNER_ID;
+    if ($vnvHistory) {
+        header('Cache-Control: private, no-store');
+        try {
+            VnvPayrollProof::requireManager($user, new \App\Repositories\Connection());
+        } catch (Throwable $e) {
+            http_response_code(403);
+            exit;
+        }
+    }
     $payments = $paymentsRepo->getGroupedPayments($currentOwnerId, $employeeId, $from, $to);
     foreach ($payments as &$p) {
         $hours = $paymentsRepo->getHoursForPayment($p->id);
@@ -68,6 +80,7 @@ $router->get(function () {
     }, array_filter($linkedUsers));
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
+        'vnv_history'=>$vnvHistory, 'proof_prefix'=>VnvPayrollProof::PREFIX,
         "payments" => $payments,
         "employees" => $employees,
         "from" => $from,

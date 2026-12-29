@@ -4,10 +4,17 @@ namespace App\Repositories;
 
 class PayrollPaymentsRepository extends BaseRepository
 {
-    public function __construct()
+    private int $paymentId = 0;
+
+    public function recordedPaymentId(): int
+    {
+        return $this->paymentId;
+    }
+
+    public function __construct(?Connection $connection = null)
     {
         $this->table = "payroll_payments";
-        $this->db = new Connection();
+        $this->db = $connection ?? new Connection();
     }
 
     /**
@@ -24,7 +31,8 @@ class PayrollPaymentsRepository extends BaseRepository
         string $proofUrl,
         mixed $hourlyRate,
         string $additionalInfo,
-        string $paidAt
+        string $paidAt,
+        ?string $settlementId = null
     ): array {
         $hourIds = array_values(array_unique(array_filter(array_map('intval', $hourIds), static fn (int $id): bool => $id > 0)));
         if ($userId <= 0 || $ownerId <= 0 || $hourIds === []) {
@@ -36,15 +44,19 @@ class PayrollPaymentsRepository extends BaseRepository
             $placeholders[] = ':hour_' . $index;
         }
 
-        $this->db->beginTransaction();
+        if ($settlementId === null) $this->db->beginTransaction();
         try {
+            $lockCondition = $settlementId === null
+                ? ''
+                : ' AND EXISTS (SELECT 1 FROM vnv_payroll_locks l WHERE l.hour_id=payroll_hours.id AND l.settlement_id=:settlement)';
             $this->db->query(
                 'SELECT id, start_time, end_time, notes FROM payroll_hours '
                 . 'WHERE id_user = :user AND id_owner = :owner AND is_paid = 0 '
                 . 'AND start_time IS NOT NULL AND end_time IS NOT NULL '
                 . 'AND end_time > start_time AND id IN (' . implode(',', $placeholders) . ') '
-                . 'ORDER BY start_time ASC FOR UPDATE'
+                . $lockCondition . ' ORDER BY start_time ASC FOR UPDATE'
             );
+            if ($settlementId !== null) $this->db->bind(':settlement', $settlementId);
             $this->db->bind(':user', $userId);
             $this->db->bind(':owner', $ownerId);
             foreach ($hourIds as $index => $id) {
@@ -71,6 +83,7 @@ class PayrollPaymentsRepository extends BaseRepository
             $this->db->bind(':rate', $hourlyRate);
             $this->db->bind(':info', $additionalInfo);
             $this->db->execute();
+            $this->paymentId = (int)$this->db->lastId();
 
             $updatePlaceholders = [];
             foreach ($confirmedIds as $index => $id) {
@@ -93,10 +106,10 @@ class PayrollPaymentsRepository extends BaseRepository
                 throw new \RuntimeException('The selected payroll sessions could not all be marked as paid.');
             }
 
-            $this->db->commit();
+            if ($settlementId === null) $this->db->commit();
             return $paidHours;
         } catch (\Throwable $e) {
-            $this->db->rollback();
+            if ($settlementId === null) $this->db->rollback();
             throw $e;
         }
     }
@@ -192,6 +205,15 @@ class PayrollPaymentsRepository extends BaseRepository
         $payment->total_hours_decimal = round($seconds / 3600, 2);
         $payment->hourly_rate_effective = is_numeric($payment->hourly_rate_snapshot ?? null) ? (float)$payment->hourly_rate_snapshot : null;
         $payment->paid_amount_calculated = $payment->hourly_rate_effective === null ? null : round(($seconds / 3600) * $payment->hourly_rate_effective, 2);
+        if ((int)($payment->id_owner ?? 0) === 2) {
+            $this->db->query("SELECT method,amount_cents FROM vnv_payroll_settlements WHERE owner_id=2 AND payment_id=:payment AND status='paid'");
+            $this->db->bind(':payment',(int)$payment->id);
+            $settlement = $this->db->fetchOne();
+            if ($settlement) {
+                $payment->payment_method = $settlement->method;
+                $payment->paid_amount_calculated = (int)$settlement->amount_cents / 100;
+            }
+        }
         return $payment;
     }
 

@@ -1,5 +1,7 @@
 {% extends 'templates/base.admin.twig' %}
 
+{% set vnv = vnv|default(false) %}
+{% set editable = not vnv or canApprove|default(false) %}
 {% block body %}
     <h1 class="h3 mb-4">🧾 Payroll Details</h1>
 
@@ -7,7 +9,7 @@
         <a href="{{ path('panel/planner-hub/management/payroll/pending') }}" class="text-decoration-none">
             ← Back to Payroll Summary
         </a>
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addHoursModal">
+        <button type="button" class="btn btn-primary" {% if not editable %}disabled{% endif %} data-bs-toggle="modal" data-bs-target="#addHoursModal">
             ➕ Add Manual Hours
         </button>
     </div>
@@ -24,7 +26,9 @@
     <p class="mb-4">
         🧮 Total Hours:
         <strong>{{ total }}</strong>
-        {% if hourly_rate is not null %}
+        {% if vnv and hourly_rate > 0 and editable %}
+            <br>Selected pay (USD): <strong id="selectedPaymentTotal" role="status" aria-live="polite">—</strong>
+        {% elseif not vnv and hourly_rate is not null %}
             <br>💰 Estimated Total:
             <strong>${{ (total_amount)|number_format(2, '.', ',') }}</strong>
         {% endif %}
@@ -54,6 +58,19 @@
         </div>
     </div>
 
+    {% if vnv %}
+        <div class="alert alert-info mb-3">
+            {% if not editable %}
+                Only an authorized payroll approver can make changes or approve a payment.
+            {% elseif hourly_rate <= 0 %}
+                Set a valid hourly rate for this employee before reviewing a payment.
+            {% elseif recipientReady %}
+                Review completed sessions before choosing a transfer or recording an external payment.
+            {% else %}
+                This employee is not ready for a Stripe transfer. You can still review the hours and record an external payment with proof.
+            {% endif %}
+        </div>
+    {% else %}
     <div class="alert alert-info mb-4">
         <h6 class="alert-heading">📋 Payment Information</h6>
         <ul class="mb-0">
@@ -63,16 +80,21 @@
         </ul>
     </div>
 
-    <form id="payment-form" method="post" enctype="multipart/form-data">
+    {% endif %}
+    <form id="payment-form" method="post" {% if not vnv %}enctype="multipart/form-data"{% endif %} data-hourly-rate="{{ hourly_rate|default(0) }}">
+        {% if vnv %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="reviewPayroll">
+        {% endif %}
 
         <input type="hidden" name="user_id" value="{{ userId }}">
         <input type="hidden" name="userTimezone" id="userTimezone" value="">
 
-        <div class="table-responsive mb-4">
+        <div class="table-responsive mb-4" tabindex="0" role="region" aria-label="Payroll sessions">
             <table class="table table-bordered text-center align-middle" style="min-width: 900px;">
                 <thead>
                     <tr>
-                        <th><input type="checkbox" id="select-all"/></th>
+                        <th><input type="checkbox" id="select-all" aria-label="Select all completed sessions" {% if not editable %}disabled{% endif %}></th>
                         <th>Start</th>
                         <th>End</th>
                         <th>Total Hours</th>
@@ -86,19 +108,21 @@
                         <tr class="{% if not h.can_pay %}table-warning{% endif %}">
                             <td>
                                 {% if h.can_pay %}
-                                    <input type="checkbox" name="selected_ids[]" value="{{ h.id }}" checked>
+                                    <input type="checkbox" name="selected_ids[]" value="{{ h.id }}" data-duration-seconds="{{ h.duration_seconds|default(0) }}" aria-label="Select session {{ h.id }} starting {{ h.start_time_display }}" checked {% if not editable %}disabled{% endif %}>
                                 {% else %}
-                                    <input type="checkbox" disabled title="Cannot pay active or incomplete sessions">
+                                    <input type="checkbox" disabled aria-label="Session {{ h.id }} cannot be paid" title="Cannot pay active or incomplete sessions">
                                 {% endif %}
                             </td>
                             <td>
                                 {% if h.start_time %}
+                                    {% if editable %}
                                     <i data-feather="edit"
                                        class="cursor-pointer edit-start-time"
                                        data-record-id="{{ h.id }}"
                                        data-start-time="{{ h.start_time|e('html_attr') }}"
                                        data-bs-toggle="tooltip"
                                        data-bs-title="Edit"></i>
+                                    {% endif %}
                                     <span>{{ h.start_time_display }}</span>
                                 {% else %}
                                     <span class="text-muted">No start time</span>
@@ -106,12 +130,14 @@
                             </td>
                             <td>
                                 {% if h.end_time %}
+                                    {% if editable %}
                                     <i data-feather="edit"
                                        class="cursor-pointer edit-end-time"
                                        data-record-id="{{ h.id }}"
                                        data-end-time="{{ h.end_time|e('html_attr') }}"
                                        data-bs-toggle="tooltip"
                                        data-bs-title="Edit"></i>
+                                    {% endif %}
                                     <span>{{ h.end_time_display }}</span>
                                 {% else %}
                                     <span class="text-warning">Session Active</span>
@@ -124,20 +150,24 @@
                             </td>
                             <td>
                                 {% if h.notes %}
+                                    {% if editable %}
                                     <i data-feather="edit"
                                        class="cursor-pointer me-2 edit-notes"
                                        data-record-id="{{ h.id }}"
                                        data-notes="{{ h.notes|e('html_attr') }}"
                                        data-bs-toggle="tooltip"
                                        data-bs-title="Edit Notes"></i>
+                                    {% endif %}
                                     <span>{{ h.notes }}</span>
                                 {% else %}
+                                    {% if editable %}
                                     <i data-feather="edit"
                                        class="cursor-pointer me-2 edit-notes"
                                        data-record-id="{{ h.id }}"
                                        data-notes=""
                                        data-bs-toggle="tooltip"
                                        data-bs-title="Add Notes"></i>
+                                    {% endif %}
                                     <span class="text-muted">—</span>
                                 {% endif %}
                             </td>
@@ -158,12 +188,15 @@
                                 {% endif %}
                             </td>
                             <td>
+                                {% if editable %}
                                 <button type="button"
                                         class="btn btn-sm btn-outline-danger delete-hour-btn"
+                                        aria-label="Delete session {{ h.id }}"
                                         data-hour-id="{{ h.id }}"
                                         data-user-id="{{ userId }}">
                                     <i data-feather="trash-2"></i>
                                 </button>
+                                {% endif %}
                             </td>
                         </tr>
                     {% else %}
@@ -186,9 +219,15 @@
         {% if hours %}
             <div class="mb-3">
                 <label for="additional_info" class="form-label">Additional Message (optional)</label>
-                <textarea id="additional_info" name="additional_info" class="form-control" rows="3">No additional message</textarea>
+                <textarea id="additional_info" name="additional_info" class="form-control" rows="3" {% if vnv %}maxlength="500" {% if not editable %}disabled{% endif %}{% endif %}>{% if not vnv %}No additional message{% endif %}</textarea>
             </div>
 
+            {% if vnv %}
+                <button type="submit" class="btn btn-success w-100 btn-lg" id="reviewPayroll" {% if not editable or hourly_rate <= 0 %}disabled{% endif %}>
+                    Review payment
+                </button>
+                {% if editable %}<p class="small text-muted mt-2">Reviewing the payment does not move money.</p>{% endif %}
+            {% else %}
             <div class="mb-4">
                 <label class="form-label">💳 Select Payment Method</label>
                 <select name="payment_type" class="form-select" id="paymentMethodSelector" required>
@@ -232,6 +271,7 @@
                     🧾 Mark as Paid with Proof
                 </button>
             </div>
+            {% endif %}
         {% endif %}
     </form>
 {% endblock %}
@@ -241,6 +281,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <form method="post">
+                    {% if vnv %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
                     <input type="hidden" name="userTimezone" id="userTimezoneModal"/>
                     <input type="hidden" name="id" id="recordId"/>
                     <input type="hidden" name="action" id="editTimeAction"/>
@@ -265,6 +306,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <form method="post">
+                    {% if vnv %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
                     <input type="hidden" name="id" id="notesRecordId"/>
                     <input type="hidden" name="action" value="editNotes"/>
                     <div class="modal-header">
@@ -288,6 +330,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="post">
+                    {% if vnv %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
                     <input type="hidden" name="action" value="addManualHour">
                     <input type="hidden" name="user_id" value="{{ userId }}">
                     <input type="hidden" name="manual_user_timezone" id="manualUserTimezone">
@@ -319,6 +362,7 @@
     </div>
 
     <form method="post" id="deleteHourForm" class="d-none">
+        {% if vnv %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
         <input type="hidden" name="action" value="deleteManualHour">
         <input type="hidden" name="hour_id" id="deleteHourId">
         <input type="hidden" name="user_id" id="deleteHourUserId" value="{{ userId }}">
@@ -359,12 +403,13 @@
 {% endblock %}
 
 {% block scripts %}
+    {% if not vnv %}
     <script src="https://js.stripe.com/v3/"></script>
     <script>
         const stripe = Stripe("{{ stripe_key }}", {stripeAccount: "{{ stripe_account_id|raw }}"});
         const elements = stripe.elements();
         const card = elements.create("card");
-        card.mount("#card-element");
+        if (document.getElementById('card-element')) card.mount("#card-element");
 
         const form = document.getElementById("payment-form");
         const paymentLoaderModal = new bootstrap.Modal("#paymentProcessingModal");
@@ -408,6 +453,7 @@
             form.submit();
         });
     </script>
+    {% endif %}
 
     <script>
         let dateTimeModal = new bootstrap.Modal("#editDatetimeModal");
@@ -426,52 +472,51 @@
                 manualTimezone.value = timezone;
             }
 
-            document.getElementById("select-all").addEventListener("change", function () {
-                document.querySelectorAll('input[name="selected_ids[]"]:not([disabled])').forEach(cb => cb.checked = this.checked);
+            const selectAll = document.getElementById('select-all');
+            const sessions = Array.from(document.querySelectorAll('input[name="selected_ids[]"]:not([disabled])'));
+            const review = document.getElementById('reviewPayroll');
+            const paymentButton = document.querySelector('button[name="submit_manual"]');
+            const cardButton = document.getElementById('cardPaymentButton');
+            const total = document.getElementById('selectedPaymentTotal');
+            const hourlyRate = Number(document.getElementById('payment-form').dataset.hourlyRate);
+            const isVnv = {{ vnv ? 'true' : 'false' }};
+            const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+            const updatePaymentButton = () => {
+                const checked = sessions.filter(session => session.checked);
+                const count = checked.length;
+                selectAll.checked = count > 0 && count === sessions.length;
+                selectAll.indeterminate = count > 0 && count < sessions.length;
+                selectAll.disabled = sessions.length === 0;
+                const seconds = checked.reduce((sum, session) => sum + Number(session.dataset.durationSeconds), 0);
+                const cents = Math.round(seconds * Math.round(hourlyRate * 100) / 3600);
+                if (total) total.textContent = isVnv ? money.format(cents / 100)
+                    : '$' + (Math.round(seconds / 36) / 100 * hourlyRate).toFixed(2);
+                if (review) {
+                    review.disabled = !count || count > 250 || !Number.isFinite(cents) || cents <= 0 || cents > 99999999;
+                    review.textContent = count > 250 ? 'Select up to 250 sessions' : 'Review payment';
+                }
+                for (const button of [paymentButton, cardButton]) {
+                    if (!button) continue;
+                    button.disabled = count === 0;
+                    button.textContent = count ? 'Pay ' + count + ' session' + (count === 1 ? '' : 's') : 'No sessions to pay';
+                }
+            };
+            selectAll.addEventListener('change', () => {
+                sessions.forEach(session => session.checked = selectAll.checked);
+                updatePaymentButton();
             });
-
-            function updatePaymentButton() {
-                const selectableCheckboxes = document.querySelectorAll('input[name="selected_ids[]"]:not([disabled])');
-                const checkedCheckboxes = document.querySelectorAll('input[name="selected_ids[]"]:not([disabled]):checked');
-                const paymentButton = document.querySelector('button[name="submit_manual"]');
-                const cardPaymentButton = document.getElementById("cardPaymentButton");
-                const cardSection = document.getElementById("cardSection");
-                const manualSection = document.getElementById("manualSection");
-
-                if (checkedCheckboxes.length === 0) {
-                    paymentButton.disabled = true;
-                    paymentButton.innerHTML = 'No sessions to pay';
-                } else {
-                    paymentButton.disabled = false;
-                    paymentButton.innerHTML = 'Pay ' + checkedCheckboxes.length + ' session' + (checkedCheckboxes.length !== 1 ? 's' : '');
-                }
-
-                if (cardPaymentButton) {
-                    if (checkedCheckboxes.length === 0) {
-                        cardPaymentButton.disabled = true;
-                        cardPaymentButton.innerHTML = 'No sessions to pay';
-                    } else {
-                        cardPaymentButton.disabled = false;
-                        cardPaymentButton.innerHTML = '✅ Pay ' + checkedCheckboxes.length + ' session' + (checkedCheckboxes.length !== 1 ? 's' : '');
-                    }
-                }
-
-                const selector = document.getElementById("paymentMethodSelector");
-                if (selector) {
-                    function updateSections() {
-                        const selected = selector.value;
-                        cardSection.classList.toggle("d-none", selected !== "card");
-                        manualSection.classList.toggle("d-none", selected !== "manual");
-                    }
-                    selector.addEventListener("change", updateSections);
-                    updateSections();
-                }
-            }
-
+            sessions.forEach(session => session.addEventListener('change', updatePaymentButton));
             updatePaymentButton();
-            document.querySelectorAll('input[name="selected_ids[]"]').forEach(cb => {
-                cb.addEventListener('change', updatePaymentButton);
-            });
+
+            const selector = document.getElementById('paymentMethodSelector');
+            if (selector) {
+                const updateSections = () => {
+                    document.getElementById('cardSection').classList.toggle('d-none', selector.value !== 'card');
+                    document.getElementById('manualSection').classList.toggle('d-none', selector.value !== 'manual');
+                };
+                selector.addEventListener('change', updateSections);
+                updateSections();
+            }
 
             // Configurar textarea de notas del modal
             var notesTextarea = document.getElementById('notesInput');

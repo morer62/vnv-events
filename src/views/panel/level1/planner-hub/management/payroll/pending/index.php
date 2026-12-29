@@ -3,19 +3,51 @@
 use App\Repositories\UserRepository;
 use App\Repositories\PayrollHoursRepository;
 use App\Services\LoginService;
-use App\Services\TimeService;
+use App\Services\PayrollTipService;
+use App\Repositories\Connection;
+use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 use App\Utils\Router;
 
+use App\Services\VnvPayrollSettlement;
+use App\Utils\CSRF;
+use App\Utils\LocationUtils;
+use App\Utils\MessageUtil;
+
+$user = LoginService::getSession();
+if (!$user) {
+    LocationUtils::redirectInternal('login');
+}
+$institutions = new \App\Repositories\InstitutionProfileRepository();
+$isTeam = $user->getLevel() === 4;
+$institutionId = $isTeam ? (int)($_SESSION['current_institution_id'] ?? 0) : 0;
+$institution = $isTeam ? ($institutionId ? $institutions->getById($institutionId) : null)
+    : $institutions->getByOwner((int)$user->getId());
+$ownerId = (int)($institution->id_owner ?? $user->getId());
+$vnv = $ownerId === 2;
+$institutionId = (int)($institution->id ?? 0);
+if ($vnv) {
+    $actor = (int)$user->getId();
+    $actorOwner = (new PayrollTipService(new Connection()))->ownerFor($actor, $user->getLevel(), $isTeam ? $institutionId : 0);
+    if ($actorOwner !== 2 || (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) !== $actor
+        || SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY || \App\Services\VnvRecruitment::owner() !== 2) {
+        http_response_code(403);
+        return;
+    }
+    header('Cache-Control: private, no-store');
+}
+if (($isTeam && !$institutionId && (int)$user->getOwner() === 2)
+    || ($vnv && (!$institutionId || $user->getIsActive() !== 1 ||
+        $user->getLevel() !== 1 || (int)$user->getId() !== 2 || (int)$user->getOwner() !== 2))) {
+    http_response_code(403);
+    return;
+}
+$payroll = $vnv ? new VnvPayrollSettlement() : null;
+
 $router = new Router();
 
-$router->get(function () {
+$router->get(function () use ($user, $ownerId, $institutionId, $vnv, $payroll) {
     try {
-        $user = LoginService::getSession();
-        if (!$user) {
-            \App\Utils\LocationUtils::redirectInternal("/login");
-        }
-        
         $repoHours = new PayrollHoursRepository();
         $repoUsers = new UserRepository();
 
@@ -23,20 +55,7 @@ $router->get(function () {
         $from = $_GET["from"] ?? "";
         $to = $_GET["to"] ?? "";
 
-        $currentOwnerId = $user->getId();
-        $institutionOwnerId = null;
-        
-        if ($user->getLevel() === 4) {
-            $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-            if ($currentInstitutionId) {
-                $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-                $institution = $institutionRepo->getById($currentInstitutionId);
-                $institutionOwnerId = $institution ? $institution->id_owner : null;
-                $currentOwnerId = $institutionOwnerId ?? $currentOwnerId;
-            }
-        }
-        
-        $hours = $repoHours->getHistoryWithUserAndStatus($from, $to, $employeeId, idOwner: $currentOwnerId);
+        $hours = $repoHours->getHistoryWithUserAndStatus($from, $to, $employeeId, idOwner: $ownerId);
         $grouped = [];
 
         foreach ($hours as $h) {
@@ -47,7 +66,9 @@ $router->get(function () {
 
                     if ($end > $start) {
                         $diff = $end->diff($start);
-                        $totalSeconds = $diff->days * 86400 + $diff->h * 3600 + $diff->i * 60 + $diff->s;
+                        $totalSeconds = $vnv ? $end->getTimestamp() - $start->getTimestamp()
+                            : $diff->days * 86400 + $diff->h * 3600 + $diff->i * 60 + $diff->s;
+                        $grouped[$h->id_user]['seconds'] = ($grouped[$h->id_user]['seconds'] ?? 0) + $totalSeconds;
                         $totalHours = $totalSeconds / 3600;
 
                         $grouped[$h->id_user]["total_hours_sum"] = ($grouped[$h->id_user]["total_hours_sum"] ?? 0) + $totalHours;
@@ -92,36 +113,31 @@ $router->get(function () {
         unset($data);
 
         $userInstitutionsRepo = new \App\Repositories\UserInstitutionsRepository();
-        $institutionIdToUse = $user->getId();
-        
-        if ($user->getLevel() === 4) {
-            $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-            if ($currentInstitutionId) {
-                $institutionIdToUse = $currentInstitutionId;
-            }
-        } else {
-            $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-            $userInstitution = $institutionRepo->getByOwner($user->getId());
-            if ($userInstitution) {
-                $institutionIdToUse = $userInstitution->id;
-            }
-        }
-        
-        $linkedUsers = $userInstitutionsRepo->getUsersForInstitution($institutionIdToUse);
-        
+        $linkedUsers = $userInstitutionsRepo->getUsersForInstitution(
+            $institutionId ?: (int)$user->getId(), $vnv ? ['level' => 4] : []
+        );
         $employees = [];
+        $allEmployees = [];
         $records = [];
         foreach ($linkedUsers as $linkedUser) {
-            $employee = $repoUsers->getOne(["id" => $linkedUser->id]);
+            $employee = $vnv ? $linkedUser : $repoUsers->getOne(["id" => $linkedUser->id]);
             if (!$employee) {
                 continue;
             }
 
             $data = $grouped[$employee->id] ?? [];
+            if ($vnv) {
+                $rate = $linkedUser->institution_hourly_rate ?? null;
+                $data['total_payment'] = is_numeric($rate) && $rate > 0
+                    ? round(($data['seconds'] ?? 0) * round((float)$rate * 100) / 3600) / 100 : null;
+            }
+            if (!$vnv || $payroll->canApprove($user, (int)$employee->id)) {
+                $allEmployees[] = $employee;
+            }
             $totalHours = round($data["total_hours"] ?? 0, 2);
             
             // Solo incluir usuarios que tienen horas registradas
-            if ($totalHours > 0) {
+            if ($totalHours > 0 || ($vnv && !empty($data['seconds']))) {
                 $employees[] = $employee;
                 $records[] = [
                     "user_id" => $employee->id,
@@ -129,21 +145,15 @@ $router->get(function () {
                     "total_hours" => $totalHours,
                     "from" => $data["from"] ?? "",
                     "to" => $data["to"] ?? "",
-                    "total_payment" => $data["total_payment"] ?? 0
+                    "total_payment" => $data["total_payment"] ?? ($vnv ? null : 0)
                 ];
             }
         }
         
-        // Para el dropdown de agregar horas manuales, necesitamos todos los usuarios
-        $allEmployees = [];
-        foreach ($linkedUsers as $linkedUser) {
-            $employee = $repoUsers->getOne(["id" => $linkedUser->id]);
-            if ($employee) {
-                $allEmployees[] = $employee;
-            }
-        }
-        
         return TemplateResponse::render(__DIR__ . "/index.twig", [
+            'vnv' => $vnv,
+            'csrf_token' => $vnv ? CSRF::generateCSRF() : null,
+            'approvers' => $vnv ? $payroll->approvers() : [],
             "employees" => $employees,
             "allEmployees" => $allEmployees,
             "employeeId" => $employeeId,
@@ -160,42 +170,55 @@ $router->get(function () {
             "from" => "",
             "to" => "",
             "records" => [],
-            "error" => "Error loading payroll data: " . $e->getMessage()
+            "error" => $vnv ? "Unable to load payroll. Please try again." : "Error loading payroll data: " . $e->getMessage()
         ]);
     }
 });
 
-$router->post(function () {
+$router->post(function () use ($user, $ownerId, $vnv, $payroll) {
     $repoHours = new PayrollHoursRepository();
-    $user = LoginService::getSession();
-    
     $action = $_POST["action"] ?? "";
-    
-    $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-    $currentOwnerId = $user->getId();
-    $currentInstitutionId = null;
-    
-    if ($user->getLevel() === 4) {
-        $currentInstitutionId = $_SESSION['current_institution_id'] ?? null;
-        if ($currentInstitutionId) {
-            $institution = $institutionRepo->getById($currentInstitutionId);
-            if ($institution && isset($institution->id_owner)) {
-                $currentOwnerId = $institution->id_owner;
+    if ($vnv) {
+        CSRF::validateCSRF();
+        $employeeId = filter_var($_POST['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        try {
+            if (!$employeeId) {
+                throw new \DomainException();
             }
-        }
-    } else {
-        $ownerInstitution = $institutionRepo->getByOwner($user->getId());
-        if ($ownerInstitution) {
-            $currentInstitutionId = $ownerInstitution->id;
-            $currentOwnerId = $ownerInstitution->id_owner ?? $currentOwnerId;
+            if ($action === 'payrollApproval') {
+                if (!in_array($_POST['enabled'] ?? null, ['0', '1'], true)) {
+                    throw new \DomainException();
+                }
+                $payroll->grant($user, $employeeId, $_POST['enabled'] === '1');
+                MessageUtil::setMessage('Payroll approval access updated.');
+                LocationUtils::redirectInternal('panel/planner-hub/management/payroll/pending');
+            }
+            if ($action !== 'addManualHour') {
+                throw new \DomainException();
+            }
+            $payroll->assertEmployee($employeeId);
+            if (!$payroll->canApprove($user, $employeeId)) {
+                throw new \DomainException();
+            }
+        } catch (\Throwable) {
+            MessageUtil::setMessage('Unable to update payroll. Check the team member and your approval permissions.', 'Payroll', 'error');
+            LocationUtils::redirectInternal('panel/planner-hub/management/payroll/pending');
         }
     }
-    
     if ($action === "addManualHour") {
         $userId = isset($_POST["user_id"]) ? (int)$_POST["user_id"] : 0;
         $startInput = $_POST["manual_start_time"] ?? "";
         $endInput = $_POST["manual_end_time"] ?? "";
         $notes = trim($_POST["manual_notes"] ?? "");
+        if ($vnv) {
+            foreach ([$startInput, $endInput] as $value) {
+                $time = is_string($value) ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value) : false;
+                if (!$time || $time->format('Y-m-d\TH:i') !== $value) {
+                    MessageUtil::setMessage('Enter a valid start and end time.', 'Payroll', 'error');
+                    LocationUtils::redirectInternal('panel/planner-hub/management/payroll/pending');
+                }
+            }
+        }
         
         if (!$userId || !$startInput || !$endInput) {
             \App\Utils\MessageUtil::setMessage("Please provide start time, end time, and a valid user.");
@@ -210,7 +233,7 @@ $router->post(function () {
             \App\Utils\LocationUtils::reload();
         }
         
-        $created = $repoHours->createManualHour($userId, $currentOwnerId, $startTime, $endTime, $notes ?: null);
+        $created = $repoHours->createManualHour($userId, $ownerId, $startTime, $endTime, $notes ?: null);
         
         if ($created) {
             \App\Utils\MessageUtil::setMessage("Manual hours added successfully.");
@@ -225,5 +248,5 @@ $router->post(function () {
 try {
     $router->run();
 } catch (\Exception $e) {
-    echo "Error: " . $e->getMessage();
+    echo $vnv ? 'Unable to load payroll. Please try again.' : "Error: " . $e->getMessage();
 }

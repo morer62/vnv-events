@@ -49,6 +49,7 @@ $router->get(function () {
         }
     }
 
+    $vnv = \App\Services\VnvPayrollController::scope($user,(int)$currentOwnerId,(int)$id);
     $hours = $repo->getUnpaidByUser($id, $currentOwnerId);
     $totalDiff = [];
 
@@ -61,6 +62,7 @@ $router->get(function () {
             if ($end > $start) {
                 $h->total_hours = TimeService::getDateLocalDiff($h->start_time, $h->end_time);
                 $totalDiff[] = TimeService::getDateDiff($h->start_time, $h->end_time);
+                $h->duration_seconds = $end->getTimestamp() - $start->getTimestamp();
                 $h->can_pay = true; // Se puede pagar
             } else {
                 $h->total_hours = "Invalid range";
@@ -101,6 +103,7 @@ $router->get(function () {
     $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
     $ownerInstitution = $institutionRepo->getByOwner($user->getIdOwner());
     $currentInstitutionId = $ownerInstitution ? $ownerInstitution->id : $user->getOwner();
+    if ($vnv && $user->getLevel()===4) $currentInstitutionId = (int)$_SESSION["current_institution_id"];
     
     $userInstitutionsRepo = new UserInstitutionsRepository();
     $userInstitutionData = $userInstitutionsRepo->getUserInstitutionRecord($id, $currentInstitutionId);
@@ -114,7 +117,7 @@ $router->get(function () {
     }
 
     $totalHoursDecimal = round($totalSeconds / 3600, 2);
-    $totalAmount = is_numeric($hourlyRate) ? $totalHoursDecimal * $hourlyRate : null;
+    $totalAmount = is_numeric($hourlyRate) ? ($vnv ? $totalSeconds/3600 : $totalHoursDecimal) * $hourlyRate : null;
 
     $cardsRepo = new UserCardsRepository();
     $cards = $cardsRepo->getByUserId($user->getId());
@@ -124,7 +127,7 @@ $router->get(function () {
     $stripeRepo = new StripeAccountsRepository();
     $employeeStripe = $stripeRepo->getByUser($_GET["id"]);
 
-    $accountId = $employeeStripe->stripe_account_id;
+    $accountId = $vnv ? null : ($employeeStripe->stripe_account_id ?? null);
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "hours" => $hours,
@@ -135,10 +138,10 @@ $router->get(function () {
         "hasCard" => $hasCard,
         "cards" => $cards,
         "isStripeVerified" => $isStripeVerified,
-        "stripe_key" => $_ENV["STRIPE_PUBLIC"],
+        "stripe_key" => $vnv ? null : ($_ENV["STRIPE_PUBLIC"] ?? null),
         'stripe_account_id' => $accountId,
         "employee" => $employee
-    ]);
+    ] + ($vnv ? \App\Services\VnvPayrollController::data($user,(int)$id) : []));
 });
 
 $router->post(function () {
@@ -176,6 +179,18 @@ if ($user->getLevel() === 4) {
         $currentInstitutionId = $ownerInstitution->id;
         $currentOwnerId = $ownerInstitution->id_owner ?? $currentOwnerId;
     }
+}
+
+$target = (int)($_GET['id'] ?? 0);
+$vnv = \App\Services\VnvPayrollController::scope($user,(int)$currentOwnerId,$target);
+$settled = null;
+if ($vnv) {
+    if (isset($_POST['user_id']) && (int)$_POST['user_id']!==$target) {
+        http_response_code(403);
+        exit;
+    }
+    $settled = \App\Services\VnvPayrollController::submit($user,$target,$action);
+    if (is_string($settled)) return $settled;
 }
 
 if ($action === "addManualHour") {
@@ -217,7 +232,14 @@ if ($action === "deleteManualHour") {
         LocationUtils::reload();
     }
 
-    $repoHours->deleteHourById($hourId);
+    if ($vnv) {
+        if (!$repoHours->changeVnvHour($hourId,$target,null,'')) {
+            MessageUtil::setMessage('Cannot change a paid or reserved session.');
+            LocationUtils::reload();
+        }
+    } else {
+        $repoHours->deleteHourById($hourId);
+    }
     MessageUtil::setMessage("Manual hour removed successfully.");
 
     LocationUtils::redirectInternal("panel/planner-hub/management/payroll/pending/details?id=" . $userId);
@@ -238,7 +260,14 @@ if ($action === "deleteManualHour") {
         // Los datos ya están en hora local en la BD, solo agregar segundos
         $value = "$value:00";
 
-        $repoHours->update([$field => $value], ["id" => $id]);
+        if ($vnv) {
+            if (!$repoHours->changeVnvHour((int)$id,$target,$field,$value)) {
+                MessageUtil::setMessage("Cannot change a paid or reserved session.");
+                LocationUtils::reload();
+            }
+        } else {
+            $repoHours->update([$field => $value], ["id" => $id, "id_owner" => $currentOwnerId]);
+        }
         MessageUtil::setMessage("Time updated successfully.");
         LocationUtils::reload();
     }
@@ -253,118 +282,140 @@ if ($action === "deleteManualHour") {
             LocationUtils::reload();
         }
 
-        $repoHours->update(["notes" => $notes], ["id" => $id]);
+        if ($vnv) {
+            if (!$repoHours->changeVnvHour((int)$id,$target,"notes",$notes)) {
+                MessageUtil::setMessage("Cannot change a paid or reserved session.");
+                LocationUtils::reload();
+            }
+        } else {
+            $repoHours->update(["notes" => $notes], ["id" => $id, "id_owner" => $currentOwnerId]);
+        }
         MessageUtil::setMessage("Notes updated successfully.");
         LocationUtils::reload();
     }
 
-    $paymentType = $_POST["payment_type"] ?? "manual";
-    $userId = $_POST["user_id"] ?? null;
-    $ids = array_map('intval', $_POST["selected_ids"] ?? []);
-
-    if (!$userId || empty($ids)) {
-        MessageUtil::setMessage("Invalid input or no hours selected.");
-        LocationUtils::reload();
-    }
-
-    // Verificar que solo se procesen sesiones completas (con start_time y end_time)
-    $validHours = $repoHours->getUnpaidByUser($userId, $currentOwnerId);
-    $validIds = [];
-    $selectedHours = [];
-    $requestedIds = array_values(array_unique(array_map('intval', $ids)));
-    
-    foreach ($validHours as $h) {
-        $startTimestamp = $h->start_time ? strtotime((string)$h->start_time) : false;
-        $endTimestamp = $h->end_time ? strtotime((string)$h->end_time) : false;
-        if ($startTimestamp !== false && $endTimestamp !== false && $endTimestamp > $startTimestamp && in_array((int)$h->id, $requestedIds, true)) {
-            $validIds[] = (int)$h->id;
-            $selectedHours[] = $h;
+    if ($vnv) {
+        if (!$settled) {
+            http_response_code(403);
+            exit;
         }
-    }
-    
-    if (empty($validIds)) {
-        MessageUtil::setMessage("❌ No valid sessions selected for payment. Only completed sessions can be paid.");
-        LocationUtils::reload();
-    }
-    
-    // Usar solo los IDs válidos
-    $ids = $validIds;
+        $userId = $target;
+        $employee = (new UserRepository())->getOne(['id'=>$target]);
+        $selectedHours = $settled['hours'];
+        $ids = array_column($selectedHours,'id');
+        $totalNet = $settled['amount'];
+        $hourlyRate = $settled['rate'];
+        $additionalInfo = $settled['notes'];
+        $paymentType = $settled['method'];
+    } else {
+        $paymentType = $_POST["payment_type"] ?? "manual";
+        $userId = $_POST["user_id"] ?? null;
+        $ids = array_map('intval', $_POST["selected_ids"] ?? []);
 
-    $userRepo = new UserRepository();
-    $employee = $userRepo->getOne(["id" => $userId]);
-    
-    $ownerInstitution = $institutionRepo->getByOwner($user->getIdOwner());
-    $currentInstitutionId = $ownerInstitution ? $ownerInstitution->id : ($currentInstitutionId ?? $user->getOwner());
-    
-    $userInstitutionsRepo = new UserInstitutionsRepository();
-    $userInstitutionData = $userInstitutionsRepo->getUserInstitutionRecord($userId, $currentInstitutionId);
-    $hourlyRate = $userInstitutionData->hourly_rate ?? null;
+        if (!$userId || empty($ids)) {
+            MessageUtil::setMessage("Invalid input or no hours selected.");
+            LocationUtils::reload();
+        }
 
-    $totalDiff = [];
-    if (!is_numeric($hourlyRate) || (float)$hourlyRate <= 0) {
-        MessageUtil::setMessage("Set a valid hourly rate before recording this payroll payment.", "Payment not recorded", "error");
-        LocationUtils::reload();
-    }
-    foreach ($selectedHours as $h) {
-        // Verificar que ambos campos de tiempo tengan valores válidos
-        if ($h->start_time && $h->end_time) {
-            $start = new DateTime($h->start_time);
-            $end = new DateTime($h->end_time);
-            if ($end > $start) {
-                $totalDiff[] = TimeService::getDateDiff($h->start_time, $h->end_time);
+        // Verificar que solo se procesen sesiones completas (con start_time y end_time)
+        $validHours = $repoHours->getUnpaidByUser($userId, $currentOwnerId);
+        $validIds = [];
+        $selectedHours = [];
+        $requestedIds = array_values(array_unique(array_map('intval', $ids)));
+
+        foreach ($validHours as $h) {
+            $startTimestamp = $h->start_time ? strtotime((string)$h->start_time) : false;
+            $endTimestamp = $h->end_time ? strtotime((string)$h->end_time) : false;
+            if ($startTimestamp !== false && $endTimestamp !== false && $endTimestamp > $startTimestamp && in_array((int)$h->id, $requestedIds, true)) {
+                $validIds[] = (int)$h->id;
+                $selectedHours[] = $h;
             }
         }
-    }
 
-    $totalSeconds = 0;
-    foreach ($totalDiff as $interval) {
-        $start = new DateTimeImmutable('@0');
-        $end = $start->add($interval);
-        $totalSeconds += $end->getTimestamp();
-    }
-
-    $totalHoursDecimal = round($totalSeconds / 3600, 2); 
-    $totalNet = is_numeric($hourlyRate) ? $totalHoursDecimal * $hourlyRate : null;
-    $totalAmount = $totalNet ? round(($totalNet + 0.30) / (1 - 0.029), 2) : null;
-
-    if ($paymentType === "card") {
-       
-        $stripeRepo = new StripeAccountsRepository();
-        $stripe = new StripeService();
-
-        $employeeStripe = $stripeRepo->getByUser($userId);
-        $cardToken = $_POST["customer_token"] ?? null; 
-        
-
-        // Paso 1: Crear customer en cuenta conectada
-        $customerId =  $stripe->createCustomerWithCardOnConnectedAccount($cardToken, $user->getEmail(), $user->getName(), $employeeStripe->stripe_account_id); 
-
-         // Paso 2: Hacer cargo al customer
-
-        $result =  $stripe->chargeCustomerOnConnectedAccount($customerId, $totalAmount, $employeeStripe->stripe_account_id);
- 
-        if (!$result) {
-            MessageUtil::setMessage("❌ Stripe payment failed.");
+        if (empty($validIds)) {
+            MessageUtil::setMessage("❌ No valid sessions selected for payment. Only completed sessions can be paid.");
             LocationUtils::reload();
-        } 
-    }
+        }
 
-    // Procesar archivo comprobante si se envía
-    $proofUrl = "";
-    if (isset($_FILES["payment_proof_file"]) && $_FILES["payment_proof_file"]["error"] === 0) {
-        $proofUrl = FileUtils::saveFile($_FILES["payment_proof_file"], "payroll");
-    }
+        // Usar solo los IDs válidos
+        $ids = $validIds;
 
-    $additionalInfo = $_POST['additional_info'] ?? 'No additional message';
+        $userRepo = new UserRepository();
+        $employee = $userRepo->getOne(["id" => $userId]);
 
-    $paidAt = date("Y-m-d H:i:s");
-    try {
-        $selectedHours = $repoPayments->recordSelectedPayment((int)$userId,(int)$currentOwnerId,$ids,$proofUrl,$hourlyRate,$additionalInfo,$paidAt);
-        $ids = array_map(static fn(object $hour): int => (int)$hour->id, $selectedHours);
-    } catch (\Throwable $e) {
-        error_log('Payroll payment rejected: '.$e->getMessage());
-        MessageUtil::setMessage($e->getMessage(), "Payment not recorded", "error");
-        LocationUtils::reload();
+        $ownerInstitution = $institutionRepo->getByOwner($user->getIdOwner());
+        $currentInstitutionId = $ownerInstitution ? $ownerInstitution->id : ($currentInstitutionId ?? $user->getOwner());
+
+        $userInstitutionsRepo = new UserInstitutionsRepository();
+        $userInstitutionData = $userInstitutionsRepo->getUserInstitutionRecord($userId, $currentInstitutionId);
+        $hourlyRate = $userInstitutionData->hourly_rate ?? null;
+
+        $totalDiff = [];
+        if (!is_numeric($hourlyRate) || (float)$hourlyRate <= 0) {
+            MessageUtil::setMessage("Set a valid hourly rate before recording this payroll payment.", "Payment not recorded", "error");
+            LocationUtils::reload();
+        }
+        foreach ($selectedHours as $h) {
+            // Verificar que ambos campos de tiempo tengan valores válidos
+            if ($h->start_time && $h->end_time) {
+                $start = new DateTime($h->start_time);
+                $end = new DateTime($h->end_time);
+                if ($end > $start) {
+                    $totalDiff[] = TimeService::getDateDiff($h->start_time, $h->end_time);
+                }
+            }
+        }
+
+        $totalSeconds = 0;
+        foreach ($totalDiff as $interval) {
+            $start = new DateTimeImmutable('@0');
+            $end = $start->add($interval);
+            $totalSeconds += $end->getTimestamp();
+        }
+
+        $totalHoursDecimal = round($totalSeconds / 3600, 2);
+        $totalNet = is_numeric($hourlyRate) ? $totalHoursDecimal * $hourlyRate : null;
+        $totalAmount = $totalNet ? round(($totalNet + 0.30) / (1 - 0.029), 2) : null;
+
+        if ($paymentType === "card") {
+
+            $stripeRepo = new StripeAccountsRepository();
+            $stripe = new StripeService();
+
+            $employeeStripe = $stripeRepo->getByUser($userId);
+            $cardToken = $_POST["customer_token"] ?? null;
+
+
+            // Paso 1: Crear customer en cuenta conectada
+            $customerId =  $stripe->createCustomerWithCardOnConnectedAccount($cardToken, $user->getEmail(), $user->getName(), $employeeStripe->stripe_account_id);
+
+             // Paso 2: Hacer cargo al customer
+
+            $result =  $stripe->chargeCustomerOnConnectedAccount($customerId, $totalAmount, $employeeStripe->stripe_account_id);
+
+            if (!$result) {
+                MessageUtil::setMessage("❌ Stripe payment failed.");
+                LocationUtils::reload();
+            }
+        }
+
+        // Procesar archivo comprobante si se envía
+        $proofUrl = "";
+        if (isset($_FILES["payment_proof_file"]) && $_FILES["payment_proof_file"]["error"] === 0) {
+            $proofUrl = FileUtils::saveFile($_FILES["payment_proof_file"], "payroll");
+        }
+
+        $additionalInfo = $_POST['additional_info'] ?? 'No additional message';
+
+        $paidAt = date("Y-m-d H:i:s");
+        try {
+            $selectedHours = $repoPayments->recordSelectedPayment((int)$userId,(int)$currentOwnerId,$ids,$proofUrl,$hourlyRate,$additionalInfo,$paidAt);
+            $ids = array_map(static fn(object $hour): int => (int)$hour->id, $selectedHours);
+        } catch (\Throwable $e) {
+            error_log('Payroll payment rejected: '.$e->getMessage());
+            MessageUtil::setMessage($e->getMessage(), "Payment not recorded", "error");
+            LocationUtils::reload();
+        }
     }
 
  
@@ -393,7 +444,7 @@ if ($action === "deleteManualHour") {
                 return ['id'=>(int)$hour->id,'start'=>date('M j, Y g:i A',strtotime((string)$hour->start_time)),'end'=>date('M j, Y g:i A',strtotime((string)$hour->end_time)),'hours'=>round($seconds/3600,2),'notes'=>(string)($hour->notes??'')];
             }, $selectedHours),
             'paymentDate' => date("F j, Y g:i A"),
-            'paymentMethod' => $paymentType === 'card' ? 'Credit Card' : 'Manual Payment',
+            'paymentMethod' => $vnv ? $paymentType : ($paymentType === 'card' ? 'Credit Card' : 'Manual Payment'),
             'additionalInfo' => $additionalInfo,
             'payrollUrl' => ($_ENV["APP_URL"] ?? "http://localhost/vnv-venue") . "/panel/home"
         ];

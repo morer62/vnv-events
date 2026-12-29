@@ -2,6 +2,8 @@
 
 use App\Repositories\PayrollPaymentsRepository;
 use App\Services\LoginService;
+use App\Services\VnvPayrollProof;
+use App\Utils\SiteContext;
 use App\Services\TimeService;
 use App\Utils\LocationUtils;
 use App\Utils\MessageUtil;
@@ -25,6 +27,16 @@ $router->get(function () {
         $institution = (new \App\Repositories\InstitutionProfileRepository())->getById((int)$_SESSION['current_institution_id']);
         if ($institution) $ownerId = (int)$institution->id_owner;
     }
+    $vnvHistory = (int)$ownerId === SiteContext::DEFAULT_BUSINESS_OWNER_ID;
+    if ($vnvHistory) {
+        header('Cache-Control: private, no-store');
+        try {
+            VnvPayrollProof::requireManager($user, new \App\Repositories\Connection());
+        } catch (Throwable $e) {
+            http_response_code(403);
+            exit;
+        }
+    }
     $payment = $repo->getPaymentDetails((int)$id, $ownerId);
     if (!$payment) { MessageUtil::setMessage("Payment not found or access denied."); LocationUtils::redirectInternal("panel/planner-hub/management/payroll/paid"); }
     $rows = $repo->getHoursForPayment($id);
@@ -41,6 +53,7 @@ $router->get(function () {
     $total = TimeService::getDateLocalDiffFromInterval(TimeService::sumAllIntervals($totalDiff));
 
     return TemplateResponse::render(__DIR__ . "/index.twig", data: [
+        'vnv_history'=>$vnvHistory, 'proof_prefix'=>VnvPayrollProof::PREFIX,
         "hours" => $rows,
         "total" => $total,
         "payment" => $payment,
