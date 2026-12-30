@@ -34,15 +34,20 @@
     const strokes = options.strokes || [];
     const filled = new Set();
     let pointer = null, stroke, moved, active = -1;
-    const masks = parts.map(({path}) => {
+    const masks = parts.map(({path},index) => {
       const mask = surface(96);
       mask.scale(.2,.2);
       mask.fill(path);
+      mask.globalCompositeOperation='destination-out';
+      for (const other of parts.slice(index+1)) mask.fill(other.path);
       return mask.getImageData(0,0,96,96).data;
     });
     function render() {
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0,0,size,size);
+      ctx.clearRect(0,0,size,size);
+      if (!options.transparent) {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0,0,size,size);
+      }
       if (options.guide) {
         ctx.save();
         ctx.globalAlpha = .23;
@@ -52,6 +57,9 @@
         for (const part of options.guide) ctx.stroke(part.path);
         ctx.restore();
       }
+      ctx.lineWidth = 7;
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1b3a4b';
       for (const [index,layer] of layers.entries()) {
         const path = parts[index]?.path;
         if (path) {
@@ -59,11 +67,8 @@
           ctx.fill(path);
         }
         ctx.drawImage(layer.canvas,0,0);
+        if (path) ctx.stroke(path);
       }
-      ctx.lineWidth = 7;
-      ctx.lineJoin = ctx.lineCap = 'round';
-      ctx.strokeStyle = '#1b3a4b';
-      for (const part of parts) ctx.stroke(part.path);
       decorate?.(ctx);
       if (active >= 0 && parts[active]) {
         ctx.save();
@@ -154,7 +159,7 @@
         Math.max(0,Math.min(size,Math.round(raw*scale))));
     }
     function down(event) {
-      if (pointer!==null || !event.isPrimary || event.button!==0 || options.locked ||
+      if (!tool || pointer!==null || !event.isPrimary || event.button!==0 || options.locked ||
         (event.pointerType==='touch' && Math.max(event.width,event.height)>46)) return;
       const [x,y] = point(event);
       let index=0;
@@ -174,7 +179,7 @@
       render();
     }
     function move(event) {
-      if (event.pointerId!==pointer) return;
+      if (pointer===null || event.pointerId!==pointer) return;
       const points=stroke[4], start=points.length-2;
       const events=event.getCoalescedEvents?.() || [];
       for (const sample of events.length ? events : [event]) {
@@ -208,6 +213,7 @@
     replay();
     return {
       strokes, render, fill, end,
+      animate() { options.locked=true; options.transparent=true; active=-1; render(); },
       get painting() { return pointer!==null; },
       highlight(index) { active=index; render(); },
       undo() {

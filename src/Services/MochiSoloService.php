@@ -69,7 +69,7 @@ final class MochiSoloService
     private function session(string $token, bool $lock=false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new DomainException('Session unavailable.');
-        $fields=$this->family()?',p.avatar,p.time_plan,p.challenge_mode,p.show_arrows,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
+        $fields=$this->family()?',p.avatar,p.communication,p.time_plan,p.challenge_mode,p.show_arrows,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
         $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name,p.owner_id'.$fields.' FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
@@ -182,6 +182,7 @@ final class MochiSoloService
                     $state['time']['expired']=true;
                 }
                 $state['avatar']=$row['avatar'];
+                $state['phrases']=$row['communication']==='sentences';
                 $state['settings']['mode']=$row['challenge_mode'];
                 if ($state['phase']==='ARCADE' && $state['content']==='leap' && isset($state['challenge'])) {
                     $profileId=(int)$row['profile_id'];
@@ -347,7 +348,7 @@ final class MochiSoloService
                 $content=$state['content'];
                 $words=array_column($state['words'],'label');
                 $valid=match ($content) {
-                    'paint'=>in_array($label,['Pez','Fish','Carrito','Car','Mochi','Cohete','Rocket'],true),
+                    'paint'=>in_array($label,['Pez','Fish','Carrito','Carro','Car','Mochi','Cohete','Rocket','Sol','Sun','Flor','Flower','Perro','Dog'],true),
                     'letters'=>mb_strlen($label)===1 && str_contains(mb_strtoupper($state['display_name']),$label),
                     'write'=>in_array($label,$words,true),
                     default=>false,

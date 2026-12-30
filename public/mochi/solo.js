@@ -49,7 +49,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -524,7 +524,7 @@
     const content = child && active && ['STATION','MISSION','REWARD'].includes(state.phase)
       ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
       : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
-      t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,
+      t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,
       speak,report:input,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},

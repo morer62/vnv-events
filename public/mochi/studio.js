@@ -1,18 +1,18 @@
 (() => {
   'use strict';
   const items={
-    paint:['Pintar','Paint','paint-mochi'],
+    paint:['Dibujar','Draw','paint-fish'],
     letters:['Mis letras','My Letters','drawn'],
     write:['Escribir','Write','word-1'],
     album:['Mi libro','My Book','legacy-1'],
     dj:['Mochi DJ','Mochi DJ','dj'],
   };
-  const drawings=[['fish','Pez','Fish'],['car','Carrito','Car'],['mochi','Mochi','Mochi'],['rocket','Cohete','Rocket']];
   const shuffled=values=>values.map(value=>[Math.random(),value]).sort((a,b)=>a[0]-b[0]).map(row=>row[1]);
 
   function play(key,ui) {
     const {node,button,t,artwork,settings,report,leave,stop,speak}=ui;
     if (key==='dj') return window.MochiDJ.play(ui);
+    if (key==='paint') return window.MochiDraw.play(ui);
     const panel=node('section','studio');
     let disposed=false,waiting=false;
     let timer;
@@ -37,59 +37,6 @@
         callback(heard);
       });
     };
-    function paint() {
-      const gallery=node('div','paint-list');
-      for (const row of drawings) {
-        const b=button('',()=>open(row));
-        b.setAttribute('aria-label',t(row[1],row[2]));
-        b.append(artwork('paint-'+row[0]));
-        gallery.append(b);
-      }
-      panel.append(gallery);
-      function open([art,es,en]) {
-        const name=t(es,en);
-        const canvas=node('canvas','workpad');
-        canvas.width=canvas.height=480;
-        let image=artwork('paint-'+art);
-        let color=0;
-        const palette=window.MochiInk.palette(ui,index=>{
-          color=index;
-          palette.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-          speak(t(...window.MochiInk.colors[index].slice(1)));
-        });
-        palette.firstChild.setAttribute('aria-pressed','true');
-        const board=window.MochiInk.board(canvas,{
-          tool:()=>({color,width:28,magic:0}),
-          decorate:ctx=>{if (image instanceof HTMLCanvasElement) ctx.drawImage(image,0,0,480,480);}
-        });
-        image.onload=()=>{
-          const outline=document.createElement('canvas');
-          outline.width=outline.height=480;
-          const ctx=outline.getContext('2d');
-          ctx.drawImage(image,0,0,480,480);
-          const pixels=ctx.getImageData(0,0,480,480);
-          for (let i=0;i<pixels.data.length;i+=4) {
-            pixels.data[i+3]=255-pixels.data[i];
-          }
-          ctx.putImageData(pixels,0,0);
-          image=outline;
-          board.render();
-        };
-        const done=button('✓ '+t('Listo','Done'),()=>{
-          board.end();
-          done.disabled=true;
-          const drawing=canvas.toDataURL('image/png').split(',')[1];
-          canvas.classList.add('alive',art);
-          palette.hidden=true;
-          voiceTurn(t('¡Qué lindo! ¿Qué es?','Beautiful! What is it?'),heard=>{
-            if (heard) canvas.classList.add('trick');
-            timer=setTimeout(()=>finish(name,drawing),heard?1800:800);
-          },name);
-        });
-        panel.replaceChildren(canvas,palette,done);
-        speak(name);
-      }
-    }
     function letters() {
       const chars=Array.from(new Set(ui.name.toUpperCase().match(/\p{L}/gu)||['M']));
       const canvas=node('canvas','workpad');
@@ -203,7 +150,7 @@
       if(!ui.album.length)grid.append(artwork('drawn'),node('p','',t('¡Vamos a pintar!','Let’s paint!')));
       panel.append(grid);
     }
-    ({paint,letters,write,album})[key]();
+    ({letters,write,album})[key]();
     return panel;
   }
   window.MochiStudio={items,play};
