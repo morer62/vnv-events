@@ -23,9 +23,9 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=bounce-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=maps-2">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=blocks-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=maps-2" defer></script>
     <?php if ($arcade): ?>
         <script src="<?= $base ?>arcade-scene.js?v=flight-1" defer></script>
     <?php else: ?>

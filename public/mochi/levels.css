@@ -326,6 +326,26 @@ body:has(#fin.on) #c { visibility:hidden; }
   .bouncing-ball .hud,.flight .hud { padding:0 8px; gap:6px; }
   .bouncing-ball .hud .redondo,.flight .hud .redondo { width:36px; height:36px; }
 }
+
+.hud,.leap .hud,.flight .hud,.bouncing-ball .hud {
+  top:max(10px,env(safe-area-inset-top));
+  padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
+}
+.hud .volver,.leap .hud .volver {
+  justify-content:center; width:140px; height:56px; padding:0 10px; gap:8px;
+  font:600 20px/1 Fredoka,sans-serif; border:3px solid white; border-radius:999px;
+  box-shadow:0 4px 0 #18342e40; flex-shrink:0;
+}
+.hud .volver svg { width:24px; height:20px; }
+@media (max-width:700px), (max-height:540px) {
+  .hud .volver,.leap .hud .volver { width:110px; height:44px; gap:6px; font-size:16px; }
+  .hud .volver svg { width:20px; height:17px; }
+}
+@media (max-width:480px) {
+  .hud,.leap .hud { gap:5px; padding-inline:10px; }
+  .hud .dato,.leap .hud .dato { padding:6px 9px; font-size:clamp(13px,3.7vw,16px); }
+  .hud .redondo { width:36px; height:36px; }
+}
 #cocheMapa {
   position: absolute;
   width: 108px;

@@ -166,7 +166,7 @@ final class MochiParentService
         $q->execute([$sessionId]);
         $current = $q->fetch(PDO::FETCH_ASSOC);
         $expiresAt = (int)$current['expires_at'] + ($action === 'resume' ? max(0,$now - (int)$current['paused_at']) : 0);
-        $revoke=$action==='end' && MochiFamilyService::enabled() ? ',device_access=0' : '';
+        $revoke=$action==='end' && class_exists(MochiFamilyService::class) && MochiFamilyService::enabled() ? ',device_access=0' : '';
         $q = $this->db->prepare('UPDATE mochi_play_sessions SET status=?,paused_at=?,expires_at=?,ended_at=?,end_reason=?,state_revision=state_revision+1'.$revoke.' WHERE id=? AND status=?');
         $q->execute([$transition[1],$action === 'pause' ? $now : null,$expiresAt,$action === 'end' ? $now : null,$action === 'end' ? 'PARENT' : null,$sessionId,$status]);
         if ($q->rowCount() !== 1) {

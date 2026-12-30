@@ -895,3 +895,41 @@ body:has(.dj-booth) { --page:#fff2dc; }
 @media (prefers-reduced-motion:reduce) {
   .mission .actor,.mission .pizza-plate,.mission .smile { animation:none!important; opacity:1; }
 }
+
+.child-shelf.studio {
+  width:min(100%,760px);
+  display:grid; justify-content:center; align-content:center; justify-items:center;
+  min-height:calc(100dvh - 72px - 2 * clamp(10px,2vw,26px)); gap:clamp(6px,1.8dvh,18px);
+}
+.child-shelf.studio .circles {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  justify-content:center; width:min(90vw,64dvh,540px); gap:clamp(6px,2dvh,24px) 14px;
+}
+.child-shelf.studio .ring { width:min(34vw,25dvh,205px); }
+.child-shelf.studio .circle-card { font-size:clamp(1rem,3dvh,1.7rem); gap:4px; }
+#player[data-child="1"] .child-shelf.studio h1 { margin:0; font-size:clamp(1.3rem,4.6dvh,2.6rem); }
+.child-shelf.games .ring .star.earned { width:clamp(30px,6dvh,47px); height:auto; aspect-ratio:1; }
+.child-shelf.games .ring .star-count::before { content:attr(data-count); }
+.child-shelf.games .ring .star-count {
+  position:absolute; bottom:0; right:0; width:clamp(30px,6dvh,47px); aspect-ratio:1;
+  display:grid; place-items:center; font:600 clamp(.82rem,2.1dvh,1.12rem)/1 Fredoka,sans-serif;
+  color:#463218; padding-top:1px;
+}
+#player[data-child="1"] #home {
+  top:max(10px,env(safe-area-inset-top)); left:max(10px,env(safe-area-inset-left));
+  width:140px; height:56px; min-height:0; min-width:0; padding:0 10px; gap:8px;
+  justify-content:center; font:600 20px/1 Fredoka,sans-serif;
+  border:3px solid white; border-radius:999px; box-shadow:0 4px 0 #18342e40;
+}
+#player[data-child="1"] #home::before { width:24px; height:20px; }
+@media (max-width:700px), (max-height:540px) {
+  #player[data-child="1"] #home { width:110px; height:44px; gap:6px; font-size:16px; }
+  #player[data-child="1"] #home::before { width:20px; height:17px; }
+  .child-shelf.studio { min-height:calc(100dvh - 65px - 2 * clamp(10px,2vw,26px)); }
+}
+@media (max-height:520px) {
+  .child-shelf.studio .ring { width:min(24dvh,100px); }
+  .child-shelf.studio .circle-card { font-size:1rem; }
+  .child-shelf.studio .circles { gap:6px 20px; width:clamp(240px,76dvh,395px); }
+  .child-shelf.studio { min-height:0; }
+}

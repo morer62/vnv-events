@@ -22,6 +22,22 @@ final class MochiActivities
         'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>20,
     ];
 
+    public function progress(int $profile): array
+    {
+        $q=$this->db->prepare('SELECT game,COUNT(*) AS completed,SUM(stars) AS stars
+            FROM mochi_game_levels WHERE profile_id=? AND stars>0 GROUP BY game');
+        $q->execute([$profile]);
+        $result=[];
+        foreach ($q as $row) {
+            $game=$row['game'];
+            if (!isset(self::LEVELS[$game])) continue;
+            $total=self::LEVELS[$game];
+            $completed=min($total,(int)$row['completed']);
+            $result[$game]=['percent'=>(int)floor(100*$completed/$total),'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>$total];
+        }
+        return $result;
+    }
+
     public function map(int $profile,string $game): array
     {
         $q=$this->db->prepare('SELECT level,stars,losses FROM mochi_game_levels WHERE profile_id=? AND game=?');

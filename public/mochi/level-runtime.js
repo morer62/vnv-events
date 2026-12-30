@@ -860,6 +860,12 @@
           actualiza(dt);
           pintaHud();
           pinta?.(dt);
+          if ($('fin').classList.contains('on')) {
+            g.save();
+            g.setTransform(1,0,0,1,0,0);
+            g.clearRect(0,0,cv.width,cv.height);
+            g.restore();
+          }
         }
         pintaFiesta(dt);
       }

@@ -298,7 +298,11 @@ final class MochiSoloService
                 $state['language']=$row['language'];
                 $state['step']=$row['step'];
                 $state['display_name']=$row['display_name'];
-                $state['progress']=$clock->progress((int)$row['profile_id']);
+                $state['progress']=$clock->progress($profile);
+                $state['map_progress']=(new MochiActivities($this->db()))->progress($profile);
+                foreach (MochiActivities::LEVELS as $key=>$total) {
+                    $state['progress'][$key]=$state['map_progress'][$key]['percent']??0;
+                }
                 $state['open_books']=[];
                 foreach ($state['progress'] as $key=>$mark) {
                     if (str_starts_with($key,'bookmark-') && $mark>0) $state['open_books'][]=substr($key,9);
@@ -439,7 +443,8 @@ final class MochiSoloService
                     $activities->finishLevel($state,$profile,(int)$label,$percent,(int)$sequence);
                     $event['type']=$percent>0 ? 'round_complete' : 'round_lost';
                     $content=$state['content'];
-                    $percent=100;
+                    $state['map_progress']=$activities->progress($profile);
+                    $percent=$state['map_progress'][$content]['percent']??0;
                 }
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && $state['content']==='leap' && str_starts_with($key,'leap-')) {
                 $profile=(int)$this->session($token)['profile_id'];
@@ -617,7 +622,7 @@ final class MochiSoloService
                             unset($state['progress']['bookmark-'.$progressKey]);
                         }
                         $clock->record($profile,$progressKey,$percent);
-                        $state['progress'][$progressKey]=max($percent,$state['progress'][$progressKey]??0);
+                        $state['progress'][$progressKey]=$key==='map-result'?$percent:max($percent,$state['progress'][$progressKey]??0);
                     }
                     $atBoundary=$event['type']==='rest' || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
                         || ($state['phase']==='VIDEO' && $percent===100);

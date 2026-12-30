@@ -447,7 +447,7 @@
     panel.append(title(t(...categories[shelf].slice(3))),grid);
     const cards=[];
     const add = (key,label,art) => {
-      const value=Number(state.progress?.[key]||0);
+      const value=Number(state.map_progress?.[key]?.percent??state.progress?.[key]??0);
       const card=button(label,()=>{
         lastActivity=key;
         progressMark=0;
@@ -458,7 +458,16 @@
       const ring=node('span','ring');
       ring.style.setProperty('--progress',value+'%');
       ring.append(art);
-      if (value>=100) ring.append(node('span','star'));
+      const map=state.map_progress?.[key];
+      if (map?.stars) {
+        const star=node('span','star earned');
+        const stars=map.stars+' '+(map.stars===1?t('estrella','star'):t('estrellas','stars'));
+        star.setAttribute('aria-label',stars);
+        const count=node('span','star-count');
+        count.dataset.count=String(map.stars);
+        ring.append(star,count);
+        card.setAttribute('aria-label',label+' · '+map.levels+'/'+map.total+' '+t('niveles','levels')+' · '+stars);
+      } else if (value>=100) ring.append(node('span','star'));
       if (key===lastActivity) card.classList.add('just-played');
       if (key==='day-'+state.suggestion) card.classList.add('today');
       card.prepend(ring);
@@ -467,6 +476,10 @@
     };
     if (shelf==='studio') {
       for (const [key,item] of Object.entries(window.MochiStudio.items)) add(key,t(item[0],item[1]),artwork(item[2]));
+      if (cards.length===4) {
+        grid.append(...cards);
+        return panel;
+      }
     } else if (shelf==='stories') {
       panel.classList.add('book-shelf');
       grid.classList.add('wood-shelf');
