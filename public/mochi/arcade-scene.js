@@ -353,7 +353,10 @@ window.MochiScene = ({
       tune.src = base + 'audio/city-' + zone + '.mp3';
       tune.volume = settings.volume / 480;
       if (!session.mudo) tune.play().catch(() => {});
-    } else if (game === 'blocks') board();
+    } else if (game === 'blocks') {
+      board();
+      if (session.laps && n>1) serve();
+    }
     else if (game === 'bouncing-ball') platforms();
     else if (game === 'stars') need = 10 + n;
     else need = 18 + Math.floor(n * 0.8);
@@ -613,7 +616,7 @@ window.MochiScene = ({
   function launch(x, y, count) {
     for (let i = 0; i < count; i++) {
       const angle = count === 1 ? 1.13 : (Math.PI * (i + 1)) / (count + 1);
-      const speed = Math.min(530, Math.max(270, h * 0.64)) * (1 + world * 0.075);
+      const speed = Math.min(530, Math.max(270, h * 0.64)) * (1 + difficulty()*.34);
       balls.push({ x, y, dx: Math.cos(angle) * speed, dy: -Math.sin(angle) * speed });
     }
   }
@@ -660,12 +663,12 @@ window.MochiScene = ({
           height: cellH - 3,
           color: colors[(j + world) % 6],
           col:i,row:j,
-          solid: world >= 2 && type === 8,
+          solid: nivel >= 9 && type === 8,
         });
       }
     need = objects.length;
     picture=[...objects];
-    barSize=Math.min(w*.34,140)*1.4*(1-world*.09)*(difficult()?1:1.22);
+    barSize=Math.min(w*.34,140)*1.4*(1-difficulty()*.36)*(difficult()?1:1.22);
     readyBall=true;
   }
   function toyBlock(surface,x,y,width,height,color) {
@@ -718,6 +721,7 @@ window.MochiScene = ({
     rect(left,h-53,bar,21,'#104936',10);
     rect(left,h-53,bar,16,extra?'#ed9231':hue,8);
     rect(left+6,h-51,bar-12,5,'#ffffff78',3);
+    if (friends) ctx.drawImage(friends.sprite(),x-22,h-42,44,44);
     for (const o of objects) {
       toyBlock(ctx,o.x-o.width/2,o.y-o.height/2,o.width,o.height,o.color);
       if (o.solid) rect(o.x - o.width * 0.4, o.y - 2, o.width * 0.8, 4, '#fff');
@@ -747,7 +751,7 @@ window.MochiScene = ({
       if (b.dy > 0 && b.y >= h - 53-ballRadius && b.y <= h-40 && Math.abs(b.x-x)<bar/2+ballRadius) {
         let angle = clamp((b.x - x) / (bar / 2), -1, 1) * 1.18;
         // A centered return aims at a remaining brick instead of bouncing in an empty column.
-        if (Math.abs(angle) < 0.15 && objects.length) {
+        if (Math.abs(angle) < 0.45 && objects.length) {
           const target = objects.reduce((a, o) => (Math.abs(o.x - b.x) < Math.abs(a.x - b.x) ? o : a));
           angle = Math.atan2(target.x - b.x, Math.max(1, b.y - target.y));
         }
@@ -1161,7 +1165,7 @@ window.MochiScene = ({
     }
     particles = particles.filter((p) => p.life > 0);
     if (elapsed > 72) {
-      if (game === 'blocks' && !readyBall) finish(false,missingBlocks());
+      if (game === 'blocks' && !readyBall && elapsed>100) finish(false,missingBlocks());
 
       if (game === 'stars') finish(false, t('Marcianos que faltan ', 'Aliens left ') + (need - points));
     }

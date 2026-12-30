@@ -30,7 +30,7 @@ header('Cache-Control: private, no-store');
     <script src="<?= $base ?>friends.js?v=laps-1" defer></script>
     <script src="<?= $base ?>level-runtime.js?v=laps-1" defer></script>
     <?php if ($arcade): ?>
-        <script src="<?= $base ?>arcade-scene.js?v=laps-3" defer></script>
+        <script src="<?= $base ?>arcade-scene.js?v=laps-4" defer></script>
     <?php else: ?>
         <script src="<?= $base ?><?= $game ?>-scene.js?v=laps-1" defer></script>
     <?php endif; ?>
