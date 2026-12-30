@@ -31,9 +31,30 @@ final class MochiAlbum
         $q->execute([$profile,$kind,$label,$png,time()]);
     }
 
-    public function items(int $profile): array
+    public function addMix(int $profile,string $sequence): void
     {
-        $q=$this->db->prepare('SELECT id,label,kind,created_at FROM mochi_album WHERE profile_id=? ORDER BY id DESC');
+        if (strlen($sequence)>65536) throw new DomainException('Invalid mix.');
+        $notes=json_decode($sequence,true);
+        if (!is_array($notes) || !array_is_list($notes) || !$notes || count($notes)>4096) {
+            throw new DomainException('Invalid mix.');
+        }
+        $previous=0;
+        foreach ($notes as $note) {
+            if (!is_array($note) || !array_is_list($note) || count($note)!==2
+                || !is_int($note[0]) || $note[0]<$previous || $note[0]>7200000
+                || !is_int($note[1]) || $note[1]<0 || $note[1]>7) {
+                throw new DomainException('Invalid mix.');
+            }
+            $previous=$note[0];
+        }
+        $this->db->prepare("INSERT INTO mochi_album(profile_id,kind,label,sequence,created_at) VALUES(?,'dj','Mochi DJ',?,?)")
+            ->execute([$profile,json_encode($notes,JSON_THROW_ON_ERROR),time()]);
+    }
+
+    public function items(int $profile,bool $playback=false): array
+    {
+        $columns=$playback?'id,label,kind,created_at,sequence':'id,label,kind,created_at';
+        $q=$this->db->prepare("SELECT $columns FROM mochi_album WHERE profile_id=? ORDER BY id DESC");
         $q->execute([$profile]);
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -47,10 +68,16 @@ final class MochiAlbum
     public function display(int $owner,int $profile,int $id,bool $download): never
     {
         (new MochiFamilyService($this->db))->child($owner,$profile);
-        $q=$this->db->prepare('SELECT drawing,label FROM mochi_album WHERE profile_id=? AND id=?');
+        $q=$this->db->prepare('SELECT drawing,label,sequence FROM mochi_album WHERE profile_id=? AND id=?');
         $q->execute([$profile,$id]);
         $item=$q->fetch(PDO::FETCH_ASSOC);
         if (!$item || (!$item['drawing'] && !$download)) {http_response_code(404);exit;}
+        if ($item['sequence']!==null) {
+            header('Content-Type: application/json');
+            header('Content-Disposition: attachment; filename="mochi-'.$id.'.json"');
+            echo $item['sequence'];
+            exit;
+        }
         $type=$item['drawing']?'image/png':'text/plain; charset=utf-8';
         $ext=$item['drawing']?'png':'txt';
         header('Content-Type: '.$type);

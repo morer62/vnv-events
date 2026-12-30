@@ -191,7 +191,7 @@ final class MochiSoloService
                 $state['settings']['family_word']=$row['family_word'];
                 $state['settings']['writing_level']=(int)$row['writing_level'];
                 $profile=(int)$row['profile_id'];
-                if ($state['phase']==='ARCADE' && !empty($state['round_id'])) {
+                if (in_array($state['phase'],['ARCADE','STUDIO'],true) && !empty($state['round_id'])) {
                     (new MochiActivities($this->db()))->measure($state,$profile,$state['time']['charged']);
                 }
                 $q=$this->db()->prepare('SELECT COUNT(*) FROM mochi_usage_days WHERE profile_id=?');
@@ -206,7 +206,7 @@ final class MochiSoloService
                 $state['progress']=$clock->progress((int)$row['profile_id']);
                 $state['books']=(new MochiPrograms($this->db()))->books();
                 $state['episodes']=(new MochiPrograms($this->db()))->available($state['progress']);
-                $state['album']=(new MochiAlbum($this->db()))->items($profile);
+                $state['album']=(new MochiAlbum($this->db()))->items($profile,($state['content']??'')==='album');
                 $state['words']=[];
                 $locale=$row['language']==='en'?1:0;
                 foreach (array_slice($state['episodes'],-5) as $episode) {
@@ -254,7 +254,7 @@ final class MochiSoloService
         }
     }
 
-    public function input(string $token,string $key,int $revision,string $id,int $percent=0,string $label='',string $image=''): ?array
+    public function input(string $token,string $key,int $revision,string $id,int $percent=0,string $label='',string $image='',string $sequence=''): ?array
     {
         if (!preg_match('/^[a-f0-9-]{36}$/D',$id) || !preg_match('/^[a-z0-9-]{1,32}$/D',$key)) {
             throw new DomainException('Invalid input.');
@@ -311,6 +311,14 @@ final class MochiSoloService
                 } else {
                     $event['type']='mission_move';
                 }
+            } elseif (isset($state['time']) && $state['phase']==='STUDIO' && $state['content']==='dj' && $key==='save-dj') {
+                $profile=(int)$this->session($token)['profile_id'];
+                if (empty($state['studio_saved'])) {
+                    (new MochiAlbum($this->db()))->addMix($profile,$sequence);
+                    (new MochiActivities($this->db()))->finish($state,$profile,0);
+                    $state['studio_saved']=true;
+                }
+                $event['type']='mix_saved';
             } elseif (isset($state['time']) && $state['phase']==='STUDIO' && in_array($key,['save-paint','save-letters','save-write','studio-voice'],true)) {
                 $profile=(int)$this->session($token)['profile_id'];
                 $content=$state['content'];
@@ -391,7 +399,7 @@ final class MochiSoloService
                     $profile=(int)$this->session($token)['profile_id'];
                     $progressKey=null;
                     if (in_array($event['type'],['content_progress','round_complete','word_turn','studio_complete'],true)) $progressKey=$content;
-                    if ($event['type']==='content_start' && $state['phase']==='ARCADE') {
+                    if ($event['type']==='content_start' && ($state['phase']==='ARCADE' || ($state['content']??'')==='dj')) {
                         (new MochiActivities($this->db()))->begin($state,$profile,$state['content'],false);
                     }
                     if (isset($state['content'])) $game=$state['content'];
@@ -443,7 +451,7 @@ final class MochiSoloService
         }
         if (isset($s['time']) && $s['phase']==='HOME') {
             if ($key==='bedtime') $key=$s['books'][0]['id'];
-            if (in_array($key,['paint','letters','write','album'],true)) {
+            if (in_array($key,['paint','letters','write','album','dj'],true)) {
                 $s['phase']='STUDIO';
                 $s['content']=$key;
                 $s['voice_used']=false;

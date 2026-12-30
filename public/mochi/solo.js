@@ -664,9 +664,16 @@
         el('session').textContent = (state.demo ? t('Prueba · ', 'Demo · ') : '')
           + t('Día ', 'Day ') + state.lesson.day + ' · ' + minutes + ' min';
       }
+      if (data?.key==='save-dj' && state?.studio_saved) {
+        const phrase=t('¡Tu canción ya está en tu libro!','Your song is in your book!');
+        const status=stage.querySelector('.dj-status');
+        if (status) status.textContent=phrase;
+        speak(phrase);
+      }
       connectionLost = false;
       el('notice').replaceChildren();
     } catch {
+      if (data?.key==='save-dj') stage.querySelector('.dj-save')?.removeAttribute('disabled');
       showError();
     } finally {
       clearTimeout(timer);
@@ -683,7 +690,7 @@
     }
   }
   el('home').addEventListener('click', () => {
-    if (pending && !arcade && !films) return;
+    if (pending && !child && !arcade && !films) return;
     speak();
     if (child) {
       if (state.phase==='HOME') { shelf=''; render(true); }

@@ -97,6 +97,14 @@ async function create(p,name){
   await demo.close();
   const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
   const errors=[];
+  await child.addInitScript(()=>{
+    const start=AudioBufferSourceNode.prototype.start;
+    window.djNotes=[];
+    AudioBufferSourceNode.prototype.start=function(at,...args) {
+      if(document.querySelector('.dj-booth')) window.djNotes.push([at,this.playbackRate.value]);
+      return start.call(this,at,...args);
+    };
+  });
   child.on('pageerror',e=>errors.push(e.message));
   // Avoid blocking PHP's single-threaded test server on large video downloads.
   await child.route('**/*.mp4',route=>route.fulfill({contentType:'video/mp4',body:Buffer.alloc(0)}));
@@ -120,7 +128,33 @@ async function create(p,name){
   assert.equal(await child.locator('a').count(),0);
   await child.getByRole('button',{name:'¡Hola, Perfil B!'}).click();
   await press(child,'.tile-studio');
-  assert.equal(await child.locator('.circle-card').count(),4);
+  assert.equal(await child.locator('.circle-card').count(),5);
+  await press(child,'.circle-card:nth-child(5)');
+  await child.locator('.dj-booth').waitFor();
+  assert.equal(await child.locator('.dj-pad').count(),8);
+  assert.equal(await child.locator('.dj-style').count(),3);
+  await child.locator('.dj-pad').first().tap();
+  await child.locator('.dj-band img').first().waitFor();
+  for(let i=1;i<8;i++) await child.locator('.dj-pad').nth(i).tap();
+  await child.waitForFunction(()=>document.querySelectorAll('.dj-band img').length===8);
+  await snap(child,'dj');
+  await child.waitForFunction(()=>window.djNotes.length>15);
+  const notes=await child.evaluate(()=>window.djNotes);
+  assert(notes.every(([at])=>Math.abs((at-notes[0][0])/.15-Math.round((at-notes[0][0])/.15))<.001));
+  assert(notes.some(([,rate])=>rate===.25));
+  await child.locator('.dj-tools button').first().tap();
+  assert(await child.locator('.dj-tools button').first().isDisabled());
+  await child.locator('.dj-style').nth(1).tap();
+  await child.locator('.dj-save').tap();
+  await child.locator('.dj-status').filter({hasText:'Tu canción'}).waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  await press(child,'.circle-card:nth-child(4)');
+  await child.locator('.creation button').first().click();
+  await child.locator('.dj-tools button').first().click();
+  await child.locator('.dj-band img').first().waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
   await press(child,'.circle-card:nth-child(2)');
   await child.locator('.workpad').waitFor();
   await press(child,'#home');

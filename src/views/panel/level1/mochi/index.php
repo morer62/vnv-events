@@ -268,7 +268,7 @@ if ($admin) {
                     <?php
                     $activities = new \App\Services\MochiActivities((new \App\Repositories\Connection())->pdo());
                     $groups = $admin ? [null] : $profiles;
-                    $gameNames = ['cars'=>'Carritos','blocks'=>'Rompebloques','flight'=>'Vuelo de Mochi',
+                    $gameNames = ['dj'=>'Mochi DJ','cars'=>'Carritos','blocks'=>'Rompebloques','flight'=>'Vuelo de Mochi',
                         'bouncing-ball'=>'Pelota saltarina','color-balloons'=>'Fiesta de globos','stars'=>'Patrulla estelar'];
                     $missions=(new \App\Services\MochiMissions((new \App\Repositories\Connection())->pdo()))->games();
                     foreach ($missions as $key=>$game) $gameNames[$key]=$game['title'][0];

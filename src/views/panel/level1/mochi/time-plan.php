@@ -26,6 +26,9 @@ $plan=$fields ? json_decode($fields['time_plan'],true) : [
         <input type="range" min="0" max="6" step="1" name="plan[refills]" value="<?= $plan['refills'] ?>">
     </label>
     <p><?= $english?'Each reading or math mission gives them 5 more minutes of Adventures.':'Cada misión de lectura o matemática le da 5 minutos más de Aventuras.' ?></p>
+    <label><span><?= $english?'Volume':'Volumen' ?> · Mochi DJ <strong><output><?= $fields['volume']??70 ?></output>%</strong></span>
+        <input type="range" name="volume" min="0" max="100" value="<?= $fields['volume']??70 ?>">
+    </label>
     <div class="fields">
         <?php foreach (['reading'=>$english?'Reading':'Lectura','math'=>$english?'Math':'Matemática'] as $skill=>$title): ?>
             <label><?= $english?'Starting level':'Nivel inicial' ?> · <?= $title ?>

@@ -71,6 +71,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/module-time.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/missions.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/programs.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/album.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/dj.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);
@@ -309,4 +310,12 @@ foreach (array_keys($missions->games()) as $index=>$game) {
     check($tick(0,true,null)['modules']['games']['duration']===900+300*min($index+1,2),'Exact refill');
 }
 check(count($missions->summary($profileB,$run['time']['day'])['skills'])===2,'Both skills summarized');
+$album=new \App\Services\MochiAlbum($db);
+$album->addMix($profileB,'[[0,0],[0,1],[2400,0],[2400,1]]');
+check($album->items($profileB,true)[0]['sequence']==='[[0,0],[0,1],[2400,0],[2400,1]]','Only pad timing saved');
+check(!isset($album->items($profileB)[0]['sequence']),'No mix payload in the parent list');
+check(!$album->items($profileA,true),'A different child cannot access the mix');
+foreach (['[[0,8]]','[[1,2],[0,1]]','{"audio":"bad"}','[[0,0,"sample"]]'] as $bad) {
+    blocked(fn()=>$album->addMix($profileB,$bad),'Reject non-pad data');
+}
 echo "Mochi family isolation: $checks checks passed.\n";

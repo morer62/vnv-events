@@ -28,7 +28,7 @@ final class MochiActivities
             SUM(completed) AS completed, SUM(repeated) AS repeated, SUM(spoke) AS spoke, SUM(stars) AS stars, SUM(voluntary) AS voluntary
             FROM mochi_rounds '.($profile===null?'':'WHERE profile_id=?').' GROUP BY game');
         $query->execute($profile===null?[]:[$profile]);
-        $keys=[...array_keys(self::GAMES),...array_keys((new MochiMissions($this->db))->games())];
+        $keys=['dj',...array_keys(self::GAMES),...array_keys((new MochiMissions($this->db))->games())];
         $data=array_fill_keys($keys,array_fill_keys(['opened','seconds','completed','repeated','spoke','stars','voluntary'],0));
         foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $game=$row['game'];
@@ -52,7 +52,8 @@ final class MochiActivities
     public function measure(array $state,int $profile,int $seconds): void
     {
         if ($seconds<=0 || !$state['round_id'] || !empty($state['round_finished'])) return;
-        $this->db->prepare('UPDATE mochi_rounds SET seconds=MIN(120,seconds+?) WHERE id=? AND profile_id=? AND completed=0')
+        $limit=($state['content']??'')==='dj'?7200:120;
+        $this->db->prepare("UPDATE mochi_rounds SET seconds=MIN($limit,seconds+?) WHERE id=? AND profile_id=? AND completed=0")
             ->execute([$seconds,$state['round_id'],$profile]);
     }
 

@@ -1,0 +1,14 @@
+{
+  "source": "OpenAI Sound • original commission for Mochi",
+  "rights": "Original generated sound effects for this project. No third-party recordings, sample packs or music. Use subject to the applicable OpenAI terms.",
+  "sourceSha256": "1E5919252CCAA3F99BACD22D0D32A157E51A1433E18CFD232A3BCD23E6B1E0B6",
+  "clips": {
+    "dj-kick": "Kick, 0s",
+    "dj-hat": "Cymbal, 2s; also the source for the turntable effect",
+    "dj-clap": "Clap, 4s",
+    "dj-shake": "Maraca, 6s",
+    "dj-bubble": "Bubbles, 10s; also the source for the frog chorus",
+    "dj-horn": "Trumpet, 14s",
+    "dj-melody": "Marimba, 16s; also the source for the bass. Tuned in C at playback."
+  }
+}

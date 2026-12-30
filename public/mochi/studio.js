@@ -5,6 +5,7 @@
     letters:['Mis letras','My Letters','drawn'],
     write:['Escribir','Write','word-1'],
     album:['Mi libro','My Book','legacy-1'],
+    dj:['Mochi DJ','Mochi DJ','dj'],
   };
   const drawings=[['fish','Pez','Fish'],['car','Carrito','Car'],['mochi','Mochi','Mochi'],['rocket','Cohete','Rocket']];
   const colors=['#f78874','#f6d88a','#5ec7ad','#59a2f3','#ae81d4','#ffb052','#754a45'];
@@ -12,6 +13,7 @@
 
   function play(key,ui) {
     const {node,button,t,artwork,settings,report,leave,stop,speak}=ui;
+    if (key==='dj') return window.MochiDJ.play(ui);
     const panel=node('section','studio');
     let disposed=false,waiting=false;
     let timer;
@@ -181,6 +183,14 @@
       const grid=node('div','album-grid');
       for(const item of ui.album) {
         const entry=node('div','creation',item.label);
+        if (item.kind==='dj') {
+          const replay=button('▶ '+t('Escuchar','Play'),()=>{
+            cleanup();
+            panel.replaceChildren(window.MochiDJ.play(ui,item.sequence));
+          });
+          replay.prepend(artwork('dj'));
+          entry.replaceChildren(replay);
+        }
         if (item.kind==='paint') {
           const image=node('img');
           image.src=ui.base+'mochi-play?drawing='+item.id;

@@ -82,7 +82,7 @@ if ($p['language'] === 'en') {
                     'hint_fade_after' => ['Aciertos antes de reducir las pistas', 2, 12],
                     'brightness' => ['Brillo (%)', 20, 100],
                     'motion' => ['Movimiento (%)', 0, 100],
-                    'volume' => ['Volumen (%)', 0, 100],
+                    ...($families?[]:['volume'=>['Volumen (%)',0,100]]),
                 ] as $key => [$label, $min, $max]): ?>
                     <label><?= $label ?>
                         <input type="number" required name="<?= $key ?>" min="<?= $min ?>" max="<?= $max ?>" value="<?= (int)$p[$key] ?>">
