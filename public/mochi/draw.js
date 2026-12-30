@@ -65,15 +65,17 @@
       history.dataset.art='history';
       history.prepend(artwork('drawn'));
       list.append(history);
-      const navigation=node('div','draw-pages');
-      for (const [step,text] of [[-1,t('← Atrás','← Back')],[1,t('Más →','More →')]]) {
-        if (page+step<0 || page+step>=pageCount) continue;
-        navigation.append(button(text,()=>{page+=step;gallery();}));
-      }
+      ui.setBack(true,true);
+      const navigation=ui.pageButtons(page,pageCount,next=>{
+        page=next;
+        gallery();
+        window.scrollTo(0,0);
+      });
       panel.replaceChildren(title,list,navigation);
       speak(title.textContent);
     }
     function wall() {
+      ui.setBack(true);
       clear();
       returnTo=gallery;
       const title=node('h1','',t('Mis dibujos','My drawings'));
@@ -106,6 +108,7 @@
     }
     function open(art, saved=null) {
       if (!art) return;
+      ui.setBack(true);
       lastDrawing=art.key;
       returnTo=gallery;
       const free=art===blank;

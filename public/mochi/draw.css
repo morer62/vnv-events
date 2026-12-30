@@ -83,8 +83,6 @@ body:has(.drawing) { --page:#ffe3d9; }
   justify-items:center;
   margin-inline:auto;
 }
-.draw-pages { display:flex; justify-content:center; gap:16px; margin-top:16px; }
-#player[data-child="1"] .draw-pages button { min-height:48px; border-radius:24px; padding:8px 24px; color:var(--teal); }
 .draw-choice {
   display:grid;
   justify-items:center;

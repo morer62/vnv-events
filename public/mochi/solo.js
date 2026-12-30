@@ -332,6 +332,18 @@
     input('station');
   }
 
+  function pageButtons(current,total,go) {
+    const nav=node('div','shelf-nav');
+    for (const [step,label] of [[-1,t('Volver','Back')],[1,t('Ver más','See more')]]) {
+      if (current+step<0 || current+step>=total) continue;
+      const control=button(label,()=>go(current+step));
+      control.dataset.direction=step<0?'previous':'next';
+      control.setAttribute('aria-label',label);
+      nav.append(control);
+    }
+    return nav;
+  }
+
   function childShelf() {
     const panel=node('section','child-shelf '+shelf);
     const grid=node('div','circles');
@@ -425,14 +437,11 @@
     page=Math.min(page,Math.floor((cards.length-1)/size));
     grid.append(...cards.slice(page*size,(page+1)*size));
     if (cards.length>size) {
-      const nav=node('div','shelf-nav');
-      for (const [offset,arrow,label] of [[-1,'←',t('Atrás','Back')],[1,'→',t('Más','More')]]) {
-        if (page+offset<0 || (page+offset)*size>=cards.length) continue;
-        const next=button(arrow,()=>{page+=offset;render(true);});
-        next.setAttribute('aria-label',label);
-        nav.append(next);
-      }
-      panel.append(nav);
+      panel.append(pageButtons(page,Math.ceil(cards.length/size),next=>{
+        page=next;
+        render(true);
+        window.scrollTo(0,0);
+      }));
     }
     return panel;
   }
@@ -632,7 +641,7 @@
       if (state?.time?.finished || state?.time?.expired || (shelf && state.phase==='HOME' && !state?.time?.modules?.[shelf]?.seconds && !returnVoice)) shelf='';
     }
     if (!child && (!active || state.phase !== 'HOME')) { arcade = null; films = false; selectedFilm = null; }
-    setBack(active && !(state.phase==='HOME' && !shelf && !catalog && !arcade && !films));
+    setBack(active && !(state.phase==='HOME' && !shelf && !catalog && !arcade && !films),child && state?.phase==='HOME' && !!shelf);
     el('brand-word').textContent = t('Juega','Play');
     if (!child) el('adult-access').textContent = t('Acceso de adultos','Adult login');
     if (!child) el('adult-access').hidden = !!state && state.status!=='ENDED' && !(state.phase==='HOME' && !films && !catalog && !arcade);
@@ -646,6 +655,7 @@
       ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
       : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
       t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,store:drawStore,templates:state.drawing_templates,
+      pageButtons, setBack,
       speak,report:input,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},
@@ -833,11 +843,11 @@
     }
   }
   let lastActivity='',returnVoice='';
-  function setBack(visible) {
+  function setBack(visible,toHome=false) {
     const back=el('home');
     if (back.parentNode!==el('sound-toggle').parentNode) el('sound-toggle').before(back);
     back.hidden=!visible;
-    back.textContent=t('Volver','Back');
+    back.textContent=toHome?t('Inicio','Home'):t('Volver','Back');
     back.setAttribute('aria-label',back.textContent);
     if (child) el('lock').hidden=visible;
     player.classList.remove('dim-controls');
