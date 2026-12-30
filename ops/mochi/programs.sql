@@ -1,0 +1,3 @@
+CREATE TABLE mochi_programs (
+ id INTEGER PRIMARY KEY, type TEXT NOT NULL, data TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0
+);

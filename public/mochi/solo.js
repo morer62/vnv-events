@@ -213,13 +213,26 @@
     } else if (shelf==='games') {
       for (const [key,game] of Object.entries(window.MochiGames.games)) add(key,t(...game.title),artwork(game.art));
     } else {
-      for (const [i,[key,label,,cover]] of window.MochiVideos.episodes.entries()) {
-        const art=node('img');
-        art.alt=''; art.src=base+'mochi/videos/'+cover;
-        add(key,t(label,window.MochiVideos.englishTitles[i]),art);
+      const week=Math.floor((state.episodes.length-1)/5);
+      const active=state.episodes.slice(week*5);
+      for (const episode of active) add(episode.id,t(...episode.title),artwork(episode.art[0]));
+      const next=active.find(item=>state.progress[item.id]!==100);
+      if (next) cards[active.indexOf(next)].classList.add('today');
+      const favorites=state.episodes.filter(item=>state.progress[item.id]===100);
+      if (favorites.length) {
+        const list=node('details','favorites');
+        list.append(node('summary','',t('Mis favoritos','My favorites')));
+        const group=node('div','circles');
+        for (const item of favorites) {
+          const link=button(t(...item.title),()=>input(item.id),'circle-card');
+          link.prepend(artwork(item.art[0]));
+          group.append(link);
+        }
+        list.append(group);
+        panel.append(list);
       }
     }
-    const size=matchMedia('(max-width:550px) and (orientation:portrait)').matches?4:6;
+    const size=shelf==='videos'?5:matchMedia('(max-width:550px) and (orientation:portrait)').matches?4:6;
     page=Math.min(page,Math.floor((cards.length-1)/size));
     grid.append(...cards.slice(page*size,(page+1)*size));
     if (cards.length>size) {
@@ -448,7 +461,10 @@
     el('reset').textContent = t('Cambiar nivel', 'Change level');
     el('session').textContent = child || !active ? '' : (state.demo ? t('Prueba · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = films ? window.MochiVideos.show({
+    const content = films && child ? window.MochiWeekly.play(state.episode,{
+      t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
+      progress,report:input,speak,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
+    }) : films ? window.MochiVideos.show({
       base, node, button, title, t, settings: state.settings, current: selectedFilm, change: true,
       open: id => { if (child) input('home'); else { selectedFilm = id; render(true); } },
       progress: child ? progress : undefined,
@@ -546,7 +562,7 @@
       if (child && !body.state) { location.replace(base+'login'); return; }
       state = body.state;
       language = state?.language ?? language;
-      const progressOnly = data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || connectionLost
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || previous?.status !== state?.status || previous?.phase !== state?.phase

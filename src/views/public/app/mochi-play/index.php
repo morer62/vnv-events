@@ -4,6 +4,9 @@ use App\Services\MochiPairingService;
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
+if (\App\Services\MochiFamilyService::enabled() && isset($_GET['media'])) {
+    (new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo()))->serve((string)$_GET['media']);
+}
 if (\App\Services\MochiFamilyService::enabled() || (($_GET['solo'] ?? '') === '1' && !isset($_GET['remote']))) {
     require __DIR__ . '/solo.php';
     exit;

@@ -126,7 +126,7 @@ async function create(p,name){
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await press(child,'.tile-videos');
-  assert.equal(await child.locator('.circle-card').count(),6);
+  assert.equal(await child.locator('.circle-card').count(),5);
   await child.locator('.circle-card').first().click();
   await child.locator('video').waitFor();
   await snap(child,'videos');

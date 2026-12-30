@@ -192,6 +192,7 @@ final class MochiSoloService
                 $state['display_name']=$row['display_name'];
                 $state['progress']=$clock->progress((int)$row['profile_id']);
                 $state['stories']=MochiLesson::stories($row['language']);
+                $state['episodes']=(new MochiPrograms($this->db()))->available($state['progress']);
                 $state['suggestion']=(new MochiParentService($this->db()))->learning((int)$row['owner_id'],(int)$row['profile_id'])['day'];
                 if ($state['time']['finished'] || $action==='next-session') {
                     $state['phase']='HOME';
@@ -284,6 +285,21 @@ final class MochiSoloService
                     throw new DomainException('Invalid activity.');
                 }
                 $event['type']='content_progress';
+                if ($state['phase']==='VIDEO') $percent=min(45,$percent);
+            } elseif (isset($state['time']) && $state['phase']==='VIDEO' && preg_match('/^word-([1-5])$/D',$key,$match)) {
+                $index=(int)$match[1];
+                if ($index!==($state['word_index']??0)+1 || !in_array($percent,[0,1],true)) {
+                    throw new DomainException('Invalid word.');
+                }
+                $video=$state['episode'];
+                $word=$video['words'][$state['language']==='en'?1:0][$index-1];
+                if ($video['id']==='episode-10' && $index===1) $word=$state['settings']['family_word'];
+                $profile=(int)$this->session($token)['profile_id'];
+                (new MochiActivities($this->db()))->voice($state,$profile,$word,(bool)$percent && $state['settings']['microphone']);
+                $state['word_index']=$index;
+                $content=$state['content'];
+                $event['type']='word_turn';
+                $percent=50+$index*10;
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && in_array($key,['round-end','again','voice-yes','voice-no'],true)) {
                 $activities=new MochiActivities($this->db());
                 $profile=(int)$this->session($token)['profile_id'];
@@ -315,11 +331,11 @@ final class MochiSoloService
                     $clock=new MochiTimeService($this->db());
                     $profile=(int)$this->session($token)['profile_id'];
                     $progressKey=null;
-                    if (in_array($event['type'],['content_progress','round_complete'],true)) $progressKey=$content;
+                    if (in_array($event['type'],['content_progress','round_complete','word_turn'],true)) $progressKey=$content;
                     if ($event['type']==='content_start' && $state['phase']==='ARCADE') {
                         (new MochiActivities($this->db()))->begin($state,$profile,$state['content'],false);
                     }
-                    if ($state['phase']==='ARCADE') $game=$state['content'];
+                    if (isset($state['content'])) $game=$state['content'];
                     elseif ($state['phase']==='LESSON' || $event['type']==='lesson_complete') {
                         $progressKey='day-'.$state['lesson_state']['day'];
                         $percent=$event['type']==='lesson_complete'?100:(int)floor(100*$state['rounds']/3);
@@ -360,17 +376,26 @@ final class MochiSoloService
         $event=['type'=>'home_navigation','requested'=>null,'correct'=>null,'assisted'=>null];
         if ($key==='home') {
             $s['phase']='HOME';
-            unset($s['content']);
+            unset($s['content'],$s['episode'],$s['word_index']);
             $s['game']=null;
             $s['expected']=null;
             return $event;
         }
         if (isset($s['time']) && $s['phase']==='HOME') {
+            foreach ($s['episodes'] as $video) {
+                if ($video['id']!==$key) continue;
+                $s['phase']='VIDEO';
+                $s['word_index']=0;
+                $s['episode']=$video;
+                $s['content']=$key;
+                $event['type']='content_start';
+                return $event;
+            }
             if (preg_match('/^day-([1-7])$/D',$key,$match)) {
                 $s['lesson_state']=MochiLesson::start((int)$match[1]);
                 $key='lesson';
-            } elseif (isset(MochiActivities::GAMES[$key]) || preg_match('/^(animales(-muestra)?|semana-[1-7])$/D',$key)) {
-                $s['phase']=isset(MochiActivities::GAMES[$key])?'ARCADE':'VIDEO';
+            } elseif (isset(MochiActivities::GAMES[$key])) {
+                $s['phase']='ARCADE';
                 $s['content']=$key;
                 $event['type']='content_start';
                 return $event;

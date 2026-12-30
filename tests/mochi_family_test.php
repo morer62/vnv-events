@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiActivities','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiPrograms','Services/MochiActivities','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -67,6 +67,7 @@ $passB = bin2hex(random_bytes(16)) . 'Az!';
 $next = bin2hex(random_bytes(16)) . 'Az!';
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-v3.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/activities.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/programs.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);
@@ -256,6 +257,9 @@ $row['profile_id']=$profileB;
 $row['session_minutes']=10;
 check($tick(0)['seconds']===600,'Different child has an independent clock');
 $db->prepare('UPDATE users SET is_active=1 WHERE id=?')->execute([$b]);
+$programs=new \App\Services\MochiPrograms($db);
+check(count($programs->available([]))===5,'Only first week is available');
+check(count($programs->available(array_fill_keys(['episode-1','episode-2','episode-3','episode-4','episode-5'],100)))===10,'Five completed episodes unlock week two');
 $time->gift($b,$profileB);
 check($tick(0)['seconds']===900,'Adult adds five minutes');
 blocked(fn()=>$time->gift($b,$profileB),'Only one gift per day');

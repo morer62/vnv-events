@@ -27,7 +27,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($action === 'family-status' && $admin) {
+        if ($action==='episode' && $admin) {
+            (new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo()))->saveEpisode($ownerId,$_POST);
+            $notice='Video guardado.';
+        } elseif ($action === 'family-status' && $admin) {
             $family->setActive($ownerId,(int)$_POST['adult_id'],($_POST['enabled']??'')==='1');
             $notice = 'Estado de la familia actualizado.';
         } elseif ($action === 'gift' && $families) {
@@ -77,6 +80,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
         $_SESSION['mochi_parent_notice'] = $notice;
         $anchor = match ($action) {
+            'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
             'profile','gift' => '#profile-'.$profileId,
@@ -140,7 +144,7 @@ $navigation = [
     ],
 ];
 if ($admin) {
-    $navigation['Administración'] = [['#families', 'Familias', 'family']];
+    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#programs','Videos','videos']];
 }
 ?>
 <!doctype html>
@@ -229,6 +233,7 @@ if ($admin) {
                 </div>
             </section>
             <?php require __DIR__ . '/week.php'; ?>
+            <?php if ($admin) require __DIR__.'/programs.php'; ?>
             <?php if ($families): ?>
                 <section class="section card" id="adventures">
                     <h2>Aventuras<?= $admin?' · Todas las familias':'' ?></h2>
@@ -319,6 +324,13 @@ if ($admin) {
         const name = field.closest('form').elements.display_name;
         name.addEventListener('input', () => {
             field.querySelector('span').textContent = name.value.trim() || 'tu hijo';
+        });
+    }
+    for (const field of document.querySelectorAll('select[name="art[]"]')) {
+        field.addEventListener('change',()=>{
+            const img=field.closest('.fields').querySelector('img[data-art]');
+            img.hidden=!field.value;
+            if(field.value) img.src=img.dataset.art+field.value+'.webp';
         });
     }
     const layout = document.querySelector('.layout');

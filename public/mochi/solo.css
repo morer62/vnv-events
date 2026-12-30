@@ -281,3 +281,19 @@ p { margin-top: .75rem; font-size: clamp(1.08rem, 2.4vw, 1.4rem); text-wrap: pre
   *, *::before, *::after { animation: none !important; transition: none !important; }
   button:active { transform: none; }
 }
+
+.weekly-video { width:100%; height:calc(100dvh - 120px); object-fit:contain; background:var(--cream); display:block; border-radius:22px; }
+.weekly { position:relative; }
+.play-video { position:absolute; top:50%;left:50%;translate:-50% -50%;font-size:2rem; }
+.weekly.practice { min-height:65dvh; display:grid; align-content:center; gap:clamp(12px,5vh,65px); }
+.word-rings { display:flex; justify-content:center; gap:1vw; }
+.word-rings .ring { width:min(16vw,125px); padding:5px; --progress:0%; }
+.word-rings .filled { --progress:100%; }
+.word-choices { display:flex; justify-content:center; gap:1.5rem; flex-wrap:wrap; }
+.word-choices > img,.word-choice { border-radius:28px; width:min(38vw,30dvh,240px); padding:0; }
+.word-choice img { width:100%; display:block; border-radius:28px; }
+.word-party img { height:min(44dvh,400px); animation:party 3s ease-out; }
+.still .word-party img { animation:none; height:30dvh; }
+.favorites summary { padding:22px; font-size:1.25rem; cursor:pointer; }
+.favorites img { width:120px; border-radius:50%; }
+.favorites .circle-card { min-height:160px; }
