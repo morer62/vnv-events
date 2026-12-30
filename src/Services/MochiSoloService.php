@@ -418,7 +418,7 @@ final class MochiSoloService
         }
     }
 
-    public function input(string $token,string $key,int $revision,string $id,int $percent=0,string $label='',string $image='',string $sequence='',?int $position=null): ?array
+    public function input(string $token,string $key,int $revision,string $id,int $percent=0,string $label='',string $image='',string $sequence='',?int $position=null,string $gameKey=''): ?array
     {
         if (!preg_match('/^[a-f0-9-]{36}$/D',$id) || !preg_match('/^[a-z0-9-]{1,32}$/D',$key)) {
             throw new DomainException('Invalid input.');
@@ -433,11 +433,25 @@ final class MochiSoloService
                 unset($_SESSION['mochi_solo']);
                 return null;
             }
+            // An interrupted response may already have committed, even in a previous session.
+            if ($persist && $gameKey!=='') {
+                $q=$this->db()->prepare('SELECT 1 FROM mochi_play_events e
+                    JOIN mochi_play_sessions s ON s.id=e.session_id
+                    WHERE s.profile_id=(SELECT profile_id FROM mochi_play_sessions WHERE id=?) AND e.input_id=? LIMIT 1');
+                $q->execute([$state['session_id'],$id]);
+                if ($q->fetchColumn()) {
+                    $this->db()->commit();
+                    return $this->view($state)+['receipt'=>$id];
+                }
+            }
             if ($state['status']!=='ACTIVE' || $revision!==$state['revision'] || $id===$state['last_input']) {
                 if ($persist) $this->db()->commit();
                 return $this->view($state);
             }
-            if ($persist) {
+            if ($gameKey!=='' && ($state['phase']!=='ARCADE' || ($state['content']??'')!==$gameKey)) {
+                throw new DomainException('Game no longer active.');
+            }
+            if ($persist && $gameKey==='') {
                 $q=$this->db()->prepare('SELECT id FROM mochi_play_events WHERE session_id=? AND input_id=?');
                 $q->execute([$state['session_id'],$id]);
                 if ($q->fetchColumn()) {
@@ -714,7 +728,7 @@ final class MochiSoloService
                 $this->db()->commit();
             }
             $_SESSION['mochi_solo']=$state;
-            return $this->view($state);
+            return $this->view($state)+($gameKey!==''?['receipt'=>$id]:[]);
         } catch (\Throwable $e) {
             if ($persist && $this->db()->inTransaction()) $this->db()->rollBack();
             throw $e;

@@ -15,6 +15,11 @@ $pond = $game === 'leap';
 $endless = in_array($game, \App\Services\MochiActivities::ENDLESS, true);
 $laps = $child && in_array($game, \App\Services\MochiActivities::LAPS, true);
 $arcade = !$pond && !$endless && $game !== 'cars';
+$version = match ($game) {
+    'neon' => 'neon-4',
+    'arcoiris' => 'rainbow-3',
+    default => 'fly-1',
+};
 header('Permissions-Policy: camera=(), microphone='.($child ? '(self)' : '()').', geolocation=()');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Cache-Control: private, no-store');
@@ -25,14 +30,14 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=<?= $game === 'neon' ? 'neon-4' : 'fly-1' ?>">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=<?= $version ?>">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=fly-1" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=fly-2" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=turns-1" defer></script>
     <?php if ($arcade): ?>
         <script src="<?= $base ?>arcade-scene.js?v=fly-1" defer></script>
     <?php else: ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $game === 'neon' ? 'neon-4' : 'fly-1' ?>" defer></script>
+        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $version ?>" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $laps ? ' laps' : '' ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">

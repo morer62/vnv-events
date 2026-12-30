@@ -301,6 +301,7 @@
     }
     window.addEventListener('message',receive);
     panel.back=()=>send({type:'back'});
+    panel.savedLocally=(level,stars)=>send({type:'sync',saved:true,localResult:{level,stars}});
     panel.sync=key=>send({type:'sync',progress:state.game_map,saved:key==='map-result',action:key,expiring:state.time.grace});
     stopArcade=cleanup;
     return panel;
@@ -825,18 +826,67 @@
     }
     if (focus && !player.classList.contains('remote-active')) el('title')?.focus({preventScroll:true});
   }
+  // A turn keeps its original ID until the server confirms it. Store game controls only.
+  const turnPrefix = () => 'mochi:turn:' + state.drawing_scope + ':';
+  let turnTime = 0;
+  function saveTurn(turn) {
+    try {
+      localStorage.setItem(turnPrefix() + turn.input_id, JSON.stringify(turn));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function removeTurn(turn) {
+    try {
+      localStorage.removeItem(turnPrefix() + turn.input_id);
+    } catch {}
+  }
+  function restoreTurns() {
+    if (!child || !state?.drawing_scope) return;
+    try {
+      const prefix = turnPrefix();
+      const turns = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key?.startsWith(prefix)) continue;
+        const turn = JSON.parse(localStorage.getItem(key));
+        if (turn?.action !== 'solo_input' || !turn.game || key !== prefix + turn.input_id) continue;
+        if (!isGameAction(turn.key) || !Object.hasOwn(window.MochiGames.games,turn.game)) continue;
+        turns.push(turn);
+      }
+      turns.sort((a, b) => a.time - b.time);
+      queued.push(...turns);
+      if (turns.length) turnTime = turns.at(-1).time;
+    } catch {}
+  }
+  const isGameAction = key => /^(friend-|map-|leap-|flight-|progress-|voice-|round-end$|home$)/.test(key);
+
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
-    if (pending || retryInput) {
-      const last=queued[queued.length-1];
-      if (last?.key==='friend-save' && last.extra.label===extra.label && ['friend-save','friend-advance','friend-map'].includes(key)) {
-        last.key=key;
-        last.percent+=percent;
-        last.extra=extra;
-      } else queued.push({key,percent,extra});
+    const turn={action:'solo_input',key,percent,...extra,input_id:crypto.randomUUID()};
+    if (child && state.phase==='ARCADE' && state.game_map && isGameAction(key)) {
+      turn.game=state.content;
+      turn.time=turnTime=Math.max(Date.now(),turnTime+1);
+      // Merge only turns still waiting in memory. An in-flight ID must never change its value.
+      const last=queued.at(-1);
+      if (last?.game===turn.game && last.key==='friend-save' && last.label===turn.label &&
+          ['friend-save','friend-advance','friend-map'].includes(key) && last.percent+percent<=100) {
+        const merged={...turn,input_id:last.input_id,time:last.time,percent:last.percent+percent};
+        if (saveTurn(merged)) {
+          queued[queued.length-1]=merged;
+          return;
+        }
+      }
+      if (saveTurn(turn) && key==='map-result' && !state.time.limited) {
+        stage.querySelector('.level-game')?.savedLocally?.(Number(extra.label),percent);
+      }
+    }
+    if (pending || retryInput || document.hidden || queued.length) {
+      queued.push(turn);
       return;
     }
-    request({action:'solo_input',key,percent,...extra,revision:state.revision,input_id:crypto.randomUUID()});
+    request(turn);
   }
   function voiceFor(key) {
     if (!state || state.status !== 'ACTIVE') return '';
@@ -853,6 +903,10 @@
   function showError() {
     if (child) {
       connectionLost=true;
+      if (['ARCADE','GAME','LESSON','CONTINUE','MISSION','REWARD'].includes(state?.phase)) {
+        el('notice').replaceChildren();
+        return;
+      }
       const message=t('Mochi está buscando la conexión…','Mochi is looking for the connection…');
       el('notice').replaceChildren(node('p','',message));
       if (el('parent-check').open) el('parent-error').textContent=message;
@@ -881,11 +935,12 @@
     if (pending || document.hidden) return;
     clearTimeout(pollTimer);
     data=retryInput??data;
+    if (data?.game) data.revision=state.revision;
     pending = true;
     const previous = state;
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), 8500);
-    if (data) {
+    if (data && !data.game) {
       stage.setAttribute('aria-busy','true');
       stage.querySelectorAll('button:not(#home)').forEach(item => item.setAttribute('aria-disabled','true'));
     }
@@ -897,6 +952,7 @@
       const video = stage.querySelector('video');
       const position=video && !video.ended && Number.isFinite(video.currentTime) ? Math.floor(video.currentTime) : null;
       if (data) {
+        if (data.action==='solo_input' && data.revision===undefined) data.revision=state.revision;
         if (position!==null) data.at=position;
         config.method = 'POST';
         config.body = new URLSearchParams({...data, csrf});
@@ -926,13 +982,24 @@
       }
       if (!response.ok || !body.ok || !Object.hasOwn(body,'state')) {
         if (child && response.status===400) {
-          queued.length=0;
+          if (data?.game) removeTurn(data);
+          else queued.length=0;
           return;
         }
         throw new Error();
       }
       if (child && (!body.state || body.state.demo)) throw new Error();
       state = body.state;
+      if (data?.game && state.receipt!==data.input_id) {
+        retryInput=data;
+        return;
+      }
+      if (data?.game) removeTurn(data);
+      if (child && !previous) restoreTurns();
+      // A delayed save must not reopen the game after the child has returned to the shelf.
+      if (data?.game && previous?.phase==='HOME' && queued.some(turn=>turn.key==='home')) {
+        state={...state,phase:'HOME',content:null,game_map:null};
+      }
       if (child && !previous && !initialView) restorePlace();
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
       const limitsChanged=previous?.time?.limited!==state?.time?.limited;
@@ -998,7 +1065,7 @@
           render();
         } else {
           childClock();
-          stage.querySelector('.level-game')?.sync?.(data?.key);
+          if (!queued.some(turn=>turn.game)) stage.querySelector('.level-game')?.sync?.(data?.key);
         }
       } else if (state?.status === 'ACTIVE') {
         const minutes = Math.ceil(state.seconds_remaining / 60);
@@ -1018,10 +1085,7 @@
     } finally {
       clearTimeout(timer);
       pending = false;
-      if (!retryInput && queued.length) {
-        const next=queued.shift();
-        input(next.key,next.percent,next.extra);
-      }
+      if (!retryInput && queued.length && !document.hidden) request(queued.shift());
       stage.removeAttribute('aria-busy');
       stage.querySelectorAll('[aria-disabled]').forEach(item => item.removeAttribute('aria-disabled'));
       if (!document.hidden && (connectionLost || (state && state.status !== 'ENDED'))) {
@@ -1133,6 +1197,10 @@
         if (state.content==='paint') shelf='';
         if (state.phase==='BOOK') window.MochiBooks.checkpoint?.();
         if (!queued.some(item=>item.key==='home')) input('home');
+        if (state.phase==='ARCADE' && (connectionLost || navigator.onLine===false)) {
+          state={...state,phase:'HOME',content:null,game_map:null};
+          render(true);
+        }
       }
       return;
     }
@@ -1176,7 +1244,8 @@
       activity=true;
     });
     window.addEventListener('pagehide',()=>{document.documentElement.hidden=true;});
-    window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
+    window.addEventListener('online',()=>{ if (child && !tour) request(); });
+  window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
   }
   el('reset').addEventListener('click', () => { if (!pending) input('reset'); });
   el('sound-toggle').addEventListener('click', () => {

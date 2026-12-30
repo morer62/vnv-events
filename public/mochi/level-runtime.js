@@ -963,7 +963,13 @@
     });
     let waiting = false;
     function sync(payload) {
-      if (friends && payload.progress) {
+      if (payload.localResult) {
+        const {level,stars}=payload.localResult;
+        if (stars>0) {
+          datos.e[level]=Math.max(stars,datos.e[level]||0);
+          datos.n=Math.max(datos.n,pond?Math.min(AJ.niveles,level+1):level+1);
+        }
+      } else if (friends && payload.progress) {
         const {n,s,k,r}=payload.progress;
         datos.n=Math.max(datos.n,n);
         friends.balance(s);

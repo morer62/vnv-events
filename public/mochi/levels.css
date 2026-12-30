@@ -300,6 +300,11 @@ body:has(#fin.on) .hud .pista {
   }
 }
 
+.arcoiris :is(#luego,#lugar,#son,.mundo .cartel,#ropab,#mic) {
+  box-shadow: 0 0 0 2px #1b3a4b30, 0 3px 10px #1b3a4b22;
+}
+.arcoiris .hud .pista { background: #425766; }
+
 /* Neon Cars uses a high-contrast dashboard on top of the illuminated track. */
 .neon .hud :is(.volver, .redondo, .dato, .tope) {
   color: #f5fcff;
