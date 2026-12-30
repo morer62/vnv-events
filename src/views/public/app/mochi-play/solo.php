@@ -33,7 +33,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=approvals-1">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=paint-1">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>

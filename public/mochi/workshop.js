@@ -68,7 +68,7 @@
   const inicio = () => {
     queue.then(() => window.frameElement?.dispatchEvent(new Event('workshop-exit')));
   };
-  let resize = null;
+  let resize = null, canvasObserver = null;
   window.addEventListener('resize', () => resize?.());
   window.addEventListener('message', (event) => {
     if (event.origin === location.origin && event.source === parent && event.data?.type === 'back')
@@ -322,6 +322,8 @@
     reloj = [];
     cancelAnimationFrame(cuadro);
     resize = null;
+    canvasObserver?.disconnect();
+    canvasObserver = null;
     $('t').textContent = t;
     m.innerHTML = h;
     atras = at;
@@ -614,20 +616,28 @@
       });
     };
     const di_ = () => {
-      const D = devicePixelRatio || 1,
-        r = c.getBoundingClientRect();
-      c.width = r.width * D;
-      c.height = r.height * D;
+      const D = Math.min(2, devicePixelRatio || 1),
+        r = c.getBoundingClientRect(),
+        width = Math.round(r.width * D),
+        height = Math.round(r.height * D);
+      if (!width || !height || (p && c.width === width && c.height === height)) return;
+      c.width = width;
+      c.height = height;
       const e = Math.min(c.width, c.height) * 0.96;
       V = { e, x: (c.width - e) / 2, y: (c.height - e) / 2 };
-      /* el papel ocupa toda la hoja: no hay ningún sitio donde el dedo no pinte */ const k = N / e,
+      const k = N / e,
         n = document.createElement('canvas');
       n.width = Math.ceil(c.width * k);
       n.height = Math.ceil(c.height * k);
       const z = n.getContext('2d', { willReadFrequently: true });
       z.fillStyle = '#fff';
       z.fillRect(0, 0, n.width, n.height);
-      if (p) z.drawImage(p, (n.width - p.width) / 2, (n.height - p.height) / 2);
+      if (p) {
+        // Keep the template aligned. A free drawing can extend to the edges of the page.
+        const scale = todo ? Math.min(n.width / p.width, n.height / p.height) : 1;
+        const w = p.width * scale, h = p.height * scale;
+        z.drawImage(p, (n.width - w) / 2, (n.height - h) / 2, w, h);
+      }
       z.setTransform(N / 100, 0, 0, N / 100, V.x * k, V.y * k);
       z.lineCap = z.lineJoin = 'round';
       p = n;
@@ -779,8 +789,9 @@
         ],
       );
     };
-    resize = di_;
     di_();
+    canvasObserver = new ResizeObserver(di_);
+    canvasObserver.observe(c);
   }
   /* ---------- LETRAS: cada trazo en el orden en que se enseña a escribir. 0 arriba, 50 la mitad, 100 el renglón ---------- */
   const cc = 'M46 60C34 44 6 48 6 75C6 102 34 106 46 90',
