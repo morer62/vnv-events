@@ -39,15 +39,46 @@ window.MochiScene = ({
   } = friends;
   const T = {
     ...friends.T,
+    d: [...friends.T.d, ...(LANG === 'es' ? ['Saltos', 'Vuelo', 'Alturas'] : ['Jumps', 'Flight', 'Heights'])],
     ...{
       es: { casi: '¡Casi!', ya: '¡Vuela!', sigue: 'Desde la bandera', plop: '¡PLOP!', alas: '¡A volar!' },
       en: { casi: 'So close!', ya: 'Fly!', sigue: 'Back to the flag', plop: 'SPLASH!', alas: 'Time to fly!' },
     }[LANG],
   };
+  const worlds = [
+    ...ORDEN.map((i) => M[i]),
+    {
+      name: LANG === 'es' ? 'Selva' : 'Jungle',
+      color: '#007d66',
+      c: ['#127368', '#70d9b8', '#ffe993'],
+      a: '#83d787', b: '#399563', mon: ['#349f86', '#207967'],
+      p: ['helecho', 'hongo'],
+    },
+    {
+      name: LANG === 'es' ? 'Cristales' : 'Crystals',
+      color: '#7243b6',
+      c: ['#151538', '#363374', '#b083dc'],
+      a: '#9277cc', b: '#5b408a', mon: ['#36326b', '#211c49'],
+      p: ['cristal', 'geoda'], luz: 1,
+    },
+    {
+      name: LANG === 'es' ? 'Cielo' : 'Sky',
+      color: '#be4b56',
+      c: ['#356add', '#79cffa', '#ffedc2'],
+      a: '#ffe9cf', b: '#ffbc92', mon: ['#bdcafd', '#91b7ef'],
+      p: ['globo', 'nube'],
+    },
+  ];
+  const mundo = (n) => Math.floor((n - 1) / AJ.porMundo) % worlds.length;
+  const bonus = LANG === 'es'
+    ? { mon: '+3', vida: '¡Vida!', vuelo: '¡Alas!', iman: '¡Imán!', escudo: '¡Escudo!', puente: '¡Camino!' }
+    : { mon: '+3', vida: 'Life!', vuelo: 'Wings!', iman: 'Magnet!', escudo: 'Shield!', puente: 'Path!' };
+  const tintes = { mon: '#ffdc53', vida: '#ff6689', vuelo: '#59b2fa', iman: '#be7cef', escudo: '#56e1cf', puente: '#8de063' };
   const AJ = {
     porMundo: 4,
     get niveles() {
-      return Math.ceil(Math.max(datos.n, 1) / 20) * 20;
+      const vuelta = worlds.length * this.porMundo;
+      return Math.ceil(Math.max(datos.n, 1) / vuelta) * vuelta;
     },
     vel: 6,
     acel: 34,
@@ -263,14 +294,270 @@ window.MochiScene = ({
       x.stroke();
     }
   });
+  // Each new landscape uses its own silhouettes on both the map and the course.
+  sp('helecho', 280, 300, (x) => {
+    for (let i = 0; i < 7; i++) {
+      x.save();
+      x.translate(140, 282);
+      x.rotate((i - 3) * 0.4);
+      x.scale(1, 1 - Math.abs(i - 3) * 0.15);
+      x.fillStyle = gr(x, 0, -220, 0, 0, '#e0ff82', '#30b983', '#07545a');
+      x.beginPath();
+      x.moveTo(0, 0);
+      x.bezierCurveTo(-48, -75, -42, -179, 0, -232);
+      x.bezierCurveTo(44, -166, 50, -63, 0, 0);
+      x.fill();
+      x.strokeStyle = '#f7ffad80';
+      x.lineWidth = 4;
+      x.beginPath();
+      x.moveTo(0, -7);
+      x.lineTo(0, -212);
+      x.stroke();
+      x.restore();
+    }
+  });
+  sp('hongo', 220, 235, (x) => {
+    x.fillStyle = gr(x, 60, 0, 160, 0, '#efac86', '#fff9d8', '#ffb88a');
+    x.beginPath();
+    rr(x, 75, 93, 70, 138, 34);
+    x.fill();
+    x.fillStyle = gr(x, 0, 15, 0, 130, '#ffb034', '#ff6679', '#aa345d');
+    x.beginPath();
+    x.moveTo(9, 117);
+    x.bezierCurveTo(15, -19, 205, -19, 211, 117);
+    x.quadraticCurveTo(110, 146, 9, 117);
+    x.fill();
+    for (const [a,b,r] of [[71,60,15],[132,44,13],[107,97,18],[172,89,11],[44,99,8]]) {
+      bola(x,a,b,r,'#fffdf2','#ffefce');
+    }
+  });
+  function gemas(x, colors) {
+    for (const [a, h, angle] of [[58,155,-0.5],[111,237,0.04],[174,138,0.5]]) {
+      x.save();
+      x.translate(a, 245);
+      x.rotate(angle);
+      for (const [i, c] of colors.entries()) {
+        x.fillStyle = c;
+        x.beginPath();
+        x.moveTo(0, -h);
+        x.lineTo(i ? 34 : -34, -h * 0.68);
+        x.lineTo(i ? 30 : -30, 0);
+        x.lineTo(0, -h * 0.55);
+        x.fill();
+      }
+      x.fillStyle = '#ffffff8a';
+      x.beginPath();
+      x.moveTo(0, -h);
+      x.lineTo(-34, -h * 0.68);
+      x.lineTo(0, -h * 0.55);
+      x.fill();
+      x.restore();
+    }
+  }
+  sp('cristal', 230, 250, (x) => gemas(x, ['#5eeaf4','#4786e8']));
+  sp('geoda', 230, 250, (x) => gemas(x, ['#ff8ed9','#9252df']));
+  sp('globo', 200, 270, (x) => {
+    x.fillStyle = gr(x, 0, 20, 0, 200, '#ffdd81','#ff767d','#bd3452');
+    x.beginPath();
+    x.moveTo(85, 196);
+    x.bezierCurveTo(-112, -50, 312, -50, 115, 196);
+    x.fill();
+    x.fillStyle = '#fff4cd';
+    x.beginPath();
+    x.moveTo(93, 196);
+    x.bezierCurveTo(12, -50, 188, -50, 107, 196);
+    x.fill();
+    x.strokeStyle = '#6f4343';
+    x.lineWidth = 4;
+    x.beginPath();
+    x.moveTo(85, 196);
+    x.lineTo(80, 229);
+    x.moveTo(115, 196);
+    x.lineTo(120, 229);
+    x.stroke();
+    x.fillStyle = '#a05c32';
+    x.fillRect(76, 225, 48, 28);
+  });
+  sp('nube', 260, 144, (x) => {
+    x.fillStyle = gr(x, 0, 26, 0, 140, '#fff','#fffcf5','#bbc5fd');
+    x.beginPath();
+    for (const [a,b,r] of [[55,96,42],[113,70,61],[180,84,49],[219,100,35]]) {
+      x.moveTo(a+r,b);
+      x.arc(a,b,r,0,7);
+    }
+    x.fill();
+  });
+
+  // Three opponents with distinct silhouettes and movement.
+  sp('cangrejo', 220, 168, (x) => {
+    for (const side of [-1, 1]) {
+      x.save();
+      x.translate(110, 0);
+      x.scale(side, 1);
+      x.strokeStyle = '#bc3823';
+      x.lineWidth = 10;
+      for (let i = 0; i < 3; i++) {
+        x.beginPath();
+        x.moveTo(23 + i*12, 120);
+        x.lineTo(35 + i*19, 151);
+        x.stroke();
+      }
+      x.beginPath();
+      x.moveTo(55, 100);
+      x.lineTo(80, 77);
+      x.stroke();
+      x.fillStyle = '#ff6338';
+      x.beginPath();
+      x.arc(80, 50, 27, -0.5, Math.PI * 1.5);
+      x.lineTo(80, 50);
+      x.fill();
+      x.restore();
+    }
+    x.fillStyle = gr(x,0,72,0,140,'#ffbc57','#ff653b','#d33528');
+    x.beginPath();
+    x.ellipse(110,104,70,41,0,0,7);
+    x.fill();
+    for (const a of [89,131]) {
+      bola(x,a,65,18,'#fff','#fff','#ffdbce');
+      bola(x,a-4,68,8,'#45526a','#19253b');
+    }
+    x.strokeStyle = '#792022';
+    x.lineWidth = 5;
+    x.beginPath();
+    x.arc(110, 110, 15, 0.35, 2.8);
+    x.stroke();
+  });
+  sp('saltarin', 188, 158, (x) => {
+    x.fillStyle = gr(x,0,22,0,148,'#f9ffae','#8adb31','#229a68');
+    x.beginPath();
+    x.moveTo(18, 130);
+    x.bezierCurveTo(0, -10, 183, -10, 170, 130);
+    x.quadraticCurveTo(94,166,18,130);
+    x.fill();
+    for (const a of [62,126]) {
+      bola(x,a,74,18,'#fff','#fff','#b3edab');
+      bola(x,a-3,78,9,'#45526a','#19253b');
+      bola(x,a-6,74,3,'#fff','#fff');
+    }
+    x.fillStyle = '#fff9';
+    x.beginPath();
+    x.ellipse(68,35,22,7,-0.45,0,7);
+    x.fill();
+    x.strokeStyle = '#174d3d';
+    x.lineWidth = 5;
+    x.beginPath();
+    x.arc(94, 95, 13, 0.4, 2.8);
+    x.stroke();
+  });
+  sp('murcielago', 240, 158, (x) => {
+    for (const side of [-1, 1]) {
+      x.save();
+      x.translate(120, 0);
+      x.scale(side, 1);
+      x.fillStyle = gr(x, 0, 12, 0, 124, '#ac8dea', '#7950bd', '#4e2d76');
+      x.beginPath();
+      x.moveTo(21, 80);
+      x.quadraticCurveTo(67, 18, 116, 25);
+      x.lineTo(100, 113);
+      x.quadraticCurveTo(84, 76, 58, 119);
+      x.quadraticCurveTo(45, 84, 26, 130);
+      x.fill();
+      x.beginPath();
+      x.moveTo(12, 65);
+      x.lineTo(38, 15);
+      x.lineTo(44, 78);
+      x.fill();
+      x.restore();
+    }
+    bola(x,120,93,45,'#d6c3ff','#8467ee','#4c34a9');
+    for (const a of [103,137]) {
+      bola(x,a,86,13,'#fff','#eee6ff');
+      bola(x,a-3,89,6,'#32476c','#151c37');
+    }
+    x.fillStyle = '#fff';
+    x.beginPath();
+    x.moveTo(103,109);
+    x.lineTo(112,109);
+    x.lineTo(108,119);
+    x.moveTo(128,109);
+    x.lineTo(137,109);
+    x.lineTo(132,119);
+    x.fill();
+  });
+  // The icon on the box previews the power. It pops out above the block on impact.
+  for (const type of Object.keys(tintes)) {
+    sp('bonus-' + type, 120, 120, (x) => {
+      x.fillStyle = tintes[type];
+      x.strokeStyle = '#fff';
+      x.lineWidth = 7;
+      x.beginPath();
+      if (type === 'mon') {
+        x.drawImage(S.estrella, 0, 0, 120, 120);
+        return;
+      }
+      if (type === 'vida') {
+        x.moveTo(60, 109);
+        x.bezierCurveTo(-48, 24, 41, -4, 60, 39);
+        x.bezierCurveTo(79, -4, 168, 24, 60, 109);
+      } else if (type === 'escudo') {
+        x.moveTo(60, 7);
+        x.lineTo(104, 24);
+        x.quadraticCurveTo(106, 91, 60, 111);
+        x.quadraticCurveTo(14, 91, 16, 24);
+        x.closePath();
+      } else if (type === 'iman') {
+        x.moveTo(18, 17);
+        x.lineTo(18, 64);
+        x.bezierCurveTo(18, 121, 102, 121, 102, 64);
+        x.lineTo(102, 17);
+        x.lineTo(76, 17);
+        x.lineTo(76, 62);
+        x.bezierCurveTo(76, 84, 44, 84, 44, 62);
+        x.lineTo(44, 17);
+        x.closePath();
+      } else if (type === 'vuelo') {
+        x.moveTo(14, 103);
+        x.quadraticCurveTo(13, 33, 105, 12);
+        x.quadraticCurveTo(93, 67, 59, 72);
+        x.lineTo(80, 79);
+        x.quadraticCurveTo(63, 101, 14, 103);
+      } else {
+        x.moveTo(22, 102);
+        x.lineTo(22, 58);
+        x.quadraticCurveTo(22, 11, 60, 11);
+        x.quadraticCurveTo(98, 11, 98, 58);
+        x.lineTo(98, 102);
+        x.lineTo(78, 102);
+        x.lineTo(78, 56);
+        x.quadraticCurveTo(60, 17, 42, 56);
+        x.lineTo(42, 102);
+        x.closePath();
+      }
+      x.fill();
+      x.stroke();
+    });
+  }
+  sp('resorte', 180, 72, (x) => {
+    x.strokeStyle = '#445876';
+    x.lineWidth = 8;
+    x.beginPath();
+    x.moveTo(30, 66);
+    x.lineTo(146, 47);
+    x.lineTo(28, 31);
+    x.lineTo(146, 14);
+    x.stroke();
+    x.fillStyle = gr(x, 0, 0, 0, 31, '#ffed83', '#fd7245', '#be384e');
+    x.beginPath();
+    rr(x, 3, 2, 174, 30, 14);
+    x.fill();
+    x.fillStyle = '#fff8cc';
+    x.fillRect(22, 6, 136, 5);
+  });
   /* ============ NIVELES INFINITOS ============ */
   function crea(n, sem = 0) {
     const R = azar(n * 6101 + sem * 97 + 11),
-      L = { n, su: [], pl: [], ca: [], mo: [], bi: [], ban: [0], largo: 0 },
-      dif = n;
-    let x = 0,
-      y = 0,
-      a = 0;
+      L = { n, su: [], pl: [], ca: [], mo: [], bi: [], ban: [0], largo: 0 };
+    let x = 0, y = 0;
     const mon = (x, y) => L.mo.push({ x, y }),
       ent = (a, b) => a + ((R() * (b - a + 1)) | 0);
     const suelo = (w) => {
@@ -285,6 +572,7 @@ window.MochiScene = ({
           a,
           b,
           y,
+          y0: y,
           t,
           d: R() < 0.5 ? -1 : 1,
           f: R() * 6,
@@ -293,14 +581,28 @@ window.MochiScene = ({
       fila = (x, y, k) => {
         for (let i = 0; i < k; i++) mon(x + i, y);
       };
-    const quien = () => (dif > 4 && R() < 0.35 ? 'erizo' : 'caracol');
+    const caja = (x, y, c) => {
+      const block = { x, y, w: 1, h: 1, c, g: 0 };
+      L.ca.push(block);
+      return block;
+    };
+    const quien = () => {
+      const w = mundo(n);
+      if (n > 4 && R() < 0.2) return 'erizo';
+      if (w === 1 && R() < 0.8) return 'cangrejo';
+      if (n >= 3 && R() < (w === 5 ? 0.85 : 0.38)) return 'saltarin';
+      return 'caracol';
+    };
     const T_ = {
       llano() {
         const w = ent(5, 7),
           x0 = x;
         suelo(w);
         fila(x0 + 1.5, y + 0.7, 3);
-        if (R() < AJ.bichos(n)) bicho(x0 + 1, x0 + w - 1, quien());
+        if (x0 === 6 || R() < AJ.bichos(n)) {
+          const first = mundo(n) === 1 ? 'cangrejo' : n < 3 ? 'caracol' : 'saltarin';
+          bicho(x0 + 2, x0 + w - 1, x0 === 6 ? first : quien());
+        }
       },
       hueco() {
         const w = 2 + R() * Math.min(1.6, 0.4 + n * 0.08);
@@ -312,9 +614,12 @@ window.MochiScene = ({
         const x0 = x,
           k = ent(2, 3);
         suelo(k + 5);
-        for (let i = 0; i < k; i++)
-          L.ca.push({ x: x0 + 2 + i * 1.05, y: y + 2.7, w: 1, h: 1, c: R() < 0.22 ? 'vida' : 'mon', g: 0 });
-        if (R() < AJ.bichos(n)) bicho(x0 + 1, x0 + k + 4, 'caracol');
+        const premios = ['mon', 'vida', 'iman', 'escudo', 'vuelo'];
+        for (let i = 0; i < k; i++) {
+          const c = i === 0 ? 'mon' : premios[ent(1, n < 3 ? 2 : 4)];
+          caja(x0 + 2 + i * 1.15, y + 2.2, c);
+        }
+        if (R() < AJ.bichos(n)) bicho(x0 + k + 3, x0 + k + 4.5, 'caracol');
       },
       escalon() {
         const s = y <= 0 ? ent(1, 2) : y >= 3 ? -ent(1, 3) : R() < 0.5 ? 1 : -1;
@@ -369,6 +674,27 @@ window.MochiScene = ({
           if (R() < AJ.bichos(n)) bicho(x0 + 1.6, x0 + 3.2, 'caracol');
         }
       },
+      rebote() {
+        const x0 = x;
+        suelo(10);
+        L.pl.push({ x: x0 + 1.6, w: 1.5, y: y + 0.35, muelle: true });
+        L.pl.push({ x: x0 + 4.8, w: 3.7, y: y + 3.6 });
+        fila(x0 + 5.2, y + 4.4, 3);
+        mon(x0 + 3.5, y + 2.5);
+        bicho(x0 + 4, x0 + 8, quien());
+      },
+      pasarela() {
+        const x0 = x;
+        suelo(12);
+        const llave = caja(x0 + 1.8, y + 2.05, 'puente');
+        // The bridge is an optional upper route. The ground route always stays open.
+        for (let i = 0; i < 3; i++) {
+          const px = x0 + 3.3 + i * 2.55;
+          L.pl.push({ x: px, w: 2.55, y: y + 2.4, llave });
+          L.mo.push({ x: px + 1.25, y: y + 3.15, llave });
+        }
+        bicho(x0 + 5, x0 + 10, quien());
+      },
       abejas() {
         const x0 = x;
         suelo(7);
@@ -379,7 +705,8 @@ window.MochiScene = ({
             b: 0,
             y: y + 1.7,
             y0: y + 1.7,
-            t: 'abeja',
+            x0: x0 + 3 + i * 2.5,
+            t: n >= 9 && (mundo(n) === 6 || (i === 0 && n % 2 === 0)) ? 'murcielago' : 'abeja',
             f: R() * 6,
             d: -1,
             v: 1,
@@ -387,18 +714,28 @@ window.MochiScene = ({
         fila(x0 + 1.5, y + 0.7, 4);
       },
     };
+    // The first gift is visible even on a narrow phone and has room for a full jump.
     suelo(6);
+    const first = ['mon', 'vida', 'vuelo', 'iman', 'escudo'][(n - 1) % 5];
+    caja(3.65, 2.1, first);
+    mon(2.8, 0.65);
     const op = ['llano', 'hueco', 'regalos', 'escalon'];
-    if (n > 1) op.push('tocones', 'repisa');
-    if (n > 2) op.push('puentes', 'escalera', 'hueco');
+    if (n > 1) op.push('tocones', 'repisa', 'rebote');
+    if (n > 2) op.push('puentes', 'escalera', 'hueco', 'pasarela');
     if (n > 4) op.push('abejas', 'puentes');
-    if (n > 8) op.push('hueco', 'abejas', 'puentes');
+    if (n > 8) op.push('hueco', 'abejas', 'puentes', 'pasarela');
+    const obligatorios = ['llano', 'regalos'];
+    if (n >= 2) obligatorios.push('rebote');
+    if (n >= 3) obligatorios.push('pasarela');
+    if (n >= 5) obligatorios.push('abejas');
     let u = '';
     const k = AJ.trozos(n);
     for (let i = 0; i < k; i++) {
-      let q;
-      do q = op[(R() * op.length) | 0];
-      while (q === u);
+      let q = obligatorios[i];
+      if (!q) {
+        do q = op[(R() * op.length) | 0];
+        while (q === u);
+      }
       u = q;
       if (i && i % Math.ceil(k / 3) === 0) {
         suelo(1.5);
@@ -476,6 +813,7 @@ window.MochiScene = ({
         }
       for (const o of L.pl)
         if (
+          (!o.llave || o.llave.ab) &&
           s.x + ANC * 0.8 > o.x &&
           s.x - ANC * 0.8 < o.x + o.w &&
           s.y >= o.y - 0.06 &&
@@ -494,6 +832,12 @@ window.MochiScene = ({
           s.ev = 'caja';
           s.caja = o;
         }
+    if (pl?.muelle) {
+      su = false;
+      s.vy = 19.5;
+      s.ev = 'muelle';
+      pl = null;
+    }
     if (su) {
       if (!s.su && s.vy < -3) s.ev = 'cae';
       s.vy = 0;
@@ -514,13 +858,11 @@ window.MochiScene = ({
   /* ¿se puede llegar al final? Busca un camino corriendo y saltando */
   function llega(n, L) {
     const v = new Set();
-    let mejor = 0,
-      c = 0;
+    let c = 0;
     const st = [{ x: 1.5, y: 0, vx: 0, vy: 0, su: true, ja: 0, co: 0, m: 1 }];
-    const LQ = { ...L, pl: L.pl.map((p) => ({ ...p, x: p.x0, m: 0 })) };
+    const LQ = { ...L, pl: L.pl.map((p) => ({ ...p, x: p.x0 ?? p.x, m: 0 })) };
     while (st.length && c++ < 40000) {
       const a = st.pop();
-      mejor = Math.max(mejor, a.x);
       if (a.x >= L.largo) return true;
       const k =
         ((a.x * 3) | 0) +
@@ -540,8 +882,8 @@ window.MochiScene = ({
       ]) {
         const s = { ...a };
         let mal = 0;
-        for (let q = 0; q < 8 && !mal; q++) {
-          fis(s, e, LQ, 1 / 60);
+        for (let q = 0; q < 16 && !mal; q++) {
+          fis(s, e, LQ, PA);
           if (s.ev === 'hueco') mal = 1;
         }
         if (!mal) st.push(s);
@@ -593,11 +935,14 @@ window.MochiScene = ({
     co: 0,
     m: 1,
     vu: 0,
+    iman: 0,
+    escudo: false,
   });
   function arranca(n) {
     session.reset();
     clear();
     K.l = K.r = K.j = 0;
+    J.toque = false;
     nivel = n;
     L = nivelDe(n);
     Object.assign(J, {
@@ -624,7 +969,8 @@ window.MochiScene = ({
     cielo = null;
     par = [];
     clear();
-    dice({ s: T.niv + ' ' + n, t: 1.3, g: 0.9 });
+    const w = mundo(n);
+    dice({ s: T.niv + ' ' + n, b: worlds[w].name || T.w[w], t: 1.4, g: 0.8 });
     cierra();
   }
   function cierra() {
@@ -657,8 +1003,71 @@ window.MochiScene = ({
       $('pide').classList.add('on');
     }
   }
+  function abrir(c, s) {
+    c.ab = true;
+    c.g = 0.32;
+    c.show = 1.1;
+    c.reward = c.c;
+    if (c.c === 'vida' && J.vida < AJ.corazones) {
+      J.vida++;
+      son.muelle();
+    } else if (c.c === 'vuelo') {
+      s.vu = 5;
+      son.burbuja();
+    } else if (c.c === 'iman') {
+      s.iman = 7;
+      son.pasa();
+    } else if (c.c === 'escudo' && !s.escudo) {
+      s.escudo = true;
+      son.burbuja();
+    } else if (c.c === 'puente') {
+      son.bandera();
+      for (const p of L.pl) {
+        if (p.llave === c) chispa(p.x + p.w / 2, p.y, 7, ['#7fe69a', '#ffdf73']);
+      }
+    } else {
+      c.reward = 'mon';
+      estrella(3);
+    }
+    chispa(c.x + 0.5, c.y + 1.1, 16, [tintes[c.reward], '#fff', '#ffd84d']);
+    J.sac = 0.08;
+  }
+  function mueveBicho(b, q, dt) {
+    if (b.t === 'abeja') {
+      b.y = b.y0 + Math.sin(J.t * 2.2 + b.f) * 1.1;
+      return;
+    }
+    if (b.t === 'murcielago') {
+      // A pause overhead telegraphs the dive.
+      const phase = (J.t + b.f) % 3;
+      b.aviso = phase < 0.55;
+      const dive = Math.sin(Math.PI * Math.max(0, phase - 0.55) / 2.45);
+      b.y = b.y0 + 1.1 - 2.58 * dive;
+      b.x = b.x0 + 1.1 * Math.cos(phase * Math.PI * 2 / 3);
+      return;
+    }
+    if (Math.abs(b.x - q.x) > 16) return;
+    const phase = (J.t + b.f) % 1.8;
+    if (b.t === 'saltarin') {
+      b.y = b.y0 + 1.45 * Math.sin(Math.PI * Math.max(0, phase - 0.7) / 1.1);
+      b.aviso = phase > 0.4 && phase < 0.7;
+    }
+    const speed = b.t === 'cangrejo' ? (phase < 0.6 ? 0 : 1.8) : 1;
+    b.x += b.d * b.v * speed * dt;
+    if (b.x <= b.a || b.x >= b.b) {
+      b.x = Math.max(b.a, Math.min(b.x, b.b));
+      b.d = b.x === b.a ? 1 : -1;
+    }
+  }
   function hiere(o, hueco) {
     if (!hueco && J.inm > 0) return;
+    if (!hueco && J.s.escudo) {
+      J.s.escudo = false;
+      J.inm = 1.5;
+      son.burbuja();
+      chispa(J.s.x, J.s.y + 0.5, 22, ['#78f5ff','#fff']);
+      return;
+    }
     J.vida--;
     J.sac = 0.3;
     son.golpe();
@@ -677,9 +1086,8 @@ window.MochiScene = ({
     J.hie = 0.12;
     chispa(s.x, s.y + 0.4, 14, ['#ff8fa8', '#fff']);
     if (hueco) {
-      const v = s.vu;
       J.s = nace(J.seg[0]);
-      J.s.vu = v;
+      Object.assign(J.s, { vu: s.vu, iman: s.iman, escudo: s.escudo });
       J.s.y = J.seg[1];
       son.burbuja();
     } else {
@@ -707,7 +1115,10 @@ window.MochiScene = ({
       p.vy -= 20 * dt;
     }
     par = par.filter((p) => p.t > 0);
-    for (const c of L.ca) c.g = Math.max(0, c.g - dt);
+    for (const c of L.ca) {
+      c.g = Math.max(0, c.g - dt);
+      if (c.show > 0) c.show -= dt;
+    }
     for (const b of L.bi) if (b.k) b.k += dt;
     if (J.pide > 0) {
       J.pide -= dt;
@@ -767,15 +1178,21 @@ window.MochiScene = ({
     }
     if (J.modo !== 'juega') return;
     s.vu = Math.max(0, s.vu - dt);
+    s.iman = Math.max(0, s.iman - dt);
     J.ac = Math.min(0.05, (J.ac || 0) + dt);
     while (J.ac >= PA) {
       J.ac -= PA;
       mueveP(L, J.t, PA);
-      fis(s, K, L, PA);
+      fis(s, J.toque ? { ...K, j: 1 } : K, L, PA);
+      J.toque = false;
       if (s.ev === 'salta') {
         son.salto();
         J.sq = 0.14;
         chispa(s.x, s.y + 0.1, 4, '#ffffffb0');
+      } else if (s.ev === 'muelle') {
+        son.muelle();
+        J.sq = 0.18;
+        chispa(s.x, s.y, 14, ['#ff9ace', '#fff', '#ffda54']);
       } else if (s.ev === 'ala') {
         nota(700, 0.12, 0.1, 'sine', 0, session.mas, 1100);
         chispa(s.x, s.y + 0.2, 3, '#bfeaff');
@@ -784,18 +1201,7 @@ window.MochiScene = ({
         J.sq = -0.14;
         chispa(s.x, s.y + 0.1, 3, '#ffffffa0');
       } else if (s.ev === 'caja' && !s.caja.ab) {
-        const c = s.caja;
-        c.ab = 1;
-        c.g = 0.25;
-        if (c.c === 'vida' && J.vida < AJ.corazones) {
-          J.vida++;
-          son.muelle();
-          chispa(c.x + 0.5, c.y + 1.3, 14, ['#ff5d86', '#fff']);
-        } else {
-          estrella(3);
-          chispa(c.x + 0.5, c.y + 1.3, 14, ['#ffd84d', '#fff3a8']);
-        }
-        J.sac = 0.08;
+        abrir(s.caja, s);
       } else if (s.ev === 'hueco') {
         hiere(null, 1);
         if (J.modo !== 'juega') break;
@@ -813,21 +1219,22 @@ window.MochiScene = ({
       if (o) J.seg = [q.x - 0.3, o.y];
     }
     if (q.su && Math.abs(q.vx) > 1) J.pie += dt * Math.abs(q.vx) * 2.6;
-    for (const m of L.mo)
-      if (!m.ok && Math.abs(m.x - q.x) < 0.6 && Math.abs(m.y - q.y - 0.35) < 0.7) {
+    for (const m of L.mo) {
+      if (m.ok || (m.llave && !m.llave.ab)) continue;
+      if (q.iman > 0 && Math.hypot(q.x - m.x, q.y + 0.35 - m.y) < 3.7) {
+        const pull = Math.min(1, dt * 10);
+        m.x += (q.x - m.x) * pull;
+        m.y += (q.y + 0.35 - m.y) * pull;
+      }
+      if (Math.abs(m.x - q.x) < 0.6 && Math.abs(m.y - q.y - 0.35) < 0.7) {
         m.ok = 1;
         estrella();
         chispa(m.x, m.y, 4, ['#ffd84d', '#fff3a8']);
       }
+    }
     for (const b of L.bi) {
       if (b.k) continue;
-      if (b.t === 'abeja') {
-        b.y = b.y0 + Math.sin(J.t * 2.2 + b.f) * 1.1;
-      } else {
-        if (Math.abs(b.x - q.x) < 16) b.x += b.d * b.v * dt;
-        if (b.x < b.a) b.d = 1;
-        if (b.x > b.b) b.d = -1;
-      }
+      mueveBicho(b, q, dt);
       const dx = Math.abs(b.x - q.x),
         al = b.t === 'abeja' ? 0.7 : 0.72;
       if (dx < 0.62 && q.y < b.y + al && q.y + AL > b.y + 0.08) {
@@ -835,6 +1242,7 @@ window.MochiScene = ({
           b.k = 0.001;
           q.vy = K.j ? 14 : 10.5;
           q.su = false;
+          q.pl = null;
           son.bum();
           estrella(2);
           chispa(b.x, b.y + 0.4, 12, ['#fff', '#ffd84d', '#ff8fc4']);
@@ -857,7 +1265,7 @@ window.MochiScene = ({
       J.pide = 0;
       session.oye = false;
       $('pide').classList.remove('on');
-      J.s.vu = 0;
+      J.s.vu = J.s.iman = 0;
       subeNivel();
     }
     pintaHud();
@@ -877,6 +1285,9 @@ window.MochiScene = ({
     ['#ffffff', '#b5d2ec', '#7fa6cc'],
     ['#ff9cc8', '#b5623a', '#84401f'],
     ['#7ee0ff', '#454ca0', '#272b63'],
+    ['#9bed57', '#30795e', '#134740'],
+    ['#cba3fc', '#6653ae', '#362c76'],
+    ['#fff7de', '#efae88', '#ab6495'],
   ];
   function fondoMundo(m, mun, u, sue, y0) {
     g.fillStyle = gr(g, 0, 0, 0, sue, cs(cielo[0]), cs(cielo[1]), cs(cielo[2]));
@@ -893,7 +1304,7 @@ window.MochiScene = ({
         );
       }
       g.globalAlpha = 1;
-      bola(g, W * 0.84, H * 0.16, H * 0.055, '#fffbe6', '#ffe9a3');
+      if (m !== worlds[6]) bola(g, W * 0.84, H * 0.16, H * 0.055, '#fffbe6', '#ffe9a3');
     } else {
       bola(g, W * 0.86, H * 0.17, H * 0.06, '#fffbe0', '#ffe27a');
       g.fillStyle = '#ffffffd8';
@@ -936,9 +1347,97 @@ window.MochiScene = ({
     }
   }
 
+  function detalles(w, u, X, Y, vx) {
+    // A second, slower layer behind the platforms gives each world a different skyline.
+    const start = Math.floor(cam.x / 8) - 1;
+    for (let i = start; i <= start + vx / 8 + 3; i++) {
+      const a = X(i * 8 + 1.5);
+      if (w === 5) {
+        g.strokeStyle = '#105f4e99';
+        g.lineWidth = u * 0.06;
+        g.beginPath();
+        g.moveTo(a, -10);
+        g.quadraticCurveTo(a - u, H * 0.32, a + 0.8 * u, H * 0.42);
+        g.stroke();
+        for (let k = 0; k < 5; k++) {
+          const y = H * (0.11 + k * 0.06);
+          g.fillStyle = k % 2 ? '#158761a6' : '#4eb87299';
+          g.beginPath();
+          g.ellipse(a + (k % 2 ? 0.35 : -0.35) * u, y, u * 0.44, u * 0.17, k % 2 ? 0.6 : -0.6, 0, 7);
+          g.fill();
+        }
+      } else if (w === 6) {
+        g.fillStyle = '#161537c4';
+        g.beginPath();
+        g.moveTo(a - 2 * u, -10);
+        g.lineTo(a, H * (i % 2 ? 0.25 : 0.32));
+        g.lineTo(a + u, H * 0.11);
+        g.lineTo(a + 2 * u, H * 0.21);
+        g.lineTo(a + 4 * u, -10);
+        g.fill();
+      } else if (w === 7) {
+        g.drawImage(S.nube, a, Y(3.7), u * 3.4, u * 1.7);
+        g.drawImage(S.globo, a + 4 * u, Y(5.3), u * 1.7, u * 2.3);
+      }
+      const float = calma ? 0 : Math.sin(J.t * 1.6 + i) * 0.12;
+      const r = u * 0.05;
+      for (let k = 0; k < 4; k++) {
+        const x = a + (k * 1.9) * u;
+        const y = Y(1.2 + k * 0.9 + float);
+        g.fillStyle = w === 5 ? '#ffff7d' : '#ffffffa1';
+        g.beginPath();
+        g.arc(x, y, r, 0, 7);
+        g.fill();
+      }
+    }
+  }
+
+  function dibujaCaja(c, x, y, u) {
+    const b = c.g > 0 ? Math.sin((c.g / 0.32) * Math.PI) * 0.35 : 0;
+    const top = y - b * u;
+    g.drawImage(S[c.ab ? 'vacio' : 'regalo'], x, top, u, u);
+    if (!c.ab) {
+      const scale = calma ? 0.58 : 0.58 + Math.sin(J.t * 4 + c.x) * 0.04;
+      g.drawImage(S['bonus-' + c.c], x + u * (1 - scale) / 2, y + 0.34 * u, u * scale, u * scale);
+      if (nivel === 1 && c === L.ca[0] && J.s.x < c.x + 1) {
+        const offset = calma ? 0 : Math.sin(J.t * 5) * 0.08 * u;
+        g.save();
+        g.translate(x + u / 2, y + u * 1.25 + offset);
+        g.lineJoin = g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(-u * 0.14, u * 0.14);
+        g.lineTo(0, 0);
+        g.lineTo(u * 0.14, u * 0.14);
+        g.moveTo(0, 0);
+        g.lineTo(0, u * 0.32);
+        g.strokeStyle = '#1b3a4b';
+        g.lineWidth = u * 0.13;
+        g.stroke();
+        g.strokeStyle = '#fff';
+        g.lineWidth = u * 0.064;
+        g.stroke();
+        g.restore();
+      }
+      return;
+    }
+    if (!(c.show > 0)) return;
+    const t = 1 - c.show / 1.1;
+    const h = y - u * (0.75 + Math.min(1,t * 3) * 0.8);
+    g.save();
+    g.globalAlpha = Math.min(1, c.show * 4);
+    g.drawImage(S['bonus-' + c.reward], x + 0.05 * u, h, 0.9 * u, 0.9 * u);
+    g.font = '700 ' + Math.max(17 * D, u * 0.48) + 'px Fredoka, sans-serif';
+    g.textAlign = 'center';
+    g.lineWidth = 5 * D;
+    g.strokeStyle = '#1b3a4b';
+    g.strokeText(bonus[c.reward], x + u / 2, h - u * 0.1);
+    g.fillStyle = '#fff';
+    g.fillText(bonus[c.reward], x + u / 2, h - u * 0.1);
+    g.restore();
+  }
   function pinta(dt) {
-    const w = (((nivel - 1) / AJ.porMundo) | 0) % 5,
-      m = M[ORDEN[w]],
+    const w = mundo(nivel),
+      m = worlds[w],
       s = J.s,
       ve = W < H,
       u = Math.min(H / 9.5, W / (ve ? 7.4 : 12.5)),
@@ -960,11 +1459,12 @@ window.MochiScene = ({
       Math.round((Math.random() - 0.5) * sa),
     );
     fondoMundo(m, cam.x + nivel * 40, u, base, Y(0) + u * 0.4);
+    detalles(w, u, X, Y, vx);
     const [t0, t1, t2] = TIE[w],
       vi = (x, wd = 1) => x + wd > cam.x - 1 && x < cam.x + vx + 1;
     {
       const y = Y(-0.75);
-      g.fillStyle = ['#3b9ae0', '#1f9fc4', '#5d9fd8', '#e76aa8', '#2b2f7d'][w];
+      g.fillStyle = ['#3b9ae0', '#1f9fc4', '#5d9fd8', '#e76aa8', '#2b2f7d', '#176c60', '#271b58', '#89bcf2'][w];
       g.fillRect(-30, y, W + 60, H - y + 60);
       g.fillStyle = '#ffffff55';
       for (let i = -1; i < vx + 2; i++) {
@@ -1000,24 +1500,59 @@ window.MochiScene = ({
           }
           continue;
         }
-        g.fillStyle = gr(g, 0, y, 0, H, t1, t2);
+        g.fillStyle = gr(g, 0, y, 0, y + u * 3.6, t1, t2);
         g.beginPath();
         rr(g, x, y, wd, H - y + 60, u * 0.22);
         g.fill();
-        g.fillStyle = '#ffffff1f';
-        for (let i = 0; i < o.w - 1; i += 1.7)
-          for (let k = 0; k < 4; k++) {
+        // Pebbles and highlights follow the terrain rather than the camera.
+        const left = Math.max(0, Math.floor(cam.x - o.x));
+        const right = Math.min(o.w, left + vx + 3);
+        for (let i = left; i < right; i++) {
+          const px = x + (i + 0.5) * u;
+          const py = y + (0.66 + (i * 13 % 5) * 0.23) * u;
+          g.fillStyle = '#13244326';
+          g.beginPath();
+          g.ellipse(px, py, u * 0.24, u * 0.14, i * 0.35, 0, 7);
+          g.fill();
+          g.fillStyle = '#fff3cd38';
+          g.beginPath();
+          g.ellipse(px - u * 0.045, py - u * 0.05, u * 0.16, u * 0.075, i * 0.35, 0, 7);
+          g.fill();
+          g.fillStyle = '#fff6dc29';
+          g.beginPath();
+          g.arc(px - u * 0.27, py + u * 0.32, u * 0.07, 0, 7);
+          g.fill();
+          if (i % 3 === 0) {
+            const floor = y + u * (2.3 + (i % 5) * 0.22);
+            g.fillStyle = '#12263614';
             g.beginPath();
-            rr(g, x + (i + 0.25 + (k & 1) * 0.7) * u, y + (0.75 + k * 0.8) * u, u * 0.7, u * 0.24, u * 0.1);
-            if (i + 0.25 + (k & 1) * 0.7 + 0.7 < o.w) g.fill();
+            g.ellipse(px, floor, u * 0.63, u * 0.24, -0.32, 0, 7);
+            g.fill();
           }
-        g.fillStyle = t0;
+        }
+        g.fillStyle = gr(g, 0, y, 0, y + u * 0.46, '#ffffff90', t0);
         g.beginPath();
         rr(g, x - u * 0.06, y - u * 0.05, wd + u * 0.12, u * 0.36, u * 0.17);
         g.fill();
+        g.fillStyle = t0;
         for (let i = 0.3; i < o.w - 0.2; i += 0.62) {
           g.beginPath();
           g.arc(x + i * u, y + u * 0.3, u * 0.16, 0, 7);
+          g.fill();
+        }
+        for (let i = left; i < right; i++) {
+          if ((i + Math.floor(o.x)) % 3 !== 0) continue;
+          const px = x + (i + 0.33) * u;
+          const tip = y - u * 0.17;
+          g.fillStyle = t0;
+          g.beginPath();
+          g.moveTo(px, y);
+          g.quadraticCurveTo(px - u * 0.26, tip, px - u * 0.21, tip - u * 0.09);
+          g.lineTo(px, tip);
+          g.lineTo(px + u * 0.09, tip - u * 0.11);
+          g.lineTo(px + u * 0.12, tip);
+          g.lineTo(px + u * 0.28, tip - u * 0.02);
+          g.lineTo(px + u * 0.19, y);
           g.fill();
         }
         g.fillStyle = '#ffffff70';
@@ -1030,6 +1565,27 @@ window.MochiScene = ({
         const x = X(p.x),
           y = Y(p.y),
           wd = p.w * u;
+        if (p.muelle) {
+          g.drawImage(S.resorte, x, y, wd, u * 0.5);
+          continue;
+        }
+        if (p.llave) {
+          g.save();
+          g.lineWidth = 0.06 * u;
+          if (p.llave.ab) {
+            g.fillStyle = gr(g, 0, y, 0, y + u * 0.5, '#fbffca', '#89e799', '#168774');
+            g.beginPath();
+            rr(g, x, y, wd, u * 0.35, u * 0.16);
+            g.fill();
+            g.strokeStyle = '#fff';
+          } else {
+            g.strokeStyle = '#ffffffda';
+            g.setLineDash([u * 0.19, u * 0.15]);
+          }
+          g.strokeRect(x, y, wd, 0.35 * u);
+          g.restore();
+          continue;
+        }
         g.fillStyle = gr(g, 0, y, 0, y + u * 0.6, t1, t2);
         g.beginPath();
         rr(g, x, y, wd, u * 0.52, u * 0.24);
@@ -1068,11 +1624,10 @@ window.MochiScene = ({
     if (vi(L.largo, 6)) g.drawImage(S.casita, X(L.largo + 0.2), Y(L.fin) - u * 4.9, u * 4.5, u * 4.93);
     for (const c of L.ca)
       if (vi(c.x)) {
-        const b = c.g > 0 ? Math.sin((c.g / 0.25) * Math.PI) * 0.35 : 0;
-        g.drawImage(S[c.ab ? 'vacio' : 'regalo'], X(c.x), Y(c.y + 1 + b), u * 1.01, u * 1.01);
+        dibujaCaja(c, X(c.x), Y(c.y + 1), u);
       }
     for (const z of L.mo)
-      if (!z.ok && vi(z.x)) {
+      if (!z.ok && (!z.llave || z.llave.ab) && vi(z.x)) {
         const k = Math.abs(Math.cos(J.t * 3 + z.x * 0.4)) * 0.3 + 0.7;
         g.drawImage(
           S.estrella,
@@ -1091,6 +1646,19 @@ window.MochiScene = ({
         g.save();
         g.globalAlpha = a;
         g.translate(X(b.x), Y(b.y) + (b.t === 'abeja' ? u * 0.1 : u * 0.06));
+        if (b.aviso && !b.k) {
+          g.fillStyle = '#fb5739';
+          g.strokeStyle = '#fff';
+          g.lineWidth = u * 0.08;
+          g.beginPath();
+          g.arc(0, -h - 0.3 * u, u * 0.21, 0, 7);
+          g.fill();
+          g.stroke();
+          g.fillStyle = '#fff';
+          g.font = '700 ' + u * 0.36 + 'px Fredoka, sans-serif';
+          g.textAlign = 'center';
+          g.fillText('!', 0, -h - 0.18 * u);
+        }
         if (b.d > 0) g.scale(-1, 1);
         g.drawImage(im, -wd / 2, -h, wd, h);
         g.restore();
@@ -1114,6 +1682,15 @@ window.MochiScene = ({
         g.beginPath();
         g.ellipse(x, y + u * 0.03, u * 0.36, u * 0.08, 0, 0, 7);
         g.fill();
+      }
+      if (s.escudo || s.iman > 0) {
+        g.fillStyle = s.escudo ? '#60e5ff4d' : '#b47cff2b';
+        g.strokeStyle = s.escudo ? '#38d5f6' : '#e292ff';
+        g.lineWidth = u * 0.055;
+        g.beginPath();
+        g.arc(x, y - u * 0.52, u * 0.68, 0, 7);
+        g.fill();
+        g.stroke();
       }
       if (!(J.inm > 0 && ((J.t * 14) | 0) % 2)) {
         g.save();
@@ -1173,12 +1750,13 @@ window.MochiScene = ({
     }
     g.globalAlpha = 1;
     corazones(J.vida, AJ.corazones, J.t);
-    if (s.vu > 0 && J.modo === 'juega') {
+    if ((s.vu > 0 || s.iman > 0) && J.modo === 'juega') {
       g.fillStyle = '#fff';
       const wd = u * 1.1;
       g.fillRect(X(s.x) - wd / 2, Y(s.y + 1.35), wd, u * 0.12);
-      g.fillStyle = '#35b8ff';
-      g.fillRect(X(s.x) - wd / 2, Y(s.y + 1.35), wd * Math.min(1, s.vu / AJ.vueloVozS), u * 0.12);
+      g.fillStyle = s.vu > 0 ? '#35b8ff' : '#954ada';
+      const remaining = s.vu > 0 ? s.vu / AJ.vueloVozS : s.iman / 7;
+      g.fillRect(X(s.x) - wd / 2, Y(s.y + 1.35), wd * Math.min(1, remaining), u * 0.12);
     }
     pintaLetreros(H * (ve ? 0.3 : 0.32));
   }
@@ -1186,12 +1764,13 @@ window.MochiScene = ({
   function pintaHud() {
     if (!L) return;
     const p = J.modo === 'pasa' ? 100 : Math.max(0, Math.min(100, (J.s.x / L.largo) * 100)),
-      s = (p | 0) + '|' + datos.s + nivel;
+      s = (p | 0) + '|' + datos.s + '|' + nivel;
     if (s === hA) return;
     hA = s;
     $('barra').style.width = p + '%';
     $('mon').textContent = datos.s;
     $('lugar').textContent = nivel;
+    $('barra').style.background = worlds[mundo(nivel)].color || TIE[mundo(nivel)][0];
     $('luego').textContent = nivel + 1;
   }
   /* teclado, control de TV y botones para el dedo */
@@ -1201,6 +1780,7 @@ window.MochiScene = ({
   });
   addEventListener('blur', () => {
     K.l = K.r = K.j = 0;
+    J.toque = false;
   });
   document.body.insertAdjacentHTML(
     'beforeend',
@@ -1229,6 +1809,7 @@ window.MochiScene = ({
     const p = (v) => (e) => {
       e.preventDefault();
       audio();
+      if (v && b.dataset.k === 'j') J.toque = true;
       K[b.dataset.k] = v;
       b.classList.toggle('on', !!v);
     };
@@ -1240,7 +1821,10 @@ window.MochiScene = ({
   }
   const tecla = (k) => {
     if (!TE[k]) return false;
-    if (J.modo === 'juega') K[TE[k]] = 1;
+    if (J.modo === 'juega') {
+      K[TE[k]] = 1;
+      if (TE[k] === 'j') J.toque = true;
+    }
     return true;
   };
   const PRUEBA = {
@@ -1257,6 +1841,8 @@ window.MochiScene = ({
   };
 
   return {
+    title: LANG === 'es' ? 'La aventura de Mochi' : "Mochi’s Adventure",
+    worlds,
     T,
     AJ,
     J,

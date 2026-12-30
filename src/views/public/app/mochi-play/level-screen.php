@@ -18,6 +18,7 @@ $arcade = !$pond && !$endless && $game !== 'cars';
 $version = match ($game) {
     'neon' => 'neon-4',
     'arcoiris' => 'rainbow-3',
+    'aventura' => 'adventure-2',
     default => 'fly-1',
 };
 header('Permissions-Policy: camera=(), microphone='.($child ? '(self)' : '()').', geolocation=()');
@@ -33,7 +34,7 @@ header('Cache-Control: private, no-store');
     <link rel="stylesheet" href="<?= $base ?>levels.css?v=<?= $version ?>">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=fly-1" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=turns-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=map-2" defer></script>
     <?php if ($arcade): ?>
         <script src="<?= $base ?>arcade-scene.js?v=fly-1" defer></script>
     <?php else: ?>

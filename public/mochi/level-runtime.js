@@ -662,8 +662,10 @@
       $('mic').classList.toggle('si', !!mic);
     };
     pintaMic();
-    /* ============ MAPA: 5 mundos, 4 niveles cada uno. El color dice la dificultad ============ */
+    /* A scene can extend the shared map with its own worlds. */
+    const mapWorlds = game.worlds || ORDEN.map(i => M[i]);
     const COL = ['#2f9e66', '#1b8fb3', '#5b7fd1', '#d14b95', '#7a3fd1'],
+      mapColor = w => mapWorlds[w % mapWorlds.length].color || COL[w % COL.length],
       AN = AJ.porMundo * 213 + 28;
     let elegido = 1;
     const CANDADO =
@@ -682,7 +684,8 @@
       L.style.width = AN * worlds + 'px';
       let s = '';
       for (let w=0;w<worlds;w++) {
-        const q = M[ORDEN[w%5]],
+        const index = w % mapWorlds.length,
+          q = mapWorlds[index],
           z = w * AJ.porMundo + 1 > datos.n,
           im = [...new Set(q.p)].filter((k) => k !== 'mochiCartel');
         s += `<div class="mundo${z ? ' z' : ''}" style="left:${w * AN}px;width:${AN + 1}px;background:linear-gradient(${q.c[0]},${q.c[1]} 36%,${q.a} 36%,${q.b})">`;
@@ -695,8 +698,8 @@
           if (!FOTOS[k]) FOTOS[k] = S[k].toDataURL();
           s += `<img alt="" src="${FOTOS[k]}" style="left:${x}px;top:${y - h * g * 0.75}px;height:${h * g}px">`;
         }
-        const tag=w<5?T.d[w]:T.vuelta+' '+(Math.floor(w/5)+1);
-        s += `<div class="cartel">${T.w[w%5]}<em style="background:${COL[w%5]}">${tag}</em></div></div>`;
+        const tag = w < mapWorlds.length && T.d[w] ? T.d[w] : T.vuelta+' '+(Math.floor(w/mapWorlds.length)+1);
+        s += `<div class="cartel">${q.name || T.w[index]}<em style="background:${mapColor(w)}">${tag}</em></div></div>`;
       }
       let d = '',
         hecho = '';
@@ -712,7 +715,7 @@
         const p = nodo(n),
           ab = n <= datos.n,
           e = datos.e[n] || 0;
-        s += `<button class="nodo${n === tope ? ' hoy' : ''}" data-n="${n}" ${ab ? '' : 'disabled'} aria-label="${n}" style="left:${p.x}px;top:${p.y}px;background:${COL[Math.floor((n - 1) / AJ.porMundo)%5]}">${ab ? n : CANDADO}${e ? '<span class="st">' + [1, 2, 3].map((i) => IC.e.replace('<svg', '<svg class="' + (i <= e ? '' : 'no') + '"')).join('') + '</span>' : ''}</button>`;
+        s += `<button class="nodo${n === tope ? ' hoy' : ''}" data-n="${n}" ${ab ? '' : 'disabled'} aria-label="${n}" style="left:${p.x}px;top:${p.y}px;background:${mapColor(Math.floor((n - 1) / AJ.porMundo))}">${ab ? n : CANDADO}${e ? '<span class="st">' + [1, 2, 3].map((i) => IC.e.replace('<svg', '<svg class="' + (i <= e ? '' : 'no') + '"')).join('') + '</span>' : ''}</button>`;
       }
       L.innerHTML = s + `<img id="cocheMapa" alt="" src="${friends?.portrait()||FOTO}">`;
       for (const b of L.querySelectorAll('.nodo'))
@@ -1030,7 +1033,14 @@
       }
       arranca(n);
     }
-    $('jugar').onclick = () => start(elegido);
+    // Reopening an adventure shows the map first. Resume its flag only on explicit play.
+    let resumeFlag = gameKey==='aventura' && datos.resume?.screen==='level' && datos.checkpoint>0;
+    $('jugar').onclick = () => {
+      resuming = resumeFlag && elegido===datos.playing;
+      resumeFlag = false;
+      start(elegido);
+      resuming = false;
+    };
     $('otra').onclick = () => start(game.nivel);
     $('sig').onclick = () => {
       if (demo) window.MochiVolver();
@@ -1051,7 +1061,7 @@
     $('volver').onclick = () => {
       resetVoice();
       if ($('ropa').classList.contains('on')) {$('listo').click();return;}
-      if (J.modo === 'menu' || demo || newGame) {
+      if (J.modo === 'menu' || demo || (newGame && gameKey!=='aventura')) {
         leaving = true;
         if (newGame && J.modo!=='menu') game.stop();
         window.MochiVolver();
@@ -1069,6 +1079,7 @@
     Promise.all(resources).then(() => {
       tell('loading', { percent: 85 });
       if (demo) start(1);
+      else if (gameKey==='aventura') menu(null,place?.level || datos.playing);
       else if (laps && place?.screen==='pause' && place.level<=datos.n) pause(place.level);
       else if (endless && (place?.screen==='pause' || place?.screen==='level' || (!place && datos.playing))) {
         resuming=true;
