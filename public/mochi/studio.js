@@ -8,7 +8,6 @@
     dj:['Mochi DJ','Mochi DJ','dj'],
   };
   const drawings=[['fish','Pez','Fish'],['car','Carrito','Car'],['mochi','Mochi','Mochi'],['rocket','Cohete','Rocket']];
-  const colors=['#f78874','#f6d88a','#5ec7ad','#59a2f3','#ae81d4','#ffb052','#754a45'];
   const shuffled=values=>values.map(value=>[Math.random(),value]).sort((a,b)=>a[0]-b[0]).map(row=>row[1]);
 
   function play(key,ui) {
@@ -29,12 +28,12 @@
       saved.append(button('← '+t('Volver','Back'),leave));
       panel.replaceChildren(saved);
     };
-    const voiceTurn=(label,callback)=>{
+    const voiceTurn=(label,callback,word=label)=>{
       speak(label,async()=>{
         if(disposed) return;
         const heard=await window.MochiVoice.listen(settings.microphone,3500);
         if(disposed) return;
-        report('studio-voice',Number(heard),{label});
+        report('studio-voice',Number(heard),{label:word});
         callback(heard);
       });
     };
@@ -51,31 +50,33 @@
         const name=t(es,en);
         const canvas=node('canvas','workpad');
         canvas.width=canvas.height=480;
-        const ctx=canvas.getContext('2d',{willReadFrequently:true});
-        const image=artwork('paint-'+art);
-        image.onload=()=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,480,480);ctx.drawImage(image,0,0,480,480);};
-        let color=colors[0],painting=false;
-        const palette=node('div','palette');
-        for (const [i,c] of colors.entries()) {
-          const b=button('',()=>{
-            color=c;
-            for (const swatch of palette.children) swatch.setAttribute('aria-pressed',String(swatch===b));
-          });
-          b.setAttribute('aria-label',t(['Rojo','Amarillo','Verde','Azul','Morado','Naranja','Marrón'][i],['Red','Yellow','Green','Blue','Purple','Orange','Brown'][i]));
-          b.setAttribute('aria-pressed',String(i===0));
-          b.style.background=c;
-          palette.append(b);
-        }
-        const brush=event=>{
-          if (!painting || waiting) return;
-          const rect=canvas.getBoundingClientRect();
-          const x=(event.clientX-rect.left)*480/rect.width,y=(event.clientY-rect.top)*480/rect.height;
-          ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();
+        let image=artwork('paint-'+art);
+        let color=0;
+        const palette=window.MochiInk.palette(ui,index=>{
+          color=index;
+          palette.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+          speak(t(...window.MochiInk.colors[index].slice(1)));
+        });
+        palette.firstChild.setAttribute('aria-pressed','true');
+        const board=window.MochiInk.board(canvas,{
+          tool:()=>({color,width:28,magic:0}),
+          decorate:ctx=>{if (image instanceof HTMLCanvasElement) ctx.drawImage(image,0,0,480,480);}
+        });
+        image.onload=()=>{
+          const outline=document.createElement('canvas');
+          outline.width=outline.height=480;
+          const ctx=outline.getContext('2d');
+          ctx.drawImage(image,0,0,480,480);
+          const pixels=ctx.getImageData(0,0,480,480);
+          for (let i=0;i<pixels.data.length;i+=4) {
+            pixels.data[i+3]=255-pixels.data[i];
+          }
+          ctx.putImageData(pixels,0,0);
+          image=outline;
+          board.render();
         };
-        canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);painting=true;brush(e);};
-        canvas.onpointermove=brush;
-        canvas.onpointerup=canvas.onpointercancel=()=>{painting=false;};
         const done=button('✓ '+t('Listo','Done'),()=>{
+          board.end();
           done.disabled=true;
           const drawing=canvas.toDataURL('image/png').split(',')[1];
           canvas.classList.add('alive',art);
@@ -83,7 +84,7 @@
           voiceTurn(t('¡Qué lindo! ¿Qué es?','Beautiful! What is it?'),heard=>{
             if (heard) canvas.classList.add('trick');
             timer=setTimeout(()=>finish(name,drawing),heard?1800:800);
-          });
+          },name);
         });
         panel.replaceChildren(canvas,palette,done);
         speak(name);
@@ -166,7 +167,7 @@
           if(target[next]===' ') next++;
           if(next===target.length) {
             keys.replaceChildren();
-            voiceTurn(t('¡Lo escribiste! Ahora dilo conmigo.','You wrote it! Now say it with me.'),()=>finish(item.label));
+            voiceTurn(t('¡Lo escribiste! Ahora dilo conmigo.','You wrote it! Now say it with me.'),()=>finish(item.label),item.label);
           }
         }
         const available=level===1?[target[missing],...['A','E','O','R'].filter(c=>c!==target[missing]).slice(0,3)]
