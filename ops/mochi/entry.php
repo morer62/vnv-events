@@ -10,8 +10,14 @@ if (($_SERVER['HTTP_HOST']??'')!=='mochi.vnvevents.com'
     exit;
 }
 $request=parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
-if (!is_string($request) || !preg_match('~^/learn(?:/([a-z0-9/-]*))?$~D',$request,$parts)) {
+$publicHome=$request==='/';
+if (!$publicHome && (!is_string($request) || !preg_match('~^/learn(?:/([a-z0-9/-]*))?$~D',$request,$parts))) {
     http_response_code(404);
+    exit;
+}
+if ($publicHome && !in_array($_SERVER['REQUEST_METHOD']??'GET',['GET','HEAD'],true)) {
+    header('Allow: GET, HEAD');
+    http_response_code(405);
     exit;
 }
 $route=trim($parts[1]??'','/');
@@ -35,6 +41,7 @@ if (($_ENV['SITE_KEY']??'')!=='mochi' || ($_ENV['MOCHI_FAMILIES']??'')!=='1'
     http_response_code(503);
     exit;
 }
-session_start();
+// The public home must not replace an existing family cookie scoped to /learn/.
+if (!$publicHome) session_start();
 $_GET['url']=$route;
 (new \App\Kernel())->run();

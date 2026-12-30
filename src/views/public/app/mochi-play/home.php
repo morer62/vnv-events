@@ -13,7 +13,7 @@ $child = isset($_SESSION['mochi_solo']) && !($_SESSION['mochi_solo']['demo'] ?? 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mochi · Juegos y videos para aprender en familia</title>
+  <title>Mochi Educativo · Juegos y videos para aprender en familia</title>
   <link rel="stylesheet" href="<?= $path('mochi/families.css?v=2') ?>">
   <link rel="icon" href="<?= $path('mochi/mochi-icon.png') ?>">
 </head>
@@ -32,7 +32,7 @@ $child = isset($_SESSION['mochi_solo']) && !($_SESSION['mochi_solo']['demo'] ?? 
   <main>
     <section class="welcome">
       <div>
-        <p class="kicker">Aprender en familia</p>
+        <p class="kicker">Mochi Educativo · Aprender en familia</p>
         <h1>¡Hola! Soy Mochi.<br><em>¿Jugamos?</em></h1>
         <p>Descubre animales, escucha palabras y juega con los colores. Une lo que ves con lo que dices, a tu ritmo.</p>
         <div class="options">
@@ -41,8 +41,9 @@ $child = isset($_SESSION['mochi_solo']) && !($_SESSION['mochi_solo']['demo'] ?? 
           <?php elseif ($child): ?>
             <a class="cta" href="<?= $path('mochi-play?solo=1') ?>">Volver a jugar</a>
           <?php else: ?>
-            <a class="cta" href="<?= $path('signup') ?>">Crear cuenta de adulto</a>
-            <a class="cta light" href="<?= $path('mochi-play?solo=1') ?>">Probar sin cuenta</a>
+            <a class="cta" href="<?= $path('signup') ?>">Crear cuenta</a>
+            <a class="cta light" href="<?= $path('login') ?>">Iniciar sesión</a>
+            <a href="<?= $path('mochi-play?solo=1') ?>">Probar sin cuenta</a>
           <?php endif; ?>
         </div>
       </div>

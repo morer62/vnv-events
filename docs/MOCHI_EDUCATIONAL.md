@@ -1,6 +1,10 @@
 # Mochi Educational · primera unidad
 
-Esta ampliación usa la rama original de Mochi del repositorio VNV Events. No forma parte del asistente comercial de VNV ni del servidor antiguo de Roku. Los perfiles de infancia no son cuentas de usuario. El gestor usa el mismo inicio de sesión, el nivel 1, la selección de propietario, la conexión de repositorio y el kernel de VNV. Solo SITE_KEY=mochi activa el enrutamiento familiar.
+Esta ampliación usa la rama original de Mochi del repositorio VNV Events. No forma parte del asistente comercial de VNV ni del servidor antiguo de Roku. El gestor usa el inicio de sesión, la selección de propietario, la conexión de repositorio y el kernel de VNV. Solo SITE_KEY=mochi activa el enrutamiento familiar.
+
+En mochi.vnvevents.com, la raíz `/` sirve la portada pública de Mochi Educativo y `/learn/` conserva el acceso anterior. Las rutas familiares se sirven bajo `/learn/`, con cookies limitadas a ese prefijo. La entrada de adultos es `/learn/login` (correo y contraseña) y el registro es `/learn/signup`. El acceso privado de Mochi AI en `/login` no pertenece a este sistema.
+
+Los adultos de nivel 1 o 2 gestionan únicamente sus propios perfiles infantiles de nivel 5 en `/learn/panel/mochi`. El adulto abre el perfil desde el panel, sin correo ni contraseña del menor. Para volver al panel debe iniciar sesión de nuevo.
 
 ## Recorrido
 

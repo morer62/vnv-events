@@ -165,7 +165,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
 <main class="content auth-shell">
     <section class="hero">
         <a class="button light" href="<?= $esc(MochiPlaySite::path('')) ?>">Inicio de Mochi</a>
-        <span class="eyebrow">Mochi · Familias</span>
+        <span class="eyebrow">Mochi Educativo · Familias</span>
         <h1><?= $signup ? 'Un espacio para aprender en familia.' : ($change ? 'Protege tu cuenta.' : 'Qué bueno tenerte de vuelta.') ?></h1>
         <p><?= $signup ? 'Crea tu cuenta de adulto para preparar juegos, elegir cuentos y acompañar el progreso de tus hijos.' : ($change
             ? 'Después del cambio, vuelve a iniciar sesión con tu nueva contraseña.'

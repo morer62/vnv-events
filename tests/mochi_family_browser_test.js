@@ -38,6 +38,15 @@ async function create(p,name){
   parent.on('requestfailed',r=>{if(r.url().endsWith('.mp4'))console.log('video request:',r.failure()?.errorText)});
   for(const p of [admin,parent])p.setDefaultTimeout(8000);
   await Promise.all([parent.goto('/'),admin.goto('/')]);
+  for(const p of [admin,parent]){
+    assert.equal(await p.locator('form, input, [name=authenticator]').count(),0);
+    assert.equal(await p.locator('nav a[href$="/login"]').count(),1);
+    assert.equal(await p.locator('nav a[href$="/signup"]').count(),1);
+    await press(p,'nav a[href$="/login"]');
+    assert.equal(await p.locator('input[name=email], input[name=password]').count(),2);
+    assert.equal(await p.locator('form input:not([type=hidden])').count(),2);
+    await p.locator('a').filter({hasText:'Inicio de Mochi'}).click();
+  }
   await Promise.all([snap(admin,'home'),snap(parent,'home-mobile'),checkWidth(admin),checkWidth(parent)]);
   await press(parent,'nav a[href$="/signup"]');
   await snap(parent,'signup');
