@@ -633,6 +633,8 @@
       const progressOnly = ['flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || connectionLost
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
+        || previous?.challenge?.board.nivel !== state?.challenge?.board.nivel
+        || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
         || previous?.status !== state?.status || previous?.phase !== state?.phase
         || previous?.demo !== state?.demo || !stage.querySelector('section');
       if (change) {

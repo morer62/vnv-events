@@ -15,6 +15,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         <?php endif; ?></p></div>
         <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min</strong>
     </section>
+    <?php require __DIR__.'/challenges.php'; ?>
     <section class="time-used">
         <h4><?= $en?'Their time today':'Su tiempo hoy' ?></h4>
         <div class="time-stats">

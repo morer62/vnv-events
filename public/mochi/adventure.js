@@ -18,7 +18,7 @@
     if (key==='leap') return window.MochiLeap.play(ui);
     if (key==='flight') return window.MochiFlight.play(ui);
     const {node,button,t,artwork,settings,award,voice,report,leave,stop}=ui;
-    const config=games[key], calm=settings.calm;
+    const config=games[key], calm=settings.calm, easy=settings.mode==='easy';
     const section=node('section','arcade adventure');
     const canvas=node('canvas');
     canvas.tabIndex=0;
@@ -137,7 +137,10 @@
         ball.x+=ball.dx*dt;ball.y+=ball.dy*dt;
         if (ball.x<9 || ball.x>w-9) {ball.dx*=-1;ball.x=clamp(ball.x,9,w-9);}
         if (ball.y<10) {ball.dy=Math.abs(ball.dy);ball.y=10;}
-        if (ball.y>h-12) {ball.dy=-Math.abs(ball.dy);ball.y=h-12;}
+        if (ball.y>h-12) {
+          ball.dy=-Math.abs(ball.dy);ball.y=h-12;
+          if (!easy) {stars=Math.max(0,stars-1);miss++;}
+        }
         if (ball.dy>0 && ball.y>h-55 && ball.y<h-35 && Math.abs(ball.x-x)<bar/2) {
           ball.dy=-Math.abs(ball.dy);
           ball.dx=clamp((ball.x-x)*2,-250,250);
@@ -204,7 +207,7 @@
         if (p.kind===2) star(p.x,p.y-15,18);
         if (Math.abs(p.x-x)<84&&vy>0&&y+25>=p.y&&y+25-vy*dt<p.y) {
           vy=p.kind===2?-565:-420;
-          if (p.kind===1) p.used=true;
+          if (p.kind===1 && !easy) p.used=true;
           collect(p);
           if (p.kind!==1) p.used=false;
           sound('bounce');
@@ -272,7 +275,10 @@
         if (obj.y>h*.73 && obj.y<h*.88 && (obj.x===lane||obj.type==='tunnel') && !obj.used) {
           if (obj.type==='turbo'||obj.type==='tunnel') {boost=2;sound('turbo');}
           if (obj.type==='ramp' && y<h*.75) {vy=-350;sound('bounce');}
-          if (obj.type==='pool') spark(x,y,'#a9d0ea');
+          if (obj.type==='pool') {
+            spark(x,y,'#a9d0ea');
+            if (!easy && y>=h*.79) {boost=0;miss++;obj.used=true;continue;}
+          }
           collect({x:xx,y:obj.y});obj.used=true;
         }
       }
@@ -281,7 +287,7 @@
     }
     function pop(o) {
       if (o.used) return;
-      o.used=true;stars+=requested===o.color?2:1;
+      o.used=true;stars+=requested===o.color?2:easy||requested<0?1:0;
       if (o.color===requested) requested=-1;
       spark(o.x,o.y,colors[o.color],o.gift===1?26:10);
       if (o.gift===2) particles.push({x:o.x,y:o.y,dx:75,dy:-40,life:1.2,fish:true});
@@ -319,7 +325,8 @@
         spawn=.85/level;
       }
       if (Math.floor(elapsed/16)>Math.floor((elapsed-dt)/16)) objects.push({x:w/2,y:-70,kind:'planet',hit:0});
-      if (Math.floor(elapsed*7)>Math.floor((elapsed-dt)*7)) shots.push({x,y:y-35});
+      const rate=easy?10:7;
+      if (Math.floor(elapsed*rate)>Math.floor((elapsed-dt)*rate)) shots.push({x,y:y-35});
       for (const shot of shots) {shot.y-=dt*430;circle(shot.x,shot.y,9,'#aafce9');}
       for(const o of objects) {
         const radius=o.kind==='planet'?74:29;
@@ -353,7 +360,7 @@
     function draw(dt) {
       rect(0,0,w,h,key==='stars'?'#1f2a4d':'#a9d0ea');
       spawn-=dt;power=Math.max(0,power-dt);boost=Math.max(0,boost-dt);
-      level=clamp(1+config.difficulty*elapsed/175-miss*.035,.78,1.6);
+      level=easy ? .78 : clamp(1+config.difficulty*elapsed/92-miss*.035,.85,1.9);
       if (key==='blocks') blockGame(dt);
       else if (key==='bouncing-ball') ballGame(dt);
       else if (key==='color-balloons') balloons(dt);

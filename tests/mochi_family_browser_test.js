@@ -82,8 +82,18 @@ async function create(p,name){
   await card.locator('summary').filter({hasText:'Editar perfil'}).click();
   await card.locator('[name="plan[weekdays][studio]"]').fill('25');
   assert.equal(await card.locator('[data-total]').first().textContent(),'50');
+  await card.locator('select[name=challenge_mode]').selectOption('easy');
+  await card.locator('input[name=show_arrows]').check();
   await card.locator('button[value=profile]').click();
   await card.locator('[data-total]').first().waitFor({state:'attached'});
+  assert.equal(await card.locator('select[name=challenge_mode]').inputValue(),'easy');
+  await card.locator('button[value=skip-leap]').click();
+  await card.locator('.challenge-summary').getByText('2',{exact:true}).waitFor();
+  await card.locator('summary').filter({hasText:'Editar perfil'}).click();
+  await card.locator('select[name=challenge_mode]').selectOption('challenge');
+  await card.locator('button[value=profile]').click();
+  await admin.reload();
+  await admin.locator('#leap-report').waitFor({state:'attached'});
   const pdf=await parent.request.post('/panel/mochi',{form:{
     action:'pdf',csrf:await card.locator('[name=csrf]').first().inputValue(),
     profile_id:await card.locator('[name=profile_id]').first().inputValue()
@@ -187,6 +197,12 @@ async function create(p,name){
   await child.keyboard.press('ArrowRight');
   await child.keyboard.press('Enter');
   await child.locator('.pond canvas').waitFor();
+  await child.locator('.pond-pad button').first().waitFor();
+  await child.locator('.pond-level').filter({hasText:'Nivel 2'}).waitFor();
+  await child.keyboard.press('Enter');
+  await child.locator('.pond-levels button:focus').waitFor();
+  await child.keyboard.press('Enter');
+  await child.locator('.pond-level').filter({hasText:'Nivel 1'}).waitFor();
   await snap(child,'leap');
   await child.keyboard.press('ArrowDown');
   await child.locator('.pond-message').waitFor();

@@ -49,6 +49,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } elseif ($action === 'family-status' && $admin) {
             $family->setActive($ownerId,(int)$_POST['adult_id'],($_POST['enabled']??'')==='1');
             $notice = 'Estado de la familia actualizado.';
+        } elseif ($action==='skip-leap' && $families) {
+            (new \App\Services\MochiChallenges((new \App\Repositories\Connection())->pdo()))->skip($ownerId,$profileId,(int)($_POST['level']??0));
+            $notice='Nivel superado con ayuda de la familia.';
         } elseif ($action==='copy-plan' && $families) {
             $service->savePlan($ownerId,$profileId,$_POST['plan']??[],true);
             $notice='Plan de tiempo guardado para todos tus hijos.';
@@ -100,7 +103,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
-            'profile','copy-plan','remove-creation','review' => '#profile-'.$profileId,
+            'profile','copy-plan','skip-leap','remove-creation','review' => '#profile-'.$profileId,
             default => '#sessions',
         };
         header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
@@ -288,6 +291,20 @@ if ($admin) {
                     <?php endforeach; ?>
                 </section>
             <?php endif; ?>
+            <?php if ($admin): ?>
+                <section class="card section" id="leap-report">
+                    <h2>Salta hojas · Todas las familias</h2>
+                    <div style="overflow-x:auto"><table>
+                        <thead><tr><th>Nivel</th><th>Intentos</th><th>Caídas</th><th>Superados</th><th>Reintentos en 2 s</th><th>En este nivel</th></tr></thead>
+                        <tbody>
+                        <?php foreach ((new \App\Services\MochiChallenges((new \App\Repositories\Connection())->pdo()))->aggregate($ownerId) as $row): ?>
+                            <tr><td><?= $row['level'] ?></td><td><?= $row['attempts'] ?></td><td><?= $row['falls'] ?></td>
+                                <td><?= $row['wins'] ?></td><td><?= $row['retries'] ?></td><td><?= $row['current'] ?></td></tr>
+                        <?php endforeach ?>
+                        </tbody>
+                    </table></div>
+                </section>
+            <?php endif ?>
             <section id="sessions" class="section">
                 <h2>Sesiones</h2>
                 <div class="card">

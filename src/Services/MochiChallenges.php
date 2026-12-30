@@ -58,6 +58,39 @@ final class MochiChallenges
             ->execute([$profile,$flight['checkpoint'],$flight['record'],$flight['score']]);
     }
 
+    public function parent(int $owner,int $profile): array
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        $progress=$this->progress($profile);
+        $q=$this->db->prepare("SELECT level,COUNT(*) AS falls FROM mochi_leap_attempts
+            WHERE profile_id=? AND result='fall' GROUP BY level ORDER BY falls DESC,level DESC LIMIT 1");
+        $q->execute([$profile]);
+        return $progress+['hardest'=>$q->fetch(PDO::FETCH_ASSOC),'flight'=>$this->flight($profile)];
+    }
+
+    public function skip(int $owner,int $profile,int $level): void
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        $q=$this->db->prepare('INSERT OR IGNORE INTO mochi_leap_progress(profile_id,level,skipped)
+            SELECT ?,?,1 WHERE CAST(? AS INTEGER)=1+(SELECT COUNT(*) FROM mochi_leap_progress WHERE profile_id=?)');
+        $q->execute([$profile,$level,$level,$profile]);
+        if (!$q->rowCount()) throw new DomainException('The level has changed.');
+    }
+
+    public function aggregate(int $owner): array
+    {
+        if ((new MochiFamilyService($this->db))->adult($owner)!==1) throw new DomainException('Administrator required.');
+        $q=$this->db->query("SELECT level,COUNT(*) AS attempts,SUM(result='fall') AS falls,SUM(result='win') AS wins,
+            SUM(retried) AS retries FROM mochi_leap_attempts GROUP BY level ORDER BY level");
+        $rows=$q->fetchAll(PDO::FETCH_ASSOC);
+        $open=[];
+        foreach ($this->db->query('SELECT COUNT(*)+1 AS level FROM mochi_leap_progress GROUP BY profile_id') as $row) {
+            $open[$row['level']]=($open[$row['level']]??0)+1;
+        }
+        foreach ($rows as &$row) $row['current']=$open[$row['level']]??0;
+        return $rows;
+    }
+
     public function progress(int $profile): array
     {
         $q=$this->db->prepare('SELECT level,star,best_ms,skipped FROM mochi_leap_progress WHERE profile_id=? ORDER BY level');

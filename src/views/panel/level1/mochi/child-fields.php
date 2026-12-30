@@ -34,6 +34,14 @@ $existing = !empty($fields['username']);
         <input name="interests" maxlength="400" value="<?= $esc($fields['interests']??'') ?>">
     </label>
     <?php require __DIR__.'/time-plan.php'; ?>
+    <label><?= $english?'Adventure mode':'Modo de Aventuras' ?>
+        <select name="challenge_mode">
+            <option value="easy" <?= ($fields['challenge_mode']??'')==='easy'?'selected':'' ?>><?= $english?'Easygoing':'Tranquilo' ?></option>
+            <option value="challenge" <?= ($fields['challenge_mode']??'challenge')==='challenge'?'selected':'' ?>><?= $english?'Challenge':'Reto' ?></option>
+        </select>
+    </label>
+    <p><?= $english?'Easygoing forgives mistakes. Challenge has levels, time and records. Change it anytime.':'Tranquilo perdona los errores. Reto tiene niveles, tiempo y récords. Cámbialo cuando quieras.' ?></p>
+    <label class="bedtime"><input name="show_arrows" type="checkbox" value="1" <?= ($fields['show_arrows']??0)?'checked':'' ?>> <?= $english?'Large on-screen arrows':'Flechas grandes en pantalla' ?></label>
     <label class="bedtime"><input name="calm" type="checkbox" value="1" <?= ($fields['calm']??0)?'checked':'' ?>> Modo calma</label>
     <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
     <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>

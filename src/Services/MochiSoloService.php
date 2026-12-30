@@ -183,6 +183,14 @@ final class MochiSoloService
                 }
                 $state['avatar']=$row['avatar'];
                 $state['settings']['mode']=$row['challenge_mode'];
+                if ($state['phase']==='ARCADE' && $state['content']==='leap' && isset($state['challenge'])) {
+                    $profileId=(int)$row['profile_id'];
+                    $challenge=new MochiChallenges($this->db());
+                    $next=$challenge->progress($profileId)['level'];
+                    if ($state['challenge']['level']<$next && $state['challenge']['board']['nivel']===$state['challenge']['level']) {
+                        $state['challenge']=$challenge->open($profileId);
+                    }
+                }
                 $state['settings']['arrows']=(bool)$row['show_arrows'];
                 $state['settings']['calm']=(bool)$row['calm'];
                 $state['settings']['microphone']=(bool)$row['microphone'];
