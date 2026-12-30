@@ -16,9 +16,9 @@ const snap=(p,name)=>p.screenshot({path:path.join(root,'artifacts/mochi','family
 const say=(p,msg)=>p.getByText(msg,{exact:true}).waitFor();
 const press=(p,s)=>p.locator(s).click();
 const checkWidth=async p=>assert(await p.locator('body').evaluate(b=>b.scrollWidth<=b.clientWidth));
-async function login(p,email) {
+async function login(p,email,password=pass) {
   await p.goto('/login');await p.fill('input[name=email]',email);
-  await p.fill('input[name=password]',pass);await press(p,'form button[type=submit]');
+  await p.fill('input[name=password]',password);await press(p,'form button[type=submit]');
   await p.locator('#profiles').waitFor();
 }
 async function create(p,name){
@@ -49,16 +49,19 @@ async function create(p,name){
   }
   await Promise.all([snap(admin,'home'),snap(parent,'home-mobile'),checkWidth(admin),checkWidth(parent)]);
   await press(parent,'nav a[href$="/signup"]');
+  assert.equal(await parent.locator('input[name=invite]').count(),0);
+  assert.equal(await parent.locator('input[minlength="8"][type=password]').count(),2);
   await snap(parent,'signup');
   const email='adult@example.invalid';
+  const signupPassword=randomBytes(6).toString('base64url');
   await parent.fill('input[name=name]','Adulto de prueba');
   await parent.fill('input[name=email]',email);
-  await parent.fill('input[name=password]',pass);
-  await parent.fill('input[name=confirm]',pass);
+  await parent.fill('input[name=password]',signupPassword);
+  await parent.fill('input[name=confirm]',signupPassword);
   await parent.check('[name=adult_consent]');
   await press(parent,'form button[type=submit]');
   await parent.waitForURL('**/login');
-  await login(parent,email);await login(admin,'parent@example.invalid');
+  await login(parent,email,signupPassword);await login(admin,'parent@example.invalid');
   await create(admin,'Perfil A');await create(parent,'Perfil B');
   await Promise.all([checkWidth(admin),checkWidth(parent),snap(admin,'admin'),snap(parent,'adult')]);
   assert.equal(await parent.locator('.profile').count(),1);

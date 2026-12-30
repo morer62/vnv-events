@@ -11,6 +11,8 @@ use PDO;
 final class MochiFamilyService
 {
     public const CONSENT_VERSION = 'family-v1';
+    public const SIGNUP_PASSWORD_MIN = 8;
+    public const CHANGE_PASSWORD_MIN = 12;
     private PDO $db;
 
     public function __construct(?PDO $db=null)
@@ -58,10 +60,10 @@ final class MochiFamilyService
         return $code;
     }
 
-    private function password(string $password): string
+    private function password(string $password, int $minimum): string
     {
-        if (mb_strlen($password)<12 || strlen($password)>72 || trim($password)==='' || str_contains($password,"\0")) {
-            throw new DomainException('Use 12 to 72 characters.');
+        if (mb_strlen($password)<$minimum || strlen($password)>72 || trim($password)==='' || str_contains($password,"\0")) {
+            throw new DomainException('Invalid password length or content.', 1003);
         }
         return HashService::hashPassword($password);
     }
@@ -76,7 +78,7 @@ final class MochiFamilyService
             ($invite!=='' && !preg_match('/^[a-f0-9]{32}$/D',$invite))) {
             throw new DomainException('Check your details.');
         }
-        $password=$this->password($password);
+        $password=$this->password($password, self::SIGNUP_PASSWORD_MIN);
         $this->db->beginTransaction();
         try {
             $now=time();
@@ -112,7 +114,7 @@ final class MochiFamilyService
         $hash=$q->fetchColumn();
         if (!$hash || !HashService::verifyPassword($old,$hash)) throw new DomainException('Check your current password.');
         $q=$this->db->prepare('UPDATE users SET password=?,api_token=NULL WHERE id=? AND password=?');
-        $q->execute([$this->password($new),$id,$hash]);
+        $q->execute([$this->password($new, self::CHANGE_PASSWORD_MIN),$id,$hash]);
         if ($q->rowCount()!==1) throw new DomainException('Please sign in again.');
     }
 

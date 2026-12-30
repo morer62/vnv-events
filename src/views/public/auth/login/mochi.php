@@ -39,14 +39,13 @@ $notice = (string)($_SESSION['mochi_auth_notice'] ?? '');
 unset($_SESSION['mochi_auth_notice']);
 $error = '';
 $email = $name = '';
-$hasInvite = false;
+$minimum = $signup ? MochiFamilyService::SIGNUP_PASSWORD_MIN : MochiFamilyService::CHANGE_PASSWORD_MIN;
 if ($method === 'POST') {
     MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
     $field = static fn(string $name): string => is_string($_POST[$name] ?? null) ? $_POST[$name] : '';
     $password = $field('password');
     $email = mb_strtolower(trim($field('email')));
     $name = trim($field('name'));
-    $hasInvite = $signup && trim($field('invite')) !== '';
     try {
         $family = $families ? new MochiFamilyService() : null;
         $family?->limitLogin((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
@@ -87,9 +86,9 @@ if ($method === 'POST') {
             429 => 'Hay demasiados intentos. Espera unos minutos antes de volver a intentarlo.',
             1001 => 'Las contraseñas no coinciden. Vuelve a escribirlas.',
             1002 => 'Confirma que eres una persona adulta y que autorizas el uso de Mochi.',
+            1003 => "Usa una contraseña de al menos $minimum caracteres y hasta 72 bytes.",
             default => $signup
                 ? 'No pudimos crear la cuenta. Revisa tu nombre, correo y contraseña.'
-                    . ($hasInvite ? ' Comprueba también tu código de invitación.' : '')
                 : ($change ? 'No pudimos cambiar la contraseña. Revisa la actual y confirma la nueva.'
                     : 'No pudimos iniciar sesión. Revisa tu correo y contraseña.'),
         };
@@ -101,12 +100,12 @@ $title = $signup ? 'Crear cuenta de adulto' : ($change ? 'Cambiar contraseña' :
 $nonce = base64_encode(random_bytes(18));
 header("Content-Security-Policy: default-src 'self'; script-src 'nonce-$nonce'; style-src 'self' 'nonce-$nonce'; "
     . "img-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
-$passwordField = static function (string $id, string $label, bool $new) use ($esc): void { ?>
+$passwordField = static function (string $id, string $label, bool $new) use ($esc, $minimum): void { ?>
     <label for="<?= $esc($id) ?>"><?= $esc($label) ?></label>
     <div class="password-field">
         <input type="password" name="<?= $esc($id) ?>" id="<?= $esc($id) ?>"
             autocomplete="<?= $new ? 'new-password' : 'current-password' ?>"
-            <?= $new ? 'minlength="12" maxlength="72" aria-describedby="password-help"' : '' ?> required>
+            <?php if ($new): ?>minlength="<?= $minimum ?>" maxlength="72" aria-describedby="password-help"<?php endif; ?> required>
         <button type="button" class="reveal" aria-controls="<?= $esc($id) ?>" aria-pressed="false"
                 aria-label="Mostrar <?= $esc(mb_strtolower($label)) ?>" hidden>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -149,8 +148,6 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
         .auth-shell .reveal svg { vertical-align: middle; }
         .auth-shell .consent { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; }
         .auth-shell .consent input { flex: 0 0 20px; width: 20px; min-height: 20px; margin: 2px 0 0; }
-        .auth-shell details { margin: 12px 0; font-size: .9rem; }
-        .auth-shell summary { cursor: pointer; color: #173c71; font-weight: 650; padding: 8px 0; }
         .auth-shell .switch { text-align: center; font-size: .92rem; }
         .auth-shell .switch a { color: #173c71; font-weight: 700; text-underline-offset: 3px; }
         .auth-shell .notice[role="alert"] { color: #7c2635; background: #fff0ef; }
@@ -173,7 +170,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
     </section>
     <section class="card" aria-labelledby="auth-title">
         <h2 id="auth-title"><?= $esc($title) ?></h2>
-        <p class="muted"><?= $signup ? 'No necesitas una invitación. Los perfiles infantiles se crean después, desde tu panel.' : ($change
+        <p class="muted"><?= $signup ? 'Después de registrarte, crea un perfil para cada niño desde tu panel.' : ($change
             ? 'Escribe la contraseña actual y elige una nueva.'
             : 'Entra con el correo y la contraseña de tu cuenta de adulto.') ?></p>
         <?php if ($error !== ''): ?>
@@ -197,16 +194,10 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
             <?php endif; ?>
             <?php $passwordField('password', $change ? 'Nueva contraseña' : 'Contraseña', $signup || $change); ?>
             <?php if ($signup || $change): ?>
-                <p class="muted" id="password-help">Usa al menos 12 caracteres, con un máximo de 72 bytes.</p>
+                <p class="muted" id="password-help">Mínimo <?= $minimum ?> caracteres.</p>
                 <?php $passwordField('confirm', 'Confirmar contraseña', true); ?>
             <?php endif; ?>
             <?php if ($signup): ?>
-                <details <?= $hasInvite ? 'open' : '' ?>>
-                    <summary>¿Tienes un código de invitación? (Opcional)</summary>
-                    <label for="invite">Código de invitación</label>
-                    <input id="invite" name="invite" autocomplete="off" autocapitalize="none" spellcheck="false"
-                           minlength="32" maxlength="32" pattern="[a-f0-9]{32}">
-                </details>
                 <label class="consent">
                     <input type="checkbox" name="adult_consent" value="1" required>
                     <span>Confirmo que soy mayor de edad y autorizo el uso de Mochi para crear y gestionar los perfiles infantiles a mi cargo y registrar su progreso.</span>
