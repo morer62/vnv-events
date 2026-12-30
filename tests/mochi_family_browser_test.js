@@ -154,7 +154,7 @@ async function create(p,name){
   assert(!await child.locator('#home').isVisible());
   assert.equal(await child.locator('a').count(),0);
   assert.equal(await child.locator('.child-tiles .tile').count(),4);
-  assert.equal(await child.locator('.tile-draw').count(),1);
+  assert.equal(await child.locator('.tile-draw').count(),0);
   await child.locator('.letter').last().evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
   await snap(child,'child-home');
   for (const [width,height] of [[768,1024],[390,844],[1024,768]]) {
@@ -176,8 +176,8 @@ async function create(p,name){
   await greeting.click();
   assert.equal(await child.evaluate(()=>window.guide.at(-1)),'');
   await press(child,'.tile-studio');
-  assert.equal(await child.locator('.circle-card').count(),4);
-  await press(child,'.circle-card:nth-child(4)');
+  assert.equal(await child.locator('.circle-card').count(),6);
+  await press(child,'.circle-card:nth-child(5)');
   await child.locator('.dj-booth').waitFor();
   assert.equal(await child.locator('.dj-white').count(),8);
   assert.equal(await child.locator('.dj-black').count(),5);
@@ -202,7 +202,7 @@ async function create(p,name){
   await child.locator('.dj-status').filter({hasText:'Tu canción'}).waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
-  await press(child,'.circle-card:nth-child(3)');
+  await press(child,'.circle-card:nth-child(6)');
   await child.locator('.creation button').first().click();
   const recorded=await child.evaluate(()=>window.djNotes.length);
   await child.locator('.dj-play').click();
@@ -213,31 +213,21 @@ async function create(p,name){
   await card.locator('button[value=profile]').click();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
+  await press(child,'.circle-card:nth-child(2)');
+  const workshop=child.frameLocator('iframe');
+  await workshop.locator('.bola').first().tap();
+  await workshop.locator('[data-l=A]').tap();
+  await workshop.locator('canvas').waitFor();
+  await workshop.locator('#v').tap();
+  await workshop.locator('#v').tap();
+  await workshop.locator('#v').tap();
+  await child.locator('.circle-card').first().waitFor();
   await press(child,'.circle-card:nth-child(1)');
-  const letters=child.locator('.studio .workpad');
-  await letters.waitFor();
-  const done=child.getByRole('button',{name:'✓ Listo'});
-  assert(await done.isDisabled());
-  const box=await letters.boundingBox();
-  const move=(x,y)=>child.mouse.move(box.x+x*box.width,box.y+y*box.height);
-  await move(.5,.46);
-  await child.mouse.down();
-  await move(.53,.46);
-  await child.mouse.up();
-  // Even a stroke across every guide must leave the child in control of completion.
-  await move(.22,.26);
-  await child.mouse.down();
-  for (let i=0;i<16;i++) {
-    const y=.26+i*.032;
-    await move(i%2===0?.78:.22,y);
-    await move(i%2===0?.22:.78,y);
-  }
-  await child.mouse.up();
-  assert(await letters.isVisible());
-  assert(await done.isEnabled());
-  await done.tap();
-  await child.locator('.finish-screen').waitFor();
-  await press(child,'#home');
+  await workshop.locator('.bola').first().tap();
+  await workshop.locator('canvas').tap();
+  await workshop.locator('#li').tap();
+  await workshop.locator('.bien button').first().tap();
+  await workshop.locator('#v').tap();
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await press(child,'.tile-stories');
@@ -426,7 +416,7 @@ async function create(p,name){
   for (const page of [child,parent]) {
     await page.reload();
     await page.locator('.child-home').waitFor();
-    assert.equal(await page.locator('.tile.asleep').count(),4);
+    assert.equal(await page.locator('.tile.asleep').count(),3);
     assert(await page.locator('.tile-stories:not(.asleep)').isVisible());
   }
   await press(admin,'button[value=games]');

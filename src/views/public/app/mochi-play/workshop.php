@@ -1,0 +1,28 @@
+<?php
+declare(strict_types=1);
+use App\Services\MochiPlaySite;
+use App\Services\MochiSoloService;
+$state=$_SESSION['mochi_solo']??null;
+if (!$state || $state['demo'] || $state['phase']!=='STUDIO' || !in_array($state['content'],['paint','write','numbers','science'],true)) {
+    http_response_code(404);
+    exit;
+}
+$base=MochiPlaySite::path('mochi/');
+$profile=(new MochiSoloService())->workshop((string)($_COOKIE['mochi_local']??''),'open',[]);
+header('Cache-Control: private, no-store');
+header("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+?>
+<!doctype html>
+<html lang="<?= $state['language']==='en'?'en':'es' ?>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mochi · <?= $state['language']==='en'?'Workshop':'Mi taller' ?></title>
+<link rel="stylesheet" href="<?= $base ?>workshop.css?v=1">
+<script defer src="<?= $base ?>draw-art.js?v=4"></script>
+<script defer src="<?= $base ?>workshop.js?v=1"></script>
+</head>
+<body data-csrf="<?= htmlspecialchars(MochiPlaySite::csrf(),ENT_QUOTES) ?>" data-base="<?= $base ?>" data-entry="<?= $state['content'] ?>" data-profile="<?= htmlspecialchars(json_encode($profile,JSON_THROW_ON_ERROR),ENT_QUOTES) ?>">
+<header><button class="volver" id="v"></button><h1 id="t"></h1><span class="est" id="e"></span></header>
+<main id="m"></main>
+</body></html>

@@ -22,6 +22,12 @@ $panel = $url('panel/mochi');
 if ($families) {
     $library=new \App\Services\MochiFamilyVideos((new \App\Repositories\Connection())->pdo());
     $videoLanguage=\App\Services\MochiHome::language();
+    $workshop=new \App\Services\MochiWorkshop((new \App\Repositories\Connection())->pdo());
+    if (isset($_GET['science_photo'])) {
+        $profile=(int)($_GET['profile']??0);
+        $family->child($ownerId,$profile);
+        $workshop->photo($profile,(int)$_GET['science_photo']);
+    }
     if (isset($_GET['family_video'])) {
         require __DIR__.'/family-video-api.php';
         exit;
@@ -49,7 +55,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($families && in_array($action,['pdf','review'],true)) {
+        if ($admin && $action==='add-science-project') {
+            $workshop->addProject($_POST['project']??[]);
+            $notice='Proyecto guardado.';
+        } elseif ($families && in_array($action,['workshop-settings','delete-science-photo'],true)) {
+            $family->child($ownerId,$profileId);
+            if ($action==='workshop-settings') $workshop->settings($profileId,$_POST);
+            else $workshop->deletePhoto($profileId,(int)($_POST['photo_id']??0));
+            $notice='Cambios guardados.';
+        } elseif ($families && in_array($action,['pdf','review'],true)) {
             $stats=new \App\Services\MochiProgress((new \App\Repositories\Connection())->pdo());
             if ($action==='pdf') $stats->pdf($ownerId,$profileId);
             $stats->review($ownerId,$profileId,(string)$_POST['word'],(int)$_POST['result']);
@@ -135,6 +149,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
+            'workshop-settings','delete-science-photo'=>'#workshop-'.$profileId,
+            'add-science-project'=>'#science-projects',
             'profile','extra-time','copy-plan','skip-leap','remove-creation','title-creation','review' => '#profile-'.$profileId,
             default => '#sessions',
         };
@@ -331,6 +347,7 @@ if ($admin) {
                     </table></div>
                 </section>
                 <?php require __DIR__.'/programs.php'; ?>
+                <?php require __DIR__.'/science-projects.php'; ?>
                 <?php require __DIR__.'/drawings.php'; ?>
             <?php endif; ?>
             <?php if ($families): ?>

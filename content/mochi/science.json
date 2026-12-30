@@ -1,0 +1,499 @@
+[
+  {
+    "k": "frasco",
+    "f": "#DDF3E4",
+    "d": [
+      1,
+      3,
+      5,
+      7
+    ],
+    "t": [
+      "Nuestro semillero",
+      "Our seed jar"
+    ],
+    "r": [
+      "Una semilla despierta con agua. Mírala crecer durante una semana.",
+      "A seed wakes up with water. Watch it grow for a week."
+    ],
+    "n": [
+      [
+        "2 o 3 frijoles secos",
+        "Un vaso o frasco transparente",
+        "Papel de cocina",
+        "Agua"
+      ],
+      [
+        "2 or 3 dried beans",
+        "A clear cup or jar",
+        "Paper towels",
+        "Water"
+      ]
+    ],
+    "a": [
+      "Los frijoles son pequeños: quédate cerca para que no se los lleve a la boca. La raíz suele asomarse entre el día 3 y el 7.",
+      "Beans are small: stay close so they do not go in the mouth. The root usually shows between day 3 and day 7."
+    ],
+    "p": [
+      [
+        0,
+        "Moja el papel. Que quede húmedo, no chorreando.",
+        "Wet the paper towel. Damp, not dripping."
+      ],
+      [
+        0,
+        "Pon el papel dentro del vaso, pegado al vidrio.",
+        "Put the paper inside the cup, against the side."
+      ],
+      [
+        0,
+        "Esconde los frijoles entre el papel y el vidrio.",
+        "Tuck the beans between the paper and the side."
+      ],
+      [
+        1,
+        "Pongan el vaso cerca de una ventana.",
+        "Put the cup near a window."
+      ],
+      [
+        0,
+        "Cada día, échale unas gotas de agua.",
+        "Add a few drops of water every day."
+      ]
+    ],
+    "q": [
+      "¿Qué ves hoy que ayer no estaba?",
+      "What do you see today that was not there yesterday?"
+    ],
+    "x": [
+      "Descubriste que una semilla necesita agua para crecer.",
+      "You found out that a seed needs water to grow."
+    ]
+  },
+  {
+    "k": "flota",
+    "f": "#D9EEFB",
+    "d": [
+      1
+    ],
+    "t": [
+      "¿Flota o se hunde?",
+      "Sink or float?"
+    ],
+    "r": [
+      "Adivina primero y pruébalo después.",
+      "Guess first, then try it."
+    ],
+    "n": [
+      [
+        "Un recipiente con agua",
+        "6 cosas de la casa: una cuchara, un corcho, una moneda, una hoja, un juguete, una piedra"
+      ],
+      [
+        "A bowl of water",
+        "6 things from home: a spoon, a cork, a coin, a leaf, a toy, a stone"
+      ]
+    ],
+    "a": [
+      "Nunca lo dejes solo con agua, aunque sea poca. Guarda la moneda y las piedras al terminar.",
+      "Never leave a child alone with water, even a little. Put the coin and stones away afterwards."
+    ],
+    "p": [
+      [
+        1,
+        "Llenen el recipiente hasta la mitad.",
+        "Fill the bowl halfway."
+      ],
+      [
+        0,
+        "Toma una cosa y di: «flota» o «se hunde».",
+        "Pick one thing and say “float” or “sink”."
+      ],
+      [
+        0,
+        "Ponla en el agua y mira qué pasa.",
+        "Put it in the water and watch."
+      ],
+      [
+        0,
+        "Haz dos montones: las que flotan y las que se hunden.",
+        "Make two piles: floaters and sinkers."
+      ]
+    ],
+    "q": [
+      "¿Cuál te sorprendió más?",
+      "Which one surprised you the most?"
+    ],
+    "x": [
+      "Adivinaste, probaste y comparaste. Así trabaja la ciencia.",
+      "You guessed, tested and compared. That is how science works."
+    ]
+  },
+  {
+    "k": "color",
+    "f": "#FFF0CC",
+    "d": [
+      1,
+      2
+    ],
+    "t": [
+      "El agua que camina",
+      "Walking water"
+    ],
+    "r": [
+      "Dos colores viajan por el papel y se encuentran.",
+      "Two colors travel along the paper and meet."
+    ],
+    "n": [
+      [
+        "3 vasos transparentes",
+        "2 tiras de papel de cocina",
+        "Colorante de comida amarillo y azul",
+        "Agua"
+      ],
+      [
+        "3 clear cups",
+        "2 strips of paper towel",
+        "Yellow and blue food coloring",
+        "Water"
+      ]
+    ],
+    "a": [
+      "El colorante mancha: pongan una bandeja debajo. Tarda unas horas; se ve mejor al día siguiente.",
+      "Food coloring stains: use a tray. It takes a few hours and looks best the next day."
+    ],
+    "p": [
+      [
+        1,
+        "Llenen dos vasos con agua. Dejen vacío el del medio.",
+        "Fill two cups with water. Leave the middle one empty."
+      ],
+      [
+        0,
+        "Echa amarillo en un vaso y azul en el otro.",
+        "Add yellow to one cup and blue to the other."
+      ],
+      [
+        0,
+        "Dobla cada tira y pon una punta en el color y la otra en el vaso vacío.",
+        "Fold each strip: one end in the color, the other in the empty cup."
+      ],
+      [
+        0,
+        "Espera y mira el vaso del medio.",
+        "Wait and watch the middle cup."
+      ]
+    ],
+    "q": [
+      "¿Qué color apareció en el medio?",
+      "What color appeared in the middle?"
+    ],
+    "x": [
+      "Viste que el agua sube por el papel, y que el amarillo y el azul hacen verde.",
+      "You saw water climb the paper, and that yellow and blue make green."
+    ]
+  },
+  {
+    "k": "sombra",
+    "f": "#FFE6BF",
+    "d": [
+      1
+    ],
+    "t": [
+      "Mi sombra cambia",
+      "My shadow changes"
+    ],
+    "r": [
+      "Dibuja la misma sombra tres veces en un día.",
+      "Trace the same shadow three times in one day."
+    ],
+    "n": [
+      [
+        "Un juguete que se quede parado",
+        "Papel grande",
+        "Un crayón",
+        "Un día con sol"
+      ],
+      [
+        "A toy that stands up",
+        "A big sheet of paper",
+        "A crayon",
+        "A sunny day"
+      ]
+    ],
+    "a": [
+      "Recuérdale que no se mira al sol directamente. Usen gorra y protector.",
+      "Remind your child never to look straight at the sun. Wear a hat and sunscreen."
+    ],
+    "p": [
+      [
+        1,
+        "Pongan el papel y el juguete donde dé el sol.",
+        "Put the paper and the toy in the sun."
+      ],
+      [
+        0,
+        "En la mañana, dibuja el borde de la sombra.",
+        "In the morning, trace the shadow."
+      ],
+      [
+        0,
+        "Al mediodía, dibújala otra vez.",
+        "At noon, trace it again."
+      ],
+      [
+        0,
+        "En la tarde, dibújala una vez más.",
+        "In the afternoon, trace it once more."
+      ]
+    ],
+    "q": [
+      "¿Cuándo fue más larga la sombra?",
+      "When was the shadow longest?"
+    ],
+    "x": [
+      "Descubriste que la sombra cambia porque el sol se ve en otro lugar.",
+      "You found out shadows change because the sun appears in a different place."
+    ]
+  },
+  {
+    "k": "rampa",
+    "f": "#FBDDD3",
+    "d": [
+      1
+    ],
+    "t": [
+      "La rampa de carritos",
+      "The car ramp"
+    ],
+    "r": [
+      "¿Qué hace que un carrito llegue más lejos?",
+      "What makes a toy car go farther?"
+    ],
+    "n": [
+      [
+        "Un carrito",
+        "Un cartón largo o una bandeja",
+        "3 o 4 libros"
+      ],
+      [
+        "A toy car",
+        "A long piece of cardboard or a tray",
+        "3 or 4 books"
+      ]
+    ],
+    "a": [
+      "Ayúdale a marcar con cinta adhesiva hasta dónde llega el carrito cada vez.",
+      "Help mark with tape how far the car goes each time."
+    ],
+    "p": [
+      [
+        0,
+        "Apoya el cartón sobre un libro.",
+        "Rest the cardboard on one book."
+      ],
+      [
+        0,
+        "Suelta el carrito desde arriba. No lo empujes.",
+        "Let the car go from the top. Do not push it."
+      ],
+      [
+        1,
+        "Marquen dónde paró.",
+        "Mark where it stopped."
+      ],
+      [
+        0,
+        "Pon más libros y prueba otra vez.",
+        "Add more books and try again."
+      ]
+    ],
+    "q": [
+      "¿Con cuántos libros llegó más lejos?",
+      "How many books made it go farthest?"
+    ],
+    "x": [
+      "Viste cómo cambia el movimiento cuando la rampa es más alta.",
+      "You saw how movement changes when the ramp is higher."
+    ]
+  },
+  {
+    "k": "liga",
+    "f": "#F6DCEA",
+    "d": [
+      1
+    ],
+    "t": [
+      "La guitarra de cajita",
+      "The box guitar"
+    ],
+    "r": [
+      "Haz un instrumento y mira cómo tiembla el sonido.",
+      "Make an instrument and watch sound shake."
+    ],
+    "n": [
+      [
+        "Una caja sin tapa",
+        "4 ligas de distinto grosor"
+      ],
+      [
+        "A box with no lid",
+        "4 rubber bands of different thickness"
+      ]
+    ],
+    "a": [
+      "Coloca tú las ligas y revisa que no estén gastadas: si se rompen, saltan. Guárdalas al terminar.",
+      "Put the rubber bands on yourself and check they are not worn: they can snap. Put them away afterwards."
+    ],
+    "p": [
+      [
+        1,
+        "Pongan las ligas alrededor de la caja.",
+        "Stretch the rubber bands around the box."
+      ],
+      [
+        0,
+        "Toca una liga con el dedo, suavecito.",
+        "Pluck one band gently with your finger."
+      ],
+      [
+        0,
+        "Mírala de cerca: ¿se mueve?",
+        "Look closely: is it moving?"
+      ],
+      [
+        0,
+        "Toca la más gruesa y la más fina. Escucha.",
+        "Pluck the thickest and the thinnest. Listen."
+      ]
+    ],
+    "q": [
+      "¿Cuál suena más finito?",
+      "Which one sounds higher?"
+    ],
+    "x": [
+      "Descubriste que las cosas que suenan, vibran.",
+      "You found out that things that make sound vibrate."
+    ]
+  },
+  {
+    "k": "hielo",
+    "f": "#DDF1FA",
+    "d": [
+      1
+    ],
+    "t": [
+      "La carrera del hielo",
+      "The ice race"
+    ],
+    "r": [
+      "¿Dónde se derrite más rápido?",
+      "Where does it melt fastest?"
+    ],
+    "n": [
+      [
+        "3 cubos de hielo iguales",
+        "3 platos",
+        "Un reloj"
+      ],
+      [
+        "3 ice cubes the same size",
+        "3 plates",
+        "A clock"
+      ]
+    ],
+    "a": [
+      "El hielo es resbaloso y puede atragantar: que lo toque, pero que no se lo coma.",
+      "Ice is slippery and can be a choking hazard: touching is fine, eating it is not."
+    ],
+    "p": [
+      [
+        0,
+        "Pon un hielo en cada plato.",
+        "Put one ice cube on each plate."
+      ],
+      [
+        1,
+        "Lleven uno al sol, uno a la sombra y uno a la nevera.",
+        "Put one in the sun, one in the shade and one in the fridge."
+      ],
+      [
+        0,
+        "Di cuál crees que va a perder primero.",
+        "Say which one you think will melt first."
+      ],
+      [
+        0,
+        "Míralos cada 10 minutos.",
+        "Check them every 10 minutes."
+      ]
+    ],
+    "q": [
+      "¿Cuál se derritió primero?",
+      "Which one melted first?"
+    ],
+    "x": [
+      "Viste que el calor convierte el hielo en agua.",
+      "You saw that heat turns ice into water."
+    ]
+  },
+  {
+    "k": "sentido",
+    "f": "#FFE9D6",
+    "d": [
+      1
+    ],
+    "t": [
+      "Detective de sonidos",
+      "Sound detective"
+    ],
+    "r": [
+      "Cierra los ojos y descubre qué suena.",
+      "Close your eyes and find out what is making the sound."
+    ],
+    "n": [
+      [
+        "5 cosas que suenen: llaves, papel, una cuchara y un vaso, un juguete, agua",
+        "Un pañuelo, si quiere usarlo"
+      ],
+      [
+        "5 things that make sound: keys, paper, a spoon and a cup, a toy, water",
+        "A scarf, if your child wants one"
+      ]
+    ],
+    "a": [
+      "Si no le gusta taparse los ojos, basta con que se dé la vuelta. Después cambien de lugar.",
+      "If your child does not like covering their eyes, turning around is fine. Then swap places."
+    ],
+    "p": [
+      [
+        1,
+        "Escondan las cosas detrás de una silla.",
+        "Hide the things behind a chair."
+      ],
+      [
+        0,
+        "Cierra los ojos.",
+        "Close your eyes."
+      ],
+      [
+        1,
+        "Hagan sonar una.",
+        "Make one of them sound."
+      ],
+      [
+        0,
+        "Di qué es. ¿Suena fuerte o suave?",
+        "Say what it is. Is it loud or soft?"
+      ]
+    ],
+    "q": [
+      "¿Qué sonido fue el más difícil?",
+      "Which sound was the hardest?"
+    ],
+    "x": [
+      "Usaste el oído, uno de tus cinco sentidos.",
+      "You used hearing, one of your five senses."
+    ]
+  }
+]

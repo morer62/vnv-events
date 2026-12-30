@@ -16,3 +16,8 @@ $db=new PDO($_ENV['DATABASE_URL']);
 $db->exec('PRAGMA busy_timeout=5000');
 (new MochiVideoProcessor($db))->process();
 (new App\Services\MochiVideoSuggestions($db))->process();
+
+
+if ((bool)$db->query("SELECT 1 FROM sqlite_master WHERE name='mochi_seed_reminders'")->fetchColumn()) {
+    (new App\Services\MochiWorkshop($db))->seedReminders();
+}

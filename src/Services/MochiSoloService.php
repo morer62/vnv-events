@@ -101,6 +101,28 @@ final class MochiSoloService
         (new MochiAlbum($this->db()))->display((int)$row['owner_id'],(int)$row['profile_id'],$id,false);
     }
 
+    public function workshop(string $token,string $action,array $data): array
+    {
+        $state=$_SESSION['mochi_solo']??null;
+        if (!$this->family() || !$state || $state['demo']) throw new DomainException('Session unavailable.');
+        $row=$this->session($token);
+        if ($row['status']!=='ACTIVE') throw new DomainException('Session unavailable.');
+        $service=new MochiWorkshop($this->db());
+        $profile=(int)$row['profile_id'];
+        if ($action==='view') $service->photo($profile,(int)($data['id']??0));
+        $allowed=['paint'=>['paint'],'write'=>['practice'],'numbers'=>['practice'],'science'=>['photo','steps','finish','restart']];
+        if ($state['phase']!=='STUDIO' || ($action!=='open' && !in_array($action,$allowed[$state['content']]??[],true))) {
+            throw new DomainException('Workshop unavailable.');
+        }
+        $result=$service->action($profile,$action,$data);
+        if ($action==='open') {
+            $result['name']=$row['display_name'];
+            $result['volume']=(int)$row['volume'];
+            $result['templates']=$state['content']==='paint'?(new MochiDrawingTemplates($this->db()))->all():[];
+        }
+        return $result;
+    }
+
     public function drawingData(string $token,string $action,array $data): array
     {
         if (!$this->family() || !isset($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {
@@ -242,7 +264,7 @@ final class MochiSoloService
                 $module=$action==='home'?null:match ($state['phase']) {
                     'MISSION'=>'mission',
                     'VIDEO'=>'videos',
-                    'STUDIO'=>($state['content']??'')==='paint'?'draw':'studio',
+                    'STUDIO'=>'studio',
                     'BOOK'=>'stories',
                     'ARCADE','GAME','LESSON','CONTINUE'=>'games',
                     default=>null,
@@ -698,7 +720,7 @@ final class MochiSoloService
         }
         if (isset($s['time']) && $s['phase']==='HOME') {
             if ($key==='bedtime') $key=$s['books'][0]['id'];
-            if (in_array($key,['paint','letters','write','album','dj'],true)) {
+            if (in_array($key,['paint','letters','write','album','dj','science','numbers'],true)) {
                 $s['phase']='STUDIO';
                 $s['content']=$key;
                 $s['voice_used']=false;

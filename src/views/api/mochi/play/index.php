@@ -11,6 +11,13 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $action = (string)($_POST['action'] ?? '');
     $role = (string)($_GET['role'] ?? '');
+    if ($method==='POST' && $action==='workshop') {
+        MochiPlaySite::requireCsrf($_POST['csrf']??null);
+        $result=(new MochiSoloService())->workshop((string)($_COOKIE['mochi_local']??''),(string)($_POST['operation']??''),$_POST);
+        header('Cache-Control: private, no-store');
+        echo json_encode(['ok'=>true,'workshop'=>$result],JSON_THROW_ON_ERROR);
+        exit;
+    }
     if ($method==='POST' && in_array($action,['draw-read','draw-save'],true)) {
         MochiPlaySite::requireCsrf($_POST['csrf']??null);
         $drawing=(new MochiSoloService())->drawingData((string)($_COOKIE['mochi_local']??''),$action,$_POST);

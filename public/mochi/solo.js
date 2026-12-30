@@ -39,7 +39,7 @@
   let stopFilm = null;
   const params = new URLSearchParams(location.search);
   let initialView = params.get('view');
-  let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight'].includes(params.get('play')) ? params.get('play') : null;
+  let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
@@ -208,6 +208,24 @@
     } catch {}
   }
 
+  function workshop() {
+    const panel=node('section','level-game workshop');
+    const frame=node('iframe');
+    frame.title=t(...window.MochiStudio.items[state.content]);
+    frame.src=base+'mochi-play?solo=1&workshop=1';
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+    const receive=event=>{
+      if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
+      if (event.data.type==='back') input('home');
+      else if (event.data.type==='speak') speak(event.data.word);
+      else if (event.data.type==='activity') activity=true;
+    };
+    window.addEventListener('message',receive);
+    stopFilm=()=>window.removeEventListener('message',receive);
+    panel.back=()=>frame.contentWindow.postMessage({type:'back'},location.origin);
+    panel.append(frame);
+    return panel;
+  }
   function levelGame(game,demo=false) {
     const panel=node('section','level-game');
     const loader=stage.querySelector('.child-shelf ~ .game-loading') || gameLoader();
@@ -394,20 +412,19 @@
     avatar.className = 'waving';
     name.append(letters,avatar);
     const grid=node('div','child-tiles');
-    for (const [key,labels] of Object.entries({...categories,draw:['Dibujar','Draw','paint-fish']})) {
+    for (const [key,labels] of Object.entries(categories)) {
       const label=t(...labels);
       const card=button(label,()=>{
         if (state.time.modules[key].seconds===0) {
           input('rest',0,{label:key});
           return;
         }
-        if (key==='draw') { input('paint'); return; }
         shelf=key;
         page=0;
         speak(label);
         render(true);
       },'tile tile-'+key);
-      const art=key==='draw'?window.MochiDraw.icon():artwork(labels[2]);
+      const art=artwork(labels[2]);
       art.className='tile-art';
       const sun=node('span','tile-sun');
       sun.append(node('span'));
@@ -415,16 +432,7 @@
       const sleepy=artwork('sleep');
       sleepy.className='tile-asleep';
       card.prepend(art,sun,sleepy);
-      if (key==='draw') {
-        const colors=node('span','draw-dots');
-        for (const [color] of window.MochiInk.colors.slice(0,7)) {
-          const dot=node('span');
-          dot.style.backgroundColor=color;
-          colors.append(dot);
-        }
-        card.append(colors);
-        panel.append(card);
-      } else grid.append(card);
+      grid.append(card);
     }
     panel.prepend(name,grid);
     return panel;
@@ -484,7 +492,7 @@
     };
     if (shelf==='studio') {
       for (const [key,item] of Object.entries(window.MochiStudio.items)) add(key,t(item[0],item[1]),artwork(item[2]));
-      if (cards.length===4) {
+      if (cards.length===6) {
         grid.append(...cards);
         return panel;
       }
@@ -768,7 +776,7 @@
       arcade = active && state.phase==='ARCADE' ? state.content : null;
       selectedFilm = films ? state.content : null;
       if (films) shelf='videos';
-      if (state.phase==='STUDIO') shelf=state.content==='paint'?'':'studio';
+      if (state.phase==='STUDIO') shelf='studio';
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
       if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
@@ -787,7 +795,8 @@
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
     const content = child && active && state.phase==='REST' ? restScreen() : child && active && ['STATION','MISSION','REWARD'].includes(state.phase)
       ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
-      : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
+      : child && active && state.phase==='STUDIO' && ['paint','write','science','numbers'].includes(state.content) ? workshop()
+    : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
       t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,store:drawStore,templates:state.drawing_templates,
       pageButtons, setBack,expired:()=>state.time?.seconds===0,
       speak,report:input,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
@@ -962,17 +971,18 @@
         selectedFilm = null;
         if (child && ['STATION','MISSION','REWARD'].includes(state?.phase)) shelf='games';
         if (requestedGame && state?.status==='ACTIVE') {
-          if (state.phase==='HOME' && state.time.modules.games.seconds!==0) {
-            shelf='games';
+          const section=['paint','write','science','numbers'].includes(requestedGame)?'studio':'games';
+          if (state.phase==='HOME' && state.time.modules[section].seconds!==0) {
+            shelf=section;
             lastActivity=requestedGame;
             input(requestedGame);
             requestedGame=null;
-          } else if (state.phase==='ARCADE' && state.content===requestedGame) requestedGame=null;
-          else if (state.phase==='ARCADE') input('home');
+          } else if (state.content===requestedGame) requestedGame=null;
+          else if (['ARCADE','STUDIO'].includes(state.phase)) input('home');
           else requestedGame=null;
         }
         if (child && initialView) {
-          shelf=['videos','games'].includes(initialView) ? initialView : '';
+          shelf=['videos','games','studio'].includes(initialView) ? initialView : '';
           initialView=null;
         }
         if (initialView && state?.status==='ACTIVE' && state.phase==='HOME' && !state.demo) {

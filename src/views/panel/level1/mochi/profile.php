@@ -25,7 +25,7 @@ if ($p['language'] === 'en') {
         </div>
         <span class="tag"><?= $families ? 'Nivel 5 · ' : '' ?><?= $p['language'] === 'es' ? 'Español' : 'Inglés' ?><?= $families?'':' · '.(int)$p['session_minutes'].' min' ?></span>
     </header>
-    <?php if ($families): require __DIR__.'/progress.php'; else: ?>
+    <?php if ($families): require __DIR__.'/progress.php'; require __DIR__.'/workshop.php'; else: ?>
     <p class="lesson"><strong>Día <?= $day ?> de <?= count($unit['days']) ?></strong> · <?= $esc($unit['days'][$day - 1]['title']) ?></p>
     <?php endif; ?>
     <form action="<?= $panel ?>" method="post" class="launches">

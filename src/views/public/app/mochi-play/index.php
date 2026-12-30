@@ -4,6 +4,14 @@ use App\Services\MochiPairingService;
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
+if (isset($_GET['science_photo'])) {
+    try {
+        (new \App\Services\MochiSoloService())->workshop((string)($_COOKIE['mochi_local']??''),'view',['id'=>$_GET['science_photo']]);
+    } catch (DomainException) {
+        http_response_code(404);
+        exit;
+    }
+}
 if (\App\Services\MochiFamilyService::enabled() && isset($_GET['family_video'])) {
     try {
         (new \App\Services\MochiSoloService())->familyMedia((string)($_COOKIE['mochi_local']??''),(string)$_GET['family_video'],(string)($_GET['part']??''));

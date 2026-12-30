@@ -1,10 +1,12 @@
 (() => {
   'use strict';
   const items={
-    letters:['Mis letras','My Letters','drawn'],
+    paint:['Colorear','Color','paint-fish'],
     write:['Escribir','Write','word-1'],
-    album:['Mi libro','My Book','legacy-1'],
-    dj:['Mochi DJ','Mochi DJ','dj'],
+    numbers:['Números','Numbers','word-2'],
+    science:['Ciencias','Science','studio'],
+    dj:['Música','Music','dj'],
+    album:['Mi libro','My book','legacy-1'],
   };
   const shuffled=values=>values.map(value=>[Math.random(),value]).sort((a,b)=>a[0]-b[0]).map(row=>row[1]);
 

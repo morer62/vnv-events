@@ -958,3 +958,14 @@ body:has(.dj-booth) { --page:#fff2dc; }
   .child-shelf.games .ring { width:min(15vw,14dvh); }
   .child-shelf.games .circle-card { font-size:.85rem; }
 }
+
+.child-shelf.studio .circles { grid-template-columns: repeat(3,minmax(0,1fr)); width:min(100%,820px); }
+.child-shelf.studio .ring { width:min(26vw,23dvh,190px); }
+@media (orientation:portrait) {
+  .child-shelf.studio .circles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .child-shelf.studio .ring { width:min(34vw,17dvh,160px); }
+}
+@media(max-height:520px) {
+  .child-shelf.studio .ring { width:min(17vw,16dvh); }
+  .child-shelf.studio .circle-card { font-size:1rem; }
+}
