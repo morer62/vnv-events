@@ -14,12 +14,17 @@ if ($p['language'] === 'en') {
 ?>
 <article class="card profile" id="profile-<?= $id ?>" data-color="<?= $esc($p['color']??'blue') ?>">
     <header>
-        <h3><?= $esc($p['display_name']) ?></h3>
+        <?php if ($families): ?>
+            <img class="profile-avatar" src="<?= $url('mochi/art/'.$p['avatar'].'.webp') ?>" alt="" width="96" height="88">
+        <?php endif; ?>
+        <div class="profile-name">
+            <h3><?= $esc($p['display_name']) ?></h3>
+            <?php if ($families): ?>
+                <p><?= $p['username'] ? 'Usuario · '.$esc($p['username']) : 'Configura el usuario y la contraseña en Editar perfil.' ?></p>
+            <?php endif; ?>
+        </div>
         <span class="tag"><?= $families ? 'Nivel 5 · ' : '' ?><?= $p['language'] === 'es' ? 'Español' : 'Inglés' ?><?= $families?'':' · '.(int)$p['session_minutes'].' min' ?></span>
     </header>
-    <?php if ($families): ?>
-        <p><img src="<?= $url('mochi/art/'.$p['avatar'].'.webp') ?>" alt="" width="48" height="48"> <?= $p['username'] ? 'Usuario · '.$esc($p['username']) : 'Configura el usuario y la contraseña en Editar perfil.' ?></p>
-    <?php endif; ?>
     <?php if ($families): require __DIR__.'/progress.php'; else: ?>
     <p class="lesson"><strong>Día <?= $day ?> de <?= count($unit['days']) ?></strong> · <?= $esc($unit['days'][$day - 1]['title']) ?></p>
     <?php endif; ?>

@@ -174,9 +174,7 @@ if ($admin) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · Panel familiar</title>
-    <link rel="stylesheet" href="<?= $url('template/css/app.css') ?>">
-    <link rel="stylesheet" href="<?= $url('assets/css/vnv-panel.css') ?>">
-    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=module-time') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-pond') ?>">
     <script>
         // A child must never see an adult dashboard restored from browser history.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -185,10 +183,14 @@ if ($admin) {
 </head>
 <body class="mochi-parent">
 <div class="layout" id="inicio">
-    <nav id="sidebar" class="sidebar vnv-events-sidebar" aria-label="Menú familiar">
+    <nav id="sidebar" class="sidebar" aria-label="Menú familiar">
         <div class="sidebar-content">
             <div class="sidebar-brand">
-                <span>Mochi</span>Hola, <?= $esc($user->getName()) ?>
+                <div class="wordmark">
+                    <img src="<?= $url('mochi/art/logo.webp') ?>" width="60" height="56" alt="">
+                    Mochi
+                </div>
+                <p>Hola, <?= $esc($user->getName()) ?></p>
             </div>
             <button type="button" class="menu-close" aria-label="Cerrar menú"><?= $icon('close') ?></button>
             <div class="sidebar-nav">
@@ -216,16 +218,19 @@ if ($admin) {
         </header>
         <main class="content">
             <section class="hero">
-                <span class="eyebrow"><?= $esc(SiteContext::siteName()) ?> · <?= $esc($unit['title']) ?></span>
-                <h1>Aprendamos juntos</h1>
-                <p>Elige un perfil para entrar a su espacio, jugar o ver videos.</p>
-                <div class="actions">
-                    <a class="button light" href="#profiles">Mi familia <?= $icon('arrow') ?></a>
-                    <form action="<?= $panel ?>" method="post" target="_blank" rel="noopener">
-                        <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-                        <button name="action" value="print" class="button outline"><?= $icon('print') ?> Imprimir ficha</button>
-                    </form>
-                    <a class="button outline" href="<?= $url('mochi-play?solo=1') ?>">Probar sin guardar</a>
+                <img class="hero-scene" src="<?= $url('mochi/art/family-reading.webp') ?>" width="2172" height="724" alt="" fetchpriority="high">
+                <div class="hero-copy">
+                    <span class="eyebrow"><?= $esc(SiteContext::siteName()) ?> · <?= $esc($unit['title']) ?></span>
+                    <h1>Aprendamos juntos</h1>
+                    <p>Elige un perfil para entrar a su espacio, jugar o ver videos.</p>
+                    <div class="actions">
+                        <a class="button light" href="#profiles">Mi familia <?= $icon('arrow') ?></a>
+                        <form action="<?= $panel ?>" method="post" target="_blank" rel="noopener">
+                            <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                            <button name="action" value="print" class="button outline"><?= $icon('print') ?> Imprimir ficha</button>
+                        </form>
+                        <a class="button outline" href="<?= $url('mochi-play?solo=1') ?>">Probar sin guardar</a>
+                    </div>
                 </div>
             </section>
             <?php if ($notice): ?><p class="notice" role="status"><?= $esc($notice) ?></p><?php endif; ?>
@@ -250,7 +255,7 @@ if ($admin) {
                 <?php if ($families && $profiles): ?>
                     <div class="profile-tabs">
                         <?php foreach ($profiles as $profile): ?>
-                            <a href="#profile-<?= (int)$profile['id'] ?>" data-profile="<?= (int)$profile['id'] ?>">
+                            <a href="#profile-<?= (int)$profile['id'] ?>" data-profile="<?= (int)$profile['id'] ?>" data-color="<?= $esc($profile['color']) ?>">
                                 <img width="65" height="65" src="<?= $url('mochi/art/'.$profile['avatar'].'.webp') ?>" alt="">
                                 <?= $esc($profile['display_name']) ?>
                             </a>

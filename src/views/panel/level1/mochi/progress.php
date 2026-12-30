@@ -6,6 +6,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
 ?>
 <div class="family-progress" data-color="<?= $esc($p['color']) ?>">
     <section class="today-summary">
+        <img class="today-mochi" src="<?= $url('mochi/art/'.($today['minutes']?'cheer':'wave').'.webp') ?>" alt="" width="84" height="84">
         <div><h4><?= $en?'Today':'Hoy' ?></h4>
         <p><?php if (!$today['minutes'] && !$today['words']): ?>
             <?= $en?'Today Mochi rested.':'Hoy Mochi descansó.' ?>
@@ -13,7 +14,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?= $en?'Today':'Hoy' ?> <?= $esc($p['display_name']) ?> <?= $en?'spoke in':'habló en' ?> <?= $today['voice'] ?>
             <?= $en?'turns and practiced':'turnos y practicó' ?> <?= count($today['words']) ?> <?= $en?'words.':'palabras.' ?>
         <?php endif; ?></p></div>
-        <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min</strong>
+        <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min <small><?= $en?'left':'restantes' ?></small></strong>
     </section>
     <?php require __DIR__.'/challenges.php'; ?>
     <section class="time-used">
@@ -27,7 +28,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         </div>
     </section>
     <?php $missions=$metrics['missions']; $lang=(int)$en; ?>
-    <section>
+    <section class="reading-summary">
         <h4><?= $en?'Reading and counting':'Leyendo y contando' ?></h4>
         <?php if ($missions['favorite']): ?>
             <p><?= $en?'Favorite mission':'Misión favorita' ?> · <?= $esc($missions['favorite']['title'][$lang]) ?></p>
@@ -62,7 +63,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             </form>
         <?php endforeach; ?>
     </section>
-    <section>
+    <section class="words-summary">
         <h4><?= $en?'Their words':'Sus palabras' ?></h4>
         <div class="word-cloud">
             <?php foreach ($metrics['words'] as $word=>$status): ?>
@@ -70,7 +71,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?php endforeach; ?>
         </div>
     </section>
-    <section>
+    <section class="week-summary">
         <h4><?= $en?'This week':'Esta semana' ?></h4>
         <div class="week-bars">
             <?php foreach ($metrics['days'] as $date=>$day): ?>
