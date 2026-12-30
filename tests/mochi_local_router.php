@@ -71,6 +71,7 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
         $query->execute([password_hash($loginFixture,PASSWORD_BCRYPT)]);
         if (getenv('MOCHI_TEST_FAMILIES') === '1') {
             $db->exec(file_get_contents($root.'/ops/mochi/family-v3.sql'));
+            $db->exec(file_get_contents($root.'/ops/mochi/activities.sql'));
         }
     }
 }

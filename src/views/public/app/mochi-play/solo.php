@@ -5,6 +5,9 @@ use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
 $csrf = MochiPlaySite::csrf();
+if (isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']) {
+    header('Permissions-Policy: camera=(), microphone=(self), geolocation=()');
+}
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 ?>
 <!doctype html>
@@ -15,10 +18,12 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · Juegos y videos</title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=design2">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=games1">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=design2" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=games1" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>

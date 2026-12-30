@@ -78,6 +78,8 @@ async function create(p,name){
   await card.locator('button[value=profile]').click();
   await parent.locator('.tag').filter({hasText:'25 min'}).waitFor();
   const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
+  const errors=[];
+  child.on('pageerror',e=>errors.push(e.message));
   // Avoid blocking PHP's single-threaded test server on large video downloads.
   await child.route('**/*.mp4',route=>route.fulfill({contentType:'video/mp4',body:Buffer.alloc(0)}));
   await child.goto('/login');
@@ -108,8 +110,18 @@ async function create(p,name){
   await press(child,'#home');
   await press(child,'.tile-games');
   assert.equal(await child.locator('.circle-card').count(),6);
+  for(let i=1;i<=6;i++) {
+    await press(child,'.circle-card:nth-child('+i+')');
+    await child.locator('.adventure canvas').waitFor();
+    await child.locator('.adventure canvas').click();
+    await child.waitForTimeout(140);
+    assert(await child.locator('.adventure canvas').evaluate(c=>c.width>0&&c.height>0));
+    await snap(child,'game-'+i);
+    await press(child,'#home');
+    await child.locator('.circle-card').first().waitFor();
+  }
   await press(child,'.circle-card:nth-child(4)');
-  await child.locator('.game').waitFor();
+  await child.locator('.adventure canvas').waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
@@ -178,6 +190,7 @@ async function create(p,name){
   await admin.locator('.circle-card').first().waitFor();
   assert.equal(await admin.locator('.circle-card').count(),6);
   await snap(admin,'games');
+  assert.deepEqual(errors,[]);
   console.log('Family check: signup, two roles, profiles, video, games, adult session isolation OK.');
  }finally{await browser?.close();server.kill()}
 })().catch(err=>{console.error(err.stack);process.exitCode=1});

@@ -67,7 +67,7 @@ final class MochiSoloService
     private function session(string $token, bool $lock=false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new DomainException('Session unavailable.');
-        $fields=$this->family()?',p.avatar,p.session_minutes,p.sessions_per_day,p.bedtime':'';
+        $fields=$this->family()?',p.avatar,p.session_minutes,p.sessions_per_day,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
         $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name,p.owner_id'.$fields.' FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
@@ -150,7 +150,7 @@ final class MochiSoloService
     {
         $state['seconds_remaining']=$state['time']['seconds']??max(0,$state['expires']-time());
         $state['lesson']=MochiLesson::view($state['lesson_state'],$state['step'],$state['language']);
-        unset($state['lesson_state'],$state['session_id'],$state['last_key'],$state['last_time'],$state['last_input'],$state['expires'],$state['adult_id'],$state['child_id']);
+        unset($state['round_id'],$state['round_started'],$state['lesson_state'],$state['session_id'],$state['last_key'],$state['last_time'],$state['last_input'],$state['expires'],$state['adult_id'],$state['child_id']);
         return $state;
     }
 
@@ -169,6 +169,24 @@ final class MochiSoloService
                 $playing=in_array($state['phase'],['GAME','CONTINUE','LESSON','VIDEO','ARCADE'],true);
                 $state['time']=$clock->tick($row,$touch,$playing,$action);
                 $state['avatar']=$row['avatar'];
+                $state['settings']['calm']=(bool)$row['calm'];
+                $state['settings']['microphone']=(bool)$row['microphone'];
+                $state['settings']['volume']=(int)$row['volume']/($row['calm']?2:1);
+                $state['settings']['motion']=$row['calm']?0:(int)$row['motion'];
+                $state['settings']['read_aloud']=(bool)$row['read_aloud'];
+                $state['settings']['bedtime_music']=(bool)$row['bedtime_music'];
+                $state['settings']['family_word']=$row['family_word'];
+                $state['settings']['writing_level']=(int)$row['writing_level'];
+                $profile=(int)$row['profile_id'];
+                if ($state['phase']==='ARCADE' && !empty($state['round_id'])) {
+                    (new MochiActivities($this->db()))->measure($state,$profile,$state['time']['charged']);
+                }
+                $q=$this->db()->prepare('SELECT SUM(slot) FROM mochi_usage_days WHERE profile_id=?');
+                $q->execute([$profile]);
+                $state['can_listen']=(int)$q->fetchColumn()>3;
+                $q=$this->db()->prepare('SELECT game,SUM(stars) FROM mochi_rounds WHERE profile_id=? GROUP BY game');
+                $q->execute([$profile]);
+                $state['awards']=$q->fetchAll(PDO::FETCH_KEY_PAIR);
                 $state['language']=$row['language'];
                 $state['step']=$row['step'];
                 $state['display_name']=$row['display_name'];
@@ -266,6 +284,22 @@ final class MochiSoloService
                     throw new DomainException('Invalid activity.');
                 }
                 $event['type']='content_progress';
+            } elseif (isset($state['time']) && $state['phase']==='ARCADE' && in_array($key,['round-end','again','voice-yes','voice-no'],true)) {
+                $activities=new MochiActivities($this->db());
+                $profile=(int)$this->session($token)['profile_id'];
+                if ($key==='round-end') {
+                    $activities->finish($state,$profile,$percent);
+                    $event['type']='round_complete';
+                    $content=$state['content'];
+                    $percent=100;
+                } elseif ($key==='again') {
+                    if (empty($state['round_finished']) || $state['time']['grace']) throw new DomainException('Round unavailable.');
+                    $activities->begin($state,$profile,$state['content'],true);
+                    $event['type']='round_repeat';
+                } else {
+                    $activities->voice($state,$profile,'',$key==='voice-yes');
+                    $event['type']='voice_turn';
+                }
             } elseif ($key===$state['last_key'] && $now-$state['last_time']<450 && !in_array($key,['next','home'],true)) {
                 $event['type']=$state['phase']==='LESSON'?'lesson_explore':'free_explore';
             } else {
@@ -281,7 +315,11 @@ final class MochiSoloService
                     $clock=new MochiTimeService($this->db());
                     $profile=(int)$this->session($token)['profile_id'];
                     $progressKey=null;
-                    if ($event['type']==='content_progress') $progressKey=$content;
+                    if (in_array($event['type'],['content_progress','round_complete'],true)) $progressKey=$content;
+                    if ($event['type']==='content_start' && $state['phase']==='ARCADE') {
+                        (new MochiActivities($this->db()))->begin($state,$profile,$state['content'],false);
+                    }
+                    if ($state['phase']==='ARCADE') $game=$state['content'];
                     elseif ($state['phase']==='LESSON' || $event['type']==='lesson_complete') {
                         $progressKey='day-'.$state['lesson_state']['day'];
                         $percent=$event['type']==='lesson_complete'?100:(int)floor(100*$state['rounds']/3);
@@ -331,8 +369,8 @@ final class MochiSoloService
             if (preg_match('/^day-([1-7])$/D',$key,$match)) {
                 $s['lesson_state']=MochiLesson::start((int)$match[1]);
                 $key='lesson';
-            } elseif (preg_match('/^(animales(-muestra)?|semana-[1-7]|flight|cars|stars)$/D',$key)) {
-                $s['phase']=in_array($key,['flight','cars','stars'],true)?'ARCADE':'VIDEO';
+            } elseif (isset(MochiActivities::GAMES[$key]) || preg_match('/^(animales(-muestra)?|semana-[1-7])$/D',$key)) {
+                $s['phase']=isset(MochiActivities::GAMES[$key])?'ARCADE':'VIDEO';
                 $s['content']=$key;
                 $event['type']='content_start';
                 return $event;

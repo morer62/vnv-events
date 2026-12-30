@@ -75,6 +75,8 @@ final class MochiParentService
                         throw new DomainException('Please check the profile settings.');
                     }
                     (new MochiFamilyService($this->db))->updateChildLogin($ownerId,$profileId,(string)$input['username'],(string)($input['child_password']??''));
+                    $this->db->prepare('UPDATE mochi_child_profiles SET calm=?,microphone=? WHERE id=? AND owner_id=?')
+                        ->execute([(int)isset($input['calm']),(int)isset($input['microphone']),$profileId,$ownerId]);
                     $this->db->prepare('UPDATE mochi_child_profiles SET birth_year=?,avatar=?,communication=?,interests=?,sessions_per_day=?,bedtime=?
                         WHERE id=? AND owner_id=?')->execute([$year,$avatar,$communication,$interests,$daily,(int)isset($input['bedtime']),$profileId,$ownerId]);
                 }

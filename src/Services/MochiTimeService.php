@@ -45,12 +45,14 @@ final class MochiTimeService
         $d=$q->fetch(PDO::FETCH_ASSOC);
         $limit=(int)$row['session_minutes']*60+($d['bonus_slot']===$d['slot']?(int)$d['bonus']:0);
         $before=max(0,$limit-(int)$d['spent']);
+        $charged=0;
         $last=(int)$d['last_tick'];
         $idleAt=(int)$d['last_activity']+120;
         $bedtime=(int)$d['bedtime_session']===$session;
         if ($last && !$bedtime && $before>0 && $row['status']==='ACTIVE') {
             $until=min($now,$idleAt);
-            $d['spent']+=max(0,min($before,$until-$last));
+            $charged=max(0,min($before,$until-$last));
+            $d['spent']+=$charged;
         }
         $remaining=max(0,$limit-(int)$d['spent']);
         if ($before>0 && !$remaining) {
@@ -96,13 +98,13 @@ final class MochiTimeService
         $idle=$last && $now>=$idleAt && !$touch;
         if (!$last || $touch) $d['last_activity']=$now;
         $d['last_tick']=$now;
-        $this->db->prepare('UPDATE mochi_usage_days SET slot=?,spent=?,last_tick=?,last_activity=?,bedtime_used=?,
+        $this->db->prepare('UPDATE mochi_usage_days SET seconds_used=seconds_used+?,slot=?,spent=?,last_tick=?,last_activity=?,bedtime_used=?,
             bedtime_session=?,grace_until=?,grace_session=?,warnings=? WHERE profile_id=? AND day=?')->execute([
-            $d['slot'],$d['spent'],$d['last_tick'],$d['last_activity'],$d['bedtime_used'],$d['bedtime_session'],
+            $charged,$d['slot'],$d['spent'],$d['last_tick'],$d['last_activity'],$d['bedtime_used'],$d['bedtime_session'],
             $d['grace_until'],$d['grace_session'],$d['warnings'],$profile,$day
         ]);
         return [
-            'day'=>$day,'slot'=>(int)$d['slot'],'seconds'=>$remaining,'duration'=>$limit,
+            'charged'=>$charged,'day'=>$day,'slot'=>(int)$d['slot'],'seconds'=>$remaining,'duration'=>$limit,
             'grace'=>$grace,'idle'=>(bool)$idle,'warning'=>$warning,'bedtime'=>$bedtime,
             'canSleep'=>$ready && !$more && !$d['bedtime_used'] && (bool)$row['bedtime'],
             'canContinue'=>$ready && $more,'canGift'=>!$d['bonus'],
@@ -124,7 +126,7 @@ final class MochiTimeService
 
     public function record(int $profile,string $key,int $percent): void
     {
-        if (!preg_match('/^(day-[1-7]|animales(-muestra)?|semana-[1-7]|flight|cars|stars|bouncing-ball|jumping-car|color-balloons|lane-run)$/D',$key)
+        if (!preg_match('/^(day-[1-7]|animales(-muestra)?|semana-[1-7]|flight|cars|stars|blocks|bouncing-ball|jumping-car|color-balloons|lane-run)$/D',$key)
             || $percent<0 || $percent>100) throw new DomainException('Invalid activity.');
         $this->db->prepare('INSERT INTO mochi_content_progress(profile_id,content_key,percent,updated_at)
             VALUES(?,?,?,?) ON CONFLICT(profile_id,content_key) DO UPDATE SET

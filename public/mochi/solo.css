@@ -49,6 +49,12 @@ body:has(.child-shelf.stories), body:has([data-child="1"] .lesson) { --page:var(
 .tile-stories { background:var(--lavender); }
 .tile-studio { background:var(--coral); }
 .tile-art { width:86%; height:clamp(95px,29dvh,335px); object-fit:contain; margin-top:-.9em; }
+.adventure canvas { width:100%; height:calc(100dvh - 124px); border-radius:28px; display:block; touch-action:none; }
+.adventure { position:relative; }
+.party { position:absolute; inset:0; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:12px; background:var(--sky); border-radius:28px; }
+.party img { width:100%; height:44dvh; object-fit:contain; animation:party 3s ease-out; }
+.still .party img { animation:none; height:30dvh; }
+@keyframes party { 0%{transform:scale(.4)} 20%,70%{transform:scale(1.13)} 100%{transform:none} }
 .child-shelf { animation:open-shelf .4s ease-out; }
 @keyframes open-shelf { from { clip-path:circle(0 at 50% 50%); } to { clip-path:circle(100% at 50% 50%); } }
 .tile-art,.waving { mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent); }

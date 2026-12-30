@@ -229,6 +229,28 @@ if ($admin) {
                 </div>
             </section>
             <?php require __DIR__ . '/week.php'; ?>
+            <?php if ($families): ?>
+                <section class="section card" id="adventures">
+                    <h2>Aventuras<?= $admin?' · Todas las familias':'' ?></h2>
+                    <?php
+                    $activities = new \App\Services\MochiActivities((new \App\Repositories\Connection())->pdo());
+                    $groups = $admin ? [null] : $profiles;
+                    $gameNames = ['cars'=>'Carritos','blocks'=>'Rompebloques','flight'=>'Vuelo de Mochi',
+                        'bouncing-ball'=>'Pelota saltarina','color-balloons'=>'Fiesta de globos','stars'=>'Patrulla estelar'];
+                    foreach ($groups as $childProfile):
+                        $stats=$activities->stats($ownerId,$childProfile['id']??null);
+                    ?>
+                        <?php if ($childProfile): ?><h3><?= $esc($childProfile['display_name']) ?></h3><?php endif; ?>
+                        <div style="overflow-x:auto"><table>
+                            <thead><tr><th>Juego</th><th>Minutos</th><th>Veces</th><th>Rondas</th><th>Repeticiones</th><th>Con voz</th></tr></thead>
+                            <tbody><?php foreach ($stats as $key=>$row): ?>
+                                <tr><td><?= $gameNames[$key] ?></td><td><?= round($row['seconds']/60,1) ?></td>
+                                    <td><?= $row['opened'] ?></td><td><?= $row['completed'] ?></td><td><?= $row['repeated'] ?></td><td><?= $row['spoke'] ?></td></tr>
+                            <?php endforeach; ?></tbody>
+                        </table></div>
+                    <?php endforeach; ?>
+                </section>
+            <?php endif; ?>
             <section id="sessions" class="section">
                 <h2>Sesiones</h2>
                 <div class="card">

@@ -27,6 +27,8 @@
   let adultRequest = '';
   let lastWarning = 0;
   let pending = false;
+  let speechTimer = 0;
+  let queued = null;
   let pollTimer;
   let catalog = false;
   let arcade = null;
@@ -80,10 +82,12 @@
     art.append(...parts.map(emoji));
     return art;
   }
-  function speak(text = '') {
+  function speak(text = '', after) {
+    clearTimeout(speechTimer);
+    if (after) speechTimer=setTimeout(after,1500);
     if (child && window.ReactNativeWebView?.postMessage) {
       const audible = sound && !document.hidden && state?.settings?.volume !== 0;
-      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,text:audible?text:''}));
+      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:state?.settings?.volume??70,text:audible?text:''}));
       return;
     }
     const speech = window.speechSynthesis;
@@ -99,6 +103,7 @@
     utterance.voice = local;
     utterance.lang = local.lang;
     utterance.rate = .8;
+    if (after) utterance.onend=()=>{clearTimeout(speechTimer);after();};
     utterance.volume = Math.max(0, Math.min(1, Number(state?.settings?.volume ?? 70) / 100));
     if (utterance.volume > 0) speech.speak(utterance);
   }
@@ -206,8 +211,7 @@
     if (shelf==='stories') {
       Object.entries(state.stories).forEach(([day,label])=>add('day-'+day,label,artwork('story-'+day)));
     } else if (shelf==='games') {
-      for (const [key,label] of Object.entries(window.MochiArcade.games)) add(key,t(...label),artwork(key==='flight'?'fly':key));
-      for (const game of state.games) add(game.key,t(...games[game.key]),picture(game.key));
+      for (const [key,game] of Object.entries(window.MochiGames.games)) add(key,t(...game.title),artwork(game.art));
     } else {
       for (const [i,[key,label,,cover]] of window.MochiVideos.episodes.entries()) {
         const art=node('img');
@@ -250,6 +254,7 @@
 
   function askAdult(action) {
     const dialog=el('parent-check');
+    window.MochiVoice.stop();
     adultRequest=action;
     el('parent-prompt').textContent=action==='child_exit'
       ? t('Para salir, un adulto debe escribir su contraseña.','To sign out, a grown-up needs to enter their password.')
@@ -448,6 +453,11 @@
       open: id => { if (child) input('home'); else { selectedFilm = id; render(true); } },
       progress: child ? progress : undefined,
       cleanup: fn => { stopFilm = fn; },
+    }) : arcade && child ? window.MochiGames.play(arcade, {
+      t,node,button,artwork,base,settings:state.settings,award:Number(state.awards?.[arcade]??0),
+      canListen:state.can_listen && !state.voice_used, speak,
+      voice:word=>new Promise(resolve=>speak(word,()=>window.MochiVoice.listen(state.settings.microphone).then(resolve))),
+      report:input,leave:()=>input('home'),stop:fn=>{stopArcade=fn;},
     }) : arcade ? window.MochiArcade.play(arcade, {
       t, node, button, title, settings: state.settings,
       stop: cleanup => { stopArcade = cleanup; },
@@ -462,9 +472,10 @@
     }
     if (focus) el('title')?.focus();
   }
-  function input(key) {
+  function input(key,percent=0) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
-    request({action:'solo_input', key, revision:state.revision, input_id:crypto.randomUUID()});
+    if (pending) {queued={key,percent};return;}
+    request({action:'solo_input',key,percent,revision:state.revision,input_id:crypto.randomUUID()});
   }
   function voiceFor(key) {
     if (!state || state.status !== 'ACTIVE') return '';
@@ -535,7 +546,7 @@
       if (child && !body.state) { location.replace(base+'login'); return; }
       state = body.state;
       language = state?.language ?? language;
-      const progressOnly = data?.key?.startsWith('progress-');
+      const progressOnly = data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || connectionLost
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || previous?.status !== state?.status || previous?.phase !== state?.phase
@@ -572,6 +583,11 @@
     } finally {
       clearTimeout(timer);
       pending = false;
+      if (queued) {
+        const next=queued;
+        queued=null;
+        input(next.key,next.percent);
+      }
       stage.removeAttribute('aria-busy');
       stage.querySelectorAll('[aria-disabled]').forEach(item => item.removeAttribute('aria-disabled'));
       if (!document.hidden && (connectionLost || (state && state.status !== 'ENDED'))) {

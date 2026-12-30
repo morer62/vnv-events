@@ -39,5 +39,9 @@ $existing = !empty($fields['username']);
     <label>Sesiones al día
         <input name="sessions_per_day" type="number" min="1" max="24" value="<?= (int)($fields['sessions_per_day']??2) ?>" required>
     </label>
+    <label class="bedtime"><input name="calm" type="checkbox" value="1" <?= ($fields['calm']??0)?'checked':'' ?>> Modo calma</label>
+    <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
+    <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>
+    <p><strong>Que su voz mueva el juego</strong><br>Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.</p>
     <label class="bedtime"><input name="bedtime" type="checkbox" value="1" <?= ($fields['bedtime']??1)?'checked':'' ?>> Cuento antes de dormir</label>
 </div>
