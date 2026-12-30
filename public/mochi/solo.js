@@ -660,7 +660,7 @@
       progress: child ? progress : undefined,
       cleanup: fn => { stopFilm = fn; },
     }) : arcade && child ? window.MochiGames.play(arcade, {
-      t,node,button,artwork,base,settings:state.settings,challenge:state.challenge,flight:state.flight,best:state.car_best,name:state.display_name,award:Number(state.awards?.[arcade]??0),
+      t,node,button,artwork,base,settings:state.settings,challenge:state.challenge,flight:state.flight,best:state.car_best,roundFinished:state.round_finished,lastPoints:state.last_points,crashed:state.crashed,name:state.display_name,award:Number(state.awards?.[arcade]??0),
       canListen:state.can_listen && !state.voice_used, speak,
       voice:word=>new Promise(resolve=>speak(word,()=>window.MochiVoice.listen(state.settings.microphone).then(resolve))),
       report:input,leave:goBack,finish:finishScreen,next:()=>render(true),stop:fn=>{stopArcade=fn;},
@@ -677,7 +677,7 @@
       if (state?.time?.finished) speak(el('title').textContent);
       else if (state.phase==='HOME' && !shelf) speak(t('¡Hola, ','Hi, ')+state.display_name+'!');
     }
-    if (focus && !player.classList.contains('remote-active')) el('title')?.focus();
+    if (focus && !player.classList.contains('remote-active')) el('title')?.focus({preventScroll:true});
   }
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
@@ -849,17 +849,33 @@
   }
   function finishScreen(section,again,next=false,result=null) {
     const actions=node('div','finish-actions');
-    const replay=button(next?t('Siguiente','Next'):t('Otra vez','Again'),again,'play-again');
+    const lost=!!result?.crashed;
+    const replay=button(lost?t('Vuelve a intentarlo','Try again'):next?t('Siguiente','Next'):t('Otra vez','Again'),again,'play-again');
     replay.prepend(node('span','',next?'➜':'↻'));
     actions.append(replay,el('home'));
+    if (lost) {
+      const overlay=node('div','finish-screen collision');
+      const heading=title(t('¡Se acabó la ronda!','Round over!'));
+      const detail=state?.content==='blocks'?t('¡Se escapó la pelota!','The ball got away!'):
+        state?.content==='bouncing-ball'?t('¡La pelota cayó!','The ball fell!'):t('¡Pum! ¡Chocaste!','Bonk! You crashed!');
+      overlay.append(heading,node('p','collision-detail',detail),
+        node('p','round-score','★ '+result.points+' · '+t('Récord','Best')+' '+Math.max(result.points,result.best)),actions);
+      section.append(overlay);
+      window.scrollTo(0,0);
+      section.querySelector('canvas')?.setAttribute('inert','');
+      player.classList.remove('dim-controls');
+      replay.focus({preventScroll:true});
+      speak(detail+' '+heading.textContent+' '+t('Vuelve a intentarlo','Try again'));
+      return;
+    }
     section.className='finish-screen';
     section.replaceChildren(title(t('¡Lo lograste!','You did it!')),actions,artwork('cheer'));
     if (result) {
-      const {points,best,crashed}=result;
+      const {points,best}=result;
       const improved=points>best && best>0;
       const message=improved?t('¡Mejoraste tu récord!','You beat your best!'):
         points>0 && !best?t('¡Nuevo récord!','New best!'):
-        crashed?t('¡Buen intento!','Great try!'):t('¡Muy bien!','Well done!');
+        t('¡Muy bien!','Well done!');
       const heading=section.firstChild;
       heading.textContent=message;
       const summary=node('p','round-score','★ '+points+' · '+t('Récord','Best')+' '+Math.max(points,best));
@@ -917,6 +933,12 @@
   el('home').addEventListener('click',goBack);
   if (child || tour) {
     window.MochiRemote.setup(player,stage);
+    player.addEventListener('selectstart',event=>{
+      if (stage.querySelector('.adventure,.arcade,.drawing')) event.preventDefault();
+    });
+    player.addEventListener('dragstart',event=>{
+      if (stage.querySelector('.adventure,.arcade,.drawing')) event.preventDefault();
+    });
     history.pushState({mochi:true},'',location.href);
     addEventListener('popstate',()=>{
       history.pushState({mochi:true},'',location.href);

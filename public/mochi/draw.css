@@ -20,7 +20,7 @@ body:has(.drawing) { --page:#ffe3d9; }
 .draw-frame::before { content:""; position:absolute; top:-22px; left:calc(50% - 15px); width:30px; height:30px; border:3px solid #a57045; transform:rotate(45deg); z-index:-1; }
 .draw-frame img { display:block; width:100%; aspect-ratio:1; object-fit:contain; margin-bottom:8px; }
 .draw-full { display:block; width:min(100%,55dvh); margin:0 auto 20px; border-radius:22px; }
-.brush-sizes { position:absolute; left:3%; bottom:2%; display:flex; gap:6px; }
+.brush-sizes { display:flex; gap:6px; }
 #player[data-child="1"] .brush-sizes button { padding:0; min-height:42px; min-width:42px; border-radius:50%; background:#fbf7ef; display:grid; place-items:center; }
 .brush-sizes span { aspect-ratio:1; background:var(--ink); border-radius:50%; }
 .brush-sizes button[aria-pressed=true],.draw-controls button[aria-pressed=true] { outline:3px solid var(--teal); }
@@ -282,4 +282,32 @@ body:has(.drawing) { --page:#ffe3d9; }
   .child-home .child-name { min-height:0; font-size:10dvh; }
   .child-home .tile-draw { font-size:1rem; }
   .draw-dots span { border-width:2px; }
+}
+.draw-message:empty { display:none; }
+#player .magic-brush { padding:0; background:transparent; }
+#player .magic-brush img { width:clamp(52px,12dvh,100px); }
+@media (orientation:portrait),(max-width:680px),(max-height:570px) {
+  #player .magic-brush img { display:block; width:40px; }
+  #player .magic-brush { min-height:0; }
+  .draw-tools:has(.magic-brush) { grid-template-columns:auto auto; }
+  .draw-tools:has(.magic-brush) .palette { grid-column:1/-1; }
+}
+@media (orientation:landscape) and (max-height:570px) and (min-width:681px) {
+  .draw-tools:has(.magic-brush) .palette { grid-column:auto; }
+  .draw-tools:has(.magic-brush) .brush-sizes { grid-column:1/-1; }
+}
+#player[data-child="1"] .draw-controls .draw-hint { background:#ffdf78; }
+.draw-controls button[aria-pressed=true] { background:#ffe391; }
+#player[data-child="1"] .draw-controls .draw-eraser[aria-pressed=true] { background:#ffdf78; }
+@media (orientation:portrait),(max-width:680px) {
+  .drawing { gap:8px; }
+  .draw-tools { gap:8px; }
+  .draw-controls { flex-wrap:wrap; gap:9px; }
+  .draw-scene { width:min(100%,calc(100dvh - 350px),570px); }
+}
+@media (orientation:landscape) and (max-height:570px) {
+  .draw-tools { gap:6px; }
+  .draw-controls { gap:6px; }
+  .drawing .palette { gap:5px; padding:6px; }
+  #player[data-child="1"] .brush-sizes button { min-height:34px; min-width:34px; }
 }

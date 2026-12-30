@@ -38,16 +38,8 @@
       return layer;
     });
     const strokes = options.strokes || [];
-    const filled = new Set();
-    let pointer = null, stroke, moved, active = -1;
-    const masks = parts.map(({path},index) => {
-      const mask = surface(96);
-      mask.scale(.2,.2);
-      mask.fill(path);
-      mask.globalCompositeOperation='destination-out';
-      for (const other of parts.slice(index+1)) mask.fill(other.path);
-      return mask.getImageData(0,0,96,96).data;
-    });
+    let pointer = null, stroke, active = -1;
+    const gestures=[];
     function render() {
       ctx.clearRect(0,0,size,size);
       if (!options.transparent) {
@@ -96,7 +88,6 @@
       layer.fillStyle = layer.strokeStyle = ink;
       if (!width && path) {
         layer.fill(path);
-        filled.add(part);
       } else {
         if (color === -1) layer.globalCompositeOperation = 'destination-out';
         layer.lineWidth = width;
@@ -131,26 +122,14 @@
       layer.restore();
     }
     function replay() {
-      filled.clear();
       for (const layer of layers) layer.clearRect(0,0,size,size);
       for (const mark of strokes) apply(mark);
       render();
     }
-    function cover(index) {
-      const sample = surface(96);
-      sample.drawImage(layers[index].canvas,0,0,96,96);
-      const pixels = sample.getImageData(0,0,96,96).data;
-      let total=0, count=0;
-      for (let i=3; i<pixels.length; i+=4) {
-        if (masks[index][i]<128) continue;
-        total++;
-        if (pixels[i]>=128) count++;
-      }
-      return total && count/total>=.85;
-    }
     function fill(index, color) {
       if (!parts[index] || color<0) return;
       const mark = [index,color,0,0,[]];
+      gestures.push(strokes.length);
       strokes.push(mark);
       apply(mark);
       active=-1;
@@ -167,6 +146,7 @@
     function down(event) {
       if (!tool || pointer!==null || !event.isPrimary || event.button!==0 || options.locked ||
         (event.pointerType==='touch' && Math.max(event.width,event.height)>46)) return;
+      event.preventDefault();
       const [x,y] = point(event);
       let index=0;
       if (parts.length) {
@@ -177,8 +157,8 @@
       canvas.setPointerCapture(pointer);
       const {color, width, magic} = tool();
       stroke=[index,color,width,magic,[x,y]];
+      gestures.push(strokes.length);
       strokes.push(stroke);
-      moved=false;
       active=-1;
       started?.(index);
       apply(stroke);
@@ -186,31 +166,31 @@
     }
     function move(event) {
       if (pointer===null || event.pointerId!==pointer) return;
-      const points=stroke[4], start=points.length-2;
       const events=event.getCoalescedEvents?.() || [];
+      let changed=false;
       for (const sample of events.length ? events : [event]) {
         const [x,y]=point(sample);
-        if (Math.hypot(x-points.at(-2),y-points.at(-1))<2) continue;
-        if (Math.hypot(x-points[0],y-points[1])>7) moved=true;
-        points.push(x,y);
+        const index=parts.length?parts.findLastIndex(part=>ctx.isPointInPath(part.path,x,y)):0;
+        if (index<0) continue;
+        const points=stroke[4];
+        const start=points.length-2;
+        if (Math.hypot(x-points[start],y-points[start+1])<1) continue;
+        if (index!==stroke[0]) {
+          stroke=[index,stroke[1],stroke[2],stroke[3],[x,y]];
+          strokes.push(stroke);
+          apply(stroke);
+        } else {
+          points.push(x,y);
+          apply(stroke,start);
+        }
+        changed=true;
       }
-      if (points.length>start+2) {
-        apply(stroke,start);
-        render();
-      }
+      if (changed) render();
     }
     function end(event) {
       if (pointer===null || (event && event.pointerId!==pointer)) return;
       if (event?.type==='pointerup') move(event);
-      const [index,color]=stroke;
       pointer=null;
-      if (parts.length && color>=0 && ((!moved && event?.type==='pointerup') || (!filled.has(index) && cover(index)))) {
-        stroke[2]=stroke[3]=0;
-        stroke[4]=[];
-        apply(stroke);
-        render();
-        completed?.(index);
-      }
       changed?.();
     }
     canvas.onpointerdown=down;
@@ -225,7 +205,7 @@
       guide(parts) { options.guide=parts; render(); },
       undo() {
         if (pointer!==null || !strokes.length) return;
-        strokes.pop();
+        strokes.splice(gestures.pop()??strokes.length-1);
         replay();
         changed?.();
       }

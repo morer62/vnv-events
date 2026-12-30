@@ -121,38 +121,27 @@
       const scene=node('div','draw-scene');
       const tools=node('div','draw-tools');
       const controls=node('div','draw-controls');
-      const lesson=node('span','draw-hand','☞');
-      lesson.setAttribute('aria-hidden','true');
-      let color=0,magic=0,chosen=false,finished=false,part=0,idea=-1,lastHint=Date.now(),width=free?22:42;
-      let magicTimer,walkthrough=0;
-      const say=(text,after)=>{
+      let color=4,finished=false,part=0,idea=-1,width=10,magic=0,magicTimer;
+      const say=text=>{
         message.textContent=text;
-        speak(text,after);
+        speak(text);
       };
       function choose(i) {
         if (finished) return;
-        lastHint=Date.now();
-        lesson.remove();
+        clearHint();
         const name=t(...colors[i].slice(1));
-        const alternate=idea>=0 && idea!==i;
         color=i;
-        controls.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
-        idea=-1;
+        eraser.setAttribute('aria-pressed','false');
         swatches.forEach((el,n)=>{
           el.setAttribute('aria-pressed',String(i===n));
           el.classList.remove('suggested');
         });
-        const text=alternate?t('¡'+name+'! Me encanta.',name+'! I love it.')
-          : !chosen?t('¡'+name+'! Ahora pinta aquí.',name+'! Now paint here.')
-          : t('¡'+name+'! Ahora pinta.',name+'! Now paint.');
-        say(text);
-        if (!chosen && guided) scene.append(lesson);
-        chosen=true;
+        say(name);
         if (panel.closest('.remote-active')) canvas.focus();
       }
       const box=palette(ui,choose);
       const swatches=Array.from(box.children);
-      const guided=galleryItems().filter(item=>item.completed).length<2;
+      swatches[color].setAttribute('aria-pressed','true');
       const undo=button('↶',()=>pad.undo());
       undo.setAttribute('aria-label',t('Deshacer','Undo'));
       const done=button('✓',finish,'draw-done');
@@ -160,57 +149,52 @@
       const pad=board(canvas,{
         ...art,
         strokes:item.strokes,
-        tool:()=>({color,width,magic:color===-1?0:magic}),
+        tool:()=>({color,width:color===-1?Math.max(16,width):width,magic:color===-1?0:magic}),
         started(index) {
           canvas.dataset.painting='1';
           checkpoint=Date.now();
           part=index;
-          lastHint=Date.now();
-          lesson.remove();
-          if (figure.classList.contains('listening')) {
-            speak();
-            figure.classList.remove('listening');
-            window.MochiVoice.stop();
-            figure.src=artwork('wave').src;
-          }
-        },
-        completed() {
-          canvas.animate([{filter:'brightness(1.25)'},{filter:'none'}],{duration:350});
+          clearHint();
         },
         changed() {
           delete canvas.dataset.painting;
           ui.store.save(item,canvas);
-          lastHint=Date.now();
-          if (guided && walkthrough===0 && pad.strokes.length) {
-            walkthrough++;
-            say(t('¿Otro color? Toca una bolita.','Another color? Tap a circle.'));
-            box.append(lesson);
-          }
         }
       });
-      function suggest() {
-        if (finished || pad.painting || document.hidden || document.querySelector('dialog[open]') || Date.now()-lastHint<25000) return;
-        lastHint=Date.now();
-        if (!item.voice_asked && settings.microphone) {
-          item.voice_asked=1;
-          ui.store.save(item,canvas);
-          figure.src=artwork('listen').src;
-          figure.classList.add('listening');
-          say(t('¿Qué color quieres?','What color do you want?'),async()=>{
-            const heard=await window.MochiVoice.listen(true,4000);
-            if (disposed || finished) return;
-            figure.classList.remove('listening');
-            figure.src=artwork('wave').src;
-            if (heard) {
-              magic=1+Math.floor(Math.random()*3);
-              canvas.classList.add('magic');
-              say(t('¡Te escuché! Pincel mágico.','I heard you! Magic brush.'));
-              magicTimer=setTimeout(()=>{magic=0;canvas.classList.remove('magic');},30000);
-            } else if (ui.phrases) say(t('Quiero azul','I want blue'));
-          });
-          return;
+      function clearHint() {
+        idea=-1;
+        if (figure.classList.contains('listening')) {
+          figure.classList.remove('listening');
+          figure.src=artwork('wave').src;
+          window.MochiVoice.stop();
         }
-        if (free) return;
+        pad.highlight(-1);
+        controls.querySelector('.draw-hint')?.setAttribute('aria-pressed','false');
+        swatches.forEach(el=>el.classList.remove('suggested'));
+        message.textContent='';
+        speak();
+      }
+      async function magicBrush() {
+        if (finished || pad.painting || figure.classList.contains('listening')) return;
+        clearHint();
+        item.voice_asked=1;
+        ui.store.save(item,canvas);
+        figure.src=artwork('listen').src;
+        figure.classList.add('listening');
+        message.textContent=t('¿Qué color quieres?','What color do you want?');
+        const heard=await window.MochiVoice.listen(true,4000);
+        if (disposed || finished || !figure.classList.contains('listening')) return;
+        clearHint();
+        if (!heard) return;
+        magic=1+Math.floor(Math.random()*3);
+        canvas.classList.add('magic');
+        say(t('¡Pincel mágico!','Magic brush!'));
+        clearTimeout(magicTimer);
+        magicTimer=setTimeout(()=>{magic=0;canvas.classList.remove('magic');},30000);
+      }
+      function suggest() {
+        if (finished || pad.painting || free) return;
+        controls.querySelector('.draw-hint').setAttribute('aria-pressed','true');
         const index=Math.floor(Math.random()*art.parts.length);
         const target=art.parts[index];
         idea=target.colors[Math.floor(Math.random()*2)];
@@ -218,11 +202,7 @@
         const name=label(target);
         swatches.forEach((el,i)=>el.classList.toggle('suggested',i===idea));
         pad.highlight(index);
-        say([
-          t('¡Prueba '+shade+' aquí!','Try '+shade+' here!'),
-          t('¿Pintamos '+name+' de '+shade+'?','Shall we paint '+name+' '+shade+'?'),
-          t('¿De qué color quieres '+name+'?','What color do you want for '+name+'?')
-        ][walkthrough++%3]);
+        say(t('¿Pintamos '+name+' de '+shade+'?','Shall we paint '+name+' '+shade+'?'));
       }
       function finish() {
         if (finished) return;
@@ -253,7 +233,7 @@
         } else if (['OK','Enter',' '].includes(key)) {
           pad.fill(part,color);
         } else if (['ColorF0Red','c','Color'].includes(key)) {
-          swatches[color].focus();
+          swatches[Math.max(0,color)].focus();
         } else return;
         event.preventDefault();
         event.stopPropagation();
@@ -271,7 +251,6 @@
           ui.store.save(item,canvas,true);
           checkpoint=Date.now();
         }
-        suggest();
       },1000);
       clear=()=>{
         pad.end();
@@ -285,27 +264,39 @@
       };
       scene.append(canvas,message);
       controls.append(undo);
-      if (free) {
-        const eraser=button('⌫',()=>{
-          color=-1;
-          for(const swatch of swatches) swatch.setAttribute('aria-pressed','false');
-          eraser.setAttribute('aria-pressed','true');
+      const eraser=button('⌫',()=>{
+        clearHint();
+        color=-1;
+        for (const swatch of swatches) swatch.setAttribute('aria-pressed','false');
+        eraser.setAttribute('aria-pressed','true');
+        say(t('Borrador','Eraser'));
+      },'draw-eraser');
+      eraser.setAttribute('aria-label',t('Borrador','Eraser'));
+      eraser.setAttribute('aria-pressed','false');
+      controls.append(eraser);
+      const sizes=node('div','brush-sizes');
+      for (const thickness of [5,10,18]) {
+        const selector=button('',()=>{
+          width=thickness;
+          for (const b of sizes.children) b.setAttribute('aria-pressed',String(b===selector));
         });
-        eraser.setAttribute('aria-label',t('Goma','Eraser'));
-        controls.append(eraser);
-        const sizes=node('div','brush-sizes');
-        for (const thickness of [8,22,42]) {
-          const selector=button('',()=>{
-            width=thickness;
-            for (const b of sizes.children) b.setAttribute('aria-pressed',String(b===selector));
-          });
-          selector.setAttribute('aria-label',t('Grosor ','Thickness ')+thickness);
-          selector.setAttribute('aria-pressed',String(width===thickness));
-          const dot=node('span');
-          dot.style.width=thickness/2+'px';
-          selector.append(dot);
-          sizes.append(selector);
-        }
+        selector.setAttribute('aria-label',t('Grosor ','Thickness ')+thickness);
+        selector.setAttribute('aria-pressed',String(width===thickness));
+        const dot=node('span');
+        dot.style.width=thickness+'px';
+        selector.append(dot);
+        sizes.append(selector);
+      }
+      if (!free) {
+        const hint=button('?',()=>{
+          if (idea>=0) clearHint();
+          else suggest();
+        },'draw-hint');
+        hint.setAttribute('aria-label',t('Pista','Hint'));
+        hint.setAttribute('aria-pressed','false');
+        controls.append(hint);
+      }
+      if (free) {
         const guide=button('⋯',()=>{
           const next=guide.getAttribute('aria-pressed')!=='true';
           guide.setAttribute('aria-pressed',String(next));
@@ -314,13 +305,17 @@
         guide.setAttribute('aria-label',t('Repasar el dibujo','Trace the picture'));
         guide.setAttribute('aria-pressed','false');
         controls.append(guide);
-        scene.append(sizes);
       }
       controls.append(done);
-      tools.append(box,figure);
+      tools.append(box,sizes);
+      if (settings.microphone) {
+        const voice=button('',magicBrush,'magic-brush');
+        voice.setAttribute('aria-label',t('Pincel mágico','Magic brush'));
+        voice.append(figure);
+        tools.append(voice);
+      } else tools.append(figure);
       panel.replaceChildren(controls,scene,tools);
-      if (guided) box.append(lesson);
-      say(t('¡Toca un color!','Tap a color!'));
+      say(t('¡A pintar!','Let’s paint!'));
     }
     gallery();
     return panel;

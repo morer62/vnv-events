@@ -40,6 +40,7 @@
       const rect=canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const ratio=Math.min(2,window.devicePixelRatio||1);
+      if (crashed && h) return;
       const previous=h;
       w=rect.width;h=rect.height;
       x=goalX=previous ? limit(x,w*.14,w*.55) : w*.23;
@@ -47,6 +48,7 @@
       canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
       ctx.setTransform(ratio,0,0,ratio,0,0);
       if(!previous) next=w*.94;
+      if (crashed) {city();sprite('cape',x,y,Math.min(110,h*.21,w*.28));}
     }
     function sprite(key,cx,cy,d) {
       const image=images[key];
@@ -159,8 +161,10 @@
       }
     }
     function crash(cy) {
-      boing.currentTime=0;
-      boing.play().catch(()=>{});
+      if (settings.volume) {
+        boing.currentTime=0;
+        boing.play().catch(()=>{});
+      }
       if (easy) {
         y=cy;velocity=0;rainbow=1;
         return;
@@ -200,7 +204,10 @@
         obstacle(gate,px,cy,gap);
         if (!started || gate.marked || crashed || Math.abs(px-x)>36) continue;
         if (rainbow) y+=(cy-y)*Math.min(1,dt*10);
-        if (Math.abs(y-cy)>gap/2-21 && !rainbow) crash(cy);
+        if (Math.abs(y-cy)>gap/2-21 && !rainbow) {
+          sprite('cape',x,y,Math.min(110,h*.21,w*.28));
+          crash(cy);
+        }
         if (crashed) return;
         if (px<=x) pass(gate);
       }
@@ -245,6 +252,8 @@
       direction=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
     };
     canvas.addEventListener('pointerdown',ev=>{
+      if (crashed) return;
+      ev.preventDefault();
       canvas.focus({preventScroll:true});
       canvas.setPointerCapture(ev.pointerId);
       pointer={x:ev.clientX,start:goalX};
@@ -257,6 +266,7 @@
     canvas.addEventListener('pointerup',release);
     window.addEventListener('keydown',down,true);
     window.addEventListener('keyup',up,true);
+    if (crashed) ui.finish(panel,()=>report('flight-retry'),false,{points,best:previousBest,crashed:true});
     const observer=new ResizeObserver(size);
     observer.observe(canvas);
     frame=requestAnimationFrame(tick);

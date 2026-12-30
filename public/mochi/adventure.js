@@ -26,7 +26,7 @@
     const ctx=canvas.getContext('2d',{alpha:false});
     const images={};
     const score=node('strong'),best=node('span');
-    let steering=0,roadStep=0,started=key!=='cars';
+    let steering=0,roadStep=0,started=!['cars','blocks','bouncing-ball'].includes(key);
     for (const name of [config.art,'fly','listen','cheer','cars','stars','frog','fish','hand','rear','rocket']) images[name]=artwork(name);
     const effects={};
     for (const name of ['pop','bounce','star','blocks','turbo','cheer']) {
@@ -49,6 +49,7 @@
       const {width,height}=canvas.getBoundingClientRect();
       if (!width || !height) return;
       const ratio=Math.min(2,devicePixelRatio);
+      if (done && w) return;
       const oldW=w,oldH=h;
       w=width;
       h=height;
@@ -63,7 +64,13 @@
       } else {
         x*=w/oldW;px*=w/oldW;y*=h/oldH;py*=h/oldH;
         for (const obj of [...objects,...balls,...shots,...bursts]) {obj.x*=w/oldW;obj.y*=h/oldH;}
-        if (key==='blocks') resetBoard();
+        if (key==='blocks') {
+          for (const item of [...objects,...walls]) {
+            item.width*=w/oldW;
+            item.height*=h/oldH;
+          }
+          for (const wall of walls) {wall.x*=w/oldW;wall.y*=h/oldH;}
+        }
       }
     }
     function rect(x,y,width,height,color,r=0) {
@@ -116,59 +123,86 @@
     }
     function resetBoard() {
       objects=[];walls=[];bursts=[];balls=[];
-      const columns=20,rows=12;
-      const cellW=w*.88/columns,cellH=h*.52/rows;
-      const offset=w*.06;
+      const columns=w<480?13:19, rows=11;
+      const cellW=w*.9/columns,cellH=h*.51/rows;
+      const left=w*.05, top=h*.1;
+      const middle=Math.floor(columns/2);
+      // Alternating passages and pockets leave room for the ball to change direction.
       for (let i=0;i<columns;i++) for (let j=0;j<rows;j++) {
-        const zone=(i>=10?1:0)+(j>=6?2:0);
-        if ((i===9||i===10)&&j%6!==2 || (j===5||j===6)&&i%10!==3) continue;
-        if ((i+j+board)%17===0) continue;
-        objects.push({x:offset+(i+.5)*cellW,y:h*.12+(j+.5)*cellH,
-          width:cellW-2,height:cellH-2,zone,color:colors[(zone+board)%6]});
+        const middleLane=i===middle && j!==3 && j!==7;
+        const sideLane=(i===3 || i===columns-4) && j>1 && j<9;
+        const path=j%4===2 && (j===2?i<middle:i>middle);
+        if (middleLane || sideLane || path || (i+j+board)%11===0) continue;
+        const cx=left+(i+.5)*cellW, cy=top+(j+.5)*cellH;
+        if (Math.abs(cx-w*.5)<cellW && (j<3 || j>6)) continue;
+        if ((cx<w*.3 && Math.abs(cy-h*.32)<cellH*.8) || (cx>w*.7 && Math.abs(cy-h*.41)<cellH*.8)) continue;
+        objects.push({x:cx,y:cy,
+          width:cellW-3,height:cellH-3,color:colors[(Math.floor(j/2)+board)%6]});
       }
-      walls=[{x:w*.5,y:h*.12,end:h*.22},{x:w*.5,y:h*.29,end:h*.48},{x:w*.5,y:h*.55,end:h*.64}];
+      const wall=(x,y,width,height)=>walls.push({x:w*x,y:h*y,width:w*width,height:h*height});
+      wall(.5,.17,.018,.14);
+      wall(.5,.49,.018,.16);
+      wall(.17,.32,.24,.022);
+      wall(.83,.41,.24,.022);
+      wall(.31,.68,.22,.022);
+      wall(.69,.68,.22,.022);
+      wall(.20,.75,.016,.16);
+      wall(.80,.75,.016,.16);
       launch(w/2,h*.81,1);
     }
+    function deflect(ball,obstacle) {
+      const dx=ball.x-obstacle.x, dy=ball.y-obstacle.y;
+      const overlapX=obstacle.width/2+8-Math.abs(dx);
+      const overlapY=obstacle.height/2+8-Math.abs(dy);
+      if (overlapX<=0 || overlapY<=0) return false;
+      if (overlapX<overlapY) {
+        const side=dx>=0?1:-1;
+        ball.x+=side*overlapX;
+        ball.dx=side*Math.abs(ball.dx);
+      } else {
+        const side=dy>=0?1:-1;
+        ball.y+=side*overlapY;
+        ball.dy=side*Math.abs(ball.dy);
+      }
+      return true;
+    }
     function blockGame(dt) {
-      const bar=Math.min(w*.5,230);
+      const bar=easy?Math.min(w*.5,230):Math.min(w*.25,115);
       x=clamp(px,bar/2,w-bar/2);
-      art(['fish','stars','frog'][board%3],w/2,h*.39,Math.min(w*.62,h*.6)*(show?1.12:1));
-      for (const wall of walls) rect(wall.x-3,wall.y,6,wall.end-wall.y,'#6585ad',4);
+      if (show) art(['fish','stars','frog'][board%3],w/2,h*.39,Math.min(w*.62,h*.6));
+      for (const wall of walls) rect(wall.x-wall.width/2,wall.y-wall.height/2,wall.width,wall.height,'#416c91',5);
       for (const obj of objects) rect(obj.x-obj.width/2,obj.y-obj.height/2,obj.width,obj.height,obj.color,5);
+      rect(x-bar/2,h-50,bar,18,hue,10);
       for (const ball of balls) {
         ball.x+=ball.dx*dt;ball.y+=ball.dy*dt;
         if (ball.x<9 || ball.x>w-9) {ball.dx*=-1;ball.x=clamp(ball.x,9,w-9);}
         if (ball.y<10) {ball.dy=Math.abs(ball.dy);ball.y=10;}
-        if (ball.y>h-12) {
-          ball.dy=-Math.abs(ball.dy);ball.y=h-12;
-          if (!easy) {stars=Math.max(0,stars-1);miss++;}
+        if (ball.dy>0 && ball.y>=h-59 && ball.y<=h-39 && Math.abs(ball.x-x)<bar/2+7) {
+          const angle=clamp((ball.x-x)/(bar/2),-1,1)*1.14;
+          const speed=config.speed*(easy?.8:Math.min(1.6,1+stars/140));
+          ball.y=h-59;
+          ball.dx=Math.sin(angle)*speed;
+          ball.dy=-Math.cos(angle)*speed;
+          sound('bounce');
         }
-        if (ball.dy>0 && ball.y>h-55 && ball.y<h-35 && Math.abs(ball.x-x)<bar/2) {
-          ball.dy=-Math.abs(ball.dy);
-          ball.dx=clamp((ball.x-x)*2,-250,250);
+        if (ball.y>=h-9) {
+          if (!easy) {ball.lost=true;continue;}
+          ball.dy=-Math.abs(ball.dy);ball.y=h-9;
         }
-        for (const wall of walls) if (ball.y>wall.y && ball.y<wall.end && Math.abs(ball.x-wall.x)<6) {
-          ball.x=wall.x+(ball.dx>0?-7:7);ball.dx*=-1;
-        }
-        const hit=objects.find(o=>!o.used&&Math.abs(o.x-ball.x)<o.width/2+7&&Math.abs(o.y-ball.y)<o.height/2+7);
+        for (const wall of walls) deflect(ball,wall);
+        const hit=objects.find(o=>!o.used && deflect(ball,o));
         if (hit) {
-          ball.dy*=-1;
           stars++;
           if (stars%config.reward===0) bursts.push({x:hit.x,y:hit.y});
           hit.used=true;
-          if (ball.y<h*.54 && ball.y>h*.18) {
-            const zone=objects.filter(o=>!o.used && o.zone===hit.zone);
-            for (const item of zone) {
-              item.used=true;
-              if (!calm && Math.random()<.2) spark(item.x,item.y,item.color,4);
-            }
-            bursts.push({x:hit.x,y:hit.y});
-            sound('blocks');
-          }
+          spark(hit.x,hit.y,hit.color,4);
+          sound('blocks');
         }
         circle(ball.x,ball.y,9,'#fff');
         circle(ball.x-2,ball.y-2,5,'#f6d88a');
       }
+      balls=balls.filter(ball=>!ball.lost);
+      if (!balls.length) {end(true);return;}
       objects=objects.filter(o=>!o.used);
       for (const bubble of bursts) {
         bubble.y+=130*dt;
@@ -179,8 +213,7 @@
         }
       }
       bursts=bursts.filter(o=>!o.used&&o.y<h);
-      rect(0,h-8,w,8,'#fff');
-      rect(x-bar/2,h-50,bar,18,hue,10);
+
       if (!objects.length) {
         if (!show) {show=2;stars+=5;sound('cheer');}
         show-=dt;
@@ -215,7 +248,10 @@
           sound('bounce');
         }
       }
-      if (y>h-32) {cloud(x,h-11,48);vy=-490;y=h-32;sound('bounce');miss++;}
+      if (y>h-32) {
+        if (!easy) {art('ball',x,h-32,68);end(true);return;}
+        cloud(x,h-11,48);vy=-490;y=h-32;sound('bounce');miss++;
+      }
       art('ball',x,y,68);
     }
     function roadCenter(depth) {
@@ -334,7 +370,7 @@
         if (obj.used || p<.83 || p>.96 || Math.abs(x-xx)>w*.115) continue;
         if (obj.type==='pool' && y>=ground-h*.045 && !power) {
           if (!easy) {
-            sound('bounce');
+            roadCar(ground);
             end(true);
             return;
           }
@@ -450,14 +486,27 @@
         ctx.beginPath();ctx.arc(px,py,19,0,Math.PI*2);ctx.stroke();
       }
       if (listening) art('listen',w*.83,h*.26,Math.min(w*.28,164));
-      if (!calm && elapsed<2.5) art('hand',w*.55+Math.sin(elapsed*4)*35,h*.67,70);
-      if (key!=='cars') {
+      if (!calm && elapsed<2.5 && key!=='blocks') art('hand',w*.55+Math.sin(elapsed*4)*35,h*.67,70);
+      if (!['blocks','cars','bouncing-ball'].includes(key)) {
         for(let i=0;i<10;i++) star(24+i*22,24,10,i<(stars+award)%10?'#f6d88a':'#ffffff90');
         star(255,24,15,prize);
+      }
+      if (key==='blocks'||key==='bouncing-ball') {
+        score.textContent='★ '+stars;
+        best.textContent=t('Récord','Best')+' '+Math.max(stars,ui.best||0);
+      }
+      if (!started && ['blocks','bouncing-ball'].includes(key)) {
+        ctx.fillStyle='#183954';
+        ctx.textAlign='center';
+        ctx.font='600 20px Fredoka';
+        ctx.fillText(t('Toca para jugar','Tap to play'),w/2,key==='blocks'?h*.8-32:h*.55);
+        ctx.textAlign='start';
       }
       if(power>0) for(let i=0;i<8;i++) star(w*(i+.5)/8,h*.16,19,colors[i%6]);
     }
     function pointer(event) {
+      if (done) return;
+      event.preventDefault();
       const bounds=canvas.getBoundingClientRect();
       px=event.clientX-bounds.left;py=event.clientY-bounds.top;
       if (event.type==='pointerdown') {
@@ -500,9 +549,10 @@
       if (done) return;
       done=true;
       window.MochiVoice.stop();
-      report('round-end',stars);
-      if (!crashed) sound('cheer');
-      const result=key==='cars'?{points:stars,best:ui.best||0,crashed}:null;
+      report('round-end',Math.min(stars,300),{label:crashed?'crash':''});
+      listening=false;
+      sound(crashed?'bounce':'cheer');
+      const result=['cars','blocks','bouncing-ball'].includes(key)?{points:stars,best:ui.best||0,crashed}:null;
       ui.finish(section,()=>report('again'),false,result);
     }
     function tick(now) {
@@ -526,10 +576,10 @@
       event.preventDefault();
       event.stopPropagation();
       keys.add(event.key);
+      started=true;
       const dx=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
       const dy=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0;
       if (key==='cars') {
-        started=true;
         if (dx && !event.repeat) lane=clamp(lane+dx,-1,1);
         else if (!dx && event.key!=='ArrowDown' && !event.repeat) jump();
       } else {
@@ -549,10 +599,14 @@
     window.addEventListener('keyup',keyUp,true);
     for (const event of ['pointerdown','pointermove','pointerup','pointercancel']) canvas.addEventListener(event,pointer);
     section.append(canvas);
-    if (key==='cars') {
+    if (['cars','blocks','bouncing-ball'].includes(key)) {
       const header=node('div','sky-head');
       header.append(score,best);
       section.append(header);
+    }
+    if (ui.roundFinished && ['cars','blocks','bouncing-ball'].includes(key)) {
+      done=true;
+      ui.finish(section,()=>report('again'),false,{points:ui.lastPoints,best:ui.best||0,crashed:ui.crashed});
     }
     const observer=new ResizeObserver(resize);
     observer.observe(canvas);

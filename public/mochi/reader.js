@@ -7,7 +7,7 @@
     const night=ui.bedtime && /^book-[1-3]$/.test(book.id);
     const reading=Number(settings.read_aloud??1);
     const mode=night && reading ? 1 : reading;
-    const calm=settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const calm=settings.calm || settings.motion<30 || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const view=node('section','book classic-book');
     const cover=node('div','book-cover');
     const spread=node('div','spread');
@@ -151,6 +151,14 @@
         else turn(1);
       },650);
     }
+    let leaf=null,flip=null;
+    function copySide(source,side) {
+      const copy=source.cloneNode(true);
+      copy.classList.add('leaf-face',side);
+      copy.querySelectorAll('button,.bookmark-ribbon').forEach(el=>el.remove());
+      copy.querySelectorAll('.reading,.waiting-word').forEach(el=>el.classList.remove('reading','waiting-word'));
+      return copy;
+    }
     function turn(direction){
       if (turning || done) return;
       const next=Math.floor(index/2)*2+direction*2;
@@ -159,20 +167,46 @@
       cancelReading();
       turning=true;
       rustle();
-      view.classList.add(direction>0?'turning':'turning-back');
-      waiting=setTimeout(()=>{
-        view.classList.remove('turning','turning-back');
+      const portrait=matchMedia('(orientation:portrait)').matches;
+      const forwardTurn=direction>0;
+      const outgoing=portrait?spread:forwardTurn?artPage:paper;
+      const incoming=portrait?spread:forwardTurn?paper:artPage;
+      const animate=!calm && !!spread.animate;
+      const face=animate?copySide(outgoing,'leaf-front'):null;
+      showSpread(next,false,true);
+      if (!animate) {
         turning=false;
-        showSpread(next);
-      },calm?240:800);
+        read(next);
+        return;
+      }
+      const back=copySide(incoming,'leaf-back');
+      leaf=node('div','leaf '+(forwardTurn?'to-left':'to-right'));
+      leaf.inert=true;
+      leaf.setAttribute('aria-hidden','true');
+      leaf.append(face,back);
+      spread.append(leaf);
+      const angle=forwardTurn?-180:180;
+      flip=leaf.animate([
+        {transform:'rotateY(0deg)',offset:0},
+        {transform:'rotateY('+(angle*.46)+'deg) translateZ(12px)',offset:.48},
+        {transform:'rotateY('+angle+'deg)',offset:1}
+      ],{duration:660,easing:'cubic-bezier(.36,.04,.27,1)',fill:'forwards'});
+      flip.onfinish=()=>{
+        leaf.remove();
+        leaf=null;
+        flip=null;
+        turning=false;
+        if (!disposed) read(next);
+      };
     }
-    function showSpread(first,intro=false){
+    function showSpread(first,intro=false,turningPage=false){
       index=first;
       const group=pages.slice(first,first+2);
       text.replaceChildren();
       picture.replaceChildren();
       for (const [offset,item] of group.entries()){
         const line=node('p','book-line');
+        if (/^[¡¿“"‘]/.test(item.text)) line.classList.add('dialogue');
         item.words=item.text.trim().split(/\s+/).map((word,i)=>{
           const el=node('span','book-word',word);
           if (mode) {
@@ -193,16 +227,17 @@
           return el;
         });
         text.append(line);
+        item.image.classList.remove('visible');
         picture.append(item.image);
       }
       fit();
+      group[0].image.classList.add('visible');
       previous.disabled=first===0;
       folio.textContent=String(first+2);
       rightFolio.textContent=String(first+3);
       if (intro) {
         cancelReading();
         words=group[0].words;
-        group[0].image.classList.add('visible');
         mark();
         const token=epoch;
         const start=()=>{if (!disposed && token===epoch) read(first);};
@@ -214,7 +249,7 @@
         };
         if (ui.resume) speak(t('Aquí nos quedamos.','This is where we stopped.'),start);
         else speak(book.title[lang],welcome);
-      } else read(first);
+      } else if (!turningPage) read(first);
     }
     const canInvite=()=>mode===2 && index%2===0 && prompted!==Math.floor(index/2);
     async function invite(item,token){
@@ -282,7 +317,7 @@
       audio.currentTime=item.ranges[from][0];
       audio.onplaying=()=>{
         if (token!==epoch || disposed) return;
-        showImage();
+        if (item.image.src!==picture.querySelector('.visible')?.src) showImage();
         cancelAnimationFrame(frame);
         track(item,token);
       };
@@ -295,6 +330,33 @@
     const artPage=node('div','book-page');
     artPage.append(picture,rightFolio,forward);
     spread.append(paper,artPage,ribbon);
+    let gesture=null,swiped=false;
+    spread.addEventListener('pointerdown',event=>{
+      if (!event.isPrimary || turning) return;
+      swiped=false;
+      gesture={id:event.pointerId,x:event.clientX,y:event.clientY};
+    });
+    spread.addEventListener('pointercancel',()=>{gesture=null;});
+    spread.addEventListener('pointerup',event=>{
+      if (!gesture || event.pointerId!==gesture.id) return;
+      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+      gesture=null;
+      if (Math.abs(dx)<45 || Math.abs(dx)<Math.abs(dy)*1.5) return;
+      swiped=true;
+      turn(dx<0?1:-1);
+    });
+    spread.addEventListener('click',event=>{
+      if (swiped && event.detail) {
+        event.stopPropagation();
+        swiped=false;
+      }
+    },true);
+    view.addEventListener('keydown',event=>{
+      if (event.key!=='ArrowLeft' && event.key!=='ArrowRight') return;
+      event.preventDefault();
+      event.stopPropagation();
+      turn(event.key==='ArrowRight'?1:-1);
+    });
     cover.append(spread);
     view.append(cover,hold);
     if (mode===2) view.append(listener);
@@ -310,6 +372,8 @@
     }
     stop(()=>{
       disposed=true;
+      if (flip) {flip.onfinish=null;flip.cancel();}
+      leaf?.remove();
       resize.disconnect();
       checkpoint=null;
       cancelReading();

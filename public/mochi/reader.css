@@ -88,7 +88,7 @@ body:has(.classic-book)::after {
 }
 .classic-book .book-line { margin:0; font:inherit; letter-spacing:inherit; }
 .classic-book .book-line + .book-line { margin-top:.5em; }
-.classic-book .book-line:first-child::first-letter {
+.classic-book .book-line:first-child:not(.dialogue)::first-letter {
   float:left;
   margin:.015em 0 0 0;
   font-size:3.05em;
@@ -184,29 +184,42 @@ body:has(.classic-book)::after {
   background:linear-gradient(135deg,transparent 47%,#ae8a54 49%,#fff8e6 51%,#d5b578 100%) !important;
   clip-path:polygon(0 88%,88% 0,100% 0,100% 100%,0 100%);
 }
-.classic-book .spread::after {
+.classic-book .spread {
+  perspective:1600px;
+  touch-action:pan-y;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.classic-book .leaf {
+  position:absolute;
+  inset:0 0 0 50%;
+  transform-origin:left center;
+  transform-style:preserve-3d;
+  pointer-events:none;
+  z-index:4;
+}
+.classic-book .leaf.to-right { inset:0 50% 0 0; transform-origin:right center; }
+.classic-book .leaf-face {
+  position:absolute;
+  inset:0;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+  overflow:hidden;
+  box-shadow:0 4px 14px #5d321844;
+}
+.classic-book .leaf-back { transform:rotateY(180deg); }
+.classic-book .leaf-face::after {
   content:"";
   position:absolute;
-  top:0;
-  bottom:0;
-  right:0;
-  width:50%;
-  background:linear-gradient(90deg,#dcc394,#fff8e6 88%,#d9b883);
-  opacity:0;
-  transform-origin:left;
-  pointer-events:none;
+  inset:0;
+  background:linear-gradient(90deg,#70442126,transparent 18%,transparent 72%,#fff8e466);
 }
-.classic-book.turning .spread::after { animation:fold-sheet .8s ease-in-out; }
-.classic-book.turning-back .spread::after { animation:fold-sheet .8s ease-in-out reverse; }
-@keyframes fold-sheet {
-  0% { transform:rotateY(0deg); opacity:0; }
-  20%,80% { opacity:1; }
-  50% { transform:rotateY(-90deg) scaleX(.7); box-shadow:-16px 3px 22px #70481c66; }
-  100% { transform:rotateY(-180deg); opacity:0; }
-}
+.classic-book .leaf .book-art.visible { animation:none; transition:none; }
+.classic-book .book-art { -webkit-user-drag:none; }
+.classic-book .leaf .book-picture { isolation:isolate; }
+.classic-book .leaf .book-art { transition:none; }
+
 .classic-book.quiet-motion .book-art { animation:none; }
-.classic-book.quiet-motion .spread::after { animation:none; }
-.classic-book.quiet-motion.turning .spread,.classic-book.quiet-motion.turning-back .spread { opacity:.3; transition:opacity .22s; }
 .classic-book.good-night { display:grid; animation:none; }
 .classic-book.good-night .book-cover { animation:close-book 3.7s ease-in forwards; }
 .classic-book.good-night .goodbye {
@@ -233,7 +246,8 @@ body:has(.classic-book)::after {
   .classic-book .book-text { font-size:clamp(1.05rem,min(6.6cqw,9cqh),2.7rem); }
   .book-page .folio { display:none; }
   .book-corner { position:absolute; }
-  .classic-book .spread::after { width:100%; height:50%; top:50%; transform-origin:top; }
+  .classic-book .leaf,.classic-book .leaf.to-right { inset:0; }
+  .classic-book .leaf-back { background:#fff8e6; }
   .classic-book .bookmark-ribbon { bottom:-4%; height:8%; }
   .classic-book .book-art { object-fit:contain; }
   .book-picture { background:radial-gradient(ellipse,#fff8e6,#e6cf9f); }
@@ -245,7 +259,7 @@ body:has(.classic-book)::after {
   .classic-book .book-text { font-size:clamp(1rem,min(7.8cqw,8.4cqh),2rem); line-height:1.36; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .classic-book .book-art,.classic-book .spread::after { animation:none!important; }
+  .classic-book .book-art { animation:none!important; }
 }
 
 /* The shelf and open book share the same pool of lamplight. */
