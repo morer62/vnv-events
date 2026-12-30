@@ -28,7 +28,7 @@ header('Cache-Control: private, no-store');
     <link rel="stylesheet" href="<?= $base ?>levels.css?v=laps-6">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=laps-6" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=laps-6" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=resume-1" defer></script>
     <?php if ($arcade): ?>
         <script src="<?= $base ?>arcade-scene.js?v=laps-6" defer></script>
     <?php else: ?>

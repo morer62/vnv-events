@@ -40,6 +40,10 @@
     const pond = document.body.classList.contains('leap');
     const endless=['brinca','fila'].includes(document.body.dataset.game);
     const laps = !demo && !!datos.laps;
+    if (laps && !place) place=datos.resume;
+    if (endless && !place && datos.playing) {
+      place={screen:datos.resume?.screen||'level',level:datos.playing};
+    }
     const volume = Math.min(1, Math.max(0, settings.volume / 100));
     let mic = false,
       oye = false,
@@ -726,7 +730,10 @@
     function menu(sale,selected) {
       resetVoice();
       if (motorG) motorG.gain.value = 0;
-      if (J.modo!=='menu') game.stop?.();
+      if (J.modo!=='menu') {
+        game.stop?.();
+        if (laps) tell('map-exit');
+      }
       pauseLevel=0;
       transition=null;
       friends?.clear();
@@ -1054,7 +1061,7 @@
           friends.parada();
         }
       } else if (place?.screen==='level' && place.level<=datos.n) {
-        resuming=true;
+        resuming=!laps || !datos.resume?.completed;
         start(place.level);
         resuming=false;
       } else if (place?.screen==='result' && place.result && place.level<=datos.n) {

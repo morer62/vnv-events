@@ -268,6 +268,7 @@
         const {action,choice,record,flag}=event.data;
         input('friend-'+action,stars,{label:String(level),sequence:[choice,record,flag].join(':')});
       } else if (type==='speak' && !demo) speak(event.data.word);
+      else if (type==='map-exit' && !demo) input('map-exit');
       else if (type==='activity') activity=true;
       else if (type==='load-error') fail();
       else if (type==='back') goBack(true);
@@ -884,7 +885,7 @@
     }
     try {
       const config = {credentials:'same-origin', cache:'no-store', signal:timeout.signal};
-      if (data?.key?.startsWith('friend-')) config.keepalive=true;
+      if (data?.key?.startsWith('friend-') || data?.key?.startsWith('map-')) config.keepalive=true;
       const touch = activity;
       activity = false;
       const video = stage.querySelector('video');
@@ -936,7 +937,7 @@
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = data?.key?.startsWith('friend-') || ['map-start','map-result','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
       const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)

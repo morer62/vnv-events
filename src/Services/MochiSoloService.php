@@ -57,7 +57,7 @@ final class MochiSoloService
     private function saveCheckpoint(array $state): void
     {
         $fields=['phase','content','game','rounds','hints','expected','lesson_state','last_key','last_time',
-            'last_input','round_id','round_started','round_finished','map_level','studio_saved','mission',
+            'last_input','round_id','round_started','round_finished','map_level','map_resume','studio_saved','mission',
             'offers','reward','favorite','rest_module','book','episode','challenge','flight','run',
             'crashed','last_points','last_mix'];
         $snapshot=json_encode(array_intersect_key($state,array_flip($fields)),JSON_THROW_ON_ERROR);
@@ -217,6 +217,10 @@ final class MochiSoloService
         $state['lesson']=MochiLesson::view($state['lesson_state'],$state['step'],$state['language']);
         if (($state['content']??'')!=='paint') unset($state['drawing_templates']);
         unset($state['run'],$state['round_id'],$state['round_started'],$state['lesson_state'],$state['session_id'],$state['last_key'],$state['last_time'],$state['last_input'],$state['expires'],$state['adult_id'],$state['child_id']);
+        if (isset($state['game_map'],$state['map_resume'])) {
+            $state['game_map']['resume']=$state['map_resume'];
+        }
+        unset($state['map_resume']);
         return $state;
     }
 
@@ -339,7 +343,7 @@ final class MochiSoloService
                     if ($state['time']['expired']) $state['rest_module']=$module;
                     else unset($state['rest_module']);
                     $state['game']=null;
-                    unset($state['game_map'],$state['map_level'],$state['flight'],$state['car_best'],$state['crashed'],$state['last_points'],$state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['round_finished'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
+                    unset($state['game_map'],$state['map_level'],$state['map_resume'],$state['flight'],$state['car_best'],$state['crashed'],$state['last_points'],$state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['round_finished'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
                 }
                 return $state;
             }
@@ -437,8 +441,17 @@ final class MochiSoloService
                 if (!preg_match('/^[1-9][0-9]{0,8}$/D',$label)) throw new DomainException('Invalid level.');
                 $activities=new MochiActivities($this->db());
                 $activities->saveEndless($state,$profile,substr($key,7),(int)$label,$percent,$sequence);
+                if ($key==='friend-map') unset($state['map_resume']);
+                if ($key==='friend-advance') {
+                    $state['map_resume']=['screen'=>(int)$label%5===0?'pause':'level','level'=>(int)$label+1];
+                }
+                if ($key==='friend-save') $state['map_resume']=['screen'=>'level','level'=>(int)$label];
                 $state['map_progress']=$activities->progress($profile);
                 $event['type']=$key;
+            } elseif (isset($state['time']) && $state['phase']==='ARCADE' && $key==='map-exit'
+                && in_array($state['content'],MochiActivities::LAPS,true)) {
+                unset($state['map_resume'],$state['map_level']);
+                $event['type']='map_exit';
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && isset(MochiActivities::LEVELS[$state['content']]) &&
                 in_array($key,['map-start','map-result'],true)) {
                 $profile=(int)$this->session($token)['profile_id'];
@@ -448,9 +461,17 @@ final class MochiSoloService
                     $event['type']='rest';
                 } elseif ($key==='map-start') {
                     $activities->startLevel($state,$profile,(int)$label);
+                    if (!empty($state['game_map']['laps']) || in_array($state['content'],MochiActivities::ENDLESS,true)) {
+                        $state['map_resume']=['screen'=>'level','level'=>(int)$label];
+                    }
                     $event['type']='round_start';
                 } else {
                     $activities->finishLevel($state,$profile,(int)$label,$percent,(int)$sequence);
+                    unset($state['map_resume']);
+                    if (!empty($state['game_map']['laps']) && $percent>0
+                        && ($state['content']!=='leap' || (int)$label<MochiActivities::LEVELS['leap'])) {
+                        $state['map_resume']=['screen'=>(int)$label%5===0?'pause':'level','level'=>(int)$label+1,'completed'=>true];
+                    }
                     $event['type']=$percent>0 ? 'round_complete' : 'round_lost';
                     $content=$state['content'];
                     $state['map_progress']=$activities->progress($profile);
