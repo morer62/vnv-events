@@ -147,6 +147,7 @@
     videos: ['Videos','Videos','videos','Videos de la semana',"This week's videos"],
     games: ['Aventuras','Adventures','cars','¿A qué jugamos?','What should we play?'],
     stories: ['Cuentacuentos','Story Time','stories','¿Qué cuento leemos hoy?','Which story should we read today?'],
+    studio: ['Mi taller','My Studio','studio','¿Qué creamos hoy?','What should we make today?'],
   };
   const artwork = key => {
     const image = node('img');
@@ -208,7 +209,9 @@
       card.prepend(ring);
       cards.push(card);
     };
-    if (shelf==='stories') {
+    if (shelf==='studio') {
+      for (const [key,item] of Object.entries(window.MochiStudio.items)) add(key,t(item[0],item[1]),artwork(item[2]));
+    } else if (shelf==='stories') {
       for (const book of state.books) {
         const first=book.pages[0];
         const art=artwork(first.art||'drawn');
@@ -449,6 +452,7 @@
       arcade = active && state.phase==='ARCADE' ? state.content : null;
       selectedFilm = films ? state.content : null;
       if (films) shelf='videos';
+      if (state.phase==='STUDIO') shelf='studio';
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
       if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
@@ -468,7 +472,10 @@
     el('reset').textContent = t('Cambiar nivel', 'Change level');
     el('session').textContent = child || !active ? '' : (state.demo ? t('Prueba · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
+    const content = child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
+      t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,
+      speak,report:input,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
+    }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},
       report:input,leave:()=>input('home')
     }) : films && child ? window.MochiWeekly.play(state.episode,{
@@ -498,10 +505,10 @@
     }
     if (focus) el('title')?.focus();
   }
-  function input(key,percent=0) {
+  function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
-    if (pending) {queued={key,percent};return;}
-    request({action:'solo_input',key,percent,revision:state.revision,input_id:crypto.randomUUID()});
+    if (pending) {queued={key,percent,extra};return;}
+    request({action:'solo_input',key,percent,...extra,revision:state.revision,input_id:crypto.randomUUID()});
   }
   function voiceFor(key) {
     if (!state || state.status !== 'ACTIVE') return '';
@@ -572,7 +579,7 @@
       if (child && !body.state) { location.replace(base+'login'); return; }
       state = body.state;
       language = state?.language ?? language;
-      const progressOnly = data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || connectionLost
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || previous?.status !== state?.status || previous?.phase !== state?.phase
@@ -592,7 +599,7 @@
           initialView = null;
         }
         render(Boolean(data || previous));
-        if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK'].includes(state?.phase)) {
+        if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK','STUDIO'].includes(state?.phase)) {
           speak(voiceFor(data.key));
         } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (child) {
@@ -612,7 +619,7 @@
       if (queued) {
         const next=queued;
         queued=null;
-        input(next.key,next.percent);
+        input(next.key,next.percent,next.extra);
       }
       stage.removeAttribute('aria-busy');
       stage.querySelectorAll('[aria-disabled]').forEach(item => item.removeAttribute('aria-disabled'));

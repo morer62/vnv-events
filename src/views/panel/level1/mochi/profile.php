@@ -93,6 +93,21 @@ if ($p['language'] === 'en') {
             <button class="button" name="action" value="profile">Guardar cambios</button>
         </form>
     </details>
+    <?php if ($families): ?>
+        <details>
+            <summary>Mi libro</summary>
+            <?php foreach ((new \App\Services\MochiAlbum((new \App\Repositories\Connection())->pdo()))->items($id) as $entry): ?>
+                <form method="post" action="<?= $panel ?>" class="actions">
+                    <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                    <input type="hidden" name="profile_id" value="<?= $id ?>">
+                    <input type="hidden" name="creation_id" value="<?= (int)$entry['id'] ?>">
+                    <span><?= $esc($entry['label']) ?></span>
+                    <a href="<?= $url('panel/mochi?profile='.$id.'&creation='.$entry['id']) ?>" download>Descargar</a>
+                    <button class="button alt" name="action" value="remove-creation">Borrar</button>
+                </form>
+            <?php endforeach; ?>
+        </details>
+    <?php endif; ?>
     <details>
         <summary>Descargar informe</summary>
         <form action="<?= $panel ?>" method="post">

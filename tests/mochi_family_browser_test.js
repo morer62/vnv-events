@@ -88,7 +88,7 @@ async function create(p,name){
   await press(child,'form button[type=submit]');
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
-  assert.equal(await child.locator('.tile').count(),3);
+  assert.equal(await child.locator('.tile').count(),4);
   await child.locator('.letter').last().evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
   await snap(child,'child-home');
   for (const [width,height] of [[768,1024],[390,844],[1024,768]]) {
@@ -101,6 +101,13 @@ async function create(p,name){
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
   await child.getByRole('button',{name:'¡Hola, Perfil B!'}).click();
+  await press(child,'.tile-studio');
+  assert.equal(await child.locator('.circle-card').count(),4);
+  await press(child,'.circle-card:nth-child(2)');
+  await child.locator('.workpad').waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  await press(child,'#home');
   await press(child,'.tile-stories');
   assert.equal(await child.locator('.circle-card').count(),6);
   await press(child,'.circle-card.today');

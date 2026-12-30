@@ -19,6 +19,9 @@ $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $url = static fn(string $path): string => $esc(MochiPlaySite::path($path));
 $panel = $url('panel/mochi');
+if ($families && isset($_GET['creation'])) {
+    (new \App\Services\MochiAlbum((new \App\Repositories\Connection())->pdo()))->display($ownerId,(int)$_GET['profile'],(int)$_GET['creation'],true);
+}
 $notice = $_SESSION['mochi_parent_notice'] ?? '';
 unset($_SESSION['mochi_parent_notice']);
 
@@ -27,7 +30,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if (in_array($action,['book','publish-book'],true) && $admin) {
+        if ($action==='remove-creation' && $families) {
+            (new \App\Services\MochiAlbum((new \App\Repositories\Connection())->pdo()))->remove($ownerId,$profileId,(int)$_POST['creation_id']);
+            $notice='Creación eliminada.';
+        } elseif (in_array($action,['book','publish-book'],true) && $admin) {
             $programs=new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo());
             if ($action==='book') $programs->saveBook($ownerId,$_POST);
             else $programs->publishBook($ownerId,(int)$_POST['book_id']);
@@ -89,7 +95,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
-            'profile','gift' => '#profile-'.$profileId,
+            'profile','gift','remove-creation' => '#profile-'.$profileId,
             default => '#sessions',
         };
         header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);

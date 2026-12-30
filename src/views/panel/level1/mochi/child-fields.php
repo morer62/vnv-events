@@ -43,6 +43,13 @@ $existing = !empty($fields['username']);
     <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
     <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>
     <p><strong>Que su voz mueva el juego</strong><br>Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.</p>
+    <label>Escritura
+        <select name="writing_level">
+            <?php foreach (['Completar la letra','Ordenar letras','Escribir la palabra'] as $i=>$level): ?>
+                <option value="<?= $i+1 ?>" <?= ($fields['writing_level']??1)===$i+1?'selected':'' ?>><?= $level ?></option>
+            <?php endforeach; ?>
+        </select>
+    </label>
     <label>Lectura de cuentos
         <select name="read_aloud">
             <option value="1" <?= ($fields['read_aloud']??1)?'selected':'' ?>>Mochi lee</option>

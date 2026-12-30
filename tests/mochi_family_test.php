@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiPrograms','Services/MochiActivities','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiAlbum','Services/MochiPrograms','Services/MochiActivities','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -68,6 +68,7 @@ $next = bin2hex(random_bytes(16)) . 'Az!';
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-v3.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/activities.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/programs.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/album.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);

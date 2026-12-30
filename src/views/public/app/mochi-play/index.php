@@ -4,6 +4,10 @@ use App\Services\MochiPairingService;
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
+if (\App\Services\MochiFamilyService::enabled() && isset($_GET['drawing'])) {
+    if (empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {http_response_code(403);exit;}
+    (new \App\Services\MochiSoloService())->drawing((string)($_COOKIE['mochi_local']??''),(int)$_GET['drawing']);
+}
 if (\App\Services\MochiFamilyService::enabled() && isset($_GET['media'])) {
     (new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo()))->serve((string)$_GET['media']);
 }
