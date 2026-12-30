@@ -226,6 +226,8 @@ window.MochiScene = ({
   }
   function city() {
     const row = neighborhoods[zone];
+    ctx.save();
+    ctx.filter='brightness(.73)';
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, row[3]);
     sky.addColorStop(1, row[4]);
@@ -265,6 +267,7 @@ window.MochiScene = ({
       sprite(key, cx, h - side * 0.44, side);
       ctx.shadowBlur = 0;
     }
+    ctx.restore();
     if (secret > 0) {
       ctx.font = Math.min(100, h * 0.18) + 'px sans-serif';
       ctx.fillText(row[5], w * 0.7, h * 0.25);
@@ -443,103 +446,163 @@ window.MochiScene = ({
       ctx.textAlign = 'start';
     }
   }
-  function flight(dt) {
-    city();
-    const velocityX = Math.max(135, Math.min(250, w * 0.38));
-    const spacing = velocityX * (3.7 - world * 0.14);
-    travel += dt * velocityX;
-    x += (goalX - x) * Math.min(1, dt * 10);
-    velocity += ((keys.has('ArrowDown') ? h * 0.6 : held ? -h * 0.62 : h * 0.35) - velocity) * dt * 7;
-    y = clamp(y + velocity * dt, h * 0.15, h * 0.88);
-    if (phase < need && phase * spacing < travel + w + 250) {
-      const kind = (phase + world) % 5;
-      objects.push({
-        pos: phase * spacing + w * 0.8,
-        center: 0.49 + 0.16 * Math.sin(phase * 1.8),
-        kind,
-        phase: phase * 1.9,
-        marked: false,
-        stars: [],
-      });
-      phase++;
-    }
-    const gap = Math.max(120, h * ((difficult() ? 0.49 : 0.58) - world * 0.035));
-    for (const gate of objects) {
-      const sx = gate.pos - travel,
-        cy = limit(
-          h * (gate.center + Math.sin(elapsed * 1.6 + gate.phase) * world * 0.02),
-          gap / 2 + 44,
-          h - gap / 2 - 36,
-        );
-      const top = cy - gap / 2,
-        bottom = cy + gap / 2;
-      const side = Math.min(105, h * 0.22, w * 0.25);
-      const extra = gate.kind === 2 ? 'cloud' : gate.kind === 3 ? 'octopus' : 'balloon';
-      if (gate.kind === 1) {
-        rect(sx - 7, 0, 14, top, '#ffce67');
-        ctx.save();
-        ctx.translate(sx, top - 30);
-        ctx.rotate(Math.sin(elapsed * 2) * 0.48);
-        rect(-side / 2, -6, side, 12, '#f3ba50', 6);
-        ctx.restore();
-      } else if (gate.kind === 4) {
-        rect(sx - side * 0.65, top - 9, side * 1.3, 9, '#efbb71', 4);
-        sprite('train', sx, top - side * 0.48, side);
-      } else sprite(extra, sx, top - side * 0.46, side);
-      if (gate.kind === 3) sprite('octopus', sx, bottom + side * 0.44, side);
-      else if (gate.kind === 2) sprite('cloud', sx, bottom + side * 0.34, side);
-      else {
-        rect(sx - side * 0.24, bottom, side * 0.48, h, '#695187', 10);
-        rect(sx - side * 0.31, bottom, side * 0.62, 13, '#ffd38c', 6);
-      }
-      for (let i = 0; i < 5; i++) {
-        const rx = sx - 120 + i * 28,
-          ry = cy + Math.sin(i + gate.phase) * gap * 0.19;
-        if (gate.stars[i]) continue;
-        if (Math.hypot(rx - x, ry - y) < 32 || boost) {
-          gate.stars[i] = true;
-          stars++;
-          son.estrella();
-        } else star(rx, ry, 11, '#ffdc46');
-      }
-      if (
-        !gate.marked &&
-        Math.abs(sx - x) < 32 &&
-        Math.abs(y - cy) > gap / 2 - 20 &&
-        !boost &&
-        !invulnerable
-      ) {
-        lose(t('Aros cruzados ', 'Rings cleared ') + points + '/' + need);
-        y = cy;
-        velocity = 0;
-      }
-      if (!gate.marked && sx <= x) {
-        points++;
-        gate.marked = true;
-      }
-    }
-    objects = objects.filter((o) => o.pos - travel > -160);
-    if (boost || invulnerable) {
-      ctx.strokeStyle = '#ccf4ff';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(x, y, 46, 0, Math.PI * 2);
+  function obstacle(kind,x,y,size,upper) {
+    const width=size*.87;
+    const left=x-width/2;
+    const top=upper?y-size:y;
+    const right=x+width/2;
+    ctx.save();
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#fff9d1';
+    function part(px,py,w,h,paint,r=6) {
+      rect(px,py,w,h,paint,r);
       ctx.stroke();
     }
-    sprite('cape', x, y, Math.min(95, h * 0.2, w * 0.26));
-    progress = points / need;
-    score = '★ ' + stars + ' · ' + points + '/' + need;
-    if (phase === need) {
-      const roof = objects.find((o) => o.pos >= (need - 1) * spacing + w * 0.8);
-      if (roof) {
-        const landing = roof.pos - travel + 90;
-        rect(landing - 42, h * 0.74, 84, h * 0.26, '#66578d', 8);
-        rect(landing - 48, h * 0.74, 96, 10, '#ffd84d', 6);
-        for (let i = 0; i < 3; i++) star(landing - 27 + i * 27, h * 0.74 - 24, 12, '#ffd84d');
+    if (kind==='crane') {
+      const mast=size*.24;
+      part(x-mast/2,y+10,mast,h-y,'#ee9635',5);
+      for (let n=y+size*.3;n<h;n+=size*.28) {
+        ctx.beginPath();
+        ctx.moveTo(x-mast/3,n);
+        ctx.lineTo(x+mast/3,n+size*.22);
+        ctx.lineTo(x-mast/3,n+size*.22);
+        ctx.stroke();
+      }
+      part(left,y,width,size*.19,'#fdc03e',6);
+      part(x-mast*.55,y+size*.19,mast*1.6,size*.29,'#dd6540');
+      rect(x-mast*.4,y+size*.23,mast*1.2,size*.14,'#c6eef5',4);
+      rect(left+7,y+size*.2,3,size*.41,'#fff9d1');
+      part(left+1,y+size*.56,size*.16,size*.13,'#ee9635',3);
+    } else if (kind==='tower') {
+      part(left+size*.1,y+size*.16,width-size*.2,h-y,'#342f6c',8);
+      part(left,y,width,size*.18,'#a760c9',8);
+      for (let n=y+size*.3;n<h;n+=size*.34) {
+        for (const i of [-1,0,1]) {
+          rect(x+i*size*.18-4,n,8,size*.14,(n+i)%3<1?'#ffef95':'#94d4fb',3);
+        }
+      }
+      rect(left+6,y+3,width-12,4,'#ffd884',2);
+    } else if (kind==='balloon') {
+      const center=top+size*.39;
+      bola(ctx,x,center,size*.39,'#fff3c5','#ff7673','#aa2b62');
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x,center,size*.17,size*.39,0,0,2*Math.PI);
+      ctx.fillStyle='#ffbb55';
+      ctx.fill();
+      ctx.stroke();
+      for (const dx of [-1,1]) {
+        ctx.beginPath();
+        ctx.moveTo(x+dx*size*.15,center+size*.35);
+        ctx.lineTo(x+dx*size*.08,y-size*.16);
+        ctx.stroke();
+      }
+      part(x-size*.13,y-size*.18,size*.26,size*.18,'#a45c29',4);
+    } else {
+      const cy=top+size*.55;
+      for (const [cx,dy,r] of [[-.28,.11,.17],[.26,.09,.19],[0,-.12,.31]]) {
+        circle(x+cx*size,cy+dy*size,r*size,'#9480c8');
+        ctx.stroke();
+      }
+      part(left,cy-size*.07,right-left,size*.44,'#8371b5',size*.2);
+      for (const dx of [-1,1]) {
+        circle(x+dx*size*.15,cy+size*.09,size*.054,'#2b204d');
+        circle(x+dx*size*.16,cy+size*.07,size*.022,'white');
+      }
+      ctx.beginPath();
+      ctx.arc(x,cy+size*.14,size*.11,.1,Math.PI-.1);
+      ctx.strokeStyle='#2b204d';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function ring(x,y,r,flash) {
+    ctx.save();
+    ctx.shadowColor='#ffdb2b';
+    ctx.shadowBlur=flash?26:8;
+    for (const [color,width] of [['#a7651c',12],['#ffd045',9],['#fff7ae',3]]) {
+      ctx.beginPath();
+      ctx.arc(x,y,r+(flash?flash*16:0),0,2*Math.PI);
+      ctx.strokeStyle=color;
+      ctx.lineWidth=width;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function flight(dt) {
+    const velocityX=clamp(w*.34,130,235);
+    const spacing=velocityX*(3.25-world*.14);
+    const intro=elapsed<3;
+    travel+=dt*velocityX;
+    if (world===4) city();
+    else landscape(travel);
+    const size=Math.min(104,h*.2,w*.23);
+    const radius=Math.min(44,h*.09,w*.1);
+    if (intro) {
+      y=h*.48+Math.sin(elapsed*3)*h*.026;
+      velocity=0;
+    } else {
+      x+=(goalX-x)*Math.min(1,dt*10);
+      const gravity=elapsed<5.2 && !points ? h*.075 : h*.32;
+      velocity+=((keys.has('ArrowDown')?h*.58:held?-h*.58:gravity)-velocity)*dt*7;
+      y=clamp(y+velocity*dt,Math.max(h*.17,88),h*.88);
+    }
+    const first=velocityX*3+w*.22+Math.min(w*.42,velocityX*1.7);
+    while (phase<need && first+phase*spacing<travel+w+size) {
+      objects.push({pos:first+phase*spacing,center:phase===0?.56:.49+.16*Math.sin(phase*1.8),
+        kind:(phase+world)%2,phase:phase*1.9,marked:false,flash:0});
+      phase++;
+    }
+    const gap=Math.max(122,h*((difficult()?.47:.55)-world*.033));
+    for (const gate of objects) {
+      const sx=gate.pos-travel;
+      const cy=clamp(h*(gate.center+Math.sin(elapsed*1.6+gate.phase)*world*.018),
+        gap/2+Math.min(size,90),h-gap/2-39);
+      const top=cy-gap/2,bottom=cy+gap/2;
+      obstacle(gate.kind?'cloud':'balloon',sx,top,size,true);
+      obstacle(gate.kind?'crane':'tower',sx,bottom,size,false);
+      gate.flash=Math.max(0,gate.flash-dt);
+      if (!gate.marked || gate.flash) ring(sx,cy,radius,gate.flash);
+      const near=Math.abs(sx-x)<size*.43+14;
+      if (!intro && !gate.marked && near && !boost && !invulnerable &&
+          ((y+15>bottom) || (y-15<top && y+15>top-size))) {
+        lose(t('Aros cruzados ', 'Rings cleared ')+points+'/'+need);
+        y=cy;
+        velocity=0;
+      }
+      if (!gate.marked && sx<=x) {
+        gate.marked=true;
+        if (Math.abs(cy-y)<=radius+12 || boost) {
+          points++;
+          gate.flash=.48;
+          spark(sx,cy,'#ffe580',18);
+          son.pasa();
+        }
       }
     }
-    if (points === need) {
-      finish(true, t('¡Llegaste a la azotea!', 'You reached the rooftop!'));
+    objects=objects.filter(o=>o.pos-travel>-size);
+    if (boost || invulnerable) {
+      ctx.beginPath();
+      ctx.arc(x,y,size*.52,0,2*Math.PI);
+      ctx.strokeStyle='#ccf4ff';
+      ctx.lineWidth=4;
+      ctx.stroke();
+    }
+    sprite('cape',x,y,size);
+    progress=points/need;
+    score=t('Aros ','Rings ')+points+'/'+need;
+    if (intro) {
+      const label=String(Math.ceil(3-elapsed));
+      circle(x+size*.59,y-size*.44,19,'#253961');
+      ctx.font='600 23px Fredoka';
+      ctx.fillStyle='#fff';
+      ctx.textAlign='center';
+      ctx.fillText(label,x+size*.59,y-size*.44+8);
+      ctx.textAlign='start';
+    }
+    if (phase===need && objects.every(o=>o.marked)) {
+      finish(points===need,points===need?t('¡Cruzaste todos los aros!','You cleared every ring!'):
+        t('Aros cruzados ','Rings cleared ')+points+'/'+need);
     }
   }
 
@@ -1079,7 +1142,7 @@ window.MochiScene = ({
     extra = Math.max(0, extra - dt);
     messageTime = Math.max(0, messageTime - dt);
     if (game==='blocks') landscape();
-    else rect(0, 0, w, h, game === 'stars' ? '#1f2a4d' : M[ORDEN[world]].c[1]);
+    else if (game!=='flight') rect(0, 0, w, h, game === 'stars' ? '#1f2a4d' : M[ORDEN[world]].c[1]);
     games[game](dt);
     if (J.modo !== 'juega') return;
     for (const p of particles) {
@@ -1107,7 +1170,7 @@ window.MochiScene = ({
     const dy = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0;
     px = clamp(px + dx * w * 0.07, 0, w);
     py = clamp(py + dy * h * 0.07, 0, h);
-    if (game === 'flight') {
+    if (game === 'flight' && elapsed>=3) {
       goalX = clamp(goalX + dx * w * 0.06, w * 0.14, w * 0.55);
       if (k === 'ArrowUp' || k === 'Enter' || k === ' ') held = true;
     }
@@ -1137,7 +1200,7 @@ window.MochiScene = ({
     else if (e.type === 'pointerdown' || pointers.has(e.pointerId))
       pointers.set(e.pointerId, { x: px, y: py });
     held = pointers.size > 0;
-    if (game === 'flight' && held) goalX = clamp(px, w * 0.14, w * 0.55);
+    if (game === 'flight' && held && elapsed>=3) goalX = clamp(px, w * 0.14, w * 0.55);
   }
   for (const event of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
     cv.addEventListener(event, pointer);
