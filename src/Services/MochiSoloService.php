@@ -397,6 +397,14 @@ final class MochiSoloService
                     $event['type']='studio_complete';
                     $percent=100;
                 }
+            } elseif ($key==='book-complete' && isset($state['time']) && $state['phase']==='BOOK') {
+                $profile=(int)$this->session($token)['profile_id'];
+                $clock=new MochiTimeService($this->db());
+                $clock->bookmark($profile,$state['content'],0);
+                $clock->record($profile,$state['content'],100);
+                unset($state['progress']['bookmark-'.$state['content']]);
+                $state['progress'][$state['content']]=100;
+                $event['type']='book_complete';
             } elseif ($key==='bookmark' && isset($state['time']) && $state['phase']==='BOOK') {
                 if ($percent<1 || $percent>count($state['book']['pages'])) throw new DomainException('Invalid bookmark.');
                 $profile=(int)$this->session($token)['profile_id'];

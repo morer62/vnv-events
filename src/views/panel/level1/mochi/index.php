@@ -135,6 +135,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'Check the profile name and language.', 'Please check the profile settings.' => 'Revisa los datos del perfil.',
             'Invalid username.' => 'El usuario debe tener entre 3 y 40 letras, números, puntos, guiones o guiones bajos.',
             'Username already in use.' => 'Ese usuario ya está en uso. Elige otro.',
+            'Usa como máximo 16 palabras por hoja.' => 'Usa como máximo 16 palabras por hoja.',
             'Invalid password length or content.', 'Child password required.' => 'Escribe una contraseña de al menos 4 caracteres.',
             'Bonus already used.' => 'Ya regalaste 5 minutos a este perfil hoy.',
             'Session unavailable or already changed.', 'Session changed. Refresh the page.' => 'La sesión cambió. Actualiza el panel.',
@@ -432,11 +433,14 @@ if ($admin) {
     }
     document.getElementById('add-page')?.addEventListener('click',event=>{
         const pages=document.getElementById('book-pages');
-        const next=pages.firstElementChild.cloneNode(true);
-        next.querySelectorAll('textarea,input').forEach(field=>field.value='');
-        next.querySelector('input').name='picture_'+pages.children.length;
-        pages.append(next);
-        event.target.hidden=pages.children.length>=12;
+        for (let n=0;n<2;n++) {
+            const next=pages.firstElementChild.cloneNode(true);
+            next.querySelectorAll('textarea,input').forEach(field=>field.value='');
+            next.querySelector('input').name='picture_'+pages.children.length;
+            next.querySelector('h4').textContent='Hoja '+(Math.floor(pages.children.length/2)+1)+' · Escena '+(n+1);
+            pages.append(next);
+        }
+        event.target.hidden=pages.children.length>=16;
     });
     const tabs = document.querySelectorAll('.profile-tabs a');
     function viewProfile() {

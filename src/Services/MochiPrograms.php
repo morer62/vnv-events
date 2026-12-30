@@ -106,7 +106,14 @@ final class MochiPrograms
         $pages=[];
         $es=$input['page_es']??[];
         $en=$input['page_en']??[];
-        if (!is_array($es)||!is_array($en)||count($es)<1||count($es)>12||count($en)!==count($es)) throw new DomainException('Revisa las páginas.');
+        if (!is_array($es)||!is_array($en)||count($es)<8||count($es)>16||count($es)%2||count($en)!==count($es)) throw new DomainException('Revisa las páginas.');
+        foreach ([$es,$en] as $scenes) {
+            foreach (array_chunk($scenes,2) as $pair) {
+                if (count(preg_split('/\s+/u',trim(implode(' ',$pair))))>16) {
+                    throw new DomainException('Usa como máximo 16 palabras por hoja.');
+                }
+            }
+        }
         foreach ($es as $i=>$spanish) {
             $text=[trim($spanish),trim($en[$i]??'')];
             if (in_array('',$text,true) || max(array_map('mb_strlen',$text))>150) throw new DomainException('Revisa el texto.');

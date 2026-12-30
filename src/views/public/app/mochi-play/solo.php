@@ -27,8 +27,8 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=back" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/reader.css') ?>?v=2">
-    <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=2" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=1s" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=3" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/dj.js') ?>?v=1" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/draw.css') ?>?v=8">
     <script src="<?= MochiPlaySite::path('mochi/ink.js') ?>?v=5" defer></script>
@@ -38,7 +38,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=back" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=reader" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=reader2" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>

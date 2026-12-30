@@ -50,7 +50,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -563,7 +563,7 @@
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},
       report:input,leave:goBack,finish:finishScreen,speak,bedtime:state.time.bedtime,
-      resume:state.progress['bookmark-'+state.book.id]||0
+      resume:state.progress['bookmark-'+state.book.id]||0,replay:()=>render(true)
     }) : films && child ? window.MochiWeekly.play(state.episode,{
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
       progress,report:input,speak,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
@@ -667,7 +667,7 @@
       state = body.state;
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = ['bookmark','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = ['bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || previous?.challenge?.board.nivel !== state?.challenge?.board.nivel

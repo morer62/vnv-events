@@ -46,14 +46,18 @@
                 <label>Título en español<input name="book_es" required maxlength="90"></label>
                 <label>Title in English<input name="book_en" required maxlength="90"></label>
             </div>
+            <p class="muted">De 4 a 8 hojas. Cada hoja reúne dos escenas y admite hasta 16 palabras por idioma.</p>
             <div id="book-pages">
+                <?php for ($i=0;$i<8;$i++): ?>
                 <div class="fields">
+                    <h4>Hoja <?= intdiv($i,2)+1 ?> · Escena <?= $i%2+1 ?></h4>
                     <label>Español<textarea name="page_es[]" maxlength="150" required></textarea></label>
                     <label>English<textarea name="page_en[]" maxlength="150" required></textarea></label>
-                    <label>Ilustración<input type="file" name="picture_0" accept="image/png,image/jpeg,image/webp" required></label>
+                    <label>Ilustración<input type="file" name="picture_<?= $i ?>" accept="image/png,image/jpeg,image/webp" required></label>
                 </div>
+                <?php endfor; ?>
             </div>
-            <button type="button" id="add-page" class="button alt">Agregar página</button>
+            <button type="button" id="add-page" class="button alt">Agregar hoja</button>
             <button name="action" value="book" class="button">Guardar borrador</button>
         </form>
     </details>

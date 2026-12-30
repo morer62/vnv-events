@@ -109,7 +109,7 @@
       cancelReading();
       music.pause();
       if (!night) {
-        report('progress-'+book.id,100);
+        report('book-complete',100);
         ui.finish(view,ui.replay);
         view.firstChild.textContent=t('Fin. ¡Qué lindo cuento!','The end. What a lovely story!');
         return;
