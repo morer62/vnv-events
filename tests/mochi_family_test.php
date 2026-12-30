@@ -139,7 +139,8 @@ foreach ($children as $child) {
     blocked(fn() => $solo->launch($child, $profileA), 'Child cannot launch its own screen directly');
 }
 check($parent->profiles($admin) === [], 'Tenant account does not inherit family profiles');
-$kidPassword=bin2hex(random_bytes(4));
+$kidPassword=bin2hex(random_bytes(2));
+blocked(fn()=>$family->updateChildLogin($a,$profileA,'child.a','abc'), 'Three characters are too short');
 $family->updateChildLogin($a,$profileA,'child.a',$kidPassword);
 check($family->childLogin('CHILD.A',$kidPassword)===[$a,$profileA], 'Child gets the original profile by username');
 blocked(fn()=>$family->updateChildLogin($b,$profileB,'child.a',$kidPassword), 'Duplicate child username');

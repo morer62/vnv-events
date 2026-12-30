@@ -1,5 +1,6 @@
+@import url('theme.css?v=1');
 *{box-sizing:border-box}
-.family-site{margin:0;background:#fffcf5;color:#143845;font:1rem/1.55 system-ui,sans-serif}
+.family-site{margin:0;background:var(--cream);color:var(--ink);font:1rem/1.55 Nunito,sans-serif}
 .family-site :is(header,main,footer){width:min(1140px,92%);margin:auto}
 .family-site header,.family-site nav,.family-site .options,.family-site .brand{display:flex;align-items:center;gap:clamp(10px,2vw,26px);flex-wrap:wrap}
 .family-site header{justify-content:space-between;padding:22px 0}

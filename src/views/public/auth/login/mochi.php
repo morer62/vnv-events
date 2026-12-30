@@ -86,14 +86,14 @@ if ($method === 'POST') {
         exit;
     } catch (Throwable $exception) {
         $error = match ($exception->getCode()) {
-            429 => 'Hay demasiados intentos. Espera unos minutos antes de volver a intentarlo.',
+            429 => 'Mochi está descansando. Prueba otra vez en 10 minutos.',
             1001 => 'Las contraseñas no coinciden. Vuelve a escribirlas.',
             1002 => 'Confirma que eres una persona adulta y que autorizas el uso de Mochi.',
             1003 => "Usa una contraseña de al menos $minimum caracteres y hasta 72 bytes.",
             default => $signup
                 ? 'No pudimos crear la cuenta. Revisa tu nombre, correo y contraseña.'
                 : ($change ? 'No pudimos cambiar la contraseña. Revisa la actual y confirma la nueva.'
-                    : 'No pudimos iniciar sesión. Revisa tu usuario o correo y tu contraseña.'),
+                    : '¡Casi! Revisa el usuario y la contraseña.'),
         };
         if ($exception->getCode() === 429) http_response_code(429);
     }
@@ -126,7 +126,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $esc($title) ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $esc(MochiPlaySite::path('mochi/parents.css')) ?>">
+    <link rel="stylesheet" href="<?= $esc(MochiPlaySite::path('mochi/parents.css?v=design1')) ?>">
     <style nonce="<?= $esc($nonce) ?>">
         .mochi-parent .auth-shell {
             display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 3vw, 34px);
@@ -134,6 +134,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
         }
         .auth-shell .hero, .auth-shell .card { padding: clamp(20px, 4vw, 42px); }
         .auth-shell .hero { display: flex; flex-direction: column; justify-content: center; }
+        .auth-shell .welcome-frog { width: min(32vh,65%); height:auto; align-self:center; }
         .auth-shell .hero h1 { line-height: 1.15; letter-spacing: -.035em; }
         .auth-shell .card { align-self: center; }
         .auth-shell .card h2 { font-size: clamp(1.4rem, 3vw, 2rem); }
@@ -153,9 +154,10 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
         .auth-shell .consent input { flex: 0 0 20px; width: 20px; min-height: 20px; margin: 2px 0 0; }
         .auth-shell .switch { text-align: center; font-size: .92rem; }
         .auth-shell .switch a { color: #173c71; font-weight: 700; text-underline-offset: 3px; }
-        .auth-shell .notice[role="alert"] { color: #7c2635; background: #fff0ef; }
+        .auth-shell .notice[role="alert"] { color: var(--ink); background: var(--sky); }
         @media (max-width: 48rem) {
             .mochi-parent .auth-shell { grid-template-columns: minmax(0, 1fr); max-width: 34rem; min-height: auto; }
+            .auth-shell .welcome-frog { width: 92px; }
             .auth-shell .hero h1 { font-size: 1.65rem; }
             .auth-shell .hero p { font-size: .92rem; }
         }
@@ -165,6 +167,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
 <main class="content auth-shell">
     <section class="hero">
         <a class="button light" href="<?= $esc(MochiPlaySite::path('')) ?>">Inicio de Mochi</a>
+        <img class="welcome-frog" src="<?= $esc(MochiPlaySite::path('mochi/art/wave.webp')) ?>" alt="" width="200" height="200">
         <span class="eyebrow">Mochi Educativo · Familias</span>
         <h1><?= $signup ? 'Un espacio para aprender en familia.' : ($change ? 'Protege tu cuenta.' : 'Qué bueno tenerte de vuelta.') ?></h1>
         <p><?= $signup ? 'Crea tu cuenta de adulto para preparar juegos, elegir cuentos y acompañar el progreso de tus hijos.' : ($change
@@ -189,7 +192,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
                        value="<?= $esc(mb_substr($name, 0, 80)) ?>">
             <?php endif; ?>
             <?php if (!$change): ?>
-                <label for="email"><?= $signup ? 'Correo electrónico' : 'Usuario o correo electrónico' ?></label>
+                <label for="email"><?= $signup ? 'Correo electrónico' : 'Correo o usuario' ?></label>
                 <input id="email" name="email" type="<?= $signup ? 'email' : 'text' ?>" autocomplete="username" maxlength="254"
                        autocapitalize="none" spellcheck="false" value="<?= $esc(mb_substr($email, 0, 254)) ?>" required>
             <?php else: ?>

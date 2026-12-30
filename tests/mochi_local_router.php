@@ -6,7 +6,7 @@ if (getenv('MOCHI_LOCAL_E2E') !== '1' || !in_array($_SERVER['REMOTE_ADDR'] ?? ''
 }
 $root = dirname(__DIR__);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH);
-if (preg_match('~^/(?:mochi/(?:[a-z-]+\.(?:js|css|png)|(?:audio|games)/[a-z-]+\.(?:mp3|png)|videos/[a-z0-9-]+\.(?:mp4|png|vtt))|template/css/app\.css|assets/css/vnv-panel\.css)$~D',$path)
+if (preg_match('~^/(?:mochi/(?:[a-z-]+\.woff2|art/[a-z0-9-]+\.webp)|mochi/(?:[a-z-]+\.(?:js|css|png)|(?:audio|games)/[a-z-]+\.(?:mp3|png)|videos/[a-z0-9-]+\.(?:mp4|png|vtt))|template/css/app\.css|assets/css/vnv-panel\.css)$~D',$path)
     && is_file($root . '/public' . $path)) {
     return false;
 }

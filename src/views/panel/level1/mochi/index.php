@@ -90,7 +90,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'Check the profile name and language.', 'Please check the profile settings.' => 'Revisa los datos del perfil.',
             'Invalid username.' => 'El usuario debe tener entre 3 y 40 letras, números, puntos, guiones o guiones bajos.',
             'Username already in use.' => 'Ese usuario ya está en uso. Elige otro.',
-            'Invalid password length or content.', 'Child password required.' => 'Escribe una contraseña de al menos 8 caracteres.',
+            'Invalid password length or content.', 'Child password required.' => 'Escribe una contraseña de al menos 4 caracteres.',
             'Bonus already used.' => 'Ya regalaste 5 minutos a este perfil hoy.',
             'Session unavailable or already changed.', 'Session changed. Refresh the page.' => 'La sesión cambió. Actualiza el panel.',
             default => 'No se pudo completar esta acción. Revisa los datos y vuelve a intentarlo.',
@@ -152,7 +152,7 @@ if ($admin) {
     <title>Mochi · Panel familiar</title>
     <link rel="stylesheet" href="<?= $url('template/css/app.css') ?>">
     <link rel="stylesheet" href="<?= $url('assets/css/vnv-panel.css') ?>">
-    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-03') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=design1') ?>">
     <script>
         // A child must never see an adult dashboard restored from browser history.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -293,6 +293,12 @@ if ($admin) {
     </div>
 </div>
 <script>
+    for (const field of document.querySelectorAll('form [data-credentials]')) {
+        const name = field.closest('form').elements.display_name;
+        name.addEventListener('input', () => {
+            field.querySelector('span').textContent = name.value.trim() || 'tu hijo';
+        });
+    }
     const layout = document.querySelector('.layout');
     const sidebar = document.querySelector('#sidebar');
     const toggle = document.querySelector('.menu-toggle');

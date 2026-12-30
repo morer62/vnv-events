@@ -14,12 +14,12 @@ $child = isset($_SESSION['mochi_solo']) && !($_SESSION['mochi_solo']['demo'] ?? 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mochi Educativo · Juegos y videos para aprender en familia</title>
-  <link rel="stylesheet" href="<?= $path('mochi/families.css?v=2') ?>">
-  <link rel="icon" href="<?= $path('mochi/mochi-icon.png') ?>">
+  <link rel="stylesheet" href="<?= $path('mochi/families.css?v=design1') ?>">
+  <link rel="icon" href="<?= $path('mochi/art/wave.webp') ?>">
 </head>
 <body class="family-site">
   <header>
-    <a class="brand" href="<?= $path('') ?>"><img src="<?= $path('mochi/mochi-icon.png') ?>" alt="" width="48" height="48">Mochi</a>
+    <a class="brand" href="<?= $path('') ?>"><img src="<?= $path('mochi/art/wave.webp') ?>" alt="" width="48" height="48">Mochi</a>
     <nav aria-label="Cuenta familiar">
       <?php if ($logged): ?>
         <a class="cta" href="<?= $path('panel/mochi') ?>">Mi familia</a>
@@ -47,7 +47,7 @@ $child = isset($_SESSION['mochi_solo']) && !($_SESSION['mochi_solo']['demo'] ?? 
           <?php endif; ?>
         </div>
       </div>
-      <img src="<?= $path('mochi/mochi-icon.png') ?>" width="440" height="440" alt="Mochi, la ranita de ojos dorados" fetchpriority="high">
+      <img src="<?= $path('mochi/art/listen.webp') ?>" width="440" height="440" alt="Mochi, la ranita de ojos dorados" fetchpriority="high">
     </section>
     <section class="features" aria-label="Cómo funciona Mochi">
       <article><span>01</span><h2>Una cuenta familiar</h2><p>Entra con tu correo y contraseña. Crea un perfil para cada niño y elige el idioma y el tiempo de juego.</p></article>

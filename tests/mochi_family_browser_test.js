@@ -26,7 +26,7 @@ async function create(p,name){
   if(!await form.evaluate(x=>x.open))await form.locator('summary').click();
   await form.locator('[name=display_name]').fill(name);
   await form.locator('[name=username]').fill(name.replace(' ','_'));
-  await form.locator('[name=child_password]').fill(pass);
+  await form.locator('[name=child_password]').fill('abc4');
   await form.locator('[name=birth_year]').fill('2021');
   await form.locator('[name=communication]').selectOption('words');
   await form.locator('button[value=create]').click();
@@ -78,9 +78,11 @@ async function create(p,name){
   await card.locator('button[value=profile]').click();
   await parent.locator('.tag').filter({hasText:'25 min'}).waitFor();
   const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
+  // Avoid blocking PHP's single-threaded test server on large video downloads.
+  await child.route('**/*.mp4',route=>route.fulfill({contentType:'video/mp4',body:Buffer.alloc(0)}));
   await child.goto('/login');
-  await child.fill('input[name=email]','Perfil_B');
-  await child.fill('input[name=password]',pass);
+  await child.fill('input[name=email]','perfil_b');
+  await child.fill('input[name=password]','abc4');
   await press(child,'form button[type=submit]');
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
@@ -98,21 +100,21 @@ async function create(p,name){
   assert.equal(await child.locator('a').count(),0);
   await child.getByRole('button',{name:'¡Hola, Perfil B!'}).click();
   await press(child,'.tile-stories');
-  assert.equal(await child.locator('.circle-card').count(),7);
+  assert.equal(await child.locator('.circle-card').count(),6);
   await press(child,'.circle-card.today');
   await child.locator('.lesson').waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await press(child,'.tile-games');
-  assert.equal(await child.locator('.circle-card').count(),7);
+  assert.equal(await child.locator('.circle-card').count(),6);
   await press(child,'.circle-card:nth-child(4)');
   await child.locator('.game').waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await press(child,'.tile-videos');
-  assert.equal(await child.locator('.circle-card').count(),9);
+  assert.equal(await child.locator('.circle-card').count(),6);
   await child.locator('.circle-card').first().click();
   await child.locator('video').waitFor();
   await snap(child,'videos');
@@ -141,12 +143,12 @@ async function create(p,name){
   await child.goto('/panel/mochi');
   await child.waitForURL('**/login');
   await child.fill('input[name=email]','Perfil_B');
-  await child.fill('input[name=password]',pass);
+  await child.fill('input[name=password]','abc4');
   await press(child,'form button[type=submit]');
   await child.locator('.child-home').waitFor();
   await parent.goto('/login');
   await parent.fill('input[name=email]','Perfil_B');
-  await parent.fill('input[name=password]',pass);
+  await parent.fill('input[name=password]','abc4');
   await press(parent,'form button[type=submit]');
   await parent.locator('.child-home').waitFor();
   await parent.goto('/panel/mochi');
@@ -174,7 +176,7 @@ async function create(p,name){
   await child.locator('.child-home').waitFor();
   await press(admin,'button[value=games]');
   await admin.locator('.circle-card').first().waitFor();
-  assert.equal(await admin.locator('.circle-card').count(),7);
+  assert.equal(await admin.locator('.circle-card').count(),6);
   await snap(admin,'games');
   console.log('Family check: signup, two roles, profiles, video, games, adult session isolation OK.');
  }finally{await browser?.close();server.kill()}

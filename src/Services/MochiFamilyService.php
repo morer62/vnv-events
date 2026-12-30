@@ -12,6 +12,7 @@ final class MochiFamilyService
 {
     public const CONSENT_VERSION = 'family-v1';
     public const SIGNUP_PASSWORD_MIN = 8;
+    public const CHILD_PASSWORD_MIN = 4;
     public const CHANGE_PASSWORD_MIN = 12;
     private PDO $db;
 
@@ -83,6 +84,7 @@ final class MochiFamilyService
         $user=$q->fetch(PDO::FETCH_ASSOC);
         if (!$user || strlen($password)>72 || !HashService::verifyPassword($password,$user['password'])) {
             $this->limitLogin($rate);
+            $this->checkAttempts($rate);
             throw new DomainException('Invalid credentials.');
         }
         $owner=(int)$user['adult_id'];
@@ -115,6 +117,7 @@ final class MochiFamilyService
         $hash=$q->fetchColumn();
         if (!$hash || strlen($password)>72 || !HashService::verifyPassword($password,$hash)) {
             $this->limitLogin($rate);
+            $this->checkAttempts($rate);
             throw new DomainException('Incorrect adult password.',1004);
         }
         $this->clearAttempts($rate);
@@ -128,7 +131,7 @@ final class MochiFamilyService
         $q=$this->db->prepare('SELECT username FROM users WHERE id=?');
         $q->execute([$child]);
         if ($password==='' && !$q->fetchColumn()) throw new DomainException('Child password required.');
-        $hash=$password==='' ? null : $this->password($password,self::SIGNUP_PASSWORD_MIN);
+        $hash=$password==='' ? null : $this->password($password,self::CHILD_PASSWORD_MIN);
         try {
             $q=$this->db->prepare('UPDATE users SET username=?,password=COALESCE(?,password) WHERE id=? AND level=5 AND email IS NULL');
             $q->execute([$username,$hash,$child]);

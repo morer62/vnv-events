@@ -8,7 +8,7 @@ use PDO;
 
 final class MochiParentService
 {
-    public const AVATARS=['bear'=>'🐻','panda'=>'🐼','fox'=>'🦊','rabbit'=>'🐰','cat'=>'🐱','lion'=>'🦁','koala'=>'🐨','frog'=>'🐸','penguin'=>'🐧'];
+    public const AVATARS=['bear'=>'Mochi con oso','panda'=>'Mochi con panda','fox'=>'Mochi con zorro','rabbit'=>'Mochi con conejo','cat'=>'Mochi con gato','lion'=>'Mochi con león','koala'=>'Mochi con koala','frog'=>'Mochi','penguin'=>'Mochi con pingüino'];
     public const COMMUNICATION=['sounds'=>'Sonidos','words'=>'Palabras sueltas','short'=>'Dos o tres palabras','sentences'=>'Frases'];
     private PDO $db;
     private \Closure $clock;

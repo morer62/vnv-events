@@ -1,12 +1,13 @@
+@import url('theme.css?v=1');
 body.mochi-parent {
     --side-width: 260px;
     --side-green: #49f2c2;
     --side-ink: #ecfffa;
     --side-muted: #c3d3d3;
     margin: 0;
-    background: #f4f7fb;
-    color: #122745;
-    font: 16px/1.45 Inter, system-ui, -apple-system, sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    font: 16px/1.45 Nunito, sans-serif;
     overflow-wrap: anywhere;
 }
 .mochi-parent *, .mochi-parent *::before, .mochi-parent *::after { box-sizing: border-box; }
@@ -125,7 +126,7 @@ body.mochi-parent {
 .mochi-parent .top { background: #fff; min-height: 70px; justify-content: start; padding: 12px clamp(16px,4vw,48px); border-bottom: 1px solid #e1e7f0; }
 .mochi-parent .top span { margin-left: auto; font-size: .9rem; color: #506079; font-weight: 650; }
 .mochi-parent .content { padding: clamp(16px,4vw,50px); max-width: 1250px; margin: auto; }
-.mochi-parent .hero { background: linear-gradient(120deg,#143933,#185b56); border-radius: 24px; padding: clamp(22px,4vw,42px); color: #fff; }
+.mochi-parent .hero { background: var(--teal); border-radius: 24px; padding: clamp(22px,4vw,42px); color: #fff; }
 .mochi-parent .hero h1 { font-size: clamp(2rem,4vw,3rem); margin: 6px 0 8px; font-weight: 800; }
 .mochi-parent .hero p { color: #dcefff; }
 .mochi-parent .actions { display: flex; gap: 10px; flex-wrap: wrap; }

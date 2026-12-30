@@ -13,23 +13,23 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
-    <meta name="theme-color" content="#f8f6ee">
+    <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · Juegos y videos</title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=family5">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=design2">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=family6" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=design2" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
 <div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-child="<?= $child?'1':'0' ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <header>
-        <div class="brand"><span aria-hidden="true">✦</span> Mochi <b id="brand-word">Juega</b></div>
+        <div class="brand"><img alt="" src="<?= MochiPlaySite::path('mochi/art/wave.webp') ?>" width="56" height="56"> Mochi <b id="brand-word">Juega</b></div>
         <div class="tools">
             <?php if (!$child): ?><a id="adult-access" href="<?= MochiPlaySite::path('login') ?>">Acceso de adultos</a><?php endif; ?>
             <?php if ($child): ?>
-                <button type="button" id="lock" aria-label="Cerrar sesión">🔒</button>
-                <div id="sun" aria-hidden="true"><span>☀️</span></div>
+                <button type="button" id="lock" aria-label="Cerrar sesión"><span class="lock-icon" aria-hidden="true"></span></button>
+                <div id="sun" aria-hidden="true"><span></span></div>
             <?php endif; ?>
             <button type="button" id="home" hidden>Inicio</button>
             <button type="button" id="sound-toggle" aria-pressed="false">
@@ -44,7 +44,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <div id="notice" role="status" aria-live="polite"></div>
     <?php if ($child): ?>
         <dialog id="idle-pause">
-            <button type="button" id="idle-resume">☀️ Seguir jugando</button>
+            <button type="button" id="idle-resume">Seguir jugando</button>
         </dialog>
         <dialog id="parent-check">
             <form id="parent-form" method="post">

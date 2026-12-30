@@ -2,14 +2,15 @@
 use App\Services\MochiParentService;
 $existing = !empty($fields['username']);
 ?>
+<p class="muted" data-credentials <?= $existing?'hidden':'' ?>>Crea el usuario y la contraseña de <span><?= $esc($fields['display_name']??'tu hijo') ?></span>. Los usará para entrar a su espacio.</p>
 <div class="fields child-fields">
     <label>Usuario del niño
         <input name="username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]{3,40}"
                autocomplete="off" autocapitalize="none" value="<?= $esc($fields['username']??'') ?>">
     </label>
     <label><?= $existing?'Nueva contraseña (opcional)':'Contraseña del niño' ?>
-        <input name="child_password" type="password" minlength="8" maxlength="72" autocomplete="new-password"
-               placeholder="Mínimo 8 caracteres" <?= $existing?'':'required' ?>>
+        <input name="child_password" type="password" minlength="4" maxlength="72" autocomplete="new-password"
+               placeholder="Mínimo 4 caracteres" <?= $existing?'':'required' ?>>
     </label>
     <label>Año de nacimiento
         <input name="birth_year" type="number" min="1900" max="<?= date('Y') ?>" required value="<?= $esc($fields['birth_year']??'') ?>">
