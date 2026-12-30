@@ -28,6 +28,7 @@
       scene = setup(payload);
     } else if (payload.type === 'sync' && scene) scene.sync(payload);
     else if (payload.type === 'back' && scene) $('volver').click();
+    else if (payload.type === 'focus' && scene) scene.focus();
   });
   window.addEventListener('DOMContentLoaded', () => {
     if (!window.MochiScene || !window.MochiVoice) return fail();
@@ -673,6 +674,7 @@
       for (const b of L.querySelectorAll('.nodo'))
         b.onclick = () => {
           elige(+b.dataset.n, true);
+        focus();
           nota(660, 0.12, 0.15);
         };
     }
@@ -699,7 +701,7 @@
       $('menu').classList.add('on');
       pintaMapa();
       elige(Math.min(selected || (sale ? sale + 1 : datos.n), datos.n, AJ.niveles), !!sale);
-      $('jugar').focus({ preventScroll: true });
+      focus();
     }
     addEventListener('resize', () => {
       if (J.modo === 'menu') {
@@ -889,8 +891,15 @@
         elige(Math.min(elegido, datos.n));
       }
     }
+    function focus() {
+      if (waiting) return;
+      const primary=J.modo==='menu' ? $('jugar') : $('fin').classList.contains('on')
+        ? ($('sig').offsetParent ? $('sig') : $('otra')) : cv;
+      primary.focus({preventScroll:true});
+    }
     function enableButtons() {
       for (const b of document.querySelectorAll('#fin button')) b.disabled = waiting;
+      if (!waiting) focus();
     }
     function start(n) {
       if (waiting || n > datos.n || (demo && n!==1)) return;
@@ -950,6 +959,6 @@
         if (!failed) tell('loaded');
       });
     }).catch(fail);
-    return { sync };
+    return { sync,focus };
   }
 })();

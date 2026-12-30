@@ -256,7 +256,8 @@
           timer=setTimeout(()=>{
             loader.remove();
             frame.inert=false;
-            frame.focus();
+            frame.focus({preventScroll:true});
+            send({type:'focus'});
           },150);
         };
         loader.advance(100);

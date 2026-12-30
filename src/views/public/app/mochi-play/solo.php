@@ -49,7 +49,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=letters-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=free-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=nav-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=nav-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=ok-1" defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

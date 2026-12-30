@@ -299,6 +299,15 @@ body:has(#fin.on) .hud .pista {
       0 7px 0 #1b3a4b55;
   }
 }
+
+
+.capa.on :is(#jugar,#otra,#sig,#amapa,#mic):focus {
+  outline:3px solid white;
+  outline-offset:4px;
+  transform:scale(1.08);
+  box-shadow:0 5px 0 #935a22,0 0 24px 8px #ffe57dba;
+}
+.capa.on :is(#jugar,#otra,#sig,#amapa,#mic):active { transform:scale(1.02); }
 #cocheMapa {
   position: absolute;
   width: 108px;
