@@ -82,6 +82,7 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
             $db->exec(file_get_contents($root.'/ops/mochi/flight.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/drawing.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/drawing-voice.sql'));
+            $db->exec(file_get_contents($root.'/ops/mochi/family-videos.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/home-metrics.sql'));
         }
     }

@@ -55,10 +55,10 @@ final class MochiProgress
         foreach ($limits as $module=>$seconds) {
             $remaining+=max(0,$seconds-($today[$module]??0));
         }
-        $bank=MochiPrograms::episodes();
-        $language=$child['language']==='en'?1:0;
-        $words=[];$phrase=$bank[0]['phrase'][$language];
         $progress=(new MochiTimeService($this->db))->progress($profile);
+        $bank=(new MochiFamilyVideos($this->db))->weekly($profile,$progress);
+        $language=$child['language']==='en'?1:0;
+        $words=[];$phrase=$bank[0]['phrase'][$language]??'';
         $found=false;
         foreach ($bank as $episode) {
             $labels=$episode['words'][$language];

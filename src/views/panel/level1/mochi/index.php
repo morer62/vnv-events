@@ -19,6 +19,14 @@ $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $url = static fn(string $path): string => $esc(MochiPlaySite::path($path));
 $panel = $url('panel/mochi');
+if ($families) {
+    $library=new \App\Services\MochiFamilyVideos((new \App\Repositories\Connection())->pdo());
+    $videoLanguage=\App\Services\MochiHome::language();
+    if (isset($_GET['family_video'])) {
+        require __DIR__.'/family-video-api.php';
+        exit;
+    }
+}
 if ($families && isset($_GET['drawing_data'])) {
     $profile=(int)($_GET['profile']??0);
     $family->child($ownerId,$profile);
@@ -185,8 +193,12 @@ $navigation = [
         [$url('logout'), 'Cerrar sesión', 'exit'],
     ],
 ];
+if ($families) {
+    $navigation['Mi familia'][]=['#family-videos','Videos','videos'];
+}
 if ($admin) {
-    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#home-totals','Inicio público','home'],['#programs','Videos','videos'],['#books','Cuentos','book'],['#drawings','Dibujar','family']];
+    $videoTotals=$library->totals();
+    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#home-totals','Inicio público','home'],['#programs','Plan de Mochi','videos'],['#books','Cuentos','book'],['#drawings','Dibujar','family']];
 }
 ?>
 <!doctype html>
@@ -198,6 +210,8 @@ if ($admin) {
     <title>Mochi · Panel familiar</title>
     <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=draw') ?>">
     <?php if ($families): ?>
+        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=1') ?>">
+        <script defer src="<?= $url('mochi/family-videos.js?v=1') ?>"></script>
         <script defer src="<?= $url('mochi/ink.js?v=5') ?>"></script>
         <script defer src="<?= $url('mochi/draw-art.js?v=4') ?>"></script>
         <script defer src="<?= $url('mochi/draw-print.js?v=1') ?>"></script>
@@ -296,6 +310,7 @@ if ($admin) {
                     <?php endforeach; ?>
                 </div>
             </section>
+            <?php if ($families) require __DIR__.'/family-videos.php'; ?>
             <?php if (!$families) require __DIR__ . '/week.php'; ?>
             <?php if ($admin): ?>
                 <section class="section card" id="home-totals">
@@ -387,6 +402,8 @@ if ($admin) {
                         <article class="family-row">
                             <h3><?= $esc($account['name']) ?> · <?= $account['is_active']?'Activa':'En pausa' ?></h3>
                             <p><?= $esc($account['email']) ?></p>
+                            <?php $total=$videoTotals[$account['id']]??['total'=>0,'bytes'=>0]; ?>
+                            <p><?= (int)$total['total'] ?> videos · <?= number_format($total['bytes']/1048576,2) ?> MB</p>
                             <p>Registro <?= $account['registered_at'] ? date('d/m/Y',(int)$account['registered_at']) : 'Sin fecha' ?>
                                 · <?= $esc($account['label']) ?> · <?= (int)$account['children'] ?> perfiles
                                 · Último uso <?= $account['last_use'] ? date('d/m/Y H:i',(int)$account['last_use']) : 'Sin sesiones' ?></p>

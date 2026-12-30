@@ -15,14 +15,20 @@ final class MochiPrograms
         return json_decode(file_get_contents(dirname(__DIR__,2).'/content/mochi/episodes.json'),true,512,JSON_THROW_ON_ERROR);
     }
 
-    public function available(array $progress): array
+    public function catalog(): array
     {
         $videos=self::episodes();
         $custom=$this->db->query("SELECT data FROM mochi_programs WHERE type='episode' ORDER BY id");
         foreach ($custom as $row) $videos[]=json_decode($row['data'],true,512,JSON_THROW_ON_ERROR);
+        return $videos;
+    }
+
+    public function available(array $progress,array $hidden=[]): array
+    {
+        $videos=array_values(array_filter($this->catalog(),fn($video)=>!in_array($video['id'],$hidden,true)));
         $available=[];
         foreach (array_chunk($videos,5) as $week) {
-            if (count($week)<5) break;
+            if (count($week)<5 && !$hidden) break;
             array_push($available,...$week);
             if (array_filter($week,fn($item)=>($progress[$item['id']]??0)<100)) break;
         }

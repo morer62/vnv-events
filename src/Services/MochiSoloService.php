@@ -250,13 +250,18 @@ final class MochiSoloService
                     $state['time']['resume_only']=true;
                 }
                 $state['books']=(new MochiPrograms($this->db()))->books();
-                $state['episodes']=(new MochiPrograms($this->db()))->available($state['progress']);
+                $state['episodes']=(new MochiFamilyVideos($this->db()))->weekly($profile,$state['progress']);
+                if ($state['phase']==='VIDEO' && !in_array($state['content'],array_column($state['episodes'],'id'),true)) {
+                    $action='home';
+                    $state['revision']++;
+                }
                 $state['drawing_scope']=MochiDrawings::scope($row);
                 if (($state['content']??'')==='paint') $state['drawing_templates']??=(new MochiDrawingTemplates($this->db()))->all();
                 $state['album']=(new MochiAlbum($this->db()))->items($profile,($state['content']??'')==='album');
                 $state['words']=[];
                 $locale=$row['language']==='en'?1:0;
-                foreach (array_slice($state['episodes'],-5) as $episode) {
+                $weekSize=(count($state['episodes'])+4)%5+1;
+                foreach (array_slice($state['episodes'],-$weekSize) as $episode) {
                     foreach ($episode['words'][$locale] as $i=>$word) {
                         $state['words'][]=['label'=>$word,'art'=>$episode['art'][$i]];
                     }

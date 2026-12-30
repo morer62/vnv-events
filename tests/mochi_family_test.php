@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -76,6 +76,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/leap.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing-voice.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-videos.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);
@@ -275,6 +276,12 @@ blocked(fn()=>$parent->savePlan($b,$profileB,$plan,false),'Refill cap validated'
 $programs=new \App\Services\MochiPrograms($db);
 check(count($programs->available([]))===5,'Only first week is available');
 check(count($programs->available(array_fill_keys(['episode-1','episode-2','episode-3','episode-4','episode-5'],100)))===10,'Five completed episodes unlock week two');
+$library=new \App\Services\MochiFamilyVideos($db);
+$library->toggle($b,$profileB,'episode-1',false);
+check(array_column($library->weekly($profileB,[]),'id')===['episode-2','episode-3','episode-4','episode-5','episode-6'],'Skipped episode advances the weekly plan');
+check($library->weekly($profileA,[])[0]['id']==='episode-1','Other profiles still see the default episode');
+blocked(fn()=>$library->toggle($a,$profileB,'episode-1',true),'Only the parent can change video access');
+$library->toggle($b,$profileB,'episode-1',true);
 $missions=new \App\Services\MochiMissions($db,static function() use (&$clockNow): int {return $clockNow;});
 $plan['refills']=2;
 $parent->savePlan($b,$profileB,$plan,false);
