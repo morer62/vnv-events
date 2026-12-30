@@ -39,7 +39,7 @@
     const datos = progress;
     const pond = document.body.classList.contains('leap');
     const gameKey=document.body.dataset.game;
-    const newGame=['neon','aventura','encierra','arcoiris'].includes(gameKey);
+    const newGame=['neon','aventura','encierra','arcoiris','flight'].includes(gameKey);
     const endless=newGame || ['brinca','fila'].includes(gameKey);
     const laps = !demo && !!datos.laps;
     if (laps && !place) place=datos.resume;
@@ -517,7 +517,7 @@
     };
     function musica() {
       if (!A || (newGame ? !['juega','pasa'].includes(J.modo) : pond ? J.modo !== 'juega' : J.modo !== 'corre' && J.modo !== 'cuenta')) return;
-      const bpm = gameKey==='aventura' ? 0.14 : gameKey==='encierra' ? 0.15 : pond ? 0.17 : J.turbo > 0 ? 0.105 : 0.13;
+      const bpm = gameKey==='flight' ? 0.16 : gameKey==='aventura' ? 0.14 : gameKey==='encierra' ? 0.15 : pond ? 0.17 : J.turbo > 0 ? 0.105 : 0.13;
       while (prox < A.currentTime + 0.15) {
         if (prox < A.currentTime) prox = A.currentTime + 0.02;
         const w = prox - A.currentTime,

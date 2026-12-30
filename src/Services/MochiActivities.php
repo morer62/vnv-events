@@ -20,13 +20,13 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
-    public const ENDLESS=['brinca','fila','neon','aventura','encierra','arcoiris'];
-    public const LAPS=['cars','flight','bouncing-ball','blocks','color-balloons','leap'];
+    public const ENDLESS=['brinca','fila','neon','aventura','encierra','arcoiris','flight'];
+    public const LAPS=['cars','bouncing-ball','blocks','color-balloons','leap'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
 
     public const LEVELS = [
         'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,'arcoiris'=>0,
-        'cars'=>20,'leap'=>60,'flight'=>20,'blocks'=>20,
+        'cars'=>20,'leap'=>60,'flight'=>0,'blocks'=>20,
         'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>20,
     ];
 
@@ -38,7 +38,7 @@ final class MochiActivities
         $result=[];
         foreach ($q as $row) {
             $game=$row['game'];
-            if (!isset(self::LEVELS[$game])) continue;
+            if (!isset(self::LEVELS[$game]) || in_array($game,self::ENDLESS,true)) continue;
             if ($game!=='leap' && in_array($game,self::LAPS,true)) {
                 $completed=(int)$row['completed'];
                 $result[$game]=['percent'=>($completed%20)*5,'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>null];
@@ -52,7 +52,13 @@ final class MochiActivities
         $q->execute([$profile]);
         foreach ($q as $row) {
             $completed=(int)$row['level']-1;
-            $result[$row['game']]=['percent'=>($completed%20)*5,'stars'=>(int)$row['stars'],
+            $stars=(int)$row['stars'];
+            if ($row['game']==='flight') {
+                $legacy=$this->db->prepare("SELECT SUM(stars) FROM mochi_game_levels WHERE profile_id=? AND game='flight'");
+                $legacy->execute([$profile]);
+                $stars+=(int)$legacy->fetchColumn();
+            }
+            $result[$row['game']]=['percent'=>($completed%20)*5,'stars'=>$stars,
                 'levels'=>$completed,'total'=>null];
         }
         return $result;

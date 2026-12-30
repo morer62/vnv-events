@@ -343,7 +343,7 @@ async function create(p,name){
     assert(await game.locator('canvas#c').evaluate(c=>c.width>0&&c.height>0));
     await snap(child,'game-'+i);
     await game.locator('#volver').click();
-    if (!['arcoiris','neon','aventura','encierra'].includes(gameKey)) await game.locator('#volver').click();
+    if (!['arcoiris','neon','aventura','encierra','flight'].includes(gameKey)) await game.locator('#volver').click();
     await child.locator('.circle-card').first().waitFor();
   }
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
