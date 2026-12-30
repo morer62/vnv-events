@@ -1,6 +1,15 @@
 <?php
 use App\Services\MochiPlaySite;
 
+$action=$_GET['family_video'];
+if ($action==='media' && $_SERVER['REQUEST_METHOD']==='GET') {
+    try {
+        $library->media($ownerId,(string)$_GET['id'],(string)$_GET['part']);
+    } catch (DomainException) {
+        http_response_code(404);
+        exit;
+    }
+}
 header('Content-Type: application/json; charset=utf-8');
 MochiPlaySite::requireCsrf($_SERVER['HTTP_X_MOCHI_CSRF']??null);
 if ($_SERVER['REQUEST_METHOD']!=='POST') {
@@ -8,18 +17,35 @@ if ($_SERVER['REQUEST_METHOD']!=='POST') {
     exit;
 }
 try {
-    $action=$_GET['family_video'];
-    $input=json_decode(file_get_contents('php://input',false,null,0,65536),true,16,JSON_THROW_ON_ERROR);
-    if (!is_array($input)) throw new DomainException();
-    if ($action==='toggle' && is_bool($input['enabled']??null)) {
-        $library->toggle($ownerId,(int)$input['profile'],(string)$input['id'],$input['enabled']);
+    $result=[];
+    if ($action==='chunk') {
+        $bytes=file_get_contents('php://input',false,null,0,4194305);
+        $result['uploaded']=$library->chunk($ownerId,(string)$_GET['id'],(int)$_GET['offset'],$bytes);
+    } elseif ($action==='save') {
+        $photo=$_FILES['photo']??null;
+        if ($photo && $photo['error']!==UPLOAD_ERR_NO_FILE && $photo['error']!==UPLOAD_ERR_OK) throw new DomainException('photo');
+        $library->save($ownerId,(string)$_POST['id'],$_POST,$photo['tmp_name']??null);
     } else {
-        throw new DomainException();
+        $input=json_decode(file_get_contents('php://input',false,null,0,65536),true,16,JSON_THROW_ON_ERROR);
+        if (!is_array($input)) throw new DomainException();
+        $id=(string)($input['id']??'');
+        if ($action==='toggle' && is_bool($input['enabled']??null)) {
+            $library->toggle($ownerId,(int)$input['profile'],$id,$input['enabled']);
+        } elseif ($action==='begin') {
+            $result['id']=$library->begin($ownerId,(string)$input['name'],(int)$input['bytes'],($input['permission']??false)===true);
+        } elseif ($action==='status') {
+            $row=$library->get($ownerId,$id);
+            $result=['uploaded'=>(int)$row['uploaded'],'status'=>$row['status'],'bytes'=>(int)$row['bytes']];
+        } elseif ($action==='delete') {
+            $library->delete($ownerId,$id);
+        } else {
+            throw new DomainException();
+        }
     }
-    echo '{}';
+    echo json_encode($result,JSON_THROW_ON_ERROR);
 } catch (DomainException|JsonException $error) {
     http_response_code(422);
-    echo '{}';
+    echo json_encode(['error'=>$error->getMessage()]);
 } catch (Throwable $error) {
     error_log('[Mochi videos] '.get_class($error));
     http_response_code(500);

@@ -143,10 +143,16 @@ final class MochiPrograms
             http_response_code(404);
             exit;
         }
-        $path=$dir.'/'.$file;
-        $length=filesize($path);
+        self::stream($dir.'/'.$file);
+    }
+
+    public static function stream(string $path): never
+    {
+        $handle=@fopen($path,'rb');
+        if (!$handle) {http_response_code(404);exit;}
+        $length=fstat($handle)['size'];
         $from=0;$to=$length-1;
-        header('Content-Type: '.(str_ends_with($file,'.mp4')?'video/mp4':'image/webp'));
+        header('Content-Type: '.(str_ends_with($path,'.mp4')?'video/mp4':'image/webp'));
         header('Accept-Ranges: bytes');
         if (isset($_SERVER['HTTP_RANGE']) && preg_match('/^bytes=(\d+)-(\d*)$/D',$_SERVER['HTTP_RANGE'],$range)) {
             $from=(int)$range[1];
@@ -156,7 +162,6 @@ final class MochiPrograms
             http_response_code(206);
         }
         header('Content-Length: '.($to-$from+1));
-        $handle=fopen($path,'rb');
         fseek($handle,$from);
         session_write_close();
         while ($from<=$to && !feof($handle)) {

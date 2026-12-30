@@ -21,3 +21,24 @@
 #family-videos [role=switch]:checked { background: var(--teal); }
 #family-videos [role=switch]:checked::before { margin-left: auto; }
 #family-videos [role=switch]:focus-visible { outline: 3px solid #c08929; outline-offset: 3px; }
+.fv-record { display: none; }
+@media (pointer:coarse) { .mochi-parent .fv-record { display: inline-flex; } }
+.fv-dialog { width: min(620px,94vw); max-height: 90dvh; background: var(--cream); border: 0; border-radius: 26px; color: var(--ink); padding: clamp(16px,4vw,32px); }
+.fv-dialog::backdrop { background: #0d362da6; }
+.fv-dialog .fv-top { flex-wrap: nowrap; }
+.fv-dialog [data-close] { border-radius: 50%; background: var(--sage); width: 40px; height: 40px; flex: 0 0 auto; border: 0; font-size: 1.5rem; color: var(--teal); cursor: pointer; }
+.fv-dialog fieldset { border: 0; padding: 0; margin: 16px 0; min-width: 0; }
+.fv-dialog legend { font-weight: 750; }
+.fv-dialog .fv-check { display: flex; align-items: center; gap: 12px; }
+.fv-dialog .fv-check input { width: 20px; min-height: 20px; margin: 0; accent-color: var(--teal); }
+.fv-dialog .button { margin-top: 16px; }
+.fv-frames, .fv-words { display: grid; gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.fv-frames label { position: relative; cursor: pointer; }
+.fv-frames input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.fv-frames img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; }
+.fv-frames input:checked+img { outline: 3px solid var(--teal); outline-offset: 2px; }
+.fv-frames input:focus-visible+img { outline: 3px solid #c08929; outline-offset: 2px; }
+.fv-delete { border: 0; background: none; padding: 12px; color: #883549; font: inherit; cursor: pointer; }
+.fv-info progress { width: 100%; accent-color: var(--teal); }
+.fv-info .button { margin-top: 12px; }
+@media (max-width:480px) { .fv-words { grid-template-columns: 1fr 1fr; } }
