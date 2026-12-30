@@ -19,7 +19,7 @@ final class MochiActivities
     public function __construct(private PDO $db) {}
 
     public const ENDLESS=['brinca','fila'];
-    public const LAPS=['cars','flight'];
+    public const LAPS=['cars','flight','bouncing-ball'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
 
     public const LEVELS = [

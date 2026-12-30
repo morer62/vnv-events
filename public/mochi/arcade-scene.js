@@ -815,7 +815,7 @@ window.MochiScene = ({
   let bestHeight=0,landingTime=0;
   const landed=new Set();
   function platforms() {
-    need=14+nivel;
+    need=15+Math.floor(25*difficulty());
     landed.clear();
     bestHeight=datos.heights?.[nivel]||0;
     landingTime=0;
@@ -825,7 +825,7 @@ window.MochiScene = ({
       objects.push({x:cx,y:h-65-i*distance,kind:i%5,base:cx,id:i});
     }
     y=h-95;
-    velocity=-Math.sqrt(distance*1800);
+    velocity=-Math.sqrt(distance*2.45*(740+175*difficulty()));
   }
   function skyClimb(gap) {
     const altitude=clamp(travel/(gap*need-h*.55),0,1);
@@ -906,9 +906,10 @@ window.MochiScene = ({
   }
   function bouncing(dt) {
     const gap=Math.min(98,h*.14);
-    const bar=Math.min(140,w*.34)*(difficult()?1:1.22);
+    const bar=Math.min(140,w*.34)*(1-.24*difficulty())*(difficult()?1:1.22);
     x=clamp(px,22,w-22);
-    velocity+=740*dt;
+    const gravity=740+175*difficulty();
+    velocity+=gravity*dt;
     let previous=y;
     y+=velocity*dt;
     landingTime=Math.max(0,landingTime-dt);
@@ -929,8 +930,8 @@ window.MochiScene = ({
         p.x=p.base;
       }
       if (p.used || p.id>need) continue;
-      if (world>0 && p.kind===3)
-        p.x=clamp(p.base+Math.sin(elapsed*1.6+p.id)*w*.12,bar/2,w-bar/2);
+      if (nivel>4 && p.kind===3)
+        p.x=clamp(p.base+Math.sin(elapsed*(1.6+.7*difficulty())+p.id)*w*.12,bar/2,w-bar/2);
       const spring=p.kind===2;
       platform(p,bar);
       if (spring && !landed.has(p.id)) star(p.x,p.y-12,15);
@@ -938,9 +939,9 @@ window.MochiScene = ({
       if (p.id===bestHeight && bestHeight>0) flag(p.x-bar*.35,p.y,true);
       if (Math.abs(x-p.x)<bar/2+18 && velocity>0 && y+24>=p.y && previous+24<p.y) {
         y=p.y-24;
-        velocity=spring?-585:-Math.sqrt(gap*2200);
+        velocity=spring?-585:-Math.sqrt(gap*gravity*2.97);
         landingTime=.16;
-        if (world>=2 && p.kind===1) p.used=true;
+        if (nivel>=9 && p.kind===1) p.used=true;
         if (!landed.has(p.id)) {
           landed.add(p.id);
           stars++;
@@ -964,14 +965,15 @@ window.MochiScene = ({
     ctx.save();
     ctx.translate(x,y+24);
     ctx.scale(1/Math.sqrt(stretch),stretch);
-    art('ball',0,-25,84);
-    for (const dx of [-8,8]) {
+    if (friends) ctx.drawImage(friends.sprite(),-54,-81,108,108);
+    else art('ball',0,-25,84);
+    if (!friends) for (const dx of [-8,8]) {
       circle(dx,-27,3.4,'#173447');
       circle(dx-1,-28,1.2,'white');
       circle(dx*1.6,-20,3.5,'#f49d8e');
     }
     ctx.beginPath();
-    ctx.arc(0,-23,9,.26,Math.PI-.26);
+    if (!friends) ctx.arc(0,-23,9,.26,Math.PI-.26);
     ctx.lineWidth=2.8;
     ctx.strokeStyle='#173447';
     ctx.stroke();
