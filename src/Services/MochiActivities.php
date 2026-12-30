@@ -45,7 +45,7 @@ final class MochiActivities
     public function startLevel(array &$state,int $profile,int $level): void
     {
         $game=$state['content'];
-        if ($level<1 || $level>$this->map($profile,$game)['n'] || !$state['time']['seconds']) {
+        if ($level<1 || $level>$this->map($profile,$game)['n'] || (($state['time']['limited']??true) && !$state['time']['seconds'])) {
             throw new DomainException('Level unavailable.');
         }
         $this->begin($state,$profile,$game,isset($state['map_level']));

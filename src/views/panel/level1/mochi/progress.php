@@ -14,7 +14,11 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?= $en?'Today':'Hoy' ?> <?= $esc($p['display_name']) ?> <?= $en?'spoke in':'habló en' ?> <?= $today['voice'] ?>
             <?= $en?'turns and practiced':'turnos y practicó' ?> <?= count($today['words']) ?> <?= $en?'words.':'palabras.' ?>
         <?php endif; ?></p></div>
-        <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min <small><?= $en?'left':'restantes' ?></small></strong>
+        <?php if ($metrics['limited']): ?>
+            <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min <small><?= $en?'left':'restantes' ?></small></strong>
+        <?php else: ?>
+            <strong class="day-sun"><small><?= $en?'No limits':'Sin límite' ?></small></strong>
+        <?php endif; ?>
     </section>
     <?php require __DIR__.'/challenges.php'; ?>
     <section class="time-used">
@@ -23,8 +27,10 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?php foreach (['videos'=>'Videos','games'=>$en?'Adventures':'Aventuras','studio'=>$en?'My Studio':'Mi taller','draw'=>$en?'Draw':'Dibujar'] as $key=>$label): ?>
                 <span><?= $label ?><strong><?= round(($metrics['usage'][$key]??0)/60,1) ?> min</strong></span>
             <?php endforeach ?>
+            <?php if ($metrics['limited']): ?>
             <span><?= $en?'Story Time':'Cuentacuentos' ?><strong><?= (int)($metrics['usage']['bedtime_used']??0) ?> / 1</strong></span>
             <span><?= $en?'Refills earned':'Recargas ganadas' ?><strong><?= (int)($metrics['usage']['refills']??0) ?> / <?= $metrics['plan']['refills'] ?></strong></span>
+            <?php endif; ?>
         </div>
     </section>
     <?php $missions=$metrics['missions']; $lang=(int)$en; ?>

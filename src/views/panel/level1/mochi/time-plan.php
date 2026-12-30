@@ -6,9 +6,17 @@ $plan=$fields ? json_decode($fields['time_plan'],true) : [
     'refills'=>2
 ];
 foreach (['weekdays','weekend'] as $period) $plan[$period]['draw']??=10;
+$limited=($plan['enabled']??false)===true;
 ?>
 <section class="time-plan" data-time-plan>
-    <h4><?= $english?'Their time':'Su tiempo' ?></h4>
+    <h4><?= $english?'Time limits':'Límites de tiempo' ?></h4>
+    <label class="bedtime">
+        <input type="hidden" name="plan[enabled]" value="0">
+        <input type="checkbox" name="plan[enabled]" value="1" <?= $limited?'checked':'' ?>>
+        <?= $english?'Enable daily limits':'Activar límites diarios' ?>
+    </label>
+    <p><?= $english?'With limits off, all activities stay open. Your schedule stays saved.':'Con los límites desactivados, todas las actividades están disponibles. Tu plan de minutos se conserva.' ?></p>
+    <div data-limits <?= $limited?'':'hidden' ?>>
     <p><?= $english?'Choose how many minutes a day they use each module. You can change it anytime.':'Decide cuántos minutos al día usa cada módulo. Puedes cambiarlo cuando quieras.' ?></p>
     <div class="fields">
         <?php foreach (['weekdays'=>$english?'Weekdays':'Lunes a viernes','weekend'=>$english?'Weekend':'Fin de semana'] as $period=>$heading): ?>
@@ -27,6 +35,7 @@ foreach (['weekdays','weekend'] as $period) $plan[$period]['draw']??=10;
         <input type="range" min="0" max="6" step="1" name="plan[refills]" value="<?= $plan['refills'] ?>">
     </label>
     <p><?= $english?'Each reading or math mission gives them 5 more minutes of Adventures.':'Cada misión de lectura o matemática le da 5 minutos más de Aventuras.' ?></p>
+    </div>
     <label><span><?= $english?'Volume':'Volumen' ?> · Mochi DJ <strong><output><?= $fields['volume']??70 ?></output>%</strong></span>
         <input type="range" name="volume" min="0" max="100" value="<?= $fields['volume']??70 ?>">
     </label>

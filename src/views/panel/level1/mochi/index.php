@@ -437,7 +437,9 @@ if ($admin) {
 </div>
 <script>
     for (const plan of document.querySelectorAll('[data-time-plan]')) {
+        const enabled = plan.querySelector('input[type=checkbox][name="plan[enabled]"]');
         const refresh = () => {
+            plan.querySelector('[data-limits]').hidden = !enabled.checked;
             for (const input of plan.querySelectorAll('input[type=range]')) {
                 input.parentElement.querySelector('output').value = input.value;
             }

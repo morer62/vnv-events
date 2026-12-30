@@ -45,7 +45,7 @@
       panel.append(tank);
       if(state.reward) sound('tank');
       speak(phrase);
-      const next=state.time.modules.games.seconds?state.favorite:'station';
+      const next=!state.time.limited || state.time.modules.games.seconds?state.favorite:'station';
       const game=window.MochiGames.games[next];
       const play=button(game?t(...game.title):t('Otra misión','Another mission'),()=>report(next),'mission-choice');
       play.prepend(artwork(game?.art||'station'));

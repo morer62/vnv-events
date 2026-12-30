@@ -365,7 +365,7 @@
     for (const [key,labels] of Object.entries({...categories,draw:['Dibujar','Draw','paint-fish']})) {
       const label=t(...labels);
       const card=button(label,()=>{
-        if (!state.time.modules[key].seconds) {
+        if (state.time.limited && !state.time.modules[key].seconds) {
           const rescue=key==='games' && state.time.refills;
           const message=rescue ? t('¡Aventuras se quedó sin gasolina! ¿La llenamos?', 'Adventures ran out of gas! Shall we fill it up?')
             : key==='games' ? t('Aventuras está durmiendo. ¡Mañana volvemos!',"Adventures is asleep. We'll be back tomorrow!")
@@ -467,6 +467,9 @@
     } else if (shelf==='games') {
       add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
       for (const [key,game] of Object.entries(window.MochiGames.games)) add(key,t(...game.title),artwork(game.art));
+      // Keep the same eight choices on screen before and after every game.
+      grid.append(...cards);
+      return panel;
     } else {
       panel.firstChild.textContent=t('Mis videos','My videos');
       const family=state.family_videos||[];
@@ -573,12 +576,13 @@
       pause.close();
     }
     const sun=el('sun');
-    sun.hidden=state.phase==='HOME' || !time.seconds && !time.grace || time.bedtime || time.finished;
-    sun.style.setProperty('--light-left',time.seconds/Math.max(1,time.duration));
+    sun.hidden=!time.limited || state.phase==='HOME' || !time.seconds && !time.grace || time.bedtime || time.finished;
+    if (time.limited) sun.style.setProperty('--light-left',time.seconds/Math.max(1,time.duration));
     for (const tile of stage.querySelectorAll('[data-module]')) {
       const clock=time.modules[tile.dataset.module];
-      tile.classList.toggle('asleep',!clock.seconds);
-      tile.style.setProperty('--light-left',clock.seconds/Math.max(1,clock.duration));
+      tile.classList.toggle('asleep',time.limited && !clock.seconds);
+      tile.querySelector('.tile-sun').hidden=!time.limited;
+      if (time.limited) tile.style.setProperty('--light-left',clock.seconds/Math.max(1,clock.duration));
     }
   }
 
@@ -718,7 +722,7 @@
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
       if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
-      if (state?.time?.finished || state?.time?.expired || (shelf && state.phase==='HOME' && !state?.time?.modules?.[shelf]?.seconds && !returnVoice)) shelf='';
+      if (state?.time?.finished || state?.time?.expired || (state?.time?.limited && shelf && state.phase==='HOME' && !state?.time?.modules?.[shelf]?.seconds && !returnVoice)) shelf='';
     }
     if (!child && (!active || state.phase !== 'HOME')) { arcade = null; films = false; selectedFilm = null; }
     setBack(active && !(state.phase==='HOME' && !shelf && !catalog && !arcade && !films),child && state?.phase==='HOME' && !!shelf);
@@ -849,6 +853,7 @@
       if (child && !body.state) { location.replace(base+'login'); return; }
       state = body.state;
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
+      const limitsChanged=previous?.time?.limited!==state?.time?.limited;
       if (voiceChanged && previous) {
         if (!guideEnabled()) speechDone?.();
         speak();
@@ -859,7 +864,7 @@
       const progressOnly = ['map-start','map-result','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
-      const change = (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
+      const change = (limitsChanged && ['STATION','REWARD','BOOK'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || (!state?.game_map && previous?.challenge?.board.nivel !== state?.challenge?.board.nivel)
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
@@ -898,7 +903,7 @@
           speak(voiceFor(data.key));
         } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (child) {
-        if (shelf && state.phase==='HOME' && !state.time.modules[shelf].seconds && shelf!=='stories') {
+        if (state.time.limited && shelf && state.phase==='HOME' && !state.time.modules[shelf].seconds && shelf!=='stories') {
           shelf='';
           render();
         } else {

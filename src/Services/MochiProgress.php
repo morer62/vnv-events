@@ -49,7 +49,8 @@ final class MochiProgress
         $q->execute([$profile,$owner]);
         $child=$q->fetch(PDO::FETCH_ASSOC);
         $plan=json_decode($child['time_plan'],true);
-        $limits=MochiTimeService::limits($plan,$day,(int)($today['refills']??0));
+        $limited=($plan['enabled']??false)===true;
+        $limits=$limited?MochiTimeService::limits($plan,$day,(int)($today['refills']??0)):[];
         $limit=array_sum($limits);
         $remaining=0;
         foreach ($limits as $module=>$seconds) {
@@ -75,7 +76,7 @@ final class MochiProgress
             }
         }
         $missions=(new MochiMissions($this->db))->summary($profile,$day);
-        return ['missions'=>$missions,'child'=>$child,'days'=>$days,'day'=>$day,'usage'=>$today,'plan'=>$plan,'today'=>$days[$day],'remaining'=>$remaining,'limit'=>$limit,'words'=>$words,'phrase'=>$phrase];
+        return ['missions'=>$missions,'child'=>$child,'days'=>$days,'day'=>$day,'usage'=>$today,'plan'=>$plan,'today'=>$days[$day],'limited'=>$limited,'remaining'=>$limited?$remaining:null,'limit'=>$limit,'words'=>$words,'phrase'=>$phrase];
     }
 
     public function review(int $owner,int $profile,string $word,int $result): void

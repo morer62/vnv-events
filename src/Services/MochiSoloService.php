@@ -177,7 +177,7 @@ final class MochiSoloService
 
     private function view(array $state): array
     {
-        $state['seconds_remaining']=$state['time']['seconds']??max(0,$state['expires']-time());
+        $state['seconds_remaining']=isset($state['time'])?$state['time']['seconds']:max(0,$state['expires']-time());
         $state['lesson']=MochiLesson::view($state['lesson_state'],$state['step'],$state['language']);
         if (($state['content']??'')!=='paint') unset($state['drawing_templates']);
         unset($state['run'],$state['round_id'],$state['round_started'],$state['lesson_state'],$state['session_id'],$state['last_key'],$state['last_time'],$state['last_input'],$state['expires'],$state['adult_id'],$state['child_id']);
@@ -213,7 +213,7 @@ final class MochiSoloService
                 $finish=$module==='videos' && !empty($options[$state['content']]['finish']);
                 $racing=isset($state['game_map']) && ($state['content']??'')!=='leap' && !empty($state['map_level']) && empty($state['round_finished']);
                 $state['time']=$clock->tick($row,$touch,$module,$action,$finish,$racing);
-                if ($state['phase']==='STATION' && !$state['time']['refills']
+                if ($state['time']['limited'] && $state['phase']==='STATION' && !$state['time']['refills']
                     && !$state['time']['modules']['games']['seconds'] && !$state['time']['modules']['studio']['seconds']) {
                     $state['time']['expired']=true;
                 }
@@ -263,7 +263,7 @@ final class MochiSoloService
                 foreach ($state['progress'] as $key=>$mark) {
                     if (str_starts_with($key,'bookmark-') && $mark>0) $state['open_books'][]=substr($key,9);
                 }
-                if ($row['bedtime'] && $state['open_books'] && !$state['time']['modules']['stories']['seconds']) {
+                if ($state['time']['limited'] && $row['bedtime'] && $state['open_books'] && !$state['time']['modules']['stories']['seconds']) {
                     $state['time']['modules']['stories']['seconds']=1;
                     $state['time']['finished']=false;
                     $state['time']['resume_only']=true;

@@ -97,6 +97,35 @@ body:has(.child-shelf.stories), body:has([data-child="1"] .lesson) { --page:var(
 .shelf-nav button[data-direction="next"]::after { content:'→'; }
 .shelf-nav button::before,.shelf-nav button::after { font-size:1.3em; line-height:1; }
 .shelf-nav:empty { display:none; }
+.child-shelf.games { animation:none; }
+.child-shelf.games .circles {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(8px,2vh,20px) 8px;
+  width:min(100%,1060px);
+}
+.child-shelf.games .circle-card {
+  font-size:clamp(1rem,min(2.15vw,3.2vh),1.45rem);
+  line-height:1.15;
+  gap:6px;
+  width:100%;
+}
+.child-shelf.games .ring { width:min(100%,18vw,24dvh,180px); }
+@media (orientation:portrait) {
+  .child-shelf.games .circles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .child-shelf.games .ring { width:min(100%,32vw,13.5dvh,175px); }
+  .child-shelf.games .circle-card { font-size:clamp(.95rem,4vw,1.3rem); }
+}
+@media (max-height:620px) and (orientation:portrait) {
+  #player[data-child="1"] .child-shelf.games h1 { font-size:1.35rem; margin-bottom:8px; }
+  .child-shelf.games .circle-card { font-size:.9rem; gap:4px; }
+  .child-shelf.games .circles { gap:6px; }
+  .child-shelf.games .ring { width:min(100%,32vw,12.5dvh); }
+}
+@media (max-height:550px) and (orientation:landscape) {
+  #player[data-child="1"] .child-shelf.games h1 { font-size:1.35rem; margin-bottom:6px; }
+  .child-shelf.games .circle-card { font-size:.95rem; gap:4px; }
+  .child-shelf.games .ring { width:min(100%,18vw,23dvh); }
+}
 @media (orientation:portrait) {
   .child-tiles,.circles { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .tile { min-height:clamp(130px,26dvh,370px); }
