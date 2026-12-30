@@ -37,7 +37,9 @@
   let films = false;
   let selectedFilm = null;
   let stopFilm = null;
-  let initialView = new URLSearchParams(location.search).get('view');
+  const params = new URLSearchParams(location.search);
+  let initialView = params.get('view');
+  let requestedGame = child && ['neon','aventura','encierra'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
@@ -247,7 +249,7 @@
         loader.advance(20);
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila'].includes(game))});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
@@ -503,8 +505,15 @@
       if (next>=0) cards[next].classList.add('today');
     } else if (shelf==='games') {
       add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
-      for (const [key,game] of Object.entries(window.MochiGames.games)) add(key,t(...game.title),artwork(game.art));
-      // Keep the same eight choices on screen before and after every game.
+      for (const [key,game] of Object.entries(window.MochiGames.games)) {
+        const card=add(key,t(...game.title),artwork(game.art));
+        card.dataset.game=key;
+        if (game.tip) {
+          const tip=t(...game.tip);
+          card.append(node('small','game-tip',tip));
+          card.setAttribute('aria-label',(card.getAttribute('aria-label') || t(...game.title))+' · '+tip);
+        }
+      }
       grid.append(...cards);
       return panel;
     } else {
@@ -952,6 +961,16 @@
         films = false;
         selectedFilm = null;
         if (child && ['STATION','MISSION','REWARD'].includes(state?.phase)) shelf='games';
+        if (requestedGame && state?.status==='ACTIVE') {
+          if (state.phase==='HOME' && state.time.modules.games.seconds!==0) {
+            shelf='games';
+            lastActivity=requestedGame;
+            input(requestedGame);
+            requestedGame=null;
+          } else if (state.phase==='ARCADE' && state.content===requestedGame) requestedGame=null;
+          else if (state.phase==='ARCADE') input('home');
+          else requestedGame=null;
+        }
         if (child && initialView) {
           shelf=['videos','games'].includes(initialView) ? initialView : '';
           initialView=null;

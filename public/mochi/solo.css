@@ -944,3 +944,17 @@ body:has(.dj-booth) { --page:#fff2dc; }
 @media (max-height:530px) and (orientation:landscape) {
   .child-shelf.games .ring { width:min(16vw,19dvh); }
 }
+
+.child-shelf.games .circles { grid-template-columns:repeat(5,minmax(0,1fr)); align-items:start; }
+.child-shelf.games .ring { width:min(16vw,18dvh,150px); }
+.child-shelf.games .circle-card { font-size:clamp(.94rem,min(1.85vw,2.85dvh),1.33rem); }
+.child-shelf.games .game-tip { font-size:clamp(.8rem,1.65dvh,1rem); line-height:1.15; font-weight:500; max-width:22ch; }
+@media (orientation:portrait) {
+  .child-shelf.games .circles { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 5px; }
+  .child-shelf.games .circle-card { font-size:clamp(.82rem,3.55vw,1.12rem); }
+  .child-shelf.games .ring { width:min(24vw,11dvh,136px); }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .child-shelf.games .ring { width:min(15vw,14dvh); }
+  .child-shelf.games .circle-card { font-size:.85rem; }
+}

@@ -381,6 +381,22 @@ body.menu .tope{visibility:hidden}#ropa{z-index:8;background:#1f3f63f2}#amigos{d
 @media (max-height: 500px) {
   .laps #fin.copon .copa { height: 15dvh; }
 }
+
+.mandos { position:fixed; inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0; display:none; padding:0 18px; gap:14px; pointer-events:none; z-index:1; }
+@media (pointer:coarse) {
+  .aventura:not(.menu):not(:has(.capa.on)) .mandos { display:flex; }
+}
+.mandos button { pointer-events:auto; width:clamp(62px,16vw,88px); aspect-ratio:1; border-radius:50%; background:#ffffffc8; padding:14px; touch-action:none; box-shadow:0 5px 0 #1B3A4B55; }
+.mandos .on { transform:translateY(4px); background:#F6D88A; }
+.mandos button:last-child { margin-left:auto; width:clamp(74px,20vw,104px); }
+.mandos svg { display:block; width:100%; }
+:is(.neon,.aventura,.encierra) .tope { flex:none; }
+:is(.neon,.aventura,.encierra) .hud .dato { min-width:0; white-space:nowrap; }
+@media (max-width:700px) {
+  :is(.neon,.aventura,.encierra) .hud { flex-wrap:wrap; }
+  :is(.neon,.aventura,.encierra) .hud .pista { order:9; flex-basis:100%; margin:14px 38px; }
+  :is(.neon,.aventura,.encierra) .hud .dato { margin-left:auto; }
+}
 #cocheMapa {
   position: absolute;
   width: 108px;

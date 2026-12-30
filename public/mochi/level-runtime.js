@@ -1,4 +1,4 @@
-// Shared map, audio and controls for the two canvas games. Progress belongs to the parent player.
+// Shared map, audio and controls for the canvas games. Progress belongs to the parent player.
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -38,7 +38,9 @@
     const calma = settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const datos = progress;
     const pond = document.body.classList.contains('leap');
-    const endless=['brinca','fila'].includes(document.body.dataset.game);
+    const gameKey=document.body.dataset.game;
+    const newGame=['neon','aventura','encierra'].includes(gameKey);
+    const endless=newGame || ['brinca','fila'].includes(gameKey);
     const laps = !demo && !!datos.laps;
     if (laps && !place) place=datos.resume;
     if (endless && !place && datos.playing) {
@@ -514,8 +516,8 @@
       ch = [];
     };
     function musica() {
-      if (!A || (pond ? J.modo !== 'juega' : J.modo !== 'corre' && J.modo !== 'cuenta')) return;
-      const bpm = pond ? 0.17 : J.turbo > 0 ? 0.105 : 0.13;
+      if (!A || (newGame ? !['juega','pasa'].includes(J.modo) : pond ? J.modo !== 'juega' : J.modo !== 'corre' && J.modo !== 'cuenta')) return;
+      const bpm = gameKey==='aventura' ? 0.14 : gameKey==='encierra' ? 0.15 : pond ? 0.17 : J.turbo > 0 ? 0.105 : 0.13;
       while (prox < A.currentTime + 0.15) {
         if (prox < A.currentTime) prox = A.currentTime + 0.02;
         const w = prox - A.currentTime,
@@ -593,6 +595,7 @@
       get motorG() {
         return motorG;
       },
+      get mus() { return mus; },
       get mas() {
         return mas;
       },
@@ -651,6 +654,9 @@
     $('son').innerHTML = IC.s;
     $('r2').src = friends?.portrait()||MOCHI;
     $('pide').lastElementChild.src = MOCHI;
+    if (newGame) {
+      $('pide').onclick = () => { J.pide = Math.min(J.pide, 0.01); };
+    }
     const pintaMic = () => {
       $('mic').innerHTML = IC.m + (mic ? T.mic1 : T.mic);
       $('mic').classList.toggle('si', !!mic);
@@ -1037,7 +1043,10 @@
     $('volver').onclick = () => {
       resetVoice();
       if ($('ropa').classList.contains('on')) {$('listo').click();return;}
-      if (J.modo === 'menu' || demo) window.MochiVolver();
+      if (J.modo === 'menu' || demo || newGame) {
+        if (newGame && J.modo!=='menu') game.stop();
+        window.MochiVolver();
+      }
       else menu(null,pauseLevel || transition?.level || (J.modo==='pasa'?game.nivel+1:game.nivel));
     };
     $('son').hidden = !volume;

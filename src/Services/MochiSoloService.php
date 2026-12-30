@@ -655,7 +655,9 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=$key==='map-result'?$percent:max($percent,$state['progress'][$progressKey]??0);
                     }
-                    $atBoundary=$event['type']==='rest' || ($key==='friend-advance' && ((int)$label)%5===0) || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
+                    $levelFinished=$key==='friend-advance' && ((int)$label%5===0 || in_array($game,['neon','aventura','encierra'],true));
+                    $atBoundary=$event['type']==='rest' || $levelFinished
+                        || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
                         || ($state['phase']==='VIDEO' && $percent===100);
                     if ($atBoundary && $state['time']['seconds']===0) {
                         $state=$this->current($token,true,true,'start',$state);

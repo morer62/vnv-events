@@ -6,7 +6,7 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
   const names = english
     ? ['Frog', 'Bunny', 'Cat', 'Bear', 'Panda', 'Octopus', 'Dragon', 'Robot', 'Sun', 'Monster']
     : ['Rana', 'Conejo', 'Gato', 'Oso', 'Panda', 'Pulpo', 'Dragón', 'Robot', 'Sol', 'Monstruo'];
-  const FORMA = document.body.classList.contains('brinca') ? 'q' : 'o';
+  const FORMA = { brinca: 'q', neon: 'n' }[document.body.dataset.game] || 'o';
   const T = {
     es: {
       w: ['Campo', 'Playa', 'Nieve', 'Dulces', 'Ciudad'],
@@ -332,9 +332,35 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
     }
     g.globalAlpha = 1;
   }
+  function corazones(n, m, t) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const D = cv.width / innerWidth,
+      r = 13 * D,
+      y = (innerWidth < 700 ? 128 : 88) * D;
+    for (let i = 0; i < m; i++) {
+      const x = cv.width / 2 + (i - (m - 1) / 2) * r * 2.7,
+        v = i < n,
+        k = v && n === 1 ? 1 + Math.sin(t * 9) * 0.12 : 1;
+      g.save();
+      g.translate(x, y);
+      g.scale((k * r) / 12, (k * r) / 12);
+      g.beginPath();
+      g.moveTo(0, 10);
+      g.bezierCurveTo(-18, -3, -9, -16, 0, -6);
+      g.bezierCurveTo(9, -16, 18, -3, 0, 10);
+      g.lineWidth = 5;
+      g.strokeStyle = '#fff';
+      g.lineJoin = 'round';
+      g.stroke();
+      g.fillStyle = v ? '#ff3f6c' : '#5b6785';
+      g.fill();
+      g.restore();
+    }
+  }
   return {
     T,
     AMIGOS,
+    corazones,
     dice,
     clear,
     guarda,

@@ -9,6 +9,7 @@ use PDO;
 final class MochiActivities
 {
     public const GAMES = [
+        'neon'=>['¡YA!','Go!'], 'aventura'=>['¡Vuela!','Fly!'], 'encierra'=>['¡Para!','Stop!'],
         'brinca'=>['¡Salta!','Jump!'], 'fila'=>['¡Vamos!','Go!'],
         'leap'=>['¡Ayuda!','Help!'],
         'cars'=>['¡Vamos!','Go!'], 'blocks'=>['¡Más!','More!'],
@@ -18,12 +19,12 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
-    public const ENDLESS=['brinca','fila'];
+    public const ENDLESS=['brinca','fila','neon','aventura','encierra'];
     public const LAPS=['cars','flight','bouncing-ball','blocks','color-balloons','leap'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
 
     public const LEVELS = [
-        'brinca'=>0,'fila'=>0,
+        'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,
         'cars'=>20,'leap'=>60,'flight'=>20,'blocks'=>20,
         'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>20,
     ];
@@ -87,7 +88,7 @@ final class MochiActivities
         [$choice,$record,$flag]=array_map('intval',array_slice($m,1));
         $map=$this->map($profile,$game);
         if ($level<1 || $level>$map['n'] || $stars<0 || $stars>100 || $record>12 ||
-            ($game==='fila' && $flag!==0) || ($game==='brinca' && $record!==0)) {
+            (in_array($game,['fila','encierra'],true) && $flag!==0) || ($game!=='fila' && $record!==0)) {
             throw new DomainException('Invalid game progress.');
         }
         if ($action==='choose') {
@@ -220,7 +221,7 @@ final class MochiActivities
     public function measure(array $state,int $profile,int $seconds): void
     {
         if ($seconds<=0 || !$state['round_id'] || !empty($state['round_finished'])) return;
-        $limit=in_array($state['content']??'',['dj','leap','flight','brinca','fila',...self::LAPS],true)?7200:120;
+        $limit=in_array($state['content']??'',['dj',...self::ENDLESS,...self::LAPS],true)?7200:120;
         $this->db->prepare("UPDATE mochi_rounds SET seconds=MIN($limit,seconds+?) WHERE id=? AND profile_id=? AND completed=0")
             ->execute([$seconds,$state['round_id'],$profile]);
     }
