@@ -367,3 +367,23 @@ body:has(.book-shelf) {
   .classic-book.opening .book-cover,#player .book-shelf .book-front.today:not(.just-played) { animation:none; }
   #player .book-shelf .book-front { transition:none; }
 }
+.reader-listener {
+  position:absolute;
+  right:4vw;
+  bottom:5dvh;
+  width:clamp(88px,14vw,180px);
+  opacity:0;
+  pointer-events:none;
+  filter:drop-shadow(0 6px 10px #361c1870);
+  transition:opacity .24s;
+}
+.classic-book.listening .reader-listener { opacity:1; }
+.classic-book .book-picture { transition:filter .4s; }
+.classic-book .book-word.waiting-word { background:transparent; color:#ae8d66; }
+.classic-book .book-pause[hidden] { display:none; }
+@media (orientation:portrait) {
+  .reader-listener { right:8vw; bottom:49%; width:clamp(72px,19vw,140px); }
+}
+@media (max-width:620px) {
+  .book-hint { top:76px; width:100%; text-align:center; }
+}

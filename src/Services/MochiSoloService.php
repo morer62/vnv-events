@@ -185,7 +185,7 @@ final class MochiSoloService
             $state['revision']=max((int)$row['state_revision'],$state['revision']);
             if ($this->family()) {
                 $clock=new MochiTimeService($this->db());
-                $module=match ($state['phase']) {
+                $module=$action==='home'?null:match ($state['phase']) {
                     'MISSION'=>'mission',
                     'VIDEO'=>'videos',
                     'STUDIO'=>($state['content']??'')==='paint'?'draw':'studio',
@@ -217,7 +217,7 @@ final class MochiSoloService
                 $state['settings']['microphone']=(bool)$row['microphone'];
                 $state['settings']['volume']=(int)$row['volume']/($row['calm']?2:1);
                 $state['settings']['motion']=$row['calm']?0:(int)$row['motion'];
-                $state['settings']['read_aloud']=(bool)$row['read_aloud'];
+                $state['settings']['read_aloud']=(int)$row['read_aloud'];
                 $state['settings']['bedtime_music']=(bool)$row['bedtime_music'];
                 $state['settings']['family_word']=$row['family_word'];
                 $state['settings']['writing_level']=(int)$row['writing_level'];

@@ -5,7 +5,8 @@
     const {base,t,node,button,artwork,settings,stop,report,speak}=ui;
     const lang=ui.language==='es'?0:1;
     const night=ui.bedtime && /^book-[1-3]$/.test(book.id);
-    const mode=night && settings.read_aloud ? 1 : Number(settings.read_aloud);
+    const reading=Number(settings.read_aloud??1);
+    const mode=night && reading ? 1 : reading;
     const calm=settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const view=node('section','book classic-book');
     const cover=node('div','book-cover');
@@ -22,6 +23,8 @@
     previous.setAttribute('aria-label',t('Hoja anterior','Previous page'));
     const forward=button('',()=>turn(1),'book-corner');
     forward.setAttribute('aria-label',t('Pasar la hoja','Turn the page'));
+    const listener=artwork('listen');
+    listener.className='reader-listener';
     const audio=new Audio();
     const music=new Audio(base+'mochi/audio/night.mp3');
     music.loop=true;
@@ -63,7 +66,7 @@
       epoch++;
       clearTimeout(waiting);
       cancelAnimationFrame(frame);
-      audio.onended=audio.onerror=null;
+      audio.onended=audio.onerror=audio.onplaying=null;
       audio.pause();
       window.MochiVoice.stop();
       speak();
@@ -71,7 +74,7 @@
       view.classList.remove('listening');
     }
     function rustle(){
-      if (!settings.volume || !window.AudioContext) return;
+      if (!settings.volume || !window.AudioContext || !mode) return;
       sessionAudio??=new AudioContext();
       const ctx=sessionAudio;
       const source=ctx.createBufferSource();
@@ -102,10 +105,17 @@
         music.pause();
         window.MochiVoice.stop();
         speak();
+        if (voiceWaiting) {
+          epoch++;
+          active=words.length-1;
+          view.classList.remove('listening');
+          words[active].classList.remove('waiting-word');
+        }
       } else {
         playMusic();
-        if (audio.ended) advance();
-        else if (audio.src && !voiceWaiting) audio.play().catch(()=>{});
+        if (voiceWaiting) read(index,active);
+        else if (audio.ended) advance();
+        else if (audio.src && pages[index].ranges?.length) audio.play().catch(()=>{});
         else read(index,Math.max(0,active));
       }
     }
@@ -171,6 +181,7 @@
             const repeat=()=>{
               if (turning || done) return;
               if (paused) togglePause();
+              prompted=first/2;
               read(first+offset,i);
             };
             el.addEventListener('click',repeat);
@@ -205,6 +216,7 @@
         else speak(book.title[lang],welcome);
       } else read(first);
     }
+    const canInvite=()=>mode===2 && index%2===0 && prompted!==Math.floor(index/2);
     async function invite(item,token){
       if (disposed || paused || token!==epoch) return;
       prompted=Math.floor(index/2);
@@ -220,9 +232,10 @@
       view.classList.remove('listening');
       words[n].classList.remove('waiting-word');
       showWord(n);
-      if (heard) {
-        picture.classList.add('answer');
-        speak(t('Sí… ','Yes… ')+words[n].textContent,()=>{if (token===epoch) advance();});
+      if (heard || !item.ranges?.length) {
+        if (heard) picture.classList.add('answer');
+        const prefix=heard?t('Sí… ','Yes… '):'';
+        speak(prefix+words[n].textContent,()=>{if (token===epoch) advance();});
       } else {
         audio.currentTime=item.ranges[n][0];
         audio.play().catch(advance);
@@ -233,8 +246,7 @@
       const time=audio.currentTime;
       const at=item.ranges.findLastIndex(([from])=>from<=time);
       if (at>=0) showWord(at);
-      if (mode===2 && !paused && index%2===0 && prompted!==Math.floor(index/2)
-          && time>=item.ranges.at(-1)[0]-.06) {
+      if (canInvite() && !paused && time>=item.ranges.at(-1)[0]-.06) {
         invite(item,token);
         return;
       }
@@ -249,13 +261,17 @@
       active=-1;
       words=item.words;
       picture.classList.remove('answer');
-      for (const image of picture.children) image.classList.toggle('visible',image===item.image);
+      const showImage=()=>{
+        for (const image of picture.children) image.classList.toggle('visible',image===item.image);
+      };
+      if (!mode || paused || !item.ranges?.length || !picture.querySelector('.visible')) showImage();
       mark();
       if (!mode || paused) return;
       if (!item.ranges?.length) {
         const next=i=>{
           if (disposed || paused || token!==epoch) return;
           if (i===words.length) {advance();return;}
+          if (i===words.length-1 && canInvite()) {invite(item,token);return;}
           showWord(i);
           speak(words[i].textContent,()=>next(i+1));
         };
@@ -264,10 +280,15 @@
       }
       audio.src=item.clip;
       audio.currentTime=item.ranges[from][0];
+      audio.onplaying=()=>{
+        if (token!==epoch || disposed) return;
+        showImage();
+        cancelAnimationFrame(frame);
+        track(item,token);
+      };
       audio.onended=advance;
       audio.onerror=advance;
       audio.play().catch(()=>{if (token===epoch && !disposed && !paused) togglePause();});
-      track(item,token);
     }
     hold.hidden=!mode;
     paper.append(text,folio,previous);
@@ -276,11 +297,11 @@
     spread.append(paper,artPage,ribbon);
     cover.append(spread);
     view.append(cover,hold);
+    if (mode===2) view.append(listener);
     if (calm) view.classList.add('quiet-motion');
     else view.classList.add('opening');
     const begin=Math.floor(index/2)*2;
     showSpread(begin,!!mode);
-
     playMusic();
     if (ui.resume) {
       const hint=node('span','book-hint',t('Aquí nos quedamos.','This is where we stopped.'));

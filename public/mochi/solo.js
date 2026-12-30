@@ -647,7 +647,7 @@
     const timer = setTimeout(() => timeout.abort(), 8500);
     if (data) {
       stage.setAttribute('aria-busy','true');
-      stage.querySelectorAll('button').forEach(item => item.setAttribute('aria-disabled','true'));
+      stage.querySelectorAll('button:not(#home)').forEach(item => item.setAttribute('aria-disabled','true'));
     }
     try {
       const config = {credentials:'same-origin', cache:'no-store', signal:timeout.signal};

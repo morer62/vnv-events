@@ -186,7 +186,20 @@ async function create(p,name){
   await press(child,'#home');
   await child.locator('.child-shelf.stories').waitFor();
   await press(child,'#home');
-  await child.locator('.tile-stories.asleep').waitFor();
+  // An unfinished book remains available without giving the child a second story.
+  await press(child,'.tile-stories');
+  await child.locator('.book-front .bookmark-ribbon').waitFor();
+  assert.equal(await child.locator('.book-front:enabled').count(),1);
+  await press(child,'.book-front:enabled');
+  await child.locator('.book-hint').waitFor();
+  for (const number of ['4','6','8']) {
+    await press(child,'.book-corner');
+    await child.locator('.folio').first().filter({hasText:number}).waitFor();
+  }
+  await press(child,'.book-corner');
+  await child.locator('.good-night').waitFor();
+  assert.equal(await child.locator('.finish-actions').count(),0);
+  await child.locator('.tile-stories.asleep').waitFor({timeout:10000});
   await child.keyboard.press('ArrowRight');
   await child.locator('.tile-videos:focus').waitFor();
   await child.keyboard.press('ArrowRight');

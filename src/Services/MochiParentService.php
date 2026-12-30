@@ -80,8 +80,10 @@ final class MochiParentService
                     if (!in_array($color,['blue','lavender','sage','coral'],true) || !preg_match('/^[\p{L} ]{1,20}$/uD',$familyWord)) throw new DomainException('Please check the profile settings.');
                     $this->db->prepare('UPDATE mochi_child_profiles SET color=?,family_word=? WHERE id=? AND owner_id=?')
                         ->execute([$color,$familyWord,$profileId,$ownerId]);
+                    $reading=filter_var($input['read_aloud']??1,FILTER_VALIDATE_INT);
+                    if (!in_array($reading,[0,1,2],true)) throw new DomainException('Invalid reading mode.');
                     $this->db->prepare('UPDATE mochi_child_profiles SET calm=?,microphone=?,read_aloud=?,bedtime_music=?,writing_level=? WHERE id=? AND owner_id=?')
-                        ->execute([(int)isset($input['calm']),(int)isset($input['microphone']),(int)($input['read_aloud']??1),(int)isset($input['bedtime_music']),max(1,min(3,(int)($input['writing_level']??1))),$profileId,$ownerId]);
+                        ->execute([(int)isset($input['calm']),(int)isset($input['microphone']),$reading,(int)isset($input['bedtime_music']),max(1,min(3,(int)($input['writing_level']??1))),$profileId,$ownerId]);
                     $this->db->prepare('UPDATE mochi_child_profiles SET birth_year=?,avatar=?,communication=?,interests=?,sessions_per_day=?,bedtime=?
                         WHERE id=? AND owner_id=?')->execute([$year,$avatar,$communication,$interests,$daily,(int)isset($input['bedtime']),$profileId,$ownerId]);
                 }

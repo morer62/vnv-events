@@ -64,12 +64,15 @@ $existing = !empty($fields['username']);
             <?php endforeach; ?>
         </select>
     </label>
-    <label>Lectura de cuentos
+    <?php $reading=(int)($fields['read_aloud']??1); ?>
+    <label><?= $english?'Story time':'Lectura de cuentos' ?>
         <select name="read_aloud">
-            <option value="1" <?= ($fields['read_aloud']??1)?'selected':'' ?>>Mochi lee</option>
-            <option value="0" <?= ($fields['read_aloud']??1)?'':'selected' ?>>Lo leo yo</option>
+            <option value="1" <?= $reading===1?'selected':'' ?>><?= $english?'Mochi reads':'Mochi lee' ?></option>
+            <option value="2" <?= $reading===2?'selected':'' ?>><?= $english?'We read together':'Leemos juntos' ?></option>
+            <option value="0" <?= $reading===0?'selected':'' ?>><?= $english?'I’ll read it':'Lo leo yo' ?></option>
         </select>
     </label>
+    <p><?= $english?'We read together gives your child four seconds to finish a phrase. At bedtime, Mochi reads softly unless you choose to read aloud yourself.':'En Leemos juntos, Mochi espera cuatro segundos para que tu hijo termine una frase. A la hora de dormir, Mochi lee en voz baja o puedes leer tú.' ?></p>
     <label class="bedtime"><input name="bedtime_music" type="checkbox" value="1" <?= ($fields['bedtime_music']??1)?'checked':'' ?>> Música de fondo</label>
     <label class="bedtime"><input name="bedtime" type="checkbox" value="1" <?= ($fields['bedtime']??1)?'checked':'' ?>> Cuento antes de dormir</label>
 </div>
