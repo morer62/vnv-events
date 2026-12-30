@@ -38,7 +38,7 @@ final class MochiFamilyService
         return $level;
     }
 
-    public function limitLogin(string $source): void
+    public function limitLogin(string $source,int $max=15): void
     {
         if (empty($_ENV['VNV_SECRET_KEY'])) throw new DomainException('Mochi family access unavailable.');
         $key=hash_hmac('sha256',$source,(string)$_ENV['VNV_SECRET_KEY']);
@@ -49,7 +49,7 @@ final class MochiFamilyService
         $q->execute([$key,$now+600]);
         $q=$this->db->prepare('SELECT attempts FROM mochi_login_limits WHERE source_hash=?');
         $q->execute([$key]);
-        if ((int)$q->fetchColumn()>15) throw new DomainException('Try again later.',429);
+        if ((int)$q->fetchColumn()>$max) throw new DomainException('Try again later.',429);
     }
 
     public function families(int $administrator): array
@@ -83,8 +83,7 @@ final class MochiFamilyService
         $q->execute([trim($username),SiteContext::businessOwnerId()]);
         $user=$q->fetch(PDO::FETCH_ASSOC);
         if (!$user || strlen($password)>72 || !HashService::verifyPassword($password,$user['password'])) {
-            $this->limitLogin($rate);
-            $this->checkAttempts($rate);
+            $this->limitLogin($rate,4);
             throw new DomainException('Invalid credentials.');
         }
         $owner=(int)$user['adult_id'];
@@ -94,14 +93,14 @@ final class MochiFamilyService
         return [$owner,$profile];
     }
 
-    private function checkAttempts(string $source): void
+    public function checkAttempts(string $source): void
     {
         $q=$this->db->prepare('SELECT attempts FROM mochi_login_limits WHERE source_hash=? AND expires_at>?');
         $q->execute([hash_hmac('sha256',$source,(string)$_ENV['VNV_SECRET_KEY']),time()]);
         if ((int)$q->fetchColumn()>=5) throw new DomainException('Try again later.',429);
     }
 
-    private function clearAttempts(string $source): void
+    public function clearAttempts(string $source): void
     {
         $this->db->prepare('DELETE FROM mochi_login_limits WHERE source_hash=?')
             ->execute([hash_hmac('sha256',$source,(string)$_ENV['VNV_SECRET_KEY'])]);
@@ -116,8 +115,7 @@ final class MochiFamilyService
         $q->execute([$owner,SiteContext::businessOwnerId()]);
         $hash=$q->fetchColumn();
         if (!$hash || strlen($password)>72 || !HashService::verifyPassword($password,$hash)) {
-            $this->limitLogin($rate);
-            $this->checkAttempts($rate);
+            $this->limitLogin($rate,4);
             throw new DomainException('Incorrect adult password.',1004);
         }
         $this->clearAttempts($rate);
