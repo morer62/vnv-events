@@ -40,8 +40,13 @@ final class MochiFamilyVideos
     {
         (new MochiFamilyService($this->db))->child($owner,$profile);
         if (!isset($this->catalog($owner)[$key])) throw new DomainException('Video unavailable.');
+        $this->setEnabled($profile,$key,$enabled);
+    }
+
+    private function setEnabled(int $profile,string $key,bool $enabled): void
+    {
         $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled) VALUES(?,?,?)
-            ON CONFLICT(profile_id,video_key) DO UPDATE SET enabled=excluded.enabled')
+            ON CONFLICT(profile_id,video_key) DO UPDATE SET enabled=excluded.enabled,pinned=CASE WHEN excluded.enabled=0 THEN 0 ELSE pinned END')
             ->execute([$profile,$key,(int)$enabled]);
     }
 
@@ -162,6 +167,9 @@ final class MochiFamilyVideos
             $q=$this->db->prepare("DELETE FROM mochi_family_videos WHERE id=? AND owner_id=? AND status!='processing'");
             $q->execute([$id,$owner]);
             if (!$q->rowCount()) throw new DomainException('busy');
+            $this->db->prepare('DELETE FROM mochi_video_list_items WHERE video_key=?')->execute([$id]);
+            $this->db->prepare('DELETE FROM mochi_video_lists WHERE owner_id=? AND NOT EXISTS
+                (SELECT 1 FROM mochi_video_list_items WHERE list_id=mochi_video_lists.id)')->execute([$owner]);
             $this->db->prepare('DELETE FROM mochi_video_options WHERE video_key=?')->execute([$id]);
             $this->db->prepare('DELETE FROM mochi_content_progress WHERE content_key=?')->execute([$id]);
             self::purge($id);
@@ -207,6 +215,7 @@ final class MochiFamilyVideos
                 $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled) VALUES(?,?,1)
                     ON CONFLICT(profile_id,video_key) DO UPDATE SET enabled=1')->execute([(int)$profile,$id]);
             }
+            $this->db->prepare('UPDATE mochi_video_options SET pinned=0 WHERE video_key=? AND enabled=0')->execute([$id]);
             $this->db->commit();
         } catch (\Throwable $error) {
             $this->db->rollBack();
@@ -274,5 +283,103 @@ final class MochiFamilyVideos
             throw new DomainException('Video unavailable.');
         }
         $this->media($owner,$id,$part);
+    }
+    public function lists(int $owner): array
+    {
+        $q=$this->db->prepare('SELECT l.id,l.title,i.video_key FROM mochi_video_lists l
+            JOIN mochi_video_list_items i ON i.list_id=l.id WHERE l.owner_id=? ORDER BY l.id,i.position');
+        $q->execute([$owner]);
+        $lists=[];
+        foreach ($q as $item) {
+            $lists[$item['id']]['title']=$item['title'];
+            $lists[$item['id']]['items'][]=$item['video_key'];
+        }
+        return $lists;
+    }
+
+    public function saveList(int $owner,int $id,string $title,array $keys): void
+    {
+        $title=trim($title);
+        $catalog=$this->catalog($owner);
+        if (!$keys || count($keys)>200 || $title==='' || mb_strlen($title)>70 || count(array_unique($keys))!==count($keys)) {
+            throw new DomainException('list');
+        }
+        foreach ($keys as $key) {
+            if (!is_string($key) || !isset($catalog[$key])) throw new DomainException('list');
+        }
+        $this->db->beginTransaction();
+        try {
+            if ($id) {
+                $q=$this->db->prepare('UPDATE mochi_video_lists SET title=? WHERE id=? AND owner_id=?');
+                $q->execute([$title,$id,$owner]);
+                if (!$q->rowCount()) throw new DomainException('list');
+                $this->db->prepare('DELETE FROM mochi_video_list_items WHERE list_id=?')->execute([$id]);
+            } else {
+                $this->db->prepare('INSERT INTO mochi_video_lists(owner_id,title) VALUES(?,?)')->execute([$owner,$title]);
+                $id=(int)$this->db->lastInsertId();
+            }
+            $q=$this->db->prepare('INSERT INTO mochi_video_list_items(list_id,video_key,position) VALUES(?,?,?)');
+            foreach (array_values($keys) as $n=>$key) $q->execute([$id,$key,$n]);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    public function deleteList(int $owner,int $id): void
+    {
+        $q=$this->db->prepare('DELETE FROM mochi_video_lists WHERE owner_id=? AND id=?');
+        $q->execute([$owner,$id]);
+        if (!$q->rowCount()) throw new DomainException('list');
+    }
+
+    public function toggleList(int $owner,int $profile,int $id,bool $enabled): void
+    {
+        $keys=$this->lists($owner)[$id]['items']??null;
+        if (!$keys) throw new DomainException('list');
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        $this->db->beginTransaction();
+        try {
+            foreach ($keys as $key) $this->setEnabled($profile,$key,$enabled);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    public function pin(int $owner,int $profile,string $key,bool $enabled): void
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        if (!isset($this->catalog($owner)[$key])) throw new DomainException('Video unavailable.');
+        $this->db->beginTransaction();
+        try {
+            if ($enabled) {
+                $this->db->prepare('UPDATE mochi_video_options SET pinned=0 WHERE profile_id=? AND pinned=1')->execute([$profile]);
+                $this->setEnabled($profile,$key,true);
+            }
+            $this->db->prepare('UPDATE mochi_video_options SET pinned=? WHERE profile_id=? AND video_key=?')
+                ->execute([(int)$enabled,$profile,$key]);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    public function order(int $owner,array $episodes,array $options): array
+    {
+        $positions=[];
+        foreach ($this->lists($owner) as $list) {
+            foreach ($list['items'] as $key) $positions[$key]??=count($positions);
+        }
+        foreach ($episodes as &$video) {
+            $video['pinned']=!empty($options[$video['id']]['pinned']);
+            $video['position']=$positions[$video['id']]??PHP_INT_MAX;
+        }
+        unset($video);
+        usort($episodes,fn($a,$b)=>[$b['pinned'],$a['position']]<=>[$a['pinned'],$b['position']]);
+        return $episodes;
     }
 }

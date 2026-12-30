@@ -31,6 +31,14 @@ try {
         $id=(string)($input['id']??'');
         if ($action==='toggle' && is_bool($input['enabled']??null)) {
             $library->toggle($ownerId,(int)$input['profile'],$id,$input['enabled']);
+        } elseif ($action==='save-list') {
+            $library->saveList($ownerId,(int)$id,(string)$input['title'],$input['items']);
+        } elseif ($action==='delete-list') {
+            $library->deleteList($ownerId,(int)$id);
+        } elseif ($action==='toggle-list' && is_bool($input['enabled']??null)) {
+            $library->toggleList($ownerId,(int)$input['profile'],(int)$id,$input['enabled']);
+        } elseif ($action==='pin' && is_bool($input['enabled']??null)) {
+            $library->pin($ownerId,(int)$input['profile'],$id,$input['enabled']);
         } elseif ($action==='finish' && is_bool($input['enabled']??null)) {
             $library->finish($ownerId,(int)$input['profile'],$id,$input['enabled']);
         } elseif ($action==='begin') {

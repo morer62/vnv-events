@@ -43,3 +43,14 @@
 .fv-info .button { margin-top: 12px; }
 @media (max-width:480px) { .fv-words { grid-template-columns: 1fr 1fr; } }
 .fv-finish summary { cursor: pointer; font-size: .9rem; padding: 12px 0 2px; color: var(--teal); }
+.fv-lists { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); }
+.fv-lists > .button { grid-column: 1/-1; justify-self: start; }
+.fv-lists ol { padding-left: 25px; }
+.fv-dialog .fv-order { margin-top: 14px; }
+.fv-order-row { display: flex; align-items: center; gap: 8px; padding: 9px; border-radius: 12px; }
+.mochi-parent .fv-order-row label { margin: 0; flex: 1; }
+.fv-order-row button { border: none; background: white; color: var(--teal); width: 38px; height: 38px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; }
+.fv-order-row:has(:checked) { background: var(--sage); cursor: grab; }
+.fv-order-row:not(:has(:checked)) button { visibility: hidden; }
+#family-videos [role=switch]:indeterminate { background: #bd8733; }
+#family-videos [role=switch]:indeterminate::before { margin: auto; }

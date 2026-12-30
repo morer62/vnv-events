@@ -269,7 +269,11 @@ final class MochiSoloService
                     $episode['resume']=(int)($options[$episode['id']]['seconds']??0);
                 }
                 unset($episode);
-                $state['family_videos']=$library->familyForChild((int)$row['owner_id'],$options);
+                $owner=(int)$row['owner_id'];
+                $state['family_videos']=$library->order($owner,$library->familyForChild($owner,$options),$options);
+                $weekStart=max(0,intdiv(count($state['episodes'])-1,5)*5);
+                $currentWeek=$library->order($owner,array_slice($state['episodes'],$weekStart),$options);
+                array_splice($state['episodes'],$weekStart,null,$currentWeek);
                 if ($state['phase']==='VIDEO' && !in_array($state['content'],array_column(array_merge($state['episodes'],$state['family_videos']),'id'),true)) {
                     $action='home';
                     $state['revision']++;

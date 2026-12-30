@@ -24,8 +24,10 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
         <button type="button" data-filter="all" aria-pressed="true"><?= $translate('Todos','All') ?></button>
         <button type="button" data-filter="mochi" aria-pressed="false"><?= $translate('De Mochi','From Mochi') ?></button>
         <button type="button" data-filter="family" aria-pressed="false"><?= $translate('De mi familia','From my family') ?></button>
+        <button type="button" data-filter="lists" aria-pressed="false"><?= $translate('Listas','Lists') ?></button>
     </div>
     <p role="status" class="fv-status"></p>
+    <?php require __DIR__.'/family-lists.php'; ?>
     <dialog class="fv-dialog" id="fv-upload">
         <form>
             <div class="fv-top">

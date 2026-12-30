@@ -15,10 +15,12 @@
   }
   function filter(kind) {
     selected=kind;
+    grid.hidden=kind==='lists';
+    library.querySelector('.fv-lists').hidden=kind!=='lists';
     for (const button of library.querySelectorAll('[data-filter]')) {
       button.setAttribute('aria-pressed', button.dataset.filter === kind);
     }
-    for (const card of library.querySelectorAll('[data-kind]')) {
+    for (const card of grid.querySelectorAll('[data-kind]')) {
       card.hidden = kind !== 'all' && card.dataset.kind !== kind;
     }
   }
@@ -38,6 +40,8 @@
     input.disabled = true;
     try {
       await send(input.dataset.action || 'toggle', {id, profile: Number(input.dataset.profile), enabled: input.checked});
+      if (input.dataset.action==='pin' || input.dataset.action==='toggle-list') await refresh();
+      else syncLists();
       status.textContent = t('Guardado', 'Saved');
     } catch {
       input.checked = !input.checked;
@@ -46,11 +50,22 @@
       input.disabled = false;
     }
   });
+  function syncLists() {
+    for (const list of library.querySelectorAll('.fv-lists [data-keys]')) {
+      const keys=JSON.parse(list.dataset.keys);
+      for (const input of list.querySelectorAll('[role=switch]')) {
+        const enabled=keys.filter(id=>cardFor(id)?.querySelector('.fv-info > .fv-row [data-profile="'+input.dataset.profile+'"]')?.checked).length;
+        input.checked=enabled===keys.length;
+        input.indeterminate=enabled>0 && enabled<keys.length;
+      }
+    }
+  }
   const upload = library.querySelector('#fv-upload');
   const form = upload.querySelector('form');
   const fileInput = form.elements.file;
   const grid = library.querySelector('.fv-grid');
   const cardFor = id => grid.querySelector('[data-id="'+id+'"]');
+  syncLists();
   const pending = new Set();
   let transferring = false;
   let timer;
@@ -58,6 +73,7 @@
   const announce = message => { status.textContent = message; };
   const readyMessage = t('Tu video está listo', 'Your video is ready');
   const errors = {
+    list: t('Escribe un nombre y selecciona al menos un video.', 'Name your list and select at least one video.'),
     size: t('Este video pasa de 1 GB. Prueba con uno más corto.', 'This video is over 1 GB. Try a shorter one.'),
     quota: t('Se agotó el espacio de tu familia.', 'Your family is out of space.'),
     format: t('No pudimos abrir este archivo. Prueba con un MP4.', 'We couldn’t open this file. Try an MP4.'),
@@ -71,9 +87,13 @@
   async function refresh() {
     const response = await fetch(library.dataset.panel+'?lang='+library.lang,{cache:'no-store'});
     if (!response.ok) throw new Error();
-    const next = new DOMParser().parseFromString(await response.text(),'text/html').querySelector('.fv-grid');
+    const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+    const next = doc.querySelector('.fv-grid');
     if (!next) throw new Error();
     grid.replaceChildren(...next.children);
+    library.querySelector('.fv-lists').replaceChildren(...doc.querySelector('.fv-lists').children);
+    order.replaceChildren(...doc.querySelector('.fv-order').children);
+    syncLists();
     filter(selected);
   }
   async function monitor() {
@@ -104,6 +124,11 @@
     const card = button.closest('[data-id]');
     const id = card?.dataset.id;
     if (button.hasAttribute('data-close')) button.closest('dialog').close();
+    if (button.hasAttribute('data-new-list') || button.hasAttribute('data-edit-list')) openList(card);
+    if (button.hasAttribute('data-delete-list') && confirm(t('¿Borrar esta lista?', 'Delete this list?'))) {
+      try { await send('delete-list',{id}); card.remove(); }
+      catch (error) { announce(problem(error)); }
+    }
     if (button.hasAttribute('data-edit')) card.querySelector('dialog').showModal();
     if (button.hasAttribute('data-upload') || button.hasAttribute('data-resume')) {
       if (transferring) return;
@@ -123,7 +148,7 @@
       try {
         await send('delete',{id});
         pending.delete(id);
-        card.remove();
+        await refresh();
         announce(t('Video borrado','Video deleted'));
       } catch (error) { announce(problem(error)); button.disabled=false; }
     }
@@ -193,6 +218,71 @@
       announce(t('Guardado','Saved'));
     } catch (error) {
       editor.querySelector('[role=status]').textContent=problem(error);
+    } finally { button.disabled=false; }
+  });
+  const listEditor=library.querySelector('#fv-list-editor');
+  const order=listEditor.querySelector('.fv-order');
+  let dragged;
+  function arrange(row) {
+    const checked=row.querySelector('input').checked;
+    row.draggable=checked;
+    if (checked) order.insertBefore(row,order.querySelector('.fv-order-row:not(:has(:checked))'));
+    else order.append(row);
+  }
+  function openList(card) {
+    const form=listEditor.querySelector('form');
+    form.reset();
+    form.dataset.id=card?.dataset.id||'0';
+    form.elements.title.value=card?.querySelector('h3').textContent||'';
+    form.querySelector('[role=status]').textContent='';
+    for (const row of order.children) row.draggable=false;
+    for (const key of JSON.parse(card?.dataset.keys||'[]')) {
+      const row=order.querySelector('[data-key="'+key+'"]');
+      if (!row) continue;
+      row.querySelector('input').checked=true;
+      arrange(row);
+    }
+    listEditor.showModal();
+  }
+  order.addEventListener('change',event=>arrange(event.target.closest('.fv-order-row')));
+  order.addEventListener('dragstart',event=>{
+    dragged=event.target.closest('.fv-order-row');
+    event.dataTransfer.setData('text/plain','video');
+  });
+  order.addEventListener('dragend',()=>{dragged=null;});
+  order.addEventListener('dragover',event=>{
+    const row=event.target.closest('.fv-order-row');
+    if (!dragged || !row?.draggable || row===dragged) return;
+    event.preventDefault();
+    const bounds=row.getBoundingClientRect();
+    if (event.clientY<bounds.top+bounds.height/2) row.before(dragged);
+    else row.after(dragged);
+  });
+  order.addEventListener('drop',event=>event.preventDefault());
+  order.addEventListener('click',event=>{
+    const move=event.target.closest('[data-move]');
+    if (!move) return;
+    const row=move.closest('.fv-order-row');
+    const other=move.dataset.move==='-1'?row.previousElementSibling:row.nextElementSibling;
+    if (!other?.draggable) return;
+    if (move.dataset.move==='-1') other.before(row);
+    else other.after(row);
+    move.focus();
+  });
+  listEditor.querySelector('form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const form=event.target;
+    const button=form.querySelector('[type=submit]');
+    button.disabled=true;
+    try {
+      const items=Array.from(order.querySelectorAll('input:checked'),input=>input.value);
+      await send('save-list',{id:form.dataset.id,title:form.elements.title.value,items});
+      listEditor.close();
+      await refresh();
+      filter('lists');
+      announce(t('Guardado','Saved'));
+    } catch (error) {
+      form.querySelector('[role=status]').textContent=problem(error);
     } finally { button.disabled=false; }
   });
 })();
