@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const games={
+    arcoiris:{title:['Bolita Arcoíris','Rainbow Ball'],art:'arcoiris',tip:['Rebota, pinta y descubre la canción.','Bounce, paint and find the song.']},
     leap:{title:['Salta hojas','Lily Leap'],art:'leap'},
     cars:{title:['Carritos','Cars'],word:['¡Vamos!','Go!'],art:'cars',speed:185,size:100,gap:140,reward:5,difficulty:1},
     brinca:{title:['Brinca Mochi','Mochi Hop'],art:'brinca'},

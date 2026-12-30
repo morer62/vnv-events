@@ -9,6 +9,7 @@ use PDO;
 final class MochiActivities
 {
     public const GAMES = [
+        'arcoiris'=>['¡Color!','Color!'],
         'neon'=>['¡YA!','Go!'], 'aventura'=>['¡Vuela!','Fly!'], 'encierra'=>['¡Para!','Stop!'],
         'brinca'=>['¡Salta!','Jump!'], 'fila'=>['¡Vamos!','Go!'],
         'leap'=>['¡Ayuda!','Help!'],
@@ -19,12 +20,12 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
-    public const ENDLESS=['brinca','fila','neon','aventura','encierra'];
+    public const ENDLESS=['brinca','fila','neon','aventura','encierra','arcoiris'];
     public const LAPS=['cars','flight','bouncing-ball','blocks','color-balloons','leap'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
 
     public const LEVELS = [
-        'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,
+        'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,'arcoiris'=>0,
         'cars'=>20,'leap'=>60,'flight'=>20,'blocks'=>20,
         'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>20,
     ];

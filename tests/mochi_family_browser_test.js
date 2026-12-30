@@ -265,13 +265,14 @@ async function create(p,name){
   await child.keyboard.press('Enter');
   await child.locator('.circle-card:focus').waitFor();
   const adventures=await child.locator('.circle-card').allTextContents();
-  assert.equal(adventures.length,13);
-  assert.deepEqual(adventures.slice(1,5),['Salta hojas','Carritos','Brinca Mochi','La fila de amigos']);
+  assert.equal(adventures.length,14);
+  assert.equal(adventures[0],'Bolita ArcoírisRebota, pinta y descubre la canción.');
+  assert.deepEqual(adventures.slice(2,6),['Salta hojas','Carritos','Brinca Mochi','La fila de amigos']);
   await child.setViewportSize({width:390,height:844});
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
   assert.equal(await child.locator('.shelf-nav').count(),0);
   await child.setViewportSize({width:1024,height:768});
-  await press(child,'.circle-card:first-child');
+  await press(child,'.circle-card:nth-child(2)');
   await child.locator('.station .mission-choice').first().waitFor();
   assert.equal(await child.locator('.mission-choice').count(),2);
   await press(child,'.mission-choice:first-child');
@@ -281,6 +282,7 @@ async function create(p,name){
   await child.locator('.station .mission-choice').first().waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
+  await child.keyboard.press('ArrowRight');
   await child.keyboard.press('ArrowRight');
   await child.keyboard.press('ArrowRight');
   await child.keyboard.press('Enter');
@@ -302,7 +304,7 @@ async function create(p,name){
   await pond.locator('#volver').click();
   await child.locator('.circle-card').first().waitFor();
   await child.route('**/cars-scene.js*',route=>route.abort(),{times:1});
-  await press(child,'.circle-card:nth-child(3)');
+  await press(child,'[data-game="cars"]');
   const failed=child.locator('.game-loading');
   await failed.getByRole('button',{name:'Reintentar'}).waitFor();
   await child.evaluate(()=>{
@@ -328,8 +330,10 @@ async function create(p,name){
     await cars.locator('#volver').click();
     await child.locator('.circle-card').first().waitFor();
   }
-  for(let i=4;i<=13;i++) {
-    await press(child,'.circle-card:nth-child('+i+')');
+  for(const i of [1,6,7,8,9,10,11,12,13,14]) {
+    const card=child.locator('.circle-card:nth-child('+i+')');
+    const gameKey=await card.getAttribute('data-game');
+    await card.click();
     const game=child.frameLocator('iframe');
     await game.locator('#jugar').click();
     await game.locator('body:not(.menu) #c').waitFor();
@@ -339,11 +343,11 @@ async function create(p,name){
     assert(await game.locator('canvas#c').evaluate(c=>c.width>0&&c.height>0));
     await snap(child,'game-'+i);
     await game.locator('#volver').click();
-    if (i<6 || i>8) await game.locator('#volver').click();
+    if (!['arcoiris','neon','aventura','encierra'].includes(gameKey)) await game.locator('#volver').click();
     await child.locator('.circle-card').first().waitFor();
   }
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
-  await press(child,'.circle-card:nth-child(4)');
+  await press(child,'[data-game="brinca"]');
   await child.frameLocator('iframe').locator('#jugar').waitFor();
   await child.frameLocator('iframe').locator('#volver').click();
   await child.locator('.circle-card').first().waitFor();
@@ -427,7 +431,7 @@ async function create(p,name){
   }
   await press(admin,'button[value=games]');
   await admin.locator('.circle-card').first().waitFor();
-  assert.equal(await admin.locator('.circle-card').count(),13);
+  assert.equal(await admin.locator('.circle-card').count(),14);
   await snap(admin,'games');
   assert.deepEqual(errors,[]);
   console.log('Family check: signup, two roles, profiles, video, games, adult session isolation OK.');

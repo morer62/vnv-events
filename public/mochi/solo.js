@@ -39,7 +39,7 @@
   let stopFilm = null;
   const params = new URLSearchParams(location.search);
   let initialView = params.get('view');
-  let requestedGame = child && ['neon','aventura','encierra'].includes(params.get('play')) ? params.get('play') : null;
+  let requestedGame = child && ['neon','aventura','encierra','arcoiris'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
@@ -249,7 +249,7 @@
         loader.advance(20);
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra'].includes(game))});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra','arcoiris'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
@@ -504,10 +504,10 @@
       if (next<0 && !state.time.resume_only) next=state.books.findIndex(book=>state.progress[book.id]!==100);
       if (next>=0) cards[next].classList.add('today');
     } else if (shelf==='games') {
-      add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
       for (const [key,game] of Object.entries(window.MochiGames.games)) {
         const card=add(key,t(...game.title),artwork(game.art));
         card.dataset.game=key;
+        if (key==='arcoiris') add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
         if (game.tip) {
           const tip=t(...game.tip);
           card.append(node('small','game-tip',tip));

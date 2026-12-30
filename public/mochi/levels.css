@@ -390,12 +390,12 @@ body.menu .tope{visibility:hidden}#ropa{z-index:8;background:#1f3f63f2}#amigos{d
 .mandos .on { transform:translateY(4px); background:#F6D88A; }
 .mandos button:last-child { margin-left:auto; width:clamp(74px,20vw,104px); }
 .mandos svg { display:block; width:100%; }
-:is(.neon,.aventura,.encierra) .tope { flex:none; }
-:is(.neon,.aventura,.encierra) .hud .dato { min-width:0; white-space:nowrap; }
+:is(.neon,.aventura,.encierra,.arcoiris) .tope { flex:none; }
+:is(.neon,.aventura,.encierra,.arcoiris) .hud .dato { min-width:0; white-space:nowrap; }
 @media (max-width:700px) {
-  :is(.neon,.aventura,.encierra) .hud { flex-wrap:wrap; }
-  :is(.neon,.aventura,.encierra) .hud .pista { order:9; flex-basis:100%; margin:14px 38px; }
-  :is(.neon,.aventura,.encierra) .hud .dato { margin-left:auto; }
+  :is(.neon,.aventura,.encierra,.arcoiris) .hud { flex-wrap:wrap; }
+  :is(.neon,.aventura,.encierra,.arcoiris) .hud .pista { order:9; flex-basis:100%; margin:14px 38px; }
+  :is(.neon,.aventura,.encierra,.arcoiris) .hud .dato { margin-left:auto; }
 }
 #cocheMapa {
   position: absolute;
