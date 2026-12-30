@@ -195,6 +195,12 @@ async function create(p,name){
     await press(child,'.circle-card:nth-child('+i+')');
     await child.locator('.adventure canvas').waitFor();
     await child.locator('.adventure canvas').click();
+    if (i===5) {
+      await child.locator('.sky-message').filter({hasText:'Boing'}).waitFor({timeout:12000});
+      await snap(child,'city');
+      await child.locator('.sky canvas').tap();
+      await child.locator('.sky-message').filter({hasText:'Boing'}).waitFor({state:'detached'});
+    }
     await child.waitForTimeout(140);
     assert(await child.locator('.adventure canvas').evaluate(c=>c.width>0&&c.height>0));
     await snap(child,'game-'+i);

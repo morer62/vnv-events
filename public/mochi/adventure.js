@@ -4,7 +4,7 @@
     leap:{title:['Salta hojas','Lily Leap'],art:'leap'},
     cars:{title:['Carritos','Cars'],word:['¡Vamos!','Go!'],art:'cars',speed:185,size:100,gap:140,reward:5,difficulty:1},
     blocks:{title:['Rompebloques','Block Buster'],word:['¡Más!','More!'],art:'blocks',speed:235,size:10,gap:4,reward:12,difficulty:1},
-    flight:{title:['Vuelo de Mochi','Mochi Flies'],word:['¡Arriba!','Up!'],art:'fly',speed:140,size:94,gap:218,reward:4,difficulty:1},
+    flight:{title:['Vuelo de Mochi','Mochi Flies'],art:'cape'},
     'bouncing-ball':{title:['Pelota saltarina','Bouncy Ball'],word:['¡Salta!','Jump!'],art:'ball',speed:90,size:25,gap:105,reward:3,difficulty:1},
     'color-balloons':{title:['Fiesta de globos','Balloon Party'],word:['¡Pum!','Pop!'],art:'balloons',speed:88,size:38,gap:65,reward:4,difficulty:1},
     stars:{title:['Patrulla estelar','Star Patrol'],word:['¡Luz!','Light!'],art:'stars',speed:110,size:86,gap:120,reward:6,difficulty:1},
@@ -16,6 +16,7 @@
 
   function play(key,ui) {
     if (key==='leap') return window.MochiLeap.play(ui);
+    if (key==='flight') return window.MochiFlight.play(ui);
     const {node,button,t,artwork,settings,award,voice,report,leave,stop}=ui;
     const config=games[key], calm=settings.calm;
     const section=node('section','arcade adventure');
@@ -241,68 +242,41 @@
       if(award>=10) star(x,y-5,15);
     }
     function drive(dt) {
-      const car=key==='cars';
       const speed=config.speed*level*(boost||power?1.75:1);
       travel+=speed*dt;
-      if (car) {
-        y=Math.min(h*.8,y+vy*dt);vy+=850*dt;
-        if (y>=h*.8) vy=0;
-        x+=(w/2+lane*w*.21-x)*Math.min(1,dt*14);
-        road(x,y);
-      } else {
-        x=w*.22;
-        y=clamp(y+dt*(held?-165:95),60,h-50);
-        for(let i=0;i<6;i++) cloud(w-((travel+i*w/5)%(w+100)),h*.2+Math.cos(i)*55,36);
-        art('fly',x,y,config.size);
-      }
+      y=Math.min(h*.8,y+vy*dt);vy+=850*dt;
+      if (y>=h*.8) vy=0;
+      x+=(w/2+lane*w*.21-x)*Math.min(1,dt*14);
+      road(x,y);
       if (spawn<=0) {
-        const type=car?['star','ramp','star','pool','star','tunnel','turbo'][Math.floor(travel/100)%7]:'cloud';
-        objects.push({x:car?Math.floor(random(-1,2)):w+60,y:car?h*.22:random(h*.29,h*.7),type,pass:0});
+        const type=['star','ramp','star','pool','star','tunnel','turbo'][Math.floor(travel/100)%7];
+        objects.push({x:Math.floor(random(-1,2)),y:h*.22,type,pass:0});
         spawn=config.gap/config.speed+random(.15,.5);
       }
       for (const obj of objects) {
-        if (car) {
-          obj.pass+=dt*speed/(h*.85);
-          obj.y=h*(.22+obj.pass*.78);
-          const xx=w/2+obj.x*(.06+.19*obj.pass)*w;
-          const size=10+obj.pass*24;
-          if (obj.type==='star') star(xx,obj.y,size);
-          if (obj.type==='pool') {circle(xx,obj.y,size,'#76d3f9');rect(xx-size,obj.y,size*2,10,'#8bf4ff',6);}
-          if (obj.type==='ramp'||obj.type==='turbo') {
-            rect(xx-size,obj.y,size*2,size*.65,obj.type==='ramp'?'#ffbd59':'#6ad8aa',5);
-            star(xx,obj.y,12);
-          }
-          if (obj.type==='tunnel') {
-            ctx.strokeStyle='#314e66';ctx.lineWidth=13;
-            ctx.beginPath();ctx.arc(w/2,obj.y,w*(.1+.38*obj.pass),Math.PI,2*Math.PI);ctx.stroke();
-          }
-          if (obj.y>h*.73 && obj.y<h*.88 && (obj.x===lane||obj.type==='tunnel') && !obj.used) {
-            if (obj.type==='turbo'||obj.type==='tunnel') {boost=2;sound('turbo');}
-            if (obj.type==='ramp' && y<h*.75) {vy=-350;sound('bounce');}
-            if (obj.type==='pool') spark(x,y,'#a9d0ea');
-            collect({x:xx,y:obj.y});obj.used=true;
-          }
-        } else {
-          obj.x-=speed*dt;
-          const gap=Math.max(140,Math.min(h*.65,config.gap/level));
-          const upper=obj.y-gap/2, lower=obj.y+gap/2;
-          if (upper>25) cloud(obj.x,upper-12,46);
-          if (lower<h-20) {
-            rect(obj.x-13,lower+10,26,h,'#836248',10);
-            circle(obj.x,lower+30,45,'#5cbf84');
-          }
-          if (power>0 || Math.floor(elapsed/6)%3===1) for(let i=0;i<6;i++){
-            ctx.strokeStyle=colors[i];ctx.lineWidth=4;ctx.beginPath();ctx.arc(obj.x,obj.y+40,42+i*4,Math.PI,2*Math.PI);ctx.stroke();
-          }
-          if (!obj.used) star(obj.x,obj.y,22);
-          if (Math.abs(obj.x-x)<40 && !obj.used) {
-            if (Math.abs(y-obj.y)<gap*.5||power>0) collect(obj);
-            else {y+=(obj.y-y)*.4;obj.used=true;sound('bounce');miss++;}
-          }
+        obj.pass+=dt*speed/(h*.85);
+        obj.y=h*(.22+obj.pass*.78);
+        const xx=w/2+obj.x*(.06+.19*obj.pass)*w;
+        const size=10+obj.pass*24;
+        if (obj.type==='star') star(xx,obj.y,size);
+        if (obj.type==='pool') {circle(xx,obj.y,size,'#76d3f9');rect(xx-size,obj.y,size*2,10,'#8bf4ff',6);}
+        if (obj.type==='ramp'||obj.type==='turbo') {
+          rect(xx-size,obj.y,size*2,size*.65,obj.type==='ramp'?'#ffbd59':'#6ad8aa',5);
+          star(xx,obj.y,12);
+        }
+        if (obj.type==='tunnel') {
+          ctx.strokeStyle='#314e66';ctx.lineWidth=13;
+          ctx.beginPath();ctx.arc(w/2,obj.y,w*(.1+.38*obj.pass),Math.PI,2*Math.PI);ctx.stroke();
+        }
+        if (obj.y>h*.73 && obj.y<h*.88 && (obj.x===lane||obj.type==='tunnel') && !obj.used) {
+          if (obj.type==='turbo'||obj.type==='tunnel') {boost=2;sound('turbo');}
+          if (obj.type==='ramp' && y<h*.75) {vy=-350;sound('bounce');}
+          if (obj.type==='pool') spark(x,y,'#a9d0ea');
+          collect({x:xx,y:obj.y});obj.used=true;
         }
       }
-      objects=objects.filter(o=>car?o.y<h+40:o.x>-65);
-      if (car) roadCar(x,y);
+      objects=objects.filter(o=>o.y<h+40);
+      roadCar(x,y);
     }
     function pop(o) {
       if (o.used) return;
@@ -431,7 +405,6 @@
       if(key==='blocks') launch(x,h-65,20);
       if(key==='bouncing-ball') vy=-850;
       if(key==='color-balloons') for(const o of [...objects]) pop(o);
-      if(key==='flight') y=h*.45;
       sound('turbo');
     }
     function end() {

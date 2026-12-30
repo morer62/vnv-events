@@ -19,6 +19,45 @@ final class MochiChallenges
         return $levels??=json_decode(file_get_contents(dirname(__DIR__,2).'/content/mochi/niveles.json'),true,512,JSON_THROW_ON_ERROR)['niveles'];
     }
 
+    public function flight(int $profile): array
+    {
+        $q=$this->db->prepare('SELECT checkpoint,record,points FROM mochi_flight WHERE profile_id=?');
+        $q->execute([$profile]);
+        $saved=$q->fetch(PDO::FETCH_ASSOC)?:['checkpoint'=>0,'record'=>0,'points'=>0];
+        return $saved+['distance'=>$saved['checkpoint'],'score'=>0,'crashed'=>false];
+    }
+
+    public function fly(int $profile,array &$state,string $key,int $points): void
+    {
+        $flight=&$state['flight'];
+        if ($key==='flight-retry' && $flight['crashed']) {
+            $flight=$this->flight($profile);
+            (new MochiActivities($this->db))->begin($state,$profile,'flight',true);
+            return;
+        }
+        if ($flight['crashed']) return;
+        if ($key==='flight-crash') {
+            $flight['crashed']=true;
+            (new MochiActivities($this->db))->finish($state,$profile,min(300,$flight['score']));
+            return;
+        }
+        if ($key==='flight-voice' && $state['settings']['microphone'] && !$state['voice_used']) {
+            $state['voice_used']=true;
+            $this->db->prepare('UPDATE mochi_rounds SET spoke=1 WHERE profile_id=? AND id=?')
+                ->execute([$profile,$state['round_id']]);
+            return;
+        }
+        if ($key!=='flight-pass' || $points<1 || $points>10) throw new DomainException('Invalid flight.');
+        $flight['distance']++;
+        $flight['score']+=$points;
+        $flight['record']=max($flight['record'],$flight['distance']);
+        $flight['checkpoint']=max($flight['checkpoint'],intdiv($flight['distance'],20)*20);
+        $this->db->prepare('INSERT INTO mochi_flight(profile_id,checkpoint,record,points) VALUES(?,?,?,?)
+            ON CONFLICT(profile_id) DO UPDATE SET checkpoint=MAX(checkpoint,excluded.checkpoint),
+            record=MAX(record,excluded.record),points=MAX(points,excluded.points)')
+            ->execute([$profile,$flight['checkpoint'],$flight['record'],$flight['score']]);
+    }
+
     public function progress(int $profile): array
     {
         $q=$this->db->prepare('SELECT level,star,best_ms,skipped FROM mochi_leap_progress WHERE profile_id=? ORDER BY level');

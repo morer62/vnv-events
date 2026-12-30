@@ -492,3 +492,9 @@ body:has(.dj-booth) { --page:#e8f5f5; }
 .pond-pad button:first-child { grid-column:2; }
 .pond-pad button:nth-child(2) { grid-column:1; }
 @media(max-width:680px) { .pond-helper { max-width:95%; } }
+.sky { position:relative; width:min(100%,1440px); margin:auto; border-radius:30px; overflow:hidden; }
+.sky-head { position:absolute; inset:14px 0 auto; display:flex; justify-content:center; align-items:center; gap:clamp(14px,5vw,56px); color:white; font-size:clamp(1.2rem,3vw,2.4rem); pointer-events:none; text-shadow:0 2px 3px #152142; }
+.sky-head strong { color:#ffdf78; }
+.sky-head span { font-size:.78em; }
+.sky-message { position:absolute; top:40%; left:50%; transform:translate(-50%,-50%); width:max-content; max-width:90%; text-align:center; border-radius:24px; color:#203459; background:#fdf8ef; pointer-events:none; padding:14px 20px; font-size:clamp(1.2rem,3vw,2.4rem); }
+.sky-message:empty { display:none; }

@@ -73,6 +73,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/programs.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/album.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/dj.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/leap.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);
@@ -331,4 +332,9 @@ for ($i=61;$i<=100;$i++) {
 }
 blocked(fn()=>$leap->open($profileB,2),'Locked level');
 blocked(fn()=>$leap->validate($leap::levels()[0],[['L',0],['L',160]],false),'Flower stays shut');
+$flight=['flight'=>$leap->flight($profileB),'round_id'=>0,'content'=>'flight'];
+for ($i=0;$i<21;$i++) $leap->fly($profileB,$flight,'flight-pass',3);
+check($leap->flight($profileB)['distance']===20,'Flight checkpoint after twenty obstacles');
+check($leap->flight($profileB)['record']===21 && $leap->flight($profileB)['points']===63,'Flight record and points');
+check($leap->flight($profileA)['record']===0,'Private flight records');
 echo "Mochi family isolation: $checks checks passed.\n";
