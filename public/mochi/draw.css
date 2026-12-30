@@ -25,6 +25,55 @@ body:has(.drawing) { --page:#ffe3d9; }
 .brush-sizes span { aspect-ratio:1; background:var(--ink); border-radius:50%; }
 .brush-sizes button[aria-pressed=true],.draw-controls button[aria-pressed=true] { outline:3px solid var(--teal); }
 .draw-scene .workpad.alive.blank { animation:hop 1.6s ease-in-out infinite alternate; }
+.draw-scene[data-animation="fish"],.draw-scene[data-animation="octopus"] {
+  background:radial-gradient(circle at 13% 42%,#ffffffa0 0 8px,transparent 9px),
+    radial-gradient(circle at 20% 34%,#ffffffa0 0 5px,transparent 6px),
+    linear-gradient(#b9e7ff 78%,#f9e4aa 78%);
+}
+.draw-scene[data-animation="moon"] { background:#1f2a4d; }
+.draw-scene[data-animation="boat"] { background:linear-gradient(#d9f3ff 68%,#68b8ec 68%); }
+.draw-scene[data-animation="train"],.draw-scene[data-animation="truck"],.draw-scene[data-animation="car"] {
+  background:linear-gradient(#c3e9ff 65%,#cae8b7 65% 77%,#edcda6 77%);
+}
+.draw-scene:is([data-animation="cake"],[data-animation="ice-cream"],[data-animation="pizza"],[data-animation="cupcake"],[data-animation="banana"],[data-animation="apple"]) {
+  background:linear-gradient(#fff5df 70%,#ffcfc4 70%);
+}
+.draw-scene .workpad.alive.cat { animation:stretch-cat 1.8s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.frog { animation:jump-frog 1.3s ease-in-out infinite; }
+.draw-scene .workpad.alive.elephant { animation:heavy-step 1.8s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.octopus { animation:float-octopus 1.8s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.train { animation:chug 2.4s linear infinite alternate; }
+.draw-scene .workpad.alive.boat { animation:rock-boat 1.8s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.plane { animation:fly-plane 2s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.truck { animation:truck-road 2s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.tree { animation:wind-tree 1.5s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.butterfly { animation:flutter 1.5s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.rainbow { animation:rainbow-shine 2s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.moon { animation:moon-sleep 2s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.pizza { animation:pizza-spin 1.6s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.ice-cream { animation:melt 2.2s ease-in-out infinite; }
+.draw-scene .workpad.alive.apple { animation:apple-bounce 1.2s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.banana { animation:banana-swing 1.4s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.cake { animation:party-cake 1.6s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.cupcake { animation:cupcake-dance 1.2s ease-in-out infinite alternate; }
+@keyframes stretch-cat { to { transform:translateY(6%) scale(1.06,.86); } }
+@keyframes jump-frog { 0%,100% { transform:translateY(6%) scale(.92,.82); } 50% { transform:translateY(-6%) scale(.85); } }
+@keyframes heavy-step { from { transform:rotate(-6deg) scale(.86); } to { transform:rotate(6deg) scale(.94); } }
+@keyframes float-octopus { to { transform:translateY(-6%) scale(.8,1.04); } }
+@keyframes chug { from { transform:translateX(-12%) scale(.78); } to { transform:translateX(12%) scale(.78); } }
+@keyframes rock-boat { from { transform:rotate(-9deg) scale(.84); } to { transform:rotate(9deg) scale(.84); } }
+@keyframes fly-plane { from { transform:translate(-8%,9%) scale(.74); } to { transform:translate(10%,-8%) rotate(-14deg) scale(.74); } }
+@keyframes truck-road { from { transform:translate(-10%,1%) scale(.79); } to { transform:translate(10%,4%) scale(.8) rotate(3deg); } }
+@keyframes wind-tree { from { transform:skewX(-4deg); } to { transform:skewX(4deg); } }
+@keyframes flutter { from { transform:translateY(8%) scale(.79); } to { transform:translateY(-8%) scale(.88,.75) rotate(-10deg); } }
+@keyframes rainbow-shine { to { transform:translateY(-3%) scale(.95); filter:brightness(1.2); } }
+@keyframes moon-sleep { from { transform:rotate(-7deg) scale(.86); } to { transform:rotate(9deg) scale(.86); } }
+@keyframes pizza-spin { from { transform:rotate(-18deg) scale(.8); } to { transform:rotate(20deg) scale(.9); } }
+@keyframes melt { 0%,100% { transform:scale(.87); } 52% { transform:translateY(12%) scale(1.08,.68); } 72% { transform:translateY(-3%) rotate(5deg) scale(.84); } }
+@keyframes apple-bounce { from { transform:translateY(6%) scale(.88,.8); } to { transform:translateY(-7%) scale(.85); } }
+@keyframes banana-swing { from { transform:rotate(-12deg); } to { transform:rotate(14deg); } }
+@keyframes party-cake { to { transform:translateY(3%) scale(.95,.9); filter:brightness(1.1); } }
+@keyframes cupcake-dance { from { transform:rotate(-9deg) scale(.87); } to { transform:rotate(9deg) scale(.95); } }
 .draw-scene:has(.blank) { background:#fff9e7; }
 .drawing h1 { margin:0 auto 16px; font-size:clamp(1.6rem,4vw,2.6rem); line-height:1.15; }
 .draw-list {
@@ -34,6 +83,8 @@ body:has(.drawing) { --page:#ffe3d9; }
   justify-items:center;
   margin-inline:auto;
 }
+.draw-pages { display:flex; justify-content:center; gap:16px; margin-top:16px; }
+#player[data-child="1"] .draw-pages button { min-height:48px; border-radius:24px; padding:8px 24px; color:var(--teal); }
 .draw-choice {
   display:grid;
   justify-items:center;
@@ -166,13 +217,13 @@ body:has(.drawing) { --page:#ffe3d9; }
 }
 @media (max-width:460px) {
   .draw-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .draw-choice canvas,.draw-choice img { width:min(38vw,19dvh,165px); }
+  .draw-choice canvas,.draw-choice img { width:min(38vw,17dvh,165px); }
 }
 @media (orientation:landscape) and (max-height:570px) {
   .drawing { --swatch:clamp(34px,10dvh,48px); }
   .draw-tools img { display:none; }
   .draw-scene { width:min(100%,calc(100dvh - 94px)); }
-  .draw-choice canvas,.draw-choice img { width:22dvh; }
+  .draw-choice canvas,.draw-choice img { width:19dvh; }
   .draw-list { gap:8px; }
   .drawing h1 { margin-bottom:6px; font-size:1.4rem; }
 }

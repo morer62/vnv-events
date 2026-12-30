@@ -28,6 +28,7 @@
       img.src=item.preview?'data:image/png;base64,'+item.preview:ui.base+'mochi-play?drawing='+item.id;
       return img;
     };
+    let page=0;
     function gallery() {
       clear();
       const title=node('h1','',t('¿Qué dibujamos hoy?','What should we draw today?'));
@@ -45,7 +46,11 @@
         sheet.prepend(paper);
         list.append(sheet);
       }
-      for(const art of Object.values(templates)) {
+      const choices=Object.values(templates);
+      const capacity=matchMedia('(max-width:460px)').matches?4:6;
+      const pageCount=Math.ceil(choices.length/capacity);
+      page=Math.min(page,pageCount-1);
+      for(const art of choices.slice(page*capacity,(page+1)*capacity)) {
         const entry=button(label(art),()=>open(art),'draw-choice');
         entry.dataset.art=art.key;
         entry.prepend(preview(art));
@@ -55,7 +60,12 @@
       history.dataset.art='history';
       history.prepend(artwork('drawn'));
       list.append(history);
-      panel.replaceChildren(title,list);
+      const navigation=node('div','draw-pages');
+      for (const [step,text] of [[-1,t('← Atrás','← Back')],[1,t('Más →','More →')]]) {
+        if (page+step<0 || page+step>=pageCount) continue;
+        navigation.append(button(text,()=>{page+=step;gallery();}));
+      }
+      panel.replaceChildren(title,list,navigation);
       speak(title.textContent);
     }
     function wall() {
@@ -213,6 +223,7 @@
         pad.animate();
         say(free?t('¡Qué lindo! ¿Qué es?','Beautiful! What is it?'):t('¡Está vivo!','It’s alive!'));
         canvas.classList.add('alive',art.animation);
+        scene.dataset.animation=art.animation;
         scene.classList.add('alive');
         controls.replaceChildren(button(t('Volver','Back'),gallery,'draw-back'));
         tools.replaceChildren(artwork('cheer'));
