@@ -31,13 +31,29 @@
     let disposed=false, waiting=false, timer, index=0, silent=0, audio=null, choices, rings;
     const delay=ms=>new Promise(resolve=>{timer=setTimeout(resolve,ms);});
     const speak=word=>new Promise(resolve=>ui.speak(word,resolve));
+    let guidance=ui.guideEnabled?.() ?? true;
+    let finishClip=null;
+    section.setGuide=enabled=>{
+      guidance=enabled;
+      if (!guidance && audio && finishClip) {
+        audio.pause();
+        finishClip();
+      }
+    };
     function audioClip(name) {
+      if (!guidance || disposed) return Promise.resolve();
       return new Promise(resolve=>{
         audio=new Audio(base+'mochi/audio/'+name+'-'+lang+'.mp3');
         audio.volume=settings.volume/100;
-        audio.onended=resolve;
-        audio.onerror=resolve;
-        audio.play().catch(resolve);
+        const clip=audio;
+        const complete=()=>{
+          if (finishClip===complete) finishClip=null;
+          clip.onended=clip.onerror=null;
+          resolve();
+        };
+        finishClip=complete;
+        clip.onended=clip.onerror=complete;
+        clip.play().catch(complete);
       });
     }
     function wordSound(i) {
@@ -91,7 +107,7 @@
       while (!heard && !disposed && mic && ++silent<3) {
         await delay(300);
         if (disposed) return;
-        await audioClip('again');
+        if (guidance) await audioClip('again');
         if (disposed) return;
         await wordSound(index);
         if (disposed) return;
@@ -148,7 +164,8 @@
     section.append(video,play);
     const start=()=>{ if (!disposed) video.play().catch(()=>{play.hidden=false;}); };
     if (ui.guided) start();
-    else ui.speak(episode.title[lang],start);
+    else if (guidance) ui.speak(episode.title[lang],start);
+    else start();
     stop(()=>{
       disposed=true;
       clearTimeout(timer);
@@ -156,6 +173,7 @@
       video.removeAttribute('src');
       video.load();
       audio?.pause();
+      finishClip?.();
       window.MochiVoice.stop();
       ui.speak();
     });

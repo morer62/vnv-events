@@ -35,20 +35,46 @@ final class MochiAlbum
     {
         if (strlen($sequence)>65536) throw new DomainException('Invalid mix.');
         $notes=json_decode($sequence,true);
-        if (!is_array($notes) || !array_is_list($notes) || !$notes || count($notes)>4096) {
-            throw new DomainException('Invalid mix.');
-        }
-        $previous=0;
-        foreach ($notes as $note) {
-            if (!is_array($note) || !array_is_list($note) || count($note)!==2
-                || !is_int($note[0]) || $note[0]<$previous || $note[0]>7200000
-                || !is_int($note[1]) || $note[1]<0 || $note[1]>7) {
-                throw new DomainException('Invalid mix.');
+        if (!is_array($notes) || !$notes) throw new DomainException('Invalid mix.');
+        if (!array_is_list($notes)) {
+            $this->validateSong($notes);
+        } else {
+            // Older recordings store pad toggles instead of piano notes.
+            if (count($notes)>4096) throw new DomainException('Invalid mix.');
+            $previous=0;
+            foreach ($notes as $note) {
+                if (!is_array($note) || !array_is_list($note) || count($note)!==2
+                    || !is_int($note[0]) || $note[0]<$previous || $note[0]>7200000
+                    || !is_int($note[1]) || $note[1]<0 || $note[1]>7) {
+                    throw new DomainException('Invalid mix.');
+                }
+                $previous=$note[0];
             }
-            $previous=$note[0];
         }
         $this->db->prepare("INSERT INTO mochi_album(profile_id,kind,label,sequence,created_at) VALUES(?,'dj','Mochi DJ',?,?)")
             ->execute([$profile,json_encode($notes,JSON_THROW_ON_ERROR),time()]);
+    }
+
+    private function validateSong(array $song): void
+    {
+        $duration=$song['duration']??null;
+        $notes=$song['notes']??null;
+        if (count($song)!==3 || ($song['version']??null)!==2
+            || !is_int($duration) || $duration<1 || $duration>180000
+            || !is_array($notes) || !array_is_list($notes) || !$notes || count($notes)>2048) {
+            throw new DomainException('Invalid piano song.');
+        }
+        $previous=0;
+        foreach ($notes as $note) {
+            if (!is_array($note) || !array_is_list($note) || count($note)!==4
+                || !is_int($note[0]) || $note[0]<$previous || $note[0]>=$duration
+                || !is_int($note[1]) || $note[1]<0 || $note[1]>12
+                || !is_int($note[2]) || $note[2]<1 || $note[2]>3000 || $note[0]+$note[2]>$duration
+                || !is_int($note[3]) || $note[3]<0 || $note[3]>2) {
+                throw new DomainException('Invalid piano note.');
+            }
+            $previous=$note[0];
+        }
     }
 
     public function items(int $profile,bool $playback=false): array

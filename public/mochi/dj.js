@@ -1,296 +1,417 @@
 (() => {
   'use strict';
-  const pads=['kick','hat','bass','melody','clap','bubble','shake','horn'];
-  const colors=['#ef8761','#66c7e9','#f3c752','#ae83eb','#f184af','#6fd4cd','#98cd7c','#ffb067'];
-  const labels=[['Bombo','Kick'],['Platillos','Cymbals'],['Bajo','Bass'],['Melodía','Melody'],
-    ['Palmas','Claps'],['Burbujas','Bubbles'],['Maracas','Maracas'],['Trompeta','Trumpet']];
-  // All loops share a 16-step bar. Melodic tones use C major pentatonic.
-  const rhythms=[
-    {icon:'🎉',title:['Fiesta','Party'],pattern:[[0,4,8,12],[2,6,10,14],[0,3,6,8,11,14],[0,2,5,8,10,14],[4,12],[3,7,11,15],[1,5,9,13],[6,14]]},
-    {icon:'🌴',title:['Tropical','Tropical'],pattern:[[0,6,10],[0,4,8,12],[0,5,8,13],[0,3,6,10,12],[4,12],[3,11],[1,3,5,7,9,11,13,15],[3,9,14]]},
-    {icon:'🌙',title:['Suave','Soft'],pattern:[[0,8],[4,12],[0,8],[0,4,8,12],[8],[6,14],[2,10],[4,12]]},
+
+  const instruments = [
+    { name: ['Piano', 'Piano'], harmonics: [1, 0.48, 0.28, 0.14, 0.07], decay: 0.76 },
+    { name: ['Marimba', 'Marimba'], harmonics: [1, 0, 0, 0.42], decay: 0.26 },
+    { name: ['Campanas', 'Bells'], harmonics: [1, 0.24, 0.6, 0.12, 0.25], decay: 1.1 },
   ];
-  const notes=[[0],[0],[0,7,0,12],[0,4,7,9,7,4],[0],[0,7,12],[0],[0,7,4]];
-  const stepSeconds=.15;
-  const gains=[.42,.13,.26,.22,.15,.12,.10,.16];
+  const white = [0, 2, 4, 5, 7, 9, 11, 12];
+  const shortcuts = 'awsedftgyhujk';
+  const maxDuration = 180000;
 
-  function play(ui,recording=null) {
-    const {node,button,artwork,t,settings,base,stop,speak,report}=ui;
-    const panel=node('section','dj-booth');
-    const heading=node('h1','',t('¡Sube el ritmo, ','Turn it up, ')+ui.name+'!');
-    heading.id='title';
-    const stage=node('div','dj-stage');
-    const performers=node('div','dj-band');
-    const desk=node('div','dj-desk');
-    const grid=node('div','dj-pads');
-    const controls=node('div','dj-tools');
-    const status=node('p','dj-status');
-    status.setAttribute('aria-live','polite');
-    const mixer=node('div','dj-rhythms');
-    const active=new Set();
-    const pending=new Set();
-    const punches=[];
-    const samples={};
-    const padButtons=[];
-    let interval,chorus=0,disposed=false,ready=false;
-    let step=0,when=0,theme=settings.calm?2:0,nextTheme=theme,cursor=0;
-    let replay=recording?JSON.parse(recording):null;
-    const figure=artwork('dj');
-    figure.className='dj-host';
-    stage.append(figure,performers);
-    panel.append(heading,stage,mixer,desk,controls,status);
-    const ctx=new AudioContext();
-    const context=ctx;
-    const master=ctx.createGain();
-    master.gain.value=.48*settings.volume/100;
-    const filter=ctx.createBiquadFilter();
-    filter.type='lowpass';
-    filter.frequency.value=12500;
-    const limiter=ctx.createDynamicsCompressor();
-    limiter.threshold.value=-14;
-    limiter.knee.value=9;
-    limiter.ratio.value=10;
-    filter.connect(limiter).connect(master).connect(ctx.destination);
-
-    const load=async key=>{
-      const response=await fetch(base+'mochi/audio/dj-'+key+'.mp3');
-      if (!response.ok) throw Error('Audio');
-      samples[key]=await context.decodeAudioData(await response.arrayBuffer());
-    };
-    Promise.all(pads.filter(key=>key!=='bass').map(load)).then(()=>{
-      ready=true;
-      playButton?.removeAttribute('disabled');
-    }).catch(()=>{status.textContent=t('Toca de nuevo para escuchar.','Tap again to listen.');});
-    let playButton=null;
-    function wake() {
-      if (disposed) return;
-      context.resume().catch(()=>{});
-      if (interval) return;
-      when=context.currentTime+.035;
-      interval=setInterval(schedule,25);
-      schedule();
+  // The first DJ stored pad toggles on a 16-step loop. Keep those songs playable.
+  function legacyPlayer(ui, context, output, toggles) {
+    const pads = ['kick', 'hat', 'bass', 'melody', 'clap', 'bubble', 'shake', 'horn'];
+    const pattern = ui.settings.calm
+      ? [[0, 8], [4, 12], [0, 8], [0, 4, 8, 12], [8], [6, 14], [2, 10], [4, 12]]
+      : [
+          [0, 4, 8, 12],
+          [2, 6, 10, 14],
+          [0, 3, 6, 8, 11, 14],
+          [0, 2, 5, 8, 10, 14],
+          [4, 12],
+          [3, 7, 11, 15],
+          [1, 5, 9, 13],
+          [6, 14],
+        ];
+    const notes = [[0], [0], [0, 7, 0, 12], [0, 4, 7, 9, 7, 4], [0], [0, 7, 12], [0], [0, 7, 4]];
+    const stepSeconds = 0.15;
+    const gains = [0.42, 0.13, 0.26, 0.22, 0.15, 0.12, 0.1, 0.16];
+    const samples = {};
+    const active = new Set();
+    let cursor = 0;
+    const playing = new Set();
+    let step = 0;
+    const ready = Promise.all(
+      pads
+        .filter((key) => key !== 'bass')
+        .map(async (key) => {
+          const response = await fetch(ui.base + 'mochi/audio/dj-' + key + '.mp3');
+          if (!response.ok) throw Error('Audio');
+          samples[key] = await context.decodeAudioData(await response.arrayBuffer());
+        }),
+    );
+    function start() {
+      cursor = step = 0;
+      active.clear();
     }
-    function sample(key,at,rate,volume,limit=1) {
-      const buffer=samples[key];
-      if (!buffer) return;
-      const source=context.createBufferSource();
-      source.buffer=buffer;
-      source.playbackRate.value=rate;
-      const gain=context.createGain();
-      const end=at+Math.min(limit,buffer.duration/rate);
-      gain.gain.setValueAtTime(volume,at);
-      gain.gain.setTargetAtTime(0,Math.max(at,end-.07),.014);
-      source.connect(gain).connect(filter);
-      source.start(at);
-      source.stop(end);
+    function stop() {
+      for (const source of playing) source.stop();
     }
-    function toggle(i) {
-      if (active.has(i)) active.delete(i);
-      else active.add(i);
-      padButtons[i]?.classList.remove("queued");
-      padButtons[i]?.setAttribute('aria-pressed',String(active.has(i)));
-      const dancer=performers.querySelector('[data-pad="'+i+'"]');
-      if (dancer) dancer.remove();
-      else {
-        const character=artwork('dj-'+pads[i]);
-        character.dataset.pad=i;
-        character.style.setProperty('--beat',stepSeconds*4+'s');
-        performers.append(character);
-      }
-    }
-    function schedule() {
-      if (disposed || !ready || document.hidden || context.state!=='running') return;
-      if (when<context.currentTime) when=context.currentTime+.02;
-      while (when<context.currentTime+.09) {
-        const position=step%16;
-        if (!position) theme=nextTheme;
-        if (replay) {
-          while (cursor<replay.length && replay[cursor][0]<=Math.round(step*stepSeconds*1000)) {
-            toggle(replay[cursor++][1]);
-          }
-          if (cursor===replay.length && !active.size) {
-            clearInterval(interval);
-            interval=null;
-            playButton.disabled=false;
-            return;
-          }
-        } else {
-          for (const i of pending) {
-            toggle(i);
-            punches.push([Math.round(step*stepSeconds*1000),i]);
-          }
-          pending.clear();
+    function update(elapsed) {
+      while (step * stepSeconds <= elapsed) {
+        while (cursor < toggles.length && toggles[cursor][0] <= Math.round(step * stepSeconds * 1000)) {
+          const pad = toggles[cursor++][1];
+          if (active.has(pad)) active.delete(pad);
+          else active.add(pad);
         }
+        if (cursor === toggles.length && !active.size) return true;
         for (const i of active) {
-          const pattern=rhythms[theme].pattern[i];
-          const index=pattern.indexOf(position);
-          if (index<0) continue;
-          const semitone=notes[i][index%notes[i].length];
-          const source=i===2?'melody':pads[i];
-          const octave=i===2 ? .25 : i===7 ? .5 : 1;
-          const rate=octave*Math.pow(2,semitone/12);
-          sample(source,when,rate,gains[i],i===2 ? .54 : .46);
-        }
-        if (chorus && position%2===0) {
-          for (const rate of [.31,.39,.46]) sample('bubble',when,rate,.08,.28);
-          chorus--;
-          if (!chorus) panel.classList.remove('singing');
+          const index = pattern[i].indexOf(step % 16);
+          if (index < 0) continue;
+          const source = context.createBufferSource();
+          const gain = context.createGain();
+          source.buffer = samples[i === 2 ? 'melody' : pads[i]];
+          const octave = i === 2 ? 0.25 : i === 7 ? 0.5 : 1;
+          source.playbackRate.value = octave * 2 ** (notes[i][index % notes[i].length] / 12);
+          gain.gain.value = gains[i];
+          source.connect(gain).connect(output);
+          playing.add(source);
+          source.onended = () => playing.delete(source);
+          source.start();
+          source.stop(context.currentTime + (i === 2 ? 0.54 : 0.46));
         }
         step++;
-        when+=stepSeconds;
       }
+      return false;
     }
-    function platter(index) {
-      const disk=node('div','dj-disc');
-      disk.setAttribute('role','slider');
-      disk.tabIndex=0;
-      disk.setAttribute('aria-label',index?t('Filtro','Filter'):t('Disco','Scratch'));
-      disk.setAttribute('aria-valuemin','0');
-      disk.setAttribute('aria-valuemax','100');
-      disk.setAttribute('aria-valuenow','50');
-      disk.append(node('span','disc-label',index?'🎚️':'🎵'));
-      let turn=0,last=null,pointer=null,played=0;
-      function rotate(delta) {
-        turn+=delta;
-        disk.style.transform='rotate('+turn+'deg)';
-        if (index) {
-          const value=Math.max(0,Math.min(100,Number(disk.getAttribute('aria-valuenow'))+delta/3));
-          disk.setAttribute('aria-valuenow',String(Math.round(value)));
-          filter.frequency.setTargetAtTime(350*Math.pow(38,value/100),context.currentTime,.02);
-        } else if (context.currentTime-played>.05) {
-          played=context.currentTime;
-          sample('hat',played,.45+Math.min(2,Math.abs(delta)*.05),.22,.13);
-        }
-      }
-      const angle=event=>{
-        const box=disk.getBoundingClientRect();
-        return Math.atan2(event.clientY-box.y-box.height/2,event.clientX-box.x-box.width/2)*180/Math.PI;
-      };
-      disk.addEventListener('pointerdown',event=>{
-        wake();
-        pointer=event.pointerId;
-        last=angle(event);
-        disk.setPointerCapture(pointer);
-      });
-      disk.addEventListener('pointermove',event=>{
-        if (pointer!==event.pointerId) return;
-        const current=angle(event);
-        rotate((current-last+540)%360-180);
-        last=current;
-      });
-      disk.addEventListener('lostpointercapture',()=>{pointer=null;});
-      disk.addEventListener('keydown',event=>{
-        if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return;
-        event.preventDefault();
-        wake();
-        rotate(['ArrowUp','ArrowRight'].includes(event.key)?15:-15);
-      });
-      return disk;
+    return { ready, start, update, stop };
+  }
+
+  function play(ui, recording = null) {
+    const { node, button, t, settings, stop, speak, report } = ui;
+    const panel = node('section', 'dj-booth');
+    const heading = node('h1', '', 'Mochi DJ');
+    heading.id = 'title';
+    const status = node('p', 'dj-status');
+    status.setAttribute('role', 'status');
+    const keyboard = node('div', 'dj-keyboard');
+    const tools = node('div', 'dj-tools');
+    const choices = node('div', 'dj-instruments');
+    const context = new AudioContext();
+    const output = context.createGain();
+    output.gain.value = settings.volume / 100;
+    output.connect(context.createDynamicsCompressor()).connect(context.destination);
+    const waves = instruments.map(({ harmonics }) =>
+      context.createPeriodicWave(new Float32Array(harmonics.length + 1), new Float32Array([0, ...harmonics])),
+    );
+    const saved = recording && JSON.parse(recording);
+    const legacy = Array.isArray(saved) ? legacyPlayer(ui, context, output, saved) : null;
+    const notes = saved?.notes ?? [];
+    const held = new Map();
+    const sounds = new Set();
+    const keys = [];
+    let playbackCount = 0;
+    let instrument = 0,
+      mode = 'idle',
+      cursor = 0,
+      started = 0,
+      duration = saved?.duration ?? 0;
+    let dirty = false,
+      saving = false,
+      disposed = false,
+      loaded = !legacy;
+    let metronome = false,
+      nextBeat = 0,
+      beat = 0,
+      frame = 0;
+    const clock = () => context.currentTime;
+    const elapsed = () => Math.min(maxDuration, Math.round((clock() - started) * 1000));
+    const timer = node('span', 'dj-clock', '0:00');
+    const hint = t('Toca una tecla.', 'Play a key.');
+
+    function wake() {
+      speak();
+      if (context.state === 'suspended') context.resume().catch(() => {});
     }
 
-    function confetti() {
-      const party=button('🎊',()=>{
-        party.disabled=true;
-        const shower=node('div','dj-confetti');
-        for(let i=0;i<64;i++) {
-          const bit=node('i');
-          bit.style.left=Math.random()*100+'%';
-          bit.style.backgroundColor=colors[i%8];
-          bit.style.animationDelay=Math.random()*.55+'s';
-          shower.append(bit);
-        }
-        stage.append(shower);
-        setTimeout(()=>shower.remove(),3000);
-        setTimeout(()=>{party.disabled=false;},15000);
-      });
-      party.setAttribute('aria-label',t('Confeti','Confetti'));
-      controls.append(party);
+    function tone(key, voice, length = 0) {
+      const oscillator = context.createOscillator();
+      const envelope = context.createGain();
+      const at = clock();
+      const decay = instruments[voice].decay;
+      oscillator.setPeriodicWave(waves[voice]);
+      oscillator.frequency.value = 261.626 * 2 ** (key / 12);
+      envelope.gain.setValueAtTime(0, at);
+      envelope.gain.linearRampToValueAtTime(0.32, at + 0.008);
+      envelope.gain.setTargetAtTime(0, at + 0.008, decay);
+      oscillator.connect(envelope).connect(output);
+      const sound = { key, start: at, end: at + (length || 3000) / 1000, oscillator, envelope };
+      sounds.add(sound);
+      oscillator.onended = () => sounds.delete(sound);
+      oscillator.start(at);
+      oscillator.stop(at + 4);
+      return sound;
     }
 
-    function choose(i) {
+    function release(sound) {
+      if (sound.released) return;
+      sound.released = true;
+      const at = Math.max(clock(), sound.start + 0.095);
+      sound.envelope.gain.cancelScheduledValues(at);
+      sound.envelope.gain.setTargetAtTime(0, at, 0.055);
+      sound.oscillator.stop(at + 0.25);
+    }
+
+    function down(id, key) {
+      if (saved || saving || mode === 'play' || held.has(id)) return;
       wake();
-      nextTheme=i;
-      Array.from(mixer.children).forEach((item,index)=>item.setAttribute('aria-pressed',String(i===index)));
-    }
-    rhythms.forEach((rhythm,i)=>{
-      const style=button(rhythm.icon,()=>choose(i),'dj-style');
-      style.setAttribute('aria-pressed',String(i===theme));
-      style.setAttribute('aria-label',t(...rhythm.title));
-      mixer.append(style);
-    });
-    pads.forEach((key,i)=>{
-      const tile=node('button','dj-pad');
-      tile.type='button';
-      tile.style.setProperty('--pad',colors[i]);
-      tile.setAttribute('aria-label',t(...labels[i]));
-      tile.setAttribute('aria-pressed','false');
-      tile.append(artwork('dj-'+key));
-      const press=()=>{
-        wake();
-        if (pending.has(i)) pending.delete(i);
-        else pending.add(i);
-        tile.classList.toggle('queued',pending.has(i));
-      };
-      tile.addEventListener('pointerdown',event=>{event.preventDefault();press();});
-      tile.addEventListener('click',event=>{if (!event.detail) press();});
-      tile.disabled=!!replay;
-      grid.append(tile);
-      padButtons.push(tile);
-    });
-    desk.append(platter(0),grid,platter(1));
-    if (recording) {
-      playButton=button('▶ '+t('Escuchar','Play'),()=>{
-        cursor=step=0;
-        playButton.disabled=true;
-        for (const i of [...active]) toggle(i);
-        wake();
-      });
-      playButton.disabled=true;
-      controls.append(playButton);
-    } else {
-      if (settings.microphone) {
-        const listen=button('🎙️ '+t('¡Canta conmigo!','Sing with me!'),()=>{
-          wake();
-          listen.disabled=true;
-          speak(t('¡Canta conmigo!','Sing with me!'),async()=>{
-            if (disposed) return;
-            const heard=await window.MochiVoice.listen(true,3200);
-            if (disposed) return;
-            if (heard) {
-              chorus=6;
-              panel.classList.add('singing');
-            }
-            listen.disabled=false;
-          });
-        });
-        controls.append(listen);
+      const sound = tone(key, instrument);
+      held.set(id, sound);
+      keys[key].classList.add('lit');
+      if (mode === 'record' && notes.length < 2048 && elapsed() < maxDuration) {
+        sound.note = [elapsed(), key, 1, instrument];
+        notes.push(sound.note);
+        dirty = true;
       }
-      if (!settings.calm) confetti();
-      const save=button('♫ '+t('Guardar en Mi libro','Save to My Book'),()=>{
-        if (!punches.length || save.disabled) return;
-        save.disabled=true;
-        const end=Math.ceil((step+1)/16)*16*stepSeconds*1000;
-        const sequence=[...punches,...[...active].map(i=>[Math.round(end),i])];
-        report('save-dj',0,{sequence:JSON.stringify(sequence)});
-      });
-      save.classList.add('dj-save');
-      controls.append(save);
     }
-    const onVisibility=()=>{
-      if (document.hidden) context.suspend().catch(()=>{});
-      else if (interval) context.resume().catch(()=>{});
+
+    function up(id) {
+      const sound = held.get(id);
+      if (!sound) return;
+      held.delete(id);
+      if (sound.note) {
+        const start = sound.note[0];
+        sound.note[2] = Math.max(1, Math.min(3000, elapsed() - start));
+        duration = Math.max(duration, start + sound.note[2]);
+      }
+      release(sound);
+    }
+
+    function refresh(message) {
+      const busy = mode !== 'idle';
+      record.textContent =
+        mode === 'record'
+          ? t('■ Detener', '■ Stop')
+          : notes.length
+            ? t('● Añadir', '● Add')
+            : t('● Grabar', '● Record');
+      record.disabled = saving || mode === 'play' || notes.length >= 2048;
+      listen.textContent = mode === 'play' ? t('■ Detener', '■ Stop') : t('▶ Escuchar', '▶ Play');
+      listen.disabled = saving || !loaded || mode === 'record' || (!legacy && !notes.length);
+      save.disabled = busy || !dirty || saving;
+      fresh.disabled = busy || !notes.length || saving;
+      choices.querySelectorAll('button').forEach((item) => (item.disabled = saving || mode === 'play'));
+      panel.dataset.mode = mode;
+      status.textContent = message;
+    }
+
+    function finish() {
+      legacy?.stop();
+      for (const id of held.keys()) up(id);
+      for (const sound of sounds) release(sound);
+      if (mode === 'record') notes.sort((a, b) => a[0] - b[0]);
+      mode = 'idle';
+      timer.textContent = '0:00';
+      refresh(notes.length || legacy ? t('¡Escucha tu canción!', 'Listen to your song!') : hint);
+    }
+
+    function begin(action) {
+      if (mode === action) return finish();
+      if (mode !== 'idle' || saving) return;
+      for (const id of held.keys()) up(id);
+      wake();
+      mode = action;
+      cursor = 0;
+      playbackCount = notes.length;
+      started = clock();
+      nextBeat = started;
+      beat = 0;
+      legacy?.start();
+      // Play only the previous take while recording the new instrument.
+      refresh(
+        action === 'record' ? t('¡Toca para grabar!', 'Play to record!') : t('¡Tu canción!', 'Your song!'),
+      );
+    }
+
+    const record = button('', () => begin('record'), 'dj-record');
+    const listen = button('', () => begin('play'), 'dj-play');
+    const save = button(
+      t('Guardar en Mi libro', 'Save to My Book'),
+      () => {
+        saving = true;
+        refresh(t('Guardando…', 'Saving…'));
+        report('save-dj', 0, { sequence: JSON.stringify({ version: 2, duration, notes }) });
+      },
+      'dj-save',
+    );
+    panel.saved = (ok) => {
+      saving = false;
+      if (ok) dirty = false;
+      refresh(
+        ok
+          ? t('¡Tu canción está en Mi libro!', 'Your song is in My Book!')
+          : t('Inténtalo de nuevo.', 'Try again.'),
+      );
     };
-    document.addEventListener('visibilitychange',onVisibility);
-    stop(()=>{
-      disposed=true;
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange',onVisibility);
-      window.MochiVoice.stop();
-      context.close().catch(()=>{});
+    const fresh = button(
+      t('Nueva', 'New'),
+      () => {
+        if (
+          dirty &&
+          !confirm(t('¿Empezar otra canción sin guardar esta?', 'Start a new song without saving this one?'))
+        )
+          return;
+        finish();
+        notes.length = duration = 0;
+        dirty = false;
+        refresh(hint);
+      },
+      'dj-new',
+    );
+    const tick = button(
+      t('Metrónomo', 'Metronome'),
+      () => {
+        wake();
+        metronome = !metronome;
+        nextBeat = clock();
+        beat = 0;
+        tick.setAttribute('aria-pressed', String(metronome));
+      },
+      'dj-meter',
+    );
+    tick.setAttribute('aria-pressed', 'false');
+    const light = node('span', 'dj-pulse');
+    tick.prepend(light);
+
+    function update() {
+      const at = clock();
+      if (metronome && at >= nextBeat) {
+        const click = context.createOscillator();
+        const gain = context.createGain();
+        click.frequency.value = beat % 4 === 0 ? 1160 : 820;
+        gain.gain.setValueAtTime(0.095, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+        click.connect(gain).connect(output);
+        click.start(at);
+        click.stop(at + 0.05);
+        light.classList.toggle('on', beat % 2 === 0);
+        beat++;
+        nextBeat += 60 / 90;
+        if (nextBeat < at) nextBeat = at + 60 / 90;
+      }
+      if (mode !== 'idle') {
+        const ms = elapsed();
+        const seconds = Math.floor(ms / 1000);
+        timer.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+        if (legacy) {
+          if (legacy.update(ms / 1000)) finish();
+        } else {
+          while (cursor < playbackCount && notes[cursor][0] <= ms) {
+            const [, key, length, voice] = notes[cursor++];
+            tone(key, voice, length);
+          }
+          if (
+            (mode === 'play' && ms >= duration) ||
+            (mode === 'record' && (ms >= maxDuration || notes.length >= 2048))
+          )
+            finish();
+        }
+      }
+      const active = new Set();
+      for (const sound of sounds) {
+        if (!sound.released && sound.end <= at) release(sound);
+        if (!sound.released) active.add(sound.key);
+      }
+      for (const sound of held.values()) active.add(sound.key);
+      keys.forEach((key, i) => key.classList.toggle('lit', active.has(i)));
+      frame = requestAnimationFrame(update);
+    }
+
+    const names = t(
+      ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do'],
+      ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'],
+    );
+    for (let i = 0; i < 13; i++) {
+      const index = white.indexOf(i);
+      const key = node('button', index < 0 ? 'dj-black' : 'dj-white', names[index] ?? '');
+      key.type = 'button';
+      key.setAttribute('aria-label', index < 0 ? names[white.indexOf(i - 1)] + ' ♯' : names[index]);
+      key.style.setProperty('--position', String(index < 0 ? white.indexOf(i - 1) + 1 : index));
+      key.disabled = !!saved;
+      key.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        key.setPointerCapture(event.pointerId);
+        down(event.pointerId, i);
+      });
+      for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        key.addEventListener(name, (event) => up(event.pointerId));
+      }
+      key.addEventListener('click', (event) => {
+        if (!event.detail) {
+          down('tap', i);
+          up('tap');
+        }
+      });
+      keyboard.append(key);
+      keys.push(key);
+    }
+    const keyboardInput = (event) => {
+      const index = shortcuts.indexOf(event.key.toLowerCase());
+      if (index < 0 || event.key.length !== 1 || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.type === 'keyup') up(event.code);
+      else if (!event.repeat) down(event.code, index);
+    };
+    const pause = () => {
+      if (!document.hidden) return;
+      if (mode !== 'idle' || held.size) finish();
+      if (metronome) {
+        metronome = false;
+        tick.setAttribute('aria-pressed', 'false');
+      }
+      context.suspend().catch(() => {});
+    };
+    if (!saved) {
+      instruments.forEach(({ name }, i) => {
+        const choice = button(
+          t(...name),
+          () => {
+            instrument = i;
+            choices
+              .querySelectorAll('button')
+              .forEach((item, n) => item.setAttribute('aria-pressed', String(n === i)));
+          },
+          'dj-instrument',
+        );
+        choice.setAttribute('aria-pressed', String(!i));
+        choices.append(choice);
+      });
+      tools.append(record, listen, tick);
+      document.addEventListener('keydown', keyboardInput);
+      document.addEventListener('keyup', keyboardInput);
+    } else {
+      tools.append(listen);
+    }
+    panel.append(heading, choices, keyboard, tools);
+    const footer = node('div', 'dj-footer');
+    if (!saved) footer.append(save, fresh);
+    footer.append(timer);
+    panel.append(footer, status);
+    refresh(saved ? t('Tu canción', 'Your song') : hint);
+    legacy?.ready
+      .then(() => {
+        if (disposed) return;
+        loaded = true;
+        refresh(t('Tu canción', 'Your song'));
+      })
+      .catch(() => {
+        status.textContent = t('No se pudo cargar la canción.', 'Could not load the song.');
+      });
+    document.addEventListener('visibilitychange', pause);
+    stop(() => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', keyboardInput);
+      document.removeEventListener('keyup', keyboardInput);
+      document.removeEventListener('visibilitychange', pause);
+      context.close().catch(() => {});
       speak();
     });
-    speak(heading.textContent);
+    frame = requestAnimationFrame(update);
+    if (!saved) speak(hint);
     return panel;
   }
-  window.MochiDJ={play};
+
+  window.MochiDJ = { play };
 })();

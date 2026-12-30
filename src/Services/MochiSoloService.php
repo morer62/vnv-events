@@ -96,7 +96,7 @@ final class MochiSoloService
     private function session(string $token, bool $lock=false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new DomainException('Session unavailable.');
-        $fields=$this->family()?',p.avatar,p.communication,p.time_plan,p.challenge_mode,p.show_arrows,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
+        $fields=$this->family()?',p.avatar,p.communication,p.time_plan,p.challenge_mode,p.show_arrows,p.bedtime,p.calm,p.microphone,p.guide_voice,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
         $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name,p.owner_id'.$fields.' FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
@@ -236,6 +236,7 @@ final class MochiSoloService
                 $state['settings']['microphone']=(bool)$row['microphone'];
                 $state['settings']['volume']=(int)$row['volume']/($row['calm']?2:1);
                 $state['settings']['motion']=$row['calm']?0:(int)$row['motion'];
+                $state['settings']['guide_voice']=(bool)$row['guide_voice'];
                 $state['settings']['read_aloud']=(int)$row['read_aloud'];
                 $state['settings']['bedtime_music']=(bool)$row['bedtime_music'];
                 $state['settings']['family_word']=$row['family_word'];
@@ -433,9 +434,13 @@ final class MochiSoloService
                 }
             } elseif (isset($state['time']) && $state['phase']==='STUDIO' && $state['content']==='dj' && $key==='save-dj') {
                 $profile=(int)$this->session($token)['profile_id'];
-                if (empty($state['studio_saved'])) {
+                $mix=hash('sha256',$sequence);
+                if (empty($state['studio_saved']) || ($state['last_mix']??null)!==$mix) {
                     (new MochiAlbum($this->db()))->addMix($profile,$sequence);
-                    (new MochiActivities($this->db()))->finish($state,$profile,0);
+                    $activities=new MochiActivities($this->db());
+                    if (!empty($state['studio_saved'])) $activities->begin($state,$profile,'dj',true);
+                    $activities->finish($state,$profile,0);
+                    $state['last_mix']=$mix;
                     $state['studio_saved']=true;
                 }
                 $event['type']='mix_saved';

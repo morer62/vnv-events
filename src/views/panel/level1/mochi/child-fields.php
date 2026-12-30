@@ -44,6 +44,12 @@ $existing = !empty($fields['username']);
     <label class="bedtime"><input name="show_arrows" type="checkbox" value="1" <?= ($fields['show_arrows']??0)?'checked':'' ?>> <?= $english?'Large on-screen arrows':'Flechas grandes en pantalla' ?></label>
     <label class="bedtime"><input name="calm" type="checkbox" value="1" <?= ($fields['calm']??0)?'checked':'' ?>> Modo calma</label>
     <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
+    <label class="bedtime">
+        <input type="hidden" name="guide_voice" value="0">
+        <input name="guide_voice" type="checkbox" value="1" <?= ($fields['guide_voice']??1)?'checked':'' ?>>
+        <?= $english?'Mochi’s voice':'Voz de Mochi' ?>
+    </label>
+    <p><?= $english?'Hear greetings, hints and instructions. You can still use the microphone, play music and watch videos with sound.':'Activa los saludos, las pistas y las indicaciones. El micrófono, la música y el sonido de los videos se controlan por separado.' ?></p>
     <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>
     <p><strong>Que su voz mueva el juego</strong><br>Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.</p>
     <label>Color de su espacio

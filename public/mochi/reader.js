@@ -5,7 +5,7 @@
     const {base,t,node,button,artwork,settings,stop,report,speak}=ui;
     const lang=ui.language==='es'?0:1;
     const night=ui.bedtime && /^book-[1-3]$/.test(book.id);
-    const reading=Number(settings.read_aloud??1);
+    const reading=settings.guide_voice===false ? 0 : Number(settings.read_aloud??1);
     const mode=night && reading ? 1 : reading;
     const calm=settings.calm || settings.motion<30 || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const view=node('section','book classic-book');
@@ -241,14 +241,8 @@
         mark();
         const token=epoch;
         const start=()=>{if (!disposed && token===epoch) read(first);};
-        const welcome=()=>{
-          if (disposed || paused || token!==epoch) return;
-          audio.src=base+'mochi/audio/intro-'+lang+'.mp3';
-          audio.onended=audio.onerror=start;
-          audio.play().catch(start);
-        };
-        if (ui.resume) speak(t('Aquí nos quedamos.','This is where we stopped.'),start);
-        else speak(book.title[lang],welcome);
+        if (ui.resume) speak(t('Seguimos aquí.','Here we go.'),start);
+        else speak(book.title[lang],start);
       } else if (!turningPage) read(first);
     }
     const canInvite=()=>mode===2 && index%2===0 && prompted!==Math.floor(index/2);

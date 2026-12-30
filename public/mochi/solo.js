@@ -27,7 +27,7 @@
   let activity = false;
   let adultRequest = '';
   let pending = false;
-  let speechTimer = 0;
+  let speechTimer = 0, speechTurn = 0, speechDone = null;
   const queued = [];
   let pollTimer;
   let catalog = false;
@@ -50,7 +50,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -82,30 +82,66 @@
     art.append(...parts.map(emoji));
     return art;
   }
+  function guideEnabled() {
+    return sound && state?.settings?.guide_voice !== false && state?.settings?.volume !== 0;
+  }
+
+  // Prefer a locally installed, higher quality voice in the child's language.
+  // Names and other personal data stay on the device.
+  function localVoice(speech) {
+    const quality = voice => {
+      const name = (voice.name || '')+' '+(voice.voiceURI || '');
+      let score = /premium|enhanced|natural|neural|high.quality/i.test(name) ? 12 : 0;
+      if (/Paulina|Monica|Mónica|Marisol|Luciana|Samantha|Ava|Allison|Serena|Zira|Sabina|Helena|Jenny|Aria/i.test(name)) score+=6;
+      if (/compact|espeak|robot|novelty/i.test(name)) score-=8;
+      if (language==='es' && /es[-_](MX|US|VE|CO)/i.test(voice.lang)) score+=2;
+      return score + Number(Boolean(voice.default));
+    };
+    return speech.getVoices()
+      .filter(voice=>voice.localService===true && voice.lang.toLowerCase().split(/[-_]/)[0]===language)
+      .sort((a,b)=>quality(b)-quality(a))[0];
+  }
+
   function speak(text = '', after) {
+    const current=++speechTurn;
     clearTimeout(speechTimer);
-    if (after) speechTimer=setTimeout(after,Math.max(1800,text.length*90));
+    const enabled=guideEnabled() && !document.hidden && (!state || state.status==='ACTIVE');
+    const volume=Math.max(0,Math.min(1,Number(state?.settings?.volume??70)/100));
+    const done=()=>{
+      if (current!==speechTurn) return;
+      clearTimeout(speechTimer);
+      speechTurn++;
+      speechDone=null;
+      after?.();
+    };
+    speechDone=after ? done : null;
     if (child && window.ReactNativeWebView?.postMessage) {
-      const audible = sound && !document.hidden && state?.settings?.volume !== 0;
-      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:state?.settings?.volume??70,text:audible?text:''}));
+      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:volume*100,text:enabled?text:''}));
+      if (after) speechTimer=setTimeout(done,enabled && text ? Math.max(650,text.length*65) : 0);
       return;
     }
-    const speech = window.speechSynthesis;
-    if (!speech) return;
-    speech.cancel();
-    if (!sound || !text || document.hidden || (state && state.status !== 'ACTIVE')
-      || !window.SpeechSynthesisUtterance) return;
-    // Never fall back to an online voice or to the wrong language.
-    const local = speech.getVoices().find(item =>
-      item.localService === true && item.lang.toLowerCase().split(/[-_]/)[0] === language);
-    if (!local) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = local;
-    utterance.lang = local.lang;
-    utterance.rate = .8;
-    if (after) utterance.onend=()=>{clearTimeout(speechTimer);after();};
-    utterance.volume = Math.max(0, Math.min(1, Number(state?.settings?.volume ?? 70) / 100));
-    if (utterance.volume > 0) speech.speak(utterance);
+    const speech=window.speechSynthesis;
+    speech?.cancel();
+    if (!enabled || !text || !speech || !window.SpeechSynthesisUtterance) {
+      if (after) speechTimer=setTimeout(done,0);
+      return;
+    }
+    const local=localVoice(speech);
+    if (!local) {
+      if (after) speechTimer=setTimeout(done,0);
+      return;
+    }
+    const utterance=new SpeechSynthesisUtterance(text);
+    utterance.voice=local;
+    utterance.lang=local.lang;
+    utterance.rate=0.98;
+    utterance.pitch=1.04;
+    utterance.volume=volume;
+    if (after) {
+      utterance.onend=utterance.onerror=done;
+      speechTimer=setTimeout(done,Math.max(1800,text.length*95));
+    }
+    speech.speak(utterance);
   }
   function vocabulary(words) {
     const list = node('div','scene words');
@@ -334,7 +370,7 @@
       const card=button(label,()=>{
         lastActivity=key;
         progressMark=0;
-        if (!['stories','videos'].includes(shelf)) speak(label);
+        if (!['stories','videos'].includes(shelf) && key!=='dj') speak(label);
         input(key);
       },'circle-card');
       const ring=node('span','ring');
@@ -643,7 +679,7 @@
       resume:state.progress['bookmark-'+state.book.id]||0,replay:()=>render(true)
     }) : films && child ? window.MochiWeekly.play(state.episode,{
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
-      progress,report:input,speak,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
+      progress,report:input,speak,guideEnabled,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : films ? window.MochiVideos.show({
       base, node, button, title, t, settings: state.settings, current: selectedFilm, change: true,
       open: id => { if (child) input('home'); else { selectedFilm = id; render(true); } },
@@ -664,8 +700,8 @@
     revealControls();
     if (child) {
       childClock();
-      if (state?.time?.finished) speak(el('title').textContent);
-      else if (state.phase==='HOME' && !shelf) speak(t('¡Hola, ','Hi, ')+state.display_name+'!');
+      if (state?.time?.finished) speak(t('¡Hasta mañana!','See you tomorrow!'));
+      else if (state.phase==='HOME' && !shelf && !returnVoice) speak(t('¡Hola, ','Hi, ')+state.display_name+'!');
     }
     if (focus && !player.classList.contains('remote-active')) el('title')?.focus({preventScroll:true});
   }
@@ -744,12 +780,18 @@
       if (!response.ok || !body.ok || !Object.hasOwn(body,'state')) throw new Error();
       if (child && !body.state) { location.replace(base+'login'); return; }
       state = body.state;
+      const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
+      if (voiceChanged && previous) {
+        if (!guideEnabled()) speechDone?.();
+        speak();
+        stage.querySelector('.weekly')?.setGuide?.(guideEnabled());
+      }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
       const progressOnly = ['map-start','map-result','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
-      const change = videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
+      const change = (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || (!state?.game_map && previous?.challenge?.board.nivel !== state?.challenge?.board.nivel)
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
@@ -801,15 +843,12 @@
           + t('Día ', 'Day ') + state.lesson.day + ' · ' + minutes + ' min';
       }
       if (data?.key==='save-dj' && state?.studio_saved) {
-        const phrase=t('¡Tu canción ya está en tu libro!','Your song is in your book!');
-        const status=stage.querySelector('.dj-status');
-        if (status) status.textContent=phrase;
-        speak(phrase);
+        stage.querySelector('.dj-booth')?.saved(true);
       }
       connectionLost = false;
       el('notice').replaceChildren();
     } catch {
-      if (data?.key==='save-dj') stage.querySelector('.dj-save')?.removeAttribute('disabled');
+      if (data?.key==='save-dj') stage.querySelector('.dj-booth')?.saved(false);
       showError();
     } finally {
       clearTimeout(timer);
@@ -888,12 +927,12 @@
       speak(t('Tu dibujo quedó guardado.','Your drawing is saved.'));
       return;
     }
-    const homeVoice=t('¡Tu inicio, ','Your home, ')+(state?.display_name||'Mochi')+'!';
+    const homeVoice=t('¿Qué te apetece hacer?', 'What sounds fun?');
     const paths={
-      games:t('¡Volvemos a los juegos!','Back to the games!'),
-      videos:t('¡Volvemos a los videos!','Back to the videos!'),
-      stories:t('Volvemos a los libros.','Back to the books.'),
-      studio:t('¡Volvemos a Mi taller!','Back to My Studio!')
+      games:t('¿Jugamos otra vez?', 'Play again?'),
+      videos:t('¿Cuál vemos?', 'Which one?'),
+      stories:t('¿Otro cuento?', 'Another story?'),
+      studio:t('¿Qué hacemos ahora?', 'What’s next?')
     };
 
     if (tour) {

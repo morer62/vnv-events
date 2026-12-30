@@ -75,6 +75,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/dj.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/leap.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/game-levels.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/arcade-levels.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/guide-voice.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing-voice.sql'));
@@ -382,6 +383,13 @@ check(!isset($album->items($profileB)[0]['sequence']),'No mix payload in the par
 check(!$album->items($profileA,true),'A different child cannot access the mix');
 foreach (['[[0,8]]','[[1,2],[0,1]]','{"audio":"bad"}','[[0,0,"sample"]]'] as $bad) {
     blocked(fn()=>$album->addMix($profileB,$bad),'Reject non-pad data');
+}
+$song='{"version":2,"duration":1250,"notes":[[0,0,500,0],[0,4,400,1],[900,12,350,2]]}';
+$album->addMix($profileB,$song);
+check($album->items($profileB,true)[0]['sequence']===$song,'All layers saved with their original timing');
+check(!$album->items($profileA,true),'Piano recordings remain private');
+foreach (['[0,13,1,0]','[0,1,0,1]','[1249,0,2,0]','[0,0,1,3]','[20,2,40,1],[1,4,40,0]'] as $bad) {
+    blocked(fn()=>$album->addMix($profileB,'{"version":2,"duration":1250,"notes":['.$bad.']}'),'Reject invalid piano data');
 }
 $leap=new \App\Services\MochiChallenges($db);
 check(count($leap::levels())===60,'Original boards');

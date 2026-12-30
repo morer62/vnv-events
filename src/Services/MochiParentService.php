@@ -87,6 +87,11 @@ final class MochiParentService
                     $this->db->prepare('UPDATE mochi_child_profiles SET birth_year=?,avatar=?,communication=?,interests=?,sessions_per_day=?,bedtime=?
                         WHERE id=? AND owner_id=?')->execute([$year,$avatar,$communication,$interests,$daily,(int)isset($input['bedtime']),$profileId,$ownerId]);
                 }
+                if (isset($input['guide_voice'])) {
+                    if (!in_array($input['guide_voice'],['0','1',0,1],true)) throw new DomainException('Invalid guide setting.');
+                    $this->db->prepare('UPDATE mochi_child_profiles SET guide_voice=? WHERE id=? AND owner_id=?')
+                        ->execute([(int)$input['guide_voice'],$profileId,$ownerId]);
+                }
                 if (isset($input['challenge_mode'])) {
                     if (!in_array($input['challenge_mode'],['easy','challenge'],true)) throw new DomainException('Invalid game mode.');
                     $this->db->prepare('UPDATE mochi_child_profiles SET challenge_mode=?,show_arrows=? WHERE id=? AND owner_id=?')
