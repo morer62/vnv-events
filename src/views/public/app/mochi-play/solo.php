@@ -5,19 +5,20 @@ use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
 $csrf = MochiPlaySite::csrf();
+$english=($_SESSION['mochi_solo']['language']??$_GET['lang']??'es')==='en';
 if (isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']) {
     header('Permissions-Policy: camera=(), microphone=(self), geolocation=()');
 }
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 ?>
 <!doctype html>
-<html lang="es">
+<html lang="<?= $english?'en':'es' ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
-    <title>Mochi · Juegos y videos</title>
+    <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=guided2">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
@@ -44,22 +45,22 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
 <div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-child="<?= $child?'1':'0' ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <header>
-        <div class="brand"><img alt="" src="<?= MochiPlaySite::path('mochi/art/wave.webp') ?>" width="56" height="56"> Mochi <b id="brand-word">Juega</b></div>
+        <div class="brand"><img alt="" src="<?= MochiPlaySite::path('mochi/art/wave.webp') ?>" width="56" height="56"> Mochi <b id="brand-word"><?= $english?'Play':'Juega' ?></b></div>
         <div class="tools">
-            <?php if (!$child): ?><a id="adult-access" href="<?= MochiPlaySite::path('login') ?>">Acceso de adultos</a><?php endif; ?>
+            <?php if (!$child): ?><a id="adult-access" href="<?= MochiPlaySite::path('login') ?>"><?= $english?'Adult login':'Acceso de adultos' ?></a><?php endif; ?>
             <?php if ($child): ?>
-                <button type="button" id="lock" aria-label="Cerrar sesión"><span class="lock-icon" aria-hidden="true"></span></button>
+                <button type="button" id="lock" aria-label="<?= $english?'Sign out':'Cerrar sesión' ?>"><span class="lock-icon" aria-hidden="true"></span></button>
                 <div id="sun" aria-hidden="true"><span></span></div>
             <?php endif; ?>
-            <button type="button" id="home" hidden>Volver</button>
+            <button type="button" id="home" hidden><?= $english?'Back':'Volver' ?></button>
             <button type="button" id="sound-toggle" aria-pressed="false">
-                <span aria-hidden="true">♪</span> <span id="sound-text">Voz</span>
+                <span aria-hidden="true">♪</span> <span id="sound-text"><?= $english?'Voice':'Voz' ?></span>
             </button>
         </div>
     </header>
     <main id="stage" aria-labelledby="title">
-        <h1 id="title" tabindex="-1">Un momento…</h1>
-        <noscript>Activa JavaScript para jugar. Enable JavaScript to play.</noscript>
+        <h1 id="title" tabindex="-1"><?= $english?'One moment…':'Un momento…' ?></h1>
+        <noscript><?= $english?'Enable JavaScript to play.':'Activa JavaScript para jugar.' ?></noscript>
     </main>
     <div id="notice" role="status" aria-live="polite"></div>
     <?php if ($child): ?>
@@ -78,7 +79,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <?php endif; ?>
     <footer>
         <span id="session"></span>
-        <button type="button" id="reset" hidden>Otra demostración</button>
+        <button type="button" id="reset" hidden><?= $english?'Another demo':'Otra demostración' ?></button>
     </footer>
 </div>
 </body>
