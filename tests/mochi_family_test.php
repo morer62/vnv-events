@@ -74,6 +74,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/album.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/dj.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/leap.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/game-levels.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/arcade-levels.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing-voice.sql'));

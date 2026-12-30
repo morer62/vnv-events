@@ -232,11 +232,11 @@ async function create(p,name){
   await pond.locator('#jugar').filter({hasText:'nivel 2'}).waitFor();
   await pond.locator('[data-n="1"]').click();
   await pond.locator('#jugar').click();
-  await child.waitForTimeout(850);
+  await child.waitForTimeout(1000);
   await snap(child,'leap');
   for(const key of ['Down','Down','Left','Left','Up','Up']) {
     await child.keyboard.press('Arrow'+key);
-    await child.waitForTimeout(245);
+    await child.waitForTimeout(330);
   }
   await pond.locator('#fin.on').waitFor();
   await pond.locator('#sig:not(:disabled)').click();
@@ -254,32 +254,25 @@ async function create(p,name){
     await cars.locator('#volver').click();
     await child.locator('.circle-card').first().waitFor();
   }
-  for(let i=4;i<=6;i++) {
-    await press(child,'.circle-card:nth-child('+i+')');
-    await child.locator('.adventure canvas').waitFor();
-    await child.locator('.adventure canvas').click();
-    if (i===5) {
-      await child.locator('.finish-actions').waitFor({timeout:12000});
-      await child.locator('.round-score').waitFor();
-      await snap(child,'city');
-      await child.locator('.play-again').tap();
-      await child.locator('.sky canvas').waitFor();
-    }
-    await child.waitForTimeout(140);
-    assert(await child.locator('.adventure canvas').evaluate(c=>c.width>0&&c.height>0));
+  for(let i=4;i<=8;i++) {
+    if (i===7) await press(child,'.shelf-nav button');
+    await press(child,'.circle-card:nth-child('+(i>6?i-6:i)+')');
+    const game=child.frameLocator('iframe');
+    await game.locator('#jugar').click();
+    await game.locator('body:not(.menu) #c').waitFor();
+    await game.locator('#mon').waitFor({state:'attached'});
+    await child.waitForTimeout(300);
+    assert.notEqual(await game.locator('#mon').textContent(),'');
+    assert(await game.locator('canvas#c').evaluate(c=>c.width>0&&c.height>0));
     await snap(child,'game-'+i);
-    await press(child,'#home');
+    await game.locator('#volver').click();
+    await game.locator('#volver').click();
     await child.locator('.circle-card').first().waitFor();
   }
   await press(child,'.shelf-nav button');
-  await press(child,'.circle-card:first-child');
-  await child.locator('.adventure canvas').waitFor();
-  await press(child,'#home');
-  await child.locator('.circle-card').first().waitFor();
-  await press(child,'.shelf-nav button');
   await press(child,'.circle-card:nth-child(4)');
-  await child.locator('.adventure canvas').waitFor();
-  await press(child,'#home');
+  await child.frameLocator('iframe').locator('#jugar').waitFor();
+  await child.frameLocator('iframe').locator('#volver').click();
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await press(child,'.tile-videos');

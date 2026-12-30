@@ -12,12 +12,15 @@ final class MochiActivities
         'leap'=>['¡Ayuda!','Help!'],
         'cars'=>['¡Vamos!','Go!'], 'blocks'=>['¡Más!','More!'],
         'flight'=>['¡Arriba!','Up!'], 'bouncing-ball'=>['¡Salta!','Jump!'],
-        'color-balloons'=>['¡Pum!','Pop!'], 'stars'=>['¡Luz!','Light!'],
+        'color-balloons'=>['¡Pum!','Pop!'], 'stars'=>['¡Fuego!','Fire!'],
     ];
 
     public function __construct(private PDO $db) {}
 
-    public const LEVELS = ['cars'=>20,'leap'=>60];
+    public const LEVELS = [
+        'cars'=>20,'leap'=>60,'flight'=>20,'blocks'=>20,
+        'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>20,
+    ];
 
     public function map(int $profile,string $game): array
     {

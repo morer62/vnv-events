@@ -570,6 +570,7 @@
       audio,
     });
     const { T, AJ, J, actualiza, pinta, pintaHud, arranca } = game;
+    cv.setAttribute('aria-label',game.title || document.title);
     const FOTO = game.portrait;
 
     $('volver').lastElementChild.textContent = T.v;
@@ -654,6 +655,7 @@
     function menu(sale) {
       resetVoice();
       if (motorG) motorG.gain.value = 0;
+      game.stop?.();
       J.modo = 'menu';
       oye = false;
       document.body.classList.add('menu');
@@ -805,7 +807,7 @@
         if (J.modo !== 'menu' && !$('fin').classList.contains('on')) {
           actualiza(dt);
           pintaHud();
-          pinta(dt);
+          pinta?.(dt);
         }
         pintaFiesta(dt);
       }

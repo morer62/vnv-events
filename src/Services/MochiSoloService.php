@@ -211,7 +211,7 @@ final class MochiSoloService
                     $action='resume-book';
                 }
                 $finish=$module==='videos' && !empty($options[$state['content']]['finish']);
-                $racing=($state['content']??'')==='cars' && !empty($state['map_level']) && empty($state['round_finished']);
+                $racing=isset($state['game_map']) && ($state['content']??'')!=='leap' && !empty($state['map_level']) && empty($state['round_finished']);
                 $state['time']=$clock->tick($row,$touch,$module,$action,$finish,$racing);
                 if ($state['phase']==='STATION' && !$state['time']['refills']
                     && !$state['time']['modules']['games']['seconds'] && !$state['time']['modules']['studio']['seconds']) {
