@@ -213,12 +213,17 @@
     const frame=node('iframe');
     frame.title=t(...window.MochiStudio.items[state.content]);
     frame.src=base+'mochi-play?solo=1&workshop=1';
+    if (state.content==='numbers') frame.dataset.practiceQueue='true';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
     frame.addEventListener('workshop-exit',()=>input('home'),{once:true});
     const receive=event=>{
       if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
       if (event.data.type==='speak') speak(event.data.word);
       else if (event.data.type==='activity') activity=true;
+      else if (event.data.type==='practice' && state.content==='numbers') {
+        const {key,label,value}=event.data.word;
+        input('practice',value,{label:key,sequence:label});
+      }
     };
     window.addEventListener('message',receive);
     stopFilm=()=>window.removeEventListener('message',receive);
@@ -826,7 +831,7 @@
     }
     if (focus && !player.classList.contains('remote-active')) el('title')?.focus({preventScroll:true});
   }
-  // A turn keeps its original ID until the server confirms it. Store game controls only.
+  // A turn keeps its original ID until the server confirms it. Store only game controls and completed number activities.
   const turnPrefix = () => 'mochi:turn:' + state.drawing_scope + ':';
   let turnTime = 0;
   function saveTurn(turn) {
@@ -852,7 +857,8 @@
         if (!key?.startsWith(prefix)) continue;
         const turn = JSON.parse(localStorage.getItem(key));
         if (turn?.action !== 'solo_input' || !turn.game || key !== prefix + turn.input_id) continue;
-        if (!isGameAction(turn.key) || !Object.hasOwn(window.MochiGames.games,turn.game)) continue;
+        const practice=turn.game==='numbers' && turn.key==='practice';
+        if (!practice && (!isGameAction(turn.key) || !Object.hasOwn(window.MochiGames.games,turn.game))) continue;
         turns.push(turn);
       }
       turns.sort((a, b) => a.time - b.time);
@@ -865,7 +871,8 @@
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
     const turn={action:'solo_input',key,percent,...extra,input_id:crypto.randomUUID()};
-    if (child && state.phase==='ARCADE' && state.game_map && isGameAction(key)) {
+    const practice=key==='practice' && state.phase==='STUDIO' && state.content==='numbers';
+    if (child && (practice || (state.phase==='ARCADE' && state.game_map && isGameAction(key)))) {
       turn.game=state.content;
       turn.time=turnTime=Math.max(Date.now(),turnTime+1);
       // Merge only turns still waiting in memory. An in-flight ID must never change its value.
@@ -903,7 +910,7 @@
   function showError() {
     if (child) {
       connectionLost=true;
-      if (['ARCADE','GAME','LESSON','CONTINUE','MISSION','REWARD'].includes(state?.phase)) {
+      if (['ARCADE','GAME','LESSON','CONTINUE','MISSION','REWARD','STUDIO'].includes(state?.phase)) {
         el('notice').replaceChildren();
         return;
       }
@@ -946,7 +953,7 @@
     }
     try {
       const config = {credentials:'same-origin', cache:'no-store', signal:timeout.signal};
-      if (data?.key?.startsWith('friend-') || data?.key?.startsWith('map-')) config.keepalive=true;
+      if (data?.game) config.keepalive=true;
       const touch = activity;
       activity = false;
       const video = stage.querySelector('video');
@@ -1001,6 +1008,8 @@
         state={...state,phase:'HOME',content:null,game_map:null};
       }
       if (child && !previous && !initialView) restorePlace();
+      // On reload, apply pending levels before the workshop reads its saved progress.
+      if (!stage.querySelector('section') && queued[0]?.key==='practice') return;
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
       const limitsChanged=previous?.time?.limited!==state?.time?.limited;
       if (voiceChanged && previous) {
@@ -1010,7 +1019,7 @@
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = data?.key==='practice' || data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
       const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)

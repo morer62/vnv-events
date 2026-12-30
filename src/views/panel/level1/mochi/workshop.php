@@ -13,7 +13,13 @@ $wFields='<input type="hidden" name="csrf" value="'.$esc($csrf).'"><input type="
     <?php endforeach; ?>
     <h3><?= $wT('Números','Numbers') ?></h3>
     <?php foreach (['contar'=>['Contar','Count'],'trazar'=>['Escribir números','Write numbers'],'mas'=>['¿Dónde hay más?','Which has more?'],'junta'=>['Juntar','Put together'],'quita'=>['Quitar','Take away'],'diez'=>['Llegar a 10','Make 10']] as $key=>$title): ?>
-        <p><?= $wT(...$title) ?> · <?= $wT('Nivel','Level') ?> <?= 1+($wReport['e']->{'n'.$key}??0) ?></p>
+        <?php
+        $completed=(int)($wReport['e']->{'n'.$key}??0);
+        $total=\App\Services\MochiWorkshop::NUMBER_LEVELS;
+        ?>
+        <p><?= $wT(...$title) ?> · <?= $completed >= $total
+            ? $wT('Completado','Completed').' · '.$total.'/'.$total
+            : $wT('Nivel','Level').' '.($completed+1).$wT(' de ',' of ').$total ?></p>
     <?php endforeach; ?>
     <h3><?= $wT('Ciencias en casa','Science at home') ?></h3>
     <form method="post">

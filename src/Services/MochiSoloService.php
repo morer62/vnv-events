@@ -448,7 +448,8 @@ final class MochiSoloService
                 if ($persist) $this->db()->commit();
                 return $this->view($state);
             }
-            if ($gameKey!=='' && ($state['phase']!=='ARCADE' || ($state['content']??'')!==$gameKey)) {
+            $numberPractice=$gameKey==='numbers' && $key==='practice' && $state['phase']==='STUDIO';
+            if ($gameKey!=='' && ((!$numberPractice && $state['phase']!=='ARCADE') || ($state['content']??'')!==$gameKey)) {
                 throw new DomainException('Game no longer active.');
             }
             if ($persist && $gameKey==='') {
@@ -555,6 +556,13 @@ final class MochiSoloService
                 } else {
                     $event['type']='mission_move';
                 }
+            } elseif ($numberPractice) {
+                if (!str_starts_with($label,'n') || $label==='name' || $percent>MochiWorkshop::NUMBER_LEVELS) {
+                    throw new DomainException('Invalid number practice.');
+                }
+                $profile=(int)$this->session($token)['profile_id'];
+                (new MochiWorkshop($this->db()))->practice($profile,['key'=>$label,'value'=>$percent,'label'=>$sequence]);
+                $event['type']='number_practice';
             } elseif (isset($state['time']) && $state['phase']==='STUDIO' && $state['content']==='dj' && $key==='save-dj') {
                 $profile=(int)$this->session($token)['profile_id'];
                 $mix=hash('sha256',$sequence);

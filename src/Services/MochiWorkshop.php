@@ -9,6 +9,8 @@ use DateTimeImmutable;
 
 final class MochiWorkshop
 {
+    public const NUMBER_LEVELS = 10;
+
     public function __construct(private PDO $db) {}
 
     private function run(string $sql,array $args=[]): \PDOStatement

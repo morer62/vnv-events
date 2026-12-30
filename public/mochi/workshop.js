@@ -57,7 +57,14 @@
   const guarda = () => {
     $('e').innerHTML = EST + G.s;
   };
-  const complete = (key, label) => send('practice', { key, label, value: G.e[key] || 0 });
+  function complete(key, label) {
+    const value = G.e[key] || 0;
+    if (config.entry === 'numbers' && window.frameElement?.dataset.practiceQueue) {
+      tell('practice', { key, label, value: Math.min(value, totalNiveles) });
+    } else {
+      send('practice', { key, label, value });
+    }
+  }
   const inicio = () => {
     queue.then(() => window.frameElement?.dispatchEvent(new Event('workshop-exit')));
   };
@@ -326,9 +333,14 @@
     if (!fijo) scrollTo(0, 0);
     requestAnimationFrame(() => m.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }));
   }
-  $('v').onclick = () =>
-    document.querySelector('.bien')?.remove() ||
-    (atras ? atras() : aviso(_('Aquí vuelve al inicio del niño', 'This goes back to the child’s home')));
+  $('v').onclick = () => {
+    const dialog = document.querySelector('.bien');
+    if (dialog) {
+      dialog.remove();
+      if (config.entry === 'numbers') numeros();
+    } else if (atras) atras();
+    else aviso(_('Aquí vuelve al inicio del niño', 'This goes back to the child’s home'));
+  };
   addEventListener('keydown', (e) => {
     if (e.key === 'OK') {
       e.preventDefault();
@@ -1309,35 +1321,50 @@
         .join('') +
       '</g></svg>',
   ];
+  const totalNiveles = Number(config.levels);
+  const nivelActual = (k) => Math.min(G.e['n' + k] || 0, totalNiveles - 1);
+  const terminado = (k) => G.e['n' + k] >= totalNiveles;
+  const textoNivel = (k) => _('Nivel ', 'Level ') + (nivelActual(k) + 1) + _(' de ', ' of ') + totalNiveles;
+  const verNumeros = [_('Ver los números', 'See numbers'), numeros];
+
   function numeros() {
-    pon(
-      _('Números', 'Numbers'),
-      `<div class="bolas">${NU.map(([k, t], i) => `<button class="bola"><i>${icn[i]}</i>${t}<small>${_('Nivel', 'Level')} ${(G.e['n' + k] || 0) + 1}</small></button>`).join('')}</div>`,
-      inicio,
-    );
+    const cards = NU.map(([k, t], i) => {
+      const done = terminado(k);
+      const badge = done ? '✓ ' + totalNiveles + '/' + totalNiveles : textoNivel(k);
+      return `<button class="bola"><i>${icn[i]}</i>${t}<small class="${done ? 'done' : ''}">${badge}</small></button>`;
+    });
+    pon(_('Números', 'Numbers'), `<div class="bolas">${cards.join('')}</div>`, inicio);
     on('.bola', (b, i) => (NU[i][0] === 'trazar' ? trazaN() : serie(NU[i][0])));
   }
-  function trazaN() {
+
+  function finNumeros(k, stars) {
+    const all = NU.every(([id]) => terminado(id));
+    premio(
+      all ? _('¡Completaste Números!', 'You finished Numbers!') : _('¡Lo lograste!', 'You did it!'),
+      all
+        ? _('¡Terminaste las seis actividades!', 'You finished all six activities!')
+        : _(`¡Completaste los ${totalNiveles} niveles!`, `You finished all ${totalNiveles} levels!`),
+      [verNumeros, [_('Practicar de nuevo', 'Practice again'), () => (k === 'trazar' ? trazaN() : serie(k))]],
+      stars,
+    );
+  }
+
+  function trazaN(d = terminado('trazar') ? 0 : nivelActual('trazar')) {
     if (!touch) return unavailable();
-    const v = G.e.ntrazar || 0,
-      d = v % 10;
     pon(_('Escribe el ', 'Write number ') + d, fija(), numeros, 1);
     di(String(d));
     const n = innerWidth < 600 ? 3 : 5,
       f = (a) =>
-        Array.from({ length: n }, (_, j) => ({ t: String(d), g: a + (j ? 1 : 0) > 2 ? 2 : a + (j ? 1 : 0) }));
+        Array.from({ length: n }, (_, j) => ({ t: String(d), g: Math.min(2, a + (j ? 1 : 0)) }));
     CU = cuaderno($('c'), [f(0), f(1)], () =>
       luego(() => {
-        G.e.ntrazar = v + 1;
+        G.e.ntrazar = Math.max(G.e.ntrazar || 0, d + 1);
         complete('ntrazar', _('Escribir números', 'Write numbers'));
-        const s = (d + 1) % 10;
+        if (d + 1 === totalNiveles) return finNumeros('trazar', 2);
         premio(
           _('¡Muy bien!', 'Well done!'),
           _('Ya escribes el ', 'You can write ') + d + '.',
-          [
-            [_('Sigue el ', 'Next: ') + s, trazaN],
-            [_('Ver los números', 'See numbers'), numeros],
-          ],
+          [[_('Sigue el ', 'Next: ') + (d + 1), () => trazaN(d + 1)], verNumeros],
           2,
         );
       }, 700),
@@ -1346,8 +1373,9 @@
   const az = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   let ult = '';
   function serie(k, q = 0, fa = 0) {
-    const nv = G.e['n' + k] || 0,
-      mx = Math.min(k === 'contar' ? 20 : 10, k === 'contar' ? 5 + nv * 3 : 5 + nv * 2),
+    const nv = nivelActual(k),
+      mx = 5 + Math.ceil(nv * 15 / (totalNiveles - 1)),
+      min = Math.max(1, mx - 9),
       o = OB[az(0, OB.length - 1)],
       O = (c = '', s = '') => `<div class="ob ${c}">${fig(o)}<span>${s}</span></div>`,
       rep = (n, c) => Array.from({ length: n }, () => O(c)).join('');
@@ -1359,18 +1387,18 @@
       op = null,
       g = 0;
     do {
-      a = az(1, mx);
-      b = az(1, mx);
+      a = az(min, mx);
+      b = az(min, mx);
       if (k === 'junta') {
-        a = az(1, mx - 1);
-        b = az(1, Math.min(mx - a, mx - 1));
-        r = a + b;
+        r = az(Math.max(2, min), mx);
+        a = az(1, r - 1);
+        b = r - a;
       } else if (k === 'quita') {
-        a = az(2, mx);
+        a = az(Math.max(2, min), mx);
         b = az(1, a - 1);
         r = a - b;
       } else if (k === 'diez') {
-        a = az(nv ? 1 : 5, 9);
+        a = az(nv === totalNiveles - 1 ? 0 : Math.max(1, 5 - nv), 9);
         r = 10 - a;
       } else if (k === 'mas') {
         r = Math.max(a, b);
@@ -1380,6 +1408,10 @@
         (k === 'mas' && (a === b || (nv < 2 && Math.abs(a - b) < 2)))) &&
       g++ < 40
     );
+    if (k === 'mas' && a === b) {
+      b = a === mx ? a - 1 : a + 1;
+      r = Math.max(a, b);
+    }
     ult = k + a + '-' + (k === 'contar' || k === 'diez' ? '' : b);
     if (k === 'contar') {
       t = _('¿Cuántos hay?', 'How many are there?');
@@ -1410,7 +1442,7 @@
     }
     pon(
       NU.find((z) => z[0] === k)[1],
-      `<div class="pts" role="img" aria-label="${q + 1}/5">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < q ? 'y' : i === q ? 'h' : ''}"></i>`).join('')}</div><p class="preg">${t}</p><div class="esc tj${k !== 'mas' && k !== 'junta' && (k === 'quita' ? a : a) < 7 ? ' pocos' : ''}">${h}</div>${op ? `<div class="ops">${op.map((v) => `<button data-v="${v}">${v}</button>`).join('')}</div>` : ''}`,
+      `<div class="pts" role="img" aria-label="${q + 1}/5">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < q ? 'y' : i === q ? 'h' : ''}"></i>`).join('')}</div><p class="preg">${t}</p><div class="esc tj${k !== 'mas' && k !== 'junta' && a < 7 ? ' pocos' : ''}">${h}</div>${op ? `<div class="ops">${op.map((v) => `<button data-v="${v}">${v}</button>`).join('')}</div>` : ''}`,
       numeros,
     );
     di(t);
@@ -1441,9 +1473,10 @@
       m.querySelectorAll('button').forEach((x) => (x.disabled = true));
       luego(() => {
         if (q < 4) return serie(k, q + 1, fa);
-        const su = fa <= 1;
+        const su = fa <= 1 && !terminado(k);
         if (su) G.e['n' + k] = nv + 1;
         complete('n' + k, NU.find((z) => z[0] === k)[1].replace(/[¿?]/g, ''));
+        if (terminado(k)) return finNumeros(k, su ? 3 : 2);
         premio(
           su ? _('¡Lo lograste!', 'You did it!') : _('¡Buen trabajo!', 'Good work!'),
           su
@@ -1451,7 +1484,7 @@
             : _('Practica una vez más y subes de nivel.', 'Practice once more to level up.'),
           [
             [_('¡Seguir!', 'Keep going!'), () => serie(k)],
-            [_('Ver los números', 'See numbers'), numeros],
+            verNumeros,
           ],
           su ? 3 : 2,
         );

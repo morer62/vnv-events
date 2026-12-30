@@ -114,17 +114,24 @@ main {
 main.cen {
   min-height: calc(100svh - 84px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
 }
 .bola {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  text-wrap: balance;
   justify-items: center;
   gap: 8px;
   font-weight: 600;
   font-size: clamp(19px, 2.6vw, 25px);
 }
 .bola i {
-  width: min(38vw, 196px);
+  width: min(38vw, 196px, 100%);
   aspect-ratio: 1;
   border-radius: 50%;
   background: #fff;
@@ -146,7 +153,12 @@ main.cen {
   font-weight: 600;
   background: #ffffffa8;
   border-radius: 99px;
-  padding: 2px 12px;
+  padding: 2px 10px;
+  align-self: end;
+}
+.bola small.done {
+  background: var(--verde);
+  color: white;
 }
 .tj {
   background: #fff;
@@ -452,6 +464,7 @@ main.cen {
   box-shadow: 0 4px 0 #1b3a4b26;
 }
 .bien {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   position: fixed;
   inset: 0;
   z-index: 9;
@@ -467,6 +480,8 @@ main.cen {
   text-align: center;
   max-width: 460px;
   width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
 }
 .bien h2 {
   font-size: 42px;
@@ -725,6 +740,34 @@ ul {
   overscroll-behavior: none;
 }
 @media (max-width: 480px) {
+  .bolas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bola {
+    font-size: clamp(16px, 4.8vw, 19px);
+  }
+  .ops {
+    gap: 10px;
+  }
+  .ops button {
+    min-width: 0;
+    padding-inline: 0;
+  }
+  .esc {
+    padding: 12px;
+    gap: 8px;
+  }
+  .esc .gr {
+    min-width: 0;
+    gap: 5px;
+    padding: 6px;
+  }
+  .gr .ob {
+    width: clamp(32px, 9vw, 44px);
+  }
+  .esc .sig {
+    font-size: 34px;
+  }
   .volver {
     font-size: 16px;
     padding: 11px;
@@ -732,6 +775,11 @@ ul {
   header {
     padding-inline: 9px;
     gap: 8px;
+  }
+  header h1 {
+    min-width: 0;
+    font-size: clamp(16px, 5vw, 20px);
+    overflow-wrap: anywhere;
   }
   .est {
     padding: 8px 10px;
