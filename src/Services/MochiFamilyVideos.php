@@ -226,4 +226,53 @@ final class MochiFamilyVideos
         };
         MochiPrograms::stream(self::directory($id).'/'.$file);
     }
+    public function familyForChild(int $owner,array $options): array
+    {
+        $items=[];
+        $art=[];
+        $audio=[];
+        foreach (MochiPrograms::episodes() as $episode) {
+            foreach ($episode['words'] as $language) {
+                foreach ($language as $i=>$word) {
+                    $art[mb_strtolower($word)]=$episode['art'][$i];
+                    $audio[mb_strtolower($word)]=$episode['audio'][$i]??null;
+                }
+            }
+        }
+        foreach ($this->listing($owner) as $row) {
+            $id=$row['id'];
+            if ($row['status']!=='saved' || empty($options[$id]['enabled'])) continue;
+            $words=json_decode($row['words'],true,8,JSON_THROW_ON_ERROR);
+            $items[]=['id'=>$id,'title'=>[$row['title'],$row['title']],'family'=>true,
+                'words'=>[$words,$words],'duration'=>(int)$row['duration'],
+                'art'=>array_map(fn($word)=>$art[mb_strtolower($word)]??null,$words),
+                'audio'=>array_map(fn($word)=>$audio[mb_strtolower($word)]??null,$words),
+                'audio_only'=>(bool)$row['audio_only'],'resume'=>(int)$options[$id]['seconds']];
+        }
+        return $items;
+    }
+
+    public function finish(int $owner,int $profile,string $key,bool $finish): void
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        if (!isset($this->catalog($owner)[$key])) throw new DomainException('Video unavailable.');
+        $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled,finish) VALUES(?,?,?,?)
+            ON CONFLICT(profile_id,video_key) DO UPDATE SET finish=excluded.finish')
+            ->execute([$profile,$key,(int)!str_starts_with($key,'family-'),(int)$finish]);
+    }
+
+    public function position(int $profile,string $key,int $seconds): void
+    {
+        $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled,seconds) VALUES(?,?,?,?)
+            ON CONFLICT(profile_id,video_key) DO UPDATE SET seconds=excluded.seconds')
+            ->execute([$profile,$key,(int)!str_starts_with($key,'family-'),max(0,min(1800,$seconds))]);
+    }
+
+    public function childMedia(int $owner,int $profile,string $id,string $part): never
+    {
+        if (empty($this->options($profile)[$id]['enabled']) || $this->get($owner,$id)['status']!=='saved') {
+            throw new DomainException('Video unavailable.');
+        }
+        $this->media($owner,$id,$part);
+    }
 }

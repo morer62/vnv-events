@@ -31,6 +31,8 @@ try {
         $id=(string)($input['id']??'');
         if ($action==='toggle' && is_bool($input['enabled']??null)) {
             $library->toggle($ownerId,(int)$input['profile'],$id,$input['enabled']);
+        } elseif ($action==='finish' && is_bool($input['enabled']??null)) {
+            $library->finish($ownerId,(int)$input['profile'],$id,$input['enabled']);
         } elseif ($action==='begin') {
             $result['id']=$library->begin($ownerId,(string)$input['name'],(int)$input['bytes'],($input['permission']??false)===true);
         } elseif ($action==='status') {

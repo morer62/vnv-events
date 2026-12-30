@@ -37,7 +37,7 @@
     const id = input.closest('[data-id]').dataset.id;
     input.disabled = true;
     try {
-      await send('toggle', {id, profile: Number(input.dataset.profile), enabled: input.checked});
+      await send(input.dataset.action || 'toggle', {id, profile: Number(input.dataset.profile), enabled: input.checked});
       status.textContent = t('Guardado', 'Saved');
     } catch {
       input.checked = !input.checked;

@@ -54,7 +54,7 @@ final class MochiTimeService
     }
 
     /** Account for the last active module once per profile, even with several open screens. */
-    public function tick(array $row,bool $touch,?string $module,string $action=''): array
+    public function tick(array $row,bool $touch,?string $module,string $action='',bool $finishVideo=false): array
     {
         $now=($this->clock)();
         $profile=(int)$row['profile_id'];
@@ -75,8 +75,8 @@ final class MochiTimeService
             $left=max(0,$limits[$previous]-(int)$d[$previous]);
             $charged=max(0,min($left,min($now,$idleAt)-$last));
             $d[$previous]+=$charged;
-            if ($previous!=='draw' && $left>0 && $charged===$left && ($module===$previous || ($mission && $previous==='studio')) && $action!=='home') {
-                $d['grace_until']=$last+$left+60;
+            if ($previous!=='draw' && ($previous!=='videos' || $finishVideo) && $left>0 && $charged===$left && ($module===$previous || ($mission && $previous==='studio')) && $action!=='home') {
+                $d['grace_until']=$last+$left+($previous==='videos'?1800:60);
                 $d['grace_session']=$session;
                 $d['grace_module']=$module;
             }
@@ -89,7 +89,7 @@ final class MochiTimeService
             $d['grace_until']=0;
             $d['grace_session']=$d['grace_module']=null;
         }
-        $grace=$ownGrace && $d['grace_until']>$now;
+        $grace=$ownGrace && $d['grace_until']>$now && ($module!=='videos' || $finishVideo);
         $bedtime=(int)$d['bedtime_session']===$session && $row['bedtime'] && $module==='stories' && $action!=='home';
         if ((int)$d['bedtime_session']===$session && !$bedtime) $d['bedtime_session']=null;
         if (($action==='resume-book' || ($action==='start' && !$d['bedtime_used'])) && $module==='stories' && $row['bedtime']) {
@@ -153,7 +153,7 @@ final class MochiTimeService
 
     public function record(int $profile,string $key,int $percent): void
     {
-        if (!preg_match('/^(paint|letters|write|book-(?:[1-9]|10)|story-[a-f0-9]{16}|episode-(?:[1-9]|10)|custom-[a-f0-9]{16}|day-[1-7]|animales(-muestra)?|semana-[1-7]|flight|cars|stars|blocks|bouncing-ball|jumping-car|color-balloons|lane-run)$/D',$key)
+        if (!preg_match('/^(paint|letters|write|book-(?:[1-9]|10)|story-[a-f0-9]{16}|episode-(?:[1-9]|10)|custom-[a-f0-9]{16}|family-[a-f0-9]{16}|day-[1-7]|animales(-muestra)?|semana-[1-7]|flight|cars|stars|blocks|bouncing-ball|jumping-car|color-balloons|lane-run)$/D',$key)
             || $percent<0 || $percent>100) throw new DomainException('Invalid activity.');
         $this->db->prepare('INSERT INTO mochi_content_progress(profile_id,content_key,percent,updated_at)
             VALUES(?,?,?,?) ON CONFLICT(profile_id,content_key) DO UPDATE SET

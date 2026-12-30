@@ -42,3 +42,4 @@
 .fv-info progress { width: 100%; accent-color: var(--teal); }
 .fv-info .button { margin-top: 12px; }
 @media (max-width:480px) { .fv-words { grid-template-columns: 1fr 1fr; } }
+.fv-finish summary { cursor: pointer; font-size: .9rem; padding: 12px 0 2px; color: var(--teal); }

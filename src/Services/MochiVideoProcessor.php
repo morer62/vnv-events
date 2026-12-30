@@ -43,10 +43,12 @@ final class MochiVideoProcessor
                 imagewebp($image,$path,88);
                 continue;
             }
+            $temp=$dir.'/frame.jpg';
             $this->convert($dir.'/clip.mp4',['-ss',(string)($duration*$fraction),'-frames:v','1',
-                '-vf','scale=640:480:force_original_aspect_ratio=decrease','-c:v','libwebp','-quality','88',$path]);
-            $image=@imagecreatefromwebp($path);
-            if (!$image) continue;
+                '-vf','scale=640:480:force_original_aspect_ratio=decrease','-c:v','mjpeg','-q:v','2',$temp]);
+            $image=@imagecreatefromjpeg($temp);
+            if (is_file($temp)) unlink($temp);
+            if (!$image || !imagewebp($image,$path,88)) continue;
             $sample=imagescale($image,96,54);
             $detail=0;
             $light=0;

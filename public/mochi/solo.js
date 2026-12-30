@@ -342,7 +342,7 @@
       const card=button(label,()=>{
         lastActivity=key;
         progressMark=0;
-        if (shelf!=='stories') speak(label);
+        if (!['stories','videos'].includes(shelf)) speak(label);
         input(key);
       },'circle-card');
       const ring=node('span','ring');
@@ -376,12 +376,36 @@
       add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
       for (const [key,game] of Object.entries(window.MochiGames.games)) add(key,t(...game.title),artwork(game.art));
     } else {
+      panel.firstChild.textContent=t('Mis videos','My videos');
+      const family=state.family_videos||[];
       const week=Math.floor((state.episodes.length-1)/5);
       const active=state.episodes.slice(week*5);
-      for (const episode of active) add(episode.id,t(...episode.title),artwork(episode.art[0]));
+      grid.remove();
+      const addGroup=(items,heading,isFamily)=>{
+        if (!items.length) return;
+        const group=node('div','circles '+(isFamily?'family-circles':'mochi-circles'));
+        panel.append(node('h2','video-heading',heading),group);
+        for (const episode of items) {
+          const art=artwork(episode.art?.[0]||'videos');
+          if (isFamily) art.src=base+'mochi-play?family_video='+episode.id+'&part=cover';
+          const card=add(episode.id,t(...episode.title),art);
+          card.dataset.video=episode.id;
+          if (isFamily) card.firstChild.append(node('span','family-heart','♥'));
+          if (episode.resume) card.classList.add('resume');
+          if (episode.pinned) card.classList.add('today');
+          group.append(card);
+        }
+      };
+      addGroup(family,t('De mi familia','From my family'),true);
+      addGroup(active,t('De Mochi','From Mochi'),false);
       const next=active.find(item=>state.progress[item.id]!==100);
-      if (next) cards[active.indexOf(next)].classList.add('today');
-      const favorites=state.episodes.filter(item=>state.progress[item.id]===100);
+      if (next && !panel.querySelector('.today')) panel.querySelector('[data-video="'+next.id+'"]').classList.add('today');
+      if (!cards.length) {
+        const empty=node('div','empty-videos');
+        empty.append(artwork('videos'),node('p','',t('¡Pronto hay videos nuevos!','New videos coming soon!')));
+        panel.append(empty);
+      }
+      const favorites=state.episodes.filter(item=>state.progress[item.id]===100 && !active.includes(item));
       if (favorites.length) {
         const list=node('details','favorites');
         list.append(node('summary','',t('Mis favoritos','My favorites')));
@@ -394,9 +418,10 @@
         list.append(group);
         panel.append(list);
       }
+      return panel;
     }
     const compact=smallShelf.matches;
-    const size=shelf==='videos'?5:compact?4:6;
+    const size=compact?4:6;
     page=Math.min(page,Math.floor((cards.length-1)/size));
     grid.append(...cards.slice(page*size,(page+1)*size));
     if (cards.length>size) {
@@ -702,13 +727,15 @@
       const config = {credentials:'same-origin', cache:'no-store', signal:timeout.signal};
       const touch = activity;
       activity = false;
+      const video = stage.querySelector('video');
+      const position=video && !video.ended && Number.isFinite(video.currentTime) ? Math.floor(video.currentTime) : null;
       if (data) {
+        if (position!==null) data.at=position;
         config.method = 'POST';
         config.body = new URLSearchParams({...data, csrf});
       }
-      const video = stage.querySelector('video');
       const playing = !!video && !video.paused && !video.ended;
-      const response = await fetch(base + 'api/mochi/play' + (data ? '' : '?role=solo'+(playing?'&playing=1':'')+(touch?'&touch=1':'')), config);
+      const response = await fetch(base + 'api/mochi/play' + (data ? '' : '?role=solo'+(playing?'&playing=1':'')+(touch?'&touch=1':'')+(position!==null?'&at='+position:'')), config);
       const body = await response.json();
       if (data?.action==='child_exit') {
         if (!response.ok || !body.ok) {
@@ -729,8 +756,10 @@
       state = body.state;
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = ['bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
-      const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
+      const progressOnly = ['video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
+        && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
+      const change = videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || previous?.challenge?.board.nivel !== state?.challenge?.board.nivel
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
@@ -759,6 +788,9 @@
           }
         }
         render(Boolean(data || previous));
+        if (previous?.phase==='VIDEO' && state?.time?.expired) {
+          speak(t('Guardé tu lugar. Seguimos mañana.','I saved your place. See you tomorrow.'));
+        }
         if (returnVoice && state?.phase==='HOME') {
           speak(returnVoice);
           returnVoice='';

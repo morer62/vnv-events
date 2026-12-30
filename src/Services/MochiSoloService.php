@@ -55,6 +55,17 @@ final class MochiSoloService
         MochiPlaySite::forgetChild();
     }
 
+    public function familyMedia(string $token,string $id,string $part): never
+    {
+        $state=$_SESSION['mochi_solo']??null;
+        if (!$state || $state['demo']) throw new DomainException('Video unavailable.');
+        $row=$this->session($token);
+        if ($row['status']!=='ACTIVE' || ($part!=='cover' && ($state['phase']!=='VIDEO' || $state['content']!==$id))) {
+            throw new DomainException('Video unavailable.');
+        }
+        (new MochiFamilyVideos($this->db()))->childMedia((int)$row['owner_id'],(int)$row['profile_id'],$id,$part);
+    }
+
     public function drawing(string $token,int $id): never
     {
         $row=$this->session($token);
@@ -185,6 +196,9 @@ final class MochiSoloService
             $state['revision']=max((int)$row['state_revision'],$state['revision']);
             if ($this->family()) {
                 $clock=new MochiTimeService($this->db());
+                $library=new MochiFamilyVideos($this->db());
+                $profile=(int)$row['profile_id'];
+                $options=$library->options($profile);
                 $module=$action==='home'?null:match ($state['phase']) {
                     'MISSION'=>'mission',
                     'VIDEO'=>'videos',
@@ -196,7 +210,8 @@ final class MochiSoloService
                 if ($module==='stories' && $action==='start' && !empty($state['progress']['bookmark-'.$state['content']])) {
                     $action='resume-book';
                 }
-                $state['time']=$clock->tick($row,$touch,$module,$action);
+                $finish=$module==='videos' && !empty($options[$state['content']]['finish']);
+                $state['time']=$clock->tick($row,$touch,$module,$action,$finish);
                 if ($state['phase']==='STATION' && !$state['time']['refills']
                     && !$state['time']['modules']['games']['seconds'] && !$state['time']['modules']['studio']['seconds']) {
                     $state['time']['expired']=true;
@@ -221,7 +236,6 @@ final class MochiSoloService
                 $state['settings']['bedtime_music']=(bool)$row['bedtime_music'];
                 $state['settings']['family_word']=$row['family_word'];
                 $state['settings']['writing_level']=(int)$row['writing_level'];
-                $profile=(int)$row['profile_id'];
                 if (in_array($state['phase'],['ARCADE','STUDIO'],true) && !empty($state['round_id'])) {
                     (new MochiActivities($this->db()))->measure($state,$profile,$state['time']['charged']);
                 }
@@ -251,7 +265,12 @@ final class MochiSoloService
                 }
                 $state['books']=(new MochiPrograms($this->db()))->books();
                 $state['episodes']=(new MochiFamilyVideos($this->db()))->weekly($profile,$state['progress']);
-                if ($state['phase']==='VIDEO' && !in_array($state['content'],array_column($state['episodes'],'id'),true)) {
+                foreach ($state['episodes'] as &$episode) {
+                    $episode['resume']=(int)($options[$episode['id']]['seconds']??0);
+                }
+                unset($episode);
+                $state['family_videos']=$library->familyForChild((int)$row['owner_id'],$options);
+                if ($state['phase']==='VIDEO' && !in_array($state['content'],array_column(array_merge($state['episodes'],$state['family_videos']),'id'),true)) {
                     $action='home';
                     $state['revision']++;
                 }
@@ -287,7 +306,15 @@ final class MochiSoloService
         return $state;
     }
 
-    public function state(string $token,bool $playing=false,bool $activity=false): ?array
+    private function rememberPosition(string $token,?int $seconds): void
+    {
+        $state=$_SESSION['mochi_solo']??null;
+        if ($seconds===null || !$state || $state['phase']!=='VIDEO' || $state['demo'] || !empty($state['word_index'])) return;
+        $profile=(int)$this->session($token)['profile_id'];
+        (new MochiFamilyVideos($this->db()))->position($profile,$state['content'],$seconds);
+    }
+
+    public function state(string $token,bool $playing=false,bool $activity=false,?int $position=null): ?array
     {
         if (!$this->family() || empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {
             $s=$this->current($token);
@@ -295,6 +322,7 @@ final class MochiSoloService
         }
         $this->db()->beginTransaction();
         try {
+            $this->rememberPosition($token,$position);
             $touch=$activity || ($playing && ($_SESSION['mochi_solo']['phase']??'')==='VIDEO');
             $s=$this->current($token,true,$touch);
             $this->db()->commit();
@@ -306,7 +334,7 @@ final class MochiSoloService
         }
     }
 
-    public function input(string $token,string $key,int $revision,string $id,int $percent=0,string $label='',string $image='',string $sequence=''): ?array
+    public function input(string $token,string $key,int $revision,string $id,int $percent=0,string $label='',string $image='',string $sequence='',?int $position=null): ?array
     {
         if (!preg_match('/^[a-f0-9-]{36}$/D',$id) || !preg_match('/^[a-z0-9-]{1,32}$/D',$key)) {
             throw new DomainException('Invalid input.');
@@ -314,6 +342,7 @@ final class MochiSoloService
         $persist=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo'];
         if ($persist) $this->db()->beginTransaction();
         try {
+            if ($persist && $this->family()) $this->rememberPosition($token,$position);
             $state=$this->current($token,true,true);
             if (!$state) throw new DomainException('Session unavailable.');
             if ($state['demo'] && $key==='reset') {
@@ -428,20 +457,27 @@ final class MochiSoloService
                 }
                 $event['type']='content_progress';
                 if ($state['phase']==='VIDEO') $percent=min(45,$percent);
+            } elseif ($key==='video-complete' && isset($state['time']) && $state['phase']==='VIDEO'
+                && empty($state['episode']['words'][0])) {
+                $event['type']='content_progress';
+                $content=$state['content'];
+                $percent=100;
             } elseif (isset($state['time']) && $state['phase']==='VIDEO' && preg_match('/^word-([1-5])$/D',$key,$match)) {
                 $index=(int)$match[1];
                 if ($index!==($state['word_index']??0)+1 || !in_array($percent,[0,1],true)) {
                     throw new DomainException('Invalid word.');
                 }
                 $video=$state['episode'];
-                $word=$video['words'][$state['language']==='en'?1:0][$index-1];
+                $words=$video['words'][$state['language']==='en'?1:0];
+                if (!isset($words[$index-1])) throw new DomainException('Invalid word.');
+                $word=$words[$index-1];
                 if ($video['id']==='episode-10' && $index===1) $word=$state['settings']['family_word'];
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiActivities($this->db()))->voice($state,$profile,$word,(bool)$percent && $state['settings']['microphone']);
                 $state['word_index']=$index;
                 $content=$state['content'];
                 $event['type']='word_turn';
-                $percent=50+$index*10;
+                $percent=50+intdiv($index*50,count($words));
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && in_array($key,['round-end','again','voice-yes','voice-no'],true)) {
                 $activities=new MochiActivities($this->db());
                 $profile=(int)$this->session($token)['profile_id'];
@@ -490,6 +526,9 @@ final class MochiSoloService
                     } elseif ($state['game']) {
                         $progressKey=$game;
                         $percent=min(100,$state['rounds']*20);
+                    }
+                    if ($progressKey && $state['phase']==='VIDEO' && $percent===100) {
+                        (new MochiFamilyVideos($this->db()))->position($profile,$progressKey,0);
                     }
                     if ($progressKey) {
                         if ($state['phase']==='BOOK' && $percent===100) {
@@ -552,7 +591,7 @@ final class MochiSoloService
                 $event['type']='content_start';
                 return $event;
             }
-            foreach ($s['episodes'] as $video) {
+            foreach (array_merge($s['episodes'],$s['family_videos']??[]) as $video) {
                 if ($video['id']!==$key) continue;
                 $s['phase']='VIDEO';
                 $s['word_index']=0;

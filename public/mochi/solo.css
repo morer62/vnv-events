@@ -619,3 +619,10 @@ body:has(.dj-booth) { --page:#e8f5f5; }
   #player.guided .sky-head { font-size:1rem; padding-inline:12px; }
   #player.guided .adventure { padding-top:70px; }
 }
+.video-heading { text-align:center; font-size:clamp(1.3rem,3vw,2rem); margin:1.4rem 0 1rem; }
+.family-circles .ring img { object-fit:cover; }
+.family-heart { position:absolute; bottom:0; left:0; background:#fff7ed; color:#cf405b; font-size:1.65rem; width:42px; height:42px; border-radius:50%; display:grid; place-items:center; box-shadow:0 2px 5px #3c47501f; }
+.videos .circle-card { overflow-wrap:anywhere; }
+.empty-videos { text-align:center; font-size:clamp(1.6rem,4vw,2.5rem); }
+.empty-videos img { width:min(240px,50vw); }
+.weekly .word-choice img { object-fit:cover; }
