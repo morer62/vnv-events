@@ -320,6 +320,12 @@ body:has(#fin.on) #c { visibility:hidden; }
   .blocks #fin #picture { width:34dvh; margin-bottom:8px; }
   .blocks #fin .estrellas { margin:4px 0; }
 }
+
+@media (max-width:480px) {
+  .bouncing-ball .hud .dato,.flight .hud .dato { font-size:clamp(13px,3.7vw,16px); padding:7px 9px; }
+  .bouncing-ball .hud,.flight .hud { padding:0 8px; gap:6px; }
+  .bouncing-ball .hud .redondo,.flight .hud .redondo { width:36px; height:36px; }
+}
 #cocheMapa {
   position: absolute;
   width: 108px;

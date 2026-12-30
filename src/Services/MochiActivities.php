@@ -39,7 +39,13 @@ final class MochiActivities
             $q->execute([$profile]);
             $next=max($next,1+(int)$q->fetchColumn());
         }
-        return ['n'=>min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
+        $map=['n'=>min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
+        if ($game==='bouncing-ball') {
+            $q=$this->db->prepare("SELECT substr(content_key,8),percent FROM mochi_content_progress WHERE profile_id=? AND content_key LIKE 'height-%'");
+            $q->execute([$profile]);
+            $map['heights']=(object)$q->fetchAll(PDO::FETCH_KEY_PAIR);
+        }
+        return $map;
     }
 
     public function startLevel(array &$state,int $profile,int $level): void
@@ -71,6 +77,9 @@ final class MochiActivities
             $q=$this->db->prepare('INSERT INTO mochi_leap_attempts(profile_id,level,result,happened_at) VALUES(?,?,?,?)');
             for ($i=0;$i<$falls;$i++) $q->execute([$profile,$level,'fall',time()]);
             $q->execute([$profile,$level,'win',time()]);
+        }
+        if ($game==='bouncing-ball') {
+            (new MochiTimeService($this->db))->record($profile,'height-'.$level,min(14+$level,$falls));
         }
         $state['game_map']=$this->map($profile,$game);
     }
