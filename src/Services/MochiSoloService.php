@@ -168,6 +168,7 @@ final class MochiSoloService
     {
         $state['seconds_remaining']=$state['time']['seconds']??max(0,$state['expires']-time());
         $state['lesson']=MochiLesson::view($state['lesson_state'],$state['step'],$state['language']);
+        if (($state['content']??'')!=='paint') unset($state['drawing_templates']);
         unset($state['run'],$state['round_id'],$state['round_started'],$state['lesson_state'],$state['session_id'],$state['last_key'],$state['last_time'],$state['last_input'],$state['expires'],$state['adult_id'],$state['child_id']);
         return $state;
     }
@@ -234,6 +235,7 @@ final class MochiSoloService
                 $state['books']=(new MochiPrograms($this->db()))->books();
                 $state['episodes']=(new MochiPrograms($this->db()))->available($state['progress']);
                 $state['drawing_scope']=MochiDrawings::scope($row);
+                if (($state['content']??'')==='paint') $state['drawing_templates']??=(new MochiDrawingTemplates($this->db()))->all();
                 $state['album']=(new MochiAlbum($this->db()))->items($profile,($state['content']??'')==='album');
                 $state['words']=[];
                 $locale=$row['language']==='en'?1:0;
@@ -487,7 +489,7 @@ final class MochiSoloService
         $event=['type'=>'home_navigation','requested'=>null,'correct'=>null,'assisted'=>null];
         if ($key==='home') {
             $s['phase']='HOME';
-            unset($s['content'],$s['episode'],$s['word_index'],$s['book']);
+            unset($s['content'],$s['episode'],$s['word_index'],$s['book'],$s['drawing_templates']);
             $s['game']=null;
             $s['expected']=null;
             return $event;

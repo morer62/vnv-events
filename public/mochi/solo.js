@@ -535,7 +535,7 @@
     const content = child && active && ['STATION','MISSION','REWARD'].includes(state.phase)
       ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
       : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
-      t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,store:drawStore,
+      t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,store:drawStore,templates:state.drawing_templates,
       speak,report:input,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},

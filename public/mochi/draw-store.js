@@ -52,7 +52,8 @@
       small.getContext('2d').drawImage(canvas,0,0,180,180);
       const draft={
         drawing_id:item.drawing_id,template:item.template,label:item.label,version:++item.version,
-        completed:item.completed?1:0,strokes:JSON.stringify(item.strokes),preview:small.toDataURL('image/png').split(',')[1]
+        completed:item.completed?1:0,voice_asked:item.voice_asked?1:0,
+        strokes:JSON.stringify(item.strokes),preview:small.toDataURL('image/png').split(',')[1]
       };
       cache.set(item.drawing_id,item);
       pending.set(item.drawing_id,draft);

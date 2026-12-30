@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiPrograms','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -75,6 +75,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/dj.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/leap.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing-voice.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);

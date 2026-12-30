@@ -18,7 +18,7 @@ final class MochiDrawings
 
     public function read(int $profile,string $key): array
     {
-        $query=$this->db->prepare("SELECT drawing_id,template,version,strokes,completed FROM mochi_album
+        $query=$this->db->prepare("SELECT drawing_id,template,version,strokes,completed,voice_asked FROM mochi_album
             WHERE profile_id=? AND drawing_id=? AND kind='paint'");
         $query->execute([$profile,$key]);
         $item=$query->fetch(PDO::FETCH_ASSOC);
@@ -50,6 +50,7 @@ final class MochiDrawings
         $label=trim((string)($data['label']??''));
         $version=filter_var($data['version']??null,FILTER_VALIDATE_INT);
         $done=(int)(($data['completed']??'')==='1');
+        $asked=(int)(($data['voice_asked']??'')==='1');
         $raw=(string)($data['strokes']??'');
         $preview=(string)($data['preview']??'');
         if (!preg_match('/^[a-f0-9-]{36}$/D',$key) || !preg_match('/^[a-z0-9-]{1,40}$/D',$template)
@@ -68,14 +69,14 @@ final class MochiDrawings
         $thumbnail=ob_get_clean();
 
         $now=time();
-        $sql="INSERT INTO mochi_album(profile_id,kind,label,drawing,created_at,drawing_id,template,strokes,version,completed,updated_at)
-            VALUES(?,'paint',?,?,?,?,?,?,?,?,?)
+        $sql="INSERT INTO mochi_album(profile_id,kind,label,drawing,created_at,drawing_id,template,strokes,version,completed,updated_at,voice_asked)
+            VALUES(?,'paint',?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(profile_id,drawing_id) DO UPDATE SET
                 drawing=excluded.drawing,strokes=excluded.strokes,version=excluded.version,
-                completed=excluded.completed,updated_at=excluded.updated_at
+                completed=excluded.completed,updated_at=excluded.updated_at,voice_asked=max(voice_asked,excluded.voice_asked)
             WHERE mochi_album.kind='paint' AND mochi_album.completed=0
                 AND mochi_album.template=excluded.template AND mochi_album.version<excluded.version";
-        $this->db->prepare($sql)->execute([$profile,$label,$thumbnail,$now,$key,$template,$raw,$version,$done,$now]);
+        $this->db->prepare($sql)->execute([$profile,$label,$thumbnail,$now,$key,$template,$raw,$version,$done,$now,$asked]);
         $query=$this->db->prepare('SELECT id,kind,version,completed,label,template,drawing_id,updated_at FROM mochi_album WHERE profile_id=? AND drawing_id=?');
         $query->execute([$profile,$key]);
         $record=$query->fetch(PDO::FETCH_ASSOC);

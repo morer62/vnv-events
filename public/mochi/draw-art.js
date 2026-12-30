@@ -224,5 +224,18 @@
     part(circle(240,87,30),'la cereza','the cherry',0,4)
   ],ctx=>face(ctx,240,324,1.24));
 
-  window.MochiArt={templates,add,part,face,oval,circle};
+  function polygon(points) {
+    const path=new Path2D();
+    path.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2) path.lineTo(points[i],points[i+1]);
+    path.closePath();
+    return path;
+  }
+  function include(items) {
+    for (const item of items) {
+      const parts=item.regions.map(region=>({...region,path:polygon(region.points)}));
+      add('custom-'+item.id,item.name_es,item.name_en,parts,null,'custom');
+    }
+  }
+  window.MochiArt={templates,polygon,include};
 })();

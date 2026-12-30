@@ -19,6 +19,17 @@ $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $url = static fn(string $path): string => $esc(MochiPlaySite::path($path));
 $panel = $url('panel/mochi');
+if ($families && isset($_GET['drawing_data'])) {
+    $profile=(int)($_GET['profile']??0);
+    $family->child($ownerId,$profile);
+    $db=(new \App\Repositories\Connection())->pdo();
+    $drawing=(new \App\Services\MochiDrawings($db))->read($profile,(string)$_GET['drawing_data']);
+    $templates=(new \App\Services\MochiDrawingTemplates($db))->all();
+    header('Cache-Control: private, no-store');
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['drawing'=>$drawing,'templates'=>$templates],JSON_THROW_ON_ERROR);
+    exit;
+}
 if ($families && isset($_GET['creation'])) {
     (new \App\Services\MochiAlbum((new \App\Repositories\Connection())->pdo()))->display($ownerId,(int)$_GET['profile'],(int)$_GET['creation'],true);
 }
@@ -35,6 +46,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($action==='pdf') $stats->pdf($ownerId,$profileId);
             $stats->review($ownerId,$profileId,(string)$_POST['word'],(int)$_POST['result']);
             $notice='Avance actualizado.';
+        } elseif ($action==='title-creation' && $families) {
+            (new \App\Services\MochiDrawings((new \App\Repositories\Connection())->pdo()))
+                ->rename($ownerId,$profileId,(int)$_POST['creation_id'],(string)$_POST['title']);
+            $notice='Título actualizado.';
+        } elseif ($admin && in_array($action,['new-template','publish-template'],true)) {
+            $templates=new \App\Services\MochiDrawingTemplates((new \App\Repositories\Connection())->pdo());
+            if ($action==='new-template') $templates->create($ownerId,$_POST);
+            else $templates->publish($ownerId,(int)$_POST['template_id']);
+            $notice=$action==='new-template' && ($_POST['publish']??'')!=='1'?'Borrador guardado.':'Dibujo publicado.';
         } elseif ($action==='remove-creation' && $families) {
             (new \App\Services\MochiAlbum((new \App\Repositories\Connection())->pdo()))->remove($ownerId,$profileId,(int)$_POST['creation_id']);
             $notice='Creación eliminada.';
@@ -100,10 +120,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $_SESSION['mochi_parent_notice'] = $notice;
         $anchor = match ($action) {
             'book','publish-book'=>'#books',
+            'new-template','publish-template'=>'#drawings',
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
-            'profile','copy-plan','skip-leap','remove-creation','review' => '#profile-'.$profileId,
+            'profile','copy-plan','skip-leap','remove-creation','title-creation','review' => '#profile-'.$profileId,
             default => '#sessions',
         };
         header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
@@ -164,7 +185,7 @@ $navigation = [
     ],
 ];
 if ($admin) {
-    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#programs','Videos','videos'],['#books','Cuentos','book']];
+    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#programs','Videos','videos'],['#books','Cuentos','book'],['#drawings','Dibujar','family']];
 }
 ?>
 <!doctype html>
@@ -174,7 +195,13 @@ if ($admin) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · Panel familiar</title>
-    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-pond') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=draw') ?>">
+    <?php if ($families): ?>
+        <script defer src="<?= $url('mochi/ink.js?v=5') ?>"></script>
+        <script defer src="<?= $url('mochi/draw-art.js?v=4') ?>"></script>
+        <script defer src="<?= $url('mochi/draw-print.js?v=1') ?>"></script>
+        <?php if ($admin): ?><script defer src="<?= $url('mochi/draw-editor.js?v=1') ?>"></script><?php endif; ?>
+    <?php endif; ?>
     <script>
         // A child must never see an adult dashboard restored from browser history.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -269,7 +296,10 @@ if ($admin) {
                 </div>
             </section>
             <?php if (!$families) require __DIR__ . '/week.php'; ?>
-            <?php if ($admin) require __DIR__.'/programs.php'; ?>
+            <?php if ($admin): ?>
+                <?php require __DIR__.'/programs.php'; ?>
+                <?php require __DIR__.'/drawings.php'; ?>
+            <?php endif; ?>
             <?php if ($families): ?>
                 <section class="section card" id="adventures">
                     <h2>Aventuras<?= $admin?' · Todas las familias':'' ?></h2>

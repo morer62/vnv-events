@@ -24,7 +24,7 @@ body:has(.drawing) { --page:#ffe3d9; }
 #player[data-child="1"] .brush-sizes button { padding:0; min-height:42px; min-width:42px; border-radius:50%; background:#fbf7ef; display:grid; place-items:center; }
 .brush-sizes span { aspect-ratio:1; background:var(--ink); border-radius:50%; }
 .brush-sizes button[aria-pressed=true],.draw-controls button[aria-pressed=true] { outline:3px solid var(--teal); }
-.draw-scene .workpad.alive.blank { animation:hop 1.6s ease-in-out infinite alternate; }
+.draw-scene .workpad.alive.blank,.draw-scene .workpad.alive.custom { animation:hop 1.6s ease-in-out infinite alternate; }
 .draw-scene[data-animation="fish"],.draw-scene[data-animation="octopus"] {
   background:radial-gradient(circle at 13% 42%,#ffffffa0 0 8px,transparent 9px),
     radial-gradient(circle at 20% 34%,#ffffffa0 0 5px,transparent 6px),

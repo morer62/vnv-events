@@ -507,3 +507,15 @@ body.mochi-parent {
 .mochi-parent .time-plan legend { font-size:1rem; font-weight:650; color:#155950; padding:0 6px; }
 .mochi-parent .time-plan label span { display:flex; justify-content:space-between; gap:10px; }
 .mochi-parent .time-plan input[type=range] { width:100%; height:38px; padding:0; border:none; accent-color:#15685e; cursor:pointer; }
+.mochi-parent .drawing-thumb { border-radius:14px; object-fit:contain; border:1px solid var(--line); }
+.mochi-parent .profile form:has(.drawing-thumb) { align-items:center; padding-block:14px; border-top:1px solid var(--line); }
+.mochi-parent .profile form:has(.drawing-thumb) label { flex:1 1 240px; margin:0; }
+.mochi-parent .profile form:has(.drawing-thumb) button { margin:0; }
+.mochi-parent .profile form:has(.drawing-thumb) a { color:var(--teal); font-weight:750; padding:10px; }
+.mochi-parent [data-new-template] canvas { max-width:100%; height:auto; border:1px solid var(--line); border-radius:22px; }
+.mochi-parent .draw-regions { display:grid; gap:14px; margin-block:18px; }
+.mochi-parent .draw-regions fieldset { min-width:0; border:1px solid var(--line); border-radius:18px; padding:16px; }
+.mochi-parent .draw-regions legend { font-weight:750; color:var(--teal); }
+@media (max-width:640px) {
+    .mochi-parent .draw-regions fieldset { grid-template-columns:minmax(0,1fr); }
+}

@@ -29,8 +29,14 @@
   function board(canvas, options) {
     const {parts = [], decorate, changed, tool, started, completed} = options;
     const ctx = canvas.getContext('2d');
-    canvas.width = canvas.height = size;
-    const layers = (parts.length ? parts : [{}]).map(() => surface());
+    const scale=options.scale||1;
+    canvas.width = canvas.height = size*scale;
+    ctx.scale(scale,scale);
+    const layers = (parts.length ? parts : [{}]).map(() => {
+      const layer=surface(size*scale);
+      layer.scale(scale,scale);
+      return layer;
+    });
     const strokes = options.strokes || [];
     const filled = new Set();
     let pointer = null, stroke, moved, active = -1;
@@ -66,7 +72,7 @@
           ctx.fillStyle = '#fff';
           ctx.fill(path);
         }
-        ctx.drawImage(layer.canvas,0,0);
+        ctx.drawImage(layer.canvas,0,0,size,size);
         if (path) ctx.stroke(path);
       }
       decorate?.(ctx);

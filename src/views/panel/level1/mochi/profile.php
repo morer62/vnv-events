@@ -105,9 +105,18 @@ if ($p['language'] === 'en') {
                     <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                     <input type="hidden" name="profile_id" value="<?= $id ?>">
                     <input type="hidden" name="creation_id" value="<?= (int)$entry['id'] ?>">
-                    <span><?= $esc($entry['label']) ?></span>
-                    <a href="<?= $url('panel/mochi?profile='.$id.'&creation='.$entry['id']) ?>" download>Descargar</a>
-                    <button class="button alt" name="action" value="remove-creation">Borrar</button>
+                    <?php if ($entry['kind']==='paint'): ?>
+                        <img class="drawing-thumb" src="<?= $url('panel/mochi?profile='.$id.'&creation='.$entry['id']) ?>" width="110" height="110" alt="">
+                        <label><?= $en?'What did they say it was? Give it a title.':'¿Qué te dijo que era? Ponle título.' ?>
+                            <input name="title" maxlength="70" value="<?= $esc($entry['label']) ?>" required>
+                        </label>
+                        <button class="button alt" name="action" value="title-creation">Guardar título</button>
+                    <?php else: ?>
+                        <span><?= $esc($entry['label']) ?></span>
+                    <?php endif; ?>
+                    <a href="<?= $url('panel/mochi?profile='.$id.'&creation='.$entry['id']) ?>" download
+                      <?php if ($entry['drawing_id']): ?>data-drawing="<?= $esc($entry['drawing_id']) ?>" data-id="<?= (int)$entry['id'] ?>"<?php endif; ?>>Descargar</a>
+                    <button class="button alt" name="action" value="remove-creation" formnovalidate>Borrar</button>
                 </form>
             <?php endforeach; ?>
         </details>

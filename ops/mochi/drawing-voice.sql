@@ -1,0 +1,1 @@
+ALTER TABLE mochi_album ADD COLUMN voice_asked INTEGER NOT NULL DEFAULT 0;

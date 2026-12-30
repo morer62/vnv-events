@@ -11,6 +11,7 @@
   }
   function play(ui) {
     const {node,button,t,speak,artwork,settings,stop}=ui;
+    window.MochiArt.include(ui.templates||[]);
     const panel=node('section','drawing');
     let disposed=false,clear=()=>{};
     stop(()=>{
@@ -34,7 +35,7 @@
       const title=node('h1','',t('¿Qué dibujamos hoy?','What should we draw today?'));
       title.id='title';
       const list=node('div','draw-list');
-      const canDraw=matchMedia('(any-pointer: fine), (any-pointer: coarse)').matches;
+      const canDraw=navigator.maxTouchPoints>0 || matchMedia('(any-pointer: fine), (any-pointer: coarse)').matches;
       if (canDraw) {
         const sheet=button(label(blank),()=>open(blank),'draw-choice');
         sheet.dataset.art='blank';
@@ -115,7 +116,7 @@
       const lesson=node('span','draw-hand','☞');
       lesson.setAttribute('aria-hidden','true');
       let color=0,magic=0,chosen=false,finished=false,part=0,idea=-1,lastHint=Date.now(),width=free?22:42;
-      let question=false,magicTimer,walkthrough=0;
+      let magicTimer,walkthrough=0;
       const say=(text,after)=>{
         message.textContent=text;
         speak(text,after);
@@ -154,6 +155,7 @@
         tool:()=>({color,width,magic:color===-1?0:magic}),
         started(index) {
           canvas.dataset.painting='1';
+          checkpoint=Date.now();
           part=index;
           lastHint=Date.now();
           lesson.remove();
@@ -179,16 +181,18 @@
         }
       });
       function suggest() {
-        if (finished || pad.painting || document.hidden || Date.now()-lastHint<25000) return;
+        if (finished || pad.painting || document.hidden || document.querySelector('dialog[open]') || Date.now()-lastHint<25000) return;
         lastHint=Date.now();
-        if (!question && settings.microphone) {
-          question=true;
-          figure.src=artwork('wave').src;
+        if (!item.voice_asked && settings.microphone) {
+          item.voice_asked=1;
+          ui.store.save(item,canvas);
+          figure.src=artwork('listen').src;
           figure.classList.add('listening');
           say(t('¿Qué color quieres?','What color do you want?'),async()=>{
             const heard=await window.MochiVoice.listen(true,4000);
             if (disposed || finished) return;
             figure.classList.remove('listening');
+            figure.src=artwork('wave').src;
             if (heard) {
               magic=1+Math.floor(Math.random()*3);
               canvas.classList.add('magic');
@@ -200,10 +204,10 @@
         }
         if (free) return;
         const index=Math.floor(Math.random()*art.parts.length);
-        const item=art.parts[index];
-        idea=item.colors[Math.floor(Math.random()*2)];
+        const target=art.parts[index];
+        idea=target.colors[Math.floor(Math.random()*2)];
         const shade=t(...colors[idea].slice(1)).toLowerCase();
-        const name=label(item);
+        const name=label(target);
         swatches.forEach((el,i)=>el.classList.toggle('suggested',i===idea));
         pad.highlight(index);
         say([
@@ -247,15 +251,25 @@
         event.stopPropagation();
       });
       const hide=()=>{
-        if (document.hidden && pad.painting) pad.end();
-        if (document.hidden) ui.store.flush();
+        if (pad.painting) pad.end();
+        ui.store.flush();
       };
-      document.addEventListener('visibilitychange',hide);
-      const timer=setInterval(suggest,1000);
+      const visibility=()=>{if (document.hidden) hide();};
+      document.addEventListener('visibilitychange',visibility);
+      addEventListener('pagehide',hide);
+      let checkpoint=Date.now();
+      const timer=setInterval(()=>{
+        if (pad.painting && Date.now()-checkpoint>=5000) {
+          ui.store.save(item,canvas,true);
+          checkpoint=Date.now();
+        }
+        suggest();
+      },1000);
       clear=()=>{
         pad.end();
         ui.store.flush();
-        document.removeEventListener('visibilitychange',hide);
+        document.removeEventListener('visibilitychange',visibility);
+        removeEventListener('pagehide',hide);
         clearInterval(timer);
         clearTimeout(magicTimer);
         window.MochiVoice.stop();
