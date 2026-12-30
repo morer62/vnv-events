@@ -36,9 +36,11 @@
       return audioClip(episode.audio[i]);
     }
     async function prompt() {
+      if (ui.guided) for (const option of choices.children) option.disabled=true;
       await audioClip('tap');
       if (!disposed) await wordSound(index);
       waiting=false;
+      if (ui.guided && !disposed) for (const option of choices.children) option.disabled=false;
     }
     function showOptions() {
       const count=ui.step==='M1'?2:4;
@@ -54,6 +56,7 @@
       choices.replaceChildren(...options.map(i=>{
         const option=button('',()=>choose(i),'word-choice');
         option.setAttribute('aria-label',words[i]);
+        if (ui.guided) option.disabled=true;
         option.append(artwork(episode.art[i]));
         return option;
       }));
@@ -75,7 +78,7 @@
       await audioClip('turn');
       if (disposed) return;
       const mic=settings.microphone;
-      let heard=await window.MochiVoice.listen(mic,3500);
+      let heard=ui.guided?false:await window.MochiVoice.listen(mic,3500);
       while (!heard && !disposed && mic && ++silent<3) {
         await delay(300);
         if (disposed) return;
@@ -99,7 +102,7 @@
       if (index<5) showOptions();
       else {
         ui.finish(section,()=>ui.replay());
-        await audioClip('finish');
+        if (!ui.guided) await audioClip('finish');
       }
     }
     async function challenge() {
@@ -123,7 +126,7 @@
     play.hidden=true;
     video.addEventListener('playing',()=>{play.hidden=true;});
     video.addEventListener('pause',()=>{if(!video.ended)play.hidden=false;});
-    video.addEventListener('error',()=>{play.hidden=false;});
+    video.addEventListener('error',()=>{if (ui.guided) challenge(); else play.hidden=false;});
     video.addEventListener('timeupdate',()=>{if(video.duration)ui.progress(Math.floor(video.currentTime/video.duration*45));});
     section.append(video,play);
     video.play().catch(()=>{play.hidden=false;});

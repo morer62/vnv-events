@@ -12,6 +12,7 @@ if (preg_match('~^/(?:mochi/(?:[a-z-]+\.woff2|art/[a-z0-9-]+\.webp)|mochi/(?:[a-
 }
 if (getenv('MOCHI_TEST_FAMILIES') === '1' && preg_match('~^/mochi/(?:videos/)?([a-z0-9-]+\.(?:mp4|png|vtt))$~D',$path,$matches)) {
     $file=$root.'/artifacts/mochi/studio/family-media/'.$matches[1];
+    if (preg_match('/^episode-[0-9]+-[01]\.mp4$/D',$matches[1])) $file=$root.'/artifacts/mochi/studio/episodes/'.$matches[1];
     if (is_file($file)) {
         header('Content-Type: '.match(pathinfo($file,PATHINFO_EXTENSION)){'mp4'=>'video/mp4','vtt'=>'text/vtt',default=>'image/png'});
         $length=filesize($file);
@@ -81,12 +82,13 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
             $db->exec(file_get_contents($root.'/ops/mochi/flight.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/drawing.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/drawing-voice.sql'));
+            $db->exec(file_get_contents($root.'/ops/mochi/home-metrics.sql'));
         }
     }
 }
 session_start();
 if ($loginFixture) {
-    $_GET['url']=trim($path,'/');
+    $_GET['url']=in_array($path,['/es','/en'],true)?'':trim($path,'/');
     (new \App\Kernel())->run();
     exit;
 }

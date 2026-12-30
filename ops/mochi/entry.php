@@ -10,7 +10,7 @@ if (($_SERVER['HTTP_HOST']??'')!=='mochi.vnvevents.com'
     exit;
 }
 $request=parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
-$publicHome=$request==='/';
+$publicHome=in_array($request,['/','/es','/en'],true);
 if (!$publicHome && (!is_string($request) || !preg_match('~^/learn(?:/([a-z0-9/-]*))?$~D',$request,$parts))) {
     http_response_code(404);
     exit;

@@ -119,12 +119,65 @@
   }
   // The public tour is local to this tab. No profile, microphone or progress writes.
   const tour=!child && new URLSearchParams(location.search).get('demo')==='1';
+  const guided=tour && new URLSearchParams(location.search).get('guided')==='1';
   let tourStep=0;
+  const video={
+    id:'episode-1',title:['La merienda','Snack time'],art:['word-1','word-2','word-3','word-4','word-5'],
+    words:[['manzana','banana','agua','quiero','más'],['apple','banana','water','want','more']],
+    audio:['word-1-1','word-1-2','word-1-3','word-1-4','word-1-5']
+  };
+  function guidedDemo(){
+    const start=performance.now();
+    let timer=0,completed=false;
+    const log=name=>fetch(base+'?home_event='+name+'&lang='+language,{
+      method:'POST',headers:{'X-Mochi-Home':'1'},keepalive:true,redirect:'manual'
+    }).catch(()=>{});
+    const opened=log('opened');
+    function end(result){
+      if (completed) return;
+      completed=true;
+      clearTimeout(timer);
+      stopArcade?.();
+      stopArcade=null;
+      setBack(false);
+      const panel=node('section','guided-end');
+      const action=node('a','primary',t('Crear cuenta gratis','Create a free account'));
+      action.href=base+'signup?lang='+language;
+      const heading=title(t('¿Le gustó? Guarda su espacio.','Did they like it? Save their place.'));
+      panel.append(artwork('cheer'),heading);
+      if (result) panel.append(node('p','round-score','★ '+result.points+' '+t('puntos','points')));
+      panel.append(action);
+      stage.replaceChildren(panel);
+      heading.focus({preventScroll:true});
+      opened.then(()=>log('finished'));
+    }
+    const ui={
+      base,button,node,artwork,language,t,settings:{volume:65,calm:false,microphone:false,mode:'challenge'},
+      step:'M1',speak,progress:()=>{},canListen:false,award:0,best:0,report:()=>{},guided:true,
+      stop:fn=>{stopArcade=fn;},leave:goBack
+    };
+    function cars(){
+      if (completed) return;
+      stopArcade?.();
+      ui.finish=(_panel,_again,_next,result)=>end(result);
+      stage.replaceChildren(window.MochiGames.play('cars',ui));
+      stage.querySelector('canvas').focus({preventScroll:true});
+      revealControls();
+    }
+    ui.finish=cars;
+    setBack(true);
+    stage.replaceChildren(window.MochiWeekly.play(video,ui));
+    revealControls();
+    timer=setTimeout(()=>end(),Math.max(0,180000-(performance.now()-start)));
+    addEventListener('pagehide',()=>{clearTimeout(timer);stopArcade?.();},{once:true});
+  }
+
   function demoTour() {
     language=new URLSearchParams(location.search).get('lang')==='en'?'en':'es';
     sound=true;
     document.documentElement.lang=language;
     player.classList.add('tour');
+    if (guided) player.classList.add('guided');
     stopArcade?.();
     stopArcade=null;
     const ui={
@@ -133,16 +186,12 @@
       report:key=>{if(key==='again')demoTour();},
       stop:fn=>{stopArcade=fn;},leave:goBack
     };
-    const video={
-      id:'episode-1',title:['La merienda','Snack time'],art:['word-1','word-2','word-3','word-4','word-5'],
-      words:[['manzana','banana','agua','quiero','más'],['apple','banana','water','want','more']],
-      audio:['word-1-1','word-1-2','word-1-3','word-1-4','word-1-5']
-    };
     setBack(!!shelf);
     el('sound-toggle').hidden=true;
     el('adult-access').hidden=!!shelf;
     el('adult-access').textContent=t('Iniciar sesión','Sign in');
     el('adult-access').href=base+'login?lang='+language;
+    if (guided) {guidedDemo();return;}
     if (tourStep) {
       stage.replaceChildren(shelf==='videos'?window.MochiWeekly.play(video,ui):window.MochiGames.play('cars',ui));
       revealControls();
@@ -805,6 +854,7 @@
       stories:t('Volvemos a los libros.','Back to the books.'),
       studio:t('¡Volvemos a Mi taller!','Back to My Studio!')
     };
+    if (guided) {location.replace('/'+language);return;}
     if (tour) {
       const message=tourStep?paths[shelf]:homeVoice;
       if (tourStep) {lastActivity=shelf;tourStep=0;} else shelf='';

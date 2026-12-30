@@ -601,3 +601,21 @@ body:has(.dj-booth) { --page:#e8f5f5; }
   #player .finish-screen:has(.round-score) img { display:none; }
   #player .finish-screen:has(.round-score) h1 { font-size:1.7rem; }
 }
+#player.guided { width:100%; max-width:none; padding:0; }
+#player.guided > header { min-height:0; margin:0; padding:0; }
+#player.guided .brand, #player.guided footer, #player.guided #adult-access { display:none; }
+#player.guided #stage { border:none; border-radius:0; padding:0; background:transparent; box-shadow:none; }
+#player.guided .weekly-video { height:100dvh; }
+#player.guided .practice { min-height:100dvh; padding:100px 12px 12px; }
+#player.guided .adventure { padding-top:84px; }
+#player.guided .adventure canvas { height:calc(100dvh - 90px); }
+#player.guided .sky-head { top:12px; left:auto; right:12px; transform:none; }
+.guided-end { display:grid; min-height:100dvh; align-content:center; justify-items:center; gap:24px; padding:28px; }
+.guided-end img { width:min(280px,52vw,34dvh); }
+.guided-end h1:focus { outline:none; }
+.guided-end a { background:#176550;color:white; padding:20px 32px; font:600 1.35rem Fredoka,sans-serif; border-radius:50px; text-decoration:none; }
+.guided-end a:focus-visible { outline:4px solid #d08c3d; outline-offset:5px; }
+@media(max-width:450px) {
+  #player.guided .sky-head { font-size:1rem; padding-inline:12px; }
+  #player.guided .adventure { padding-top:70px; }
+}

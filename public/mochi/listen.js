@@ -19,7 +19,8 @@
       const task={resolve};
       current=task;
       task.timer=setTimeout(stop,duration);
-      if (!enabled || !navigator.mediaDevices?.getUserMedia || !window.AudioContext) return;
+      if (!enabled) return;
+      if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {stop();return;}
       navigator.mediaDevices.getUserMedia({
         audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false},video:false
       }).then(stream=>{
@@ -56,7 +57,7 @@
           } else task.frame=requestAnimationFrame(sample);
         }
         task.frame=requestAnimationFrame(sample);
-      }).catch(()=>{if (current===task) task.stream?.getTracks().forEach(track=>track.stop());});
+      }).catch(()=>{if (current===task) stop();});
     });
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});

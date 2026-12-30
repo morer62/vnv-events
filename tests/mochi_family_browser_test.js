@@ -42,18 +42,19 @@ async function create(p,name){
   parent.on('response',r=>{if(r.url().includes('/videos/')&&r.url().endsWith('.mp4')) console.log('video:',r.status(),r.url(),r.headers()['content-type'])});
   parent.on('requestfailed',r=>{if(r.url().endsWith('.mp4'))console.log('video request:',r.failure()?.errorText)});
   for(const p of [admin,parent])p.setDefaultTimeout(8000);
-  await Promise.all([parent.goto('/'),admin.goto('/')]);
+  await Promise.all([parent.goto('/es'),admin.goto('/es')]);
   for(const p of [admin,parent]){
     assert.equal(await p.locator('form, input, [name=authenticator]').count(),0);
-    assert.equal(await p.locator('nav a[href$="/login"]').count(),1);
-    assert.equal(await p.locator('nav a[href$="/signup?lang=es"]').count(),1);
-    await press(p,'nav a[href$="/login"]');
+    assert.equal(await p.locator('header [data-action=login]').count(),2);
+    assert.equal(await p.locator('main [data-action=signup]').count(),1);
+    if (await p.locator('#nm').isVisible()) await press(p,'#nm');
+    await p.locator('header [data-action=login]:visible').click();
     assert.equal(await p.locator('input[name=email], input[name=password]').count(),2);
     assert.equal(await p.locator('form input:not([type=hidden])').count(),2);
     await p.locator('a').filter({hasText:'Inicio de Mochi'}).click();
   }
   await Promise.all([snap(admin,'home'),snap(parent,'home-mobile'),checkWidth(admin),checkWidth(parent)]);
-  await press(parent,'nav a[href$="/signup?lang=es"]');
+  await press(parent,'main [data-action=signup]');
   assert.equal(await parent.locator('input[name=invite]').count(),0);
   assert.equal(await parent.locator('input[minlength="8"][type=password]').count(),2);
   await snap(parent,'signup');
@@ -65,8 +66,8 @@ async function create(p,name){
   await parent.fill('input[name=confirm]',signupPassword);
   await parent.check('[name=adult_consent]');
   await press(parent,'form button[type=submit]');
-  await parent.waitForURL('**/login');
-  await login(parent,email,signupPassword);await login(admin,'parent@example.invalid');
+  await parent.locator('#profiles .create[open]').waitFor();
+  await login(admin,'parent@example.invalid');
   await create(admin,'Perfil A');await create(parent,'Perfil B');
   await admin.locator('.profile summary').filter({hasText:'Editar perfil'}).click();
   await admin.locator('.profile [name=language]').selectOption('en');
@@ -101,8 +102,12 @@ async function create(p,name){
   assert.equal(pdf.headers()['content-type'],'application/pdf');
   assert.equal((await pdf.body()).subarray(0,4).toString(),'%PDF');
   const demo=await browser.newPage({baseURL:url,viewport:{width:1000,height:760}});
-  await demo.goto('/?lang=en');
+  await demo.goto('/en');
   await demo.getByRole('link',{name:'Try Mochi'}).first().click();
+  await demo.locator('.weekly-video').waitFor();
+  await press(demo,'#home');
+  await demo.waitForURL('**/en');
+  await demo.goto('/mochi-play?solo=1&demo=1&lang=en');
   await press(demo,'.tile-videos');
   await press(demo,'.circle-card');
   await demo.locator('.weekly-video').waitFor();
@@ -243,10 +248,11 @@ async function create(p,name){
     await child.locator('.adventure canvas').waitFor();
     await child.locator('.adventure canvas').click();
     if (i===5) {
-      await child.locator('.sky-message').filter({hasText:'Boing'}).waitFor({timeout:12000});
+      await child.locator('.finish-actions').waitFor({timeout:12000});
+      await child.locator('.round-score').waitFor();
       await snap(child,'city');
-      await child.locator('.sky canvas').tap();
-      await child.locator('.sky-message').filter({hasText:'Boing'}).waitFor({state:'detached'});
+      await child.locator('.play-again').tap();
+      await child.locator('.sky canvas').waitFor();
     }
     await child.waitForTimeout(140);
     assert(await child.locator('.adventure canvas').evaluate(c=>c.width>0&&c.height>0));
@@ -276,13 +282,18 @@ async function create(p,name){
   await child.locator('.word-choice[aria-label="manzana"]').click();
   await child.locator('.word-rings .filled').first().waitFor({timeout:14000});
   await child.goto('/panel/mochi');
-  await child.locator('#lock').waitFor();
+  await child.locator('#home').waitFor();
+  assert(!await child.locator('#lock').isVisible());
   assert.equal(await child.locator('#profiles').count(),0);
   await child.goBack();
-  await child.locator('#lock').waitFor();
+  await child.locator('.child-shelf.videos').waitFor();
   assert.equal(await child.locator('#profiles').count(),0);
   await child.goto('/logout');
-  await child.locator('#lock').waitFor();
+  await child.locator('.child-home').waitFor();
+  assert(await child.locator('#lock').isVisible());
+  await press(child,'.tile-videos');
+  await press(child,'.circle-card:first-child');
+  await child.locator('video').waitFor();
   await child.reload();
   await child.locator('video').waitFor();
   await press(child,'#home');

@@ -186,7 +186,7 @@ $navigation = [
     ],
 ];
 if ($admin) {
-    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#programs','Videos','videos'],['#books','Cuentos','book'],['#drawings','Dibujar','family']];
+    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#home-totals','Inicio público','home'],['#programs','Videos','videos'],['#books','Cuentos','book'],['#drawings','Dibujar','family']];
 }
 ?>
 <!doctype html>
@@ -298,6 +298,20 @@ if ($admin) {
             </section>
             <?php if (!$families) require __DIR__ . '/week.php'; ?>
             <?php if ($admin): ?>
+                <section class="section card" id="home-totals">
+                    <h2>Inicio público · Actividad semanal</h2>
+                    <div style="overflow-x:auto"><table>
+                        <thead><tr><th>Semana del</th><th>Idioma</th><th>Visitas</th><th>Pruebas de voz</th><th>Demos abiertas</th><th>Demos terminadas</th><th>Cuentas creadas</th></tr></thead>
+                        <tbody>
+                        <?php foreach (\App\Services\MochiHome::report($ownerId) as $week): ?>
+                            <tr><td><?= $esc($week['week']) ?></td><td><?= $week['language']==='es'?'Español':'English' ?></td>
+                                <td><?= (int)$week['visits'] ?></td><td><?= (int)$week['voices'] ?></td>
+                                <td><?= (int)$week['opened'] ?></td><td><?= (int)$week['finished'] ?></td><td><?= (int)$week['signups'] ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table></div>
+                </section>
                 <?php require __DIR__.'/programs.php'; ?>
                 <?php require __DIR__.'/drawings.php'; ?>
             <?php endif; ?>

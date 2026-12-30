@@ -8,7 +8,8 @@ use App\Utils\SiteContext;
 
 MochiPlaySite::requireSite();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$english=($_GET['lang']??'')==='en';
+$language=\App\Services\MochiHome::language();
+$english=$language==='en';
 $t=static fn(string $es,string $en)=>$english?$en:$es;
 if (!in_array($method, ['GET','POST'], true)) {
     header('Allow: GET, POST');
@@ -31,11 +32,11 @@ $loginPath = MochiPlaySite::path('login');
 $signupPath = MochiPlaySite::path('signup');
 $panelPath = MochiPlaySite::path('panel/mochi');
 $action = $signup ? $signupPath : $loginPath . ($change ? '?password=1' : '');
-if ($english && !$change) $action.='?lang=en';
+$action.=($change?'&':'?').'lang='.$language;
 $adult = $change ? MochiPlaySite::requireAdmin() : null;
 if ($signup && isset($_SESSION['user'])) {
     http_response_code(403);
-    exit('Cierra la sesión antes de registrar otra cuenta.');
+    exit($t('Cierra la sesión antes de registrar otra cuenta.','Sign out before registering another account.'));
 }
 
 $notice = (string)($_SESSION['mochi_auth_notice'] ?? '');
@@ -57,15 +58,20 @@ if ($method === 'POST') {
             if ($signup && $field('adult_consent') !== '1') throw new DomainException('Consent required.', 1002);
             if ($signup) {
                 $family->register($email, $name, $password, true);
-                $_SESSION['mochi_auth_notice'] = 'Tu cuenta está lista. Entra con tu correo y contraseña.';
+                \App\Services\MochiHome::count($language,'signup');
+                (new LoginService())->authenticate($email,$password);
+                session_regenerate_id(true);
+                unset($_SESSION['mochi_play_csrf'],$_SESSION['post_auth_redirect'],$_SESSION['mochi_solo']);
+                header('Location: '.$panelPath.'?lang='.$language.'#profiles',true,303);
+                exit;
             } else {
                 $family->changePassword((int)$adult->getId(), $field('old_password'), $password);
                 LoginService::logout();
-                $_SESSION['mochi_auth_notice'] = 'Contraseña actualizada. Entra con tu nueva contraseña.';
+                $_SESSION['mochi_auth_notice'] = $t('Contraseña actualizada. Entra con tu nueva contraseña.','Password updated. Sign in with your new password.');
             }
             unset($_SESSION['mochi_play_csrf'], $_SESSION['post_auth_redirect']);
             session_regenerate_id(true);
-            header('Location: ' . $loginPath, true, 303);
+            header('Location: ' . $loginPath.'?lang='.$language, true, 303);
             exit;
         }
 
@@ -93,16 +99,16 @@ if ($method === 'POST') {
         $family?->clearAttempts($rate);
         session_regenerate_id(true);
         unset($_SESSION['mochi_play_csrf'], $_SESSION['post_auth_redirect'], $_SESSION['mochi_solo']);
-        header('Location: ' . $panelPath, true, 303);
+        header('Location: ' . $panelPath.'?lang='.$language, true, 303);
         exit;
     } catch (Throwable $exception) {
         $error = match ($exception->getCode()) {
             429 => $t('Mochi está descansando. Prueba otra vez en 10 minutos.','Mochi is taking a break. Try again in 10 minutes.'),
-            1001 => 'Las contraseñas no coinciden. Vuelve a escribirlas.',
-            1002 => 'Confirma que eres una persona adulta y que autorizas el uso de Mochi.',
-            1003 => "Usa una contraseña de al menos $minimum caracteres y hasta 72 bytes.",
+            1001 => $t('Las contraseñas no coinciden. Vuelve a escribirlas.','The passwords do not match. Please try again.'),
+            1002 => $t('Confirma que eres una persona adulta y que autorizas el uso de Mochi.','Confirm that you are an adult and authorize the use of Mochi.'),
+            1003 => $t("Usa una contraseña de al menos $minimum caracteres y hasta 72 bytes.","Use at least $minimum characters and no more than 72 bytes."),
             default => $signup
-                ? 'No pudimos crear la cuenta. Revisa tu nombre, correo y contraseña.'
+                ? $t('No pudimos crear la cuenta. Revisa tu nombre, correo y contraseña.','We couldn’t create your account. Check your name, email and password.')
                 : ($change ? 'No pudimos cambiar la contraseña. Revisa la actual y confirma la nueva.'
                     : $t('¡Casi! Revisa el usuario y la contraseña.','Almost! Check the username and password.')),
         };
@@ -114,14 +120,14 @@ $title = $signup ? $t('Crear cuenta de adulto','Create an adult account') : ($ch
 $nonce = base64_encode(random_bytes(18));
 header("Content-Security-Policy: default-src 'self'; script-src 'nonce-$nonce'; style-src 'self' 'nonce-$nonce'; "
     . "img-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
-$passwordField = static function (string $id, string $label, bool $new) use ($esc, $minimum): void { ?>
+$passwordField = static function (string $id, string $label, bool $new) use ($esc, $minimum, $english): void { ?>
     <label for="<?= $esc($id) ?>"><?= $esc($label) ?></label>
     <div class="password-field">
         <input type="password" name="<?= $esc($id) ?>" id="<?= $esc($id) ?>"
             autocomplete="<?= $new ? 'new-password' : 'current-password' ?>"
             <?php if ($new): ?>minlength="<?= $minimum ?>" maxlength="72" aria-describedby="password-help"<?php endif; ?> required>
         <button type="button" class="reveal" aria-controls="<?= $esc($id) ?>" aria-pressed="false"
-                aria-label="Mostrar <?= $esc(mb_strtolower($label)) ?>" hidden>
+                aria-label="<?= $english?'Show':'Mostrar' ?> <?= $esc(mb_strtolower($label)) ?>" hidden>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" aria-hidden="true">
                 <path d="M2 12 Q12 -4 22 12 Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>
@@ -177,9 +183,9 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
 <body class="mochi-parent">
 <main class="content auth-shell">
     <section class="hero">
-        <a class="button light" href="<?= $esc(MochiPlaySite::path('')) ?>"><?= $t('Inicio de Mochi','Mochi home') ?></a>
+        <a class="button light" href="<?= $esc('/'.$language) ?>"><?= $t('Inicio de Mochi','Mochi home') ?></a>
         <img class="welcome-frog" src="<?= $esc(MochiPlaySite::path('mochi/art/wave.webp')) ?>" alt="" width="200" height="200">
-        <span class="eyebrow"><?= $t('Mochi Educativo · Familias','Mochi · Families') ?></span>
+        <span class="eyebrow"><?= $t('Mochi · Familias','Mochi · Families') ?></span>
         <h1><?= $signup ? $t('Un espacio para aprender en familia.','A place to learn together.') : ($change ? 'Protege tu cuenta.' : $t('Qué bueno tenerte de vuelta.','Welcome back.')) ?></h1>
         <p><?= $signup ? $t('Crea tu cuenta de adulto para preparar juegos, elegir cuentos y acompañar el progreso de tus hijos.','Create your adult account to set up games, choose stories and follow your children’s progress.') : ($change
             ? 'Después del cambio, vuelve a iniciar sesión con tu nueva contraseña.'
@@ -225,9 +231,9 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
         <?php if ($change): ?>
             <p class="switch"><a href="<?= $esc($panelPath) ?>">Volver al panel</a></p>
         <?php elseif ($signup): ?>
-            <p class="switch"><?= $t('¿Ya tienes cuenta?','Already have an account?') ?> <a href="<?= $esc($loginPath.($english?'?lang=en':'')) ?>"><?= $t('Iniciar sesión','Sign in') ?></a></p>
+            <p class="switch"><?= $t('¿Ya tienes cuenta?','Already have an account?') ?> <a href="<?= $esc($loginPath.'?lang='.$language) ?>"><?= $t('Iniciar sesión','Sign in') ?></a></p>
         <?php elseif ($families): ?>
-            <p class="switch"><?= $t('¿Es tu primera vez en Mochi?','New to Mochi?') ?> <a href="<?= $esc($signupPath.($english?'?lang=en':'')) ?>"><?= $t('Crear cuenta de adulto','Create an adult account') ?></a></p>
+            <p class="switch"><?= $t('¿Es tu primera vez en Mochi?','New to Mochi?') ?> <a href="<?= $esc($signupPath.'?lang='.$language) ?>"><?= $t('Crear cuenta de adulto','Create an adult account') ?></a></p>
         <?php endif; ?>
     </section>
 </main>
@@ -240,7 +246,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
             const show = input.type === 'password';
             input.type = show ? 'text' : 'password';
             toggle.setAttribute('aria-pressed', String(show));
-            toggle.setAttribute('aria-label', show ? label.replace('Mostrar', 'Ocultar') : label);
+            toggle.setAttribute('aria-label', show ? label.replace('Mostrar', 'Ocultar').replace('Show','Hide') : label);
         });
     }
 </script>
