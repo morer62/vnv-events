@@ -21,11 +21,12 @@
   async function metric(name){
     try {
       const response=await fetch(base+'?home_event='+name+'&lang='+lang,{
-        method:'POST',headers:{'X-Mochi-Home':'1'},keepalive:true,redirect:'manual'
+        cache:'no-store',method:'POST',headers:{'X-Mochi-Home':'1'},keepalive:true,redirect:'manual'
       });
       if (response.type==='opaqueredirect') return base+'mochi-play?solo=1';
-      if (response.ok && (await response.json()).active) return base+'panel/mochi';
-    } catch {}
+      if (!response.ok) return null;
+      if ((await response.json()).active) return base+'panel/mochi';
+    } catch { return null; }
     return '';
   }
   function openSpace(url){
@@ -36,7 +37,21 @@
       link.textContent=t('Ir a mi espacio','Go to my space');
     }
   }
-  metric('visit').then(openSpace);
+  async function checkSession(){
+    const destination=await metric('visit');
+    if (destination===null && document.body.hasAttribute('data-checking')) {
+      $('#checking span').textContent=t('Mochi está buscando la conexión…','Mochi is looking for the connection…');
+      setTimeout(checkSession,3000);
+      return;
+    }
+    if (destination===base+'mochi-play?solo=1') {
+      location.replace(destination);
+      return;
+    }
+    openSpace(destination);
+    document.body.removeAttribute('data-checking');
+  }
+  checkSession();
   function closeMenu(){
     menu.classList.remove('ab');
     toggle.setAttribute('aria-expanded','false');

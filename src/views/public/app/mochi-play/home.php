@@ -56,11 +56,13 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
   <link rel="icon" href="<?= $path('mochi/art/logo.webp') ?>">
   <link rel="preload" href="<?= $path('mochi/fredoka.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="<?= $path('mochi/nunito.woff2') ?>" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=3') ?>">
+  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=4') ?>">
   <script src="<?= $path('mochi/listen.js?v=2') ?>" defer></script>
-  <script src="<?= $path('mochi/home.js?v=2') ?>" defer></script>
+  <script src="<?= $path('mochi/home.js?v=3') ?>" defer></script>
 </head>
-<body data-base="<?= $base ?>" data-active="<?= (int)$active ?>">
+<body data-base="<?= $base ?>" data-active="<?= (int)$active ?>" <?= $base!=='/' && session_status()!==PHP_SESSION_ACTIVE?'data-checking':'' ?>>
+<div id="checking" role="status"><img src="<?= $path('mochi/art/logo.webp') ?>" alt="Mochi">
+<span><?= $t('Cargando…','Loading…') ?></span></div>
 <header>
 <div class="w nav" role="navigation">
 <a class="logo" href="#top">
@@ -316,7 +318,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <b>
 <?= $t('El tiempo','The time') ?>
 </b>
-<?= $t('Eliges cuántos minutos usa cada parte. Al terminar, Mochi se duerme.','Choose how many minutes they use each part. When time’s up, Mochi goes to sleep.') ?>
+<?= $t('Al principio, explora libremente. Cuando quieras, pones minutos a cada parte.','At first, they explore freely. Whenever you want, set minutes for each part.') ?>
 </li>
 <li>
 <b>

@@ -43,6 +43,9 @@ $notice = (string)($_SESSION['mochi_auth_notice'] ?? '');
 unset($_SESSION['mochi_auth_notice']);
 $error = '';
 $email = $name = '';
+if (!$signup && !$change && preg_match('/^[a-zA-Z0-9._-]{3,40}$/D',$_COOKIE['mochi_last_user']??'')) {
+    $email = $_COOKIE['mochi_last_user'];
+}
 $minimum = $signup ? MochiFamilyService::SIGNUP_PASSWORD_MIN : MochiFamilyService::CHANGE_PASSWORD_MIN;
 if ($method === 'POST') {
     MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
@@ -96,6 +99,8 @@ if ($method === 'POST') {
             throw new DomainException('Not an adult account.');
         }
         $login->authenticate($email, $password);
+        MochiPlaySite::forgetChild();
+        unset($_SESSION['mochi_recover_id']);
         $family?->clearAttempts($rate);
         session_regenerate_id(true);
         unset($_SESSION['mochi_play_csrf'], $_SESSION['post_auth_redirect'], $_SESSION['mochi_solo']);

@@ -11,6 +11,7 @@ use DomainException;
 /** A local screen is bound to a single profile by an adult. Demo rounds never reach SQL. */
 final class MochiSoloService
 {
+    public const DEVICE_SECONDS = 31536000;
     private ?PDO $db = null;
 
     private function family(): bool
@@ -22,12 +23,21 @@ final class MochiSoloService
     public function restore(string $token): bool
     {
         if (!$this->family() || !preg_match('/^[a-f0-9]{64}$/D',$token)) return false;
-        $q=$this->db()->prepare('SELECT s.id,s.profile_id,p.owner_id FROM mochi_play_sessions s
+        $q=$this->db()->prepare('SELECT s.id,s.profile_id,p.owner_id,s.expires_at,s.status,s.device_access,s.checkpoint FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id
-            WHERE s.screen_token_hash=? AND s.device_access=1 AND s.code_expires_at=0');
+            WHERE s.screen_token_hash=? AND s.code_expires_at=0');
         $q->execute([hash('sha256',$token)]);
         $row=$q->fetch(PDO::FETCH_ASSOC);
         if (!$row) return false;
+        $now=time();
+        if (!$row['device_access'] || $row['status']==='ENDED' || (int)$row['expires_at']<=$now) {
+            $_SESSION['mochi_recover_id']=(int)$row['id'];
+            return false;
+        }
+        $renew=$this->db()->prepare("UPDATE mochi_play_sessions SET expires_at=?
+            WHERE id=? AND device_access=1 AND status IN ('ACTIVE','PAUSED') AND expires_at>?");
+        $renew->execute([$now+self::DEVICE_SECONDS,$row['id'],$now]);
+        if (!$renew->rowCount()) return false;
         $owner=(int)$row['owner_id'];
         $profile=(int)$row['profile_id'];
         $child=(new MochiFamilyService($this->db()))->child($owner,$profile);
@@ -39,7 +49,26 @@ final class MochiSoloService
         session_regenerate_id(true);
         $day=(new MochiParentService($this->db()))->learning($owner,$profile)['day'];
         $_SESSION['mochi_solo']+=$this->initial($this->session($token),$day,false);
+        $this->resume($row['checkpoint']);
         return true;
+    }
+
+    // Retain only the activity itself. Permissions, settings and the library are read afresh.
+    private function saveCheckpoint(array $state): void
+    {
+        $fields=['phase','content','game','rounds','hints','expected','lesson_state','last_key','last_time',
+            'last_input','round_id','round_started','round_finished','map_level','studio_saved','mission',
+            'offers','reward','favorite','rest_module','book','episode','challenge','flight','run',
+            'crashed','last_points','last_mix'];
+        $snapshot=json_encode(array_intersect_key($state,array_flip($fields)),JSON_THROW_ON_ERROR);
+        $q=$this->db()->prepare('UPDATE mochi_play_sessions SET checkpoint=? WHERE id=? AND device_access=1 AND checkpoint IS NOT ?');
+        $q->execute([$snapshot,$state['session_id'],$snapshot]);
+    }
+
+    private function resume(?string $snapshot): void
+    {
+        $saved=json_decode($snapshot??'',true);
+        if (is_array($saved)) $_SESSION['mochi_solo']=array_replace($_SESSION['mochi_solo'],$saved);
     }
 
     public function adultAction(string $token,string $password): void
@@ -100,7 +129,7 @@ final class MochiSoloService
         $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name,p.owner_id'.$fields.' FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
-        if ($this->family()) $sql.=' AND s.device_access=1';
+        if ($this->family()) $sql.=" AND s.device_access=1 AND s.status IN ('ACTIVE','PAUSED')";
         if ($lock && $this->db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') $sql .= ' FOR UPDATE';
         $q = $this->db()->prepare($sql);
         $owner = (int)($_SESSION['mochi_solo']['adult_id']??SiteContext::businessOwnerId());
@@ -141,11 +170,18 @@ final class MochiSoloService
                 (profile_id,screen_token_hash,code_hash,code_expires_at,status,started_at,paired_at,expires_at)
                 VALUES (?,?,?,0,'ACTIVE',?,?,?)");
             $q->execute([$profile,hash('sha256',$secret),hash('sha256',random_bytes(32)),$now,$now,
-                $now+60*max(5,min(30,(int)$minutes))]);
+                $now+($family?self::DEVICE_SECONDS:60*max(5,min(30,(int)$minutes)))]);
             if ($family) $db->prepare('UPDATE mochi_play_sessions SET device_access=1 WHERE id=?')->execute([$db->lastInsertId()]);
             $db->commit();
             $_SESSION['mochi_solo']=['adult_id'=>$owner,'child_id'=>$child];
             $_SESSION['mochi_solo']+=$this->initial($this->session($secret),$day,false);
+            if ($family && isset($_SESSION['mochi_recover_id'])) {
+                $q=$db->prepare('SELECT checkpoint FROM mochi_play_sessions WHERE id=? AND profile_id=?');
+                $q->execute([$_SESSION['mochi_recover_id'],$profile]);
+                $this->resume($q->fetchColumn() ?: null);
+                $this->saveCheckpoint($_SESSION['mochi_solo']);
+                unset($_SESSION['mochi_recover_id']);
+            }
             return $secret;
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -335,6 +371,7 @@ final class MochiSoloService
             $this->rememberPosition($token,$position);
             $touch=$activity || ($playing && ($_SESSION['mochi_solo']['phase']??'')==='VIDEO');
             $s=$this->current($token,true,$touch);
+            if ($s['phase']!==$_SESSION['mochi_solo']['phase']) $this->saveCheckpoint($s);
             $this->db()->commit();
             $_SESSION['mochi_solo']=$s;
             return $this->view($s);
@@ -596,6 +633,7 @@ final class MochiSoloService
                     last_input_at=?,state_revision=? WHERE id=? AND status=?');
                 $q->execute([$game,$state['rounds'],time(),$state['revision'],$state['session_id'],'ACTIVE']);
                 if ($q->rowCount()!==1) throw new DomainException('Session unavailable.');
+                if ($this->family()) $this->saveCheckpoint($state);
                 $this->db()->commit();
             }
             $_SESSION['mochi_solo']=$state;

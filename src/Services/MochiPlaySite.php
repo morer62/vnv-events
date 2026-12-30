@@ -58,6 +58,9 @@ final class MochiPlaySite
 
     public static function csrf(): string
     {
+        if (isset($_SESSION['mochi_solo']['child_id'],$_COOKIE['mochi_local'])) {
+            return hash('sha256','mochi-play:'.$_COOKIE['mochi_local']);
+        }
         $_SESSION['mochi_play_csrf'] ??= bin2hex(random_bytes(32));
         return $_SESSION['mochi_play_csrf'];
     }
@@ -78,6 +81,9 @@ final class MochiPlaySite
         LoginService::logout();
         $_SESSION = ['mochi_solo'=>$state];
         session_regenerate_id(true);
+        $q=(new \App\Repositories\Connection())->pdo()->prepare('SELECT username FROM users WHERE id=? AND level=5');
+        $q->execute([$state['child_id']]);
+        self::cookie('mochi_last_user',(string)$q->fetchColumn());
         self::cookie('mochi_local',$token);
         $destination = ($_POST['action']??'')==='solo' ? ($_POST['destination'] ?? '') : '';
         $view = in_array($destination, ['games','videos'], true) ? '&view='.$destination : '';
@@ -85,11 +91,15 @@ final class MochiPlaySite
         exit;
     }
 
-    public static function forgetChild(): void
+    public static function forgetChild(bool $explicit=true): void
     {
-        setcookie('mochi_local','',[
-            'expires'=>1,'path'=>self::path(''),'secure'=>true,'httponly'=>true,'samesite'=>'Strict'
-        ]);
+        foreach (['mochi_local','mochi_present','mochi_last_user'] as $name) {
+            if ($name==='mochi_last_user' && !$explicit) continue;
+            setcookie($name,'',[
+                'expires'=>1,'path'=>$name==='mochi_present'?'/':self::path(''),
+                'secure'=>true,'httponly'=>true,'samesite'=>'Strict'
+            ]);
+        }
     }
 
     public static function guardChild(array $urlViews): void
@@ -97,7 +107,18 @@ final class MochiPlaySite
         if (!MochiFamilyService::enabled()) return;
         $token=(string)($_COOKIE['mochi_local']??'');
         $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo'];
-        if (!$child && $token==='') return;
+        $api=$urlViews===['api','mochi','play'];
+        if (!$child && $token==='') {
+            if (isset($_COOKIE['mochi_present'])) {
+                if (session_status()!==PHP_SESSION_ACTIVE) {
+                    header('Location: '.self::path('mochi-play?solo=1'),true,303);
+                    exit;
+                }
+                $child=true;
+            } elseif (!isset($_COOKIE['mochi_last_user']) || $urlViews===['login'] || session_status()!==PHP_SESSION_ACTIVE) {
+                return;
+            }
+        }
         try {
             $child=(new MochiSoloService())->restore($token);
         } catch (\DomainException $e) {
@@ -105,10 +126,26 @@ final class MochiPlaySite
         }
         if (!$child) {
             unset($_SESSION['mochi_solo']);
-            self::forgetChild();
+            self::forgetChild(false);
+            if ($api) {
+                http_response_code(401);
+                header('Content-Type: application/json');
+                echo '{"ok":false,"code":"child_session_ended"}';
+                exit;
+            }
+            if ($urlViews!==['login']) {
+                header('Location: '.self::path('login'),true,303);
+                exit;
+            }
             return;
         }
-        if ($urlViews!==['mochi-play'] && $urlViews!==['api','mochi','play']) {
+        self::cookie('mochi_local',$token);
+        if (isset($_COOKIE['mochi_last_user'])) self::cookie('mochi_last_user',$_COOKIE['mochi_last_user']);
+        if ($api && ($_POST['action']??'')==='solo_demo') {
+            http_response_code(409);
+            exit;
+        }
+        if ($urlViews!==['mochi-play'] && !$api) {
             header('Location: '.self::path('mochi-play?solo=1'),true,303);
             exit;
         }
@@ -124,8 +161,14 @@ final class MochiPlaySite
 
     public static function cookie(string $name, string $token): void
     {
+        $device=in_array($name,['mochi_local','mochi_last_user'],true) && MochiFamilyService::enabled();
+        if ($name==='mochi_local' && $device) {
+            // The public landing pages can detect a child without receiving the credential.
+            setcookie('mochi_present','1',['expires'=>time()+MochiSoloService::DEVICE_SECONDS,
+                'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+        }
         setcookie($name, $token, [
-            'expires' => time() + ($name==='mochi_local' && MochiFamilyService::enabled() ? 31536000 : 3600),
+            'expires' => time() + ($device ? MochiSoloService::DEVICE_SECONDS : 3600),
             'path' => self::path(''),
             'secure' => true,
             'httponly' => true,

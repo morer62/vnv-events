@@ -776,3 +776,11 @@ body:has(.dj-booth) { --page:#fff2dc; }
   #player.tour .tour-home h1 { margin:0; font-size:32px; }
   #player.tour .tour-home .tile-art { max-height:34dvh; }
 }
+
+
+#player[data-child="1"] #notice:not(:empty) {
+  position:fixed; z-index:25; left:50%; bottom:max(18px,env(safe-area-inset-bottom));
+  transform:translateX(-50%); max-width:90vw; padding:12px 18px; pointer-events:none;
+  background:#143c36; color:white; border-radius:24px; font:600 1.1rem/1.25 Fredoka,sans-serif;
+}
+#player[data-child="1"] #notice p { margin:0; }

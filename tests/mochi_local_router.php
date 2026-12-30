@@ -75,6 +75,7 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
             $db->exec(file_get_contents($root.'/ops/mochi/activities.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/module-time.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/free-play.sql'));
+            $db->exec(file_get_contents($root.'/ops/mochi/persistent-play.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/missions.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/programs.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/album.sql'));

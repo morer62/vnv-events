@@ -774,7 +774,7 @@
   }
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
-    if (pending) {queued.push({key,percent,extra});return;}
+    if (pending || retryInput) {queued.push({key,percent,extra});return;}
     request({action:'solo_input',key,percent,...extra,revision:state.revision,input_id:crypto.randomUUID()});
   }
   function voiceFor(key) {
@@ -790,6 +790,13 @@
     return el('title').textContent;
   }
   function showError() {
+    if (child) {
+      connectionLost=true;
+      const message=t('Mochi está buscando la conexión…','Mochi is looking for the connection…');
+      el('notice').replaceChildren(node('p','',message));
+      if (el('parent-check').open) el('parent-error').textContent=message;
+      return;
+    }
     const loading=stage.querySelector('.game-loading');
     loading?.cancel();
     loading?.remove();
@@ -808,9 +815,11 @@
       stage.replaceChildren(title(t('Un momento…', 'One moment…')));
     }
   }
+  let retryInput=null;
   async function request(data = null) {
     if (pending || document.hidden) return;
     clearTimeout(pollTimer);
+    data=retryInput??data;
     pending = true;
     const previous = state;
     const timeout = new AbortController();
@@ -833,6 +842,12 @@
       const playing = !!video && !video.paused && !video.ended;
       const response = await fetch(base + 'api/mochi/play' + (data ? '' : '?role=solo'+(playing?'&playing=1':'')+(touch?'&touch=1':'')+(position!==null?'&at='+position:'')), config);
       const body = await response.json();
+      if (child && response.status===401 && body.code==='child_session_ended') {
+        location.replace(base+'login');
+        return;
+      }
+      if (response.status>=500) throw new Error();
+      retryInput=null;
       if (data?.action==='child_exit') {
         if (!response.ok || !body.ok) {
           el('parent-error').textContent=response.status===429
@@ -847,8 +862,14 @@
           return;
         }
       }
-      if (!response.ok || !body.ok || !Object.hasOwn(body,'state')) throw new Error();
-      if (child && !body.state) { location.replace(base+'login'); return; }
+      if (!response.ok || !body.ok || !Object.hasOwn(body,'state')) {
+        if (child && response.status===400) {
+          queued.length=0;
+          return;
+        }
+        throw new Error();
+      }
+      if (child && (!body.state || body.state.demo)) throw new Error();
       state = body.state;
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
       const limitsChanged=previous?.time?.limited!==state?.time?.limited;
@@ -862,7 +883,7 @@
       const progressOnly = ['map-start','map-result','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
-      const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
+      const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || (!state?.game_map && previous?.challenge?.board.nivel !== state?.challenge?.board.nivel)
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
@@ -913,15 +934,17 @@
       if (data?.key==='save-dj' && state?.studio_saved) {
         stage.querySelector('.dj-booth')?.saved(true);
       }
+      if (connectionLost && child) el('parent-error').textContent='';
       connectionLost = false;
       el('notice').replaceChildren();
     } catch {
-      if (data?.key==='save-dj') stage.querySelector('.dj-booth')?.saved(false);
+      if (child && data?.action==='solo_input') retryInput=data;
+      if (!child && data?.key==='save-dj') stage.querySelector('.dj-booth')?.saved(false);
       showError();
     } finally {
       clearTimeout(timer);
       pending = false;
-      if (queued.length) {
+      if (!retryInput && queued.length) {
         const next=queued.shift();
         input(next.key,next.percent,next.extra);
       }
