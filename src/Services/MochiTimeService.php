@@ -23,12 +23,13 @@ final class MochiTimeService
         return (new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone('America/New_York'))->format('Y-m-d');
     }
 
-    public const MODULES=['videos','games','studio'];
+    public const MODULES=['videos','games','studio','draw'];
 
     public static function plan(array $input): array
     {
         $plan=[];
         foreach (['weekdays','weekend'] as $period) {
+            $input[$period]['draw']??=10;
             foreach (self::MODULES as $module) {
                 $minutes=filter_var($input[$period][$module]??null,FILTER_VALIDATE_INT);
                 if ($minutes===false || $minutes<0 || $minutes>120 || $minutes%5!==0) {
@@ -46,6 +47,7 @@ final class MochiTimeService
     public static function limits(array $plan,string $day,int $refills): array
     {
         $period=(new DateTimeImmutable($day))->format('N')>=6?'weekend':'weekdays';
+        $plan[$period]['draw']??=10;
         $limits=array_map(static fn(int $value): int=>$value*60,$plan[$period]);
         $limits['games']+=300*$refills;
         return $limits;
@@ -73,7 +75,7 @@ final class MochiTimeService
             $left=max(0,$limits[$previous]-(int)$d[$previous]);
             $charged=max(0,min($left,min($now,$idleAt)-$last));
             $d[$previous]+=$charged;
-            if ($left>0 && $charged===$left && ($module===$previous || ($mission && $previous==='studio')) && $action!=='home') {
+            if ($previous!=='draw' && $left>0 && $charged===$left && ($module===$previous || ($mission && $previous==='studio')) && $action!=='home') {
                 $d['grace_until']=$last+$left+60;
                 $d['grace_session']=$session;
                 $d['grace_module']=$module;
@@ -110,10 +112,10 @@ final class MochiTimeService
             $d['active_module']=$active?$module:null;
             $d['active_session']=$active?$session:null;
         }
-        $this->db->prepare('UPDATE mochi_usage_days SET seconds_used=seconds_used+?,videos=?,games=?,studio=?,
+        $this->db->prepare('UPDATE mochi_usage_days SET seconds_used=seconds_used+?,videos=?,games=?,studio=?,draw=?,
             last_tick=?,last_activity=?,active_module=?,active_session=?,bedtime_used=?,bedtime_session=?,grace_until=?,grace_session=?,grace_module=?
             WHERE profile_id=? AND day=?')->execute([
-            $charged,$d['videos'],$d['games'],$d['studio'],$now,$d['last_activity'],$d['active_module'],$d['active_session'],
+            $charged,$d['videos'],$d['games'],$d['studio'],$d['draw'],$now,$d['last_activity'],$d['active_module'],$d['active_session'],
             $d['bedtime_used'],$d['bedtime_session'],$d['grace_until'],$d['grace_session'],$d['grace_module'],$profile,$day
         ]);
         $remainingRefills=max(0,$plan['refills']-(int)$d['refills']);

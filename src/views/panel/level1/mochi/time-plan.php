@@ -1,10 +1,11 @@
 <?php
 $english=($fields['language']??'es')==='en';
 $plan=$fields ? json_decode($fields['time_plan'],true) : [
-    'weekdays'=>['videos'=>10,'games'=>15,'studio'=>15],
-    'weekend'=>['videos'=>10,'games'=>15,'studio'=>15],
+    'weekdays'=>['videos'=>10,'games'=>15,'studio'=>10,'draw'=>10],
+    'weekend'=>['videos'=>10,'games'=>15,'studio'=>10,'draw'=>10],
     'refills'=>2
 ];
+foreach (['weekdays','weekend'] as $period) $plan[$period]['draw']??=10;
 ?>
 <section class="time-plan" data-time-plan>
     <h4><?= $english?'Their time':'Su tiempo' ?></h4>
@@ -13,7 +14,7 @@ $plan=$fields ? json_decode($fields['time_plan'],true) : [
         <?php foreach (['weekdays'=>$english?'Weekdays':'Lunes a viernes','weekend'=>$english?'Weekend':'Fin de semana'] as $period=>$heading): ?>
             <fieldset data-period>
                 <legend><?= $heading ?> · <output data-total><?= array_sum($plan[$period]) ?></output> min</legend>
-                <?php foreach (['videos'=>'Videos','games'=>$english?'Adventures':'Aventuras','studio'=>$english?'My Studio':'Mi taller'] as $module=>$title): ?>
+                <?php foreach (['videos'=>'Videos','games'=>$english?'Adventures':'Aventuras','studio'=>$english?'My Studio':'Mi taller','draw'=>$english?'Draw':'Dibujar'] as $module=>$title): ?>
                     <label><span><?= $title ?> <strong><output><?= $plan[$period][$module] ?></output> min</strong></span>
                         <input type="range" min="0" max="120" step="5" name="plan[<?= $period ?>][<?= $module ?>]" value="<?= $plan[$period][$module] ?>">
                     </label>

@@ -3,6 +3,12 @@
   const {colors,palette,board}=window.MochiInk;
   const {templates}=window.MochiArt;
 
+  function preview(art) {
+    const pic=document.createElement('canvas');
+    const sample=board(pic,art);
+    art.parts.forEach((part,i)=>sample.fill(i,part.colors[0]));
+    return pic;
+  }
   function play(ui) {
     const {node,button,t,speak,artwork,settings,stop}=ui;
     const panel=node('section','drawing');
@@ -14,12 +20,6 @@
       speak();
     });
     const label=art=>t(art.es,art.en);
-    function preview(art) {
-      const pic=node('canvas');
-      const sample=board(pic,art);
-      art.parts.forEach((part,i)=>sample.fill(i,part.colors[0]));
-      return pic;
-    }
     const blank={key:'blank',es:'Mi hoja en blanco',en:'My blank page',parts:[],animation:'blank'};
     const galleryItems=()=>ui.store.gallery(ui.album);
     const previewImage=item=>{
@@ -143,6 +143,7 @@
         strokes:item.strokes,
         tool:()=>({color,width,magic:color===-1?0:magic}),
         started(index) {
+          canvas.dataset.painting='1';
           part=index;
           lastHint=Date.now();
           lesson.remove();
@@ -157,6 +158,7 @@
           canvas.animate([{filter:'brightness(1.25)'},{filter:'none'}],{duration:350});
         },
         changed() {
+          delete canvas.dataset.painting;
           ui.store.save(item,canvas);
           lastHint=Date.now();
           if (guided && walkthrough===0 && pad.strokes.length) {
@@ -290,5 +292,5 @@
     gallery();
     return panel;
   }
-  window.MochiDraw={play};
+  window.MochiDraw={play,icon:()=>preview(templates.fish)};
 })();

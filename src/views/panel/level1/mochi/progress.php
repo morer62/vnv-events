@@ -20,7 +20,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
     <section class="time-used">
         <h4><?= $en?'Their time today':'Su tiempo hoy' ?></h4>
         <div class="time-stats">
-            <?php foreach (['videos'=>'Videos','games'=>$en?'Adventures':'Aventuras','studio'=>$en?'My Studio':'Mi taller'] as $key=>$label): ?>
+            <?php foreach (['videos'=>'Videos','games'=>$en?'Adventures':'Aventuras','studio'=>$en?'My Studio':'Mi taller','draw'=>$en?'Draw':'Dibujar'] as $key=>$label): ?>
                 <span><?= $label ?><strong><?= round(($metrics['usage'][$key]??0)/60,1) ?> min</strong></span>
             <?php endforeach ?>
             <span><?= $en?'Story Time':'Cuentacuentos' ?><strong><?= (int)($metrics['usage']['bedtime_used']??0) ?> / 1</strong></span>

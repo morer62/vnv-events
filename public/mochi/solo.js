@@ -205,7 +205,7 @@
     avatar.className = 'waving';
     name.append(letters,avatar);
     const grid=node('div','child-tiles');
-    for (const [key,labels] of Object.entries(categories)) {
+    for (const [key,labels] of Object.entries({...categories,draw:['Dibujar','Draw','paint-fish']})) {
       const label=t(...labels);
       const card=button(label,()=>{
         if (!state.time.modules[key].seconds) {
@@ -219,12 +219,13 @@
           if (rescue || (key==='games' && state.time.modules.studio.seconds)) openStation();
           return;
         }
+        if (key==='draw') { input('paint'); return; }
         shelf=key;
         page=0;
         speak(label);
         render(true);
       },'tile tile-'+key);
-      const art=artwork(labels[2]);
+      const art=key==='draw'?window.MochiDraw.icon():artwork(labels[2]);
       art.className='tile-art';
       const sun=node('span','tile-sun');
       sun.append(node('span'));
@@ -232,9 +233,18 @@
       const sleepy=artwork('sleep');
       sleepy.className='tile-asleep';
       card.prepend(art,sun,sleepy);
-      grid.append(card);
+      if (key==='draw') {
+        const colors=node('span','draw-dots');
+        for (const [color] of window.MochiInk.colors.slice(0,7)) {
+          const dot=node('span');
+          dot.style.backgroundColor=color;
+          colors.append(dot);
+        }
+        card.append(colors);
+        panel.append(card);
+      } else grid.append(card);
     }
-    panel.append(name,grid);
+    panel.prepend(name,grid);
     return panel;
   }
 
@@ -502,7 +512,7 @@
       arcade = active && state.phase==='ARCADE' ? state.content : null;
       selectedFilm = films ? state.content : null;
       if (films) shelf='videos';
-      if (state.phase==='STUDIO') shelf='studio';
+      if (state.phase==='STUDIO') shelf=state.content==='paint'?'':'studio';
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
       if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
@@ -653,6 +663,13 @@
           catalog = initialView==='games';
           films = initialView==='videos';
           initialView = null;
+        }
+        if (previous?.content==='paint' && state?.time?.expired && stage.querySelector('.workpad')) {
+          const canvas=stage.querySelector('.workpad');
+          if (canvas.dataset.painting) {
+            canvas.addEventListener('lostpointercapture',()=>render(true),{once:true});
+            return;
+          }
         }
         render(Boolean(data || previous));
         if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK','STUDIO','MISSION','STATION','REWARD'].includes(state?.phase)) {

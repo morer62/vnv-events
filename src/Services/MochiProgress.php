@@ -23,7 +23,7 @@ final class MochiProgress
             $key=$start->modify("+$i days")->format('Y-m-d');
             $days[$key]=['minutes'=>0,'voice'=>0,'words'=>[]];
         }
-        $q=$this->db->prepare('SELECT day,seconds_used,videos,games,studio,bedtime_used,refills FROM mochi_usage_days WHERE profile_id=? AND day>=?');
+        $q=$this->db->prepare('SELECT day,seconds_used,videos,games,studio,draw,bedtime_used,refills FROM mochi_usage_days WHERE profile_id=? AND day>=?');
         $q->execute([$profile,$start->format('Y-m-d')]);
         $today=null;
         foreach ($q as $row) {

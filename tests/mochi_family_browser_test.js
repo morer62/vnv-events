@@ -81,7 +81,7 @@ async function create(p,name){
   const card=parent.locator('.profile');
   await card.locator('summary').filter({hasText:'Editar perfil'}).click();
   await card.locator('[name="plan[weekdays][studio]"]').fill('25');
-  assert.equal(await card.locator('[data-total]').first().textContent(),'50');
+  assert.equal(await card.locator('[data-total]').first().textContent(),'60');
   await card.locator('select[name=challenge_mode]').selectOption('easy');
   await card.locator('input[name=show_arrows]').check();
   await card.locator('button[value=profile]').click();
@@ -124,7 +124,8 @@ async function create(p,name){
   await press(child,'form button[type=submit]');
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
-  assert.equal(await child.locator('.tile').count(),4);
+  assert.equal(await child.locator('.child-tiles .tile').count(),4);
+  assert.equal(await child.locator('.tile-draw').count(),1);
   await child.locator('.letter').last().evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
   await snap(child,'child-home');
   for (const [width,height] of [[768,1024],[390,844],[1024,768]]) {
@@ -138,8 +139,8 @@ async function create(p,name){
   assert.equal(await child.locator('a').count(),0);
   await child.getByRole('button',{name:'¡Hola, Perfil B!'}).click();
   await press(child,'.tile-studio');
-  assert.equal(await child.locator('.circle-card').count(),5);
-  await press(child,'.circle-card:nth-child(5)');
+  assert.equal(await child.locator('.circle-card').count(),4);
+  await press(child,'.circle-card:nth-child(4)');
   await child.locator('.dj-booth').waitFor();
   assert.equal(await child.locator('.dj-pad').count(),8);
   assert.equal(await child.locator('.dj-style').count(),3);
@@ -159,13 +160,13 @@ async function create(p,name){
   await child.locator('.dj-status').filter({hasText:'Tu canción'}).waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
-  await press(child,'.circle-card:nth-child(4)');
+  await press(child,'.circle-card:nth-child(3)');
   await child.locator('.creation button').first().click();
   await child.locator('.dj-tools button').first().click();
   await child.locator('.dj-band img').first().waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
-  await press(child,'.circle-card:nth-child(2)');
+  await press(child,'.circle-card:nth-child(1)');
   await child.locator('.workpad').waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
@@ -300,7 +301,7 @@ async function create(p,name){
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await child.locator('.tile-studio:not(.asleep)').waitFor();
-  sqlite.exec("UPDATE mochi_usage_days SET studio=7200,videos=7200,games=7200,bedtime_used=1 WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
+  sqlite.exec("UPDATE mochi_usage_days SET draw=7200,studio=7200,videos=7200,games=7200,bedtime_used=1 WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
   sqlite.close();
   for (const page of [child,parent]) {
     await page.reload();

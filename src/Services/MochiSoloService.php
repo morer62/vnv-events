@@ -187,7 +187,7 @@ final class MochiSoloService
                 $module=match ($state['phase']) {
                     'MISSION'=>'mission',
                     'VIDEO'=>'videos',
-                    'STUDIO'=>'studio',
+                    'STUDIO'=>($state['content']??'')==='paint'?'draw':'studio',
                     'BOOK'=>'stories',
                     'ARCADE','GAME','LESSON','CONTINUE'=>'games',
                     default=>null,

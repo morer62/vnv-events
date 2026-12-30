@@ -1,7 +1,6 @@
 (() => {
   'use strict';
   const items={
-    paint:['Dibujar','Draw','paint-fish'],
     letters:['Mis letras','My Letters','drawn'],
     write:['Escribir','Write','word-1'],
     album:['Mi libro','My Book','legacy-1'],

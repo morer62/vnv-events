@@ -177,3 +177,58 @@ body:has(.drawing) { --page:#ffe3d9; }
   .drawing h1 { margin-bottom:6px; font-size:1.4rem; }
 }
 .still .drawing :is(.draw-hand,.palette button,.workpad.alive) { animation:none; }
+
+.child-home:has(.tile-draw) {
+  gap:clamp(12px,2.2dvh,25px);
+  min-height:calc(100dvh - 130px);
+  --bubble:clamp(124px,23dvh,216px);
+}
+.child-home .child-name { font-size:clamp(2rem,min(8vw,11dvh),100px); }
+.child-home .waving { width:clamp(68px,17dvh,176px); }
+.child-home .child-tiles .tile { min-height:clamp(118px,31dvh,360px); }
+.child-home .child-tiles .tile-art { height:clamp(78px,20dvh,245px); }
+.child-home .tile-draw {
+  margin:4px auto 0;
+  width:var(--bubble);
+  height:var(--bubble);
+  min-height:0;
+  border:6px solid #ff94b3;
+  border-radius:50%;
+  box-shadow:0 6px 0 #c4c9be,inset 0 0 0 4px white;
+  background:white;
+  font-size:clamp(1.15rem,3dvh,1.8rem);
+  gap:.08em;
+}
+.tile-draw .tile-art { width:68%; height:calc(var(--bubble) * .54); margin:0; object-fit:contain; }
+.tile-draw .tile-sun { width:28%; height:15%; top:11%; right:12%; }
+.tile-draw .tile-asleep { top:12%; height:52%; }
+.draw-dots { position:absolute; inset:0; pointer-events:none; }
+.draw-dots span {
+  position:absolute; top:50%; left:50%; width:14%; aspect-ratio:1;
+  border:3px solid white; border-radius:50%;
+  transform:translate(-50%,-50%) rotate(var(--angle)) translateY(calc(var(--bubble) * -.49));
+}
+.draw-dots span:nth-child(1) { --angle:-72deg; }
+.draw-dots span:nth-child(2) { --angle:-48deg; }
+.draw-dots span:nth-child(3) { --angle:-24deg; }
+.draw-dots span:nth-child(4) { --angle:0deg; }
+.draw-dots span:nth-child(5) { --angle:24deg; }
+.draw-dots span:nth-child(6) { --angle:48deg; }
+.draw-dots span:nth-child(7) { --angle:72deg; }
+@media (orientation:portrait) {
+  .child-home:has(.tile-draw) { --bubble:clamp(112px,19dvh,185px); gap:1.8dvh; }
+  .child-home .child-tiles .tile { min-height:clamp(106px,22dvh,235px); }
+  .child-home .child-tiles .tile-art { height:clamp(66px,13dvh,155px); }
+  .child-home .waving { width:clamp(68px,13dvh,156px); }
+}
+@media (orientation:landscape) and (max-height:580px) {
+  #player[data-child="1"]:has(.tile-draw) > header { min-height:42px; }
+  #player[data-child="1"]:has(.tile-draw) #lock { width:50px; height:50px; min-height:0; }
+  .child-home:has(.tile-draw) { --bubble:clamp(92px,25dvh,128px); min-height:0; gap:9px; }
+  .child-home .child-tiles .tile { padding:6px; min-height:0; font-size:clamp(.9rem,2.1vw,1.24rem); }
+  .child-home .child-tiles .tile-art { height:18dvh; margin:0; }
+  .child-home .waving { width:13dvh; }
+  .child-home .child-name { min-height:0; font-size:10dvh; }
+  .child-home .tile-draw { font-size:1rem; }
+  .draw-dots span { border-width:2px; }
+}
