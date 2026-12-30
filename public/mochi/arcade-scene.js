@@ -10,6 +10,7 @@ window.MochiScene = ({
   datos,
   session,
   friends,
+  azar,
   son,
   escucha,
   rr,
@@ -116,6 +117,7 @@ window.MochiScene = ({
     progress,
     held,
     keys = new Set();
+  let randomBalloon;
   let timer = 0,
     goalX = 0,
     phase = 0,
@@ -306,6 +308,7 @@ window.MochiScene = ({
     session.reset();
     session.start(n);
     nivel = n;
+    randomBalloon = azar(n*977+23);
     world = Math.floor((n - 1) / 4) % 5;
     J.modo = 'juega';
     zone = world;
@@ -359,7 +362,7 @@ window.MochiScene = ({
     }
     else if (game === 'bouncing-ball') platforms();
     else if (game === 'stars') need = 10 + n;
-    else need = 18 + Math.floor(n * 0.8);
+    else need = 18 + Math.floor(30*difficulty());
   }
   function lose(reason) {
     if (invulnerable > 0) return;
@@ -998,8 +1001,8 @@ window.MochiScene = ({
     if (o.gift)
       for (let i = 0; i < 5; i++)
         objects.push({
-          x: clamp(o.x + random(-65, 65), 24, w - 24),
-          y: o.y + random(-40, 40),
+          x: clamp(o.x + randomBalloon()*130-65, 24, w - 24),
+          y: o.y + randomBalloon()*80-40,
           radius: 22,
           color: i,
         });
@@ -1010,28 +1013,29 @@ window.MochiScene = ({
     if (!combo) streak = 0;
     if (spawn <= 0) {
       const gift = phase % 11 === 8;
-      const radius = gift ? 54 : Math.max(24, 38 - world * 2);
+      const radius = gift ? 54 : 38 - 10*difficulty();
       objects.push({
-        x: random(radius, w - radius),
+        x: radius + randomBalloon() * (w - 2*radius),
         y: h + radius,
         radius,
         color: phase % 6,
         gift,
         phase: phase++,
       });
-      spawn = 0.8 - world * 0.06;
+      spawn = 0.8 - difficulty() * 0.31;
       if (phase % 8 === 0) requested = phase % 6;
     }
     for (const o of objects) {
-      o.y -= dt * (95 + world * 16);
-      if (world >= 1 && o.phase !== undefined)
+      o.y -= dt * (95 + difficulty() * 80);
+      if (nivel >= 5 && o.phase !== undefined)
         o.x = clamp(o.x + Math.sin(elapsed * 2 + o.phase) * dt * 30, o.radius, w - o.radius);
       if ([...pointers.values()].some((p) => Math.hypot(o.x - p.x, o.y - p.y) < o.radius + 10)) pop(o);
       if (o.used) continue;
       rect(o.x - 1, o.y, 2, o.radius * 1.8, '#59788b');
       circle(o.x, o.y, o.radius, o.gift ? '#ffc834' : colors[o.color]);
       circle(o.x - o.radius * 0.31, o.y - o.radius * 0.36, o.radius * 0.24, '#ffffffa0');
-      if (o.gift) star(o.x, o.y, 15);
+      if (o.gift && friends) ctx.drawImage(friends.sprite(),o.x-36,o.y-36,72,72);
+      else if (o.gift) star(o.x, o.y, 15);
     }
     objects = objects.filter((o) => !o.used && o.y > -90);
     if (requested >= 0) circle(w * 0.5, 105, 20, colors[requested]);
