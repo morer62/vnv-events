@@ -31,6 +31,12 @@ try {
         $id=(string)($input['id']??'');
         if ($action==='toggle' && is_bool($input['enabled']??null)) {
             $library->toggle($ownerId,(int)$input['profile'],$id,$input['enabled']);
+        } elseif (in_array($action,['suggest','suggestion'],true)) {
+            $suggestions=new \App\Services\MochiVideoSuggestions((new \App\Repositories\Connection())->pdo());
+            if ($action==='suggest') {
+                $suggestions->request($ownerId,$id,(string)$input['language'],($input['consent']??false)===true);
+            }
+            $result=$suggestions->status($ownerId,$id);
         } elseif ($action==='save-list') {
             $library->saveList($ownerId,(int)$id,(string)$input['title'],$input['items']);
         } elseif ($action==='delete-list') {

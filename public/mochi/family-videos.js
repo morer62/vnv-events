@@ -73,6 +73,7 @@
   const announce = message => { status.textContent = message; };
   const readyMessage = t('Tu video está listo', 'Your video is ready');
   const errors = {
+    unavailable: t('La IA aún no está disponible. Puedes escribir la descripción y las palabras aquí.', 'AI is not available yet. You can enter the description and words here.'),
     list: t('Escribe un nombre y selecciona al menos un video.', 'Name your list and select at least one video.'),
     size: t('Este video pasa de 1 GB. Prueba con uno más corto.', 'This video is over 1 GB. Try a shorter one.'),
     quota: t('Se agotó el espacio de tu familia.', 'Your family is out of space.'),
@@ -130,6 +131,28 @@
       catch (error) { announce(problem(error)); }
     }
     if (button.hasAttribute('data-edit')) card.querySelector('dialog').showModal();
+    if (button.hasAttribute('data-suggest')) card.querySelector('.fv-consent').hidden=false;
+    if (button.hasAttribute('data-cancel')) card.querySelector('.fv-consent').hidden=true;
+    if (button.hasAttribute('data-consent')) {
+      card.querySelector('.fv-consent').hidden=true;
+      const editor=card.querySelector('form');
+      const feedback=editor.querySelector('[role=status]');
+      button.disabled=true;
+      feedback.textContent=t('Mochi está preparando una propuesta…','Mochi is preparing a suggestion…');
+      try {
+        let result=await send('suggest',{id,language:library.lang,consent:true});
+        while (['queued','processing'].includes(result.status) && editor.isConnected) {
+          await new Promise(resolve=>setTimeout(resolve,6000));
+          result=await send('suggestion',{id});
+        }
+        if (!editor.isConnected) return;
+        if (result.status!=='ready') throw new Error('unavailable');
+        editor.elements.description.value=result.suggestion.description;
+        editor.querySelectorAll('[name="words[]"]').forEach((field,i)=>{field.value=result.suggestion.words[i];});
+        feedback.textContent=t('Revisa la propuesta antes de guardarla.','Review the suggestion before saving.');
+      } catch (error) { feedback.textContent=problem(error); }
+      finally { button.disabled=false; }
+    }
     if (button.hasAttribute('data-upload') || button.hasAttribute('data-resume')) {
       if (transferring) return;
       form.reset();

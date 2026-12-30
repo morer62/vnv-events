@@ -97,6 +97,13 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
                                 <label><?= $translate('De qué trata','What it’s about') ?>
                                     <textarea name="description" maxlength="600" rows="3"><?= $esc($item['description']) ?></textarea>
                                 </label>
+                                <button type="button" class="button alt" data-suggest>✦ <?= $translate('Escribirlo por mí','Write it for me') ?></button>
+                                <div class="fv-consent" hidden>
+                                    <p><?= $translate('Enviaremos el audio y 3 imágenes a la IA para proponer la descripción y las palabras. No enviamos nombres.','We’ll send the audio and 3 images to the AI to suggest the description and words. We don’t send names.') ?></p>
+                                    <p><?= $translate('El audio y las imágenes pueden contener datos personales.','The recording and images may contain personal information.') ?></p>
+                                    <button type="button" class="button" data-consent><?= $translate('Enviar a la IA','Send to AI') ?></button>
+                                    <button type="button" class="button alt" data-cancel><?= $translate('Cancelar','Cancel') ?></button>
+                                </div>
                                 <fieldset>
                                     <legend><?= $translate('Palabras para practicar al final','Words to practice at the end') ?></legend>
                                     <div class="fv-words">

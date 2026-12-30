@@ -210,8 +210,8 @@ if ($admin) {
     <title>Mochi · Panel familiar</title>
     <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=draw') ?>">
     <?php if ($families): ?>
-        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=4') ?>">
-        <script defer src="<?= $url('mochi/family-videos.js?v=4') ?>"></script>
+        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=5') ?>">
+        <script defer src="<?= $url('mochi/family-videos.js?v=5') ?>"></script>
         <script defer src="<?= $url('mochi/ink.js?v=5') ?>"></script>
         <script defer src="<?= $url('mochi/draw-art.js?v=4') ?>"></script>
         <script defer src="<?= $url('mochi/draw-print.js?v=1') ?>"></script>

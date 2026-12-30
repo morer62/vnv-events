@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -78,6 +78,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing-voice.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-videos.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-lists.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-suggestions.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);
@@ -317,6 +318,22 @@ $ordered=$library->order($b,$library->weekly($profileB,[]),$library->options($pr
 check($ordered[0]['id']==='episode-3' && $ordered[0]['pinned'] && !$ordered[1]['pinned'],'One daily favorite per profile');
 $library->deleteList($b,$listId);
 $library->pin($b,$profileB,'episode-3',false);
+$ai=new \App\Services\MochiVideoSuggestions($db);
+$videoKey='family-1122334455667788';
+$db->prepare("INSERT INTO mochi_family_videos(id,owner_id,status,bytes,title,created_at,updated_at)
+    VALUES(?,?,'ready',100,'Demo',1,1)")->execute([$videoKey,$b]);
+blocked(fn()=>$ai->request($b,$videoKey,'es',false),'AI requires explicit consent');
+blocked(fn()=>$ai->request($b,$videoKey,'es',true),'An unconfigured service never schedules a transfer');
+$_ENV['OPENAI_API_KEY']='fixture-only';
+blocked(fn()=>$ai->request($a,$videoKey,'en',true),'Cannot send another family video');
+$ai->request($b,$videoKey,'en',true);
+unset($_ENV['OPENAI_API_KEY']);
+check($ai->status($b,$videoKey)['status']==='queued','Explicit consent enables one request');
+blocked(fn()=>$ai->status($a,$videoKey),'No cross-family suggestions');
+$sample=['description'=>'A picnic in the park.','words'=>['park','picnic','tree','sun','grass']];
+check($ai::parse(['output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($sample)]]]]])===$sample,'Five editable words');
+$db->prepare('DELETE FROM mochi_video_suggestions WHERE video_id=?')->execute([$videoKey]);
+$db->prepare('DELETE FROM mochi_family_videos WHERE id=?')->execute([$videoKey]);
 $missions=new \App\Services\MochiMissions($db,static function() use (&$clockNow): int {return $clockNow;});
 $plan['refills']=2;
 $parent->savePlan($b,$profileB,$plan,false);

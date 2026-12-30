@@ -54,3 +54,6 @@
 .fv-order-row:not(:has(:checked)) button { visibility: hidden; }
 #family-videos [role=switch]:indeterminate { background: #bd8733; }
 #family-videos [role=switch]:indeterminate::before { margin: auto; }
+.fv-consent { padding: 16px; border-radius: 18px; background: #e1efe5; margin-top: 12px; }
+.fv-consent p+p { padding-top: 8px; font-size: .9rem; }
+.fv-dialog [role=status] { color: var(--teal); }

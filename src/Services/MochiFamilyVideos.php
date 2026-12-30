@@ -167,6 +167,7 @@ final class MochiFamilyVideos
             $q=$this->db->prepare("DELETE FROM mochi_family_videos WHERE id=? AND owner_id=? AND status!='processing'");
             $q->execute([$id,$owner]);
             if (!$q->rowCount()) throw new DomainException('busy');
+            $this->db->prepare('DELETE FROM mochi_video_suggestions WHERE video_id=?')->execute([$id]);
             $this->db->prepare('DELETE FROM mochi_video_list_items WHERE video_key=?')->execute([$id]);
             $this->db->prepare('DELETE FROM mochi_video_lists WHERE owner_id=? AND NOT EXISTS
                 (SELECT 1 FROM mochi_video_list_items WHERE list_id=mochi_video_lists.id)')->execute([$owner]);
@@ -210,6 +211,7 @@ final class MochiFamilyVideos
         try {
             $this->db->prepare("UPDATE mochi_family_videos SET title=?,description=?,words=?,cover=?,status='saved',updated_at=?
                 WHERE id=? AND owner_id=?")->execute([$title,$description,json_encode($words,JSON_THROW_ON_ERROR),$cover,time(),$id,$owner]);
+            $this->db->prepare('DELETE FROM mochi_video_suggestions WHERE video_id=?')->execute([$id]);
             $this->db->prepare('UPDATE mochi_video_options SET enabled=0 WHERE video_key=?')->execute([$id]);
             foreach ($profiles as $profile) {
                 $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled) VALUES(?,?,1)
