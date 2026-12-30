@@ -22,6 +22,7 @@ $panel = $url('panel/mochi');
 if ($families) {
     $library=new \App\Services\MochiFamilyVideos((new \App\Repositories\Connection())->pdo());
     $videoLanguage=\App\Services\MochiHome::language();
+    $gameLevels=new \App\Services\MochiGameLevels((new \App\Repositories\Connection())->pdo());
     $workshop=new \App\Services\MochiWorkshop((new \App\Repositories\Connection())->pdo());
     if (isset($_GET['science_photo'])) {
         $profile=(int)($_GET['profile']??0);
@@ -55,7 +56,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($admin && $action==='add-science-project') {
+        if ($families && in_array($action,['reset-level','undo-level'],true)) {
+            $family->child($ownerId,$profileId);
+            $game=(string)($_POST['game']??'');
+            $change=$gameLevels->change($profileId,$game,$action==='undo-level');
+            $en=$videoLanguage==='en';
+            $name=$game==='all'?($en?'All games':'Todos los juegos'):\App\Services\MochiGameLevels::NAMES[$game][(int)$en];
+            $notice=$en?"Done. {$name} is on level 1.":"Listo. {$name} está en el nivel 1.";
+            if ($game==='all') $notice=$en?'Done. All games are on level 1.':'Listo. Todos los juegos están en el nivel 1.';
+            if ($change['pending']) $notice=$en?'The active game will return to level 1 when play ends.':'El juego activo volverá al nivel 1 al salir.';
+            if ($action==='undo-level') $notice=$en?'Previous level restored.':'Nivel anterior restaurado.';
+            $_SESSION['mochi_level_message'][$profileId]=$notice;
+        } elseif ($admin && $action==='video-storage') {
+            $library->setStorageLimit(isset($_POST['storage_limit_enabled']));
+            $notice='Ajuste de almacenamiento guardado.';
+        } elseif ($admin && $action==='add-science-project') {
             $workshop->addProject($_POST['project']??[]);
             $notice='Proyecto guardado.';
         } elseif ($families && in_array($action,['workshop-settings','delete-science-photo'],true)) {
@@ -147,8 +162,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'book','publish-book'=>'#books',
             'new-template','publish-template'=>'#drawings',
             'episode' => '#programs',
-            'family-status' => '#families',
+            'family-status','video-storage' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
+            'reset-level','undo-level'=>'#levels-'.$profileId,
             'workshop-settings','delete-science-photo'=>'#workshop-'.$profileId,
             'add-science-project'=>'#science-projects',
             'profile','extra-time','copy-plan','skip-leap','remove-creation','title-creation','review' => '#profile-'.$profileId,
@@ -229,8 +245,9 @@ if ($admin) {
     <title>Mochi · Panel familiar</title>
     <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=draw') ?>">
     <?php if ($families): ?>
-        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=5') ?>">
-        <script defer src="<?= $url('mochi/family-videos.js?v=5') ?>"></script>
+        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
+        <script defer src="<?= $url('mochi/family-videos.js?v=approvals-1') ?>"></script>
+        <script defer src="<?= $url('mochi/game-levels.js?v=1') ?>"></script>
         <script defer src="<?= $url('mochi/ink.js?v=5') ?>"></script>
         <script defer src="<?= $url('mochi/draw-art.js?v=4') ?>"></script>
         <script defer src="<?= $url('mochi/draw-print.js?v=1') ?>"></script>
@@ -418,6 +435,16 @@ if ($admin) {
             <?php if ($admin): ?>
                 <section id="families" class="section card">
                     <h2>Familias</h2>
+                    <?php $storage=$library->storageLimit(); ?>
+                    <form method="post" class="fv-buttons">
+                        <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                        <label class="fv-check">
+                            <input type="checkbox" name="storage_limit_enabled" value="1" <?= $storage['storage_limit_enabled']?'checked':'' ?>>
+                            <?= $videoLanguage==='en'?'Limit video storage per family':'Limitar espacio de videos por familia' ?>
+                            (<?= number_format($storage['family_max_bytes']/1073741824,1) ?> GB)
+                        </label>
+                        <button class="button alt" name="action" value="video-storage"><?= $videoLanguage==='en'?'Save':'Guardar' ?></button>
+                    </form>
                     <?php foreach ($family->families($ownerId) as $account): ?>
                         <article class="family-row">
                             <h3><?= $esc($account['name']) ?> · <?= $account['is_active']?'Activa':'En pausa' ?></h3>
@@ -501,7 +528,8 @@ if ($admin) {
     });
     const tabs = document.querySelectorAll('.profile-tabs a');
     function viewProfile() {
-        const active=Array.from(tabs).find(a=>a.hash===location.hash)||tabs[0];
+        const hash=location.hash.replace(/^#(?:levels|workshop)-/, '#profile-');
+        const active=Array.from(tabs).find(a=>a.hash===hash)||tabs[0];
         for (const tab of tabs) {
             tab.setAttribute('aria-current',tab===active?'true':'false');
             document.getElementById('profile-'+tab.dataset.profile).hidden=tab!==active;
@@ -540,7 +568,7 @@ if ($admin) {
         if (mobile.matches && event.target.closest('a')) setMenu(false);
     });
     function markSection() {
-        const section = location.hash.startsWith('#profile-') ? '#profiles' : (location.hash || '#inicio');
+        const section = /^#(?:profile|levels|workshop)-/.test(location.hash) ? '#profiles' : (location.hash || '#inicio');
         for (const link of sidebar.querySelectorAll('a')) {
             if (link.getAttribute('href') === section) link.setAttribute('aria-current', 'location');
             else link.removeAttribute('aria-current');

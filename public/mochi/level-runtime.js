@@ -917,7 +917,9 @@
       ch = ch.filter((p) => p.t > 0 && p.y < innerHeight + 30);
     }
     let lastSeen = 0;
+    let leaving = false;
     function cuadro(t) {
+      if (leaving) return;
       if (!demo && !document.hidden && J.modo !== 'menu' && !$('fin').classList.contains('on') && t-lastSeen>15000) {
         lastSeen=t;
         tell('activity');
@@ -1044,6 +1046,7 @@
       resetVoice();
       if ($('ropa').classList.contains('on')) {$('listo').click();return;}
       if (J.modo === 'menu' || demo || newGame) {
+        leaving = true;
         if (newGame && J.modo!=='menu') game.stop();
         window.MochiVolver();
       }

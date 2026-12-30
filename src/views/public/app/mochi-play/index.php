@@ -4,6 +4,14 @@ use App\Services\MochiPairingService;
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
+if (isset($_GET['episode'])) {
+    try {
+        (new \App\Services\MochiSoloService())->platformVideo((string)($_COOKIE['mochi_local']??''),(string)$_GET['episode']);
+    } catch (DomainException) {
+        http_response_code(404);
+        exit;
+    }
+}
 if (isset($_GET['science_photo'])) {
     try {
         (new \App\Services\MochiSoloService())->workshop((string)($_COOKIE['mochi_local']??''),'view',['id'=>$_GET['science_photo']]);
@@ -25,7 +33,11 @@ if (\App\Services\MochiFamilyService::enabled() && isset($_GET['drawing'])) {
     (new \App\Services\MochiSoloService())->drawing((string)($_COOKIE['mochi_local']??''),(int)$_GET['drawing']);
 }
 if (\App\Services\MochiFamilyService::enabled() && isset($_GET['media'])) {
-    (new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo()))->serve((string)$_GET['media']);
+    if (!is_string($_GET['media']) || !str_ends_with($_GET['media'],'.webp')) {
+        http_response_code(404);
+        exit;
+    }
+    (new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo()))->serve($_GET['media']);
 }
 if (\App\Services\MochiFamilyService::enabled() || (($_GET['solo'] ?? '') === '1' && !isset($_GET['remote']))) {
     require __DIR__ . '/solo.php';

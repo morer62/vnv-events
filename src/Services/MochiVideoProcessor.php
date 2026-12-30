@@ -82,6 +82,7 @@ final class MochiVideoProcessor
         $dir=MochiFamilyVideos::directory($id);
         $file=$dir.'/incoming';
         $limits=(new MochiFamilyVideos($this->db))->limits((int)$job['owner_id']);
+        $limited=(bool)$limits['storage_limit_enabled'];
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($file);
         if (!in_array($mime,['video/mp4','video/quicktime','video/webm','audio/webm','audio/mpeg','audio/mp4','audio/x-m4a','application/mp4'],true)) {
             throw new RuntimeException('Unsupported type.');
@@ -101,10 +102,11 @@ final class MochiVideoProcessor
             if ($stream['codec_type']==='audio') $audio=true;
             if ($stream['codec_type']==='video' && empty($stream['disposition']['attached_pic'])) $video=$stream;
         }
-        if ((!$audio && !$video) || (!$unknownLength && $duration<=0) || $duration>$limits['video_max_seconds']
+        if ((!$audio && !$video) || (!$unknownLength && $duration<=0) || ($limited && $duration>$limits['video_max_seconds'])
             || ($video && $video['width']*$video['height']>36000000)) throw new RuntimeException('Invalid duration or dimensions.');
         $args=['-map_metadata','-1','-map_chapters','-1','-map_metadata:s','-1','-sn','-dn','-map','0:a:0?',
-            '-c:a','aac','-b:a','128k','-ac','2','-ar','44100','-t',(string)($limits['video_max_seconds']+1)];
+            '-c:a','aac','-b:a','128k','-ac','2','-ar','44100'];
+        if ($limited) array_push($args,'-t',(string)($limits['video_max_seconds']+1));
         if ($video) {
             array_push($args,'-map','0:V:0','-vf','scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1',
                 '-c:v','libx264','-preset','veryfast','-threads','2','-pix_fmt','yuv420p','-crf','23','-maxrate','4M','-bufsize','8M','-fpsmax','30');
@@ -115,7 +117,7 @@ final class MochiVideoProcessor
         $this->convert($file,$args);
         $duration=(float)$this->run([$this->bin.'ffprobe','-v','error','-show_entries','format=duration',
             '-of','csv=p=0',$dir.'/clip.mp4']);
-        if ($duration<=0 || $duration>$limits['video_max_seconds']+.05) throw new RuntimeException('Invalid duration.');
+        if ($duration<=0 || ($limited && $duration>$limits['video_max_seconds']+.05)) throw new RuntimeException('Invalid duration.');
         $cover=$this->frames($dir,$duration,!$video);
         $title=MochiFamilyVideos::title($format['tags']['title']??'') ?: $job['title'] ?: 'Mochi';
         if (!unlink($file)) throw new RuntimeException('Could not remove source.');

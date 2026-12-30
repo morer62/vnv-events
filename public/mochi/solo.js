@@ -214,10 +214,10 @@
     frame.title=t(...window.MochiStudio.items[state.content]);
     frame.src=base+'mochi-play?solo=1&workshop=1';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+    frame.addEventListener('workshop-exit',()=>input('home'),{once:true});
     const receive=event=>{
       if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
-      if (event.data.type==='back') input('home');
-      else if (event.data.type==='speak') speak(event.data.word);
+      if (event.data.type==='speak') speak(event.data.word);
       else if (event.data.type==='activity') activity=true;
     };
     window.addEventListener('message',receive);
@@ -314,7 +314,7 @@
     stopArcade?.();
     stopArcade=null;
     const ui={
-      base,button,node,artwork,language,t,settings:{volume:65,calm:false,microphone:false},name:'Mochi',
+      base,button,node,artwork,language,t,guided:true,settings:{volume:65,calm:false,microphone:false},name:'Mochi',
       step:'M1',speak,progress:()=>{},canListen:false,award:0,finish:finishScreen,replay:demoTour,
       report:()=>{},stop:fn=>{stopArcade=fn;},leave:goBack
     };
@@ -527,8 +527,7 @@
     } else {
       panel.firstChild.textContent=t('Mis videos','My videos');
       const family=state.family_videos||[];
-      const week=Math.floor((state.episodes.length-1)/5);
-      const active=state.episodes.slice(week*5);
+      const active=state.episodes;
       grid.remove();
       const addGroup=(items,heading,isFamily)=>{
         if (!items.length) return;
@@ -551,21 +550,9 @@
       if (next && !panel.querySelector('.today')) panel.querySelector('[data-video="'+next.id+'"]').classList.add('today');
       if (!cards.length) {
         const empty=node('div','empty-videos');
-        empty.append(artwork('videos'),node('p','',t('¡Pronto hay videos nuevos!','New videos coming soon!')));
+        empty.append(artwork('videos'),node('h2','',t('Aquí van a estar tus videos.','Your videos will be here.')),
+          node('p','',t('Pídele a mami o a papi que escoja el primero.','Ask mommy or daddy to pick the first one.')));
         panel.append(empty);
-      }
-      const favorites=state.episodes.filter(item=>state.progress[item.id]===100 && !active.includes(item));
-      if (favorites.length) {
-        const list=node('details','favorites');
-        list.append(node('summary','',t('Mis favoritos','My favorites')));
-        const group=node('div','circles');
-        for (const item of favorites) {
-          const link=button(t(...item.title),()=>input(item.id),'circle-card');
-          link.prepend(artwork(item.art[0]));
-          group.append(link);
-        }
-        list.append(group);
-        panel.append(list);
       }
       return panel;
     }
@@ -805,6 +792,7 @@
       report:input,leave:goBack,finish:finishScreen,speak,expired:()=>state.time?.seconds===0,bedtime:state.time.bedtime,
       resume:state.progress['bookmark-'+state.book.id]||0,replay:()=>render(true)
     }) : films && child ? window.MochiWeekly.play(state.episode,{
+      approved:true,
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
       progress,report:input,speak,guideEnabled,expired:()=>state.time?.seconds===0,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : films ? window.MochiVideos.show({
@@ -1010,7 +998,7 @@
           render();
         } else {
           childClock();
-          stage.querySelector('.level-game')?.sync(data?.key);
+          stage.querySelector('.level-game')?.sync?.(data?.key);
         }
       } else if (state?.status === 'ACTIVE') {
         const minutes = Math.ceil(state.seconds_remaining / 60);

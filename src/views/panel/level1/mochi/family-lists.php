@@ -17,7 +17,7 @@ $lists=$library->lists($ownerId);
             <?php foreach ($profiles as $profile):
                 $values=[];
                 foreach ($list['items'] as $key) {
-                    $values[]=(bool)($settings[$profile['id']][$key]['enabled']??!str_starts_with($key,'family-'));
+                    $values[]=(bool)($settings[$profile['id']][$key]['enabled']??false);
                 }
                 $all=!in_array(false,$values,true);
             ?>

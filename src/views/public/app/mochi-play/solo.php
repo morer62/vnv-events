@@ -33,14 +33,14 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=workshop-1">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=approvals-1">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=play-20261230b" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=workshop-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=free-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=approvals-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=approvals-2" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/reader.css') ?>?v=shelf-20261230">
     <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=nav-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=shelf" defer></script>
@@ -50,10 +50,10 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/draw-art.js') ?>?v=4" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw-store.js') ?>?v=2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=free-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=workshop-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=approvals-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=station-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=nav-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=workshop-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=approvals-3" defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

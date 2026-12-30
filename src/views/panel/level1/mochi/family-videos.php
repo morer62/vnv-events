@@ -12,22 +12,28 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
 <section id="family-videos" class="section" lang="<?= $videoLanguage ?>" data-panel="<?= $panel ?>" data-csrf="<?= $esc($csrf) ?>" data-owner="<?= $ownerId ?>" data-max="<?= $limits['video_max_bytes'] ?>">
     <div class="fv-top">
         <div>
-            <h2><?= $translate('Los videos de tus hijos','Your children’s videos') ?></h2>
+            <h2><?= $translate('Videos','Videos') ?></h2>
             <p><?= $translate('Enciende los videos que quieres que vea cada uno.','Turn on the videos you want each child to see.') ?></p>
         </div>
         <div class="fv-buttons">
-            <button type="button" class="button" data-upload>+ <?= $translate('Subir video','Upload a video') ?></button>
+            <button type="button" class="button" data-upload>+ <?= $translate('Subir un video','Upload a video') ?></button>
             <button type="button" class="button alt fv-record" data-upload="record"><?= $translate('Grabar ahora','Record now') ?></button>
         </div>
     </div>
     <div class="fv-tabs">
-        <button type="button" data-filter="all" aria-pressed="true"><?= $translate('Todos','All') ?></button>
-        <button type="button" data-filter="mochi" aria-pressed="false"><?= $translate('De Mochi','From Mochi') ?></button>
-        <button type="button" data-filter="family" aria-pressed="false"><?= $translate('De mi familia','From my family') ?></button>
-        <button type="button" data-filter="lists" aria-pressed="false"><?= $translate('Listas','Lists') ?></button>
+        <button type="button" data-filter="approved" aria-pressed="true"><?= $translate('Lo que ven mis hijos','What my kids see') ?></button>
+        <button type="button" data-filter="pending" aria-pressed="false"><?= $translate('Para aprobar','To approve') ?></button>
+        <button type="button" data-upload><?= $translate('Subir un video','Upload a video') ?></button>
     </div>
+    <?php foreach ($profiles as $profile):
+        $active=array_filter($settings[$profile['id']],fn($v)=>$v['enabled']);
+        $hasVideos=(bool)array_intersect_key($catalog,$active);
+    ?>
+        <p class="fv-empty" <?= $hasVideos?'hidden':'' ?> data-profile="<?= (int)$profile['id'] ?>"><?= $esc($profile['display_name']) ?> <?= $translate('todavía no tiene videos. Escoge uno de Mochi o sube uno tuyo.','has no videos yet. Pick one from Mochi or upload your own.') ?></p>
+    <?php endforeach; ?>
     <p role="status" class="fv-status"></p>
     <?php require __DIR__.'/family-lists.php'; ?>
+
     <dialog class="fv-dialog" id="fv-upload">
         <form>
             <div class="fv-top">
@@ -35,7 +41,7 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
                 <button type="button" data-close aria-label="<?= $translate('Cerrar','Close') ?>">×</button>
             </div>
             <p><?= $translate('Solo tu familia puede verlo.','Only your family can see it.') ?></p>
-            <p>MP4, MOV, WebM, MP3, M4A · <?= $duration((int)$limits['video_max_seconds']) ?> min · <?= $limits['video_max_bytes']/1073741824 ?> GB / <?= $limits['family_max_bytes']/1073741824 ?> GB <?= $translate('por familia','per family') ?></p>
+            <p>MP4, MOV, WebM, MP3, M4A</p>
             <label><?= $translate('Archivo','File') ?>
                 <input type="file" name="file" accept=".mp4,.mov,.webm,.mp3,.m4a" required>
             </label>
@@ -64,6 +70,7 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
                     <small><?= $translate('De mi familia','From my family') ?></small>
                     <h3><?= $esc($title) ?></h3>
                     <?php if ($ready): ?>
+                        <video controls playsinline preload="none" poster="<?= $media($id,'cover') ?>" src="<?= $media($id,'clip') ?>"></video>
                         <?php if ($saved): ?>
                             <?php require __DIR__.'/family-switches.php'; ?>
                         <?php else: ?>
@@ -144,16 +151,17 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
         <?php foreach ($catalog as $id=>$video):
             if (isset($video['owner_id'])) continue;
             $title=$video['title'][(int)$en];
-            $cover=isset($video['file'])?$url('mochi-play?media='.$video['file']):$url('mochi/art/'.$video['art'][0].'.webp');
+            $cover=!empty($video['legacy'])?$url('mochi/videos/'.(str_starts_with($id,'semana-')?$id.'-miniatura':'animales').'.png'):(isset($video['file'])?$url('mochi-play?media='.$video['file']):$url('mochi/art/'.$video['art'][0].'.webp'));
         ?>
             <article class="fv-item" data-kind="mochi" data-id="<?= $esc($id) ?>">
                 <div class="fv-cover">
                     <img src="<?= $cover ?>" loading="lazy" alt="">
-                    <span><?= isset($video['file'])?'2–3 min':'2:15' ?></span>
+                    <span><?= !empty($video['legacy'])?($id==='animales'?'25 min':($id==='animales-muestra'?'1 min':'15 min')):(isset($video['file'])?'2–3 min':'2:15') ?></span>
                 </div>
                 <div class="fv-info">
                     <small>Mochi</small>
                     <h3><?= $esc($title) ?></h3>
+                    <video controls playsinline preload="none" poster="<?= $cover ?>" src="<?= $url('panel/mochi?family_video=media&platform=1&id='.rawurlencode($id).'&lang='.(int)$en) ?>"></video>
                     <?php require __DIR__.'/family-switches.php'; ?>
                 </div>
             </article>

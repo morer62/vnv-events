@@ -57,3 +57,8 @@
 .fv-consent { padding: 16px; border-radius: 18px; background: #e1efe5; margin-top: 12px; }
 .fv-consent p+p { padding-top: 8px; font-size: .9rem; }
 .fv-dialog [role=status] { color: var(--teal); }
+
+
+.fv-item video { display:block; width:100%; max-height:360px; aspect-ratio:16/9; object-fit:contain; background:#101820; border-radius:14px; margin:12px 0; }
+.fv-item:has(video) .fv-cover { display:none; }
+.fv-empty[hidden],.fv-item[hidden] { display:none; }

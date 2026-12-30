@@ -84,6 +84,15 @@ final class MochiSoloService
         MochiPlaySite::forgetChild();
     }
 
+    public function platformVideo(string $token,string $id): never
+    {
+        $state=$_SESSION['mochi_solo']??null;
+        if (!$state || $state['demo']) throw new DomainException('Video unavailable.');
+        $row=$this->session($token);
+        if ($row['status']!=='ACTIVE') throw new DomainException('Video unavailable.');
+        (new MochiFamilyVideos($this->db()))->platformMedia((int)$row['owner_id'],$id,(int)($row['language']==='en'),(int)$row['profile_id']);
+    }
+
     public function familyMedia(string $token,string $id,string $part): never
     {
         $state=$_SESSION['mochi_solo']??null;
@@ -261,6 +270,7 @@ final class MochiSoloService
                 $library=new MochiFamilyVideos($this->db());
                 $profile=(int)$row['profile_id'];
                 $options=$library->options($profile);
+                if ($state['phase']!=='ARCADE') (new MochiGameLevels($this->db()))->pending($profile);
                 $module=$action==='home'?null:match ($state['phase']) {
                     'MISSION'=>'mission',
                     'VIDEO'=>'videos',
@@ -341,9 +351,7 @@ final class MochiSoloService
                 unset($episode);
                 $owner=(int)$row['owner_id'];
                 $state['family_videos']=$library->order($owner,$library->familyForChild($owner,$options),$options);
-                $weekStart=max(0,intdiv(count($state['episodes'])-1,5)*5);
-                $currentWeek=$library->order($owner,array_slice($state['episodes'],$weekStart),$options);
-                array_splice($state['episodes'],$weekStart,null,$currentWeek);
+                $state['episodes']=$library->order($owner,$state['episodes'],$options);
                 if ($state['phase']==='VIDEO' && !in_array($state['content'],array_column(array_merge($state['episodes'],$state['family_videos']),'id'),true)) {
                     $action='home';
                     $state['revision']++;
@@ -353,8 +361,7 @@ final class MochiSoloService
                 $state['album']=(new MochiAlbum($this->db()))->items($profile,($state['content']??'')==='album');
                 $state['words']=[];
                 $locale=$row['language']==='en'?1:0;
-                $weekSize=(count($state['episodes'])+4)%5+1;
-                foreach (array_slice($state['episodes'],-$weekSize) as $episode) {
+                foreach (array_slice($state['episodes'],-5) as $episode) {
                     foreach ($episode['words'][$locale] as $i=>$word) {
                         $state['words'][]=['label'=>$word,'art'=>$episode['art'][$i]];
                     }
@@ -697,7 +704,13 @@ final class MochiSoloService
                     last_input_at=?,state_revision=? WHERE id=? AND status=?');
                 $q->execute([$game,$state['rounds'],time(),$state['revision'],$state['session_id'],'ACTIVE']);
                 if ($q->rowCount()!==1) throw new DomainException('Session unavailable.');
-                if ($this->family()) $this->saveCheckpoint($state);
+                if ($this->family()) {
+                    $this->saveCheckpoint($state);
+                    if ($state['phase']!=='ARCADE') {
+                        (new MochiGameLevels($this->db()))->pending($profile);
+                        $state['map_progress']=(new MochiActivities($this->db()))->progress($profile);
+                    }
+                }
                 $this->db()->commit();
             }
             $_SESSION['mochi_solo']=$state;

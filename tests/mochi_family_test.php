@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiGameLevels','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -88,6 +88,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/drawing-voice.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-videos.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-approvals.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-lists.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-suggestions.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
@@ -305,10 +306,11 @@ check(count($programs->available([]))===5,'Only first week is available');
 check(count($programs->available(array_fill_keys(['episode-1','episode-2','episode-3','episode-4','episode-5'],100)))===10,'Five completed episodes unlock week two');
 $library=new \App\Services\MochiFamilyVideos($db);
 $library->toggle($b,$profileB,'episode-1',false);
-check(array_column($library->weekly($profileB,[]),'id')===['episode-2','episode-3','episode-4','episode-5','episode-6'],'Skipped episode advances the weekly plan');
-check($library->weekly($profileA,[])[0]['id']==='episode-1','Other profiles still see the default episode');
+check($library->weekly($profileB,[])===[],'New profiles have no approved videos');
+check($library->weekly($profileA,[])===[],'No default videos for other profiles');
 blocked(fn()=>$library->toggle($a,$profileB,'episode-1',true),'Only the parent can change video access');
 $library->toggle($b,$profileB,'episode-1',true);
+check(array_column($library->weekly($profileB,[]),'id')===['episode-1'] && !$library->weekly($profileA,[]),'Explicit approval stays private');
 $library->finish($b,$profileB,'episode-1',true);
 $library->position($profileB,'episode-1',17);
 check((int)$library->options($profileB)['episode-1']['seconds']===17,'Saved position belongs to this child');
@@ -335,7 +337,7 @@ check(!$library->lists($a),'Lists are private');
 blocked(fn()=>$library->toggleList($a,$profileA,$listId,false),'Cannot toggle a foreign list');
 blocked(fn()=>$library->saveList($a,$listId,'Travel',['episode-2']),'Cannot edit a foreign list');
 $library->toggleList($b,$profileB,$listId,false);
-check($library->weekly($profileB,[])[0]['id']==='episode-2','One switch hides the list');
+check($library->weekly($profileB,[])===[],'One switch hides the list');
 $library->toggleList($b,$profileB,$listId,true);
 $library->pin($b,$profileB,'episode-1',true);
 $library->pin($b,$profileB,'episode-3',true);

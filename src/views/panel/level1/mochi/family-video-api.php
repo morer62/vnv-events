@@ -4,6 +4,7 @@ use App\Services\MochiPlaySite;
 $action=$_GET['family_video'];
 if ($action==='media' && $_SERVER['REQUEST_METHOD']==='GET') {
     try {
+        if (isset($_GET['platform'])) $library->platformMedia($ownerId,(string)$_GET['id'],(int)($_GET['lang']??0));
         $library->media($ownerId,(string)$_GET['id'],(string)$_GET['part']);
     } catch (DomainException) {
         http_response_code(404);

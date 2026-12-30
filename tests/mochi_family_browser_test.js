@@ -343,7 +343,13 @@ async function create(p,name){
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await press(child,'.tile-videos');
-  assert.equal(await child.locator('.circle-card').count(),5);
+  await child.locator('.empty-videos').waitFor();
+  assert.equal(await child.locator('.circle-card').count(),0);
+  await parent.locator('[data-filter=pending]').click();
+  await parent.locator('[data-id=episode-1] .fv-row input[data-profile]').first().check();
+  await parent.locator('.fv-status').filter({hasText:'Guardado'}).waitFor();
+  await child.locator('[data-video=episode-1]').waitFor();
+  assert.equal(await child.locator('.circle-card').count(),1);
   await child.locator('.circle-card').first().click();
   await child.locator('video').waitFor();
   await snap(child,'videos');

@@ -21,7 +21,12 @@
       button.setAttribute('aria-pressed', button.dataset.filter === kind);
     }
     for (const card of grid.querySelectorAll('[data-kind]')) {
-      card.hidden = kind !== 'all' && card.dataset.kind !== kind;
+      const approved=!!card.querySelector('.fv-info > .fv-row [data-profile]:checked');
+      card.hidden = kind==='approved' ? !approved : approved;
+      if (card.hidden) card.querySelector('video')?.pause();
+    }
+    for (const note of library.querySelectorAll('.fv-empty')) {
+      note.hidden=kind!=='approved'||!!grid.querySelector('.fv-info > .fv-row [data-profile="'+note.dataset.profile+'"]:checked');
     }
   }
   library.querySelector('.fv-tabs').addEventListener('click', event => {
@@ -41,7 +46,7 @@
     try {
       await send(input.dataset.action || 'toggle', {id, profile: Number(input.dataset.profile), enabled: input.checked});
       if (input.dataset.action==='pin' || input.dataset.action==='toggle-list') await refresh();
-      else syncLists();
+      else {syncLists();filter(selected);}
       status.textContent = t('Guardado', 'Saved');
     } catch {
       input.checked = !input.checked;
@@ -69,7 +74,8 @@
   const pending = new Set();
   let transferring = false;
   let timer;
-  let selected = 'all';
+  let selected = 'approved';
+  filter(selected);
   const announce = message => { status.textContent = message; };
   const readyMessage = t('Tu video está listo', 'Your video is ready');
   const errors = {
@@ -214,7 +220,7 @@
       }
       const current=await send('status',{id});
       if (current.bytes!==file.size) throw new Error('format');
-      filter('family');
+      filter('pending');
       await refresh();
       await transfer(id,file,current.uploaded);
       pending.add(id);

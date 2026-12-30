@@ -1,0 +1,3 @@
+<FilesMatch "^((episode-[0-9]+-[01])|(semana-[1-7])|(animales(-muestra)?))\.mp4$">
+    Require all denied
+</FilesMatch>

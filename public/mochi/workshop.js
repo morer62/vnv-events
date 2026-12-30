@@ -18,7 +18,8 @@
       .replaceAll('"', '&quot;');
   const tell = (type, word) => parent.postMessage({ type, word }, location.origin);
   const di = (word) => tell('speak', word);
-  const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:fine)').matches;
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:fine)').matches ||
+    ('ontouchstart' in window && matchMedia('(any-pointer:coarse)').matches);
   const unavailable = () =>
     pon(
       _('Para esta parte, usa la tableta o el teléfono.', 'For this part, use the tablet or phone.'),
@@ -58,7 +59,7 @@
   };
   const complete = (key, label) => send('practice', { key, label, value: G.e[key] || 0 });
   const inicio = () => {
-    queue.then(() => tell('back'));
+    queue.then(() => window.frameElement?.dispatchEvent(new Event('workshop-exit')));
   };
   let resize = null;
   window.addEventListener('resize', () => resize?.());

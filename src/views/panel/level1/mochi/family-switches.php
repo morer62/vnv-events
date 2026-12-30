@@ -1,5 +1,6 @@
+<p><?= $translate('¿Quién lo puede ver?','Who can watch it?') ?></p>
 <?php foreach ($profiles as $profile):
-    $enabled=$settings[$profile['id']][$id]['enabled']??!str_starts_with($id,'family-');
+    $enabled=$settings[$profile['id']][$id]['enabled']??false;
 ?>
     <label class="fv-row">
         <?= $esc($profile['display_name']) ?>

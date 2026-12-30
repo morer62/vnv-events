@@ -17,6 +17,16 @@ final class MochiFamilyVideos
         return $q->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     }
 
+    public function storageLimit(): array
+    {
+        return $this->db->query("SELECT storage_limit_enabled, family_max_bytes FROM mochi_plans WHERE code='friends'")->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public function setStorageLimit(bool $enabled): void
+    {
+        $this->db->prepare("UPDATE mochi_plans SET storage_limit_enabled=? WHERE code='friends'")->execute([(int)$enabled]);
+    }
+
     public function totals(): array
     {
         return $this->db->query("SELECT owner_id,COUNT(*) AS total,SUM(bytes) AS bytes
@@ -24,10 +34,32 @@ final class MochiFamilyVideos
             ->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     }
 
+    private function platform(): array
+    {
+        $episodes=(new MochiPrograms($this->db))->catalog();
+        $archive=dirname(__DIR__,3).'/private/learning-media';
+        $titles=[
+            'animales-muestra'=>['El perro y el gato','The dog and the cat'],
+            'animales'=>['50 animales con Mochi','50 animals with Mochi'],
+            'semana-1'=>['La merienda','Snack time'],
+            'semana-2'=>['Los colores de la mesa','Colors at the table'],
+            'semana-3'=>['Comer y beber','Eating and drinking'],
+            'semana-4'=>['Pedir con cariño','Asking politely'],
+            'semana-5'=>['Tamaños y cantidades','Sizes and amounts'],
+            'semana-6'=>['Repaso en la cocina','Review in the kitchen'],
+            'semana-7'=>['Un picnic en el parque','A picnic in the park'],
+        ];
+        foreach ($titles as $id=>$title) {
+            if (!is_file($archive.'/'.$id.'.mp4')) continue;
+            $episodes[]=['id'=>$id,'title'=>$title,'words'=>[[],[]],'art'=>['videos'],'legacy'=>true];
+        }
+        return $episodes;
+    }
+
     public function catalog(int $owner): array
     {
         $items=[];
-        foreach ((new MochiPrograms($this->db))->catalog() as $episode) {
+        foreach ($this->platform() as $episode) {
             $items[$episode['id']]=$episode;
         }
         $q=$this->db->prepare("SELECT * FROM mochi_family_videos WHERE owner_id=? AND status='saved' ORDER BY created_at DESC");
@@ -52,16 +84,17 @@ final class MochiFamilyVideos
 
     public function weekly(int $profile,array $progress): array
     {
-        $hidden=array_keys(array_filter($this->options($profile),fn($option)=>!$option['enabled']));
-        return (new MochiPrograms($this->db))->available($progress,$hidden);
+        $options=$this->options($profile);
+        return array_values(array_filter($this->platform(),fn($item)=>!empty($options[$item['id']]['enabled'])));
     }
     public function limits(int $owner): array
     {
-        $q=$this->db->prepare('SELECT video_max_bytes,family_max_bytes,video_max_seconds FROM mochi_plans
+        $q=$this->db->prepare('SELECT storage_limit_enabled,video_max_bytes,family_max_bytes,video_max_seconds FROM mochi_plans
             JOIN mochi_family_plans ON code=plan_code WHERE adult_id=?');
         $q->execute([$owner]);
         $limits=$q->fetch(PDO::FETCH_ASSOC);
         if (!$limits) throw new DomainException('Plan unavailable.');
+        if (!$limits['storage_limit_enabled']) $limits['video_max_bytes']=$limits['family_max_bytes']=PHP_INT_MAX;
         return $limits;
     }
 
@@ -269,14 +302,27 @@ final class MochiFamilyVideos
         if (!isset($this->catalog($owner)[$key])) throw new DomainException('Video unavailable.');
         $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled,finish) VALUES(?,?,?,?)
             ON CONFLICT(profile_id,video_key) DO UPDATE SET finish=excluded.finish')
-            ->execute([$profile,$key,(int)!str_starts_with($key,'family-'),(int)$finish]);
+            ->execute([$profile,$key,0,(int)$finish]);
     }
 
     public function position(int $profile,string $key,int $seconds): void
     {
         $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled,seconds) VALUES(?,?,?,?)
             ON CONFLICT(profile_id,video_key) DO UPDATE SET seconds=excluded.seconds')
-            ->execute([$profile,$key,(int)!str_starts_with($key,'family-'),max(0,min(1800,$seconds))]);
+            ->execute([$profile,$key,0,max(0,$seconds)]);
+    }
+
+    public function platformMedia(int $owner,string $id,int $language,?int $profile=null): never
+    {
+        $video=$this->catalog($owner)[$id]??null;
+        if (!$video || isset($video['owner_id']) || ($profile!==null && empty($this->options($profile)[$id]['enabled']))) {
+            throw new DomainException('Video unavailable.');
+        }
+        header('Cache-Control: private, no-store');
+        if (!empty($video['legacy'])) MochiPrograms::stream(dirname(__DIR__,3).'/private/learning-media/'.$id.'.mp4');
+        if (isset($video['file'])) (new MochiPrograms($this->db))->serve($video['file']);
+        if (!preg_match('/^episode-[0-9]+$/D',$id)) throw new DomainException('Video unavailable.');
+        MochiPrograms::stream(dirname(__DIR__,2).'/public/mochi/videos/'.$id.'-'.(int)($language===1).'.mp4');
     }
 
     public function childMedia(int $owner,int $profile,string $id,string $part): never
