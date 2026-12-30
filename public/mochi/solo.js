@@ -124,31 +124,54 @@
     language=new URLSearchParams(location.search).get('lang')==='en'?'en':'es';
     sound=true;
     document.documentElement.lang=language;
+    player.classList.add('tour');
+    stopArcade?.();
+    stopArcade=null;
     const ui={
       base,button,node,artwork,language,t,settings:{volume:65,calm:false,microphone:false},name:'Mochi',
-      step:'M1',speak,progress:()=>{},canListen:false,award:0,
-      report:(key)=>{if(key==='again')demoTour();},
-      stop:fn=>{stopArcade=fn;},leave:()=>{tourStep++;demoTour();}
+      step:'M1',speak,progress:()=>{},canListen:false,award:0,finish:finishScreen,replay:demoTour,
+      report:key=>{if(key==='again')demoTour();},
+      stop:fn=>{stopArcade=fn;},leave:goBack
     };
     const video={
       id:'episode-1',title:['La merienda','Snack time'],art:['word-1','word-2','word-3','word-4','word-5'],
       words:[['manzana','banana','agua','quiero','más'],['apple','banana','water','want','more']],
       audio:['word-1-1','word-1-2','word-1-3','word-1-4','word-1-5']
     };
-    stopArcade?.();
-    stopArcade=null;
-    el('home').hidden=true;
+    setBack(!!shelf);
     el('sound-toggle').hidden=true;
+    el('adult-access').hidden=!!shelf;
     el('adult-access').textContent=t('Iniciar sesión','Sign in');
     el('adult-access').href=base+'login?lang='+language;
-    if (tourStep===0) stage.replaceChildren(window.MochiWeekly.play(video,ui));
-    else if(tourStep===1) stage.replaceChildren(window.MochiGames.play('cars',ui));
-    else {
-      const end=node('section','child-end');
-      end.append(artwork('cheer'),title(t('¡Lo lograste!','You did it!')),
-        button(t('Otra vez','Again'),()=>{tourStep=0;demoTour();}));
-      stage.replaceChildren(end);
+    if (tourStep) {
+      stage.replaceChildren(shelf==='videos'?window.MochiWeekly.play(video,ui):window.MochiGames.play('cars',ui));
+      revealControls();
+      return;
     }
+    const panel=node('section',shelf?'child-shelf '+shelf:'child-home');
+    const grid=node('div',shelf?'circles':'child-tiles');
+    if (!shelf) {
+      panel.append(title('Mochi'));
+      for (const key of ['videos','games']) {
+        const label=t(...categories[key]);
+        const tile=button(label,()=>{shelf=key;demoTour();speak(label);},'tile tile-'+key);
+        const picture=artwork(categories[key][2]);
+        picture.className='tile-art';
+        tile.prepend(picture);
+        grid.append(tile);
+      }
+    } else {
+      panel.append(title(t(...categories[shelf].slice(3))));
+      const label=t(...(shelf==='videos'?video.title:window.MochiGames.games.cars.title));
+      const card=button(label,()=>{tourStep=1;demoTour();},'circle-card');
+      const ring=node('span','ring');
+      ring.append(artwork(shelf==='videos'?video.art[0]:'cars'));
+      card.prepend(ring);
+      if (lastActivity===shelf) card.classList.add('just-played');
+      grid.append(card);
+    }
+    panel.append(grid);
+    stage.replaceChildren(panel);
   }
   function demo() {
     const card = node('section','hero');
@@ -262,6 +285,7 @@
     const add = (key,label,art) => {
       const value=Number(state.progress?.[key]||0);
       const card=button(label,()=>{
+        lastActivity=key;
         progressMark=0;
         speak(label);
         input(key);
@@ -270,6 +294,7 @@
       ring.style.setProperty('--progress',value+'%');
       ring.append(art);
       if (value>=100) ring.append(node('span','star'));
+      if (key===lastActivity) card.classList.add('just-played');
       if (key==='day-'+state.suggestion) card.classList.add('today');
       card.prepend(ring);
       cards.push(card);
@@ -516,16 +541,13 @@
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
       if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
-      if (state?.time?.finished || state?.time?.expired || (shelf && state.phase==='HOME' && !state?.time?.modules?.[shelf]?.seconds)) shelf='';
+      if (state?.time?.finished || state?.time?.expired || (shelf && state.phase==='HOME' && !state?.time?.modules?.[shelf]?.seconds && !returnVoice)) shelf='';
     }
     if (!child && (!active || state.phase !== 'HOME')) { arcade = null; films = false; selectedFilm = null; }
-    el('home').hidden = !active || (state.phase === 'HOME' && !shelf && !catalog && !arcade && !films);
+    setBack(active && !(state.phase==='HOME' && !shelf && !catalog && !arcade && !films));
     el('brand-word').textContent = t('Juega','Play');
     if (!child) el('adult-access').textContent = t('Acceso de adultos','Adult login');
     if (!child) el('adult-access').hidden = !!state && state.status!=='ENDED' && !(state.phase==='HOME' && !films && !catalog && !arcade);
-    if (child) el('home').replaceChildren(node('span','house-icon'));
-    else el('home').textContent=t('Inicio','Home');
-    el('home').setAttribute('aria-label',t('Inicio', 'Home'));
     el('sound-toggle').hidden = films || (!!state && (!active || state.settings?.volume === 0));
     el('sound-text').textContent = sound ? t('Silenciar', 'Mute') : t('Voz', 'Voice');
     el('reset').hidden = !active || !state.demo || state.phase !== 'HOME' || catalog || !!arcade || films;
@@ -536,13 +558,13 @@
       ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
       : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
       t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,store:drawStore,templates:state.drawing_templates,
-      speak,report:input,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
+      speak,report:input,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},
-      report:input,leave:()=>input('home')
+      report:input,leave:goBack,finish:finishScreen,speak,bedtime:state.time.bedtime
     }) : films && child ? window.MochiWeekly.play(state.episode,{
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
-      progress,report:input,speak,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
+      progress,report:input,speak,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : films ? window.MochiVideos.show({
       base, node, button, title, t, settings: state.settings, current: selectedFilm, change: true,
       open: id => { if (child) input('home'); else { selectedFilm = id; render(true); } },
@@ -552,7 +574,7 @@
       t,node,button,artwork,base,settings:state.settings,challenge:state.challenge,flight:state.flight,name:state.display_name,award:Number(state.awards?.[arcade]??0),
       canListen:state.can_listen && !state.voice_used, speak,
       voice:word=>new Promise(resolve=>speak(word,()=>window.MochiVoice.listen(state.settings.microphone).then(resolve))),
-      report:input,leave:()=>input('home'),stop:fn=>{stopArcade=fn;},
+      report:input,leave:goBack,finish:finishScreen,next:()=>render(true),stop:fn=>{stopArcade=fn;},
     }) : arcade ? window.MochiArcade.play(arcade, {
       t, node, button, title, settings: state.settings,
       stop: cleanup => { stopArcade = cleanup; },
@@ -560,6 +582,7 @@
     }) : child && state?.time?.finished ? childEnd() : !state ? demo() : !active || state.phase === 'DONE' ? summary()
       : state.phase === 'HOME' ? home() : state.phase === 'LESSON' ? lesson() : game();
     stage.replaceChildren(content);
+    revealControls();
     if (child) {
       childClock();
       if (state?.time?.finished) speak(el('title').textContent);
@@ -649,7 +672,7 @@
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
         || previous?.status !== state?.status || previous?.phase !== state?.phase
         || previous?.demo !== state?.demo || !stage.querySelector('section');
-      if (change) {
+      if (change && !(stage.querySelector('.finish-screen') && state?.phase==='ARCADE' && state.content==='leap' && !state.time?.expired && !state.time?.finished)) {
         arcade = null;
         catalog = false;
         films = false;
@@ -672,11 +695,14 @@
           }
         }
         render(Boolean(data || previous));
-        if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK','STUDIO','MISSION','STATION','REWARD'].includes(state?.phase)) {
+        if (returnVoice && state?.phase==='HOME') {
+          speak(returnVoice);
+          returnVoice='';
+        } else if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK','STUDIO','MISSION','STATION','REWARD'].includes(state?.phase)) {
           speak(voiceFor(data.key));
         } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (child) {
-        if (shelf && state.phase==='HOME' && !state.time.modules[shelf].seconds) {
+        if (shelf && state.phase==='HOME' && !state.time.modules[shelf].seconds && shelf!=='stories') {
           shelf='';
           render();
         } else childClock();
@@ -710,19 +736,85 @@
       }
     }
   }
-  el('home').addEventListener('click', () => {
-    if (pending && !child && !arcade && !films) return;
-    speak();
+  let lastActivity='',returnVoice='';
+  function setBack(visible) {
+    const back=el('home');
+    if (back.parentNode!==el('sound-toggle').parentNode) el('sound-toggle').before(back);
+    back.hidden=!visible;
+    back.textContent=t('Volver','Back');
+    back.setAttribute('aria-label',back.textContent);
+    if (child) el('lock').hidden=visible;
+    player.classList.remove('dim-controls');
+  }
+  function replayActivity() {
+    const key=state.content;
+    input('home');
+    input(key);
+  }
+  function finishScreen(section,again,next=false) {
+    const actions=node('div','finish-actions');
+    const replay=button(next?t('Siguiente','Next'):t('Otra vez','Again'),again,'play-again');
+    replay.prepend(node('span','',next?'➜':'↻'));
+    actions.append(replay,el('home'));
+    section.className='finish-screen';
+    section.replaceChildren(title(t('¡Lo lograste!','You did it!')),actions,artwork('cheer'));
+    player.classList.remove('dim-controls');
+    replay.focus({preventScroll:true});
+  }
+  function goBack() {
+    if (el('home').hidden || el('parent-check')?.open || el('idle-pause')?.open) return;
+    if (stage.querySelector('.pond-levels:not([hidden])')) {
+      stage.querySelector('.pond-level').click();
+      return;
+    }
+    if (stage.querySelector('.drawing') && window.MochiDraw.back()) {
+      speak(t('Tu dibujo quedó guardado.','Your drawing is saved.'));
+      return;
+    }
+    const homeVoice=t('¡Tu inicio, ','Your home, ')+(state?.display_name||'Mochi')+'!';
+    const paths={
+      games:t('¡Volvemos a los juegos!','Back to the games!'),
+      videos:t('¡Volvemos a los videos!','Back to the videos!'),
+      stories:t('Volvemos a los libros.','Back to the books.'),
+      studio:t('¡Volvemos a Mi taller!','Back to My Studio!')
+    };
+    if (tour) {
+      const message=tourStep?paths[shelf]:homeVoice;
+      if (tourStep) {lastActivity=shelf;tourStep=0;} else shelf='';
+      demoTour();
+      speak(message);
+      return;
+    }
     if (child) {
-      if (state.phase==='HOME') { shelf=''; render(true); }
-      else input('home');
-    } else if (films) { if (selectedFilm===null) films=false; selectedFilm=null; render(true); }
-    else if (arcade) { arcade = null; catalog = true; render(true); }
-    else if (catalog) { catalog = false; render(true); }
+      if (state.phase==='HOME') {
+        shelf='';
+        render(true);
+        speak(homeVoice);
+      } else {
+        lastActivity=state.content||'station';
+        returnVoice=paths[shelf]||homeVoice;
+        if (state.content==='paint') shelf='';
+        if (state.phase==='BOOK') window.MochiBooks.checkpoint?.();
+        if (!queued.some(item=>item.key==='home')) input('home');
+      }
+      return;
+    }
+    if (pending) return;
+    if (films) {if (selectedFilm===null) films=false;selectedFilm=null;render(true);}
+    else if (arcade) {arcade=null;catalog=true;render(true);}
+    else if (catalog) {catalog=false;render(true);}
     else input('home');
-  });
-  if (child) {
+  }
+  el('home').addEventListener('click',goBack);
+  if (child || tour) {
     window.MochiRemote.setup(player,stage);
+    history.pushState({mochi:true},'',location.href);
+    addEventListener('popstate',()=>{
+      history.pushState({mochi:true},'',location.href);
+      goBack();
+    });
+  }
+  if (child) {
     el('lock').addEventListener('click',()=>askAdult('child_exit'));
     el('idle-pause').addEventListener('cancel',event=>event.preventDefault());
     el('idle-resume').addEventListener('click',()=>{
@@ -770,5 +862,13 @@
     else if(!tour) request();
   });
   window.addEventListener('pageshow', event => { if (event.persisted&&!tour) request(); });
+  const revealControls=()=>{
+    player.classList.remove('dim-controls');
+    clearTimeout(controlsTimer);
+    if (stage.querySelector('.book,.weekly-video')) controlsTimer=setTimeout(()=>player.classList.add('dim-controls'),3000);
+  };
+  let controlsTimer;
+  player.addEventListener('pointerdown',revealControls);
+  player.addEventListener('keydown',revealControls);
   if(tour) demoTour();else request();
 })();

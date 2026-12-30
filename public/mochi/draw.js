@@ -2,6 +2,7 @@
   'use strict';
   const {colors,palette,board}=window.MochiInk;
   const {templates}=window.MochiArt;
+  let returnTo=null;
 
   function preview(art) {
     const pic=document.createElement('canvas');
@@ -16,6 +17,7 @@
     let disposed=false,clear=()=>{};
     stop(()=>{
       disposed=true;
+      returnTo=null;
       clear();
       window.MochiVoice.stop();
       speak();
@@ -29,9 +31,10 @@
       img.src=item.preview?'data:image/png;base64,'+item.preview:ui.base+'mochi-play?drawing='+item.id;
       return img;
     };
-    let page=0;
+    let page=0,lastDrawing='';
     function gallery() {
       clear();
+      returnTo=null;
       const title=node('h1','',t('¿Qué dibujamos hoy?','What should we draw today?'));
       title.id='title';
       const list=node('div','draw-list');
@@ -53,6 +56,7 @@
       page=Math.min(page,pageCount-1);
       for(const art of choices.slice(page*capacity,(page+1)*capacity)) {
         const entry=button(label(art),()=>open(art),'draw-choice');
+        if (art.key===lastDrawing) entry.classList.add('just-played');
         entry.dataset.art=art.key;
         entry.prepend(preview(art));
         list.append(entry);
@@ -71,6 +75,7 @@
     }
     function wall() {
       clear();
+      returnTo=gallery;
       const title=node('h1','',t('Mis dibujos','My drawings'));
       title.id='title';
       const list=node('div','draw-wall');
@@ -81,7 +86,8 @@
           if (item.completed || !item.drawing_id) {
             const view=previewImage(item);
             view.className='draw-full';
-            panel.replaceChildren(view,button(t('Volver','Back'),wall));
+            returnTo=wall;
+            panel.replaceChildren(view);
             return;
           }
           try {
@@ -95,11 +101,13 @@
         list.append(frame);
       }
       if (!list.children.length) list.append(node('p','',t('¡Vamos a pintar!','Let’s paint!')));
-      panel.replaceChildren(title,list,button(t('Volver','Back'),gallery));
+      panel.replaceChildren(title,list);
       speak(title.textContent);
     }
     function open(art, saved=null) {
       if (!art) return;
+      lastDrawing=art.key;
+      returnTo=gallery;
       const free=art===blank;
       const item=saved||{
         drawing_id:crypto.randomUUID(),template:art.key,label:label(art),strokes:[],version:0,completed:0
@@ -229,7 +237,7 @@
         canvas.classList.add('alive',art.animation);
         scene.dataset.animation=art.animation;
         scene.classList.add('alive');
-        controls.replaceChildren(button(t('Volver','Back'),gallery,'draw-back'));
+        controls.replaceChildren();
         tools.replaceChildren(artwork('cheer'));
         setTimeout(()=>{
           if (!disposed) say(t('Ya está en tus dibujos.','It’s in your drawings.'));
@@ -317,5 +325,9 @@
     gallery();
     return panel;
   }
-  window.MochiDraw={play,icon:()=>preview(templates.fish)};
+  window.MochiDraw={play,icon:()=>preview(templates.fish),back(){
+    if (!returnTo) return false;
+    returnTo();
+    return true;
+  }};
 })();

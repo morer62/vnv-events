@@ -179,7 +179,8 @@
         [t('¡Lo lograste!','You did it!'),t('¡Qué camino!','What a path!'),t('¡Siguiente!','Next!')][board.nivel%3];
       banner.hidden=false;cheer.play().catch(()=>{});
       speak(banner.textContent);
-      delay=setTimeout(()=>report('leap-win',0,{sequence:JSON.stringify(moveLog)}),2000);
+      report('leap-win',0,{sequence:JSON.stringify(moveLog)});
+      ui.finish(panel,ui.next,true);
     }
     function note() {
       if (!settings.volume || !audio || !pluck) return;

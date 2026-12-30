@@ -98,11 +98,8 @@
       index++;
       if (index<5) showOptions();
       else {
-        section.replaceChildren(artwork('cheer'),node('h1','',t('¡Lo lograste, ','You did it, ')+ui.name+'!'));
-        section.classList.add('word-party');
+        ui.finish(section,()=>ui.replay());
         await audioClip('finish');
-        await delay(1700);
-        if (!disposed) leave();
       }
     }
     async function challenge() {

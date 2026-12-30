@@ -18,25 +18,25 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · Juegos y videos</title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=ink">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=back">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=challenge" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=challenge" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=back" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/dj.js') ?>?v=1" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/draw.css') ?>?v=8">
     <script src="<?= MochiPlaySite::path('mochi/ink.js') ?>?v=5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw-art.js') ?>?v=4" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw-store.js') ?>?v=2" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=6" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=draw2" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=back" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=draw5" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=back" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=back" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
@@ -49,7 +49,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
                 <button type="button" id="lock" aria-label="Cerrar sesión"><span class="lock-icon" aria-hidden="true"></span></button>
                 <div id="sun" aria-hidden="true"><span></span></div>
             <?php endif; ?>
-            <button type="button" id="home" hidden>Inicio</button>
+            <button type="button" id="home" hidden>Volver</button>
             <button type="button" id="sound-toggle" aria-pressed="false">
                 <span aria-hidden="true">♪</span> <span id="sound-text">Voz</span>
             </button>

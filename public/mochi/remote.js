@@ -7,7 +7,7 @@
       const dialog=player.querySelector('dialog[open]');
       const scope=dialog||stage.querySelector('.pond-levels:not([hidden])')||player;
       return Array.from(scope.querySelectorAll('button:not(:disabled),[role="button"],[role="slider"],canvas[tabindex],summary'))
-        .filter(el=>el.getClientRects().length && !el.closest('[hidden]') && el.id!=='lock' && el.id!=='home');
+        .filter(el=>el.getClientRects().length && !el.closest('[hidden]') && el.id!=='lock' && (el.id!=='home' || el.closest('.finish-screen')));
     };
     function focus(el) {
       if (!el) return;
@@ -20,9 +20,7 @@
         if(dialog.id==='parent-check') dialog.close();
         return;
       }
-      const menu=stage.querySelector('.pond-levels:not([hidden])');
-      if (menu) stage.querySelector('.pond-level').click();
-      else if (!document.getElementById('home').hidden) document.getElementById('home').click();
+      if (!document.getElementById('home').hidden) document.getElementById('home').click();
     }
     function navigate(event) {
       const key=event.key;

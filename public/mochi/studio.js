@@ -22,10 +22,7 @@
       waiting=true;
       report('save-'+key,100,{label,image});
       speak(t('Ya está en tu libro.',"It's in your book."));
-      const saved=node('div','saved',t('Ya está en tu libro.',"It's in your book."));
-      saved.prepend(artwork('drawn'));
-      saved.append(button('← '+t('Volver','Back'),leave));
-      panel.replaceChildren(saved);
+      ui.finish(panel,ui.replay);
     };
     const voiceTurn=(label,callback,word=label)=>{
       speak(label,async()=>{

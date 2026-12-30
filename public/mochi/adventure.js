@@ -424,12 +424,7 @@
       window.MochiVoice.stop();
       report('round-end',stars);
       sound('cheer');
-      const party=node('div','party');
-      const replay=button(t('Otra vez','Again'),()=>report('again'));
-      const back=button(t('Volver','Back'),leave);
-      replay.prepend(node('span','','↻ ')); back.prepend(node('span','','← '));
-      party.append(artwork('cheer'),replay,back);
-      section.append(party);
+      ui.finish(section,()=>report('again'));
     }
     function tick(now) {
       if (disposed || done) return;

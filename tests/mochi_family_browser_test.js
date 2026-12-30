@@ -103,7 +103,12 @@ async function create(p,name){
   const demo=await browser.newPage({baseURL:url,viewport:{width:1000,height:760}});
   await demo.goto('/?lang=en');
   await demo.getByRole('link',{name:'Try Mochi'}).first().click();
+  await press(demo,'.tile-videos');
+  await press(demo,'.circle-card');
   await demo.locator('.weekly-video').waitFor();
+  await press(demo,'#home');
+  await press(demo,'#home');
+  assert(!await demo.locator('#home').isVisible());
   await demo.close();
   const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
   const errors=[];
@@ -123,6 +128,7 @@ async function create(p,name){
   await child.fill('input[name=password]','abc4');
   await press(child,'form button[type=submit]');
   await child.locator('.child-home').waitFor();
+  assert(!await child.locator('#home').isVisible());
   assert.equal(await child.locator('a').count(),0);
   assert.equal(await child.locator('.child-tiles .tile').count(),4);
   assert.equal(await child.locator('.tile-draw').count(),1);
@@ -178,6 +184,8 @@ async function create(p,name){
   await child.locator('.book-word').first().waitFor({timeout:10000});
   await snap(child,'book');
   await press(child,'#home');
+  await child.locator('.child-shelf.stories').waitFor();
+  await press(child,'#home');
   await child.locator('.tile-stories.asleep').waitFor();
   await child.keyboard.press('ArrowRight');
   await child.locator('.tile-videos:focus').waitFor();
@@ -212,6 +220,8 @@ async function create(p,name){
     await child.keyboard.press('Arrow'+key);
     await child.waitForTimeout(200);
   }
+  await child.locator('.finish-actions').waitFor();
+  await child.locator('.play-again').click();
   await child.locator('.pond-level').filter({hasText:'Nivel 2'}).waitFor();
   await child.keyboard.press('Escape');
   await child.locator('.circle-card').first().waitFor();
