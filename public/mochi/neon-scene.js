@@ -64,11 +64,11 @@ window.MochiScene = ({
     carril: 0.62,
     radio: 1000,
     seg: 200,
-    ver: 165,
+    ver: 125,
     camH: 1000,
     camD: 0.84,
     carroZ: 1000,
-    vel: (n) => 6500 + 4200 * (1 - Math.exp(-n / 26)),
+    vel: (n) => 7350 + 4600 * (1 - Math.exp(-n / 26)),
     compas: (n) => 0.5 - 0.1 * (1 - Math.exp(-n / 30)),
     pulsos: (n) => 56 + Math.min(56, n * 3),
     hueco: (n) => (n < 3 ? 2.5 : n < 8 ? 2 : n < 16 ? 1.5 : 1), // en pulsos de la música
@@ -84,86 +84,113 @@ window.MochiScene = ({
     D,
     nivel = 1;
 
-  /* carros de luz */
-  AMIGOS.forEach((c, i) =>
-    sp('n' + i, 320, 250, (x) => {
-      const [, a, b, d] = c,
-        ln = (w, s, f) => {
-          x.lineWidth = w;
-          x.strokeStyle = s;
-          f();
-          x.stroke();
-        },
-        cu = () => {
-          x.beginPath();
-          x.moveTo(28, 196);
-          x.lineTo(16, 150);
-          x.quadraticCurveTo(18, 126, 48, 120);
-          x.lineTo(84, 58);
-          x.quadraticCurveTo(92, 46, 110, 46);
-          x.lineTo(210, 46);
-          x.quadraticCurveTo(228, 46, 236, 58);
-          x.lineTo(272, 120);
-          x.quadraticCurveTo(302, 126, 304, 150);
-          x.lineTo(292, 196);
-          x.closePath();
-        };
-      for (const q of [26, 236]) {
-        x.fillStyle = '#05070f';
-        x.beginPath();
-        rr(x, q, 164, 58, 60, 16);
-        x.fill();
-        ln(5, b, () => {
-          x.beginPath();
-          rr(x, q + 4, 168, 50, 52, 13);
-        });
+  // The garage renders each friend's car once, at a size suitable for high-density screens.
+  function polygon(ctx, points, fill, stroke, width = 1) {
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+
+  const chrome = (x, y, h, tone) => gr(x, 0, y, 0, y + h,
+    '#ffffff', '#a8e6ff', '#415190', '#0d1534', tone, '#ffd7fa', '#6d2470', '#101027');
+  AMIGOS.forEach((friend, i) => sp('n' + i, 640, 400, (x) => {
+    x.scale(2, 2);
+    const trim = i === 0 ? '#28efff' : friend[2];
+    const body = gr(x, 0, 55, 0, 179,
+      '#e7ffff', '#45e2ff', '#2749bd', '#1b1358', '#622f9a', '#151636', '#09091c');
+    const edge = gr(x, 0, 0, 320, 0, '#fe3cb0', '#a970ff', trim, '#74dfff', '#ff6ec6');
+    const plate = chrome(x, 153, 18, trim);
+    // Deep wheel wells and a polished rim on each side.
+    for (const side of [-1, 1]) {
+      x.save();
+      x.translate(160 + side * 119, 0);
+      x.scale(side, 1);
+      x.fillStyle = '#060719';
+      x.beginPath();
+      rr(x, -21, 131, 43, 58, 8);
+      x.fill();
+      for (let k = -15; k <= 15; k += 5) {
+        x.fillStyle = k > 5 ? '#383463' : '#131329';
+        x.fillRect(k, 158, 2, 28);
       }
-      x.fillStyle = gr(x, 0, 40, 0, 200, d, '#0d1230');
-      cu();
-      x.fill();
-      x.shadowColor = b;
-      x.shadowBlur = 26;
-      ln(9, b, cu);
-      x.shadowBlur = 0;
-      ln(3, '#ffffffe0', cu);
-      x.fillStyle = '#070b1e';
-      x.beginPath();
-      x.moveTo(98, 64);
-      x.lineTo(222, 64);
-      x.lineTo(246, 114);
-      x.lineTo(74, 114);
-      x.closePath();
-      x.fill();
-      for (let k = 0; k < 4; k++)
-        ln(4, b + 'cc', () => {
-          x.beginPath();
-          x.moveTo(94 - k * 5, 74 + k * 11);
-          x.lineTo(226 + k * 5, 74 + k * 11);
-        });
-      x.drawImage(S['o' + i], 110, -6, 100, 100);
-      x.shadowColor = '#ff3b6b';
-      x.shadowBlur = 22;
-      x.fillStyle = '#ff5d86';
-      x.beginPath();
-      rr(x, 38, 142, 244, 15, 8);
-      x.fill();
-      x.shadowBlur = 0;
-      x.fillStyle = '#ffe3ea';
-      x.beginPath();
-      rr(x, 46, 146, 228, 5, 3);
-      x.fill();
-      for (const q of [126, 194]) {
-        x.fillStyle = a;
-        x.beginPath();
-        x.arc(q, 184, 12, 0, 7);
-        x.fill();
-        x.fillStyle = '#fff';
-        x.beginPath();
-        x.arc(q, 184, 6, 0, 7);
-        x.fill();
+      polygon(x, [[12, 124], [22, 139], [22, 180], [16, 185]], chrome(x, 122, 63, '#fa59cc'));
+      polygon(x, [[-48, 80], [-14, 72], [8, 75], [6, 83], [-35, 93]], plate, '#151037', 3);
+      x.restore();
+    }
+    // Glass canopy and louvers.
+    polygon(x, [[45, 119], [74, 62], [98, 49], [222, 49], [246, 62], [275, 119]], body, '#090c22', 5);
+    polygon(x, [[60, 105], [85, 62], [101, 55], [219, 55], [235, 62], [260, 105]],
+      gr(x, 0, 51, 0, 103, '#97f8ff', '#2646a4', '#0e0932', '#101133'), trim, 2);
+    for (let k = 0; k < 4; k++) {
+      const y = 68 + k * 10;
+      polygon(x, [[84 - k * 5, y], [236 + k * 5, y], [237 + k * 5, y + 5], [83 - k * 5, y + 5]], '#060921');
+      x.fillStyle = '#8ebfff';
+      x.fillRect(84 - k * 5, y, 152 + k * 10, 1);
+    }
+    x.drawImage(S['o' + i], 102, -12, 116, 116);
+    // Wide fenders, recessed glass and reflected bands of light.
+    polygon(x, [[22, 103], [47, 90], [70, 87], [91, 101], [229, 101], [250, 87], [273, 90],
+      [298, 103], [300, 149], [280, 173], [40, 173], [20, 149]], body, '#09071a', 5);
+    for (const side of [-1, 1]) {
+      x.save();
+      x.translate(160, 0);
+      x.scale(side, 1);
+      polygon(x, [[69, 101], [89, 88], [112, 91], [138, 104], [118, 119], [87, 113]], chrome(x, 90, 30, trim));
+      polygon(x, [[114, 116], [139, 104], [139, 149], [120, 168], [118, 145]], gr(x, 120, 0, 142, 0,
+        '#230a47', '#fb2dd2', '#ffa6f4', '#4634a7'), '#0e1035', 2);
+      polygon(x, [[75, 108], [93, 98], [119, 101], [122, 104], [98, 103]], '#d8ffff');
+      x.restore();
+    }
+    polygon(x, [[28, 112], [50, 107], [270, 107], [292, 112], [279, 149], [41, 149]], '#06091e', edge, 2);
+    // Thin chrome spoiler and hot pink light bars.
+    polygon(x, [[39, 94], [281, 94], [289, 102], [31, 102]], chrome(x, 94, 10, '#4eeaff'), '#090d26', 2);
+    x.fillStyle = '#a4fbff';
+    x.fillRect(43, 95, 234, 1.5);
+    x.shadowColor = '#ff0062';
+    x.shadowBlur = 18;
+    for (const q of [43, 186]) {
+      for (let j = 0; j < 3; j++) {
+        x.fillStyle = '#ff146a';
+        x.fillRect(q + j * 2, 116 + 8 * j, 91 - 2 * j, 5);
+        x.fillStyle = '#fff3fc';
+        x.fillRect(q + 2 + j * 2, 117 + 8 * j, 87 - 2 * j, 1.5);
       }
-    }),
-  );
+    }
+    x.shadowBlur = 0;
+    polygon(x, [[159, 114], [172, 126], [160, 140], [148, 126]], plate, '#bbf8ff', 1);
+    polygon(x, [[52, 152], [268, 152], [280, 166], [252, 175], [68, 175], [40, 166]], '#0a0923', edge, 2);
+    x.fillStyle = plate;
+    x.fillRect(45, 150, 230, 6);
+    for (let k = -3; k <= 3; k++) {
+      x.fillStyle = '#353058';
+      x.fillRect(158 + k * 12, 158, 4, 15);
+    }
+    for (const q of [90, 230]) {
+      x.fillStyle = chrome(x, 153, 28, trim);
+      x.beginPath();
+      rr(x, q - 22, 156, 44, 20, 8);
+      x.fill();
+      x.fillStyle = '#0b0a23';
+      x.beginPath();
+      rr(x, q - 18, 158, 36, 15, 6);
+      x.fill();
+      x.shadowColor = trim;
+      x.shadowBlur = 16;
+      x.fillStyle = trim;
+      x.fillRect(q - 15, 162, 30, 6);
+      x.fillStyle = '#ffffff';
+      x.fillRect(q - 11, 163, 22, 2);
+      x.shadowBlur = 0;
+    }
+  }));
+
   const luz = (x, s, b, f) => {
     x.shadowColor = s;
     x.shadowBlur = b;
@@ -221,12 +248,12 @@ window.MochiScene = ({
   });
   const PN = [
     {
-      c: ['#120a3a', '#4a1a86', '#ff5fa8'],
+      c: ['#070525', '#6326c8', '#ff4eb0'],
       s: ['#ffe27a', '#ff5f9e'],
-      l: '#35f0a0',
-      l2: '#ff5fd0',
+      l: '#15f3ff',
+      l2: '#ff2da9',
       g: '#0a0c2c',
-      r: '#141638',
+      r: '#160943',
     },
     {
       c: ['#041e40', '#0a5a8a', '#7af0e0'],
@@ -261,32 +288,179 @@ window.MochiScene = ({
       r: '#1a1038',
     },
   ];
-  PN.forEach((p, w) => {
-    for (let q = 0; q < 4; q++)
-      sp('t' + w + q, 300, [560, 430, 640, 500][q], (x, W0, H0) => {
-        const R = azar(w * 9 + q),
-          y = 20;
-        x.fillStyle = gr(x, 0, y, 0, H0, p.c[1], p.g);
-        x.fillRect(24, y, 252, H0 - y);
-        for (let r = 0; r < (H0 - 60) / 34; r++)
-          for (let k = 0; k < 6; k++)
-            if (R() < 0.5) {
-              x.fillStyle = R() < 0.5 ? p.l + 'd8' : R() < 0.6 ? p.l2 + 'c8' : '#ffffff90';
-              x.fillRect(42 + k * 38, y + 24 + r * 34, 26, 13);
-            }
-        x.shadowColor = p.l;
-        x.shadowBlur = 18;
-        x.strokeStyle = p.l;
-        x.lineWidth = 5;
-        x.strokeRect(24, y, 252, H0);
-      });
+  // Draw the Art Deco façades and palm leaves once. Only their projections change in play.
+  sp('palm', 460, 630, (x) => {
+    x.fillStyle = '#090921';
+    x.strokeStyle = '#f359bf';
+    x.lineWidth = 3;
+    x.beginPath();
+    x.moveTo(183, 626);
+    x.bezierCurveTo(188, 420, 201, 316, 233, 152);
+    x.lineTo(250, 154);
+    x.bezierCurveTo(214, 330, 225, 502, 216, 626);
+    x.closePath();
+    x.fill();
+    x.stroke();
+    // Fronds have drooping tips and alternating leaflets instead of a radial silhouette.
+    for (const [endX, endY, crown, color] of [
+      [20, 245, 104, '#ff4ea3'], [446, 252, 83, '#30ebff'],
+      [63, 134, 49, '#fc84cb'], [404, 119, 55, '#28ecff'],
+      [140, 65, 20, '#cb60ff'], [306, 47, 10, '#fc74b8'],
+      [90, 308, 142, '#d22690'], [378, 324, 153, '#9e64ff'],
+      [158, 268, 158, '#6549b0'], [311, 242, 148, '#f15cc5'],
+    ]) {
+      const startX = 241, startY = 160;
+      const control = (startX + endX) * 0.5;
+      x.strokeStyle = color;
+      x.lineWidth = 2.4;
+      x.beginPath();
+      x.moveTo(startX, startY);
+      x.quadraticCurveTo(control, crown, endX, endY);
+      x.stroke();
+      const sign = Math.sign(endX - startX);
+      for (let k = 0.04; k < 1; k += 0.035) {
+        const root = startX + k * (endX - startX);
+        const height = (1 - k) ** 2 * startY + 2 * k * (1 - k) * crown + k * k * endY;
+        const span = 15 + Math.sin(k * Math.PI) * 49;
+        x.fillStyle = '#060821';
+        x.beginPath();
+        x.moveTo(root, height);
+        x.lineTo(root + 11 * sign, height + 2);
+        x.quadraticCurveTo(root + 22 * sign, height + span * 0.5, root + 25 * sign, height + span);
+        x.lineTo(root + 3 * sign, height + span * 0.32);
+        x.closePath();
+        x.fill();
+      }
+    }
   });
+
+  function hotel(x, width, h, p, q, w) {
+    const R = azar(31 + w * 9 + q);
+    const neon = q % 2 ? p.l : p.l2;
+    const accent = q % 2 ? p.l2 : p.l;
+    const left = 32, right = width - 34;
+    const roof = q === 2 ? 104 : 52;
+    const cross = gr(x, left, 0, right, 0, '#080a26', p.c[1], '#202153', '#090721');
+    x.fillStyle = cross;
+    x.fillRect(left, roof, right - left, h - roof);
+    x.fillStyle = '#141139';
+    x.fillRect(90, 32, 120, h - 32);
+    if (q === 2) {
+      x.fillRect(125, 13, 50, 60);
+      x.fillStyle = neon;
+      x.fillRect(148, 1, 4, 30);
+    }
+    // Stepped roof, glass panes, vertical fins and curved bands of light.
+    for (let k = 0; k < 8; k++) {
+      for (let y = roof + 16; y < h - 14; y += 25) {
+        x.fillStyle = R() < 0.59 ? '#0a0b29' : (R() < 0.5 ? '#ffba7f' : accent);
+        x.fillRect(42 + k * 28, y, 19, 13);
+      }
+    }
+    x.shadowColor = neon;
+    x.shadowBlur = 13;
+    x.strokeStyle = neon;
+    x.lineWidth = 4;
+    x.beginPath();
+    x.moveTo(left, h);
+    x.lineTo(left, roof);
+    x.lineTo(90, roof);
+    x.lineTo(90, 32);
+    x.lineTo(210, 32);
+    x.lineTo(210, roof);
+    x.lineTo(right, roof);
+    x.lineTo(right, h);
+    x.stroke();
+    x.shadowBlur = 0;
+    x.fillStyle = accent;
+    for (const k of [90, 104, 196, 210]) x.fillRect(k, 50, 3, h - 50);
+    for (let y = roof + 6; y < h - 55; y += 75) {
+      x.fillStyle = '#100e37';
+      x.fillRect(left - 7, y, right - left + 14, 12);
+      x.fillStyle = neon;
+      x.fillRect(left - 7, y + 1, right - left + 14, 3);
+      x.fillStyle = '#eefbff';
+      x.fillRect(left, y + 1, right - left, 1);
+    }
+    x.fillStyle = gr(x, 0, h - 62, 0, h, neon, '#250f43', '#121030');
+    x.fillRect(left, h - 62, right - left, 62);
+    x.fillStyle = accent;
+    x.fillRect(left, h - 62, right - left, 4);
+  }
+  PN.forEach((p, w) => {
+    for (let q = 0; q < 4; q++) {
+      sp('t' + w + q, 300, [560, 430, 640, 500][q], (x, width, h) => hotel(x, width, h, p, q, w));
+    }
+  });
+
+  // The skyline and the water are separate from the near buildings, so a turn creates parallax.
+  function skyline(p, w) {
+    const R = azar(49 + w);
+    sp('city', 1600, 480, (x, width) => {
+      const coast = 312;
+      for (let layer = 0; layer < 2; layer++) {
+        let left = 0;
+        while (left < width) {
+          const bw = 23 + R() * 56;
+          const centre = Math.abs(left - width / 2) < 220;
+          const h = (centre ? 36 : 118) + R() * (centre ? 54 : 145) - layer * 40;
+          const y = coast - h;
+          const tone = R() < 0.5 ? p.l : p.l2;
+          x.fillStyle = layer ? '#090728' : '#261252';
+          x.fillRect(left, y, bw, h);
+          x.fillRect(left + 7, y - 9, bw - 14, 9);
+          if (R() > 0.55) {
+            x.fillRect(left + bw * 0.5, y - 34, 2, 34);
+            x.fillStyle = '#ffa1da';
+            x.fillRect(left + bw * 0.5, y - 35, 3, 3);
+          }
+          x.fillStyle = tone;
+          x.fillRect(left, y, bw, 3);
+          for (let row = y + 9; row < coast - 2; row += 12) {
+            for (let col = left + 4; col < left + bw - 3; col += 9) {
+              if (R() < 0.38) {
+                x.fillStyle = R() < 0.3 ? '#fff3b2' : tone;
+                x.fillRect(col, row, 4, 3);
+              }
+            }
+          }
+          left += bw + 4;
+        }
+      }
+      x.fillStyle = gr(x, 0, coast, 0, 480, '#37115c', '#111861', '#050724');
+      x.fillRect(0, coast, width, 168);
+      for (let j = 0; j < 750; j++) {
+        const y = coast + R() * 162;
+        x.fillStyle = (R() < 0.5 ? p.l : p.l2) + (R() < 0.6 ? '66' : '22');
+        x.fillRect(R() * width, y, 3 + R() * 48, 1 + R() * 3);
+      }
+      x.fillStyle = p.l2;
+      x.fillRect(0, coast, width, 3);
+    });
+  }
+
+  function sunset(p) {
+    sp('sun', 640, 640, (x) => {
+      const halo = x.createRadialGradient(320, 320, 150, 320, 320, 318);
+      halo.addColorStop(0, p.s[1] + 'bc');
+      halo.addColorStop(1, p.s[1] + '00');
+      x.fillStyle = halo;
+      x.fillRect(0, 0, 640, 640);
+      x.beginPath();
+      x.arc(320, 320, 218, 0, Math.PI * 2);
+      x.clip();
+      x.fillStyle = gr(x, 0, 102, 0, 536, '#fffbd2', p.s[0], '#ff977d', p.s[1], '#ff168e');
+      x.fillRect(102, 102, 436, 436);
+      for (let k = 0; k < 11; k++) x.clearRect(98, 246 + k * 24, 444, 3 + k * 1.6);
+    });
+  }
+
   PN.forEach((p, w) => {
     const m = M[ORDEN[w]];
     m.c = [p.c[0], p.c[1], p.c[2]];
     m.a = p.r;
     m.b = p.g;
-    m.p = ['t' + w + '1', 't' + w + '3', 't' + w + '0'];
+    m.p = ['t' + w + '1', 'palm', 't' + w + '0'];
   });
   /* ============ PISTA: todo cae en el pulso de la música ============ */
   function pista(n, sem = 0) {
@@ -375,6 +549,10 @@ window.MochiScene = ({
     for (let i = 8; i < N; i += 5)
       for (const L of [-1, 1])
         if (R() < 0.8) s[i].pa.push({ q: (R() * 4) | 0, x: L * (1.9 + R() * 1.2), k: 0.9 + R() * 0.6 });
+    for (let i = 12; i < N; i += 18) {
+      const side = i % 36 === 12 ? -1 : 1;
+      s[i].pa.push({ palm: true, x: side * 1.48, k: 0.86 + (i % 7) * 0.05 });
+    }
     for (let j = 8; j * pz < N * AJ.seg; j += 8) s[((j * pz) / AJ.seg) | 0].arco = 1;
     s[(largo / AJ.seg) | 0].meta = 1;
     return {
@@ -419,6 +597,7 @@ window.MochiScene = ({
   };
   let P_ = null,
     par = [];
+  let world = -1;
   function arranca(n) {
     session.reset();
     clear();
@@ -453,7 +632,7 @@ window.MochiScene = ({
       J.pos = P_.ck[J.ck] - AJ.carroZ;
       J.escudo = 1.2;
     }
-    dice({ s: T.niv + ' ' + n, t: 1.3, g: 0.9 });
+    dice({ s: T.niv + ' ' + n, t: 1.05, g: 0.61 });
     cierra();
   }
   function cierra() {
@@ -488,7 +667,7 @@ window.MochiScene = ({
   }
   function salta() {
     if (J.y <= 1 && J.modo === 'juega') {
-      J.vy = 2050;
+      J.vy = 2360;
       J.y = 2;
       son.salto();
     }
@@ -621,11 +800,12 @@ window.MochiScene = ({
     J.pos += J.vel * dt;
     const z1 = J.pos + AJ.carroZ,
       ax = J.x;
-    J.x += (J.carril * AJ.carril - J.x) * Math.min(1, dt * 15);
-    J.inc += (((J.x - ax) / dt) * 0.07 - J.inc) * Math.min(1, dt * 14);
+    J.x += (J.carril * AJ.carril - J.x) * (1 - Math.exp(-dt * 21));
+    const steer = Math.max(-1, Math.min(1, (J.x - ax) * 0.09 / dt));
+    J.inc += (steer - J.inc) * (1 - Math.exp(-dt * 16));
     J.fov += ((J.turbo > 0 ? 1 : 0) - J.fov) * Math.min(1, dt * 5);
     if (J.y > 0 || J.vy > 0) {
-      J.vy -= 5200 * dt;
+      J.vy -= 5450 * dt;
       J.y += J.vy * dt;
       if (J.y <= 0) {
         J.y = 0;
@@ -727,21 +907,91 @@ window.MochiScene = ({
   }
   addEventListener('resize', talla);
   talla();
+  function paintCar(q, p, curve) {
+    const size = q[2] * 705;
+    const x = q[0], y = q[1];
+    const trim = datos.k === 0 ? '#28efff' : AMIGOS[datos.k][2];
+    const turn = calma ? 0 : J.inc + curve * 0.065;
+    const jump = J.y * q[2] * 0.94;
+    const bodyY = y - jump - size * 0.29;
+    const shadow = Math.max(0.35, 1 - J.y / 850);
+    g.save();
+    g.translate(x, y);
+    g.scale(size, size);
+    g.globalAlpha = shadow;
+    g.fillStyle = '#030415bb';
+    g.beginPath();
+    g.ellipse(0, 0, 0.48, 0.076, 0, 0, Math.PI * 2);
+    g.fill();
+    const light = g.createRadialGradient(0, 0, 0.05, 0, 0, 0.63);
+    light.addColorStop(0, trim + 'bc');
+    light.addColorStop(1, trim + '00');
+    g.scale(1, 0.21);
+    g.fillStyle = light;
+    g.fillRect(-0.63, -0.63, 1.26, 1.26);
+    g.restore();
+    // Two visible trails change direction with the steering, even without the turbo.
+    g.save();
+    g.translate(x, bodyY);
+    const lean = turn * 0.24;
+    const tilt = Math.max(-0.1, Math.min(0.1, J.vy / 18600));
+    g.rotate(lean + (J.modo === 'muere' ? Math.sin(J.t * 20) * 0.1 : 0));
+    g.scale(size, size);
+    if (J.modo === 'pasa') g.scale(Math.max(0.16, Math.abs(Math.cos(J.t * 7))), 1);
+    const boost = J.turbo > 0;
+    for (const side of [-1, 1]) {
+      const intensity = boost ? 0.88 : 0.23 + J.pul * 0.05 + Math.abs(turn) * 0.21;
+      const tip = 0.235 + intensity;
+      const mist = gr(g, 0, 0.21, 0, tip, '#ffffff', trim + 'b0', p.l2 + '00');
+      const delta = -turn * 0.25 + side * 0.07;
+      polygon(g, [[side * 0.22 - 0.071, 0.21], [side * 0.22 + 0.071, 0.21],
+        [side * 0.22 + delta + 0.12, tip], [side * 0.22 + delta - 0.12, tip]], mist);
+      if (boost) {
+        polygon(g, [[side * 0.22 - 0.022, 0.21], [side * 0.22 + 0.022, 0.21],
+          [side * 0.22 + delta * 0.55, 0.55]], '#fffbd9');
+      }
+    }
+    g.transform(1, tilt * turn, -turn * 0.34, 1 - tilt, 0, 0);
+    g.drawImage(S['n' + datos.k], -0.5, -0.3125, 1, 0.625);
+    for (const side of [-1, 1]) {
+      const flare = g.createRadialGradient(side * 0.24, 0.08, 0.015, side * 0.24, 0.08, 0.225);
+      flare.addColorStop(0, '#ff174fb5');
+      flare.addColorStop(1, '#ff006900');
+      g.fillStyle = flare;
+      g.fillRect(side * 0.24 - 0.24, -0.1, 0.48, 0.41);
+    }
+    const sweep = Math.sin(J.t * 3.5) * 0.2 + turn * 0.1;
+    g.fillStyle = gr(g, -0.5, 0, 0.5, 0, '#ff69c000', '#f569c050', '#65fcff00');
+    g.fillRect(-0.38, 0.102, 0.76, 0.038);
+    if (!calma) {
+      g.fillStyle = '#fbffff';
+      g.fillRect(sweep - 0.032, -0.016, 0.064, 0.009);
+      g.fillRect(sweep - 0.004, -0.039, 0.008, 0.056);
+    }
+    g.restore();
+  }
+
   function pinta(dt) {
     const w = (((nivel - 1) / AJ.porMundo) | 0) % 5,
       p = PN[w],
       sg = P_.s,
       z1 = Math.max(0, J.pos + AJ.carroZ),
       pos = J.pos,
-      U = Math.min(W * 0.52, H * 0.62) * (1 - J.fov * 0.08),
+      U = Math.min(W * 0.66, H * 0.7) * (1 - J.fov * 0.08),
       hy = H * 0.43,
       at = (i) => sg[Math.max(0, Math.min(sg.length - 1, i))],
       ps = at((z1 / AJ.seg) | 0),
       pn = at(((z1 / AJ.seg) | 0) + 1),
       py = ps.y + (pn.y - ps.y) * ((z1 % AJ.seg) / AJ.seg),
-      camY = py + AJ.camH + J.y * 0.28,
-      camX = J.x * 550,
+      camY = py + AJ.camH + J.y * 0.13,
+      camX = J.x * (W < H ? 620 : 470),
       b = Math.floor(pos / AJ.seg);
+    if (world !== w) {
+      world = w;
+      skyline(p, w);
+      sunset(p);
+    }
+    J.cx = (J.cx || 0) - ps.c * J.vel * dt * 0.000012;
     const sa = J.sac > 0 && !calma ? J.sac * 44 * D : 0;
     g.setTransform(
       1,
@@ -751,50 +1001,32 @@ window.MochiScene = ({
       Math.round((Math.random() - 0.5) * sa),
       Math.round((Math.random() - 0.5) * sa),
     );
-    g.fillStyle = gr(g, 0, 0, 0, hy + H * 0.03, ...p.c);
+    const angle = Math.sin(J.cx);
+    const horizon = hy + H * 0.035;
+    const sky = gr(g, 0, 0, 0, horizon, p.c[0], '#21125b', p.c[1], p.c[2], '#ff9f91');
+    g.fillStyle = sky;
     g.fillRect(-30, -30, W + 60, H + 60);
-    g.fillStyle = '#fff';
-    for (let i = 0; i < 60; i++) {
-      g.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(i + J.t * 0.8));
-      g.fillRect((((i * 137.5) % 997) / 997) * W, (((i * 53) % 100) / 100) * hy * 0.75, 2.2 * D, 2.2 * D);
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 85; i++) {
+      g.globalAlpha = 0.3 + 0.6 * Math.abs(Math.sin(i + J.t * 0.8));
+      g.fillRect((((i * 137.5) % 997) / 997) * W, (((i * 53) % 100) / 100) * hy * 0.88, 1.8 * D, 1.8 * D);
     }
     g.globalAlpha = 1;
-    J.cx = (J.cx || 0) - ps.c * J.vel * dt * 0.00002;
-    const sr = H * 0.19 * (1 + J.pul * 0.03),
-      sx = W * 0.5 + Math.sin(J.cx) * W * 0.22,
-      sy = hy - H * 0.02;
-    g.save();
-    g.beginPath();
-    g.rect(0, 0, W, hy + 2);
-    g.clip();
-    g.shadowColor = p.s[1];
-    g.shadowBlur = 60 * D;
-    g.fillStyle = gr(g, 0, sy - sr, 0, sy + sr * 0.5, ...p.s);
-    g.beginPath();
-    g.arc(sx, sy, sr, 0, 7);
-    g.fill();
-    g.shadowBlur = 0;
-    g.clip();
-    for (let i = 0; i < 5; i++) {
-      g.fillStyle = p.c[1];
-      g.globalAlpha = 0.75;
-      g.fillRect(sx - sr, sy - sr * 0.42 + i * sr * 0.17, sr * 2, sr * (0.03 + i * 0.012));
-    }
-    g.globalAlpha = 1;
-    g.restore();
-    g.fillStyle = p.g;
-    for (let i = -1; i < 26; i++) {
-      const a = ((((i * 0.05 + J.cx * 0.12) % 1.3) + 1.3) % 1.3) * W - W * 0.1,
-        h = H * (0.03 + ((((i * 37) % 11) + 11) % 11) * 0.0075);
-      g.fillRect(a, hy - h, W * 0.042, h + 4);
-      g.fillStyle = p.l + '70';
-      g.fillRect(a + W * 0.01, hy - h * 0.7, W * 0.006, H * 0.006);
-      g.fillRect(a + W * 0.026, hy - h * 0.5, W * 0.006, H * 0.006);
-      g.fillStyle = p.g;
-    }
-    g.fillRect(-30, hy - 1, W + 60, H - hy + 40);
-    g.fillStyle = gr(g, 0, hy, 0, hy + H * 0.16, p.l2 + '55', p.l2 + '00');
-    g.fillRect(-30, hy, W + 60, H * 0.16);
+    const sun = Math.min(W * 0.94, H * 0.68) * (1 + J.pul * 0.015);
+    const sx = W * 0.5 + W * (angle * 0.135 - J.x * 0.035);
+    const sy = hy - Math.min(H * 0.061, W * 0.11);
+    g.drawImage(S.sun, sx - sun / 2, sy - sun / 2, sun, sun);
+    const cityWidth = Math.max(W * 1.4, H * 1.15);
+    const cityHeight = Math.min(H * 0.46, W * 0.83);
+    g.drawImage(S.city, (W - cityWidth) / 2 + angle * W * 0.17 - J.x * W * 0.06,
+      horizon - cityHeight * 0.65, cityWidth, cityHeight);
+    const waterY = horizon + cityHeight * 0.35;
+    g.fillStyle = gr(g, 0, waterY, 0, H, '#04092d', '#221048', '#060521');
+    g.fillRect(-30, waterY - 1, W + 60, H - waterY + 40);
+    const gleam = gr(g, 0, hy, 0, H, p.l2 + '4d', p.l2 + '00');
+    g.fillStyle = gleam;
+    g.fillRect(-30, hy, W + 60, H - hy);
+    const pavement = gr(g, 0, hy, 0, H, p.c[1], p.r, '#07071c', '#14123d');
     const pr = [];
     let ox = 0,
       dx = -at(b).c * (pos / AJ.seg - b);
@@ -856,25 +1088,50 @@ window.MochiScene = ({
             g.lineTo(a.X + r * k2, y1);
             g.fill();
           };
-        g.fillStyle = p.g;
-        g.fillRect(-30, y0, W + 60, y1 - y0);
-        if (((a.i % 4) + 4) % 4 === 0) {
-          g.fillStyle = p.l2 + '50';
-          g.fillRect(-30, y0, W + 60, Math.max(1, (y1 - y0) * 0.12));
+        // Polished asphalt. The bands and the two light rails follow the same bends as the lane markings.
+        const lit = ((a.i % 8) + 8) % 8;
+        tr(-1.15, 1.15, p.r);
+        tr(-1, 1, pavement);
+        if (lit < 4) tr(-1, 1, '#6456e411');
+        if (lit === 0) tr(-1.2, 1.2, '#b999ff1a');
+        for (const side of [-1, 1]) {
+          const rail = side < 0 ? p.l : p.l2;
+          tr(side * 0.55, side * 1.08, rail + '12');
+          tr(side * 0.87, side * 1.16, rail + '45');
+          tr(side * 0.97, side * 1.04, rail);
+          tr(side * 0.985, side * 1.01, '#edffff');
+          tr(side * 1.12, side * 1.13, rail);
+          if ((a.i >> 1) % 2) {
+            tr(side * 0.287, side * 0.34, rail + '60');
+            tr(side * 0.3, side * 0.326, '#e8faff');
+          }
+          if (lit === 0 || lit === 1) {
+            tr(side * 1.16, side * 1.31, rail + 'a0');
+            tr(side * 1.17, side * 1.25, '#fff8ff');
+          }
         }
-        tr(-1.02, 1.02, p.r);
-        const bp = Math.floor((z / P_.pz) % 2) === 0;
-        if (bp) tr(-1, 1, p.l + '12');
-        tr(-1.06, -1, p.l);
-        tr(1, 1.06, p.l);
-        tr(-1.18, -1.06, p.l + '38');
-        tr(1.06, 1.18, p.l + '38');
-        if ((a.i >> 1) % 2) {
-          tr(-0.322, -0.298, '#ffffffb0');
-          tr(0.298, 0.322, '#ffffffb0');
+        if (lit === 3 || lit === 6) {
+          tr(-0.88, -0.4, p.l + '19');
+          tr(0.4, 0.88, p.l2 + '19');
         }
       }
-      for (const t of a.s.pa) dib(S['t' + w + t.q], t.x * 1000, 0, z + 1, 820 * t.k);
+      for (const t of a.s.pa) {
+        if (t.palm) {
+          dib(S.palm, t.x * 1000, 0, z + 1, 1150 * t.k, { x: Math.sign(t.x) });
+        } else {
+          const tower = S['t' + w + t.q];
+          const width = 1050 * t.k;
+          const point = pt(t.x * 1000, 0, z + 1);
+          if (point && point[2] * width > 10) {
+            const span = width * point[2];
+            const height = Math.min(span * 0.8, H * 0.22);
+            const pool = gr(g, 0, point[1], 0, point[1] + height, (t.q % 2 ? p.l : p.l2) + '77', '#1f104400');
+            g.fillStyle = pool;
+            g.fillRect(point[0] - span * 0.36, point[1], span * 0.72, height);
+          }
+          dib(tower, t.x * 1000, 0, z + 1, width);
+        }
+      }
       if (a.s.arco || a.s.meta) {
         const A = pt(-1150, 0, z + 1),
           B = pt(1150, 0, z + 1);
@@ -884,7 +1141,7 @@ window.MochiScene = ({
           g.globalAlpha = A[3];
           g.shadowColor = me ? '#ffd84d' : p.l2;
           g.shadowBlur = (10 + J.pul * 24) * D;
-          g.strokeStyle = me ? '#ffd84d' : p.l2;
+          g.strokeStyle = me ? '#ffd84d' : (a.i % 2 ? p.l2 : p.l);
           g.lineWidth = Math.max(1.5, A[2] * 46);
           g.beginPath();
           g.moveTo(A[0], A[1]);
@@ -925,35 +1182,14 @@ window.MochiScene = ({
             o.x * 1000,
             60 + o.y + Math.sin(J.t * 5 + o.z * 0.002) * 20,
             o.z,
-            250 * (1 + J.pul * 0.14),
+            295 * (1 + J.pul * 0.12),
           );
-        else dib(S[o.t], o.x * 1000, 0, o.z, 520);
+        else dib(S[o.t], o.x * 1000, 0, o.z, 570);
       }
       if (!ya && a.i <= ((z1 / AJ.seg) | 0)) {
         ya = true;
         const q = pt(J.x * 1000, 0, Math.max(z1, pos + 400));
-        if (q) {
-          g.fillStyle = '#0009';
-          g.beginPath();
-          g.ellipse(q[0], q[1], q[2] * 250, q[2] * 38, 0, 0, 7);
-          g.fill();
-          g.fillStyle = AMIGOS[datos.k][2] + '55';
-          g.beginPath();
-          g.ellipse(q[0], q[1], q[2] * (300 + J.pul * 90), q[2] * 56, 0, 0, 7);
-          g.fill();
-        }
-        if (!(J.escudo > 0 && ((J.t * 13) | 0) % 2 && J.modo === 'juega'))
-          dib(
-            S['n' + datos.k],
-            J.x * 1000,
-            J.y - 46 + Math.abs(Math.sin(J.t * 16)) * 5,
-            Math.max(z1, pos + 400),
-            500,
-            {
-              r: J.inc * 0.5 + (J.modo === 'muere' ? Math.sin(J.t * 20) * 0.1 : 0) + 0.0001,
-              x: J.modo === 'pasa' ? Math.max(0.15, Math.abs(Math.cos(J.t * 7))) : 1,
-            },
-          );
+        if (q) paintCar(q, p, ps.c);
         for (const k of par) {
           const e = AJ.camD / Math.max(420, AJ.carroZ + k.z),
             X = W / 2 + e * (k.x - camX) * U,
@@ -997,21 +1233,21 @@ window.MochiScene = ({
         x = W / 2 - wd / 2,
         y = H - 34 * D,
         k = J.turbo > 0 ? J.turbo / J.tm : Math.min(1, J.ra / AJ.racha);
-      g.fillStyle = '#0b1030e0';
+      g.fillStyle = '#090726d9';
       g.beginPath();
       rr(g, x, y, wd, 16 * D, 99);
       g.fill();
-      g.strokeStyle = '#fff';
-      g.lineWidth = 3 * D;
+      g.strokeStyle = gr(g, x, 0, x + wd, 0, p.l, p.l2);
+      g.lineWidth = 2 * D;
       g.stroke();
       if (k > 0.03) {
-        g.fillStyle = J.turbo > 0 ? '#ff7ad1' : '#46e6ff';
+        g.fillStyle = gr(g, x, 0, x + wd, 0, p.l, '#b775ff', p.l2);
         g.beginPath();
         rr(g, x, y, Math.max(16 * D, wd * k), 16 * D, 99);
         g.fill();
       }
     }
-    pintaLetreros();
+    pintaLetreros(H * 0.31);
   }
   let hA = '';
   function pintaHud() {
@@ -1025,37 +1261,54 @@ window.MochiScene = ({
     $('lugar').textContent = nivel;
     $('luego').textContent = nivel + 1;
   }
-  let td = null;
-  const toca = () => {
-      td = { x: to.x, h: 0 };
-    },
-    suelta = () => {
-      if (td && !td.h) {
-        const k = td.x / innerWidth;
-        k < 0.36 ? mueve(-1) : k > 0.64 ? mueve(1) : salta();
+  // Keep a swipe under the original finger until release. Cancellation should never trigger a jump.
+  let touch = null;
+  const steer = (e) => {
+    if (!touch || e.pointerId !== touch.id) return;
+    const dx = e.clientX - touch.x;
+    const dy = e.clientY - touch.y;
+    const threshold = Math.max(15, Math.min(28, innerWidth * 0.035));
+    if (!touch.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= threshold) {
+      touch.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      if (touch.axis === 'y') {
+        if (dy < 0) salta();
+        else land();
       }
-      td = null;
-    },
-    desliza = (x, y) => {
-      if (td && !td.h) {
-        td.h = 1;
-        Math.abs(x) > Math.abs(y) ? mueve(Math.sign(x)) : y < 0 && salta();
+    }
+    if (touch.axis === 'x') {
+      const steps = Math.abs(dx) > innerWidth * 0.4 ? 2 : 1;
+      if (steps > touch.steps) {
+        mueve(Math.sign(dx) * (steps - touch.steps));
+        touch.steps = steps;
       }
-    },
-    tecla = (k) => {
-      if (k === 'ArrowLeft') {
-        mueve(-1);
-        return true;
-      }
-      if (k === 'ArrowRight') {
-        mueve(1);
-        return true;
-      }
-      if (k === 'ArrowUp' || k === ' ' || k === 'Enter') {
-        salta();
-        return true;
-      }
-    };
+    }
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    if (touch || e.button !== 0 || !['juega', 'pasa'].includes(J.modo)) return;
+    audio();
+    touch = { id: e.pointerId, x: e.clientX, y: e.clientY, steps: 0, axis: null };
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', steer);
+  cv.addEventListener('pointerup', (e) => {
+    if (!touch || e.pointerId !== touch.id) return;
+    steer(e);
+    if (!touch.axis) {
+      const k = touch.x / innerWidth;
+      if (k < 0.36) mueve(-1);
+      else if (k > 0.64) mueve(1);
+      else salta();
+    }
+    touch = null;
+  });
+  for (const event of ['pointercancel', 'lostpointercapture']) {
+    cv.addEventListener(event, (e) => {
+      if (touch?.id === e.pointerId) touch = null;
+    });
+  }
+  function land() {
+    if (J.modo === 'juega' && J.y > 0) J.vy = Math.min(J.vy, -2300);
+  }
   const PRUEBA = {
     get P() {
       return P_;
@@ -1063,27 +1316,8 @@ window.MochiScene = ({
     mueve,
     salta,
   };
-  let to = null;
-  cv.addEventListener('pointerdown', (e) => {
-    audio();
-    to = { x: e.clientX, y: e.clientY };
-    toca();
-  });
-  cv.addEventListener('pointermove', (e) => {
-    if (!to) return;
-    const x = e.clientX - to.x,
-      y = e.clientY - to.y;
-    if (Math.max(Math.abs(x), Math.abs(y)) > 26) {
-      desliza(x, y);
-      to = { x: e.clientX, y: e.clientY };
-    }
-  });
-  for (const v of ['pointerup', 'pointercancel'])
-    addEventListener(v, () => {
-      to = null;
-      suelta();
-    });
   return {
+    title: LANG === 'en' ? 'Neon Cars' : 'Carritos Neón',
     T,
     AJ,
     J,
@@ -1095,7 +1329,12 @@ window.MochiScene = ({
     key(k, e) {
       if (e.repeat) return;
       audio();
-      if (tecla(k)) e.preventDefault();
+      if (k === 'ArrowLeft') mueve(-1);
+      else if (k === 'ArrowRight') mueve(1);
+      else if (k === 'ArrowDown') land();
+      else if (k === 'ArrowUp' || k === ' ' || k === 'Enter') salta();
+      else return;
+      e.preventDefault();
     },
     get nivel() {
       return nivel;

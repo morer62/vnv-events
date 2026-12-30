@@ -300,6 +300,55 @@ body:has(#fin.on) .hud .pista {
   }
 }
 
+/* Neon Cars uses a high-contrast dashboard on top of the illuminated track. */
+.neon .hud :is(.volver, .redondo, .dato, .tope) {
+  color: #f5fcff;
+  background: #0c0a29f5;
+  box-shadow: 0 0 0 2px #62edff, 0 0 16px #35eaff47;
+}
+.neon #son svg { stroke: currentColor; }
+.neon #son svg path[fill] { fill: currentColor; }
+.neon .hud .tope { color: #9ef9ff; }
+.neon .hud .tope.b {
+  color: #ffb5ed;
+  box-shadow: 0 0 0 2px #ff78ce, 0 0 16px #ff3bab6b;
+}
+.neon .hud .dato { color: #ffe893; }
+.neon .hud .pista {
+  background: #080820ef;
+  height: 14px;
+  box-shadow: 0 0 0 2px #a9a5f6;
+}
+.neon .hud .pista i {
+  background: linear-gradient(90deg, #1efffb, #af8aff, #ff4bac);
+  box-shadow: 0 0 12px #c97dff9c;
+}
+.neon .hud button:focus-visible { outline-color: #fff8b4; }
+.neon #jugar {
+  color: #0c0627;
+  background: linear-gradient(115deg, #69fff5, #b7feff 45%, #ff94e1);
+  box-shadow: 0 4px 0 #991b94, 0 0 0 3px #ffffff, 0 0 30px #ff2cb880;
+}
+.neon .mundo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 32%, #ff3a9c70, transparent 58%),
+    linear-gradient(#140b3310, #ca26a350 42%, #19144485 58%, #06071d);
+}
+.neon .mundo > img { filter: drop-shadow(0 0 8px #af70ff65); }
+.neon .lienzo .ruta path:first-child { stroke: #131239; }
+.neon .lienzo .ruta path:nth-child(2) { stroke: #7ef4ff; }
+.neon .lienzo .ruta { filter: drop-shadow(0 0 5px #ff4ac8); }
+.neon .nodo.hoy { background: #5522b3 !important; }
+.neon #cocheMapa { filter: drop-shadow(0 0 8px #66faff); }
+.neon .nodo { box-shadow: 0 0 0 3px #e6feff, 0 0 18px #fa46dcad; }
+.neon .nodo:focus-visible { outline-color: #ffea83; }
+@media (max-width: 700px) {
+  .neon .hud .pista { margin-top: 17px; }
+}
+
 
 .capa.on :is(#jugar,#otra,#sig,#amapa,#mic):focus {
   outline:3px solid white;
