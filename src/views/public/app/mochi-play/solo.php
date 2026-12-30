@@ -4,6 +4,16 @@ declare(strict_types=1);
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
+if (isset($_GET['game'])) {
+    require __DIR__.'/level-screen.php';
+    exit;
+}
+if (($_GET['solo'] ?? '') === '1' &&
+    !isset($_GET['demo']) && empty($_SESSION['mochi_solo']) && !isset($_GET['remote'])) {
+    $lang=($_GET['lang']??'es')==='en' ? 'en' : 'es';
+    header('Location: '.MochiPlaySite::path('mochi-play?solo=1&demo=1&guided=1&lang='.$lang),true,302);
+    exit;
+}
 $csrf = MochiPlaySite::csrf();
 $english=($_SESSION['mochi_solo']['language']??$_GET['lang']??'es')==='en';
 if (isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']) {
@@ -19,7 +29,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=shelf-20261230">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=map1">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
@@ -39,9 +49,12 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=back" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=shelf-20261230" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=map1" defer></script>
 </head>
 <body>
+<?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>
+    <template id="sample-book"><?= htmlspecialchars(json_encode(json_decode(file_get_contents(dirname(__DIR__,5).'/content/mochi/books.json'),true)[0]), ENT_QUOTES, 'UTF-8') ?></template>
+<?php endif; ?>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
 <div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-child="<?= $child?'1':'0' ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <header>

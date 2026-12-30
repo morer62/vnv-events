@@ -211,7 +211,8 @@ final class MochiSoloService
                     $action='resume-book';
                 }
                 $finish=$module==='videos' && !empty($options[$state['content']]['finish']);
-                $state['time']=$clock->tick($row,$touch,$module,$action,$finish);
+                $racing=($state['content']??'')==='cars' && !empty($state['map_level']) && empty($state['round_finished']);
+                $state['time']=$clock->tick($row,$touch,$module,$action,$finish,$racing);
                 if ($state['phase']==='STATION' && !$state['time']['refills']
                     && !$state['time']['modules']['games']['seconds'] && !$state['time']['modules']['studio']['seconds']) {
                     $state['time']['expired']=true;
@@ -219,7 +220,10 @@ final class MochiSoloService
                 $state['avatar']=$row['avatar'];
                 $state['phrases']=$row['communication']==='sentences';
                 $state['settings']['mode']=$row['challenge_mode'];
-                if ($state['phase']==='ARCADE' && $state['content']==='leap' && isset($state['challenge'])) {
+                if ($state['phase']==='ARCADE' && isset(MochiActivities::LEVELS[$state['content']])) {
+                    $state['game_map']=(new MochiActivities($this->db()))->map($profile,$state['content']);
+                }
+                if ($state['phase']==='ARCADE' && $state['content']==='leap' && isset($state['challenge']) && !isset($state['map_level'])) {
                     $profileId=(int)$row['profile_id'];
                     $challenge=new MochiChallenges($this->db());
                     $next=$challenge->progress($profileId)['level'];
@@ -290,10 +294,14 @@ final class MochiSoloService
                     }
                 }
                 $state['suggestion']=(new MochiParentService($this->db()))->learning((int)$row['owner_id'],(int)$row['profile_id'])['day'];
+                if ($state['time']['grace'] && isset($state['game_map']) && (empty($state['map_level']) || !empty($state['round_finished']))) {
+                    $action='home';
+                    $state['time']=$clock->tick($row,false,null,'home');
+                }
                 if ($state['time']['expired'] || $action==='home') {
                     $state['phase']='HOME';
                     $state['game']=null;
-                    unset($state['flight'],$state['car_best'],$state['crashed'],$state['last_points'],$state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
+                    unset($state['game_map'],$state['map_level'],$state['flight'],$state['car_best'],$state['crashed'],$state['last_points'],$state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['round_finished'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
                 }
                 return $state;
             }
@@ -380,6 +388,20 @@ final class MochiSoloService
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiChallenges($this->db()))->fly($profile,$state,$key,$percent);
                 $event['type']=$key;
+            } elseif (isset($state['time']) && $state['phase']==='ARCADE' && isset(MochiActivities::LEVELS[$state['content']]) &&
+                in_array($key,['map-start','map-result'],true)) {
+                $profile=(int)$this->session($token)['profile_id'];
+                $activities=new MochiActivities($this->db());
+                if (!preg_match('/^[1-9][0-9]?$/D',$label)) throw new DomainException('Invalid level.');
+                if ($key==='map-start') {
+                    $activities->startLevel($state,$profile,(int)$label);
+                    $event['type']='round_start';
+                } else {
+                    $activities->finishLevel($state,$profile,(int)$label,$percent,(int)$sequence);
+                    $event['type']=$percent>0 ? 'round_complete' : 'round_lost';
+                    $content=$state['content'];
+                    $percent=100;
+                }
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && $state['content']==='leap' && str_starts_with($key,'leap-')) {
                 $profile=(int)$this->session($token)['profile_id'];
                 $challenge=new MochiChallenges($this->db());
@@ -521,7 +543,11 @@ final class MochiSoloService
                     $progressKey=null;
                     if (in_array($event['type'],['content_progress','round_complete','word_turn','studio_complete'],true)) $progressKey=$content;
                     if ($event['type']==='content_start' && ($state['phase']==='ARCADE' || ($state['content']??'')==='dj')) {
-                        (new MochiActivities($this->db()))->begin($state,$profile,$state['content'],false);
+                        if (isset(MochiActivities::LEVELS[$state['content']])) {
+                            $state['game_map']=(new MochiActivities($this->db()))->map($profile,$state['content']);
+                        } else {
+                            (new MochiActivities($this->db()))->begin($state,$profile,$state['content'],false);
+                        }
                         if ($state['content']==='flight') $state['flight']=(new MochiChallenges($this->db()))->flight($profile);
                         if ($state['content']==='leap') $state['challenge']=(new MochiChallenges($this->db()))->open($profile);
                     }
@@ -544,7 +570,7 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=max($percent,$state['progress'][$progressKey]??0);
                     }
-                    if ($key==='home' || (($key==='flight-crash' || $key==='flight-pass' || $key==='leap-win' || $state['phase']==='DONE' || ($progressKey && $percent===100))
+                    if ($key==='home' || (($key==='map-result' || $key==='flight-crash' || $key==='flight-pass' || $key==='leap-win' || $state['phase']==='DONE' || ($progressKey && $percent===100))
                         && ($state['time']['grace'] || $state['time']['bedtime']))) {
                         $state=$this->current($token,true,true,'home',$state);
                     }

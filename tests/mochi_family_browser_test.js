@@ -104,14 +104,19 @@ async function create(p,name){
   const demo=await browser.newPage({baseURL:url,viewport:{width:1000,height:760}});
   await demo.goto('/en');
   await demo.getByRole('link',{name:'Try Mochi'}).first().click();
-  await demo.locator('.weekly-video').waitFor();
-  await press(demo,'#home');
-  await demo.waitForURL('**/en');
-  await demo.goto('/mochi-play?solo=1&demo=1&lang=en');
+  const race=demo.frameLocator('iframe');
+  await race.locator('#volver').waitFor();
+  await race.locator('#volver').click();
+  await demo.locator('.tour-home').waitFor();
+  assert.equal(await demo.locator('.tile').count(),4);
   await press(demo,'.tile-videos');
-  await press(demo,'.circle-card');
   await demo.locator('.weekly-video').waitFor();
   await press(demo,'#home');
+  await press(demo,'.tile-stories');
+  await demo.locator('.book').waitFor();
+  await press(demo,'#home');
+  await press(demo,'.tile-studio');
+  await demo.locator('.workpad').waitFor();
   await press(demo,'#home');
   assert(!await demo.locator('#home').isVisible());
   await demo.close();
@@ -223,27 +228,33 @@ async function create(p,name){
   await child.keyboard.press('ArrowRight');
   await child.keyboard.press('ArrowRight');
   await child.keyboard.press('Enter');
-  await child.locator('.pond canvas').waitFor();
-  await child.locator('.pond-pad button').first().waitFor();
-  await child.locator('.pond-level').filter({hasText:'Nivel 2'}).waitFor();
-  await child.keyboard.press('Enter');
-  await child.locator('.pond-levels button:focus').waitFor();
-  await child.keyboard.press('Enter');
-  await child.locator('.pond-level').filter({hasText:'Nivel 1'}).waitFor();
+  const pond=child.frameLocator('iframe');
+  await pond.locator('#jugar').filter({hasText:'nivel 2'}).waitFor();
+  await pond.locator('[data-n="1"]').click();
+  await pond.locator('#jugar').click();
+  await child.waitForTimeout(850);
   await snap(child,'leap');
-  await child.keyboard.press('ArrowDown');
-  await child.locator('.pond-message').waitFor();
-  await child.locator('.pond-message').waitFor({state:'hidden',timeout:950});
-  for(const key of ['Left','Up','Right','Up','Left','Left','Down','Down']) {
+  for(const key of ['Down','Down','Left','Left','Up','Up']) {
     await child.keyboard.press('Arrow'+key);
-    await child.waitForTimeout(200);
+    await child.waitForTimeout(245);
   }
-  await child.locator('.finish-actions').waitFor();
-  await child.locator('.play-again').click();
-  await child.locator('.pond-level').filter({hasText:'Nivel 2'}).waitFor();
-  await child.keyboard.press('Escape');
+  await pond.locator('#fin.on').waitFor();
+  await pond.locator('#sig:not(:disabled)').click();
+  await pond.locator('#jugar').filter({hasText:'nivel 2'}).waitFor();
+  await pond.locator('#volver').click();
   await child.locator('.circle-card').first().waitFor();
-  for(let i=3;i<=6;i++) {
+  await press(child,'.circle-card:nth-child(3)');
+  await raceForChild();
+  async function raceForChild() {
+    const cars=child.frameLocator('iframe');
+    await cars.locator('#jugar').click();
+    await cars.locator('body:not(.menu) #c').waitFor();
+    await snap(child,'game-3');
+    await cars.locator('#volver').click();
+    await cars.locator('#volver').click();
+    await child.locator('.circle-card').first().waitFor();
+  }
+  for(let i=4;i<=6;i++) {
     await press(child,'.circle-card:nth-child('+i+')');
     await child.locator('.adventure canvas').waitFor();
     await child.locator('.adventure canvas').click();

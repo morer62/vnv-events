@@ -17,6 +17,61 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
+    public const LEVELS = ['cars'=>20,'leap'=>60];
+
+    public function map(int $profile,string $game): array
+    {
+        $q=$this->db->prepare('SELECT level,stars,losses FROM mochi_game_levels WHERE profile_id=? AND game=?');
+        $q->execute([$profile,$game]);
+        $stars=$losses=[];
+        $next=1;
+        foreach ($q as $row) {
+            $level=(int)$row['level'];
+            $stars[$level]=(int)$row['stars'];
+            $losses[$level]=(int)$row['losses'];
+            if ($stars[$level]>0) $next=max($next,$level+1);
+        }
+        if ($game==='leap') {
+            $q=$this->db->prepare('SELECT COUNT(*) FROM mochi_leap_progress WHERE profile_id=?');
+            $q->execute([$profile]);
+            $next=max($next,1+(int)$q->fetchColumn());
+        }
+        return ['n'=>min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
+    }
+
+    public function startLevel(array &$state,int $profile,int $level): void
+    {
+        $game=$state['content'];
+        if ($level<1 || $level>$this->map($profile,$game)['n'] || !$state['time']['seconds']) {
+            throw new DomainException('Level unavailable.');
+        }
+        $this->begin($state,$profile,$game,isset($state['map_level']));
+        $state['map_level']=$level;
+    }
+
+    public function finishLevel(array &$state,int $profile,int $level,int $stars,int $falls): void
+    {
+        $game=$state['content'];
+        if (($state['map_level']??null)!==$level || $stars<0 || $stars>3 || $falls<0 || $falls>1000 ||
+            ($game==='leap' && $stars===0) || ($game==='cars' && $falls!==0)) {
+            throw new DomainException('Invalid result.');
+        }
+        $this->finish($state,$profile,$stars);
+        $this->db->prepare('INSERT INTO mochi_game_levels(profile_id,game,level,stars,losses)
+            VALUES(?,?,?,?,?) ON CONFLICT(profile_id,game,level) DO UPDATE SET
+            stars=MAX(stars,excluded.stars), losses=CASE WHEN excluded.stars>0 THEN 0 ELSE losses+1 END')
+            ->execute([$profile,$game,$level,$stars,(int)($stars===0)]);
+        if ($game==='leap') {
+            // Keep family reports, administrator skips and earlier saves on the same progression.
+            $this->db->prepare('INSERT INTO mochi_leap_progress(profile_id,level,star) VALUES(?,?,1)
+                ON CONFLICT(profile_id,level) DO UPDATE SET star=1,skipped=0')->execute([$profile,$level]);
+            $q=$this->db->prepare('INSERT INTO mochi_leap_attempts(profile_id,level,result,happened_at) VALUES(?,?,?,?)');
+            for ($i=0;$i<$falls;$i++) $q->execute([$profile,$level,'fall',time()]);
+            $q->execute([$profile,$level,'win',time()]);
+        }
+        $state['game_map']=$this->map($profile,$game);
+    }
+
     public function stats(int $adult, ?int $profile=null): array
     {
         $family = new MochiFamilyService($this->db);
