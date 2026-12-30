@@ -40,6 +40,18 @@
     let index=Math.max(0,Math.min(pages.length-1,Number(ui.resume||1)-1));
     let paused=false,done=false,disposed=false,turning=false,waiting=0,frame=0,epoch=0;
     let words=[],active=-1,prompted=-1,sessionAudio,voiceWaiting=false;
+    const fit=()=>{
+      text.style.fontSize='';
+      const available=paper.clientHeight-parseFloat(getComputedStyle(paper).paddingTop)-parseFloat(getComputedStyle(paper).paddingBottom);
+      if (available<=0) return;
+      let size=parseFloat(getComputedStyle(text).fontSize);
+      while (text.offsetHeight>available && size>14) {
+        size-=1;
+        text.style.fontSize=size+'px';
+      }
+    };
+    const resize=new ResizeObserver(fit);
+    resize.observe(paper);
     const playMusic=()=>{
       if (settings.bedtime_music && mode && !paused) music.play().catch(()=>{});
     };
@@ -172,6 +184,7 @@
         text.append(line);
         picture.append(item.image);
       }
+      fit();
       previous.disabled=first===0;
       folio.textContent=String(first+2);
       rightFolio.textContent=String(first+3);
@@ -182,9 +195,14 @@
         mark();
         const token=epoch;
         const start=()=>{if (!disposed && token===epoch) read(first);};
-        audio.src=base+'mochi/audio/intro-'+lang+'.mp3';
-        audio.onended=audio.onerror=start;
-        audio.play().catch(start);
+        const welcome=()=>{
+          if (disposed || paused || token!==epoch) return;
+          audio.src=base+'mochi/audio/intro-'+lang+'.mp3';
+          audio.onended=audio.onerror=start;
+          audio.play().catch(start);
+        };
+        if (ui.resume) speak(t('Aquí nos quedamos.','This is where we stopped.'),start);
+        else speak(book.title[lang],welcome);
       } else read(first);
     }
     async function invite(item,token){
@@ -259,8 +277,10 @@
     cover.append(spread);
     view.append(cover,hold);
     if (calm) view.classList.add('quiet-motion');
+    else view.classList.add('opening');
     const begin=Math.floor(index/2)*2;
-    showSpread(begin,!!mode && !ui.resume);
+    showSpread(begin,!!mode);
+
     playMusic();
     if (ui.resume) {
       const hint=node('span','book-hint',t('Aquí nos quedamos.','This is where we stopped.'));
@@ -269,6 +289,7 @@
     }
     stop(()=>{
       disposed=true;
+      resize.disconnect();
       checkpoint=null;
       cancelReading();
       music.pause();

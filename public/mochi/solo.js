@@ -212,6 +212,12 @@
     return image;
   };
   let page = 0;
+  const smallShelf=matchMedia('(max-width:550px) and (orientation:portrait)');
+  smallShelf.addEventListener('change',event=>{
+    if (!child || state?.phase!=='HOME' || shelf!=='stories') return;
+    page=Math.floor(page*(event.matches?6:4)/(event.matches?4:6));
+    render();
+  });
   function childHome() {
     const panel = node('section','child-home');
     const greeting = t('¡Hola, ', 'Hi, ') + state.display_name + '!';
@@ -287,7 +293,7 @@
       const card=button(label,()=>{
         lastActivity=key;
         progressMark=0;
-        speak(label);
+        if (shelf!=='stories') speak(label);
         input(key);
       },'circle-card');
       const ring=node('span','ring');
@@ -298,18 +304,24 @@
       if (key==='day-'+state.suggestion) card.classList.add('today');
       card.prepend(ring);
       cards.push(card);
+      return card;
     };
     if (shelf==='studio') {
       for (const [key,item] of Object.entries(window.MochiStudio.items)) add(key,t(item[0],item[1]),artwork(item[2]));
     } else if (shelf==='stories') {
+      panel.classList.add('book-shelf');
+      grid.classList.add('wood-shelf');
       for (const book of state.books) {
         const first=book.pages[0];
         const art=artwork(first.art||'drawn');
         if(first.file) art.src=base+'mochi-play?media='+first.file;
-        add(book.id,t(...book.title),art);
-        if (state.time.resume_only && !state.open_books.includes(book.id)) cards.at(-1).disabled=true;
+        const card=add(book.id,t(...book.title),art);
+        const marked=state.open_books.includes(book.id);
+        card.disabled=!!state.time.resume_only && !marked;
+        window.MochiBooks.cover(card,book,marked,node);
       }
-      const next=state.books.findIndex(book=>state.progress[book.id]!==100);
+      let next=state.books.findIndex(book=>state.open_books.includes(book.id));
+      if (next<0 && !state.time.resume_only) next=state.books.findIndex(book=>state.progress[book.id]!==100);
       if (next>=0) cards[next].classList.add('today');
     } else if (shelf==='games') {
       add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
@@ -334,7 +346,8 @@
         panel.append(list);
       }
     }
-    const size=shelf==='videos'?5:matchMedia('(max-width:550px) and (orientation:portrait)').matches?4:6;
+    const compact=smallShelf.matches;
+    const size=shelf==='videos'?5:compact?4:6;
     page=Math.min(page,Math.floor((cards.length-1)/size));
     grid.append(...cards.slice(page*size,(page+1)*size));
     if (cards.length>size) {
