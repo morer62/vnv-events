@@ -178,7 +178,20 @@ async function create(p,name){
   await snap(child,'mission');
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
-  for(let i=2;i<=6;i++) {
+  await press(child,'.circle-card:nth-child(2)');
+  await child.locator('.pond canvas').waitFor();
+  await snap(child,'leap');
+  await child.keyboard.press('ArrowDown');
+  await child.locator('.pond-message').waitFor();
+  await child.locator('.pond-message').waitFor({state:'hidden',timeout:950});
+  for(const key of ['Left','Up','Right','Up','Left','Left','Down','Down']) {
+    await child.keyboard.press('Arrow'+key);
+    await child.waitForTimeout(200);
+  }
+  await child.locator('.pond-level').filter({hasText:'Nivel 2'}).waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  for(let i=3;i<=6;i++) {
     await press(child,'.circle-card:nth-child('+i+')');
     await child.locator('.adventure canvas').waitFor();
     await child.locator('.adventure canvas').click();

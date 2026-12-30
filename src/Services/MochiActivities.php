@@ -9,6 +9,7 @@ use PDO;
 final class MochiActivities
 {
     public const GAMES = [
+        'leap'=>['¡Ayuda!','Help!'],
         'cars'=>['¡Vamos!','Go!'], 'blocks'=>['¡Más!','More!'],
         'flight'=>['¡Arriba!','Up!'], 'bouncing-ball'=>['¡Salta!','Jump!'],
         'color-balloons'=>['¡Pum!','Pop!'], 'stars'=>['¡Luz!','Light!'],
@@ -52,7 +53,7 @@ final class MochiActivities
     public function measure(array $state,int $profile,int $seconds): void
     {
         if ($seconds<=0 || !$state['round_id'] || !empty($state['round_finished'])) return;
-        $limit=($state['content']??'')==='dj'?7200:120;
+        $limit=in_array($state['content']??'',['dj','leap','flight'],true)?7200:120;
         $this->db->prepare("UPDATE mochi_rounds SET seconds=MIN($limit,seconds+?) WHERE id=? AND profile_id=? AND completed=0")
             ->execute([$seconds,$state['round_id'],$profile]);
     }

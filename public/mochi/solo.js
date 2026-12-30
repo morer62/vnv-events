@@ -538,7 +538,7 @@
       progress: child ? progress : undefined,
       cleanup: fn => { stopFilm = fn; },
     }) : arcade && child ? window.MochiGames.play(arcade, {
-      t,node,button,artwork,base,settings:state.settings,award:Number(state.awards?.[arcade]??0),
+      t,node,button,artwork,base,settings:state.settings,challenge:state.challenge,name:state.display_name,award:Number(state.awards?.[arcade]??0),
       canListen:state.can_listen && !state.voice_used, speak,
       voice:word=>new Promise(resolve=>speak(word,()=>window.MochiVoice.listen(state.settings.microphone).then(resolve))),
       report:input,leave:()=>input('home'),stop:fn=>{stopArcade=fn;},
@@ -630,7 +630,7 @@
       if (child && !body.state) { location.replace(base+'login'); return; }
       state = body.state;
       language = state?.language ?? language;
-      const progressOnly = data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = ['leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || connectionLost
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || previous?.status !== state?.status || previous?.phase !== state?.phase

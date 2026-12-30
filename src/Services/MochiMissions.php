@@ -276,7 +276,7 @@ final class MochiMissions
         $q->execute([$profile,$state['time']['day'],$profile]);
         $state['reward']=(bool)$q->rowCount();
         $state['phase']='REWARD';
-        $q=$this->db->prepare('SELECT game FROM mochi_rounds WHERE profile_id=? AND game IN (?,?,?,?,?,?)
+        $q=$this->db->prepare('SELECT game FROM mochi_rounds WHERE profile_id=? AND game IN (?,?,?,?,?,?,?)
             GROUP BY game ORDER BY COUNT(*) DESC,MAX(id) DESC LIMIT 1');
         $q->execute([$profile,...array_keys(MochiActivities::GAMES)]);
         $state['favorite']=$q->fetchColumn()?:'cars';

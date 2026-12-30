@@ -69,7 +69,7 @@ final class MochiSoloService
     private function session(string $token, bool $lock=false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new DomainException('Session unavailable.');
-        $fields=$this->family()?',p.avatar,p.time_plan,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
+        $fields=$this->family()?',p.avatar,p.time_plan,p.challenge_mode,p.show_arrows,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
         $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name,p.owner_id'.$fields.' FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
@@ -182,6 +182,8 @@ final class MochiSoloService
                     $state['time']['expired']=true;
                 }
                 $state['avatar']=$row['avatar'];
+                $state['settings']['mode']=$row['challenge_mode'];
+                $state['settings']['arrows']=(bool)$row['show_arrows'];
                 $state['settings']['calm']=(bool)$row['calm'];
                 $state['settings']['microphone']=(bool)$row['microphone'];
                 $state['settings']['volume']=(int)$row['volume']/($row['calm']?2:1);
@@ -218,7 +220,7 @@ final class MochiSoloService
                 if ($state['time']['expired'] || $action==='home') {
                     $state['phase']='HOME';
                     $state['game']=null;
-                    unset($state['content'],$state['book'],$state['episode'],$state['round_id'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
+                    unset($state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
                 }
                 return $state;
             }
@@ -291,7 +293,16 @@ final class MochiSoloService
             }
             $now=(int)round(microtime(true)*1000);
             $event=['type'=>'home_navigation','requested'=>null,'correct'=>null,'assisted'=>null];
-            if (isset($state['time']) && $key==='station' && in_array($state['phase'],['HOME','REWARD','STATION'],true)) {
+            if (isset($state['time']) && $state['phase']==='ARCADE' && $state['content']==='leap' && str_starts_with($key,'leap-')) {
+                $profile=(int)$this->session($token)['profile_id'];
+                $challenge=new MochiChallenges($this->db());
+                if (preg_match('/^leap-level-(\d+)$/D',$key,$match)) {
+                    if (!$state['time']['grace']) $state['challenge']=$challenge->open($profile,(int)$match[1]);
+                } elseif (in_array($key,['leap-fall','leap-win','leap-help','leap-retry'],true)) {
+                    $challenge->attempt($profile,$state,$key,$sequence);
+                }
+                $event['type']=$key;
+            } elseif (isset($state['time']) && $key==='station' && in_array($state['phase'],['HOME','REWARD','STATION'],true)) {
                 $profile=(int)$this->session($token)['profile_id'];
                 $state['offers']=(new MochiMissions($this->db()))->offers($profile);
                 $state['phase']='STATION';
@@ -401,6 +412,7 @@ final class MochiSoloService
                     if (in_array($event['type'],['content_progress','round_complete','word_turn','studio_complete'],true)) $progressKey=$content;
                     if ($event['type']==='content_start' && ($state['phase']==='ARCADE' || ($state['content']??'')==='dj')) {
                         (new MochiActivities($this->db()))->begin($state,$profile,$state['content'],false);
+                        if ($state['content']==='leap') $state['challenge']=(new MochiChallenges($this->db()))->open($profile);
                     }
                     if (isset($state['content'])) $game=$state['content'];
                     elseif ($state['phase']==='LESSON' || $event['type']==='lesson_complete') {
@@ -414,7 +426,7 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=max($percent,$state['progress'][$progressKey]??0);
                     }
-                    if ($key==='home' || (($state['phase']==='DONE' || ($progressKey && $percent===100))
+                    if ($key==='home' || (($key==='leap-win' || $state['phase']==='DONE' || ($progressKey && $percent===100))
                         && ($state['time']['grace'] || $state['time']['bedtime']))) {
                         $state=$this->current($token,true,true,'home',$state);
                     }

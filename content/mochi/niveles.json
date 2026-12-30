@@ -1,0 +1,1102 @@
+{
+ "leyenda": {
+  "S": "inicio",
+  "H": "hoja",
+  "P": "piedra",
+  "T": "tortuga",
+  "I": "hielo",
+  "F": "flor",
+  ".": "agua"
+ },
+ "movimientos": "U arriba, D abajo, L izquierda, R derecha",
+ "tortuga": {
+  "arriba_seg": 2.6,
+  "sumergida_seg": 1.4,
+  "empieza": "arriba en t=0"
+ },
+ "nota": "hielo_seg: segundo en que desaparece el hielo, contado desde el primer movimiento. solucion: un camino ganador comprobado.",
+ "niveles": [
+  {
+   "nivel": 1,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHH",
+    "HHH",
+    "FHS"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 3.5,
+   "saltos": 8,
+   "solucion": "LURULLDD"
+  },
+  {
+   "nivel": 2,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHHH",
+    "HHHH",
+    "FHHS"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 5.0,
+   "saltos": 11,
+   "solucion": "UULDDLUULDD"
+  },
+  {
+   "nivel": 3,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHH",
+    "HFH",
+    "HHH",
+    "SHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 5.0,
+   "saltos": 11,
+   "solucion": "RRULLUURRDL"
+  },
+  {
+   "nivel": 4,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHHH",
+    "HHSH",
+    "HHHH",
+    "HHHF"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 6.5,
+   "saltos": 15,
+   "solucion": "URDDLLUULDDDRRR"
+  },
+  {
+   "nivel": 5,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHHH",
+    "HHHS",
+    "HHHH",
+    "HHFH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 6.5,
+   "saltos": 15,
+   "solucion": "ULDLULDDDRURRDL"
+  },
+  {
+   "nivel": 6,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHHH",
+    "SHHH",
+    ".HF.",
+    "HHHH",
+    "HHHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 7.5,
+   "saltos": 17,
+   "solucion": "URRRDLLDDLDRRRULU"
+  },
+  {
+   "nivel": 7,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHHHH",
+    "HHHFH",
+    "HHHHH",
+    "SHHHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 8.5,
+   "saltos": 19,
+   "solucion": "UUURRRRDDDLULDLUURR"
+  },
+  {
+   "nivel": 8,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HH.HH",
+    "HHHHH",
+    "HF.HH",
+    "HH.HH",
+    "SHHHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 9.0,
+   "saltos": 21,
+   "solucion": "URDRRRULURUULDLLULDDR"
+  },
+  {
+   "nivel": 9,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHHFH",
+    "HHHHH",
+    "HHHHH",
+    "HHHHS",
+    ".HHH."
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 9.5,
+   "saltos": 22,
+   "solucion": "ULLDRDLLULURULURRDRRUL"
+  },
+  {
+   "nivel": 10,
+   "mundo": 1,
+   "mundo_nombre": "Hojas",
+   "forma": null,
+   "tablero": [
+    "HHSHH",
+    "HHHHH",
+    "HHFHH",
+    "HHHHH",
+    "HHHHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 10.5,
+   "saltos": 24,
+   "solucion": "DLULDDRDLDRRURDRUUUULDDL"
+  },
+  {
+   "nivel": 11,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": "llave",
+   "tablero": [
+    "HHS.....",
+    "H.PHHPHH",
+    "HHH..H.F"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 6.5,
+   "saltos": 15,
+   "solucion": "LLDDRRURRRDURRD"
+  },
+  {
+   "nivel": 12,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    "HPFHH",
+    "HH.HH",
+    "HHHHH",
+    "HHHHS"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 8.5,
+   "saltos": 19,
+   "solucion": "UUULDDDLULDLUURULRR"
+  },
+  {
+   "nivel": 13,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    "HHHHH",
+    "HH.SH",
+    "HHHHH",
+    "PHHHH",
+    "FHHHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 10.5,
+   "saltos": 24,
+   "solucion": "RULLLLDRDRRRDDLULDLULUDD"
+  },
+  {
+   "nivel": 14,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": "gato",
+   "tablero": [
+    "F....H",
+    "HH..HP",
+    "HHPHHH",
+    "H.PH.H",
+    "HHHHHH",
+    ".HHSH."
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 11.5,
+   "saltos": 26,
+   "solucion": "RURUUUUDLDLLDRDLDLULUURULU"
+  },
+  {
+   "nivel": 15,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    ".HHHH.",
+    "HHHHHH",
+    "HHHHHH",
+    "HHFHPP",
+    "HHHSHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 12.0,
+   "saltos": 28,
+   "solucion": "URDRULURULULDDLUULDLDRDLDRRU"
+  },
+  {
+   "nivel": 16,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    "HH.HH",
+    "HH.HH",
+    "HHPHH",
+    "FHHHP",
+    "HHHHH",
+    "HHSHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 12.0,
+   "saltos": 28,
+   "solucion": "LLURRRDRUULRUUULDDLDLUUULDDD"
+  },
+  {
+   "nivel": 17,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    ".HPH.",
+    "HHHHH",
+    "HHHHH",
+    "HP.HH",
+    ".HHH.",
+    "HHHHH",
+    "HFHHS"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 13.5,
+   "saltos": 31,
+   "solucion": "ULDLUURURUULDLUURLLDLDDRUDDDLDR"
+  },
+  {
+   "nivel": 18,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    "HHPPHF",
+    "HHHHHH",
+    "HHHSHP",
+    "HHHHHH",
+    ".HHHH.",
+    ".HHHH."
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 14.0,
+   "saltos": 32,
+   "solucion": "RRUDDLDDLLLURRULLLURRULLURRRDRUR"
+  },
+  {
+   "nivel": 19,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    "HHHHHH",
+    "HHPHHH",
+    "HHHHHH",
+    "HHHPHH",
+    "FHHPHH",
+    "HHHSHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 15.5,
+   "saltos": 36,
+   "solucion": "RRULURUUULLLLLDRRRRDLDDULULLDRDRDLLU"
+  },
+  {
+   "nivel": 20,
+   "mundo": 2,
+   "mundo_nombre": "Piedras",
+   "forma": null,
+   "tablero": [
+    "...H...",
+    "HHHPHHH",
+    "HHHHHHH",
+    "HHHHHHH",
+    "HHHHHHH",
+    "HHHFHHS"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 16.0,
+   "saltos": 37,
+   "solucion": "LLULURRDRUUULDLULUDDULDDDLUUULDDDDRRR"
+  },
+  {
+   "nivel": 21,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HHHHH",
+    "FHHTH",
+    "HHSHH",
+    "HHHHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 9.5,
+   "saltos": 19,
+   "solucion": "DLLURURRDDRUUULLLLD"
+  },
+  {
+   "nivel": 22,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HHHHH",
+    "HHHFH",
+    "HHHHH",
+    "HHHTH",
+    "HHHHS"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 11.5,
+   "saltos": 24,
+   "solucion": "LLLLURRRRULLULDLUURRRRDL"
+  },
+  {
+   "nivel": 23,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HHHHSH",
+    "HHHHHH",
+    "HHHHTH",
+    "HHTHHH",
+    "HHHFHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 14.5,
+   "saltos": 29,
+   "solucion": "RDLDRDDLULUUULLLDDDDRUUURDDDR"
+  },
+  {
+   "nivel": 24,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HTHTHH",
+    "HHTHSH",
+    "H.HF.H",
+    "HHPHHH",
+    "..HH..",
+    "..HH.."
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 12.0,
+   "saltos": 26,
+   "solucion": "URDDDLLDDLUUUDLLUUURDRURDD"
+  },
+  {
+   "nivel": 25,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HHHHHH",
+    "S.HH.H",
+    "HH..HH",
+    "HH..HH",
+    "HHTHHP",
+    "FHHHTH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 14.5,
+   "saltos": 30,
+   "solucion": "URRDRURRDDLDRDDULDLULDLUUULDDD"
+  },
+  {
+   "nivel": 26,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": "arbol",
+   "tablero": [
+    "..FHS..",
+    ".HHHHH.",
+    "HHHPHHH",
+    "HHTHPHH",
+    "..HHT..",
+    "..THH.."
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 13.0,
+   "saltos": 28,
+   "solucion": "LDRRDRDLLULLRDDRDLLUULLURURU"
+  },
+  {
+   "nivel": 27,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HTHHTHH",
+    "FHHHHHH",
+    "HHHPHHT",
+    "SH.H.HH",
+    ".HHHHH."
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 14.5,
+   "saltos": 32,
+   "solucion": "URDDRRRRURULLLDULRURRRULLLLDLULD"
+  },
+  {
+   "nivel": 28,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HHHHHHHS",
+    "HHPHHHHH",
+    "HHHHHTHF",
+    "THHHHHHH",
+    "HHHHHHHH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 18.0,
+   "saltos": 40,
+   "solucion": "DLULDLULDLULLDRRDRRRRDLLLLLULDDRRRRRRRUU"
+  },
+  {
+   "nivel": 29,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HHHHHHH",
+    "THHHHHH",
+    "HHHPHHH",
+    "S..H..H",
+    "THHTHPH",
+    "HHHHFHT"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 17.5,
+   "saltos": 38,
+   "solucion": "UUURDDRUURDDDURUURRDLDRDDDLULLLLLDRRRR"
+  },
+  {
+   "nivel": 30,
+   "mundo": 3,
+   "mundo_nombre": "Tortugas",
+   "forma": null,
+   "tablero": [
+    "HHHHSH",
+    "THHHHH",
+    "HHHHTH",
+    "HHHHHT",
+    "PHHHHH",
+    "TH..HP",
+    "HHHHFH"
+   ],
+   "hielo_seg": 0,
+   "estrella_seg": 20.5,
+   "saltos": 40,
+   "solucion": "RDDDDDDULULLUURDRUULULDLULDDRDLDRDLDRRRR"
+  },
+  {
+   "nivel": 31,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    "HHIIH",
+    "HHHHH",
+    ".HHS.",
+    "HHHHF",
+    "HHHHH"
+   ],
+   "hielo_seg": 5.5,
+   "estrella_seg": 9.5,
+   "saltos": 22,
+   "solucion": "DLUURRULLLLDRDDLDRRRRU"
+  },
+  {
+   "nivel": 32,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    "HHHHHH",
+    "HHHHHH",
+    "HI..HH",
+    "HI..HS",
+    "HHHFHH"
+   ],
+   "hielo_seg": 11.6,
+   "estrella_seg": 11.0,
+   "saltos": 25,
+   "solucion": "DLUURUULDLULDLULDDRDLDRRR"
+  },
+  {
+   "nivel": 33,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": "corazon",
+   "tablero": [
+    ".HH.II.",
+    "HHHHIHH",
+    "FHHHHHH",
+    ".SHHHH.",
+    "..HPH..",
+    "...H..."
+   ],
+   "hielo_seg": 11.0,
+   "estrella_seg": 12.0,
+   "saltos": 28,
+   "solucion": "URDDRDURLURRURULULDDLULULDLD"
+  },
+  {
+   "nivel": 34,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": "flecha",
+   "tablero": [
+    "...H...",
+    "..HPH..",
+    ".HHPHI.",
+    "SHHIPPI",
+    "..HHI..",
+    "..FHH..",
+    "..HHT.."
+   ],
+   "hielo_seg": 12.2,
+   "estrella_seg": 12.0,
+   "saltos": 28,
+   "solucion": "RURURUDRLDRRDRLLDULLDRDRDLLU"
+  },
+  {
+   "nivel": 35,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    "HHHHHH",
+    "HHHHHH",
+    "SHHHHH",
+    "HIHHFH",
+    "HIIHHH",
+    "HHHHHH"
+   ],
+   "hielo_seg": 16.0,
+   "estrella_seg": 15.5,
+   "saltos": 35,
+   "solucion": "UURDDRUURRRDDDDDLULDLLLUURDRURUURDD"
+  },
+  {
+   "nivel": 36,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    "HHHHHHI",
+    "HHHHSHI",
+    "HHHHHHI",
+    "HFHHHHH",
+    "PHHHHHH",
+    "HHH.HHH"
+   ],
+   "hielo_seg": 15.4,
+   "estrella_seg": 18.0,
+   "saltos": 41,
+   "solucion": "ULLLLDDDDDURDRURRDRRULURUUULDDLDLLURULLDD"
+  },
+  {
+   "nivel": 37,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    "HIIHHFHH",
+    "H.IIHH.H",
+    "H.H..H.H",
+    "HHPHHHHH",
+    "HHHHHSHH",
+    "HTHHHHHH"
+   ],
+   "hielo_seg": 15.5,
+   "estrella_seg": 18.5,
+   "saltos": 42,
+   "solucion": "DLUULDDLUUUDLDDLUUUUURRDRURDRDDRDDRUUUUULL"
+  },
+  {
+   "nivel": 38,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    "HHHHHHF",
+    "HTHHHHH",
+    "HHHHHHH",
+    "HHHHHHH",
+    "HHHSHHH",
+    "IIHPHHH",
+    "II.H.HH"
+   ],
+   "hielo_seg": 20.5,
+   "estrella_seg": 22.5,
+   "saltos": 47,
+   "solucion": "DDULUURRDDRDRUULURUULDLLLULDDDDDLUUUUUURRRDRURR"
+  },
+  {
+   "nivel": 39,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    ".HHHHH.",
+    "HHHPHHH",
+    "THHHHSH",
+    "FHHHHHH",
+    "HH...HH",
+    "HHPHHHI",
+    "HHHIIII"
+   ],
+   "hielo_seg": 22.7,
+   "estrella_seg": 19.0,
+   "saltos": 44,
+   "solucion": "RULULLLLDLDRRURRLDRDLLLDDRRRRUURDDDLLLLLLUUU"
+  },
+  {
+   "nivel": 40,
+   "mundo": 4,
+   "mundo_nombre": "Hielo",
+   "forma": null,
+   "tablero": [
+    "HHPHHHH",
+    "HHHHHHH",
+    "HH...SH",
+    "PHHHHHH",
+    "HHH.HTH",
+    ".HH.HH.",
+    "HHIIIHH",
+    "HFIIHHH"
+   ],
+   "hielo_seg": 24.3,
+   "estrella_seg": 23.0,
+   "saltos": 49,
+   "solucion": "RUULDLULDLULLDRDLDDURRRRRRDLLDRDRDLLULDLUUULDDLDR"
+  },
+  {
+   "nivel": 41,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": "carro",
+   "tablero": [
+    "..STHH..",
+    ".HHPHPT.",
+    "HPFHHHHH",
+    "HHHTHIIH",
+    ".HH..II."
+   ],
+   "hielo_seg": 16.3,
+   "estrella_seg": 15.0,
+   "saltos": 30,
+   "solucion": "DLDLDRDRURRUURRDRDLDLUUUULLDDL"
+  },
+  {
+   "nivel": 42,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    "HHHHHHH",
+    "THPHHHT",
+    "HHHIHHH",
+    "H.HII.S",
+    "HHP.HHH",
+    "HHH.HHF"
+   ],
+   "hielo_seg": 20.6,
+   "estrella_seg": 17.0,
+   "saltos": 38,
+   "solucion": "UUULLLLLLDRDLDDDRRULRUUURRRDLLDRDDRURD"
+  },
+  {
+   "nivel": 43,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": "hongo",
+   "tablero": [
+    "..IPHH..",
+    ".IIPTHH.",
+    "HIHHHHHH",
+    "HHPHHTFH",
+    "..HHHS..",
+    "..HTHH.."
+   ],
+   "hielo_seg": 12.4,
+   "estrella_seg": 17.0,
+   "saltos": 36,
+   "solucion": "DLULDLUULLURURURDRDRDLLLURUURRDRDRDL"
+  },
+  {
+   "nivel": 44,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    "HHHTHHHS",
+    "HHHHPTHH",
+    "HH.HH.HH",
+    "HHHHHHHH",
+    "IHHFHPHH",
+    "IIHHHHHH"
+   ],
+   "hielo_seg": 13.4,
+   "estrella_seg": 21.5,
+   "saltos": 46,
+   "solucion": "DDLUULDLULLLLDDDDDRRRRRRRUULDLUDLUULULLDDDRURD"
+  },
+  {
+   "nivel": 45,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    "HHHHHHHH",
+    "HFHHHHHH",
+    "HHHHHHHH",
+    "HIHPHHHH",
+    "SIIPHHHH",
+    "HHHHTHHH",
+    ".HHHHTH."
+   ],
+   "hielo_seg": 18.4,
+   "estrella_seg": 25.0,
+   "saltos": 54,
+   "solucion": "DRDRRRRRURUUUUULLLLLLLDDDRDRDRRRURUUULDDLDLULRURULLDLU"
+  },
+  {
+   "nivel": 46,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    "HHHHHHHH",
+    "H.HHPH.H",
+    "HSPHHHHT",
+    "HHH..PHH",
+    "H.HFTH.H",
+    "THHHHIIH",
+    "HH.HH.II"
+   ],
+   "hielo_seg": 26.7,
+   "estrella_seg": 22.0,
+   "saltos": 48,
+   "solucion": "DRDDLDLUUUUUURRDDRUURDDURURRDDLLDRRDDDLULULDDLUU"
+  },
+  {
+   "nivel": 47,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    ".HHHHHH.",
+    ".HHHTPT.",
+    "HHH..PHH",
+    "S.H..H.T",
+    "PPHFHHHH",
+    "TH....HH",
+    "HHHIIIII"
+   ],
+   "hielo_seg": 17.5,
+   "estrella_seg": 18.5,
+   "saltos": 42,
+   "solucion": "URUURRRRRDDRDDLDRDLLLLLLLURULRRUUURRRDDDLL"
+  },
+  {
+   "nivel": 48,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    "HT.II.HH",
+    "HHHIIHHH",
+    "PHF..TPH",
+    "H..HH..H",
+    "HPHHHHHH",
+    "HHTHHHHH",
+    "HHHHHHHH",
+    "SH.HH.HH"
+   ],
+   "hielo_seg": 28.9,
+   "estrella_seg": 26.0,
+   "saltos": 55,
+   "solucion": "RULUURDURDDRDRURRDRUULLLLUURDRRRUUUULDDLULULDLLULDDDURR"
+  },
+  {
+   "nivel": 49,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    "II.HHH.HT",
+    "PIHHHHHHH",
+    "I.HHTHT.H",
+    "IHFHHHHHH",
+    "HHHPPPHTH",
+    "HHHHHHHHH",
+    ".HH...HH.",
+    ".SHHHHHH."
+   ],
+   "hielo_seg": 35.7,
+   "estrella_seg": 32.0,
+   "saltos": 61,
+   "solucion": "URDRRRRRULULLLLURURRDLRRURDDRUUUUULDLDLLURULLDDLULULDDDDDRUUR"
+  },
+  {
+   "nivel": 50,
+   "mundo": 5,
+   "mundo_nombre": "Todo junto",
+   "forma": null,
+   "tablero": [
+    "FTHHHHHHH",
+    "HHHHHHHTH",
+    "HHHHHTHHH",
+    "HHPPPHHHH",
+    "H.HHTHS.H",
+    "HII.H.HHH",
+    "HIHHHHHHH",
+    "IPIHHHHHH"
+   ],
+   "hielo_seg": 39.0,
+   "estrella_seg": 31.5,
+   "saltos": 68,
+   "solucion": "DRRUUUUULLLLLLLDRRRRRRDDLULLLLLDRDRURRDLDDRRRRDLLLLLULULDDRLLUUUUUUU"
+  },
+  {
+   "nivel": 51,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "HHHHHTHTH",
+    "H.HH.HT.H",
+    "HHHHHPHHH",
+    ".HPH.HHH.",
+    "HHHHHHSHH",
+    "HHHHHHHPH",
+    "HFHH.HHHT",
+    "HHHHIIIIH"
+   ],
+   "hielo_seg": 24.1,
+   "estrella_seg": 28.5,
+   "saltos": 65,
+   "solucion": "DRRULUURUULLLLLLLLDDRDRRDRDLDDRRRRRULLLUUURUULDLLULDDDDDDLLUUURDD"
+  },
+  {
+   "nivel": 52,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "HHH...THH",
+    "HHHHIIHSH",
+    "HHHHIIHHH",
+    "HH.FHH.HH",
+    "HH.HHH.PH",
+    "HHHHTHHPP",
+    "HHTHHHHTH",
+    "HHHHHHHHH"
+   ],
+   "hielo_seg": 38.4,
+   "estrella_seg": 29.0,
+   "saltos": 66,
+   "solucion": "RULLDDRRDDDDDLUUUUDDLDDLLLLLLURRRRRULLLLLURULUUURRDLDRRURRDLDRDLLU"
+  },
+  {
+   "nivel": 53,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "HHTH..HHHH",
+    "HHHHHHHHHH",
+    "HHTHHHHHHH",
+    "HHHHIIPHHH",
+    "H.HHIIHH.H",
+    "PHHH..FHTP",
+    "H.HTHHHH.H",
+    "..HHHSHH.."
+   ],
+   "hielo_seg": 20.8,
+   "estrella_seg": 33.0,
+   "saltos": 69,
+   "solucion": "RRULLLDLLURULLLDUUURRDRURDRURDRURULLLLLLLLUURDRURDRRRURDRURDDDDDDULLL"
+  },
+  {
+   "nivel": 54,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "HHFHHHHHH",
+    "HHHHHTPHH",
+    "HHTHHHHHP",
+    "HHHHHTHHH",
+    "HHHPHHHHH",
+    "TPHH.HHIH",
+    "HHHHHSIIH",
+    "HHHTHHIIH"
+   ],
+   "hielo_seg": 36.9,
+   "estrella_seg": 34.0,
+   "saltos": 71,
+   "solucion": "DLULDLULDLUUUUUUURDRRRRRDRDLLULDLULLDRDLDRRURRDRURDDLDRRUUUUUUULDLULLLL"
+  },
+  {
+   "nivel": 55,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "HHHHTHIIIH",
+    "HTHHHIIHHH",
+    "PHHH..PHHH",
+    "HHHHHHHTHH",
+    "HHHHHHHPHH",
+    "HTHH..FHHT",
+    "HPHHHHHHHH",
+    "..HHSHHH.."
+   ],
+   "hielo_seg": 28.0,
+   "estrella_seg": 33.5,
+   "saltos": 72,
+   "solucion": "ULDLULLUUUUUURDDDDDRRULURULUURDRURDRURRRDDDDLUUULDLDLLDRRRUDDRRDLLDLLURU"
+  },
+  {
+   "nivel": 56,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "THHHTHHHTH",
+    "HHH.HH.HHH",
+    "HHT.HH.HHH",
+    "HHHHHHHHHH",
+    ".SHHHHHHH.",
+    "HHHPFHHPHH",
+    "IHHHPHHHHP",
+    "IIIIHHHHTH"
+   ],
+   "hielo_seg": 36.9,
+   "estrella_seg": 34.0,
+   "saltos": 74,
+   "solucion": "RRULLLURRULLURRRRRRRRRDLLDRRDLLLDRRDRDDULDLUULDDLLLLLLUURDRURDRRUUUUULDDDD"
+  },
+  {
+   "nivel": 57,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "HHHPHIIHHH",
+    "HHHHIIIHHH",
+    "HHTHHSHHHT",
+    "HHH.HH.HHH",
+    "HHHHHHHHPH",
+    "TH.HHHH.HH",
+    "PHHH..THPF",
+    "HHTHHHHHHH"
+   ],
+   "hielo_seg": 37.4,
+   "estrella_seg": 36.5,
+   "saltos": 74,
+   "solucion": "RRDDLDDRDLLLLLURURRUULDLLULDDDDLUUUUURRULLURRRRLDDRURURDRURRDLDRDLDRDLDDRU"
+  },
+  {
+   "nivel": 58,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    ".FH.HH.HH.",
+    "HHHHHHHHTH",
+    "THPP..IHHT",
+    "HHTHIIIHHH",
+    "SHHHIHHHHH",
+    "HHH.IH.HPH",
+    "HHHHHHHPTH",
+    "HHTHHHHHPH"
+   ],
+   "hielo_seg": 41.9,
+   "estrella_seg": 32.0,
+   "saltos": 73,
+   "solucion": "DDDRUUUULUURDRDRDLDDDRURDRURDRRRULLURRLURUUULULDDRDLDLLDLUURRUULULDLDLUUL"
+  },
+  {
+   "nivel": 59,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "SHHHHTHHTH",
+    "HH.HTHP.HP",
+    "HHHHHHTHHF",
+    "PHHHHHHHHH",
+    "HHTHHHHHHH",
+    ".HHHHHIHH.",
+    ".PHHHHPIH.",
+    ".HTHHIIII."
+   ],
+   "hielo_seg": 41.4,
+   "estrella_seg": 35.0,
+   "saltos": 73,
+   "solucion": "RRRRRRRRRDLDLLULLLDRRDLLDRRDDLULDLUUUULULDDRLDRDDDRRRRRUUDRDRUULULURRDRUU"
+  },
+  {
+   "nivel": 60,
+   "mundo": 6,
+   "mundo_nombre": "Gran reto",
+   "forma": null,
+   "tablero": [
+    "HTHHHHTHHH",
+    "HHHHHTHHHH",
+    "HHPHHHHHHH",
+    "PHHHHHHHHT",
+    "HIIIIHHHHH",
+    "HIIHHHHHPH",
+    "HHHSTFHHHH",
+    "HPHHHTHPHH"
+   ],
+   "hielo_seg": 45.2,
+   "estrella_seg": 37.0,
+   "saltos": 80,
+   "solucion": "DLULDLUUUUUUURRRRRRRRRDLLLLLLLLDDRURDRURDRURDRURDDDDDLUUUDLULLLLLLDRRRDDRRRULULD"
+  }
+ ]
+}

@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiAlbum','Services/MochiPrograms','Services/MochiActivities','Services/MochiMissions','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiAlbum','Services/MochiPrograms','Services/MochiActivities','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -72,6 +72,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/missions.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/programs.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/album.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/dj.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/leap.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);
@@ -318,4 +319,16 @@ check(!$album->items($profileA,true),'A different child cannot access the mix');
 foreach (['[[0,8]]','[[1,2],[0,1]]','{"audio":"bad"}','[[0,0,"sample"]]'] as $bad) {
     blocked(fn()=>$album->addMix($profileB,$bad),'Reject non-pad data');
 }
+$leap=new \App\Services\MochiChallenges($db);
+check(count($leap::levels())===60,'Original boards');
+foreach ($leap::levels() as $board) {
+    $moves=$leap::route($board);
+    check($leap->validate($board,$moves,false)<=$board['estrella_seg']*1000,'Timed path '.$board['nivel']);
+}
+for ($i=61;$i<=100;$i++) {
+    $board=$leap->board($profileB,$i);
+    check($leap->validate($board,$leap::route($board),false)>0,'Verified generated pond');
+}
+blocked(fn()=>$leap->open($profileB,2),'Locked level');
+blocked(fn()=>$leap->validate($leap::levels()[0],[['L',0],['L',160]],false),'Flower stays shut');
 echo "Mochi family isolation: $checks checks passed.\n";

@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const games={
+    leap:{title:['Salta hojas','Lily Leap'],art:'leap'},
     cars:{title:['Carritos','Cars'],word:['¡Vamos!','Go!'],art:'cars',speed:185,size:100,gap:140,reward:5,difficulty:1},
     blocks:{title:['Rompebloques','Block Buster'],word:['¡Más!','More!'],art:'blocks',speed:235,size:10,gap:4,reward:12,difficulty:1},
     flight:{title:['Vuelo de Mochi','Mochi Flies'],word:['¡Arriba!','Up!'],art:'fly',speed:140,size:94,gap:218,reward:4,difficulty:1},
@@ -14,6 +15,7 @@
   const roundLength=90;
 
   function play(key,ui) {
+    if (key==='leap') return window.MochiLeap.play(ui);
     const {node,button,t,artwork,settings,award,voice,report,leave,stop}=ui;
     const config=games[key], calm=settings.calm;
     const section=node('section','arcade adventure');
