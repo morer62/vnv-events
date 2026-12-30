@@ -61,6 +61,22 @@ final class MochiSoloService
         (new MochiAlbum($this->db()))->display((int)$row['owner_id'],(int)$row['profile_id'],$id,false);
     }
 
+    public function drawingData(string $token,string $action,array $data): array
+    {
+        if (!$this->family() || !isset($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {
+            throw new DomainException('Session unavailable.');
+        }
+        $row=$this->session($token);
+        if ($row['status']!=='ACTIVE' || !hash_equals(MochiDrawings::scope($row),(string)($data['scope']??''))) {
+            throw new DomainException('Drawing unavailable.');
+        }
+        $drawings=new MochiDrawings($this->db());
+        $profile=(int)$row['profile_id'];
+        return $action==='draw-read'
+            ? $drawings->read($profile,(string)($data['drawing_id']??''))
+            : $drawings->save($profile,$data);
+    }
+
     private function db(): PDO
     {
         return $this->db ??= (new Connection())->pdo();
@@ -217,6 +233,7 @@ final class MochiSoloService
                 $state['progress']=$clock->progress((int)$row['profile_id']);
                 $state['books']=(new MochiPrograms($this->db()))->books();
                 $state['episodes']=(new MochiPrograms($this->db()))->available($state['progress']);
+                $state['drawing_scope']=MochiDrawings::scope($row);
                 $state['album']=(new MochiAlbum($this->db()))->items($profile,($state['content']??'')==='album');
                 $state['words']=[];
                 $locale=$row['language']==='en'?1:0;

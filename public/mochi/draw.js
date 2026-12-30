@@ -4,7 +4,7 @@
   const {templates}=window.MochiArt;
 
   function play(ui) {
-    const {node,button,t,speak,artwork,settings,stop,leave,report}=ui;
+    const {node,button,t,speak,artwork,settings,stop}=ui;
     const panel=node('section','drawing');
     let disposed=false,clear=()=>{};
     stop(()=>{
@@ -20,21 +20,79 @@
       art.parts.forEach((part,i)=>sample.fill(i,part.colors[0]));
       return pic;
     }
+    const blank={key:'blank',es:'Mi hoja en blanco',en:'My blank page',parts:[],animation:'blank'};
+    const galleryItems=()=>ui.store.gallery(ui.album);
+    const previewImage=item=>{
+      const img=node('img');
+      img.alt='';
+      img.src=item.preview?'data:image/png;base64,'+item.preview:ui.base+'mochi-play?drawing='+item.id;
+      return img;
+    };
     function gallery() {
       clear();
       const title=node('h1','',t('¿Qué dibujamos hoy?','What should we draw today?'));
       title.id='title';
       const list=node('div','draw-list');
+      const canDraw=matchMedia('(any-pointer: fine), (any-pointer: coarse)').matches;
+      if (canDraw) {
+        const sheet=button(label(blank),()=>open(blank),'draw-choice');
+        sheet.dataset.art='blank';
+        const paper=preview(blank);
+        const ctx=paper.getContext('2d');
+        ctx.lineWidth=16;
+        ctx.strokeStyle=colors[6][0];
+        ctx.stroke(new Path2D('M85 280 Q110 130 202 245 T367 155'));
+        sheet.prepend(paper);
+        list.append(sheet);
+      }
       for(const art of Object.values(templates)) {
         const entry=button(label(art),()=>open(art),'draw-choice');
         entry.dataset.art=art.key;
         entry.prepend(preview(art));
         list.append(entry);
       }
+      const history=button(t('Mis dibujos','My drawings'),wall,'draw-choice');
+      history.dataset.art='history';
+      history.prepend(artwork('drawn'));
+      list.append(history);
       panel.replaceChildren(title,list);
       speak(title.textContent);
     }
-    function open(art) {
+    function wall() {
+      clear();
+      const title=node('h1','',t('Mis dibujos','My drawings'));
+      title.id='title';
+      const list=node('div','draw-wall');
+      for (const item of galleryItems()) {
+        const picture=previewImage(item);
+        const caption=item.label+(item.completed?'':t(' · Continuar',' · Continue'));
+        const frame=button(caption,async()=>{
+          if (item.completed || !item.drawing_id) {
+            const view=previewImage(item);
+            view.className='draw-full';
+            panel.replaceChildren(view,button(t('Volver','Back'),wall));
+            return;
+          }
+          try {
+            const data=await ui.store.read(item.drawing_id);
+            if (!disposed) open(data.template==='blank'?blank:templates[data.template],{...data,label:item.label});
+          } catch {
+            speak(t('Inténtalo de nuevo.','Try again.'));
+          }
+        },'draw-frame');
+        frame.prepend(picture);
+        list.append(frame);
+      }
+      if (!list.children.length) list.append(node('p','',t('¡Vamos a pintar!','Let’s paint!')));
+      panel.replaceChildren(title,list,button(t('Volver','Back'),gallery));
+      speak(title.textContent);
+    }
+    function open(art, saved=null) {
+      if (!art) return;
+      const free=art===blank;
+      const item=saved||{
+        drawing_id:crypto.randomUUID(),template:art.key,label:label(art),strokes:[],version:0,completed:0
+      };
       const canvas=node('canvas','workpad');
       canvas.tabIndex=0;
       canvas.setAttribute('aria-label',label(art));
@@ -46,7 +104,7 @@
       const controls=node('div','draw-controls');
       const lesson=node('span','draw-hand','☞');
       lesson.setAttribute('aria-hidden','true');
-      let color=0,magic=0,chosen=false,finished=false,part=0,idea=-1,lastHint=Date.now();
+      let color=0,magic=0,chosen=false,finished=false,part=0,idea=-1,lastHint=Date.now(),width=free?22:42;
       let question=false,magicTimer,walkthrough=0;
       const say=(text,after)=>{
         message.textContent=text;
@@ -59,6 +117,7 @@
         const name=t(...colors[i].slice(1));
         const alternate=idea>=0 && idea!==i;
         color=i;
+        controls.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
         idea=-1;
         swatches.forEach((el,n)=>{
           el.setAttribute('aria-pressed',String(i===n));
@@ -74,14 +133,15 @@
       }
       const box=palette(ui,choose);
       const swatches=Array.from(box.children);
-      const guided=ui.album.filter(item=>item.kind==='paint').length<2;
+      const guided=galleryItems().filter(item=>item.completed).length<2;
       const undo=button('↶',()=>pad.undo());
       undo.setAttribute('aria-label',t('Deshacer','Undo'));
       const done=button('✓',finish,'draw-done');
       done.setAttribute('aria-label',t('Listo','Done'));
       const pad=board(canvas,{
         ...art,
-        tool:()=>({color,width:42,magic}),
+        strokes:item.strokes,
+        tool:()=>({color,width,magic:color===-1?0:magic}),
         started(index) {
           part=index;
           lastHint=Date.now();
@@ -97,6 +157,7 @@
           canvas.animate([{filter:'brightness(1.25)'},{filter:'none'}],{duration:350});
         },
         changed() {
+          ui.store.save(item,canvas);
           lastHint=Date.now();
           if (guided && walkthrough===0 && pad.strokes.length) {
             walkthrough++;
@@ -125,6 +186,7 @@
           });
           return;
         }
+        if (free) return;
         const index=Math.floor(Math.random()*art.parts.length);
         const item=art.parts[index];
         idea=item.colors[Math.floor(Math.random()*2)];
@@ -143,19 +205,21 @@
         pad.end();
         finished=true;
         clear();
+        item.completed=1;
+        pad.highlight(-1);
+        ui.store.save(item,canvas,true);
         pad.animate();
-        report('save-paint',100,{label:label(art),image:canvas.toDataURL('image/png').split(',')[1]});
-        say(t('¡Está vivo!','It’s alive!'));
+        say(free?t('¡Qué lindo! ¿Qué es?','Beautiful! What is it?'):t('¡Está vivo!','It’s alive!'));
         canvas.classList.add('alive',art.animation);
         scene.classList.add('alive');
-        controls.replaceChildren(button(t('Volver','Back'),leave,'draw-back'));
+        controls.replaceChildren(button(t('Volver','Back'),gallery,'draw-back'));
         tools.replaceChildren(artwork('cheer'));
         setTimeout(()=>{
           if (!disposed) say(t('Ya está en tus dibujos.','It’s in your drawings.'));
         },1700);
       }
       canvas.addEventListener('keydown',event=>{
-        if (finished) return;
+        if (finished || free) return;
         const key=event.key;
         if (key.startsWith('Arrow')) {
           part=(part+(key==='ArrowRight'||key==='ArrowDown'?1:-1)+art.parts.length)%art.parts.length;
@@ -169,15 +233,55 @@
         event.preventDefault();
         event.stopPropagation();
       });
+      const hide=()=>{
+        if (document.hidden && pad.painting) pad.end();
+        if (document.hidden) ui.store.flush();
+      };
+      document.addEventListener('visibilitychange',hide);
       const timer=setInterval(suggest,1000);
       clear=()=>{
+        pad.end();
+        ui.store.flush();
+        document.removeEventListener('visibilitychange',hide);
         clearInterval(timer);
         clearTimeout(magicTimer);
         window.MochiVoice.stop();
         speak();
       };
       scene.append(canvas,message);
-      controls.append(undo,done);
+      controls.append(undo);
+      if (free) {
+        const eraser=button('⌫',()=>{
+          color=-1;
+          for(const swatch of swatches) swatch.setAttribute('aria-pressed','false');
+          eraser.setAttribute('aria-pressed','true');
+        });
+        eraser.setAttribute('aria-label',t('Goma','Eraser'));
+        controls.append(eraser);
+        const sizes=node('div','brush-sizes');
+        for (const thickness of [8,22,42]) {
+          const selector=button('',()=>{
+            width=thickness;
+            for (const b of sizes.children) b.setAttribute('aria-pressed',String(b===selector));
+          });
+          selector.setAttribute('aria-label',t('Grosor ','Thickness ')+thickness);
+          selector.setAttribute('aria-pressed',String(width===thickness));
+          const dot=node('span');
+          dot.style.width=thickness/2+'px';
+          selector.append(dot);
+          sizes.append(selector);
+        }
+        const guide=button('⋯',()=>{
+          const next=guide.getAttribute('aria-pressed')!=='true';
+          guide.setAttribute('aria-pressed',String(next));
+          pad.guide(next?templates.fish.parts:null);
+        });
+        guide.setAttribute('aria-label',t('Repasar el dibujo','Trace the picture'));
+        guide.setAttribute('aria-pressed','false');
+        controls.append(guide);
+        scene.append(sizes);
+      }
+      controls.append(done);
       tools.append(box,figure);
       panel.replaceChildren(controls,scene,tools);
       if (guided) box.append(lesson);

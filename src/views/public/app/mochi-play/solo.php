@@ -8,7 +8,7 @@ $csrf = MochiPlaySite::csrf();
 if (isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']) {
     header('Permissions-Policy: camera=(), microphone=(self), geolocation=()');
 }
-header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 ?>
 <!doctype html>
 <html lang="es">
@@ -28,14 +28,15 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/dj.js') ?>?v=1" defer></script>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/draw.css') ?>?v=2">
-    <script src="<?= MochiPlaySite::path('mochi/ink.js') ?>?v=3" defer></script>
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/draw.css') ?>?v=4">
+    <script src="<?= MochiPlaySite::path('mochi/ink.js') ?>?v=4" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw-art.js') ?>?v=2" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/draw-store.js') ?>?v=1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=draw" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=draw" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=draw2" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>

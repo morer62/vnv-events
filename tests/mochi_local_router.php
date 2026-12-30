@@ -79,6 +79,7 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
             $db->exec(file_get_contents($root.'/ops/mochi/dj.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/leap.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/flight.sql'));
+            $db->exec(file_get_contents($root.'/ops/mochi/drawing.sql'));
         }
     }
 }

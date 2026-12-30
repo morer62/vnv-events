@@ -9,7 +9,23 @@ body:has(.drawing) { --page:#ffe3d9; }
   justify-items:center;
   --swatch:clamp(46px,8dvh,74px);
 }
-.drawing:has(.draw-list) { display:block; }
+.drawing:has(.draw-list,.draw-wall,.draw-full) { display:block; text-align:center; }
+.draw-wall {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));
+  gap:25px;
+  margin:30px 10px;
+}
+.draw-frame { width:min(100%,230px); justify-self:center; position:relative; padding:10px; border:8px solid #bc8652; border-radius:10px; box-shadow:0 6px 0 #8c644c44; }
+.draw-frame::before { content:""; position:absolute; top:-22px; left:calc(50% - 15px); width:30px; height:30px; border:3px solid #a57045; transform:rotate(45deg); z-index:-1; }
+.draw-frame img { display:block; width:100%; aspect-ratio:1; object-fit:contain; margin-bottom:8px; }
+.draw-full { display:block; width:min(100%,55dvh); margin:0 auto 20px; border-radius:22px; }
+.brush-sizes { position:absolute; left:3%; bottom:2%; display:flex; gap:6px; }
+#player[data-child="1"] .brush-sizes button { padding:0; min-height:42px; min-width:42px; border-radius:50%; background:#fbf7ef; display:grid; place-items:center; }
+.brush-sizes span { aspect-ratio:1; background:var(--ink); border-radius:50%; }
+.brush-sizes button[aria-pressed=true],.draw-controls button[aria-pressed=true] { outline:3px solid var(--teal); }
+.draw-scene .workpad.alive.blank { animation:hop 1.6s ease-in-out infinite alternate; }
+.draw-scene:has(.blank) { background:#fff9e7; }
 .drawing h1 { margin:0 auto 16px; font-size:clamp(1.6rem,4vw,2.6rem); line-height:1.15; }
 .draw-list {
   display:grid;

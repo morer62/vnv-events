@@ -53,8 +53,9 @@ final class MochiAlbum
 
     public function items(int $profile,bool $playback=false): array
     {
-        $columns=$playback?'id,label,kind,created_at,sequence':'id,label,kind,created_at';
-        $q=$this->db->prepare("SELECT $columns FROM mochi_album WHERE profile_id=? ORDER BY id DESC");
+        $columns='id,label,kind,created_at,drawing_id,template,version,completed,updated_at';
+        if ($playback) $columns.=',sequence';
+        $q=$this->db->prepare("SELECT $columns FROM mochi_album WHERE profile_id=? AND kind<>'deleted' ORDER BY COALESCE(updated_at,created_at) DESC,id DESC");
         $q->execute([$profile]);
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -62,13 +63,16 @@ final class MochiAlbum
     public function remove(int $owner,int $profile,int $id): void
     {
         (new MochiFamilyService($this->db))->child($owner,$profile);
-        $this->db->prepare('DELETE FROM mochi_album WHERE profile_id=? AND id=?')->execute([$profile,$id]);
+        $this->db->prepare("UPDATE mochi_album SET kind='deleted',drawing=NULL,strokes=NULL,label='',template=NULL
+            WHERE profile_id=? AND id=? AND drawing_id IS NOT NULL")->execute([$profile,$id]);
+        $this->db->prepare('DELETE FROM mochi_album WHERE profile_id=? AND id=? AND drawing_id IS NULL')->execute([$profile,$id]);
     }
 
     public function display(int $owner,int $profile,int $id,bool $download): never
     {
         (new MochiFamilyService($this->db))->child($owner,$profile);
-        $q=$this->db->prepare('SELECT drawing,label,sequence FROM mochi_album WHERE profile_id=? AND id=?');
+        header('Cache-Control: private, no-store');
+        $q=$this->db->prepare("SELECT drawing,label,sequence FROM mochi_album WHERE profile_id=? AND id=? AND kind<>'deleted'");
         $q->execute([$profile,$id]);
         $item=$q->fetch(PDO::FETCH_ASSOC);
         if (!$item || (!$item['drawing'] && !$download)) {http_response_code(404);exit;}

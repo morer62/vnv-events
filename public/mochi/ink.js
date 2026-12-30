@@ -85,7 +85,7 @@
       if (!layer) return;
       const path = parts[part]?.path;
       layer.save();
-      if (path) layer.clip(path);
+      if (path && width) layer.clip(path);
       const ink = colors[color]?.[0] || '#fff';
       layer.fillStyle = layer.strokeStyle = ink;
       if (!width && path) {
@@ -216,6 +216,7 @@
       animate() { options.locked=true; options.transparent=true; active=-1; render(); },
       get painting() { return pointer!==null; },
       highlight(index) { active=index; render(); },
+      guide(parts) { options.guide=parts; render(); },
       undo() {
         if (pointer!==null || !strokes.length) return;
         strokes.pop();
