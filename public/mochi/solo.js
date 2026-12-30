@@ -81,6 +81,11 @@
     return art;
   }
   function speak(text = '') {
+    if (child && window.ReactNativeWebView?.postMessage) {
+      const audible = sound && !document.hidden && state?.settings?.volume !== 0;
+      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,text:audible?text:''}));
+      return;
+    }
     const speech = window.speechSynthesis;
     if (!speech) return;
     speech.cancel();

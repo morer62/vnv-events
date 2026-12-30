@@ -18,7 +18,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=family5">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=family5" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=family6" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
