@@ -183,7 +183,7 @@
       },
       {
         "text": [
-          "Mochi quiere jugar un poco m?s.",
+          "Mochi quiere jugar un poco más.",
           "Mochi wants to play a little more."
         ],
         "art": "book-1-4",
@@ -309,7 +309,7 @@
       },
       {
         "text": [
-          "Ahora Mochi tiene sue?o.",
+          "Ahora Mochi tiene sueño.",
           "Now Mochi is sleepy."
         ],
         "art": "book-1-6",
@@ -354,7 +354,7 @@
       },
       {
         "text": [
-          "Mam? le da un abrazo.",
+          "Mamá le da un abrazo.",
           "Mom gives him a hug."
         ],
         "art": "book-1-7",
@@ -447,7 +447,7 @@
   {
     "id": "book-2",
     "title": [
-      "El carrito que no quer?a dormir",
+      "El carrito que no quería dormir",
       "The Little Car Who Wouldn't Sleep"
     ],
     "pages": [
@@ -526,7 +526,7 @@
       },
       {
         "text": [
-          "Corre y corre. ?No quiere parar!",
+          "Corre y corre. ¡No quiere parar!",
           "Zoom, zoom! He doesn't want to stop."
         ],
         "art": "book-2-2",
@@ -648,7 +648,7 @@
       },
       {
         "text": [
-          "El p?jaro se va a dormir.",
+          "El pájaro se va a dormir.",
           "The bird goes to sleep."
         ],
         "art": "book-2-4",
@@ -705,7 +705,7 @@
       },
       {
         "text": [
-          "\"Yo no tengo sue?o\", dice el carrito.",
+          "\"Yo no tengo sueño\", dice el carrito.",
           "\"I'm not sleepy,\" says the little car."
         ],
         "art": "book-2-5",
@@ -946,7 +946,7 @@
     "pages": [
       {
         "text": [
-          "El gatito est? en su cama.",
+          "El gatito está en su cama.",
           "The kitten is in his bed."
         ],
         "art": "book-3-1",
@@ -1007,7 +1007,7 @@
       },
       {
         "text": [
-          "Tiene sed. ?Qu? puede decir?",
+          "Tiene sed. ¿Qué puede decir?",
           "He is thirsty. What can he say?"
         ],
         "art": "book-3-2",
@@ -1125,7 +1125,7 @@
       },
       {
         "text": [
-          "Pap? trae un vaso de agua.",
+          "Papá trae un vaso de agua.",
           "Dad brings a cup of water."
         ],
         "art": "book-3-4",
@@ -1186,7 +1186,7 @@
       },
       {
         "text": [
-          "El agua est? fr?a. ?Qu? rica!",
+          "El agua está fría. ¿Qué rica!",
           "The water is cold. So good!"
         ],
         "art": "book-3-5",
@@ -1247,7 +1247,7 @@
       },
       {
         "text": [
-          "\"Gracias, pap?\", dice el gatito.",
+          "\"Gracias, papá\", dice el gatito.",
           "\"Thank you, Dad,\" says the kitten."
         ],
         "art": "book-3-6",
@@ -1304,7 +1304,7 @@
       },
       {
         "text": [
-          "Pap? le da un beso.",
+          "Papá le da un beso.",
           "Dad gives him a kiss."
         ],
         "art": "book-3-7",
@@ -1528,7 +1528,7 @@
       },
       {
         "text": [
-          "Quiero m?s agua.",
+          "Quiero más agua.",
           "I want more water."
         ],
         "art": "word-3",
@@ -1890,14 +1890,14 @@
   {
     "id": "book-7",
     "title": [
-      "Pedir con cari?o",
+      "Pedir con cariño",
       "Asking politely"
     ],
     "pages": [
       {
         "text": [
-          "Vamos a pedir algo: ?Quiero agua, por favor?.",
-          "Let?s ask for something: ?I want water, please.?"
+          "Vamos a pedir algo: “Quiero agua, por favor”.",
+          "Let’s ask for something: “I want water, please.”"
         ],
         "art": "legacy-4",
         "times": [
@@ -2009,13 +2009,13 @@
   {
     "id": "book-8",
     "title": [
-      "Tama?os y cantidades",
+      "Tamaños y cantidades",
       "Sizes and amounts"
     ],
     "pages": [
       {
         "text": [
-          "Hay un vaso grande y uno peque?o. ?Quieres m?s agua?",
+          "Hay un vaso grande y uno pequeño. ¿Quieres más agua?",
           "There is a big cup and a small cup. Do you want more water?"
         ],
         "art": "legacy-5",
@@ -2283,7 +2283,7 @@
       },
       {
         "text": [
-          "Est? caliente.",
+          "Está caliente.",
           "It's hot."
         ],
         "art": "word-29",
@@ -2321,8 +2321,8 @@
     "pages": [
       {
         "text": [
-          "?Vamos de picnic! Empaca la merienda y pide lo que necesitas.",
-          "Let?s go on a picnic! Pack a snack and ask for what you need."
+          "¡Vamos de picnic! Empaca la merienda y pide lo que necesitas.",
+          "Let’s go on a picnic! Pack a snack and ask for what you need."
         ],
         "art": "legacy-7",
         "times": [

@@ -307,6 +307,7 @@
         const art=artwork(first.art||'drawn');
         if(first.file) art.src=base+'mochi-play?media='+first.file;
         add(book.id,t(...book.title),art);
+        if (state.time.resume_only && !state.open_books.includes(book.id)) cards.at(-1).disabled=true;
       }
       const next=state.books.findIndex(book=>state.progress[book.id]!==100);
       if (next>=0) cards[next].classList.add('today');
@@ -561,7 +562,8 @@
       speak,report:input,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},
-      report:input,leave:goBack,finish:finishScreen,speak,bedtime:state.time.bedtime
+      report:input,leave:goBack,finish:finishScreen,speak,bedtime:state.time.bedtime,
+      resume:state.progress['bookmark-'+state.book.id]||0
     }) : films && child ? window.MochiWeekly.play(state.episode,{
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
       progress,report:input,speak,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
@@ -665,7 +667,7 @@
       state = body.state;
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = ['flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = ['bookmark','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const change = (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || previous?.challenge?.board.nivel !== state?.challenge?.board.nivel

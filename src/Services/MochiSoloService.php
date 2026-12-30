@@ -193,6 +193,9 @@ final class MochiSoloService
                     'ARCADE','GAME','LESSON','CONTINUE'=>'games',
                     default=>null,
                 };
+                if ($module==='stories' && $action==='start' && !empty($state['progress']['bookmark-'.$state['content']])) {
+                    $action='resume-book';
+                }
                 $state['time']=$clock->tick($row,$touch,$module,$action);
                 if ($state['phase']==='STATION' && !$state['time']['refills']
                     && !$state['time']['modules']['games']['seconds'] && !$state['time']['modules']['studio']['seconds']) {
@@ -232,6 +235,15 @@ final class MochiSoloService
                 $state['step']=$row['step'];
                 $state['display_name']=$row['display_name'];
                 $state['progress']=$clock->progress((int)$row['profile_id']);
+                $state['open_books']=[];
+                foreach ($state['progress'] as $key=>$mark) {
+                    if (str_starts_with($key,'bookmark-') && $mark>0) $state['open_books'][]=substr($key,9);
+                }
+                if ($row['bedtime'] && $state['open_books'] && !$state['time']['modules']['stories']['seconds']) {
+                    $state['time']['modules']['stories']['seconds']=1;
+                    $state['time']['finished']=false;
+                    $state['time']['resume_only']=true;
+                }
                 $state['books']=(new MochiPrograms($this->db()))->books();
                 $state['episodes']=(new MochiPrograms($this->db()))->available($state['progress']);
                 $state['drawing_scope']=MochiDrawings::scope($row);
@@ -385,6 +397,12 @@ final class MochiSoloService
                     $event['type']='studio_complete';
                     $percent=100;
                 }
+            } elseif ($key==='bookmark' && isset($state['time']) && $state['phase']==='BOOK') {
+                if ($percent<1 || $percent>count($state['book']['pages'])) throw new DomainException('Invalid bookmark.');
+                $profile=(int)$this->session($token)['profile_id'];
+                (new MochiTimeService($this->db()))->bookmark($profile,$state['content'],$percent);
+                $state['progress']['bookmark-'.$state['content']]=$percent;
+                $event['type']='book_marked';
             } elseif (isset($state['time']) && str_starts_with($key,'progress-')) {
                 $content=substr($key,9);
                 if (($state['content']??'')!==$content || !in_array($state['phase'],['VIDEO','ARCADE','BOOK'],true)) {
@@ -456,6 +474,10 @@ final class MochiSoloService
                         $percent=min(100,$state['rounds']*20);
                     }
                     if ($progressKey) {
+                        if ($state['phase']==='BOOK' && $percent===100) {
+                            $clock->bookmark($profile,$progressKey,0);
+                            unset($state['progress']['bookmark-'.$progressKey]);
+                        }
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=max($percent,$state['progress'][$progressKey]??0);
                     }

@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   function play(book,ui) {
+    if (book.id==='book-1') return window.MochiReader.play(book,ui);
     const {base,t,node,button,artwork,settings,stop,report,leave}=ui;
     const language=ui.language==='es'?0:1;
     const section=node('section','book');
@@ -124,5 +125,5 @@
     });
     return section;
   }
-  window.MochiBooks={play};
+  window.MochiBooks={play,checkpoint:()=>window.MochiReader.checkpoint()};
 })();

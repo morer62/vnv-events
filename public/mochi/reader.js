@@ -1,0 +1,280 @@
+(() => {
+  'use strict';
+  let checkpoint=null;
+  function play(book,ui) {
+    const {base,t,node,button,artwork,settings,stop,report,speak}=ui;
+    const lang=ui.language==='es'?0:1;
+    const night=ui.bedtime && /^book-[1-3]$/.test(book.id);
+    const mode=night && settings.read_aloud ? 1 : Number(settings.read_aloud);
+    const calm=settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const view=node('section','book classic-book');
+    const cover=node('div','book-cover');
+    const spread=node('div','spread');
+    const paper=node('div','book-paper');
+    const text=node('div','book-text');
+    const picture=node('div','book-picture');
+    const folio=node('span','folio');
+    const rightFolio=node('span','folio');
+    const ribbon=node('span','bookmark-ribbon');
+    const hold=button('Ⅱ',togglePause,'book-pause');
+    hold.setAttribute('aria-label',t('Pausa','Pause'));
+    const previous=button('',()=>turn(-1),'book-edge');
+    previous.setAttribute('aria-label',t('Hoja anterior','Previous page'));
+    const forward=button('',()=>turn(1),'book-corner');
+    forward.setAttribute('aria-label',t('Pasar la hoja','Turn the page'));
+    const audio=new Audio();
+    const music=new Audio(base+'mochi/audio/night.mp3');
+    music.loop=true;
+    music.volume=settings.volume/100*.13;
+    audio.volume=settings.volume/100;
+    const pages=book.pages.map((page,i)=>{
+      const image=artwork(page.art||'drawn');
+      if (page.file) image.src=base+'mochi-play?media='+page.file;
+      image.className='book-art';
+      image.alt='';
+      image.decoding='async';
+      image.decode().catch(()=>{});
+      const ranges=page.times?.[lang];
+      return {image,ranges,text:page.text[lang],clip:base+'mochi/audio/'+book.id+'-'+(i+1)+'-'+lang+'.mp3'};
+    });
+    let index=Math.max(0,Math.min(pages.length-1,Number(ui.resume||1)-1));
+    let paused=false,done=false,disposed=false,turning=false,waiting=0,frame=0,epoch=0;
+    let words=[],active=-1,prompted=-1,sessionAudio,voiceWaiting=false;
+    const playMusic=()=>{
+      if (settings.bedtime_music && mode && !paused) music.play().catch(()=>{});
+    };
+    const mark=()=>{
+      if (!disposed && !done) report('bookmark',index+1);
+    };
+    checkpoint=mark;
+    function cancelReading(){
+      epoch++;
+      clearTimeout(waiting);
+      cancelAnimationFrame(frame);
+      audio.onended=audio.onerror=null;
+      audio.pause();
+      window.MochiVoice.stop();
+      speak();
+      voiceWaiting=false;
+      view.classList.remove('listening');
+    }
+    function rustle(){
+      if (!settings.volume || !window.AudioContext) return;
+      sessionAudio??=new AudioContext();
+      const ctx=sessionAudio;
+      const source=ctx.createBufferSource();
+      const noise=ctx.createBuffer(1,Math.round(ctx.sampleRate*.44),ctx.sampleRate);
+      const samples=noise.getChannelData(0);
+      for(let i=0;i<samples.length;i++) samples[i]=(Math.random()*2-1)*.12;
+      const filter=ctx.createBiquadFilter();
+      filter.type='bandpass';
+      filter.frequency.value=1400;
+      const gain=ctx.createGain();
+      const now=ctx.currentTime;
+      gain.gain.setValueAtTime(0,now);
+      gain.gain.linearRampToValueAtTime(settings.volume/200,now+.16);
+      gain.gain.linearRampToValueAtTime(0,now+.44);
+      source.buffer=noise;
+      source.connect(filter).connect(gain).connect(ctx.destination);
+      source.start();
+      ctx.resume().catch(()=>{});
+    }
+    function togglePause(){
+      if (done || turning) return;
+      paused=!paused;
+      hold.textContent=paused?'▶':'Ⅱ';
+      hold.setAttribute('aria-label',paused?t('Continuar','Resume'):t('Pausa','Pause'));
+      if (paused) {
+        clearTimeout(waiting);
+        audio.pause();
+        music.pause();
+        window.MochiVoice.stop();
+        speak();
+      } else {
+        playMusic();
+        if (audio.ended) advance();
+        else if (audio.src && !voiceWaiting) audio.play().catch(()=>{});
+        else read(index,Math.max(0,active));
+      }
+    }
+    function showWord(i){
+      if (active===i) return;
+      words[active]?.classList.remove('reading');
+      active=i;
+      words[active]?.classList.add('reading');
+    }
+    function end(){
+      if (done) return;
+      done=true;
+      cancelReading();
+      music.pause();
+      if (!night) {
+        report('progress-'+book.id,100);
+        ui.finish(view,ui.replay);
+        view.firstChild.textContent=t('Fin. ¡Qué lindo cuento!','The end. What a lovely story!');
+        return;
+      }
+      view.classList.add('good-night');
+      hold.hidden=true;
+      const goodbye=node('p','goodbye',t('Buenas noches, ','Good night, ')+ui.name+'.');
+      view.append(goodbye);
+      waiting=setTimeout(()=>{if (!disposed) report('progress-'+book.id,100);},calm?1400:4000);
+    }
+    function advance(){
+      if (paused || disposed || done || !mode) return;
+      clearTimeout(waiting);
+      waiting=setTimeout(()=>{
+        if (index+1>=pages.length) end();
+        else if (index%2===0) read(index+1);
+        else turn(1);
+      },650);
+    }
+    function turn(direction){
+      if (turning || done) return;
+      const next=Math.floor(index/2)*2+direction*2;
+      if (next<0) return;
+      if (next>=pages.length) {end();return;}
+      cancelReading();
+      turning=true;
+      rustle();
+      view.classList.add(direction>0?'turning':'turning-back');
+      waiting=setTimeout(()=>{
+        view.classList.remove('turning','turning-back');
+        turning=false;
+        showSpread(next);
+      },calm?240:800);
+    }
+    function showSpread(first,intro=false){
+      index=first;
+      const group=pages.slice(first,first+2);
+      text.replaceChildren();
+      picture.replaceChildren();
+      for (const [offset,item] of group.entries()){
+        const line=node('p','book-line');
+        item.words=item.text.trim().split(/\s+/).map((word,i)=>{
+          const el=node('span','book-word',word);
+          if (mode) {
+            el.tabIndex=0;
+            el.setAttribute('role','button');
+            const repeat=()=>{
+              if (turning || done) return;
+              if (paused) togglePause();
+              read(first+offset,i);
+            };
+            el.addEventListener('click',repeat);
+            el.addEventListener('keydown',e=>{
+              if (['Enter',' '].includes(e.key)) {e.preventDefault();repeat();}
+            });
+          }
+          line.append(el,' ');
+          return el;
+        });
+        text.append(line);
+        picture.append(item.image);
+      }
+      previous.disabled=first===0;
+      folio.textContent=String(first+2);
+      rightFolio.textContent=String(first+3);
+      if (intro) {
+        cancelReading();
+        words=group[0].words;
+        group[0].image.classList.add('visible');
+        mark();
+        const token=epoch;
+        const start=()=>{if (!disposed && token===epoch) read(first);};
+        audio.src=base+'mochi/audio/intro-'+lang+'.mp3';
+        audio.onended=audio.onerror=start;
+        audio.play().catch(start);
+      } else read(first);
+    }
+    async function invite(item,token){
+      if (disposed || paused || token!==epoch) return;
+      prompted=Math.floor(index/2);
+      voiceWaiting=true;
+      audio.pause();
+      const n=words.length-1;
+      showWord(-1);
+      words[n].classList.add('waiting-word');
+      view.classList.add('listening');
+      const heard=await window.MochiVoice.listen(settings.microphone,4000);
+      if (disposed || paused || token!==epoch) return;
+      voiceWaiting=false;
+      view.classList.remove('listening');
+      words[n].classList.remove('waiting-word');
+      showWord(n);
+      if (heard) {
+        picture.classList.add('answer');
+        speak(t('Sí… ','Yes… ')+words[n].textContent,()=>{if (token===epoch) advance();});
+      } else {
+        audio.currentTime=item.ranges[n][0];
+        audio.play().catch(advance);
+      }
+    }
+    function track(item,token){
+      if (disposed || done || token!==epoch) return;
+      const time=audio.currentTime;
+      const at=item.ranges.findLastIndex(([from])=>from<=time);
+      if (at>=0) showWord(at);
+      if (mode===2 && !paused && index%2===0 && prompted!==Math.floor(index/2)
+          && time>=item.ranges.at(-1)[0]-.06) {
+        invite(item,token);
+        return;
+      }
+      frame=requestAnimationFrame(()=>track(item,token));
+    }
+    function read(n,from=0){
+      cancelReading();
+      index=n;
+      const item=pages[index];
+      const token=epoch;
+      for (const line of text.children) for (const word of line.children) word.classList.remove('reading','waiting-word');
+      active=-1;
+      words=item.words;
+      picture.classList.remove('answer');
+      for (const image of picture.children) image.classList.toggle('visible',image===item.image);
+      mark();
+      if (!mode || paused) return;
+      if (!item.ranges?.length) {
+        const next=i=>{
+          if (disposed || paused || token!==epoch) return;
+          if (i===words.length) {advance();return;}
+          showWord(i);
+          speak(words[i].textContent,()=>next(i+1));
+        };
+        next(from);
+        return;
+      }
+      audio.src=item.clip;
+      audio.currentTime=item.ranges[from][0];
+      audio.onended=advance;
+      audio.onerror=advance;
+      audio.play().catch(()=>{if (token===epoch && !disposed && !paused) togglePause();});
+      track(item,token);
+    }
+    hold.hidden=!mode;
+    paper.append(text,folio,previous);
+    const artPage=node('div','book-page');
+    artPage.append(picture,rightFolio,forward);
+    spread.append(paper,artPage,ribbon);
+    cover.append(spread);
+    view.append(cover,hold);
+    if (calm) view.classList.add('quiet-motion');
+    const begin=Math.floor(index/2)*2;
+    showSpread(begin,!!mode && !ui.resume);
+    playMusic();
+    if (ui.resume) {
+      const hint=node('span','book-hint',t('Aquí nos quedamos.','This is where we stopped.'));
+      view.append(hint);
+      setTimeout(()=>hint.remove(),2000);
+    }
+    stop(()=>{
+      disposed=true;
+      checkpoint=null;
+      cancelReading();
+      music.pause();
+      sessionAudio?.close().catch(()=>{});
+    });
+    return view;
+  }
+  window.MochiReader={play,checkpoint:()=>checkpoint?.()};
+})();

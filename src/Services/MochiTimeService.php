@@ -92,7 +92,7 @@ final class MochiTimeService
         $grace=$ownGrace && $d['grace_until']>$now;
         $bedtime=(int)$d['bedtime_session']===$session && $row['bedtime'] && $module==='stories' && $action!=='home';
         if ((int)$d['bedtime_session']===$session && !$bedtime) $d['bedtime_session']=null;
-        if ($action==='start' && $module==='stories' && !$d['bedtime_used'] && $row['bedtime']) {
+        if (($action==='resume-book' || ($action==='start' && !$d['bedtime_used'])) && $module==='stories' && $row['bedtime']) {
             $bedtime=true;
             $d['bedtime_used']=1;
             $d['bedtime_session']=$session;
@@ -137,6 +137,18 @@ final class MochiTimeService
         $q->execute([$profile]);
         foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $key) $progress[$key]=100;
         return $progress;
+    }
+
+    public function bookmark(int $profile,string $book,int $scene): void
+    {
+        $key='bookmark-'.$book;
+        if (!$scene) {
+            $this->db->prepare('DELETE FROM mochi_content_progress WHERE profile_id=? AND content_key=?')->execute([$profile,$key]);
+            return;
+        }
+        $this->db->prepare('INSERT INTO mochi_content_progress(profile_id,content_key,percent,updated_at)
+            VALUES(?,?,?,?) ON CONFLICT(profile_id,content_key) DO UPDATE SET
+            percent=excluded.percent,updated_at=excluded.updated_at')->execute([$profile,$key,$scene,($this->clock)()]);
     }
 
     public function record(int $profile,string $key,int $percent): void
