@@ -784,3 +784,8 @@ body:has(.dj-booth) { --page:#fff2dc; }
   background:#143c36; color:white; border-radius:24px; font:600 1.1rem/1.25 Fredoka,sans-serif;
 }
 #player[data-child="1"] #notice p { margin:0; }
+
+#player[data-child="1"] h1:focus { outline:none; }
+#player[data-child="1"]:not(:has(.child-home)) #lock { display:none; }
+#player[data-child="1"] #home { opacity:1; }
+#player[data-child="1"] .finish-screen { min-height:calc(100dvh - 115px); }

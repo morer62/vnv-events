@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-  function setup(player,stage) {
+  function setup(player,stage,goBack) {
     let usingRemote=false;
     const controls=()=>{
       const dialog=player.querySelector('dialog[open]');
@@ -20,7 +20,7 @@
         if(dialog.id==='parent-check') dialog.close();
         return;
       }
-      if (!document.getElementById('home').hidden) document.getElementById('home').click();
+      goBack();
     }
     function navigate(event) {
       const key=event.key;

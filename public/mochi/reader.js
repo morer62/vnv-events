@@ -148,7 +148,7 @@
       waiting=setTimeout(()=>{
         if (index+1>=pages.length) end();
         else if (index%2===0) read(index+1);
-        else turn(1);
+        else forward.focus({preventScroll:true});
       },650);
     }
     let leaf=null,flip=null;

@@ -410,7 +410,7 @@ final class MochiSoloService
             }
             if ($state['phase']==='REWARD' && $key===($state['favorite']??null)) {
                 $state['phase']='HOME';
-                unset($state['reward']);
+                unset($state['reward'],$state['mission'],$state['run']);
             }
             if (isset($state['time']) && $state['phase']==='REST' && !in_array($key,['home','station'],true)) {
                 $this->db()->commit();
@@ -450,7 +450,12 @@ final class MochiSoloService
                     $challenge->attempt($profile,$state,$key,$sequence);
                 }
                 $event['type']=$key;
-            } elseif (isset($state['time']) && $key==='station' && in_array($state['phase'],['HOME','REWARD','STATION','REST'],true)) {
+            } elseif (isset($state['time']) && $key==='rest' && $state['phase']==='HOME'
+                && ($state['time']['modules'][$label]['seconds']??null)===0) {
+                $state['phase']='REST';
+                $state['rest_module']=$label;
+                $event['type']='rest';
+            } elseif (isset($state['time']) && $key==='station' && in_array($state['phase'],['HOME','MISSION','REWARD','STATION','REST'],true)) {
                 $profile=(int)$this->session($token)['profile_id'];
                 if ($state['phase']==='REST' && !$state['time']['refills']) throw new DomainException('No refills available.');
                 $state['offers']=(new MochiMissions($this->db()))->offers($profile);

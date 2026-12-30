@@ -22,6 +22,7 @@
   const child = player.dataset.child === '1';
   let sound = child;
   let shelf = '';
+  let gamePlace=null;
   let progressMark = 0;
   let lastTouch = 0;
   let activity = false;
@@ -187,6 +188,24 @@
     return loader;
   }
 
+  function savePlace() {
+    if (!child || !state?.drawing_scope) return;
+    try {
+      sessionStorage.setItem('mochi:place:'+state.drawing_scope,JSON.stringify({shelf,page,gamePlace}));
+    } catch {}
+  }
+
+  function restorePlace() {
+    try {
+      const saved=JSON.parse(sessionStorage.getItem('mochi:place:'+state.drawing_scope));
+      if (saved && Object.hasOwn(categories,saved.shelf)) {
+        shelf=saved.shelf;
+        page=Math.max(0,Number(saved.page)||0);
+      }
+      if (state.phase==='ARCADE' && saved?.gamePlace?.game===state.content) gamePlace=saved.gamePlace;
+    } catch {}
+  }
+
   function levelGame(game,demo=false) {
     const panel=node('section','level-game');
     const loader=stage.querySelector('.child-shelf ~ .game-loading') || gameLoader();
@@ -228,7 +247,7 @@
         loader.advance(20);
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          voice:!demo && state.settings.microphone && state.can_listen});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && state.can_listen});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
@@ -241,9 +260,12 @@
           },150);
         };
         loader.advance(100);
+      } else if (type==='place' && !demo) {
+        gamePlace={game,level,screen:event.data.screen,result:event.data.result};
+        savePlace();
       } else if (type==='activity') activity=true;
       else if (type==='load-error') fail();
-      else if (type==='back') goBack();
+      else if (type==='back') goBack(true);
       else if (demo && type==='result') {
         fetch(base+'?home_event=finished&lang='+language,{
           method:'POST',headers:{'X-Mochi-Home':'1'},keepalive:true,redirect:'manual'
@@ -252,6 +274,7 @@
       else if (!demo && type==='result') input('map-result',stars,{label:String(level),sequence:String(falls)});
     }
     window.addEventListener('message',receive);
+    panel.back=()=>send({type:'back'});
     panel.sync=key=>send({type:'sync',progress:state.game_map,saved:key==='map-result',expiring:state.time.grace});
     stopArcade=cleanup;
     return panel;
@@ -367,7 +390,7 @@
       const label=t(...labels);
       const card=button(label,()=>{
         if (state.time.modules[key].seconds===0) {
-          restScreen();
+          input('rest',0,{label:key});
           return;
         }
         if (key==='draw') { input('paint'); return; }
@@ -770,6 +793,10 @@
       if (state.phase==='REST') setBack(false);
       else if (state.phase==='HOME' && !shelf && !returnVoice) speak(t('¡Hola, ','Hi, ')+state.display_name+'!');
     }
+    if (child) {
+      if (state.phase!=='ARCADE') gamePlace=null;
+      savePlace();
+    }
     if (focus && !player.classList.contains('remote-active')) el('title')?.focus({preventScroll:true});
   }
   function input(key,percent=0,extra={}) {
@@ -871,6 +898,7 @@
       }
       if (child && (!body.state || body.state.demo)) throw new Error();
       state = body.state;
+      if (child && !previous && !initialView) restorePlace();
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
       const limitsChanged=previous?.time?.limited!==state?.time?.limited;
       if (voiceChanged && previous) {
@@ -975,7 +1003,7 @@
     const lost=!!result?.crashed;
     const replay=button(lost?t('Vuelve a intentarlo','Try again'):next?t('Siguiente','Next'):t('Otra vez','Again'),again,'play-again');
     replay.prepend(node('span','',next?'➜':'↻'));
-    actions.append(replay,el('home'));
+    actions.append(replay);
     if (lost) {
       const overlay=node('div','finish-screen collision');
       const heading=title(t('¡Se acabó la ronda!','Round over!'));
@@ -1008,8 +1036,19 @@
     player.classList.remove('dim-controls');
     replay.focus({preventScroll:true});
   }
-  function goBack() {
-    if (el('home').hidden || el('parent-check')?.open || el('idle-pause')?.open) return;
+  function goBack(fromMap=false) {
+    if (el('parent-check')?.open) {
+      el('parent-check').close();
+      return;
+    }
+    if (el('idle-pause')?.open) return;
+    const level=stage.querySelector('.level-game');
+    if (level && fromMap!==true && level.querySelector('iframe')) {
+      level.back();
+      return;
+    }
+    if (child && state?.phase==='REST') {input('home');return;}
+    if (el('home').hidden) return;
     if (stage.querySelector('.pond-levels:not([hidden])')) {
       stage.querySelector('.pond-level').click();
       return;
@@ -1039,6 +1078,10 @@
         render(true);
         speak(homeVoice);
       } else {
+        if (state.phase==='MISSION' || state.phase==='REWARD') {
+          input('station');
+          return;
+        }
         lastActivity=state.content||'station';
         returnVoice=paths[shelf]||homeVoice;
         if (state.content==='paint') shelf='';
@@ -1055,7 +1098,7 @@
   }
   el('home').addEventListener('click',goBack);
   if (child || tour) {
-    window.MochiRemote.setup(player,stage);
+    window.MochiRemote.setup(player,stage,goBack);
     player.addEventListener('selectstart',event=>{
       if (stage.querySelector('.adventure,.arcade,.drawing')) event.preventDefault();
     });

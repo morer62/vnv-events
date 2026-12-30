@@ -278,6 +278,8 @@ async function create(p,name){
   await child.locator('.mission-piece').first().waitFor();
   await snap(child,'mission');
   await press(child,'#home');
+  await child.locator('.station .mission-choice').first().waitFor();
+  await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await child.keyboard.press('ArrowRight');
   await child.keyboard.press('ArrowRight');
@@ -362,6 +364,8 @@ async function create(p,name){
   await child.locator('.child-shelf.videos').waitFor();
   assert.equal(await child.locator('#profiles').count(),0);
   await child.goto('/logout');
+  await child.locator('.child-shelf.videos').waitFor();
+  await press(child,'#home');
   await child.locator('.child-home').waitFor();
   assert(await child.locator('#lock').isVisible());
   await press(child,'.tile-videos');

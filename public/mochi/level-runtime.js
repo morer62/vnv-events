@@ -27,12 +27,13 @@
       tell('loading', { percent: 25 });
       scene = setup(payload);
     } else if (payload.type === 'sync' && scene) scene.sync(payload);
+    else if (payload.type === 'back' && scene) $('volver').click();
   });
   window.addEventListener('DOMContentLoaded', () => {
     if (!window.MochiScene || !window.MochiVoice) return fail();
     tell('ready');
   }, { once: true });
-  function setup({ progress, settings, demo, voice }) {
+  function setup({ progress, settings, demo, voice, place }) {
     const calma = settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const datos = progress;
     const pond = document.body.classList.contains('leap');
@@ -520,12 +521,21 @@
     const session = {
       start(n) {
         resetVoice();
-        if (!demo) tell('start', { level: n });
+        if (!demo) {
+          if (!resuming) {
+            tell('place',{screen:'level',level:n});
+            tell('start', { level: n });
+          }
+        }
       },
       save(n, stars, falls = 0) {
         resetVoice();
         if (demo) tell('result');
         else {
+          requestAnimationFrame(()=>tell('place',{screen:'result',level:n,result:{
+            stars,title:$('ftit').textContent,subtitle:$('fsub').textContent,
+            next:$('sig').style.display!=='none',style:$('fin').className
+          }}));
           waiting = true;
           enableButtons();
           tell('result', { level: n, stars, falls });
@@ -673,9 +683,11 @@
       c.style.left = p.x + 'px';
       c.style.top = p.y + 'px';
       $('jugar').textContent = T.seguir + ' ' + n;
+      if (!demo && J.modo==='menu') tell('place',{screen:'map',level:n});
       $('mapa').scrollTo({ left: p.x - innerWidth / 2, behavior: suave && !calma ? 'smooth' : 'auto' });
     }
-    function menu(sale) {
+    let resuming=false;
+    function menu(sale,selected) {
       resetVoice();
       if (motorG) motorG.gain.value = 0;
       game.stop?.();
@@ -686,7 +698,7 @@
       $('pide').classList.remove('on');
       $('menu').classList.add('on');
       pintaMapa();
-      elige(Math.min(sale ? sale + 1 : datos.n, AJ.niveles), !!sale);
+      elige(Math.min(selected || (sale ? sale + 1 : datos.n), datos.n, AJ.niveles), !!sale);
       $('jugar').focus({ preventScroll: true });
     }
     addEventListener('resize', () => {
@@ -708,8 +720,18 @@
     };
     addEventListener('keydown', (e) => {
       const k = e.key;
-      if (k === 'Escape' || k === 'Backspace') {
+      if (['Escape','Backspace','BrowserBack','GoBack','Back'].includes(k)) {
+        e.preventDefault();
         $('volver').click();
+        return;
+      }
+      if ((k==='OK' || k==='Enter') && (J.modo==='menu' || $('fin').classList.contains('on'))) {
+        e.preventDefault();
+        if (!e.repeat) {
+          const target=document.activeElement;
+          if (target?.matches('button:not(:disabled)')) target.click();
+          else if (J.modo==='menu') $('jugar').click();
+        }
         return;
       }
       if (J.modo === 'menu' && /^Arrow(Left|Right)$/.test(k)) {
@@ -734,7 +756,7 @@
         }
         return;
       }
-      game.key(k, e);
+      game.key(k==='OK'?'Enter':k, e);
     });
 
     let an = 0,
@@ -890,7 +912,7 @@
     $('volver').onclick = () => {
       resetVoice();
       if (J.modo === 'menu' || demo) window.MochiVolver();
-      else menu();
+      else menu(null,game.nivel);
     };
     $('son').hidden = !volume;
     if (mudo) $('son').innerHTML = IC.n;
@@ -903,7 +925,26 @@
     Promise.all(resources).then(() => {
       tell('loading', { percent: 85 });
       if (demo) start(1);
-      else menu();
+      else if (place?.screen==='level' && place.level<=datos.n) {
+        resuming=true;
+        start(place.level);
+        resuming=false;
+      } else if (place?.screen==='result' && place.result && place.level<=datos.n) {
+        resuming=true;
+        start(place.level);
+        resuming=false;
+        game.stop?.();
+        J.modo='fin';
+        const {title,subtitle,stars,next,style}=place.result;
+        $('fin').className=style;
+        $('ftit').textContent=title;
+        $('fsub').textContent=subtitle;
+        $('est').innerHTML=IC.e.repeat(3);
+        [...$('est').children].forEach((item,i)=>item.classList.toggle('on',i<stars));
+        $('sig').style.display=next?'':'none';
+        $('otra').className=next?'sec':'gran';
+        tell('place',{screen:'result',level:place.level,result:place.result});
+      } else menu(null,place?.level);
       requestAnimationFrame(time => {
         cuadro(time);
         if (!failed) tell('loaded');
