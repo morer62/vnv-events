@@ -586,7 +586,7 @@
       progress: child ? progress : undefined,
       cleanup: fn => { stopFilm = fn; },
     }) : arcade && child ? window.MochiGames.play(arcade, {
-      t,node,button,artwork,base,settings:state.settings,challenge:state.challenge,flight:state.flight,name:state.display_name,award:Number(state.awards?.[arcade]??0),
+      t,node,button,artwork,base,settings:state.settings,challenge:state.challenge,flight:state.flight,best:state.car_best,name:state.display_name,award:Number(state.awards?.[arcade]??0),
       canListen:state.can_listen && !state.voice_used, speak,
       voice:word=>new Promise(resolve=>speak(word,()=>window.MochiVoice.listen(state.settings.microphone).then(resolve))),
       report:input,leave:goBack,finish:finishScreen,next:()=>render(true),stop:fn=>{stopArcade=fn;},
@@ -766,13 +766,25 @@
     input('home');
     input(key);
   }
-  function finishScreen(section,again,next=false) {
+  function finishScreen(section,again,next=false,result=null) {
     const actions=node('div','finish-actions');
     const replay=button(next?t('Siguiente','Next'):t('Otra vez','Again'),again,'play-again');
     replay.prepend(node('span','',next?'➜':'↻'));
     actions.append(replay,el('home'));
     section.className='finish-screen';
     section.replaceChildren(title(t('¡Lo lograste!','You did it!')),actions,artwork('cheer'));
+    if (result) {
+      const {points,best,crashed}=result;
+      const improved=points>best && best>0;
+      const message=improved?t('¡Mejoraste tu récord!','You beat your best!'):
+        points>0 && !best?t('¡Nuevo récord!','New best!'):
+        crashed?t('¡Buen intento!','Great try!'):t('¡Muy bien!','Well done!');
+      const heading=section.firstChild;
+      heading.textContent=message;
+      const summary=node('p','round-score','★ '+points+' · '+t('Récord','Best')+' '+Math.max(points,best));
+      heading.after(summary);
+      speak(message+' '+points+' '+t('puntos','points'));
+    }
     player.classList.remove('dim-controls');
     replay.focus({preventScroll:true});
   }

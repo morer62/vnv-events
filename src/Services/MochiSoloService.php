@@ -231,6 +231,11 @@ final class MochiSoloService
                 $q=$this->db()->prepare('SELECT game,SUM(stars) FROM mochi_rounds WHERE profile_id=? GROUP BY game');
                 $q->execute([$profile]);
                 $state['awards']=$q->fetchAll(PDO::FETCH_KEY_PAIR);
+                if ($state['phase']==='ARCADE' && $state['content']==='cars') {
+                    $q=$this->db()->prepare("SELECT MAX(stars) FROM mochi_rounds WHERE profile_id=? AND game='cars' AND completed=1");
+                    $q->execute([$profile]);
+                    $state['car_best']=(int)$q->fetchColumn();
+                }
                 $state['language']=$row['language'];
                 $state['step']=$row['step'];
                 $state['display_name']=$row['display_name'];
@@ -260,7 +265,7 @@ final class MochiSoloService
                 if ($state['time']['expired'] || $action==='home') {
                     $state['phase']='HOME';
                     $state['game']=null;
-                    unset($state['flight'],$state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
+                    unset($state['flight'],$state['car_best'],$state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
                 }
                 return $state;
             }

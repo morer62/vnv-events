@@ -565,3 +565,39 @@ body:has(.dj-booth) { --page:#e8f5f5; }
 @media (prefers-reduced-motion:reduce) {
   #player .just-played { animation:none; }
 }
+#player .adventure.arcade { display:block; max-width:1440px; }
+#player .adventure.arcade canvas { width:100%; height:calc(100dvh - 124px); }
+#player[data-child="1"] #stage:has(.adventure.arcade) { padding:0; }
+#player[data-child="1"]:has(.sky-head) #stage { position:relative; }
+#player[data-child="1"]:has(.sky-head) #sun { margin-right:0; }
+#player[data-child="1"] .adventure.sky { overflow:visible; }
+.sky-head {
+  inset:12px auto auto 50%;
+  transform:translateX(-50%);
+  background:#182c45ed;
+  border-radius:99px;
+  padding:8px clamp(14px,3vw,34px);
+  gap:clamp(12px,4vw,38px);
+  font:600 clamp(1.1rem,3vw,2.1rem)/1.3 Fredoka,sans-serif;
+  white-space:nowrap;
+}
+#player[data-child="1"] .sky-head {
+  inset:auto auto calc(100% + 9px) 50%;
+  font-size:clamp(1.05rem,2.75vw,2rem);
+}
+@media (max-width:620px) {
+  #player[data-child="1"]:has(.sky-head) #sun { width:62px; height:36px; }
+  #player[data-child="1"]:has(.sky-head) #sun span { width:24px; height:24px; }
+  #player[data-child="1"] .sky-head { left:auto; right:74px; transform:none; gap:10px; padding:7px 12px; font-size:1.05rem; }
+}
+@media(max-width:390px) {
+  #player[data-child="1"] .sky-head { font-size:.91rem; right:46px; gap:6px; padding:7px 9px; }
+  #player[data-child="1"]:has(.sky-head) #sun { width:39px; }
+}
+.round-score { margin:0; font:600 clamp(1.5rem,4vw,3rem)/1.2 Fredoka,sans-serif; }
+#player .finish-screen:has(.round-score) { gap:clamp(10px,3dvh,32px); }
+#player .finish-screen:has(.round-score) img { max-height:18dvh; }
+@media(max-height:480px) {
+  #player .finish-screen:has(.round-score) img { display:none; }
+  #player .finish-screen:has(.round-score) h1 { font-size:1.7rem; }
+}

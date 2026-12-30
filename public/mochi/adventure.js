@@ -25,6 +25,8 @@
     canvas.setAttribute('aria-label',t(...config.title));
     const ctx=canvas.getContext('2d',{alpha:false});
     const images={};
+    const score=node('strong'),best=node('span');
+    let steering=0,roadStep=0,started=key!=='cars';
     for (const name of [config.art,'fly','listen','cheer','cars','stars','frog','fish','hand','rear','rocket']) images[name]=artwork(name);
     const effects={};
     for (const name of ['pop','bounce','star','blocks','turbo','cheer']) {
@@ -55,7 +57,7 @@
       ctx.scale(ratio,ratio);
       if (!oldW) {
         x=px=w/2;
-        y=py=h*.65;
+        y=py=h*(key==='cars'?.8:.65);
         if (key==='blocks') resetBoard();
         if (key==='bouncing-ball') platforms();
       } else {
@@ -216,74 +218,145 @@
       if (y>h-32) {cloud(x,h-11,48);vy=-490;y=h-32;sound('bounce');miss++;}
       art('ball',x,y,68);
     }
-    function road(x,y) {
+    function roadCenter(depth) {
+      const horizon=travel/1250+depth*1.15;
+      return w*(.5+.14*(Math.sin(horizon)-Math.sin(travel/1250+1.15))*(1-depth));
+    }
+    function roadX(lane,depth) {
+      return roadCenter(depth)+lane*w*(.055+.215*depth);
+    }
+    function road() {
       const place=Math.floor(elapsed/22)%4;
-      rect(0,0,w,h,['#9cdbaf','#ffe19d','#88c9a1','#293867'][place]);
-      rect(0,0,w,h*.24,place===3?'#1f2a4d':'#a9d0ea');
+      const sky=ctx.createLinearGradient(0,0,0,h*.3);
+      sky.addColorStop(0,place===3?'#283162':'#79c4f9');
+      sky.addColorStop(1,place===3?'#c283bd':'#fff7df');
+      rect(0,0,w,h,['#87ce91','#ffe19d','#8ccca3','#293867'][place]);
+      rect(0,0,w,h*.24,sky);
+      for (let i=0;i<4;i++) cloud((w+i*w*.4-travel*.04%w)%w,h*(.09+i%2*.07),Math.min(38,w*.08));
       if (place===1) rect(0,h*.24,w,h*.2,'#57bed4');
-      for(let i=0;i<10;i++) {
+      for (let i=0;i<10;i++) {
         const p=(travel/470+i/10)%1;
         const yy=h*(.22+.78*p*p);
         const edge=w*(.085+.37*p);
         for (const side of [-1,1]) {
-          if (place===0) rect(w/2+side*(edge+35*p)-35*p,yy-75*p,70*p,75*p,'#f5b990',5);
-          else if (place===2) circle(w/2+side*(edge+27*p),yy-58*p,60*p,'#418a77');
-          else if (place===3) star(w/2+side*(edge+25*p),yy-38*p,8*p);
-          else cloud(w/2+side*(edge+60*p),yy-34*p,30*p);
+          const xx=roadCenter(p)+side*(edge+38*p);
+          if (place===3) star(xx,yy-38*p,9*p);
+          else {
+            rect(xx-6*p,yy-54*p,12*p,54*p,'#865a45',3);
+            circle(xx,yy-66*p,30*p,'#388566');
+            circle(xx-9*p,yy-76*p,20*p,'#64b578');
+          }
         }
       }
-      ctx.fillStyle='#536779';ctx.beginPath();ctx.moveTo(w*.42,h*.22);ctx.lineTo(w*.58,h*.22);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
-      for (const side of [-1,1]) for (let i=0;i<16;i++){
-        const p=(travel/500+i/16)%1;
-        rect(w/2+side*w*(.03+.14*p)-2,h*(.22+.78*p*p),5,22*p,'#fff');
+      function stripe(offset,width,color) {
+        ctx.fillStyle=color;
+        ctx.beginPath();
+        for(let i=0;i<=30;i++) {
+          const p=i/30;
+          ctx.lineTo(roadX(offset-width,p),h*(.22+.78*p*p));
+        }
+        for(let i=30;i>=0;i--) {
+          const p=i/30;
+          ctx.lineTo(roadX(offset+width,p),h*(.22+.78*p*p));
+        }
+        ctx.closePath();
+        ctx.fill();
       }
-      if (boost>0||power>0) for (let i=0;i<6;i++) rect(x-35+i*12,y,11,h-y,colors[i],4);
+      stripe(0,1.73,'#fff2cf');
+      stripe(0,1.65,'#42596d');
+      for (const side of [-1,1]) {
+        stripe(side*1.57,.018,'#ffda83');
+        for (let i=0;i<13;i++){
+          const p=(travel/500+i/13)%1;
+          const yy=h*(.22+.78*p*p);
+          rect(roadX(side*.5,p)-2,yy,Math.max(1,6*p),h*.055*p,'#fff7e3',3);
+        }
+      }
     }
-    function roadCar(x,y) {
-      const size=Math.min(config.size,w*.2);
-      art('rear',x,y,size*1.4);
-      rect(x-size*.22,y+size*.13,size*.44,6,hue,4);
-      if(award>=10) star(x,y-5,15);
+    function roadCar(ground) {
+      const size=Math.min(config.size,w*.24,h*.24);
+      const lift=ground-y;
+      ctx.save();
+      ctx.globalAlpha=.25;
+      ctx.fillStyle='#122d40';
+      ctx.beginPath();
+      ctx.ellipse(x,ground+size*.33,size*.55-lift*.05,size*.16,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+      if (boost>0||power>0) {
+        for (let i=0;i<6;i++) rect(x-size*.36+i*size*.12,y,Math.ceil(size*.12),h-y,colors[i],4);
+      }
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(calm?0:steering*.19);
+      ctx.transform(1,0,calm?0:-steering*.22,1,0,0);
+      art('rear',0,0,size*1.4);
+      ctx.restore();
     }
     function drive(dt) {
-      const speed=config.speed*level*(boost||power?1.75:1);
+      const speed=config.speed*level*(boost||power?1.5:1);
       travel+=speed*dt;
-      y=Math.min(h*.8,y+vy*dt);vy+=850*dt;
-      if (y>=h*.8) vy=0;
-      x+=(w/2+lane*w*.21-x)*Math.min(1,dt*14);
-      road(x,y);
-      if (spawn<=0) {
-        const type=['star','ramp','star','pool','star','tunnel','turbo'][Math.floor(travel/100)%7];
-        objects.push({x:Math.floor(random(-1,2)),y:h*.22,type,pass:0});
-        spawn=config.gap/config.speed+random(.15,.5);
+      const ground=h*.8;
+      y=Math.min(ground,y+vy*dt);
+      vy+=h*1.95*dt;
+      if (y>=ground) vy=0;
+      const target=roadX(lane,.86);
+      const delta=(target-x)/Math.max(1,w*.22);
+      steering+=(clamp(delta*1.65,-1,1)-steering)*Math.min(1,dt*11);
+      x+=(target-x)*Math.min(1,dt*9);
+      road();
+      if (started && spawn<=0) {
+        const hazard=roadStep%3===2 || (elapsed>25 && roadStep%3===1);
+        const type=hazard?'pool':['star','star','ramp','turbo'][roadStep%4];
+        const column=roadStep<3?0:Math.floor(random(-1,2));
+        objects.push({x:column,type,pass:0});
+        if (hazard && elapsed>12) objects.push({x:column===1?0:column+1,type:'star',pass:0});
+        if (hazard && elapsed>30) objects.push({x:column===1?-1:column===0?-1:1,type:'pool',pass:0});
+        roadStep++;
+        spawn=Math.max(.78,1.26-elapsed*.008);
       }
       for (const obj of objects) {
-        obj.pass+=dt*speed/(h*.85);
-        obj.y=h*(.22+obj.pass*.78);
-        const xx=w/2+obj.x*(.06+.19*obj.pass)*w;
-        const size=10+obj.pass*24;
-        if (obj.type==='star') star(xx,obj.y,size);
-        if (obj.type==='pool') {circle(xx,obj.y,size,'#76d3f9');rect(xx-size,obj.y,size*2,10,'#8bf4ff',6);}
+        obj.pass+=dt*speed/Math.max(380,h*.8);
+        const p=obj.pass;
+        const xx=roadX(obj.x,p);
+        const yy=h*(.22+.78*p*p);
+        const size=Math.min(w*.096,10+p*28);
+        if (obj.type==='star' && !obj.used) star(xx,yy,size);
+        if (obj.type==='pool') {
+          rect(xx-size,yy-size*.5,size*2,size,'#f78d45',6);
+          for(let k=-1;k<2;k++) rect(xx+k*size*.65-size*.13,yy-size*.46,size*.26,size*.92,'#fff0c5',3);
+          rect(xx-size,yy+size*.39,size*2,size*.17,'#9c4433',3);
+        }
         if (obj.type==='ramp'||obj.type==='turbo') {
-          rect(xx-size,obj.y,size*2,size*.65,obj.type==='ramp'?'#ffbd59':'#6ad8aa',5);
-          star(xx,obj.y,12);
+          rect(xx-size,yy-size*.32,size*2,size*.65,obj.type==='ramp'?'#ffbd59':'#6ad8aa',5);
+          star(xx,yy,Math.min(size,14));
         }
-        if (obj.type==='tunnel') {
-          ctx.strokeStyle='#314e66';ctx.lineWidth=13;
-          ctx.beginPath();ctx.arc(w/2,obj.y,w*(.1+.38*obj.pass),Math.PI,2*Math.PI);ctx.stroke();
-        }
-        if (obj.y>h*.73 && obj.y<h*.88 && (obj.x===lane||obj.type==='tunnel') && !obj.used) {
-          if (obj.type==='turbo'||obj.type==='tunnel') {boost=2;sound('turbo');}
-          if (obj.type==='ramp' && y<h*.75) {vy=-350;sound('bounce');}
-          if (obj.type==='pool') {
-            spark(x,y,'#a9d0ea');
-            if (!easy && y>=h*.79) {boost=0;miss++;obj.used=true;continue;}
+        if (obj.used || p<.83 || p>.96 || Math.abs(x-xx)>w*.115) continue;
+        if (obj.type==='pool' && y>=ground-h*.045 && !power) {
+          if (!easy) {
+            sound('bounce');
+            end(true);
+            return;
           }
-          collect({x:xx,y:obj.y});obj.used=true;
+          miss++;
+          boost=0;
+          spark(x,y,'#fff3d1');
+        } else {
+          if (obj.type==='turbo') {boost=1.8;sound('turbo');}
+          if (obj.type==='ramp' && y>=ground-1) jump();
+          collect({x:xx,y:yy});
         }
+        obj.used=true;
       }
-      objects=objects.filter(o=>o.y<h+40);
-      roadCar(x,y);
+      objects=objects.filter(o=>o.pass<1.08);
+      roadCar(ground);
+      score.textContent='★ '+stars;
+      best.textContent=t('Récord','Best')+' '+Math.max(stars,ui.best||0);
+    }
+    function jump(){
+      if (y<h*.8-1) return;
+      vy=-h*.76;
+      sound('bounce');
     }
     function pop(o) {
       if (o.used) return;
@@ -366,6 +439,7 @@
       else if (key==='color-balloons') balloons(dt);
       else if (key==='stars') patrol(dt);
       else drive(dt);
+      if (done) return;
       for(const p of particles) {
         p.y+=p.dy*dt;p.x+=p.dx*dt;p.dy+=dt*220;p.life-=dt;
         if(p.fish) art('fish',p.x,p.y,55); else circle(p.x,p.y,4,p.color);
@@ -377,14 +451,17 @@
       }
       if (listening) art('listen',w*.83,h*.26,Math.min(w*.28,164));
       if (!calm && elapsed<2.5) art('hand',w*.55+Math.sin(elapsed*4)*35,h*.67,70);
-      for(let i=0;i<10;i++) star(24+i*22,24,10,i<(stars+award)%10?'#f6d88a':'#ffffff90');
-      star(255,24,15,prize);
+      if (key!=='cars') {
+        for(let i=0;i<10;i++) star(24+i*22,24,10,i<(stars+award)%10?'#f6d88a':'#ffffff90');
+        star(255,24,15,prize);
+      }
       if(power>0) for(let i=0;i<8;i++) star(w*(i+.5)/8,h*.16,19,colors[i%6]);
     }
     function pointer(event) {
       const bounds=canvas.getBoundingClientRect();
       px=event.clientX-bounds.left;py=event.clientY-bounds.top;
       if (event.type==='pointerdown') {
+        started=true;
         canvas.setPointerCapture(event.pointerId);
         pointers.set(event.pointerId,{x:px,y:py});
         if (key==='color-balloons') {
@@ -393,13 +470,13 @@
       } else if (event.type==='pointermove') {
         const start=pointers.get(event.pointerId);
         if (!start) return;
-        if (key==='cars' && Math.abs(px-start.x)>32) {
+        if (key==='cars' && Math.abs(px-start.x)>Math.min(40,w*.10)) {
           lane=clamp(lane+Math.sign(px-start.x),-1,1);
           start.x=px;start.swipe=true;
         } else if(key!=='cars') pointers.set(event.pointerId,{x:px,y:py});
       } else {
         if (key==='cars'&&event.type==='pointerup'&&!pointers.get(event.pointerId)?.swipe&&y>=h*.8-1) {
-          vy=-455;sound('bounce');
+          jump();
         }
         pointers.delete(event.pointerId);
       }
@@ -419,12 +496,14 @@
       if(key==='color-balloons') for(const o of [...objects]) pop(o);
       sound('turbo');
     }
-    function end() {
+    function end(crashed=false) {
+      if (done) return;
       done=true;
       window.MochiVoice.stop();
       report('round-end',stars);
-      sound('cheer');
-      ui.finish(section,()=>report('again'));
+      if (!crashed) sound('cheer');
+      const result=key==='cars'?{points:stars,best:ui.best||0,crashed}:null;
+      ui.finish(section,()=>report('again'),false,result);
     }
     function tick(now) {
       if (disposed || done) return;
@@ -432,8 +511,9 @@
       const dt=last?Math.min(.04,(now-last)/1000):0;
       last=now;
       if (!document.hidden && !document.querySelector('dialog[open]')) {
-        elapsed+=dt;
-        draw(dt);
+        if (started) elapsed+=dt;
+        draw(started?dt:0);
+        if (done) return;
         if (elapsed>20 && ui.canListen && !asked) ask();
         if (elapsed>=roundLength) return end();
       }
@@ -449,8 +529,9 @@
       const dx=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
       const dy=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0;
       if (key==='cars') {
-        if (dx) lane=clamp(lane+dx,-1,1);
-        else if (event.key!=='ArrowDown' && y>=h*.8-1) {vy=-455;sound('bounce');}
+        started=true;
+        if (dx && !event.repeat) lane=clamp(lane+dx,-1,1);
+        else if (!dx && event.key!=='ArrowDown' && !event.repeat) jump();
       } else {
         px=clamp(px+dx*w*.08,0,w);
         py=clamp(py+dy*h*.08,0,h);
@@ -468,6 +549,11 @@
     window.addEventListener('keyup',keyUp,true);
     for (const event of ['pointerdown','pointermove','pointerup','pointercancel']) canvas.addEventListener(event,pointer);
     section.append(canvas);
+    if (key==='cars') {
+      const header=node('div','sky-head');
+      header.append(score,best);
+      section.append(header);
+    }
     const observer=new ResizeObserver(resize);
     observer.observe(canvas);
     frame=requestAnimationFrame(tick);

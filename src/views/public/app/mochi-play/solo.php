@@ -18,13 +18,13 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · Juegos y videos</title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=shelf">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=score">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=back" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=back" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=score" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=score" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=back" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/reader.css') ?>?v=together">
     <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=together" defer></script>
@@ -38,7 +38,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=back" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=together" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=score" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
