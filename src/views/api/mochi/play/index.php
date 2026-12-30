@@ -11,15 +11,15 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $action = (string)($_POST['action'] ?? '');
     $role = (string)($_GET['role'] ?? '');
-    if (($method === 'GET' && $role === 'solo') || ($method === 'POST' && in_array($action,['solo_demo','solo_input','child_exit','child_gift'],true))) {
+    if (($method === 'GET' && $role === 'solo') || ($method === 'POST' && in_array($action,['solo_demo','solo_input','child_exit'],true))) {
         $solo = new MochiSoloService();
         $token = (string)($_COOKIE['mochi_local'] ?? '');
         if ($method === 'POST') {
             MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
-            if (in_array($action,['child_exit','child_gift'],true)) {
+            if ($action==='child_exit') {
                 if (empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) throw new DomainException('Session unavailable.');
-                $solo->adultAction($token,(string)($_POST['password']??''),$action==='child_exit');
-                echo json_encode(['ok'=>true,'state'=>$action==='child_exit'?null:$solo->state($token)],JSON_THROW_ON_ERROR);
+                $solo->adultAction($token,(string)($_POST['password']??''));
+                echo json_encode(['ok'=>true,'state'=>null],JSON_THROW_ON_ERROR);
                 exit;
             }
             $state = $action === 'solo_demo'

@@ -80,9 +80,10 @@ async function create(p,name){
   assert.equal(await parent.locator('button[value=invite]').count(),0);
   const card=parent.locator('.profile');
   await card.locator('summary').filter({hasText:'Editar perfil'}).click();
-  await card.locator('[name=session_minutes]').fill('25');
+  await card.locator('[name="plan[weekdays][studio]"]').fill('25');
+  assert.equal(await card.locator('[data-total]').first().textContent(),'50');
   await card.locator('button[value=profile]').click();
-  await parent.locator('.tag').filter({hasText:'25 min'}).waitFor();
+  await card.locator('[data-total]').first().waitFor({state:'attached'});
   const pdf=await parent.request.post('/panel/mochi',{form:{
     action:'pdf',csrf:await card.locator('[name=csrf]').first().inputValue(),
     profile_id:await card.locator('[name=profile_id]').first().inputValue()
@@ -132,8 +133,7 @@ async function create(p,name){
   await child.locator('.book-word').first().waitFor({timeout:10000});
   await snap(child,'book');
   await press(child,'#home');
-  await child.locator('.circle-card').first().waitFor();
-  await press(child,'#home');
+  await child.locator('.tile-stories.asleep').waitFor();
   await press(child,'.tile-games');
   assert.equal(await child.locator('.circle-card').count(),6);
   for(let i=1;i<=6;i++) {
@@ -199,7 +199,14 @@ async function create(p,name){
   assert.equal(await parent.locator('#profiles').count(),0);
   const { DatabaseSync }=require('node:sqlite');
   const sqlite=new DatabaseSync(db);
-  sqlite.exec("UPDATE mochi_usage_days SET slot=2,spent=1500 WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
+  sqlite.exec("UPDATE mochi_usage_days SET games=1500,refills=2,active_module=NULL WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
+  await child.reload();
+  await child.locator('.tile-games.asleep').waitFor();
+  await press(child,'.tile-videos');
+  await child.locator('.circle-card').first().waitFor();
+  await press(child,'#home');
+  await child.locator('.tile-studio:not(.asleep)').waitFor();
+  sqlite.exec("UPDATE mochi_usage_days SET studio=7200,videos=7200,games=7200,bedtime_used=1 WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
   sqlite.close();
   for (const page of [child,parent]) {
     await page.reload();
@@ -208,15 +215,6 @@ async function create(p,name){
     await page.reload();
     await page.locator('.child-end').waitFor();
   }
-  await child.getByRole('button',{name:/Un cuento antes de dormir/}).click();
-  await child.locator('.book').waitFor();
-  await press(child,'#home');
-  await child.locator('.child-end').waitFor();
-  assert.equal(await child.getByRole('button',{name:/Un cuento antes de dormir/}).count(),0);
-  await child.getByRole('button',{name:/5 minutos más/}).click();
-  await child.fill('#parent-form [name=password]',signupPassword);
-  await press(child,'#parent-submit');
-  await child.locator('.child-home').waitFor();
   await press(admin,'button[value=games]');
   await admin.locator('.circle-card').first().waitFor();
   assert.equal(await admin.locator('.circle-card').count(),6);

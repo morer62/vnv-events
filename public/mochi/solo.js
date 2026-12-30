@@ -25,7 +25,6 @@
   let lastTouch = 0;
   let activity = false;
   let adultRequest = '';
-  let lastWarning = 0;
   let pending = false;
   let speechTimer = 0;
   const queued = [];
@@ -208,6 +207,17 @@
     for (const [key,labels] of Object.entries(categories)) {
       const label=t(...labels);
       const card=button(label,()=>{
+        if (!state.time.modules[key].seconds) {
+          const rescue=key==='games' && state.time.refills;
+          const message=rescue ? t('¡Aventuras se quedó sin gasolina! ¿La llenamos?', 'Adventures ran out of gas! Shall we fill it up?')
+            : key==='games' ? t('Aventuras está durmiendo. ¡Mañana volvemos!',"Adventures is asleep. We'll be back tomorrow!")
+            : label+t(' está durmiendo. ¿Qué más quieres hacer?', ' is asleep. What else do you want to do?');
+          speak(message);
+          card.classList.add('wake');
+          setTimeout(()=>card.classList.remove('wake'),1800);
+          if (rescue) openStation();
+          return;
+        }
         shelf=key;
         page=0;
         speak(label);
@@ -215,11 +225,22 @@
       },'tile tile-'+key);
       const art=artwork(labels[2]);
       art.className='tile-art';
-      card.prepend(art);
+      const sun=node('span','tile-sun');
+      sun.append(node('span'));
+      card.dataset.module=key;
+      const sleepy=artwork('sleep');
+      sleepy.className='tile-asleep';
+      card.prepend(art,sun,sleepy);
       grid.append(card);
     }
     panel.append(name,grid);
     return panel;
+  }
+
+  function openStation() {
+    shelf='games';
+    page=0;
+    render(true);
   }
 
   function childShelf() {
@@ -300,11 +321,8 @@
       t('¡Vamos a saltar tres veces!',"Let's jump three times!"),
     ];
     panel.append(artwork('sleep'),title(t('Mochi tiene sueño. ¡Buen trabajo, ','Mochi is sleepy. Great job, ')+state.display_name+'!'),
-      node('p','',ideas[(time.slot+Number(time.day.slice(-2)))%3]));
-    if (time.canContinue) panel.append(action('☀ '+t('Volver a jugar','Play again'),'next-session','primary'));
-    else panel.append(node('p','',t('Mochi está durmiendo. ¡Mañana jugamos otra vez!',"Mochi is asleep. We'll play again tomorrow!")));
-    if (time.canSleep) panel.append(action('▤ '+t('¿Un cuento antes de dormir?','A story before bed?'),'bedtime'));
-    if (time.canGift) panel.append(button('+ '+t('5 minutos más','5 more minutes'),()=>askAdult('child_gift')));
+      node('p','',ideas[(Number(time.day.slice(-2)))%3]));
+    panel.append(node('p','',t('Mochi está durmiendo. ¡Mañana jugamos otra vez!',"Mochi is asleep. We'll play again tomorrow!")));
     return panel;
   }
 
@@ -312,11 +330,9 @@
     const dialog=el('parent-check');
     window.MochiVoice.stop();
     adultRequest=action;
-    el('parent-prompt').textContent=action==='child_exit'
-      ? t('Para salir, un adulto debe escribir su contraseña.','To sign out, a grown-up needs to enter their password.')
-      : t('Un adulto puede regalarte 5 minutos.','A grown-up can give you 5 extra minutes.');
+    el('parent-prompt').textContent=t('Para salir, un adulto debe escribir su contraseña.','To sign out, a grown-up needs to enter their password.');
     el('parent-cancel').textContent=t('Seguir en Mochi','Stay in Mochi');
-    el('parent-submit').textContent=action==='child_exit'?t('Cerrar sesión','Sign out'):t('Regalar 5 minutos','Give 5 minutes');
+    el('parent-submit').textContent=t('Cerrar sesión','Sign out');
     el('parent-error').textContent='';
     el('parent-form').reset();
     dialog.showModal();
@@ -342,15 +358,14 @@
     } else if ((!time.idle || time.finished) && pause.open) {
       pause.close();
     }
-    el('sun').hidden=time.bedtime || time.finished;
-    el('sun').style.setProperty('--light-left',time.seconds/time.duration);
-    if (time.warning && time.warning!==lastWarning) {
-      lastWarning=time.warning;
-      speak(time.warning===300
-        ? t('Quedan 5 minutos. ¡Sigue jugando!','5 minutes left. Keep playing!')
-        : t('Una vez más y Mochi se va a dormir.','One more time, then Mochi goes to sleep.'));
+    const sun=el('sun');
+    sun.hidden=state.phase==='HOME' || time.bedtime || time.finished;
+    sun.style.setProperty('--light-left',time.seconds/Math.max(1,time.duration));
+    for (const tile of stage.querySelectorAll('[data-module]')) {
+      const clock=time.modules[tile.dataset.module];
+      tile.classList.toggle('asleep',!clock.seconds);
+      tile.style.setProperty('--light-left',clock.seconds/Math.max(1,clock.duration));
     }
-    if (time.seconds>300) lastWarning=0;
   }
 
   function home() {
@@ -489,7 +504,7 @@
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
       if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
-      if (state?.time?.finished) shelf='';
+      if (state?.time?.finished || state?.time?.expired || (shelf && state.phase==='HOME' && !state?.time?.modules?.[shelf]?.seconds)) shelf='';
     }
     if (!child && (!active || state.phase !== 'HOME')) { arcade = null; films = false; selectedFilm = null; }
     el('home').hidden = !active || (state.phase === 'HOME' && !shelf && !catalog && !arcade && !films);
@@ -636,7 +651,10 @@
           speak(voiceFor(data.key));
         } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (child) {
-        childClock();
+        if (shelf && state.phase==='HOME' && !state.time.modules[shelf].seconds) {
+          shelf='';
+          render();
+        } else childClock();
       } else if (state?.status === 'ACTIVE') {
         const minutes = Math.ceil(state.seconds_remaining / 60);
         el('session').textContent = (state.demo ? t('Prueba · ', 'Demo · ') : '')

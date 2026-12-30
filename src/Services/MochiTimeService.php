@@ -23,92 +23,101 @@ final class MochiTimeService
         return (new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone('America/New_York'))->format('Y-m-d');
     }
 
-    public function gift(int $owner, int $profile): void
+    public const MODULES=['videos','games','studio'];
+
+    public static function plan(array $input): array
     {
-        (new MochiFamilyService($this->db))->child($owner,$profile);
-        $day=self::day(($this->clock)());
-        $q=$this->db->prepare('INSERT INTO mochi_usage_days (profile_id,day,bonus) VALUES(?,?,300)
-            ON CONFLICT(profile_id,day) DO UPDATE SET bonus=300, bonus_slot=slot, grace_until=0 WHERE bonus=0');
-        $q->execute([$profile,$day]);
-        if (!$q->rowCount()) throw new DomainException('Bonus already used.');
+        $plan=[];
+        foreach (['weekdays','weekend'] as $period) {
+            foreach (self::MODULES as $module) {
+                $minutes=filter_var($input[$period][$module]??null,FILTER_VALIDATE_INT);
+                if ($minutes===false || $minutes<0 || $minutes>120 || $minutes%5!==0) {
+                    throw new DomainException('Invalid daily plan.');
+                }
+                $plan[$period][$module]=$minutes;
+            }
+        }
+        $refills=filter_var($input['refills']??null,FILTER_VALIDATE_INT);
+        if ($refills===false || $refills<0 || $refills>6) throw new DomainException('Invalid refill limit.');
+        $plan['refills']=$refills;
+        return $plan;
     }
 
-    public function tick(array $row, bool $touch, bool $playing, string $action=''): array
+    public static function limits(array $plan,string $day,int $refills): array
+    {
+        $period=(new DateTimeImmutable($day))->format('N')>=6?'weekend':'weekdays';
+        $limits=array_map(static fn(int $value): int=>$value*60,$plan[$period]);
+        $limits['games']+=300*$refills;
+        return $limits;
+    }
+
+    /** Account for the last active module once per profile, even with several open screens. */
+    public function tick(array $row,bool $touch,?string $module,string $action=''): array
     {
         $now=($this->clock)();
         $profile=(int)$row['profile_id'];
         $session=(int)$row['id'];
         $day=self::day($now);
+        $plan=json_decode($row['time_plan'],true,512,JSON_THROW_ON_ERROR);
         $this->db->prepare('INSERT OR IGNORE INTO mochi_usage_days(profile_id,day) VALUES(?,?)')->execute([$profile,$day]);
         $q=$this->db->prepare('SELECT * FROM mochi_usage_days WHERE profile_id=? AND day=?');
         $q->execute([$profile,$day]);
         $d=$q->fetch(PDO::FETCH_ASSOC);
-        $limit=(int)$row['session_minutes']*60+($d['bonus_slot']===$d['slot']?(int)$d['bonus']:0);
-        $before=max(0,$limit-(int)$d['spent']);
+        $limits=self::limits($plan,$day,(int)$d['refills']);
+        $previous=$d['active_module'];
         $charged=0;
         $last=(int)$d['last_tick'];
         $idleAt=(int)$d['last_activity']+120;
-        $bedtime=(int)$d['bedtime_session']===$session;
-        if ($last && !$bedtime && $before>0 && $row['status']==='ACTIVE') {
-            $until=min($now,$idleAt);
-            $charged=max(0,min($before,$until-$last));
-            $d['spent']+=$charged;
-        }
-        $remaining=max(0,$limit-(int)$d['spent']);
-        if ($before>0 && !$remaining) {
-            $d['grace_until']=$playing ? min($now,$last+$before)+60 : 1;
-            $d['grace_session']=$playing?$session:null;
-        }
-        $ownGrace=(int)$d['grace_session']===$session;
-        if ($d['grace_until'] && ($now>=$d['grace_until'] || ($ownGrace && (!$playing || $action==='home')))) {
-            $d['grace_until']=1;
-        }
-        $grace=$ownGrace && $d['grace_until']>$now;
-        $exhausted=$remaining===0 && !$grace;
-        $ready=$exhausted && $d['grace_until']<=$now;
-        $more=(int)$d['slot']<(int)$row['sessions_per_day'];
-        if ($action==='next-session' && $ready && $more && !$bedtime) {
-            $d['slot']++;
-            $d['spent']=0;
-            $d['grace_until']=0;
-            $d['warnings']=0;
-            $remaining=$limit=(int)$row['session_minutes']*60;
-            $exhausted=false;
-            $ready=false;
-            $more=$d['slot']<(int)$row['sessions_per_day'];
-        }
-        if ($action==='bedtime' && $ready && !$more && $row['bedtime'] && !$d['bedtime_used']) {
-            $d['bedtime_used']=1;
-            $d['bedtime_session']=$session;
-            $bedtime=true;
-        }
-        if ($bedtime && ($action==='home' || $action==='finish-bedtime' || !$row['bedtime'])) {
-            $d['bedtime_session']=null;
-            $bedtime=false;
-        }
-        $warning=0;
-        if (!$bedtime && !$exhausted && $remaining>0) {
-            foreach ([300=>1,60=>2] as $seconds=>$flag) {
-                if ($before>$seconds && $remaining<=$seconds && !($d['warnings'] & $flag)) {
-                    $d['warnings']|=$flag;
-                    $warning=$seconds;
-                }
+        if (isset($limits[$previous]) && $last && $row['status']==='ACTIVE') {
+            $left=max(0,$limits[$previous]-(int)$d[$previous]);
+            $charged=max(0,min($left,min($now,$idleAt)-$last));
+            $d[$previous]+=$charged;
+            if ($left>0 && $charged===$left && $module===$previous && $action!=='home') {
+                $d['grace_until']=$last+$left+60;
+                $d['grace_session']=$session;
+                $d['grace_module']=$module;
             }
         }
-        $idle=$last && $now>=$idleAt && !$touch;
-        if (!$last || $touch) $d['last_activity']=$now;
-        $d['last_tick']=$now;
-        $this->db->prepare('UPDATE mochi_usage_days SET seconds_used=seconds_used+?,slot=?,spent=?,last_tick=?,last_activity=?,bedtime_used=?,
-            bedtime_session=?,grace_until=?,grace_session=?,warnings=? WHERE profile_id=? AND day=?')->execute([
-            $charged,$d['slot'],$d['spent'],$d['last_tick'],$d['last_activity'],$d['bedtime_used'],$d['bedtime_session'],
-            $d['grace_until'],$d['grace_session'],$d['warnings'],$profile,$day
+        $ownGrace=(int)$d['grace_session']===$session;
+        if ($d['grace_until']<=$now || ($ownGrace && ($module!==$d['grace_module'] || $action==='home'))) {
+            $d['grace_until']=0;
+            $d['grace_session']=$d['grace_module']=null;
+        }
+        $grace=$ownGrace && $d['grace_until']>$now;
+        $bedtime=(int)$d['bedtime_session']===$session && $row['bedtime'] && $module==='stories' && $action!=='home';
+        if ((int)$d['bedtime_session']===$session && !$bedtime) $d['bedtime_session']=null;
+        if ($action==='start' && $module==='stories' && !$d['bedtime_used'] && $row['bedtime']) {
+            $bedtime=true;
+            $d['bedtime_used']=1;
+            $d['bedtime_session']=$session;
+        }
+        $modules=[];
+        foreach ($limits as $key=>$limit) {
+            $modules[$key]=['seconds'=>max(0,$limit-$d[$key]),'duration'=>$limit];
+        }
+        $canSleep=(bool)$row['bedtime'] && !$d['bedtime_used'];
+        $modules['stories']=['seconds'=>(int)($canSleep || $bedtime),'duration'=>1];
+        $seconds=$modules[$module]['seconds']??0;
+        $expired=$module!==null && !$seconds && !$grace && !$bedtime;
+        $active=$action!=='home' && !$expired && isset($limits[$module]) && $seconds>0;
+        $idle=$active && !$touch && $previous===$module && $now>=$idleAt;
+        if ($touch || !$last || $previous!==$module) $d['last_activity']=$now;
+        if ($active || (int)$d['active_session']===$session || $previous===null) {
+            $d['active_module']=$active?$module:null;
+            $d['active_session']=$active?$session:null;
+        }
+        $this->db->prepare('UPDATE mochi_usage_days SET seconds_used=seconds_used+?,videos=?,games=?,studio=?,
+            last_tick=?,last_activity=?,active_module=?,active_session=?,bedtime_used=?,bedtime_session=?,grace_until=?,grace_session=?,grace_module=?
+            WHERE profile_id=? AND day=?')->execute([
+            $charged,$d['videos'],$d['games'],$d['studio'],$now,$d['last_activity'],$d['active_module'],$d['active_session'],
+            $d['bedtime_used'],$d['bedtime_session'],$d['grace_until'],$d['grace_session'],$d['grace_module'],$profile,$day
         ]);
+        $remainingRefills=max(0,$plan['refills']-(int)$d['refills']);
         return [
-            'charged'=>$charged,'day'=>$day,'slot'=>(int)$d['slot'],'seconds'=>$remaining,'duration'=>$limit,
-            'grace'=>$grace,'idle'=>(bool)$idle,'warning'=>$warning,'bedtime'=>$bedtime,
-            'canSleep'=>$ready && !$more && !$d['bedtime_used'] && (bool)$row['bedtime'],
-            'canContinue'=>$ready && $more,'canGift'=>!$d['bonus'],
-            'finished'=>$exhausted && !$bedtime,
+            'day'=>$day,'modules'=>$modules,'charged'=>$charged,'seconds'=>$seconds,
+            'duration'=>$modules[$module]['duration']??1,'idle'=>$idle,'grace'=>$grace,'bedtime'=>$bedtime,
+            'expired'=>$expired,'refills'=>$remainingRefills,'refillLimit'=>$plan['refills'],
+            'finished'=>!$grace && !$bedtime && !$remainingRefills && !array_sum(array_column($modules,'seconds')),
         ];
     }
 

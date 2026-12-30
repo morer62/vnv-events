@@ -36,7 +36,7 @@ final class MochiParentService
         $name = trim(strip_tags((string)($input['display_name'] ?? '')));
         $language = (string)($input['language'] ?? '');
         $step = (string)($input['step'] ?? '');
-        $minutes = filter_var($input['session_minutes'] ?? null, FILTER_VALIDATE_INT);
+        $minutes = filter_var($input['session_minutes'] ?? 15, FILTER_VALIDATE_INT);
         $brightness = filter_var($input['brightness'] ?? null, FILTER_VALIDATE_INT);
         $motion = filter_var($input['motion'] ?? null, FILTER_VALIDATE_INT);
         $volume = filter_var($input['volume'] ?? null, FILTER_VALIDATE_INT);
@@ -66,7 +66,7 @@ final class MochiParentService
                 $this->db->prepare('UPDATE users SET name=? WHERE id=? AND level=5')->execute([$name,$child]);
                 if (isset($input['username'])) {
                     $year=filter_var($input['birth_year']??null,FILTER_VALIDATE_INT);
-                    $daily=filter_var($input['sessions_per_day']??null,FILTER_VALIDATE_INT);
+                    $daily=filter_var($input['sessions_per_day']??2,FILTER_VALIDATE_INT);
                     $avatar=(string)($input['avatar']??'');
                     $communication=(string)($input['communication']??'');
                     $interests=trim((string)($input['interests']??''));
@@ -85,12 +85,22 @@ final class MochiParentService
                     $this->db->prepare('UPDATE mochi_child_profiles SET birth_year=?,avatar=?,communication=?,interests=?,sessions_per_day=?,bedtime=?
                         WHERE id=? AND owner_id=?')->execute([$year,$avatar,$communication,$interests,$daily,(int)isset($input['bedtime']),$profileId,$ownerId]);
                 }
+                if (isset($input['plan'])) $this->savePlan($ownerId,$profileId,$input['plan'],false);
                 if ($transaction) $this->db->commit();
             }
         } catch (\Throwable $e) {
             if ($transaction && $this->db->inTransaction()) $this->db->rollBack();
             throw $e;
         }
+    }
+
+    public function savePlan(int $owner,int $profile,array $input,bool $copy): void
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        $plan=json_encode(MochiTimeService::plan($input),JSON_THROW_ON_ERROR);
+        $filter=$copy?'id IN (SELECT profile_id FROM mochi_family_members WHERE adult_id=?)':'id=?';
+        $this->db->prepare("UPDATE mochi_child_profiles SET time_plan=? WHERE owner_id=? AND $filter")
+            ->execute([$plan,$owner,$copy?$owner:$profile]);
     }
 
     public function live(int $ownerId): array

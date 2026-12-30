@@ -42,16 +42,12 @@ final class MochiSoloService
         return true;
     }
 
-    public function adultAction(string $token,string $password,bool $exit): void
+    public function adultAction(string $token,string $password): void
     {
         $row=$this->session($token);
         $owner=(int)$row['owner_id'];
         $family=new MochiFamilyService($this->db());
         $family->confirmAdult($owner,$password);
-        if (!$exit) {
-            (new MochiTimeService($this->db()))->gift($owner,(int)$row['profile_id']);
-            return;
-        }
         $this->db()->prepare("UPDATE mochi_play_sessions SET device_access=0,status='ENDED',ended_at=?,end_reason='SIGNOUT'
             WHERE id=? AND device_access=1")->execute([time(),$row['id']]);
         $_SESSION=[];
@@ -73,7 +69,7 @@ final class MochiSoloService
     private function session(string $token, bool $lock=false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new DomainException('Session unavailable.');
-        $fields=$this->family()?',p.avatar,p.session_minutes,p.sessions_per_day,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
+        $fields=$this->family()?',p.avatar,p.time_plan,p.bedtime,p.calm,p.microphone,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
         $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name,p.owner_id'.$fields.' FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
@@ -160,9 +156,9 @@ final class MochiSoloService
         return $state;
     }
 
-    private function current(string $token, bool $lock=false, bool $touch=false, string $action=''): ?array
+    private function current(string $token, bool $lock=false, bool $touch=false, string $action='',?array $state=null): ?array
     {
-        $state=$_SESSION['mochi_solo']??null;
+        $state??=$_SESSION['mochi_solo']??null;
         if (!$state) return null;
         if (!$state['demo']) {
             $row=$this->session($token,$lock);
@@ -172,8 +168,14 @@ final class MochiSoloService
             $state['revision']=max((int)$row['state_revision'],$state['revision']);
             if ($this->family()) {
                 $clock=new MochiTimeService($this->db());
-                $playing=in_array($state['phase'],['GAME','CONTINUE','LESSON','VIDEO','ARCADE','BOOK','STUDIO'],true);
-                $state['time']=$clock->tick($row,$touch,$playing,$action);
+                $module=match ($state['phase']) {
+                    'VIDEO'=>'videos',
+                    'STUDIO'=>'studio',
+                    'BOOK'=>'stories',
+                    'ARCADE','GAME','LESSON','CONTINUE'=>'games',
+                    default=>null,
+                };
+                $state['time']=$clock->tick($row,$touch,$module,$action);
                 $state['avatar']=$row['avatar'];
                 $state['settings']['calm']=(bool)$row['calm'];
                 $state['settings']['microphone']=(bool)$row['microphone'];
@@ -187,7 +189,7 @@ final class MochiSoloService
                 if ($state['phase']==='ARCADE' && !empty($state['round_id'])) {
                     (new MochiActivities($this->db()))->measure($state,$profile,$state['time']['charged']);
                 }
-                $q=$this->db()->prepare('SELECT SUM(slot) FROM mochi_usage_days WHERE profile_id=?');
+                $q=$this->db()->prepare('SELECT COUNT(*) FROM mochi_usage_days WHERE profile_id=?');
                 $q->execute([$profile]);
                 $state['can_listen']=(int)$q->fetchColumn()>3;
                 $q=$this->db()->prepare('SELECT game,SUM(stars) FROM mochi_rounds WHERE profile_id=? GROUP BY game');
@@ -208,10 +210,10 @@ final class MochiSoloService
                     }
                 }
                 $state['suggestion']=(new MochiParentService($this->db()))->learning((int)$row['owner_id'],(int)$row['profile_id'])['day'];
-                if ($state['time']['finished'] || $action==='next-session') {
+                if ($state['time']['expired'] || $action==='home') {
                     $state['phase']='HOME';
                     $state['game']=null;
-                    unset($state['content']);
+                    unset($state['content'],$state['book'],$state['episode'],$state['round_id']);
                 }
                 return $state;
             }
@@ -273,31 +275,14 @@ final class MochiSoloService
                     return $this->view($state);
                 }
             }
-            if (isset($state['time'])) {
-                $time=$state['time'];
-                if (in_array($key,['next-session','bedtime'],true)) {
-                    if ($key==='next-session' ? !$time['canContinue'] : !$time['canSleep']) throw new DomainException('Session unavailable.');
-                    $state=$this->current($token,true,true,$key);
-                    $state['phase']=$key==='bedtime'?'BOOK':'HOME';
-                    if ($key==='bedtime') {
-                        $state['book']=$state['books'][0];
-                        $state['content']=$state['book']['id'];
-                    }
-                    $state['lesson_state']=MochiLesson::start($state['suggestion']);
-                } elseif ($key==='home' && ($time['grace'] || $time['bedtime'])) {
-                    $state=$this->current($token,true,true,'home');
-                    $state['phase']='HOME';
-                } elseif ($time['finished'] || (($time['grace'] || $time['bedtime']) && $key==='lesson')) {
-                    $this->db()->commit();
-                    $_SESSION['mochi_solo']=$state;
-                    return $this->view($state);
-                }
+            if (isset($state['time']) && ($state['time']['expired'] || ($state['time']['finished'] && $key!=='home'))) {
+                $this->db()->commit();
+                $_SESSION['mochi_solo']=$state;
+                return $this->view($state);
             }
             $now=(int)round(microtime(true)*1000);
             $event=['type'=>'home_navigation','requested'=>null,'correct'=>null,'assisted'=>null];
-            if (isset($state['time']) && in_array($key,['next-session','bedtime'],true)) {
-                $event['type']=$key==='bedtime'?'bedtime_start':'session_start';
-            } elseif (isset($state['time']) && $state['phase']==='STUDIO' && in_array($key,['save-paint','save-letters','save-write','studio-voice'],true)) {
+            if (isset($state['time']) && $state['phase']==='STUDIO' && in_array($key,['save-paint','save-letters','save-write','studio-voice'],true)) {
                 $profile=(int)$this->session($token)['profile_id'];
                 $content=$state['content'];
                 $words=array_column($state['words'],'label');
@@ -361,6 +346,10 @@ final class MochiSoloService
                 $event['type']=$state['phase']==='LESSON'?'lesson_explore':'free_explore';
             } else {
                 $event=$this->advance($state,$key);
+                if (isset($state['time']) && $event['type']==='content_start') {
+                    $state=$this->current($token,true,true,'start',$state);
+                    if ($state['time']['expired']) $event['type']='home_navigation';
+                }
             }
             $state['revision']++;
             $state['last_time']=$now;
@@ -388,8 +377,9 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=max($percent,$state['progress'][$progressKey]??0);
                     }
-                    if (($state['phase']==='DONE' || ($progressKey && $percent===100)) && ($state['time']['grace'] || $state['time']['bedtime'])) {
-                        $state=$this->current($token,true,true,'home');
+                    if ($key==='home' || (($state['phase']==='DONE' || ($progressKey && $percent===100))
+                        && ($state['time']['grace'] || $state['time']['bedtime']))) {
+                        $state=$this->current($token,true,true,'home',$state);
                     }
                 }
                 $pressed=$event['type']==='lesson_complete'?'day-'.$state['lesson_state']['day']:$key;
@@ -423,6 +413,7 @@ final class MochiSoloService
             return $event;
         }
         if (isset($s['time']) && $s['phase']==='HOME') {
+            if ($key==='bedtime') $key=$s['books'][0]['id'];
             if (in_array($key,['paint','letters','write','album'],true)) {
                 $s['phase']='STUDIO';
                 $s['content']=$key;

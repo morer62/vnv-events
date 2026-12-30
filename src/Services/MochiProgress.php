@@ -23,7 +23,7 @@ final class MochiProgress
             $key=$start->modify("+$i days")->format('Y-m-d');
             $days[$key]=['minutes'=>0,'voice'=>0,'words'=>[]];
         }
-        $q=$this->db->prepare('SELECT day,seconds_used,spent,slot,bonus,bonus_slot FROM mochi_usage_days WHERE profile_id=? AND day>=?');
+        $q=$this->db->prepare('SELECT day,seconds_used,videos,games,studio,bedtime_used,refills FROM mochi_usage_days WHERE profile_id=? AND day>=?');
         $q->execute([$profile,$start->format('Y-m-d')]);
         $today=null;
         foreach ($q as $row) {
@@ -48,9 +48,13 @@ final class MochiProgress
         $q=$this->db->prepare('SELECT * FROM mochi_child_profiles WHERE id=? AND owner_id=?');
         $q->execute([$profile,$owner]);
         $child=$q->fetch(PDO::FETCH_ASSOC);
-        $limit=$child['session_minutes']*60;
-        if ($today && $today['bonus_slot']===$today['slot']) $limit+=(int)$today['bonus'];
-        $remaining=max(0,$limit-($today['spent']??0));
+        $plan=json_decode($child['time_plan'],true);
+        $limits=MochiTimeService::limits($plan,$day,(int)($today['refills']??0));
+        $limit=array_sum($limits);
+        $remaining=0;
+        foreach ($limits as $module=>$seconds) {
+            $remaining+=max(0,$seconds-($today[$module]??0));
+        }
         $bank=MochiPrograms::episodes();
         $language=$child['language']==='en'?1:0;
         $words=[];$phrase=$bank[0]['phrase'][$language];
@@ -70,7 +74,7 @@ final class MochiProgress
                 $found=true;
             }
         }
-        return ['child'=>$child,'days'=>$days,'day'=>$day,'today'=>$days[$day],'remaining'=>$remaining,'limit'=>$limit,'words'=>$words,'phrase'=>$phrase];
+        return ['child'=>$child,'days'=>$days,'day'=>$day,'usage'=>$today,'plan'=>$plan,'today'=>$days[$day],'remaining'=>$remaining,'limit'=>$limit,'words'=>$words,'phrase'=>$phrase];
     }
 
     public function review(int $owner,int $profile,string $word,int $result): void

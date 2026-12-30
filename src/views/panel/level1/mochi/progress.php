@@ -15,6 +15,16 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         <?php endif; ?></p></div>
         <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min</strong>
     </section>
+    <section class="time-used">
+        <h4><?= $en?'Their time today':'Su tiempo hoy' ?></h4>
+        <div class="time-stats">
+            <?php foreach (['videos'=>'Videos','games'=>$en?'Adventures':'Aventuras','studio'=>$en?'My Studio':'Mi taller'] as $key=>$label): ?>
+                <span><?= $label ?><strong><?= round(($metrics['usage'][$key]??0)/60,1) ?> min</strong></span>
+            <?php endforeach ?>
+            <span><?= $en?'Story Time':'Cuentacuentos' ?><strong><?= (int)($metrics['usage']['bedtime_used']??0) ?> / 1</strong></span>
+            <span><?= $en?'Refills earned':'Recargas ganadas' ?><strong><?= (int)($metrics['usage']['refills']??0) ?> / <?= $metrics['plan']['refills'] ?></strong></span>
+        </div>
+    </section>
     <section class="home-practice">
         <h4><?= $en?'At home':'Para hacer en casa' ?></h4>
         <p><?= $esc($metrics['phrase']) ?></p>
@@ -48,7 +58,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?php foreach ($metrics['days'] as $date=>$day): ?>
                 <div>
                     <span><?= $esc(substr($date,8)) ?></span>
-                    <meter max="<?= max(1,$p['sessions_per_day']*$p['session_minutes'],$day['minutes']) ?>" value="<?= $day['minutes'] ?>"></meter>
+                    <meter max="<?= max(1,$metrics['limit']/60,$day['minutes']) ?>" value="<?= $day['minutes'] ?>"></meter>
                     <span><?= $day['minutes'] ?> min</span>
                     <meter max="<?= max(5,$day['voice']) ?>" value="<?= $day['voice'] ?>"></meter>
                     <span><?= $day['voice'] ?> <?= $en?'turns':'turnos' ?></span>

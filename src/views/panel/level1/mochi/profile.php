@@ -15,15 +15,10 @@ if ($p['language'] === 'en') {
 <article class="card profile" id="profile-<?= $id ?>" data-color="<?= $esc($p['color']??'blue') ?>">
     <header>
         <h3><?= $esc($p['display_name']) ?></h3>
-        <span class="tag"><?= $families ? 'Nivel 5 · ' : '' ?><?= $p['language'] === 'es' ? 'Español' : 'Inglés' ?> · <?= (int)$p['session_minutes'] ?> min</span>
+        <span class="tag"><?= $families ? 'Nivel 5 · ' : '' ?><?= $p['language'] === 'es' ? 'Español' : 'Inglés' ?><?= $families?'':' · '.(int)$p['session_minutes'].' min' ?></span>
     </header>
     <?php if ($families): ?>
-        <p><img src="<?= $url('mochi/art/'.$p['avatar'].'.webp') ?>" alt="" width="48" height="48"> <?= $p['username'] ? 'Usuario · '.$esc($p['username']) : 'Configura el usuario y la contraseña en Editar perfil.' ?> · <?= (int)$p['sessions_per_day'] ?> sesiones al día</p>
-        <form action="<?= $panel ?>" method="post">
-            <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-            <input type="hidden" name="profile_id" value="<?= $id ?>">
-            <button class="button alt" name="action" value="gift">Regalar 5 minutos</button>
-        </form>
+        <p><img src="<?= $url('mochi/art/'.$p['avatar'].'.webp') ?>" alt="" width="48" height="48"> <?= $p['username'] ? 'Usuario · '.$esc($p['username']) : 'Configura el usuario y la contraseña en Editar perfil.' ?></p>
     <?php endif; ?>
     <?php if ($families): require __DIR__.'/progress.php'; else: ?>
     <p class="lesson"><strong>Día <?= $day ?> de <?= count($unit['days']) ?></strong> · <?= $esc($unit['days'][$day - 1]['title']) ?></p>
@@ -83,7 +78,7 @@ if ($p['language'] === 'en') {
                     </select>
                 </label>
                 <?php foreach ([
-                    'session_minutes' => ['Duración (minutos)', 5, 30],
+                    ...($families?[]:['session_minutes' => ['Duración (minutos)', 5, 30]]),
                     'hint_fade_after' => ['Aciertos antes de reducir las pistas', 2, 12],
                     'brightness' => ['Brillo (%)', 20, 100],
                     'motion' => ['Movimiento (%)', 0, 100],

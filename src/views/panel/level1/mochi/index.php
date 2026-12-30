@@ -49,9 +49,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } elseif ($action === 'family-status' && $admin) {
             $family->setActive($ownerId,(int)$_POST['adult_id'],($_POST['enabled']??'')==='1');
             $notice = 'Estado de la familia actualizado.';
-        } elseif ($action === 'gift' && $families) {
-            (new MochiTimeService((new \App\Repositories\Connection())->pdo()))->gift($ownerId,$profileId);
-            $notice = 'Se añadieron 5 minutos para hoy.';
+        } elseif ($action==='copy-plan' && $families) {
+            $service->savePlan($ownerId,$profileId,$_POST['plan']??[],true);
+            $notice='Plan de tiempo guardado para todos tus hijos.';
         } elseif ($action === 'create') {
             $target=$admin && isset($_POST['adult_id']) ? (int)$_POST['adult_id'] : $ownerId;
             if ($families) $family->adult($target);
@@ -100,7 +100,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
-            'profile','gift','remove-creation','review' => '#profile-'.$profileId,
+            'profile','copy-plan','remove-creation','review' => '#profile-'.$profileId,
             default => '#sessions',
         };
         header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
@@ -173,7 +173,7 @@ if ($admin) {
     <title>Mochi · Panel familiar</title>
     <link rel="stylesheet" href="<?= $url('template/css/app.css') ?>">
     <link rel="stylesheet" href="<?= $url('assets/css/vnv-panel.css') ?>">
-    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-dashboard') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=module-time') ?>">
     <script>
         // A child must never see an adult dashboard restored from browser history.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -348,6 +348,19 @@ if ($admin) {
     </div>
 </div>
 <script>
+    for (const plan of document.querySelectorAll('[data-time-plan]')) {
+        const refresh = () => {
+            for (const input of plan.querySelectorAll('input[type=range]')) {
+                input.parentElement.querySelector('output').value = input.value;
+            }
+            for (const period of plan.querySelectorAll('[data-period]')) {
+                period.querySelector('[data-total]').value = Array.from(period.querySelectorAll('input'))
+                    .reduce((total, input) => total + Number(input.value), 0);
+            }
+        };
+        plan.addEventListener('input', refresh);
+        refresh();
+    }
     for (const field of document.querySelectorAll('form [data-credentials]')) {
         const name = field.closest('form').elements.display_name;
         name.addEventListener('input', () => {

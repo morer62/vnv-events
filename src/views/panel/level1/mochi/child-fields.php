@@ -33,12 +33,7 @@ $existing = !empty($fields['username']);
     <label>¿Qué le gusta?
         <input name="interests" maxlength="400" value="<?= $esc($fields['interests']??'') ?>">
     </label>
-    <?php if (!$fields): ?>
-        <label>Minutos por sesión<input name="session_minutes" type="number" min="5" max="30" value="15" required></label>
-    <?php endif; ?>
-    <label>Sesiones al día
-        <input name="sessions_per_day" type="number" min="1" max="24" value="<?= (int)($fields['sessions_per_day']??2) ?>" required>
-    </label>
+    <?php require __DIR__.'/time-plan.php'; ?>
     <label class="bedtime"><input name="calm" type="checkbox" value="1" <?= ($fields['calm']??0)?'checked':'' ?>> Modo calma</label>
     <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
     <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>
