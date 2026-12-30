@@ -83,6 +83,12 @@ async function create(p,name){
   await card.locator('[name=session_minutes]').fill('25');
   await card.locator('button[value=profile]').click();
   await parent.locator('.tag').filter({hasText:'25 min'}).waitFor();
+  const pdf=await parent.request.post('/panel/mochi',{form:{
+    action:'pdf',csrf:await card.locator('[name=csrf]').first().inputValue(),
+    profile_id:await card.locator('[name=profile_id]').first().inputValue()
+  }});
+  assert.equal(pdf.headers()['content-type'],'application/pdf');
+  assert.equal((await pdf.body()).subarray(0,4).toString(),'%PDF');
   const demo=await browser.newPage({baseURL:url,viewport:{width:1000,height:760}});
   await demo.goto('/?lang=en');
   await demo.getByRole('link',{name:'Try Mochi'}).first().click();
@@ -123,6 +129,8 @@ async function create(p,name){
   assert.equal(await child.locator('.circle-card').count(),6);
   await press(child,'.circle-card.today');
   await child.locator('.book').waitFor();
+  await child.locator('.book-word').first().waitFor({timeout:10000});
+  await snap(child,'book');
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
@@ -148,6 +156,11 @@ async function create(p,name){
   await child.locator('.circle-card').first().click();
   await child.locator('video').waitFor();
   await snap(child,'videos');
+  await child.locator('video').evaluate(video=>video.dispatchEvent(new Event('ended')));
+  await child.locator('.word-choice').first().waitFor({timeout:10000});
+  await child.waitForTimeout(3900);
+  await child.locator('.word-choice[aria-label="manzana"]').click();
+  await child.locator('.word-rings .filled').first().waitFor({timeout:14000});
   await child.goto('/panel/mochi');
   await child.locator('#lock').waitFor();
   assert.equal(await child.locator('#profiles').count(),0);

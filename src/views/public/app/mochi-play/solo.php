@@ -18,7 +18,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · Juegos y videos</title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=demo1">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=demo2">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=1" defer></script>
@@ -26,7 +26,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=demo1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=demo2" defer></script>
 </head>
 <body>
 <?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>

@@ -74,7 +74,14 @@ if ($method === 'POST') {
             MochiPlaySite::startChild($owner,$profile);
         }
         $login = new LoginService();
-        $verified = $login->verifyCredentials($email, $password);
+        $rate='adult:'.$email;
+        $family?->checkAttempts($rate);
+        try {
+            $verified = $login->verifyCredentials($email, $password);
+        } catch (Throwable $e) {
+            $family?->limitLogin($rate,4);
+            throw $e;
+        }
         if ((int)$verified->is_active !== 1 || !in_array((int)$verified->level, $families ? [1,2] : [1], true)
             || (int)($verified->id_owner ?: $verified->id) !== SiteContext::businessOwnerId()) {
             throw new DomainException('Not an adult account.');
@@ -83,6 +90,7 @@ if ($method === 'POST') {
             throw new DomainException('Not an adult account.');
         }
         $login->authenticate($email, $password);
+        $family?->clearAttempts($rate);
         session_regenerate_id(true);
         unset($_SESSION['mochi_play_csrf'], $_SESSION['post_auth_redirect'], $_SESSION['mochi_solo']);
         header('Location: ' . $panelPath, true, 303);

@@ -110,7 +110,11 @@ final class MochiProgress
         foreach ($stats['words'] as $word=>$status) {
             if ($status['practiced']) $pdf->MultiCell(0,8,$word.' · '.($labels[$status['review']]??'Por confirmar'));
         }
-        $pdf->Output('mochi-avance.pdf','D');
+        $bytes=$pdf->Output('mochi-avance.pdf','S');
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="mochi-avance.pdf"');
+        header('Content-Length: '.strlen($bytes));
+        echo $bytes;
         exit;
     }
 }

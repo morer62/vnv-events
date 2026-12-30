@@ -64,7 +64,7 @@ body:has(.child-shelf.stories), body:has([data-child="1"] .lesson) { --page:var(
 .circles { display:grid; width:min(100%,920px); margin:auto; grid-template-columns:repeat(3,minmax(0,1fr)); justify-items:center; gap:1.25rem .7rem; }
 .circle-card { font-size:clamp(1.05rem,2.25vw,1.55rem); font-weight:550; display:flex; flex-direction:column; align-items:center; padding:0; gap:.5rem; max-width:100%; min-height:72px; background:transparent; }
 .ring { display:grid; place-items:center; position:relative; border-radius:50%; width:clamp(150px,18vw,180px); aspect-ratio:1; background:conic-gradient(var(--corn) var(--progress),#ffffff9c 0); padding:7px; }
-.ring > :first-child { border-radius:50%; height:100%; width:100%; overflow:hidden; object-fit:contain; background:var(--white); margin:0; }
+.ring > :first-child { aspect-ratio:1; min-height:0; position:absolute; inset:7px; width:calc(100% - 14px); height:calc(100% - 14px); border-radius:50%; overflow:hidden; object-fit:contain; background:var(--white); margin:0; }
 .ring .star { position:absolute; right:0; bottom:0; width:44px; height:44px; background:var(--corn); clip-path:polygon(50% 0,65% 32%,100% 36%,75% 61%,82% 98%,50% 80%,18% 98%,25% 61%,0 36%,35% 32%); }
 .today .ring { animation:today 2.6s ease-in-out infinite; box-shadow:0 0 0 5px var(--teal); }
 @keyframes today { 50%{transform:scale(1.045)} }
@@ -288,6 +288,7 @@ p { margin-top: .75rem; font-size: clamp(1.08rem, 2.4vw, 1.4rem); text-wrap: pre
 .weekly.practice { min-height:65dvh; display:grid; align-content:center; gap:clamp(12px,5vh,65px); }
 .word-rings { display:flex; justify-content:center; gap:1vw; }
 .word-rings .ring { width:min(16vw,125px); padding:5px; --progress:0%; }
+.word-rings .ring > :first-child { inset:5px; width:calc(100% - 10px); height:calc(100% - 10px); }
 .word-rings .filled { --progress:100%; }
 .word-choices { display:flex; justify-content:center; gap:1.5rem; flex-wrap:wrap; }
 .word-choices > img,.word-choice { border-radius:28px; width:min(38vw,30dvh,240px); padding:0; }

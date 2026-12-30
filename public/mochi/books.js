@@ -64,6 +64,7 @@
     }
     function page(n) {
       if (disposed||ended||n<0) return;
+      audio.onended=auto;
       if (n>=book.pages.length) return end();
       clearTimeout(waiting);
       index=n;

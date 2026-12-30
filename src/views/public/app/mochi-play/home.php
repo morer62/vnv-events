@@ -68,12 +68,14 @@ $actions=static function() use($path,$lang,$t) { ?>
   <link rel="canonical" href="https://mochi.vnvevents.com/learn/<?= $en?'?lang=en':'' ?>">
   <link rel="alternate" hreflang="es" href="https://mochi.vnvevents.com/learn/">
   <link rel="alternate" hreflang="en" href="https://mochi.vnvevents.com/learn/?lang=en">
+  <link rel="preload" href="<?= $path('mochi/fredoka.woff2') ?>" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="<?= $path('mochi/nunito.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="<?= $path('mochi/families.css?v=parents1') ?>">
-  <link rel="icon" href="<?= $path('mochi/art/frog.webp') ?>">
+  <link rel="icon" href="<?= $path('mochi/art/logo.webp') ?>">
 </head>
 <body class="family-site">
   <header>
-    <a class="brand" href="<?= $path('?lang='.$lang) ?>"><img src="<?= $path('mochi/art/frog.webp') ?>" alt="" width="64" height="64">Mochi</a>
+    <a class="brand" href="<?= $path('?lang='.$lang) ?>"><img src="<?= $path('mochi/art/logo.webp') ?>" alt="" width="64" height="64">Mochi</a>
     <nav>
       <a href="<?= $path('?lang='.($en?'es':'en')) ?>" lang="<?= $en?'es':'en' ?>"><?= $en?'Español':'English' ?></a>
       <a href="<?= $path('login'.($en?'?lang=en':'')) ?>"><?= $en?'Sign in':'Iniciar sesión' ?></a>

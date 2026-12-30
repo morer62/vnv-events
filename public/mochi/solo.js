@@ -28,7 +28,7 @@
   let lastWarning = 0;
   let pending = false;
   let speechTimer = 0;
-  let queued = null;
+  const queued = [];
   let pollTimer;
   let catalog = false;
   let arcade = null;
@@ -84,7 +84,7 @@
   }
   function speak(text = '', after) {
     clearTimeout(speechTimer);
-    if (after) speechTimer=setTimeout(after,1500);
+    if (after) speechTimer=setTimeout(after,Math.max(1800,text.length*90));
     if (child && window.ReactNativeWebView?.postMessage) {
       const audible = sound && !document.hidden && state?.settings?.volume !== 0;
       window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:state?.settings?.volume??70,text:audible?text:''}));
@@ -540,7 +540,7 @@
   }
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
-    if (pending) {queued={key,percent,extra};return;}
+    if (pending) {queued.push({key,percent,extra});return;}
     request({action:'solo_input',key,percent,...extra,revision:state.revision,input_id:crypto.randomUUID()});
   }
   function voiceFor(key) {
@@ -649,9 +649,8 @@
     } finally {
       clearTimeout(timer);
       pending = false;
-      if (queued) {
-        const next=queued;
-        queued=null;
+      if (queued.length) {
+        const next=queued.shift();
         input(next.key,next.percent,next.extra);
       }
       stage.removeAttribute('aria-busy');
