@@ -498,3 +498,14 @@ body:has(.dj-booth) { --page:#e8f5f5; }
 .sky-head span { font-size:.78em; }
 .sky-message { position:absolute; top:40%; left:50%; transform:translate(-50%,-50%); width:max-content; max-width:90%; text-align:center; border-radius:24px; color:#203459; background:#fdf8ef; pointer-events:none; padding:14px 20px; font-size:clamp(1.2rem,3vw,2.4rem); }
 .sky-message:empty { display:none; }
+.remote-active :is(button,[role="button"],summary,[role=slider]):focus-visible {
+  outline:5px solid #eab949; outline-offset:4px; transform:scale(1.055); filter:brightness(1.08);
+  position:relative; z-index:3; box-shadow:0 0 24px #ffe182;
+}
+.remote-active .adventure canvas:focus-visible { outline:4px solid #f9ce62; outline-offset:-4px; }
+.remote-active .pond-levels { padding:25px; }
+@media (min-width:1100px) {
+  .remote-active .circle-card { font-size:clamp(1.45rem,2vw,2.5rem); }
+  .remote-active .circles { width:min(100%,1300px); }
+  .remote-active .ring { width:clamp(155px,21vh,270px); }
+}

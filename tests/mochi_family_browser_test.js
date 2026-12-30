@@ -168,7 +168,12 @@ async function create(p,name){
   await snap(child,'book');
   await press(child,'#home');
   await child.locator('.tile-stories.asleep').waitFor();
-  await press(child,'.tile-games');
+  await child.keyboard.press('ArrowRight');
+  await child.locator('.tile-videos:focus').waitFor();
+  await child.keyboard.press('ArrowRight');
+  await child.locator('.tile-games:focus').waitFor();
+  await child.keyboard.press('Enter');
+  await child.locator('.circle-card:focus').waitFor();
   assert.equal(await child.locator('.circle-card').count(),6);
   await press(child,'.circle-card:first-child');
   await child.locator('.station .mission-choice').first().waitFor();
@@ -178,7 +183,9 @@ async function create(p,name){
   await snap(child,'mission');
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
-  await press(child,'.circle-card:nth-child(2)');
+  await child.keyboard.press('ArrowRight');
+  await child.keyboard.press('ArrowRight');
+  await child.keyboard.press('Enter');
   await child.locator('.pond canvas').waitFor();
   await snap(child,'leap');
   await child.keyboard.press('ArrowDown');
@@ -189,7 +196,7 @@ async function create(p,name){
     await child.waitForTimeout(200);
   }
   await child.locator('.pond-level').filter({hasText:'Nivel 2'}).waitFor();
-  await press(child,'#home');
+  await child.keyboard.press('Escape');
   await child.locator('.circle-card').first().waitFor();
   for(let i=3;i<=6;i++) {
     await press(child,'.circle-card:nth-child('+i+')');

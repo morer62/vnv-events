@@ -49,7 +49,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -554,7 +554,7 @@
       if (state?.time?.finished) speak(el('title').textContent);
       else if (state.phase==='HOME' && !shelf) speak(t('¡Hola, ','Hi, ')+state.display_name+'!');
     }
-    if (focus) el('title')?.focus();
+    if (focus && !player.classList.contains('remote-active')) el('title')?.focus();
   }
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
@@ -701,6 +701,7 @@
     else input('home');
   });
   if (child) {
+    window.MochiRemote.setup(player,stage);
     el('lock').addEventListener('click',()=>askAdult('child_exit'));
     el('idle-pause').addEventListener('cancel',event=>event.preventDefault());
     el('idle-resume').addEventListener('click',()=>{

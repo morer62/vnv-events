@@ -21,6 +21,7 @@
     const config=games[key], calm=settings.calm;
     const section=node('section','arcade adventure');
     const canvas=node('canvas');
+    canvas.tabIndex=0;
     canvas.setAttribute('aria-label',t(...config.title));
     const ctx=canvas.getContext('2d',{alpha:false});
     const images={};
@@ -363,6 +364,10 @@
         if(p.fish) art('fish',p.x,p.y,55); else circle(p.x,p.y,4,p.color);
       }
       particles=particles.filter(p=>p.life>0);
+      if (keys.size && key==='color-balloons') {
+        ctx.strokeStyle='white';ctx.lineWidth=4;
+        ctx.beginPath();ctx.arc(px,py,19,0,Math.PI*2);ctx.stroke();
+      }
       if (listening) art('listen',w*.83,h*.26,Math.min(w*.28,164));
       if (!calm && elapsed<2.5) art('hand',w*.55+Math.sin(elapsed*4)*35,h*.67,70);
       for(let i=0;i<10;i++) star(24+i*22,24,10,i<(stars+award)%10?'#f6d88a':'#ffffff90');
@@ -432,6 +437,33 @@
       }
       frame=requestAnimationFrame(tick);
     }
+    const keys=new Set();
+    function keyDown(event) {
+      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(event.key)
+          || done || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      keys.add(event.key);
+      const dx=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
+      const dy=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0;
+      if (key==='cars') {
+        if (dx) lane=clamp(lane+dx,-1,1);
+        else if (event.key!=='ArrowDown' && y>=h*.8-1) {vy=-455;sound('bounce');}
+      } else {
+        px=clamp(px+dx*w*.08,0,w);
+        py=clamp(py+dy*h*.08,0,h);
+        held=true;
+        if (key==='color-balloons') {
+          for(const o of objects) if(Math.hypot(px-o.x,py-o.y)<o.radius+15) pop(o);
+        }
+      }
+    }
+    function keyUp(event) {
+      keys.delete(event.key);
+      if (!keys.size) held=!!pointers.size;
+    }
+    window.addEventListener('keydown',keyDown,true);
+    window.addEventListener('keyup',keyUp,true);
     for (const event of ['pointerdown','pointermove','pointerup','pointercancel']) canvas.addEventListener(event,pointer);
     section.append(canvas);
     const observer=new ResizeObserver(resize);
@@ -441,6 +473,8 @@
       disposed=true;
       cancelAnimationFrame(frame);
       observer.disconnect();
+      window.removeEventListener('keydown',keyDown,true);
+      window.removeEventListener('keyup',keyUp,true);
       window.MochiVoice.stop();
       for(const s of Object.values(effects)) s.pause();
     });

@@ -252,6 +252,11 @@
       if (queue.length<2) queue.push(key);
     }
     const down=event=>{
+      if (event.key==='Enter' && event.target===canvas && !event.repeat) {
+        event.preventDefault();
+        showLevels();
+        return;
+      }
       const key=arrows[event.key];
       if(!key || !levels.hidden || document.querySelector('dialog[open]')) return;
       event.preventDefault();event.stopPropagation();
