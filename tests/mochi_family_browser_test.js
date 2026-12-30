@@ -104,7 +104,7 @@ async function create(p,name){
   await press(child,'.tile-stories');
   assert.equal(await child.locator('.circle-card').count(),6);
   await press(child,'.circle-card.today');
-  await child.locator('.lesson').waitFor();
+  await child.locator('.book').waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
@@ -178,7 +178,7 @@ async function create(p,name){
     await page.locator('.child-end').waitFor();
   }
   await child.getByRole('button',{name:/Un cuento antes de dormir/}).click();
-  await child.locator('.lesson').waitFor();
+  await child.locator('.book').waitFor();
   await press(child,'#home');
   await child.locator('.child-end').waitFor();
   assert.equal(await child.getByRole('button',{name:/Un cuento antes de dormir/}).count(),0);

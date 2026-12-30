@@ -36,3 +36,42 @@
         </form>
     </details>
 </section>
+<section class="section card" id="books">
+    <h2>Cuentacuentos</h2>
+    <details>
+        <summary>Nuevo cuento</summary>
+        <form method="post" action="<?= $panel ?>" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+            <div class="fields">
+                <label>Título en español<input name="book_es" required maxlength="90"></label>
+                <label>Title in English<input name="book_en" required maxlength="90"></label>
+            </div>
+            <div id="book-pages">
+                <div class="fields">
+                    <label>Español<textarea name="page_es[]" maxlength="150" required></textarea></label>
+                    <label>English<textarea name="page_en[]" maxlength="150" required></textarea></label>
+                    <label>Ilustración<input type="file" name="picture_0" accept="image/png,image/jpeg,image/webp" required></label>
+                </div>
+            </div>
+            <button type="button" id="add-page" class="button alt">Agregar página</button>
+            <button name="action" value="book" class="button">Guardar borrador</button>
+        </form>
+    </details>
+    <?php foreach ($db->query("SELECT * FROM mochi_programs WHERE type='book' ORDER BY id DESC") as $row):
+        $book=json_decode($row['data'],true,512,JSON_THROW_ON_ERROR); ?>
+        <details>
+            <summary><?= $esc($book['title'][0]) ?> · <?= $row['approved']?'Publicado':'Borrador' ?></summary>
+            <?php foreach ($book['pages'] as $page): ?>
+                <img width="142" alt="" src="<?= $url('mochi-play?media='.$page['file']) ?>">
+                <p><?= $esc($page['text'][0]) ?> · <?= $esc($page['text'][1]) ?></p>
+            <?php endforeach; ?>
+            <?php if (!$row['approved']): ?>
+                <form method="post" action="<?= $panel ?>">
+                    <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                    <input type="hidden" name="book_id" value="<?= (int)$row['id'] ?>">
+                    <button name="action" value="publish-book" class="button">Aprobar y publicar</button>
+                </form>
+            <?php endif; ?>
+        </details>
+    <?php endforeach; ?>
+</section>

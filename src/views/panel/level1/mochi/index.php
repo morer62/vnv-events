@@ -27,7 +27,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($action==='episode' && $admin) {
+        if (in_array($action,['book','publish-book'],true) && $admin) {
+            $programs=new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo());
+            if ($action==='book') $programs->saveBook($ownerId,$_POST);
+            else $programs->publishBook($ownerId,(int)$_POST['book_id']);
+            $notice=$action==='book'?'Borrador guardado.':'Cuento publicado.';
+        } elseif ($action==='episode' && $admin) {
             (new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo()))->saveEpisode($ownerId,$_POST);
             $notice='Video guardado.';
         } elseif ($action === 'family-status' && $admin) {
@@ -80,6 +85,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
         $_SESSION['mochi_parent_notice'] = $notice;
         $anchor = match ($action) {
+            'book','publish-book'=>'#books',
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
@@ -144,7 +150,7 @@ $navigation = [
     ],
 ];
 if ($admin) {
-    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#programs','Videos','videos']];
+    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#programs','Videos','videos'],['#books','Cuentos','book']];
 }
 ?>
 <!doctype html>
@@ -333,6 +339,14 @@ if ($admin) {
             if(field.value) img.src=img.dataset.art+field.value+'.webp';
         });
     }
+    document.getElementById('add-page')?.addEventListener('click',event=>{
+        const pages=document.getElementById('book-pages');
+        const next=pages.firstElementChild.cloneNode(true);
+        next.querySelectorAll('textarea,input').forEach(field=>field.value='');
+        next.querySelector('input').name='picture_'+pages.children.length;
+        pages.append(next);
+        event.target.hidden=pages.children.length>=12;
+    });
     const layout = document.querySelector('.layout');
     const sidebar = document.querySelector('#sidebar');
     const toggle = document.querySelector('.menu-toggle');

@@ -209,7 +209,14 @@
       cards.push(card);
     };
     if (shelf==='stories') {
-      Object.entries(state.stories).forEach(([day,label])=>add('day-'+day,label,artwork('story-'+day)));
+      for (const book of state.books) {
+        const first=book.pages[0];
+        const art=artwork(first.art||'drawn');
+        if(first.file) art.src=base+'mochi-play?media='+first.file;
+        add(book.id,t(...book.title),art);
+      }
+      const next=state.books.findIndex(book=>state.progress[book.id]!==100);
+      if (next>=0) cards[next].classList.add('today');
     } else if (shelf==='games') {
       for (const [key,game] of Object.entries(window.MochiGames.games)) add(key,t(...game.title),artwork(game.art));
     } else {
@@ -443,7 +450,7 @@
       selectedFilm = films ? state.content : null;
       if (films) shelf='videos';
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
-      if (state.phase==='LESSON' || state.phase==='DONE') shelf='stories';
+      if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
       if (state?.time?.finished) shelf='';
     }
@@ -461,7 +468,10 @@
     el('reset').textContent = t('Cambiar nivel', 'Change level');
     el('session').textContent = child || !active ? '' : (state.demo ? t('Prueba · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = films && child ? window.MochiWeekly.play(state.episode,{
+    const content = child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
+      base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},
+      report:input,leave:()=>input('home')
+    }) : films && child ? window.MochiWeekly.play(state.episode,{
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
       progress,report:input,speak,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
     }) : films ? window.MochiVideos.show({
@@ -582,7 +592,7 @@
           initialView = null;
         }
         render(Boolean(data || previous));
-        if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE'].includes(state?.phase)) {
+        if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK'].includes(state?.phase)) {
           speak(voiceFor(data.key));
         } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (child) {

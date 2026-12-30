@@ -297,3 +297,28 @@ p { margin-top: .75rem; font-size: clamp(1.08rem, 2.4vw, 1.4rem); text-wrap: pre
 .favorites summary { padding:22px; font-size:1.25rem; cursor:pointer; }
 .favorites img { width:120px; border-radius:50%; }
 .favorites .circle-card { min-height:160px; }
+
+body:has(.book) { --page:var(--night); color:var(--moon); }
+.book { display:grid; grid-template-rows:1fr auto; min-height:calc(100dvh - 125px); align-items:center; gap:1.2rem; color:var(--moon); }
+.spread { display:grid; width:min(100%,1250px); margin:auto; gap:clamp(14px,3vw,54px); grid-template-columns:1fr 1fr; align-items:center; }
+.book-art { width:100%; height:min(66dvh,600px); object-fit:contain; border-radius:30px; filter:brightness(.86); }
+.book-text { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; font-size:clamp(1.7rem,4vw,4rem); line-height:1.15; gap:.1em .22em; font-weight:500; }
+.book-word { font:inherit; background:transparent; color:inherit; padding:0 .06em; border:0; min-height:72px; }
+.book-word.reading { color:var(--corn); background:#ffffff15; }
+.book-controls { display:flex; gap:1.2rem; justify-content:center; }
+.book-controls button { background:#ffffff18; color:var(--moon); font-size:2rem; }
+.book-controls button:disabled { opacity:.32; }
+.book.good-night { display:flex; justify-content:center; animation:night 4.5s ease-in forwards; }
+@keyframes night { 65% { opacity:1; } 100% { opacity:0; } }
+@media (orientation:portrait) {
+  .spread { grid-template-columns:1fr; }
+  .book-art { height:min(43dvh,470px); }
+  .book-controls { gap:.3rem; }
+  .book-text { font-size:clamp(1.3rem,5vw,3rem); }
+  .book-word { min-height:1.4em; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .book-art { height:49dvh; }
+  .book-text { font-size:1.4rem; }
+  .book-word { min-height:1.4em; }
+}

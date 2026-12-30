@@ -166,7 +166,7 @@ final class MochiSoloService
             $state['revision']=max((int)$row['state_revision'],$state['revision']);
             if ($this->family()) {
                 $clock=new MochiTimeService($this->db());
-                $playing=in_array($state['phase'],['GAME','CONTINUE','LESSON','VIDEO','ARCADE'],true);
+                $playing=in_array($state['phase'],['GAME','CONTINUE','LESSON','VIDEO','ARCADE','BOOK'],true);
                 $state['time']=$clock->tick($row,$touch,$playing,$action);
                 $state['avatar']=$row['avatar'];
                 $state['settings']['calm']=(bool)$row['calm'];
@@ -191,7 +191,7 @@ final class MochiSoloService
                 $state['step']=$row['step'];
                 $state['display_name']=$row['display_name'];
                 $state['progress']=$clock->progress((int)$row['profile_id']);
-                $state['stories']=MochiLesson::stories($row['language']);
+                $state['books']=(new MochiPrograms($this->db()))->books();
                 $state['episodes']=(new MochiPrograms($this->db()))->available($state['progress']);
                 $state['suggestion']=(new MochiParentService($this->db()))->learning((int)$row['owner_id'],(int)$row['profile_id'])['day'];
                 if ($state['time']['finished'] || $action==='next-session') {
@@ -264,7 +264,11 @@ final class MochiSoloService
                 if (in_array($key,['next-session','bedtime'],true)) {
                     if ($key==='next-session' ? !$time['canContinue'] : !$time['canSleep']) throw new DomainException('Session unavailable.');
                     $state=$this->current($token,true,true,$key);
-                    $state['phase']=$key==='bedtime'?'LESSON':'HOME';
+                    $state['phase']=$key==='bedtime'?'BOOK':'HOME';
+                    if ($key==='bedtime') {
+                        $state['book']=$state['books'][0];
+                        $state['content']=$state['book']['id'];
+                    }
                     $state['lesson_state']=MochiLesson::start($state['suggestion']);
                 } elseif ($key==='home' && ($time['grace'] || $time['bedtime'])) {
                     $state=$this->current($token,true,true,'home');
@@ -281,7 +285,7 @@ final class MochiSoloService
                 $event['type']=$key==='bedtime'?'bedtime_start':'session_start';
             } elseif (isset($state['time']) && str_starts_with($key,'progress-')) {
                 $content=substr($key,9);
-                if (($state['content']??'')!==$content || !in_array($state['phase'],['VIDEO','ARCADE'],true)) {
+                if (($state['content']??'')!==$content || !in_array($state['phase'],['VIDEO','ARCADE','BOOK'],true)) {
                     throw new DomainException('Invalid activity.');
                 }
                 $event['type']='content_progress';
@@ -376,12 +380,20 @@ final class MochiSoloService
         $event=['type'=>'home_navigation','requested'=>null,'correct'=>null,'assisted'=>null];
         if ($key==='home') {
             $s['phase']='HOME';
-            unset($s['content'],$s['episode'],$s['word_index']);
+            unset($s['content'],$s['episode'],$s['word_index'],$s['book']);
             $s['game']=null;
             $s['expected']=null;
             return $event;
         }
         if (isset($s['time']) && $s['phase']==='HOME') {
+            foreach ($s['books'] as $book) {
+                if ($book['id']!==$key) continue;
+                $s['phase']='BOOK';
+                $s['book']=$book;
+                $s['content']=$key;
+                $event['type']='content_start';
+                return $event;
+            }
             foreach ($s['episodes'] as $video) {
                 if ($video['id']!==$key) continue;
                 $s['phase']='VIDEO';

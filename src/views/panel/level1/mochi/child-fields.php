@@ -43,5 +43,12 @@ $existing = !empty($fields['username']);
     <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
     <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>
     <p><strong>Que su voz mueva el juego</strong><br>Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.</p>
+    <label>Lectura de cuentos
+        <select name="read_aloud">
+            <option value="1" <?= ($fields['read_aloud']??1)?'selected':'' ?>>Mochi lee</option>
+            <option value="0" <?= ($fields['read_aloud']??1)?'':'selected' ?>>Lo leo yo</option>
+        </select>
+    </label>
+    <label class="bedtime"><input name="bedtime_music" type="checkbox" value="1" <?= ($fields['bedtime_music']??1)?'checked':'' ?>> Música de fondo</label>
     <label class="bedtime"><input name="bedtime" type="checkbox" value="1" <?= ($fields['bedtime']??1)?'checked':'' ?>> Cuento antes de dormir</label>
 </div>

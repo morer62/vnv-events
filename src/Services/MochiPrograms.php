@@ -90,6 +90,39 @@ final class MochiPrograms
             ->execute([json_encode($row,JSON_THROW_ON_ERROR)]);
     }
 
+    public function books(): array
+    {
+        $books=json_decode(file_get_contents(dirname(__DIR__,2).'/content/mochi/books.json'),true,512,JSON_THROW_ON_ERROR);
+        $custom=$this->db->query("SELECT data FROM mochi_programs WHERE type='book' AND approved=1 ORDER BY id");
+        foreach ($custom as $row) $books[]=json_decode($row['data'],true,512,JSON_THROW_ON_ERROR);
+        return $books;
+    }
+
+    public function saveBook(int $admin,array $input): void
+    {
+        if ((new MochiFamilyService($this->db))->adult($admin)!==1) throw new DomainException('Administrator required.');
+        $title=[trim($input['book_es']??''),trim($input['book_en']??'')];
+        if (in_array('',$title,true) || max(array_map('mb_strlen',$title))>90) throw new DomainException('Revisa el título.');
+        $pages=[];
+        $es=$input['page_es']??[];
+        $en=$input['page_en']??[];
+        if (!is_array($es)||!is_array($en)||count($es)<1||count($es)>12||count($en)!==count($es)) throw new DomainException('Revisa las páginas.');
+        foreach ($es as $i=>$spanish) {
+            $text=[trim($spanish),trim($en[$i]??'')];
+            if (in_array('',$text,true) || max(array_map('mb_strlen',$text))>150) throw new DomainException('Revisa el texto.');
+            $pages[]=['text'=>$text,'file'=>self::upload('picture_'.$i,'image')];
+        }
+        $book=['id'=>'story-'.bin2hex(random_bytes(8)),'title'=>$title,'pages'=>$pages];
+        $this->db->prepare("INSERT INTO mochi_programs(type,data,approved) VALUES('book',?,0)")
+            ->execute([json_encode($book,JSON_THROW_ON_ERROR)]);
+    }
+
+    public function publishBook(int $admin,int $id): void
+    {
+        if ((new MochiFamilyService($this->db))->adult($admin)!==1) throw new DomainException('Administrator required.');
+        $this->db->prepare("UPDATE mochi_programs SET approved=1 WHERE type='book' AND id=?")->execute([$id]);
+    }
+
     public function serve(string $file): never
     {
         $dir=dirname(__DIR__,3).'/private/learning-media';
