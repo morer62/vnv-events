@@ -50,7 +50,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };

@@ -29,7 +29,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=piano-1">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=letters-2">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
@@ -46,10 +46,10 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/draw-art.js') ?>?v=4" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw-store.js') ?>?v=2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=shelf-20261230" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=back" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=letters-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/missions.js') ?>?v=1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=back" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=piano-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=letters-2" defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

@@ -208,7 +208,29 @@ async function create(p,name){
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'.circle-card:nth-child(1)');
-  await child.locator('.workpad').waitFor();
+  const letters=child.locator('.studio .workpad');
+  await letters.waitFor();
+  const done=child.getByRole('button',{name:'✓ Listo'});
+  assert(await done.isDisabled());
+  const box=await letters.boundingBox();
+  const move=(x,y)=>child.mouse.move(box.x+x*box.width,box.y+y*box.height);
+  await move(.5,.46);
+  await child.mouse.down();
+  await move(.53,.46);
+  await child.mouse.up();
+  // Even a stroke across every guide must leave the child in control of completion.
+  await move(.22,.26);
+  await child.mouse.down();
+  for (let i=0;i<16;i++) {
+    const y=.26+i*.032;
+    await move(i%2===0?.78:.22,y);
+    await move(i%2===0?.22:.78,y);
+  }
+  await child.mouse.up();
+  assert(await letters.isVisible());
+  assert(await done.isEnabled());
+  await done.tap();
+  await child.locator('.finish-screen').waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');

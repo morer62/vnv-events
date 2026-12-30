@@ -34,51 +34,78 @@
       });
     };
     function letters() {
+      panel.classList.add('letter-trace');
       const chars=Array.from(new Set(ui.name.toUpperCase().match(/\p{L}/gu)||['M']));
       const canvas=node('canvas','workpad');
       canvas.width=canvas.height=480;
       const ctx=canvas.getContext('2d',{willReadFrequently:true});
       const show=node('div','letter-picker');
-      let chosen=chars[0],points=[],index=0;
-      const reached=new Set();
-      const reset=letter=>{
+      let chosen=chars[0],pointer=null;
+      const done=button('✓ '+t('Listo','Done'),()=>finish(chosen));
+      done.disabled=true;
+
+      function reset(letter) {
+        if (pointer!==null || waiting) return;
         chosen=letter;
-        reached.clear();
-        index=0;
-        ctx.fillStyle='#fff';ctx.fillRect(0,0,480,480);
-        ctx.font='600 340px Fredoka';ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.strokeStyle='#a9d0ea';ctx.lineWidth=2;
+        done.disabled=true;
+        for (const item of show.children) item.setAttribute('aria-pressed',String(item.textContent===letter));
+        ctx.fillStyle='#fff';
+        ctx.fillRect(0,0,480,480);
+        ctx.font='600 340px Fredoka';
+        ctx.textAlign='center';
+        ctx.textBaseline='middle';
+        ctx.fillStyle='#dcebe1';
+        ctx.fillText(letter,240,248,420);
+        ctx.strokeStyle='#a9d0ea';
+        ctx.lineWidth=2;
         ctx.strokeText(letter,240,248,420);
+
+        // Use the filled letter for the guide. A thin outline can fall between samples.
         const pixels=ctx.getImageData(0,0,480,480).data;
-        points=[];
-        for (let y=90;y<412;y+=30) for (let x=24;x<460;x+=24) {
-          const p=(y*480+x)*4;
-          if (pixels[p]<225) points.push([x,y]);
+        const stars=[];
+        for (let y=12;y<468;y+=6) for (let x=12;x<468;x+=6) {
+          if (pixels[(y*480+x)*4]!==220 || stars.some(([sx,sy])=>Math.hypot(sx-x,sy-y)<42)) continue;
+          stars.push([x,y]);
         }
-        if (!points.length) points=[[240,220]];
-        ctx.fillStyle='#dcebe1';ctx.fillText(letter,240,248,420);
-        for (const [x,y] of points) {
-          ctx.fillStyle='#f6d88a';
+        ctx.fillStyle='#f6d88a';
+        for (const [x,y] of stars) {
           ctx.beginPath();
-          for(let i=0;i<10;i++){const angle=i*Math.PI/5-Math.PI/2,r=i%2?5:11;ctx.lineTo(x+r*Math.cos(angle),y+r*Math.sin(angle));}
+          for (let i=0;i<10;i++) {
+            const angle=i*Math.PI/5-Math.PI/2, radius=i%2?5:11;
+            ctx.lineTo(x+radius*Math.cos(angle),y+radius*Math.sin(angle));
+          }
           ctx.fill();
         }
         speak(letter);
+      }
+
+      for (const char of chars) show.append(button(char,()=>reset(char)));
+      function trace(event,first=false) {
+        const box=canvas.getBoundingClientRect();
+        const x=(event.clientX-box.left)*480/box.width;
+        const y=(event.clientY-box.top)*480/box.height;
+        if (first) ctx.moveTo(x,y);
+        ctx.lineTo(x,y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+      }
+      canvas.onpointerdown=event=>{
+        if (pointer!==null || waiting || event.button!==0) return;
+        event.preventDefault();
+        pointer=event.pointerId;
+        canvas.setPointerCapture(pointer);
+        ctx.strokeStyle='#176550';
+        ctx.lineWidth=22;
+        ctx.lineCap='round';
+        ctx.beginPath();
+        trace(event,true);
+        done.disabled=false;
       };
-      for(const char of chars) show.append(button(char,()=>reset(char)));
-      const trace=e=>{
-        const r=canvas.getBoundingClientRect();
-        const x=(e.clientX-r.left)*480/r.width,y=(e.clientY-r.top)*480/r.height;
-        ctx.fillStyle='#176550';ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();
-        points.forEach(([xx,yy],i)=>{
-          if (!reached.has(i)&&Math.hypot(xx-x,yy-y)<30) {reached.add(i);index++;}
-        });
-        if (index>=Math.ceil(points.length*.6)) finish(chosen);
-      };
-      canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);trace(e);};
-      canvas.onpointermove=e=>{if(e.buttons) trace(e);};
-      panel.append(show,canvas,button('✓ '+t('Listo','Done'),()=>{if(index)finish(chosen);}));
-      document.fonts.ready.then(()=>{if(!disposed) reset(chosen);});
+      canvas.onpointermove=event=>{if (pointer===event.pointerId) trace(event);};
+      canvas.onlostpointercapture=event=>{if (pointer===event.pointerId) pointer=null;};
+      panel.append(show,canvas,done);
+      document.fonts.ready.then(()=>{if(!disposed && done.disabled) reset(chosen);});
     }
     function write() {
       const choices=ui.words;
