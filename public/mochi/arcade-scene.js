@@ -13,6 +13,7 @@ window.MochiScene = ({
   escucha,
   rr,
   bola,
+  S,
   M,
   ORDEN,
   IC,
@@ -190,6 +191,39 @@ window.MochiScene = ({
     const image = images[key];
     if (image.naturalWidth) ctx.drawImage(image, cx - d / 2, cy - d / 2, d, d);
   }
+  function landscape(offset=0) {
+    const scenery=M[ORDEN[world]];
+    const sky=ctx.createLinearGradient(0,0,0,h);
+    sky.addColorStop(0,scenery.c[0]);
+    sky.addColorStop(.65,scenery.c[1]);
+    sky.addColorStop(1,scenery.c[2]);
+    rect(0,0,w,h,sky);
+    const ground=h*.85;
+    const span=Math.max(85,Math.min(w*.24,h*.36));
+    for (let layer=0; layer<2; layer++) {
+      const step=span*(layer?1:1.4);
+      const shift=offset*(layer?.28:.11);
+      const first=Math.floor(shift/step);
+      for (let i=-1;i<=w/step+1;i++) {
+        const cx=i*step-shift%step;
+        const height=(layer?.13:.22)*h;
+        ctx.fillStyle=scenery.mon[layer];
+        ctx.beginPath();
+        ctx.ellipse(cx,ground,step*.8,height*(.7+.23*Math.cos(i+first)),0,Math.PI,2*Math.PI);
+        ctx.fill();
+      }
+    }
+    rect(0,ground,w,h-ground,scenery.a);
+    rect(0,ground+14,w,h-ground,scenery.b);
+    const items=scenery.p.filter(key=>key!=='mochiCartel');
+    const shift=offset*.35;
+    for (let i=-1;i<=w/span+1;i++) {
+      const item=S[items[(i+1+Math.floor(shift/span))%items.length]];
+      const height=span*(i%2?.84:1.04);
+      const width=height*item.width/item.height;
+      ctx.drawImage(item,i*span-shift%span+span*.5-width*.5,ground-height*.91,width,height);
+    }
+  }
   function city() {
     const row = neighborhoods[zone];
     const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -252,7 +286,7 @@ window.MochiScene = ({
     session.oye = false;
     $('pide').classList.remove('on');
     boost = spoken ? 4 : 2;
-    if (game === 'blocks') launch(x, h - 70, 2);
+    if (game === 'blocks' && balls.length===1) launch(x, h - 74, 2);
     if (game === 'bouncing-ball') velocity = -Math.sqrt(h) * 22;
     if (game === 'color-balloons')
       for (const o of objects) if (o.color === requested || requested < 0) pop(o);
@@ -359,6 +393,7 @@ window.MochiScene = ({
         : t('¡Ganaste!', 'You won!')
       : t('¡Casi!', 'So close!');
     $('fsub').textContent = reason;
+    if (game==='blocks') blockSummary();
     $('est').innerHTML = IC.e.repeat(3);
     [...$('est').children].forEach((item, i) => {
       if (i < e) setTimeout(() => item.classList.add('on'), 220 + 320 * i);
@@ -518,8 +553,8 @@ window.MochiScene = ({
   function deflect(ball, obstacle) {
     const dx = ball.x - obstacle.x,
       dy = ball.y - obstacle.y;
-    const overlapX = obstacle.width / 2 + 8 - Math.abs(dx);
-    const overlapY = obstacle.height / 2 + 8 - Math.abs(dy);
+    const overlapX = obstacle.width / 2 + ballRadius - Math.abs(dx);
+    const overlapY = obstacle.height / 2 + ballRadius - Math.abs(dy);
     if (overlapX <= 0 || overlapY <= 0) return false;
     if (overlapX < overlapY) {
       const side = dx >= 0 ? 1 : -1;
@@ -538,11 +573,13 @@ window.MochiScene = ({
     ['000010000', '000111000', '000111000', '000111000', '001111100', '011010110', '010010010'],
     ['010000010', '111000111', '111111111', '111111111', '111101111', '111101111', '111101111'],
   ];
+  const ballRadius=18;
+  let picture=[],readyBall=false;
   function board() {
     const pattern = patterns[(nivel - 1) % patterns.length];
     const cellW = Math.min(w * 0.1, h * 0.094),
       cellH = Math.min(h * 0.06, w * 0.065);
-    const top = Math.max(112, h * 0.18);
+    const top = Math.max(h<500?92:115,h*.18);
     for (let j = 0; j < pattern.length; j++)
       for (let i = 0; i < 9; i++) {
         if (pattern[j][i] === '0') continue;
@@ -555,35 +592,92 @@ window.MochiScene = ({
           width: cellW - 3,
           height: cellH - 3,
           color: colors[(j + world) % 6],
-          type: type < 3 ? type : -1,
+          col:i,row:j,
           solid: world >= 2 && type === 8,
         });
       }
     need = objects.length;
-    barSize = Math.min(w * 0.34, 140) * (difficult() ? 1 : 1.35);
-    launch(x, h - 74, 1);
+    picture=[...objects];
+    barSize=Math.min(w*.34,140)*1.4*(1-world*.09)*(difficult()?1:1.22);
+    readyBall=true;
+  }
+  function toyBlock(surface,x,y,width,height,color) {
+    const round=Math.min(8,height*.23);
+    const face=height*.82;
+    function part(top,depth,paint) {
+      surface.fillStyle=paint;
+      rr(surface,x,top,width,depth,round);
+      surface.fill();
+    }
+    part(y,height,color);
+    part(y,height,'#1926434d');
+    part(y,face,color);
+    part(y+1,face*.32,'#ffffff52');
+    const stud=Math.min(width*.15,height*.18);
+    for (const center of [.28,.72]) {
+      surface.beginPath();
+      surface.ellipse(x+width*center,y+face*.46,stud,stud*.68,0,0,Math.PI*2);
+      surface.fillStyle='#ffffffa3';
+      surface.fill();
+      surface.lineWidth=1.4;
+      surface.strokeStyle='#26365136';
+      surface.stroke();
+    }
+  }
+  function blockSummary() {
+    const canvas=$('picture');
+    const surface=canvas.getContext('2d');
+    surface.clearRect(0,0,canvas.width,canvas.height);
+    for (const brick of picture) {
+      toyBlock(surface,brick.col*40,brick.row*26,38,24,brick.used?brick.color:'#9faeb8');
+    }
+  }
+  function missingBlocks() {
+    const left=objects.length;
+    return left===1?t('Te faltó 1 bloque','1 block to go'):t('Te faltaron '+left+' bloques',left+' blocks to go');
+  }
+  function serve() {
+    if (!readyBall || J.modo!=='juega') return;
+    readyBall=false;
+    invulnerable=freeze=0;
+    messageTime=0;
+    launch(x,h-53-ballRadius,1);
+    son.bum();
   }
   function blocks(dt) {
     const bar = barSize * (extra > 0 ? 1.55 : 1);
     x = clamp(px, bar / 2, w - bar / 2);
-    rect(x - bar / 2, h - 53, bar, 18, hue, 8);
+    const left=x-bar/2;
+    rect(left,h-53,bar,21,'#104936',10);
+    rect(left,h-53,bar,16,extra?'#ed9231':hue,8);
+    rect(left+6,h-51,bar-12,5,'#ffffff78',3);
     for (const o of objects) {
-      rect(o.x - o.width / 2, o.y - o.height / 2, o.width, o.height, o.color, 6);
-      if (o.type >= 0) star(o.x, o.y, Math.min(8, o.height * 0.3), '#ffe88f');
+      toyBlock(ctx,o.x-o.width/2,o.y-o.height/2,o.width,o.height,o.color);
       if (o.solid) rect(o.x - o.width * 0.4, o.y - 2, o.width * 0.8, 4, '#fff');
+    }
+    if (readyBall) {
+      const label=t('Toca o pulsa OK','Tap or press OK');
+      ctx.font='600 '+Math.min(23,w*.048)+'px Fredoka';
+      ctx.textAlign='center';
+      const width=ctx.measureText(label).width+34;
+      rect(w/2-width/2,h-135,width,38,'#183552',19);
+      ctx.fillStyle='white';
+      ctx.fillText(label,w/2,h-109);
+      ctx.textAlign='start';
+      bola(ctx,x,h-53-ballRadius,ballRadius,'#fff','#f6d88a','#f09830');
     }
     for (const b of balls) {
       b.x += b.dx * dt;
       b.y += b.dy * dt;
-      if (b.x < 9 || b.x > w - 9) {
+      if (b.x < ballRadius || b.x > w-ballRadius) {
         b.dx *= -1;
-        b.x = clamp(b.x, 9, w - 9);
+        b.x = clamp(b.x,ballRadius,w-ballRadius);
       }
-      if (b.y < 12) {
+      if (b.y < ballRadius) {
         b.dy = Math.abs(b.dy);
-        b.y = 12;
+        b.y = ballRadius;
       }
-      if (b.dy > 0 && b.y >= h - 63 && b.y <= h - 37 && Math.abs(b.x - x) < bar / 2 + 9) {
+      if (b.dy > 0 && b.y >= h - 53-ballRadius && b.y <= h-40 && Math.abs(b.x-x)<bar/2+ballRadius) {
         let angle = clamp((b.x - x) / (bar / 2), -1, 1) * 1.18;
         // A centered return aims at a remaining brick instead of bouncing in an empty column.
         if (Math.abs(angle) < 0.15 && objects.length) {
@@ -591,7 +685,7 @@ window.MochiScene = ({
           angle = Math.atan2(target.x - b.x, Math.max(1, b.y - target.y));
         }
         const speed = Math.hypot(b.dx, b.dy);
-        b.y = h - 64;
+        b.y = h-53-ballRadius;
         b.dx = Math.sin(angle) * speed;
         b.dy = -Math.cos(angle) * speed;
         son.bum();
@@ -600,31 +694,40 @@ window.MochiScene = ({
         b.lost = true;
         continue;
       }
-      const o = objects.find((item) => !item.used && deflect(b, item));
+      const o = objects.find(item=>!item.used && (boost
+        ? Math.abs(item.x-b.x)<item.width/2+ballRadius && Math.abs(item.y-b.y)<item.height/2+ballRadius
+        : deflect(b,item)));
       if (o) {
-        if (boost > 0) b.dy = -Math.abs(b.dy);
+
         if (o.solid && !boost) o.solid = false;
         else {
           o.used = true;
           stars++;
-          spark(o.x, o.y, o.color);
-          if (o.type >= 0) bursts.push({ x: o.x, y: o.y, type: o.type });
+          spark(o.x,o.y,o.color,14);
+          if (stars%8===0) bursts.push({x:o.x,y:o.y,type:((stars/8)-1)%3});
           son.estrella();
         }
       }
-      circle(b.x, b.y, 9, boost ? '#ff6d42' : '#fff');
-      circle(b.x - 2, b.y - 2, 5, '#f6d88a');
+      if (boost) {
+        for (let i=1;i<=4;i++) circle(b.x-b.dx*i*.012,b.y-b.dy*i*.012,ballRadius-i*2,'#ff542b70');
+      }
+      bola(ctx,b.x,b.y,ballRadius,'#fff',boost?'#ffdc48':'#f6d88a',boost?'#ec3327':'#f09830');
     }
     balls = balls.filter((b) => !b.lost);
     objects = objects.filter((o) => !o.used);
     for (const gift of bursts) {
       gift.y += dt * 135;
       circle(gift.x, gift.y, 19, '#fff');
-      star(gift.x, gift.y, 13, colors[gift.type]);
-      if (gift.y > h - 72 && Math.abs(gift.x - x) < bar / 2 + 19 && !gift.used) {
+      if (gift.type===0) rect(gift.x-15,gift.y-5,30,10,hue,5);
+      if (gift.type===1) for (const dx of [-9,0,9]) circle(gift.x+dx,gift.y,5,'#368fc8');
+      if (gift.type===2) {
+        circle(gift.x,gift.y,12,'#ef5932');
+        circle(gift.x,gift.y+3,7,'#ffdb53');
+      }
+      if (gift.y > h - 72 && gift.y<h-28 && Math.abs(gift.x - x) < bar / 2 + 19 && !gift.used) {
         gift.used = true;
         if (gift.type === 0) extra = 7;
-        if (gift.type === 1) launch(x, h - 74, 2);
+        if (gift.type === 1 && balls.length===1) launch(x,h-74,2);
         if (gift.type === 2) boost = 5;
         son.turbo();
       }
@@ -633,9 +736,13 @@ window.MochiScene = ({
     score = '★ ' + stars + '/' + need;
     progress = stars / need;
     if (!objects.length) finish(true, t('¡Completaste el dibujo!', 'Picture completed!'));
-    else if (!balls.length) {
-      lose(t('Bloques que faltan ', 'Blocks left ') + objects.length);
-      if (J.modo === 'juega') launch(x, h - 74, 1);
+    else if (!balls.length && !readyBall) {
+      lose(missingBlocks());
+      if (J.modo==='juega') {
+        readyBall=true;
+        bursts=[];
+        boost=0;
+      }
     }
   }
   function platforms() {
@@ -856,7 +963,7 @@ window.MochiScene = ({
     }
     if (session.mudo && !tune.paused) tune.pause();
     if (!session.mudo && game === 'flight' && tune.paused && settings.volume) tune.play().catch(() => {});
-    elapsed += dt;
+    if (game!=='blocks' || !readyBall) elapsed += dt;
     spawn -= dt;
     if (elapsed > 12 && !asked) challenge();
     if (timer > 0) {
@@ -868,7 +975,8 @@ window.MochiScene = ({
     boost = Math.max(0, boost - dt);
     extra = Math.max(0, extra - dt);
     messageTime = Math.max(0, messageTime - dt);
-    rect(0, 0, w, h, game === 'stars' ? '#1f2a4d' : M[ORDEN[world]].c[1]);
+    if (game==='blocks') landscape();
+    else rect(0, 0, w, h, game === 'stars' ? '#1f2a4d' : M[ORDEN[world]].c[1]);
     games[game](dt);
     if (J.modo !== 'juega') return;
     for (const p of particles) {
@@ -876,11 +984,12 @@ window.MochiScene = ({
       p.x += p.dx * dt;
       p.dy += dt * 220;
       p.life -= dt;
-      circle(p.x, p.y, 4, p.color);
+      if (game==='blocks') rect(p.x,p.y,7,6,p.color,1);
+      else circle(p.x, p.y, 4, p.color);
     }
     particles = particles.filter((p) => p.life > 0);
     if (elapsed > 72) {
-      if (game === 'blocks') finish(false, t('Bloques que faltan ', 'Blocks left ') + objects.length);
+      if (game === 'blocks' && !readyBall) finish(false,missingBlocks());
       if (game === 'bouncing-ball') finish(false, t('Altura ', 'Height ') + points + '/' + need);
       if (game === 'stars') finish(false, t('Marcianos que faltan ', 'Aliens left ') + (need - points));
     }
@@ -890,6 +999,7 @@ window.MochiScene = ({
       return;
     e.preventDefault();
     keys.add(k);
+    if (game==='blocks' && !e.repeat && (k==='Enter' || k===' ')) serve();
     const dx = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0;
     const dy = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0;
     px = clamp(px + dx * w * 0.07, 0, w);
@@ -913,6 +1023,10 @@ window.MochiScene = ({
     if (e.type === 'pointerdown') {
       audio();
       cv.setPointerCapture(e.pointerId);
+      if (game==='blocks' && readyBall) {
+        x=clamp(px,barSize/2,w-barSize/2);
+        serve();
+      }
       if (game === 'color-balloons')
         for (const o of objects) if (Math.hypot(px - o.x, py - o.y) < o.radius + 10) pop(o);
     }
@@ -936,6 +1050,12 @@ window.MochiScene = ({
     // A missing illustration can still use the colored circle in art().
     assets: Promise.all(Object.values(images).map(img => img.decode?.().catch(() => {}))),
     portrait: MOCHI,
+    resultData:()=>game==='blocks'?picture.map(o=>!!o.used):null,
+    restoreResult(data) {
+      if (game!=='blocks' || !Array.isArray(data)) return;
+      picture.forEach((o,i)=>{o.used=data[i]===true;});
+      blockSummary();
+    },
     get nivel() {
       return nivel;
     },

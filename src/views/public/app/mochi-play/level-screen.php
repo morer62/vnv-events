@@ -23,11 +23,11 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=ok-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=blocks-2">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=ok-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=blocks-1" defer></script>
     <?php if ($arcade): ?>
-        <script src="<?= $base ?>arcade-scene.js?v=loader1" defer></script>
+        <script src="<?= $base ?>arcade-scene.js?v=blocks-1" defer></script>
     <?php else: ?>
         <script src="<?= $base ?><?= $game ?>-scene.js?v=loader1" defer></script>
     <?php endif; ?>
@@ -57,7 +57,7 @@ header('Cache-Control: private, no-store');
 <button class="pide" id="pide"><span></span><img alt=""></button>
 <div class="capa on" id="menu"><div class="mapa" id="mapa"><div class="lienzo" id="lienzo"></div></div><div class="fila abajo"><button class="gran" id="jugar"></button><button class="sec" id="mic"></button></div></div>
 <div class="capa" id="fin" role="status"><div class="centro">
- <img class="rana" id="r2" alt=""><svg class="copa" viewBox="0 0 200 200"><path d="M46 40H14c0 44 18 66 46 68M154 40h32c0 44-18 66-46 68" fill="none" stroke="#e09a00" stroke-width="14" stroke-linecap="round"/><path d="M42 22h116c4 66-12 104-58 112C54 126 38 88 42 22z" fill="#ffd23f"/><path d="M58 32h22c-2 40 4 70 12 88-24-12-36-46-34-88z" fill="#fff3a8"/><path d="M88 130h24v28H88z" fill="#e09a00"/><path d="M60 156h80v26H60z" fill="#176550"/></svg><h1 id="ftit"></h1><p class="fsub" id="fsub"></p><div class="estrellas" id="est"></div><?php if ($game === 'cars'): ?><div class="podio" id="podio"></div><?php endif; ?>
+ <img class="rana" id="r2" alt=""><svg class="copa" viewBox="0 0 200 200"><path d="M46 40H14c0 44 18 66 46 68M154 40h32c0 44-18 66-46 68" fill="none" stroke="#e09a00" stroke-width="14" stroke-linecap="round"/><path d="M42 22h116c4 66-12 104-58 112C54 126 38 88 42 22z" fill="#ffd23f"/><path d="M58 32h22c-2 40 4 70 12 88-24-12-36-46-34-88z" fill="#fff3a8"/><path d="M88 130h24v28H88z" fill="#e09a00"/><path d="M60 156h80v26H60z" fill="#176550"/></svg><h1 id="ftit"></h1><p class="fsub" id="fsub"></p><div class="estrellas" id="est"></div><?php if ($game === 'blocks'): ?><canvas id="picture" width="360" height="182" aria-hidden="true"></canvas><?php endif; ?><?php if ($game === 'cars'): ?><div class="podio" id="podio"></div><?php endif; ?>
  <div class="fila"><button class="gran" id="sig"></button><button class="gran" id="otra"></button><button class="sec" id="amapa"></button></div></div></div>
 <canvas id="fiesta"></canvas>
 </body>

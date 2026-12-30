@@ -534,7 +534,7 @@
         if (demo) tell('result');
         else {
           requestAnimationFrame(()=>tell('place',{screen:'result',level:n,result:{
-            stars,title:$('ftit').textContent,subtitle:$('fsub').textContent,
+            stars,data:game.resultData?.(),title:$('ftit').textContent,subtitle:$('fsub').textContent,
             next:$('sig').style.display!=='none',style:$('fin').className
           }}));
           waiting = true;
@@ -946,6 +946,7 @@
         J.modo='fin';
         const {title,subtitle,stars,next,style}=place.result;
         $('fin').className=style;
+        game.restoreResult?.(place.result.data);
         $('ftit').textContent=title;
         $('fsub').textContent=subtitle;
         $('est').innerHTML=IC.e.repeat(3);

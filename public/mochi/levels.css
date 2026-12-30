@@ -308,6 +308,18 @@ body:has(#fin.on) .hud .pista {
   box-shadow:0 5px 0 #935a22,0 0 24px 8px #ffe57dba;
 }
 .capa.on :is(#jugar,#otra,#sig,#amapa,#mic):active { transform:scale(1.02); }
+
+.blocks #fin #picture { position:static; display:block; margin:0 auto 15px; width:min(65vw,45dvh,360px); height:auto; }
+body:has(#fin.on) #c { visibility:hidden; }
+.blocks #fin .rana,.blocks #fin .copa { height:min(12dvh,100px); }
+.blocks #fin .estrellas svg { width:clamp(26px,6dvh,65px); }
+.blocks #fin h1 { font-size:clamp(1.6rem,6dvh,3.6rem); }
+.blocks #fin .fsub { margin:6px 0; font-size:clamp(1.15rem,3.6dvh,2.3rem); }
+@media (max-height:520px) {
+  .blocks #fin .rana,.blocks #fin .copa { display:none; }
+  .blocks #fin #picture { width:34dvh; margin-bottom:8px; }
+  .blocks #fin .estrellas { margin:4px 0; }
+}
 #cocheMapa {
   position: absolute;
   width: 108px;
