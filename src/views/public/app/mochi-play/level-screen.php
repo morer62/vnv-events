@@ -12,7 +12,8 @@ if (!is_string($game) || !isset(\App\Services\MochiActivities::LEVELS[$game]) ||
 $english = ($_SESSION['mochi_solo']['language'] ?? $_GET['lang'] ?? 'es') === 'en';
 $base = MochiPlaySite::path('mochi/');
 $pond = $game === 'leap';
-$arcade = !$pond && $game !== 'cars';
+$endless = in_array($game, \App\Services\MochiActivities::ENDLESS, true);
+$arcade = !$pond && !$endless && $game !== 'cars';
 header('Permissions-Policy: camera=(), microphone='.($child ? '(self)' : '()').', geolocation=()');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Cache-Control: private, no-store');
@@ -23,13 +24,14 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=maps-2">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=endless-1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=maps-2" defer></script>
+    <script src="<?= $base ?>friends.js?v=endless-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=endless-1" defer></script>
     <?php if ($arcade): ?>
         <script src="<?= $base ?>arcade-scene.js?v=flight-1" defer></script>
     <?php else: ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=loader1" defer></script>
+        <script src="<?= $base ?><?= $game ?>-scene.js?v=endless-1" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">
@@ -39,7 +41,10 @@ header('Cache-Control: private, no-store');
 <canvas id="c" tabindex="0" aria-label="<?= $pond ? ($english ? 'Lily Leap' : 'Salta hojas') : ($english ? 'Cars' : 'Carritos') ?>"></canvas>
 <div class="hud">
  <button class="volver" id="volver"><svg width="24" height="20" viewBox="0 0 24 20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 3 10l7 7M4 10h18"/></svg><span></span></button>
-<?php if ($arcade): ?>
+<?php if ($endless): ?>
+ <b class="tope" id="lugar"></b><div class="pista"><i id="barra"></i></div><b class="tope b" id="luego"></b>
+ <div class="dato">★ <span id="mon">0</span></div>
+<?php elseif ($arcade): ?>
  <div class="pista"><i id="barra"></i></div>
  <div class="dato lugar" id="lugar"></div>
  <div class="dato" id="mon"></div>
@@ -55,10 +60,11 @@ header('Cache-Control: private, no-store');
  <button class="redondo" id="son" aria-label="<?= $english ? 'Sound' : 'Sonido' ?>"></button>
 </div>
 <button class="pide" id="pide"><span></span><img alt=""></button>
-<div class="capa on" id="menu"><div class="mapa" id="mapa"><div class="lienzo" id="lienzo"></div></div><div class="fila abajo"><button class="gran" id="jugar"></button><button class="sec" id="mic"></button></div></div>
+<div class="capa on" id="menu"><div class="mapa" id="mapa"><div class="lienzo" id="lienzo"></div></div><div class="fila abajo"><button class="gran" id="jugar"></button><button class="sec" id="mic"></button><button class="sec" id="ropab" hidden></button></div></div>
+<div class="capa" id="ropa"><div class="centro"><h1 id="ropat"></h1><div id="amigos"></div><button class="gran" id="listo"></button></div></div>
 <div class="capa" id="fin" role="status"><div class="centro">
  <img class="rana" id="r2" alt=""><svg class="copa" viewBox="0 0 200 200"><path d="M46 40H14c0 44 18 66 46 68M154 40h32c0 44-18 66-46 68" fill="none" stroke="#e09a00" stroke-width="14" stroke-linecap="round"/><path d="M42 22h116c4 66-12 104-58 112C54 126 38 88 42 22z" fill="#ffd23f"/><path d="M58 32h22c-2 40 4 70 12 88-24-12-36-46-34-88z" fill="#fff3a8"/><path d="M88 130h24v28H88z" fill="#e09a00"/><path d="M60 156h80v26H60z" fill="#176550"/></svg><h1 id="ftit"></h1><p class="fsub" id="fsub"></p><div class="estrellas" id="est"></div><?php if ($game === 'blocks'): ?><canvas id="picture" width="360" height="182" aria-hidden="true"></canvas><?php endif; ?><?php if ($game === 'cars'): ?><div class="podio" id="podio"></div><?php endif; ?>
- <div class="fila"><button class="gran" id="sig"></button><button class="gran" id="otra"></button><button class="sec" id="amapa"></button></div></div></div>
+ <div class="fila"><button class="gran" id="sig"></button><button class="gran" id="otra"></button><button class="sec" id="cambia" hidden></button><button class="sec" id="amapa"></button></div></div></div>
 <canvas id="fiesta"></canvas>
 </body>
 </html>

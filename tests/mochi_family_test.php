@@ -70,6 +70,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/activities.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/module-time.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/free-play.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/persistent-play.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/endless-games.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/missions.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/programs.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/album.sql'));

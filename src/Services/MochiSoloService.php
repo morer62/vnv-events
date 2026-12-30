@@ -429,11 +429,19 @@ final class MochiSoloService
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiChallenges($this->db()))->fly($profile,$state,$key,$percent);
                 $event['type']=$key;
+            } elseif (isset($state['time']) && $state['phase']==='ARCADE' && in_array($state['content'],MochiActivities::ENDLESS,true)
+                && in_array($key,['friend-choose','friend-map','friend-advance','friend-save'],true)) {
+                $profile=(int)$this->session($token)['profile_id'];
+                if (!preg_match('/^[1-9][0-9]{0,8}$/D',$label)) throw new DomainException('Invalid level.');
+                $activities=new MochiActivities($this->db());
+                $activities->saveEndless($state,$profile,substr($key,7),(int)$label,$percent,$sequence);
+                $state['map_progress']=$activities->progress($profile);
+                $event['type']=$key;
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && isset(MochiActivities::LEVELS[$state['content']]) &&
                 in_array($key,['map-start','map-result'],true)) {
                 $profile=(int)$this->session($token)['profile_id'];
                 $activities=new MochiActivities($this->db());
-                if (!preg_match('/^[1-9][0-9]?$/D',$label)) throw new DomainException('Invalid level.');
+                if (!preg_match('/^[1-9][0-9]{0,8}$/D',$label)) throw new DomainException('Invalid level.');
                 if ($key==='map-start' && $state['time']['seconds']===0) {
                     $event['type']='rest';
                 } elseif ($key==='map-start') {
@@ -624,7 +632,7 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=$key==='map-result'?$percent:max($percent,$state['progress'][$progressKey]??0);
                     }
-                    $atBoundary=$event['type']==='rest' || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
+                    $atBoundary=$event['type']==='rest' || ($key==='friend-advance' && ((int)$label)%5===0) || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
                         || ($state['phase']==='VIDEO' && $percent===100);
                     if ($atBoundary && $state['time']['seconds']===0) {
                         $state=$this->current($token,true,true,'start',$state);

@@ -933,3 +933,14 @@ body:has(.dj-booth) { --page:#fff2dc; }
   .child-shelf.studio .circles { gap:6px 20px; width:clamp(240px,76dvh,395px); }
   .child-shelf.studio { min-height:0; }
 }
+
+.child-shelf.games .circles { grid-template-columns:repeat(5,minmax(0,1fr)); width:min(100%,1160px); }
+.child-shelf.games .ring { width:min(16vw,24dvh,182px); }
+@media (max-width:700px) and (orientation:portrait) {
+  .child-shelf.games .circles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .child-shelf.games .ring { width:min(28vw,10.6dvh,120px); }
+  .child-shelf.games .circle-card { font-size:clamp(.85rem,3.7vw,1.1rem); gap:4px; }
+}
+@media (max-height:530px) and (orientation:landscape) {
+  .child-shelf.games .ring { width:min(16vw,19dvh); }
+}

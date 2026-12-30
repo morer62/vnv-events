@@ -38,6 +38,7 @@
     const calma = settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const datos = progress;
     const pond = document.body.classList.contains('leap');
+    const endless=['brinca','fila'].includes(document.body.dataset.game);
     const volume = Math.min(1, Math.max(0, settings.volume / 100));
     let mic = false,
       oye = false,
@@ -180,6 +181,9 @@
       meta() {
         [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => nota(f, 0.35, 0.22, 'triangle', i * 0.13));
       },
+      bandera() { this.pasa(); },
+      muelle() { this.salto(); },
+      burbuja() { this.turbo(); },
       bum() {
         nota(330, 0.12, 0.2, 'square', 0, mas, 120);
       },
@@ -520,6 +524,15 @@
     }
 
     const session = {
+      get level(){return game.nivel;},
+      get flag(){return game.flag;},
+      get restoring(){return resuming;},
+      speak(word){tell('speak',{word});},
+      saveProgress(action,level,stars,choice,record,flag){
+        if (demo) return;
+        tell('friend-save',{action,level,stars,choice,record,flag});
+        if (action==='advance') tell('place',{screen:level%5===0?'pause':'level',level:level+1});
+      },
       start(n) {
         resetVoice();
         if (!demo) {
@@ -573,7 +586,9 @@
       },
     };
     tell('loading', { percent: 45 });
+    const friends=endless?window.MochiFriends({sp,rr,gr,bola,S,datos,LANG,IC,session,nota,son,fuegos,g,cv}):null;
     const game = window.MochiScene({
+      friends,
       $,
       cv,
       g,
@@ -606,6 +621,7 @@
     const { T, AJ, J, actualiza, pinta, pintaHud, arranca } = game;
     cv.setAttribute('aria-label',game.title || document.title);
     const FOTO = game.portrait;
+    $('ropab').hidden=!friends;
 
     $('volver').lastElementChild.textContent = T.v;
     $('amapa').textContent = T.mapa;
@@ -613,7 +629,7 @@
     $('otra').textContent = T.otra;
     $('pide').firstElementChild.textContent = T.ya;
     $('son').innerHTML = IC.s;
-    $('r2').src = MOCHI;
+    $('r2').src = friends?.portrait()||MOCHI;
     $('pide').lastElementChild.src = MOCHI;
     const pintaMic = () => {
       $('mic').innerHTML = IC.m + (mic ? T.mic1 : T.mic);
@@ -636,10 +652,11 @@
       const L = $('lienzo'),
         h = innerHeight,
         tope = Math.min(datos.n, AJ.niveles);
-      L.style.width = AN * 5 + 'px';
+      const worlds=AJ.niveles/AJ.porMundo;
+      L.style.width = AN * worlds + 'px';
       let s = '';
-      ORDEN.forEach((m, w) => {
-        const q = M[m],
+      for (let w=0;w<worlds;w++) {
+        const q = M[ORDEN[w%5]],
           z = w * AJ.porMundo + 1 > datos.n,
           im = [...new Set(q.p)].filter((k) => k !== 'mochiCartel');
         s += `<div class="mundo${z ? ' z' : ''}" style="left:${w * AN}px;width:${AN + 1}px;background:linear-gradient(${q.c[0]},${q.c[1]} 36%,${q.a} 36%,${q.b})">`;
@@ -652,8 +669,9 @@
           if (!FOTOS[k]) FOTOS[k] = S[k].toDataURL();
           s += `<img alt="" src="${FOTOS[k]}" style="left:${x}px;top:${y - h * g * 0.75}px;height:${h * g}px">`;
         }
-        s += `<div class="cartel">${T.w[w]}<em style="background:${COL[w]}">${T.d[w]}</em></div></div>`;
-      });
+        const tag=w<5?T.d[w]:T.vuelta+' '+(Math.floor(w/5)+1);
+        s += `<div class="cartel">${T.w[w%5]}<em style="background:${COL[w%5]}">${tag}</em></div></div>`;
+      }
       let d = '',
         hecho = '';
       for (let n = 1; n <= AJ.niveles; n++) {
@@ -663,14 +681,14 @@
         d += t;
         if (n <= tope) hecho += t;
       }
-      s += `<svg class="ruta" width="${AN * 5}" height="${h}" fill="none" stroke-linecap="round"><path d="${d}" stroke="#46566b" stroke-width="44"/><path d="${d}" stroke="#ffffff90" stroke-width="5" stroke-dasharray="16 20"/><path d="${hecho}" stroke="#FFD84D" stroke-width="9" stroke-dasharray="16 20"/></svg>`;
+      s += `<svg class="ruta" width="${AN * worlds}" height="${h}" fill="none" stroke-linecap="round"><path d="${d}" stroke="#46566b" stroke-width="44"/><path d="${d}" stroke="#ffffff90" stroke-width="5" stroke-dasharray="16 20"/><path d="${hecho}" stroke="#FFD84D" stroke-width="9" stroke-dasharray="16 20"/></svg>`;
       for (let n = 1; n <= AJ.niveles; n++) {
         const p = nodo(n),
           ab = n <= datos.n,
           e = datos.e[n] || 0;
-        s += `<button class="nodo${n === tope ? ' hoy' : ''}" data-n="${n}" ${ab ? '' : 'disabled'} aria-label="${n}" style="left:${p.x}px;top:${p.y}px;background:${COL[((n - 1) / AJ.porMundo) | 0]}">${ab ? n : CANDADO}${e ? '<span class="st">' + [1, 2, 3].map((i) => IC.e.replace('<svg', '<svg class="' + (i <= e ? '' : 'no') + '"')).join('') + '</span>' : ''}</button>`;
+        s += `<button class="nodo${n === tope ? ' hoy' : ''}" data-n="${n}" ${ab ? '' : 'disabled'} aria-label="${n}" style="left:${p.x}px;top:${p.y}px;background:${COL[Math.floor((n - 1) / AJ.porMundo)%5]}">${ab ? n : CANDADO}${e ? '<span class="st">' + [1, 2, 3].map((i) => IC.e.replace('<svg', '<svg class="' + (i <= e ? '' : 'no') + '"')).join('') + '</span>' : ''}</button>`;
       }
-      L.innerHTML = s + `<img id="cocheMapa" alt="" src="${FOTO}">`;
+      L.innerHTML = s + `<img id="cocheMapa" alt="" src="${friends?.portrait()||FOTO}">`;
       for (const b of L.querySelectorAll('.nodo'))
         b.onclick = () => {
           elige(+b.dataset.n, true);
@@ -692,11 +710,12 @@
     function menu(sale,selected) {
       resetVoice();
       if (motorG) motorG.gain.value = 0;
-      game.stop?.();
+      if (J.modo!=='menu') game.stop?.();
       J.modo = 'menu';
       oye = false;
       document.body.classList.add('menu');
       $('fin').classList.remove('on');
+      $('ropa').classList.remove('on');
       $('pide').classList.remove('on');
       $('menu').classList.add('on');
       pintaMapa();
@@ -722,6 +741,22 @@
     };
     addEventListener('keydown', (e) => {
       const k = e.key;
+      if ($('ropa').classList.contains('on')) {
+        if (['Escape','Backspace','BrowserBack','GoBack','Back'].includes(k)) {
+          e.preventDefault();
+          $('listo').click();
+        } else if (k==='OK') {
+          e.preventDefault();
+          document.activeElement.click();
+        } else if (k.startsWith('Arrow')) {
+          const buttons=[...$('ropa').querySelectorAll('button:not(:disabled)')];
+          const index=buttons.indexOf(document.activeElement);
+          const step=['ArrowLeft','ArrowUp'].includes(k)?-1:1;
+          buttons[(index+step+buttons.length)%buttons.length].focus();
+          e.preventDefault();
+        }
+        return;
+      }
       if (['Escape','Backspace','BrowserBack','GoBack','Back'].includes(k)) {
         e.preventDefault();
         $('volver').click();
@@ -856,7 +891,7 @@
       const dt = Math.min(0.034, (t - an) / 1000 || 0.016);
       an = t;
       if (!quieto) {
-        if (J.modo !== 'menu' && !$('fin').classList.contains('on')) {
+        if (J.modo !== 'menu' && !$('fin').classList.contains('on') && !$('ropa').classList.contains('on')) {
           actualiza(dt);
           pintaHud();
           pinta?.(dt);
@@ -880,7 +915,13 @@
     });
     let waiting = false;
     function sync(payload) {
-      Object.assign(datos, payload.progress);
+      if (friends && payload.progress) {
+        const {n,s,k,r}=payload.progress;
+        datos.n=Math.max(datos.n,n);
+        friends.balance(s);
+        datos.r=Math.max(datos.r||0,r||0);
+        if (payload.action==='friend-choose') datos.k=k;
+      } else Object.assign(datos, payload.progress);
       if (payload.expiring) {
         $('otra').hidden = $('sig').hidden = $('amapa').hidden = true;
       }
@@ -910,13 +951,19 @@
     function start(n) {
       if (waiting || n > datos.n || (demo && n!==1)) return;
       audio();
+      if (endless) session.start(n);
       arranca(n);
     }
     $('jugar').onclick = () => start(elegido);
     $('otra').onclick = () => start(game.nivel);
     $('sig').onclick = () => {
       if (demo) window.MochiVolver();
-      else menu(game.nivel);
+      else if (endless) {
+        $('fin').classList.remove('on');
+        clearEffects();
+        game.resume();
+        tell('place',{screen:'level',level:game.nivel});
+      } else menu(game.nivel);
     };
     $('mic').hidden = !voice || demo;
     $('mic').onclick = () => {
@@ -926,8 +973,9 @@
     };
     $('volver').onclick = () => {
       resetVoice();
+      if ($('ropa').classList.contains('on')) {$('listo').click();return;}
       if (J.modo === 'menu' || demo) window.MochiVolver();
-      else menu(null,game.nivel);
+      else menu(null,J.modo==='pasa'?game.nivel+1:game.nivel);
     };
     $('son').hidden = !volume;
     if (mudo) $('son').innerHTML = IC.n;
@@ -940,7 +988,15 @@
     Promise.all(resources).then(() => {
       tell('loading', { percent: 85 });
       if (demo) start(1);
-      else if (place?.screen==='level' && place.level<=datos.n) {
+      else if (endless && (place?.screen==='pause' || place?.screen==='level' || (!place && datos.playing))) {
+        resuming=true;
+        start(place?.level||datos.playing);
+        resuming=false;
+        if (place?.screen==='pause') {
+          J.modo='parada';
+          friends.parada();
+        }
+      } else if (place?.screen==='level' && place.level<=datos.n) {
         resuming=true;
         start(place.level);
         resuming=false;

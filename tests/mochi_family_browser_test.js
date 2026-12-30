@@ -265,8 +265,8 @@ async function create(p,name){
   await child.keyboard.press('Enter');
   await child.locator('.circle-card:focus').waitFor();
   const adventures=await child.locator('.circle-card').allTextContents();
-  assert.equal(adventures.length,8);
-  assert(adventures.includes('Carritos'));
+  assert.equal(adventures.length,10);
+  assert.deepEqual(adventures.slice(1,5),['Salta hojas','Carritos','Brinca Mochi','La fila de amigos']);
   await child.setViewportSize({width:390,height:844});
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
   assert.equal(await child.locator('.shelf-nav').count(),0);
@@ -326,7 +326,7 @@ async function create(p,name){
     await cars.locator('#volver').click();
     await child.locator('.circle-card').first().waitFor();
   }
-  for(let i=4;i<=8;i++) {
+  for(let i=4;i<=10;i++) {
     await press(child,'.circle-card:nth-child('+i+')');
     const game=child.frameLocator('iframe');
     await game.locator('#jugar').click();
@@ -425,7 +425,7 @@ async function create(p,name){
   }
   await press(admin,'button[value=games]');
   await admin.locator('.circle-card').first().waitFor();
-  assert.equal(await admin.locator('.circle-card').count(),8);
+  assert.equal(await admin.locator('.circle-card').count(),10);
   await snap(admin,'games');
   assert.deepEqual(errors,[]);
   console.log('Family check: signup, two roles, profiles, video, games, adult session isolation OK.');

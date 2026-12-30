@@ -3,6 +3,8 @@
   const games={
     leap:{title:['Salta hojas','Lily Leap'],art:'leap'},
     cars:{title:['Carritos','Cars'],word:['¡Vamos!','Go!'],art:'cars',speed:185,size:100,gap:140,reward:5,difficulty:1},
+    brinca:{title:['Brinca Mochi','Mochi Hop'],art:'brinca'},
+    fila:{title:['La fila de amigos','Friends in Line'],art:'fila'},
     blocks:{title:['Rompebloques','Block Buster'],word:['¡Más!','More!'],art:'blocks',speed:235,size:10,gap:4,reward:12,difficulty:1},
     flight:{title:['Vuelo de Mochi','Mochi Flies'],art:'cape'},
     'bouncing-ball':{title:['Pelota saltarina','Bouncy Ball'],word:['¡Salta!','Jump!'],art:'ball',speed:90,size:25,gap:105,reward:3,difficulty:1},

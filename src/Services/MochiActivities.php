@@ -9,6 +9,7 @@ use PDO;
 final class MochiActivities
 {
     public const GAMES = [
+        'brinca'=>['¡Salta!','Jump!'], 'fila'=>['¡Vamos!','Go!'],
         'leap'=>['¡Ayuda!','Help!'],
         'cars'=>['¡Vamos!','Go!'], 'blocks'=>['¡Más!','More!'],
         'flight'=>['¡Arriba!','Up!'], 'bouncing-ball'=>['¡Salta!','Jump!'],
@@ -17,7 +18,11 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
+    public const ENDLESS=['brinca','fila'];
+    private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
+
     public const LEVELS = [
+        'brinca'=>0,'fila'=>0,
         'cars'=>20,'leap'=>60,'flight'=>20,'blocks'=>20,
         'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>20,
     ];
@@ -35,11 +40,76 @@ final class MochiActivities
             $completed=min($total,(int)$row['completed']);
             $result[$game]=['percent'=>(int)floor(100*$completed/$total),'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>$total];
         }
+        $q=$this->db->prepare('SELECT game,level,stars FROM mochi_endless WHERE profile_id=?');
+        $q->execute([$profile]);
+        foreach ($q as $row) {
+            $completed=(int)$row['level']-1;
+            $result[$row['game']]=['percent'=>($completed%20)*5,'stars'=>(int)$row['stars'],
+                'levels'=>$completed,'total'=>null];
+        }
         return $result;
+    }
+
+    private function friends(int $profile): array
+    {
+        $q=$this->db->prepare('SELECT
+            COALESCE((SELECT choice FROM mochi_friends WHERE profile_id=?),0) AS choice,
+            COALESCE((SELECT SUM(stars) FROM mochi_endless WHERE profile_id=?),0)
+            +COALESCE((SELECT SUM(stars) FROM mochi_game_levels WHERE profile_id=?),0) AS stars');
+        $q->execute([$profile,$profile,$profile]);
+        $row=$q->fetch(PDO::FETCH_ASSOC);
+        return ['s'=>(int)$row['stars'],'k'=>(int)$row['choice'],'costs'=>self::FRIEND_STARS];
+    }
+
+    public function endlessMap(int $profile,string $game): array
+    {
+        $q=$this->db->prepare('SELECT level,record,checkpoint,playing FROM mochi_endless WHERE profile_id=? AND game=?');
+        $q->execute([$profile,$game]);
+        $row=$q->fetch(PDO::FETCH_ASSOC);
+        return ['n'=>(int)($row['level']??1),'e'=>(object)[],'f'=>(object)[],
+            'r'=>(int)($row['record']??0),'checkpoint'=>(int)($row['checkpoint']??0),
+            'playing'=>(int)($row['playing']??0)]+$this->friends($profile);
+    }
+
+    public function saveEndless(array &$state,int $profile,string $action,int $level,int $stars,string $sequence): void
+    {
+        $game=$state['content'];
+        if (!in_array($game,self::ENDLESS,true) || !preg_match('/^([0-9]):([0-9]{1,2}):([0-3])$/D',$sequence,$m)) {
+            throw new DomainException('Invalid game progress.');
+        }
+        [$choice,$record,$flag]=array_map('intval',array_slice($m,1));
+        $map=$this->endlessMap($profile,$game);
+        if ($level<1 || $level>$map['n'] || $stars<0 || $stars>100 || $record>12 ||
+            ($game==='fila' && $flag!==0) || ($game==='brinca' && $record!==0)) {
+            throw new DomainException('Invalid game progress.');
+        }
+        if ($action==='choose') {
+            if ($stars || $map['s']<self::FRIEND_STARS[$choice]) throw new DomainException('Friend unavailable.');
+            $this->db->prepare('INSERT INTO mochi_friends(profile_id,choice) VALUES(?,?)
+                ON CONFLICT(profile_id) DO UPDATE SET choice=excluded.choice')->execute([$profile,$choice]);
+        } else {
+            $advance=$action==='advance';
+            if ($advance && ($state['map_level']??null)!==$level) throw new DomainException('Invalid level.');
+            $next=max($map['n'],$level+(int)$advance);
+            $active=$action==='map' ? 0 : $level+(int)$advance;
+            $flag=$advance?0:$flag;
+            $q=$this->db->prepare('INSERT INTO mochi_endless(profile_id,game,level,stars,record,checkpoint,playing)
+                VALUES(?,?,?,?,?,?,?) ON CONFLICT(profile_id,game) DO UPDATE SET
+                level=MAX(level,excluded.level), stars=stars+excluded.stars, record=MAX(record,excluded.record),
+                checkpoint=excluded.checkpoint,playing=excluded.playing');
+            $q->execute([$profile,$game,$next,$stars,$record,$flag,$active]);
+            if ($advance) {
+                $this->finish($state,$profile,$stars);
+                $this->begin($state,$profile,$game,false);
+                $state['map_level']=$level+1;
+            }
+        }
+        $state['game_map']=$this->endlessMap($profile,$game);
     }
 
     public function map(int $profile,string $game): array
     {
+        if (in_array($game,self::ENDLESS,true)) return $this->endlessMap($profile,$game);
         $q=$this->db->prepare('SELECT level,stars,losses FROM mochi_game_levels WHERE profile_id=? AND game=?');
         $q->execute([$profile,$game]);
         $stars=$losses=[];
@@ -70,6 +140,11 @@ final class MochiActivities
         if ($level<1 || $level>$this->map($profile,$game)['n'] || $state['time']['seconds']===0) {
             throw new DomainException('Level unavailable.');
         }
+        if (in_array($game,self::ENDLESS,true)) {
+            $this->db->prepare('INSERT INTO mochi_endless(profile_id,game,playing) VALUES(?,?,?)
+                ON CONFLICT(profile_id,game) DO UPDATE SET playing=excluded.playing,checkpoint=0')
+                ->execute([$profile,$game,$level]);
+        }
         $this->begin($state,$profile,$game,isset($state['map_level']));
         $state['map_level']=$level;
     }
@@ -77,7 +152,7 @@ final class MochiActivities
     public function finishLevel(array &$state,int $profile,int $level,int $stars,int $falls): void
     {
         $game=$state['content'];
-        if (($state['map_level']??null)!==$level || $stars<0 || $stars>3 || $falls<0 || $falls>1000 ||
+        if (in_array($game,self::ENDLESS,true) || ($state['map_level']??null)!==$level || $stars<0 || $stars>3 || $falls<0 || $falls>1000 ||
             ($game==='leap' && $stars===0) || ($game==='cars' && $falls!==0)) {
             throw new DomainException('Invalid result.');
         }
@@ -136,7 +211,7 @@ final class MochiActivities
     public function measure(array $state,int $profile,int $seconds): void
     {
         if ($seconds<=0 || !$state['round_id'] || !empty($state['round_finished'])) return;
-        $limit=in_array($state['content']??'',['dj','leap','flight'],true)?7200:120;
+        $limit=in_array($state['content']??'',['dj','leap','flight','brinca','fila'],true)?7200:120;
         $this->db->prepare("UPDATE mochi_rounds SET seconds=MIN($limit,seconds+?) WHERE id=? AND profile_id=? AND completed=0")
             ->execute([$seconds,$state['round_id'],$profile]);
     }

@@ -247,7 +247,7 @@
         loader.advance(20);
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && state.can_listen});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
@@ -264,7 +264,11 @@
       } else if (type==='place' && !demo) {
         gamePlace={game,level,screen:event.data.screen,result:event.data.result};
         savePlace();
-      } else if (type==='activity') activity=true;
+      } else if (type==='friend-save' && !demo) {
+        const {action,choice,record,flag}=event.data;
+        input('friend-'+action,stars,{label:String(level),sequence:[choice,record,flag].join(':')});
+      } else if (type==='speak' && !demo) speak(event.data.word);
+      else if (type==='activity') activity=true;
       else if (type==='load-error') fail();
       else if (type==='back') goBack(true);
       else if (demo && type==='result') {
@@ -276,7 +280,7 @@
     }
     window.addEventListener('message',receive);
     panel.back=()=>send({type:'back'});
-    panel.sync=key=>send({type:'sync',progress:state.game_map,saved:key==='map-result',expiring:state.time.grace});
+    panel.sync=key=>send({type:'sync',progress:state.game_map,saved:key==='map-result',action:key,expiring:state.time.grace});
     stopArcade=cleanup;
     return panel;
   }
@@ -466,7 +470,8 @@
         const count=node('span','star-count');
         count.dataset.count=String(map.stars);
         ring.append(star,count);
-        card.setAttribute('aria-label',label+' · '+map.levels+'/'+map.total+' '+t('niveles','levels')+' · '+stars);
+        const levels=map.total?map.levels+'/'+map.total+' '+t('niveles','levels'):t('Nivel ','Level ')+(map.levels+1);
+        card.setAttribute('aria-label',label+' · '+levels+' · '+stars);
       } else if (value>=100) ring.append(node('span','star'));
       if (key===lastActivity) card.classList.add('just-played');
       if (key==='day-'+state.suggestion) card.classList.add('today');
@@ -815,7 +820,15 @@
   }
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
-    if (pending || retryInput) {queued.push({key,percent,extra});return;}
+    if (pending || retryInput) {
+      const last=queued[queued.length-1];
+      if (last?.key==='friend-save' && last.extra.label===extra.label && ['friend-save','friend-advance','friend-map'].includes(key)) {
+        last.key=key;
+        last.percent+=percent;
+        last.extra=extra;
+      } else queued.push({key,percent,extra});
+      return;
+    }
     request({action:'solo_input',key,percent,...extra,revision:state.revision,input_id:crypto.randomUUID()});
   }
   function voiceFor(key) {
@@ -871,6 +884,7 @@
     }
     try {
       const config = {credentials:'same-origin', cache:'no-store', signal:timeout.signal};
+      if (data?.key?.startsWith('friend-')) config.keepalive=true;
       const touch = activity;
       activity = false;
       const video = stage.querySelector('video');
@@ -922,7 +936,7 @@
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = ['map-start','map-result','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = data?.key?.startsWith('friend-') || ['map-start','map-result','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
       const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
