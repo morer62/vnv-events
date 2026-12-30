@@ -294,8 +294,10 @@ async function create(p,name){
     await child.keyboard.press('Arrow'+key);
     await child.waitForTimeout(330);
   }
-  await pond.locator('#fin.on').waitFor();
-  await pond.locator('#sig:not(:disabled)').click();
+  await pond.locator('#lugar').filter({hasText:'2'}).waitFor();
+  assert.equal(await pond.locator('#luego').textContent(),'3');
+  assert.equal(await pond.locator('#fin.on').count(),0);
+  await pond.locator('#volver').click();
   await pond.locator('#jugar').filter({hasText:'nivel 2'}).waitFor();
   await pond.locator('#volver').click();
   await child.locator('.circle-card').first().waitFor();

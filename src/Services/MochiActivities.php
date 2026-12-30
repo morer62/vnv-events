@@ -19,7 +19,7 @@ final class MochiActivities
     public function __construct(private PDO $db) {}
 
     public const ENDLESS=['brinca','fila'];
-    public const LAPS=['cars','flight','bouncing-ball','blocks','color-balloons'];
+    public const LAPS=['cars','flight','bouncing-ball','blocks','color-balloons','leap'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
 
     public const LEVELS = [
@@ -37,7 +37,7 @@ final class MochiActivities
         foreach ($q as $row) {
             $game=$row['game'];
             if (!isset(self::LEVELS[$game])) continue;
-            if (in_array($game,self::LAPS,true)) {
+            if ($game!=='leap' && in_array($game,self::LAPS,true)) {
                 $completed=(int)$row['completed'];
                 $result[$game]=['percent'=>($completed%20)*5,'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>null];
                 continue;
@@ -133,7 +133,7 @@ final class MochiActivities
             $next=max($next,1+(int)$q->fetchColumn());
         }
         $laps=in_array($game,self::LAPS,true);
-        $map=['n'=>$laps?$next:min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
+        $map=['n'=>$laps && $game!=='leap'?$next:min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
         if ($laps) $map+=['laps'=>true]+$this->friends($profile);
         if ($game==='bouncing-ball') {
             $q=$this->db->prepare("SELECT substr(content_key,8),percent FROM mochi_content_progress WHERE profile_id=? AND content_key LIKE 'height-%'");

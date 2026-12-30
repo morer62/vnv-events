@@ -25,14 +25,14 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=laps-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=laps-6">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>friends.js?v=laps-1" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=laps-1" defer></script>
+    <script src="<?= $base ?>friends.js?v=laps-6" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=laps-6" defer></script>
     <?php if ($arcade): ?>
-        <script src="<?= $base ?>arcade-scene.js?v=laps-5" defer></script>
+        <script src="<?= $base ?>arcade-scene.js?v=laps-6" defer></script>
     <?php else: ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=laps-1" defer></script>
+        <script src="<?= $base ?><?= $game ?>-scene.js?v=laps-6" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $laps ? ' laps' : '' ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">

@@ -8,6 +8,7 @@ window.MochiScene = ({
   calma,
   datos,
   session,
+  friends,
   nota,
   ruido,
   son,
@@ -770,7 +771,7 @@ window.MochiScene = ({
         g.translate(X, Y + u * 0.1 - al * u);
         g.rotate(gi);
         g.scale((J.mira < 0 ? -1 : 1) * e * (1 + sq - pr * 0.5), e * (1 - sq + pr));
-        g.drawImage(imM, -w / 2, -h, w, h);
+        g.drawImage(friends?.sprite() || imM, -w / 2, -h, w, h);
         g.restore();
       }
     }
@@ -816,14 +817,14 @@ window.MochiScene = ({
     hA = s;
     $('barra').style.width = (q / tot) * 100 + '%';
     $('mon').textContent = q + '/' + tot;
-    $('lugar').textContent = T.niv + ' ' + nivel;
+    if (!session.laps) $('lugar').textContent = T.niv + ' ' + nivel;
   }
   function final() {
     const e = J.reloj <= N.estrella ? 3 : J.reloj <= N.estrella * 1.7 ? 2 : 1,
       ult = nivel >= AJ.niveles;
     datos.e[nivel] = Math.max(datos.e[nivel] || 0, e);
     if (nivel === datos.n && !ult) datos.n++;
-    session.save(nivel, e, J.caidas);
+    if (session.save(nivel, e, J.caidas)) return;
     const mundo = nivel % AJ.porMundo === 0;
     fuegos(mundo ? 14 : 4);
     $('fin').className = 'capa on gana' + (mundo ? ' copon' : '');
