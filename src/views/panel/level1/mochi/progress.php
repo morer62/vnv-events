@@ -1,0 +1,64 @@
+<?php
+$metrics=(new \App\Services\MochiProgress((new \App\Repositories\Connection())->pdo()))->summary($ownerId,$id);
+$en=$p['language']==='en';
+$today=$metrics['today'];
+$labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','La dijo solo'];
+?>
+<div class="family-progress" data-color="<?= $esc($p['color']) ?>">
+    <section class="today-summary">
+        <div><h4><?= $en?'Today':'Hoy' ?></h4>
+        <p><?php if (!$today['minutes'] && !$today['words']): ?>
+            <?= $en?'Today Mochi rested.':'Hoy Mochi descansó.' ?>
+        <?php else: ?>
+            <?= $en?'Today':'Hoy' ?> <?= $esc($p['display_name']) ?> <?= $en?'spoke in':'habló en' ?> <?= $today['voice'] ?>
+            <?= $en?'turns and practiced':'turnos y practicó' ?> <?= count($today['words']) ?> <?= $en?'words.':'palabras.' ?>
+        <?php endif; ?></p></div>
+        <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min</strong>
+    </section>
+    <section class="home-practice">
+        <h4><?= $en?'At home':'Para hacer en casa' ?></h4>
+        <p><?= $esc($metrics['phrase']) ?></p>
+    </section>
+    <section>
+        <h4><?= $en?'How did these words go?':'¿Cómo le fue con estas palabras?' ?></h4>
+        <?php foreach ($today['words'] as $word=>$_): ?>
+            <form class="word-review" method="post" action="<?= $panel ?>">
+                <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                <input type="hidden" name="profile_id" value="<?= $id ?>">
+                <input type="hidden" name="action" value="review">
+                <input type="hidden" name="word" value="<?= $esc($word) ?>">
+                <strong><?= $esc($word) ?></strong>
+                <?php foreach ($labels as $n=>$caption): ?>
+                    <button class="button alt" name="result" value="<?= $n ?>" aria-pressed="<?= ($metrics['words'][$word]['review']??null)===$n?'true':'false' ?>"><?= $caption ?></button>
+                <?php endforeach; ?>
+            </form>
+        <?php endforeach; ?>
+    </section>
+    <section>
+        <h4><?= $en?'Their words':'Sus palabras' ?></h4>
+        <div class="word-cloud">
+            <?php foreach ($metrics['words'] as $word=>$status): ?>
+                <span data-level="<?= $status['review']===null?($status['practiced']?1:0):1+$status['review'] ?>"><?= $esc($word) ?></span>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <section>
+        <h4><?= $en?'This week':'Esta semana' ?></h4>
+        <div class="week-bars">
+            <?php foreach ($metrics['days'] as $date=>$day): ?>
+                <div>
+                    <span><?= $esc(substr($date,8)) ?></span>
+                    <meter max="<?= max(1,$p['sessions_per_day']*$p['session_minutes'],$day['minutes']) ?>" value="<?= $day['minutes'] ?>"></meter>
+                    <span><?= $day['minutes'] ?> min</span>
+                    <meter max="<?= max(5,$day['voice']) ?>" value="<?= $day['voice'] ?>"></meter>
+                    <span><?= $day['voice'] ?> <?= $en?'turns':'turnos' ?></span>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <form method="post" action="<?= $panel ?>">
+        <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+        <input type="hidden" name="profile_id" value="<?= $id ?>">
+        <button class="button" name="action" value="pdf"><?= $en?'Download progress':'Descargar avance' ?> · PDF</button>
+    </form>
+</div>

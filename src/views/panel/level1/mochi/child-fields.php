@@ -43,6 +43,17 @@ $existing = !empty($fields['username']);
     <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
     <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>
     <p><strong>Que su voz mueva el juego</strong><br>Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.</p>
+    <label>Color de su espacio
+        <select name="color">
+            <?php foreach (['blue'=>'Azul','lavender'=>'Lavanda','coral'=>'Coral','sage'=>'Salvia'] as $key=>$text): ?>
+                <option value="<?= $key ?>" <?= ($fields['color']??'blue')===$key?'selected':'' ?>><?= $text ?></option>
+            <?php endforeach; ?>
+        </select>
+    </label>
+    <label>¿A quién llama en «Mi familia»?
+        <input name="family_word" list="family-names" value="<?= $esc($fields['family_word']??'papá') ?>" maxlength="20" required>
+    </label>
+    <datalist id="family-names"><option value="papá"><option value="mamá"><option value="abuelo"><option value="abuela"></datalist>
     <label>Escritura
         <select name="writing_level">
             <?php foreach (['Completar la letra','Ordenar letras','Escribir la palabra'] as $i=>$level): ?>

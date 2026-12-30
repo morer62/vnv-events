@@ -12,7 +12,7 @@ if ($p['language'] === 'en') {
         : str_replace(['Practice “', '” with a real object or picture.'], ['Practiquen «', '» con un objeto o una imagen.'], $recommendation);
 }
 ?>
-<article class="card profile" id="profile-<?= $id ?>">
+<article class="card profile" id="profile-<?= $id ?>" data-color="<?= $esc($p['color']??'blue') ?>">
     <header>
         <h3><?= $esc($p['display_name']) ?></h3>
         <span class="tag"><?= $families ? 'Nivel 5 · ' : '' ?><?= $p['language'] === 'es' ? 'Español' : 'Inglés' ?> · <?= (int)$p['session_minutes'] ?> min</span>
@@ -25,7 +25,9 @@ if ($p['language'] === 'en') {
             <button class="button alt" name="action" value="gift">Regalar 5 minutos</button>
         </form>
     <?php endif; ?>
+    <?php if ($families): require __DIR__.'/progress.php'; else: ?>
     <p class="lesson"><strong>Día <?= $day ?> de <?= count($unit['days']) ?></strong> · <?= $esc($unit['days'][$day - 1]['title']) ?></p>
+    <?php endif; ?>
     <form action="<?= $panel ?>" method="post" class="launches">
         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
         <input type="hidden" name="profile_id" value="<?= $id ?>">
@@ -34,6 +36,7 @@ if ($p['language'] === 'en') {
         <button class="button alt" name="destination" value="games"><?= $icon('games') ?> Juegos</button>
         <button class="button alt" name="destination" value="videos"><?= $icon('videos') ?> Videos</button>
     </form>
+    <?php if (!$families): ?>
     <section class="progress-card">
         <h4>Progreso</h4>
         <p class="muted"><?= $completed ?> <?= $completed === 1 ? 'lección completada' : 'lecciones completadas' ?> · <?= $attempts ?> <?= $attempts === 1 ? 'intento' : 'intentos' ?></p>
@@ -56,6 +59,7 @@ if ($p['language'] === 'en') {
                 <?php endforeach; ?>
             </ul>
         </details>
+    <?php endif; ?>
     <?php endif; ?>
     <details>
         <summary>Editar perfil</summary>

@@ -30,7 +30,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($action==='remove-creation' && $families) {
+        if ($families && in_array($action,['pdf','review'],true)) {
+            $stats=new \App\Services\MochiProgress((new \App\Repositories\Connection())->pdo());
+            if ($action==='pdf') $stats->pdf($ownerId,$profileId);
+            $stats->review($ownerId,$profileId,(string)$_POST['word'],(int)$_POST['result']);
+            $notice='Avance actualizado.';
+        } elseif ($action==='remove-creation' && $families) {
             (new \App\Services\MochiAlbum((new \App\Repositories\Connection())->pdo()))->remove($ownerId,$profileId,(int)$_POST['creation_id']);
             $notice='Creación eliminada.';
         } elseif (in_array($action,['book','publish-book'],true) && $admin) {
@@ -95,7 +100,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
-            'profile','gift','remove-creation' => '#profile-'.$profileId,
+            'profile','gift','remove-creation','review' => '#profile-'.$profileId,
             default => '#sessions',
         };
         header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
@@ -147,7 +152,7 @@ $navigation = [
     'Mi familia' => [
         ['#inicio', 'Inicio', 'home'],
         ['#profiles', 'Perfiles infantiles', 'family'],
-        ['#week-words', 'Palabras de la semana', 'book'],
+        ['#adventures', 'Aventuras', 'games'],
         ['#sessions', 'Sesiones', 'clock'],
     ],
     'Cuenta' => [
@@ -168,7 +173,7 @@ if ($admin) {
     <title>Mochi · Panel familiar</title>
     <link rel="stylesheet" href="<?= $url('template/css/app.css') ?>">
     <link rel="stylesheet" href="<?= $url('assets/css/vnv-panel.css') ?>">
-    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=design1') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-dashboard') ?>">
     <script>
         // A child must never see an adult dashboard restored from browser history.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -224,8 +229,9 @@ if ($admin) {
             <section id="profiles" class="section">
                 <div class="heading">
                     <h2>Perfiles infantiles</h2>
+                    <?php if (!$profiles): ?><p>Agrega a tu hijo o hija y prepara su espacio.</p><?php endif; ?>
                     <details class="create" <?= !$profiles || ($action ?? '') === 'create' ? 'open' : '' ?>>
-                        <summary><?= $icon('add') ?> Agregar niño</summary>
+                        <summary><?= $icon('add') ?> Crear su espacio</summary>
                         <form class="card" action="<?= $panel ?>" method="post">
                             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                             <label>Nombre o apodo<input name="display_name" maxlength="80" required autocomplete="off"></label>
@@ -238,13 +244,23 @@ if ($admin) {
                     </details>
                 </div>
                 <p class="muted">Al entrar al espacio infantil se cierra tu sesión. Para volver al panel, inicia sesión de nuevo.</p>
-                <div class="grid">
+                <?php if ($families && $profiles): ?>
+                    <div class="profile-tabs">
+                        <?php foreach ($profiles as $profile): ?>
+                            <a href="#profile-<?= (int)$profile['id'] ?>" data-profile="<?= (int)$profile['id'] ?>">
+                                <img width="65" height="65" src="<?= $url('mochi/art/'.$profile['avatar'].'.webp') ?>" alt="">
+                                <?= $esc($profile['display_name']) ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+                <div class="grid profile-grid">
                     <?php foreach ($profiles as $p): ?>
                         <?php require __DIR__ . '/profile.php'; ?>
                     <?php endforeach; ?>
                 </div>
             </section>
-            <?php require __DIR__ . '/week.php'; ?>
+            <?php if (!$families) require __DIR__ . '/week.php'; ?>
             <?php if ($admin) require __DIR__.'/programs.php'; ?>
             <?php if ($families): ?>
                 <section class="section card" id="adventures">
@@ -353,6 +369,18 @@ if ($admin) {
         pages.append(next);
         event.target.hidden=pages.children.length>=12;
     });
+    const tabs = document.querySelectorAll('.profile-tabs a');
+    function viewProfile() {
+        const active=Array.from(tabs).find(a=>a.hash===location.hash)||tabs[0];
+        for (const tab of tabs) {
+            tab.setAttribute('aria-current',tab===active?'true':'false');
+            document.getElementById('profile-'+tab.dataset.profile).hidden=tab!==active;
+        }
+    }
+    if (tabs.length) {
+        viewProfile();
+        addEventListener('hashchange',viewProfile);
+    }
     const layout = document.querySelector('.layout');
     const sidebar = document.querySelector('#sidebar');
     const toggle = document.querySelector('.menu-toggle');

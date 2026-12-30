@@ -117,6 +117,39 @@
     }
     return list;
   }
+  // The public tour is local to this tab. No profile, microphone or progress writes.
+  const tour=!child && new URLSearchParams(location.search).get('demo')==='1';
+  let tourStep=0;
+  function demoTour() {
+    language=new URLSearchParams(location.search).get('lang')==='en'?'en':'es';
+    sound=true;
+    document.documentElement.lang=language;
+    const ui={
+      base,button,node,artwork,language,t,settings:{volume:65,calm:false,microphone:false},name:'Mochi',
+      step:'M1',speak,progress:()=>{},canListen:false,award:0,
+      report:(key)=>{if(key==='again')demoTour();},
+      stop:fn=>{stopArcade=fn;},leave:()=>{tourStep++;demoTour();}
+    };
+    const video={
+      id:'episode-1',title:['La merienda','Snack time'],art:['word-1','word-2','word-3','word-4','word-5'],
+      words:[['manzana','banana','agua','quiero','más'],['apple','banana','water','want','more']],
+      audio:['word-1-1','word-1-2','word-1-3','word-1-4','word-1-5']
+    };
+    stopArcade?.();
+    stopArcade=null;
+    el('home').hidden=true;
+    el('sound-toggle').hidden=true;
+    el('adult-access').textContent=t('Iniciar sesión','Sign in');
+    el('adult-access').href=base+'login?lang='+language;
+    if (tourStep===0) stage.replaceChildren(window.MochiWeekly.play(video,ui));
+    else if(tourStep===1) stage.replaceChildren(window.MochiGames.play('cars',ui));
+    else {
+      const end=node('section','child-end');
+      end.append(artwork('cheer'),title(t('¡Lo lograste!','You did it!')),
+        button(t('Otra vez','Again'),()=>{tourStep=0;demoTour();}));
+      stage.replaceChildren(end);
+    }
+  }
   function demo() {
     const card = node('section','hero');
     const copy = node('div');
@@ -684,8 +717,8 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { speak(); clearTimeout(pollTimer); }
-    else request();
+    else if(!tour) request();
   });
-  window.addEventListener('pageshow', event => { if (event.persisted) request(); });
-  request();
+  window.addEventListener('pageshow', event => { if (event.persisted&&!tour) request(); });
+  if(tour) demoTour();else request();
 })();

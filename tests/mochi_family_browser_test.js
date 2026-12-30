@@ -46,14 +46,14 @@ async function create(p,name){
   for(const p of [admin,parent]){
     assert.equal(await p.locator('form, input, [name=authenticator]').count(),0);
     assert.equal(await p.locator('nav a[href$="/login"]').count(),1);
-    assert.equal(await p.locator('nav a[href$="/signup"]').count(),1);
+    assert.equal(await p.locator('nav a[href$="/signup?lang=es"]').count(),1);
     await press(p,'nav a[href$="/login"]');
     assert.equal(await p.locator('input[name=email], input[name=password]').count(),2);
     assert.equal(await p.locator('form input:not([type=hidden])').count(),2);
     await p.locator('a').filter({hasText:'Inicio de Mochi'}).click();
   }
   await Promise.all([snap(admin,'home'),snap(parent,'home-mobile'),checkWidth(admin),checkWidth(parent)]);
-  await press(parent,'nav a[href$="/signup"]');
+  await press(parent,'nav a[href$="/signup?lang=es"]');
   assert.equal(await parent.locator('input[name=invite]').count(),0);
   assert.equal(await parent.locator('input[minlength="8"][type=password]').count(),2);
   await snap(parent,'signup');
@@ -68,7 +68,13 @@ async function create(p,name){
   await parent.waitForURL('**/login');
   await login(parent,email,signupPassword);await login(admin,'parent@example.invalid');
   await create(admin,'Perfil A');await create(parent,'Perfil B');
+  await admin.locator('.profile summary').filter({hasText:'Editar perfil'}).click();
+  await admin.locator('.profile [name=language]').selectOption('en');
+  await admin.locator('.profile button[value=profile]').click();
+  await admin.locator('.profile .tag').filter({hasText:'Inglés'}).waitFor();
+  await admin.locator('.profile').screenshot({path:'artifacts/mochi/family-summary-en.png'});
   await Promise.all([checkWidth(admin),checkWidth(parent),snap(admin,'admin'),snap(parent,'adult')]);
+
   assert.equal(await parent.locator('.profile').count(),1);
   assert.equal(await admin.locator('.profile').count(),1);
   assert.equal(await parent.locator('button[value=invite]').count(),0);
@@ -77,6 +83,11 @@ async function create(p,name){
   await card.locator('[name=session_minutes]').fill('25');
   await card.locator('button[value=profile]').click();
   await parent.locator('.tag').filter({hasText:'25 min'}).waitFor();
+  const demo=await browser.newPage({baseURL:url,viewport:{width:1000,height:760}});
+  await demo.goto('/?lang=en');
+  await demo.getByRole('link',{name:'Try Mochi'}).first().click();
+  await demo.locator('.weekly-video').waitFor();
+  await demo.close();
   const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
   const errors=[];
   child.on('pageerror',e=>errors.push(e.message));

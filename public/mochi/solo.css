@@ -348,3 +348,11 @@ body:has(.child-shelf.studio,.studio) { --page:var(--coral); }
 @keyframes trick { 0% { transform:scale(1); } 45% { transform:scale(.5) rotate(-20deg); } 100% { transform:scale(1.15) rotate(12deg); } }
 .still .workpad { animation:none; }
 .saved { display:grid; gap:1rem; font-size:1.6rem; }
+body:has(.weekly) { background:var(--cream); }
+body:has(.weekly) [data-child="1"] > header { min-height:0; }
+body:has(.weekly) [data-child="1"] #sun { position:fixed; top:20px; right:85px; z-index:4; }
+body:has(.weekly) [data-child="1"] { padding:0; }
+body:has(.weekly) [data-child="1"] .weekly-video { height:100dvh; border-radius:0; }
+body:has(.weekly) [data-child="1"] .practice { padding-top:90px; }
+body:has(.weekly) [data-child="1"] .word-party { padding-top:100px; }
+body:has(.weekly) [data-child="1"] #lock,body:has(.weekly) [data-child="1"] #home { background:var(--white); }
