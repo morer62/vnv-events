@@ -8,6 +8,7 @@ window.MochiScene = ({
   calma,
   datos,
   session,
+  friends,
   nota,
   son,
   ESC,
@@ -77,6 +78,8 @@ window.MochiScene = ({
       o: ['1st', '2nd', '3rd', '4th'],
     },
   }[LANG];
+  // Smooth out speed, track length and opponent pace together.
+  const difficulty = n => 1 + 32 * (1 - Math.exp(-(n-1)/32));
   const AJ = {
     niveles: 20,
     porMundo: 4,
@@ -88,13 +91,13 @@ window.MochiScene = ({
     camH: 1000,
     camD: 0.84,
     carroZ: 1000,
-    vel: (n) => 6500 + n * 245, // velocidad base por nivel
-    dura: (n) => 43 + n * 1.4, // segundos de carrera
-    hueco: (n) => Math.max(0.8, 1.48 - n * 0.037), // segundos entre retos
+    vel: (n) => 6500 + difficulty(n) * 245, // velocidad base por nivel
+    dura: (n) => 43 + difficulty(n) * 1.4, // segundos de carrera
+    hueco: (n) => Math.max(0.8, 1.48 - difficulty(n) * 0.037), // segundos entre retos
     turboVel: 1.65,
     turboS: 2.6,
     turboVozS: 4.2,
-    estrellasTurbo: (n) => 11 + Math.floor(n / 4),
+    estrellasTurbo: (n) => 11 + Math.floor(difficulty(n) / 5),
     esperaVoz: 2.6,
     golpeVel: 0.3,
     golpeS: 0.75,
@@ -347,9 +350,9 @@ window.MochiScene = ({
       largo = Math.round((v * AJ.dura(n)) / AJ.seg) * AJ.seg,
       N = largo / AJ.seg + 260,
       s = [];
-    const mu = ((n - 1) / AJ.porMundo) | 0,
+    const mu = Math.floor((n - 1) / AJ.porMundo) % 5,
       m1 = ORDEN[mu],
-      m2 = n % AJ.porMundo === 0 && mu < 4 ? ORDEN[mu + 1] : m1; // el último nivel de cada mundo termina entrando al siguiente
+      m2 = n % AJ.porMundo === 0 ? ORDEN[(mu + 1) % 5] : m1; // el último nivel de cada mundo termina entrando al siguiente
     let curva = 0,
       meta = 0,
       queda = 30,
@@ -358,10 +361,10 @@ window.MochiScene = ({
     for (let i = 0; i < N; i++) {
       if (--queda < 0) {
         queda = (50 + R() * 80) | 0;
-        meta = R() < 0.25 ? 0 : (R() * 2 - 1) * (2.2 + n * 0.18);
+        meta = R() < 0.25 ? 0 : (R() * 2 - 1) * (2.2 + difficulty(n) * 0.18);
       }
       curva += (meta - curva) * 0.04;
-      const amp = Math.min(1, i / 80) * (380 + n * 30);
+      const amp = Math.min(1, i / 80) * (380 + difficulty(n) * 30);
       y = Math.sin(i * 0.045 + fase) * amp + Math.sin(i * 0.019) * amp * 1.1;
       s.push({ c: curva, y, m: i < N * 0.5 ? m1 : m2, ob: [], pa: [] });
     }
@@ -500,6 +503,10 @@ window.MochiScene = ({
     session.start(n);
     nivel = n;
     P = pista(n);
+    if (friends) {
+      sp('yo',320,300,x=>auto(x,'#ff7a6e','#e5383b','#a4161a',ctx=>ctx.drawImage(friends.sprite(),77,0,166,166)));
+      FOTO[0]=S.yo.toDataURL();
+    }
     Object.assign(J, {
       modo: 'cuenta',
       t: 0,
@@ -520,7 +527,7 @@ window.MochiScene = ({
       des: 0,
       sac: 0,
       lugar: 4,
-      cuenta: 2.4,
+      cuenta: session.laps && n>1 ? 0.8 : 2.4,
       fin: 0,
       fov: 0,
       inc: 0,
@@ -538,7 +545,7 @@ window.MochiScene = ({
       vy: 0,
       f:
         [1.02, 1.07, 1.12][i] +
-        n * 0.004 -
+        difficulty(n) * 0.003 -
         0.035 * Math.min(3, Math.max(0, (datos.f?.[n] || 0) - 1) + (settings.mode === 'easy' ? 2 : 0)),
       pasado: false,
     }));
@@ -1205,7 +1212,7 @@ window.MochiScene = ({
     if (s !== hA) {
       hA = s;
       $('mon').textContent = J.mon;
-      $('lugar').textContent = T.o[J.lugar - 1];
+      $(session.laps ? 'position' : 'lugar').textContent = T.o[J.lugar - 1];
     }
     const p = $('pista'),
       c = (v) => Math.max(0, Math.min(100, v * 100)) + '%';
@@ -1216,14 +1223,14 @@ window.MochiScene = ({
   function final() {
     const gano = J.lugar < 4,
       e = gano ? 1 + (J.mon >= P.total * 0.55 ? 1 : 0) + (J.lugar === 1 ? 1 : 0) : 0,
-      ult = nivel >= AJ.niveles;
+      ult = !session.laps && nivel >= AJ.niveles;
     datos.f = datos.f || {};
     if (gano) {
       datos.f[nivel] = 0;
       datos.e[nivel] = Math.max(datos.e[nivel] || 0, e);
       if (nivel === datos.n && !ult) datos.n++;
     } else datos.f[nivel] = (datos.f[nivel] || 0) + 1;
-    session.save(nivel, e);
+    if (session.save(nivel, e)) return;
     const mundo = gano && nivel % AJ.porMundo === 0;
     if (gano) fuegos(mundo ? 16 : 8);
     $('fin').className = 'capa on ' + (gano ? 'gana' : 'pierde') + (mundo ? ' copon' : '');

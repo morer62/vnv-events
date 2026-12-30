@@ -429,8 +429,10 @@ final class MochiSoloService
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiChallenges($this->db()))->fly($profile,$state,$key,$percent);
                 $event['type']=$key;
-            } elseif (isset($state['time']) && $state['phase']==='ARCADE' && in_array($state['content'],MochiActivities::ENDLESS,true)
-                && in_array($key,['friend-choose','friend-map','friend-advance','friend-save'],true)) {
+            } elseif (isset($state['time']) && $state['phase']==='ARCADE' && (
+                ($key==='friend-choose' && in_array($state['content'],MochiActivities::LAPS,true))
+                || (in_array($state['content'],MochiActivities::ENDLESS,true)
+                    && in_array($key,['friend-choose','friend-map','friend-advance','friend-save'],true)))) {
                 $profile=(int)$this->session($token)['profile_id'];
                 if (!preg_match('/^[1-9][0-9]{0,8}$/D',$label)) throw new DomainException('Invalid level.');
                 $activities=new MochiActivities($this->db());

@@ -350,7 +350,7 @@ body:has(#fin.on) #c { visibility:hidden; }
 .tope{background:#F6D88A;color:#1B3A4B;border-radius:99px;min-width:52px;height:52px;display:grid;place-items:center;font-size:25px;padding:0 10px;margin-right:-34px;z-index:2;box-shadow:0 0 0 3px #fff}.tope.b{background:#fff;margin:0 0 0 -34px}
 body.menu .tope{visibility:hidden}#ropa{z-index:8;background:#1f3f63f2}#amigos{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:660px;margin:16px auto 24px}#amigos button{background:#ffffff2b;border-radius:26px;padding:6px;position:relative}#amigos img{width:100%;display:block}#amigos .a{background:#F6D88A;box-shadow:0 0 0 5px #fff}#amigos .x img{filter:brightness(0) opacity(.35)}#amigos small{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#1B3A4B;color:#fff;border-radius:99px;font-size:17px;padding:2px 11px 2px 6px;display:flex;align-items:center;gap:4px;font-weight:700}#amigos small svg{width:19px;height:19px}
 .falta{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:700}.falta img{width:84px;filter:brightness(0) opacity(.45)}.falta b{width:min(34vw,260px);height:24px;background:#1B3A4B;border-radius:99px;overflow:hidden;box-shadow:0 0 0 3px #fff}.falta i{display:block;height:100%;background:#F6D88A}
-@media(max-width:700px){.tope{min-width:40px;height:40px;font-size:19px;margin:0;position:absolute;left:14px;top:60px}.tope.b{left:auto;right:14px;margin:0}:is(.brinca,.fila) .pista{order:9;flex-basis:100%;margin:14px 34px}#amigos{grid-template-columns:repeat(3,1fr);gap:9px}:is(.brinca,.fila) .dato{margin-left:auto}}
+@media(max-width:700px){.tope{min-width:40px;height:40px;font-size:19px;margin:0;position:absolute;left:14px;top:60px}.tope.b{left:auto;right:14px;margin:0}:is(.brinca,.fila,.laps) .pista{order:9;flex-basis:100%;margin:14px 34px}#amigos{grid-template-columns:repeat(3,1fr);gap:9px}:is(.brinca,.fila,.laps) .dato{margin-left:auto}}
 #ropa .centro { max-width:720px; }
 #amigos button:focus-visible { outline:4px solid #ffd84d; outline-offset:4px; }
 .capa.on #sig:focus { transform:scale(1.05); }
@@ -359,6 +359,27 @@ body.menu .tope{visibility:hidden}#ropa{z-index:8;background:#1f3f63f2}#amigos{d
   #ropa { padding:12px; }
   #ropa h1 { font-size:1.5rem; }
   #amigos img { max-height:22dvh; object-fit:contain; }
+}
+
+.laps .tope { flex: none; }
+.laps .pista { min-width: 0; }
+.laps .dato { min-width: 0; white-space: nowrap; }
+.laps #position { font-size: 19px; }
+.laps #cocheMapa { width: 86px; margin-left: -43px; }
+@media (max-width: 700px) {
+  .laps #position { font-size: 14px; }
+  .laps .hud { flex-wrap: wrap; }
+  .laps .dato { padding-inline: 6px; }
+  .laps .dato svg { width: 17px; height: 17px; }
+  .laps .hud .pista { margin: 11px 38px; }
+}
+
+#fin.copon .copa { width: min(24vh,200px); }
+.laps #fin.copon .copa { display:block; height:min(20dvh,170px); }
+.laps #fin.copon #picture[hidden] { display:none; }
+.laps #fin.copon #podio:empty { display:none; }
+@media (max-height: 500px) {
+  .laps #fin.copon .copa { height: 15dvh; }
 }
 #cocheMapa {
   position: absolute;

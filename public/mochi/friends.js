@@ -205,7 +205,8 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
     sp('o' + i, 200, 200, (x) => cara(x, c, 62, 'bola', 100, 112));
   });
   const abiertos = () => AMIGOS.filter((a) => a[0] <= datos.s).length;
-  const portrait = () => S[FORMA + datos.k].toDataURL();
+  const sprite = () => S[FORMA + datos.k];
+  const portrait = () => sprite().toDataURL();
   let txt = [],
     earned = 0;
   const dice = (o) => {
@@ -243,7 +244,7 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
       };
       grid.append(b);
     });
-    $('ropat').textContent = T.elige;
+    $('ropat').textContent = T.elige + ' · ★ ' + datos.s;
   }
   function abreRopa() {
     ropa();
@@ -266,11 +267,13 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
     son.publico();
     dice({ s: T.niv + ' ' + n, b: T.gana, t: 2.2, g: 1, c: '#ffd84d' });
   }
-  function parada() {
+  function parada(level = session.level) {
     fuegos(12);
+    if ($('podio')) $('podio').replaceChildren();
+    if ($('picture')) $('picture').hidden = true;
     $('fin').className = 'capa on gana copon';
     $('ftit').textContent = T.parada;
-    $('fsub').textContent = T.llegas.replace('#', session.level);
+    $('fsub').textContent = T.llegas.replace('#', level);
     const p = AMIGOS.find((a) => a[0] > datos.s);
     $('est').innerHTML = p
       ? '<div class="falta"><img alt="" src="' +
@@ -341,6 +344,7 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
     letreros,
     pintaLetreros,
     portrait,
+    sprite,
     balance,
   };
 };

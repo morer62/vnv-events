@@ -19,6 +19,7 @@ final class MochiActivities
     public function __construct(private PDO $db) {}
 
     public const ENDLESS=['brinca','fila'];
+    public const LAPS=['cars'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
 
     public const LEVELS = [
@@ -36,6 +37,11 @@ final class MochiActivities
         foreach ($q as $row) {
             $game=$row['game'];
             if (!isset(self::LEVELS[$game])) continue;
+            if (in_array($game,self::LAPS,true)) {
+                $completed=(int)$row['completed'];
+                $result[$game]=['percent'=>($completed%20)*5,'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>null];
+                continue;
+            }
             $total=self::LEVELS[$game];
             $completed=min($total,(int)$row['completed']);
             $result[$game]=['percent'=>(int)floor(100*$completed/$total),'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>$total];
@@ -74,11 +80,12 @@ final class MochiActivities
     public function saveEndless(array &$state,int $profile,string $action,int $level,int $stars,string $sequence): void
     {
         $game=$state['content'];
-        if (!in_array($game,self::ENDLESS,true) || !preg_match('/^([0-9]):([0-9]{1,2}):([0-3])$/D',$sequence,$m)) {
+        $shared=$action==='choose' && in_array($game,self::LAPS,true);
+        if ((!$shared && !in_array($game,self::ENDLESS,true)) || !preg_match('/^([0-9]):([0-9]{1,2}):([0-3])$/D',$sequence,$m)) {
             throw new DomainException('Invalid game progress.');
         }
         [$choice,$record,$flag]=array_map('intval',array_slice($m,1));
-        $map=$this->endlessMap($profile,$game);
+        $map=$this->map($profile,$game);
         if ($level<1 || $level>$map['n'] || $stars<0 || $stars>100 || $record>12 ||
             ($game==='fila' && $flag!==0) || ($game==='brinca' && $record!==0)) {
             throw new DomainException('Invalid game progress.');
@@ -104,7 +111,7 @@ final class MochiActivities
                 $state['map_level']=$level+1;
             }
         }
-        $state['game_map']=$this->endlessMap($profile,$game);
+        $state['game_map']=$this->map($profile,$game);
     }
 
     public function map(int $profile,string $game): array
@@ -125,7 +132,9 @@ final class MochiActivities
             $q->execute([$profile]);
             $next=max($next,1+(int)$q->fetchColumn());
         }
-        $map=['n'=>min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
+        $laps=in_array($game,self::LAPS,true);
+        $map=['n'=>$laps?$next:min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
+        if ($laps) $map+=['laps'=>true]+$this->friends($profile);
         if ($game==='bouncing-ball') {
             $q=$this->db->prepare("SELECT substr(content_key,8),percent FROM mochi_content_progress WHERE profile_id=? AND content_key LIKE 'height-%'");
             $q->execute([$profile]);
@@ -211,7 +220,7 @@ final class MochiActivities
     public function measure(array $state,int $profile,int $seconds): void
     {
         if ($seconds<=0 || !$state['round_id'] || !empty($state['round_finished'])) return;
-        $limit=in_array($state['content']??'',['dj','leap','flight','brinca','fila'],true)?7200:120;
+        $limit=in_array($state['content']??'',['dj','leap','flight','brinca','fila',...self::LAPS],true)?7200:120;
         $this->db->prepare("UPDATE mochi_rounds SET seconds=MIN($limit,seconds+?) WHERE id=? AND profile_id=? AND completed=0")
             ->execute([$seconds,$state['round_id'],$profile]);
     }

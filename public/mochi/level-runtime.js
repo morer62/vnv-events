@@ -39,6 +39,7 @@
     const datos = progress;
     const pond = document.body.classList.contains('leap');
     const endless=['brinca','fila'].includes(document.body.dataset.game);
+    const laps = !demo && !!datos.laps;
     const volume = Math.min(1, Math.max(0, settings.volume / 100));
     let mic = false,
       oye = false,
@@ -523,13 +524,16 @@
       }
     }
 
+    let transition = null;
+    let pauseLevel = 0;
     const session = {
+      get laps(){return laps;},
       get level(){return game.nivel;},
       get flag(){return game.flag;},
       get restoring(){return resuming;},
       speak(word){tell('speak',{word});},
       saveProgress(action,level,stars,choice,record,flag){
-        if (demo) return;
+        if (demo || (!endless && action!=='choose')) return;
         tell('friend-save',{action,level,stars,choice,record,flag});
         if (action==='advance') tell('place',{screen:level%5===0?'pause':'level',level:level+1});
       },
@@ -544,6 +548,14 @@
       },
       save(n, stars, falls = 0) {
         resetVoice();
+        if (laps && stars>0 && (!pond || n<AJ.niveles)) {
+          transition={level:n+1,delay:1.45};
+          waiting=true;
+          J.modo='celebrating';
+          friends.dice({s:friends.T.niv+' '+(n+1),b:friends.T.gana,t:1.5,g:1,c:'#ffd84d'});
+          tell('result',{level:n,stars,falls});
+          return true;
+        }
         if (demo) tell('result');
         else {
           requestAnimationFrame(()=>tell('place',{screen:'result',level:n,result:{
@@ -586,7 +598,7 @@
       },
     };
     tell('loading', { percent: 45 });
-    const friends=endless?window.MochiFriends({sp,rr,gr,bola,S,datos,LANG,IC,session,nota,son,fuegos,g,cv}):null;
+    const friends=(endless || laps)?window.MochiFriends({sp,rr,gr,bola,S,datos,LANG,IC,session,nota,son,fuegos,g,cv}):null;
     const game = window.MochiScene({
       friends,
       $,
@@ -621,6 +633,10 @@
     const { T, AJ, J, actualiza, pinta, pintaHud, arranca } = game;
     cv.setAttribute('aria-label',game.title || document.title);
     const FOTO = game.portrait;
+    if (laps) {
+      T.vuelta=friends.T.vuelta;
+      if (!pond) Object.defineProperty(AJ,'niveles',{get:()=>Math.ceil(datos.n/20)*20});
+    }
     $('ropab').hidden=!friends;
 
     $('volver').lastElementChild.textContent = T.v;
@@ -711,6 +727,11 @@
       resetVoice();
       if (motorG) motorG.gain.value = 0;
       if (J.modo!=='menu') game.stop?.();
+      pauseLevel=0;
+      transition=null;
+      friends?.clear();
+      $('cambia').hidden=true;
+      if ($('picture')) $('picture').hidden=false;
       J.modo = 'menu';
       oye = false;
       document.body.classList.add('menu');
@@ -730,7 +751,7 @@
     });
     $('amapa').onclick = () => {
       menu();
-      elige(game.nivel);
+      elige(datos.n);
     };
 
     $('son').onclick = () => {
@@ -892,9 +913,21 @@
       an = t;
       if (!quieto) {
         if (J.modo !== 'menu' && !$('fin').classList.contains('on') && !$('ropa').classList.contains('on')) {
-          actualiza(dt);
-          pintaHud();
-          pinta?.(dt);
+          if (transition) {
+            transition.delay-=dt;
+            friends.pintaLetreros();
+            if (transition.delay<=0 && !waiting) {
+              const next=transition.level;
+              transition=null;
+              friends.clear();
+              if ((next-1)%5===0) pause(next);
+              else start(next);
+            }
+          } else {
+            actualiza(dt);
+            pintaHud();
+            pinta?.(dt);
+          }
           if ($('fin').classList.contains('on')) {
             g.save();
             g.setTransform(1,0,0,1,0,0);
@@ -921,6 +954,11 @@
         friends.balance(s);
         datos.r=Math.max(datos.r||0,r||0);
         if (payload.action==='friend-choose') datos.k=k;
+        if (laps) {
+          datos.e=payload.progress.e;
+          datos.f=payload.progress.f;
+          datos.heights=payload.progress.heights;
+        }
       } else Object.assign(datos, payload.progress);
       if (payload.expiring) {
         $('otra').hidden = $('sig').hidden = $('amapa').hidden = true;
@@ -939,7 +977,7 @@
       }
     }
     function focus() {
-      if (waiting) return;
+      if (waiting || transition) return;
       const primary=J.modo==='menu' ? $('jugar') : $('fin').classList.contains('on')
         ? ($('sig').offsetParent ? $('sig') : $('otra')) : cv;
       primary.focus({preventScroll:true});
@@ -948,16 +986,34 @@
       for (const b of document.querySelectorAll('#fin button')) b.disabled = waiting;
       if (!waiting) focus();
     }
+    function pause(next) {
+      pauseLevel=next;
+      J.modo='parada';
+      document.body.classList.remove('menu');
+      $('menu').classList.remove('on');
+      $('lugar').textContent=next;
+      $('luego').textContent=next+1;
+      friends.parada(next);
+      tell('place',{screen:'pause',level:next});
+    }
     function start(n) {
       if (waiting || n > datos.n || (demo && n!==1)) return;
       audio();
       if (endless) session.start(n);
+      if (laps) {
+        pauseLevel=0;
+        $('cambia').hidden=true;
+        if ($('picture')) $('picture').hidden=false;
+        $('lugar').textContent=n;
+        $('luego').textContent=pond && n===AJ.niveles?'✓':n+1;
+      }
       arranca(n);
     }
     $('jugar').onclick = () => start(elegido);
     $('otra').onclick = () => start(game.nivel);
     $('sig').onclick = () => {
       if (demo) window.MochiVolver();
+      else if (pauseLevel) start(pauseLevel);
       else if (endless) {
         $('fin').classList.remove('on');
         clearEffects();
@@ -975,7 +1031,7 @@
       resetVoice();
       if ($('ropa').classList.contains('on')) {$('listo').click();return;}
       if (J.modo === 'menu' || demo) window.MochiVolver();
-      else menu(null,J.modo==='pasa'?game.nivel+1:game.nivel);
+      else menu(null,pauseLevel || transition?.level || (J.modo==='pasa'?game.nivel+1:game.nivel));
     };
     $('son').hidden = !volume;
     if (mudo) $('son').innerHTML = IC.n;
@@ -988,6 +1044,7 @@
     Promise.all(resources).then(() => {
       tell('loading', { percent: 85 });
       if (demo) start(1);
+      else if (laps && place?.screen==='pause' && place.level<=datos.n) pause(place.level);
       else if (endless && (place?.screen==='pause' || place?.screen==='level' || (!place && datos.playing))) {
         resuming=true;
         start(place?.level||datos.playing);
