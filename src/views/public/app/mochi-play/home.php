@@ -52,7 +52,7 @@ $child = isset($_SESSION['mochi_solo']) && !($_SESSION['mochi_solo']['demo'] ?? 
     <section class="features" aria-label="Cómo funciona Mochi">
       <article><span>01</span><h2>Una cuenta familiar</h2><p>Entra con tu correo y contraseña. Crea un perfil para cada niño y elige el idioma y el tiempo de juego.</p></article>
       <article><span>02</span><h2>Juegos y videos</h2><p>Elige una historia, un juego o un video. Pueden señalar, repetir o jugar juntos.</p></article>
-      <article><span>03</span><h2>Su propio espacio</h2><p>Los niños no necesitan correo. Para volver al panel de adultos, vuelve a iniciar sesión.</p></article>
+      <article><span>03</span><h2>Su propio espacio</h2><p>Cada niño entra con su usuario y contraseña. Para cerrar la sesión se necesita la contraseña del adulto.</p></article>
     </section>
   </main>
   <footer>Mochi Educational · Desarrollado por VNV Events</footer>

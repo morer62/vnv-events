@@ -30,7 +30,7 @@ final class MochiPairingService
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function createProfile(int $ownerId, string $name, string $language = 'es'): int
+    public function createProfile(int $ownerId, string $name, string $language = 'es', array $options = []): int
     {
         $name = trim(strip_tags($name));
         if ($ownerId < 1 || $name === '' || mb_strlen($name) > 80 || !in_array($language, ['es', 'en'], true)) {
@@ -44,6 +44,11 @@ final class MochiPairingService
             $profile = (int)$this->db->lastInsertId();
             if ($family) {
                 (new MochiFamilyService($this->db))->link($ownerId,$profile,$name);
+                if ($options) {
+                    (new MochiParentService($this->db))->saveProfile($ownerId,$profile,$options + [
+                        'step'=>'M1','brightness'=>80,'motion'=>80,'volume'=>70,'hint_fade_after'=>5
+                    ]);
+                }
                 $this->db->commit();
             }
             return $profile;

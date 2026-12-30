@@ -67,6 +67,11 @@ final class MochiPlaySite
         $user = self::requireAdmin();
         self::requireCsrf($_POST['csrf'] ?? null);
         if (self::adultId($user) !== $ownerId) throw new \DomainException('Profile unavailable.');
+        self::startChild($ownerId,$profileId);
+    }
+
+    public static function startChild(int $ownerId,int $profileId): never
+    {
         $token = (new MochiSoloService())->launch($ownerId,$profileId);
         $state = $_SESSION['mochi_solo'];
         // A handoff to a child is a deliberate privilege change, never a background logout.
@@ -74,10 +79,39 @@ final class MochiPlaySite
         $_SESSION = ['mochi_solo'=>$state];
         session_regenerate_id(true);
         self::cookie('mochi_local',$token);
-        $destination = $_POST['destination'] ?? '';
+        $destination = ($_POST['action']??'')==='solo' ? ($_POST['destination'] ?? '') : '';
         $view = in_array($destination, ['games','videos'], true) ? '&view='.$destination : '';
         header('Location: '.self::path('mochi-play?solo=1'.$view),true,303);
         exit;
+    }
+
+    public static function forgetChild(): void
+    {
+        setcookie('mochi_local','',[
+            'expires'=>1,'path'=>self::path(''),'secure'=>true,'httponly'=>true,'samesite'=>'Strict'
+        ]);
+    }
+
+    public static function guardChild(array $urlViews): void
+    {
+        if (!MochiFamilyService::enabled()) return;
+        $token=(string)($_COOKIE['mochi_local']??'');
+        $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo'];
+        if (!$child && $token==='') return;
+        try {
+            $child=(new MochiSoloService())->restore($token);
+        } catch (\DomainException $e) {
+            $child=false;
+        }
+        if (!$child) {
+            unset($_SESSION['mochi_solo']);
+            self::forgetChild();
+            return;
+        }
+        if ($urlViews!==['mochi-play'] && $urlViews!==['api','mochi','play']) {
+            header('Location: '.self::path('mochi-play?solo=1'),true,303);
+            exit;
+        }
     }
 
     public static function requireCsrf(mixed $submitted): void
@@ -91,7 +125,7 @@ final class MochiPlaySite
     public static function cookie(string $name, string $token): void
     {
         setcookie($name, $token, [
-            'expires' => time() + 3600,
+            'expires' => time() + ($name==='mochi_local' && MochiFamilyService::enabled() ? 31536000 : 3600),
             'path' => self::path(''),
             'secure' => true,
             'httponly' => true,

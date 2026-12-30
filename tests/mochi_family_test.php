@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -65,38 +65,26 @@ $secondEmail = 'family-b@example.invalid';
 $passA = bin2hex(random_bytes(16)) . 'Az!';
 $passB = bin2hex(random_bytes(16)) . 'Az!';
 $next = bin2hex(random_bytes(16)) . 'Az!';
-blocked(fn() => $family->invite(12345), 'Unknown user cannot invite');
-blocked(fn() => $family->register($firstEmail, 'Adult A', $passA, bin2hex(random_bytes(16)), true), 'Unknown invitation');
-$expired = $family->invite($admin);
-$db->prepare('UPDATE mochi_family_invites SET expires_at=0 WHERE code_hash=?')->execute([hash('sha256', $expired)]);
-blocked(fn() => $family->register($firstEmail, 'Adult A', $passA, $expired, true), 'Expired invitation');
-$inviteA = $family->invite($admin);
-check(preg_match('/^[a-f0-9]{32}$/D', $inviteA) === 1, 'Invitation format');
-blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', $inviteA, true), 'Short password');
-blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), $inviteA, true), 'Oversized password');
-blocked(fn() => $family->register($firstEmail, 'Adult A', $passA, $inviteA), 'Invitations do not bypass consent');
-$family->register($firstEmail, 'Adult A', $passA, $inviteA, true);
-blocked(fn() => $family->register($secondEmail, 'Adult B', $passB, $inviteA, true), 'Invitation cannot be replayed');
-$inviteB = $family->invite($admin);
-check($inviteA !== $inviteB, 'Distinct invitation tokens');
-blocked(fn() => $family->register(strtoupper($firstEmail), 'Adult B', $passB, $inviteB, true), 'Duplicate email');
-$family->register($secondEmail, 'Adult B', $passB, $inviteB, true);
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-v3.sql'));
+blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
+blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
+$family->register($firstEmail, 'Adult A', $passA, true);
+$family->register($secondEmail, 'Adult B', $passB, true);
 $openEmail = 'family-open@example.invalid';
 blocked(fn() => $family->register($openEmail, 'Adult C', $passB), 'Open registration requires adult consent');
-blocked(fn() => $family->register($openEmail, 'Adult C', $passB, 'bad-code', true), 'Malformed invitation is not ignored');
-blocked(fn() => $family->register($openEmail, 'Adult C', str_repeat(' ', 12), '', true), 'Blank password');
-blocked(fn() => $family->register($openEmail, 'Adult C', str_repeat('é', 7), '', true), 'Seven characters are too short even when they occupy more bytes');
-blocked(fn() => $family->register('admin@example.invalid', 'Adult C', $passB, '', true), 'Cannot overwrite administrator');
+blocked(fn() => $family->register($openEmail, 'Adult C', str_repeat(' ', 12), true), 'Blank password');
+blocked(fn() => $family->register($openEmail, 'Adult C', str_repeat('é', 7), true), 'Seven characters are too short even when they occupy more bytes');
+blocked(fn() => $family->register('admin@example.invalid', 'Adult C', $passB, true), 'Cannot overwrite administrator');
 $_ENV['MOCHI_FAMILIES'] = '0';
-blocked(fn() => $family->register($openEmail, 'Adult C', $passB, '', true), 'Registration disabled outside families');
+blocked(fn() => $family->register($openEmail, 'Adult C', $passB, true), 'Registration disabled outside families');
 $_ENV['MOCHI_FAMILIES'] = '1';
 $openPassword = bin2hex(random_bytes(4));
-$family->register('  ' . strtoupper($openEmail) . '  ', 'Adult C', $openPassword, '', true);
+$family->register('  ' . strtoupper($openEmail) . '  ', 'Adult C', $openPassword, true);
 $openAdult = user($db, $openEmail);
 check((int)$openAdult['level'] === 2 && (int)$openAdult['id_owner'] === $admin, 'Public registration creates only a tenant adult');
 check(password_verify($openPassword, $openAdult['password']) && $openAdult['api_token'] === null, 'Open registration hashes an eight-character password and issues no token');
 check($parent->profiles((int)$openAdult['id']) === [], 'New family starts with no profiles');
-blocked(fn() => $family->register(strtoupper($openEmail), 'Adult C', $passA, '', true), 'Duplicate public signup rejected');
+blocked(fn() => $family->register(strtoupper($openEmail), 'Adult C', $passA, true), 'Duplicate public signup rejected');
 $consents = $db->query('SELECT adult_id,accepted_at,version FROM mochi_adult_consents ORDER BY adult_id')->fetchAll(PDO::FETCH_ASSOC);
 check(count($consents) === 3, 'Only successful signups have consent records');
 foreach ($consents as $consent) {
@@ -104,7 +92,7 @@ foreach ($consents as $consent) {
     check($family->adult((int)$consent['adult_id']) === 2, 'Consent belongs to an adult account');
 }
 $db->exec("CREATE TRIGGER refuse_consent BEFORE INSERT ON mochi_adult_consents BEGIN SELECT RAISE(ABORT,'refused'); END");
-blocked(fn() => $family->register('rollback@example.invalid', 'Adult D', $passA, '', true), 'Consent insertion is mandatory');
+blocked(fn() => $family->register('rollback@example.invalid', 'Adult D', $passA, true), 'Consent insertion is mandatory');
 check((int)$db->query("SELECT COUNT(*) FROM users WHERE email='rollback@example.invalid'")->fetchColumn() === 0, 'Failed consent rolls back user');
 $db->exec('DROP TRIGGER refuse_consent');
 for ($attempt = 0; $attempt < 15; $attempt++) $family->limitLogin('192.0.2.1');
@@ -120,7 +108,6 @@ $a = (int)$adultA['id'];
 $b = (int)$adultB['id'];
 check($a !== $b && (int)$adultA['level'] === 2 && (int)$adultB['level'] === 2, 'Two separate level 2 parents');
 check((int)$adultA['id_owner'] === $admin && (int)$adultB['id_owner'] === $admin, 'Shared tenant');
-blocked(fn() => $family->invite($a), 'Level 2 cannot invite');
 check(password_verify($passA, $adultA['password']) && password_verify($passB, $adultB['password']), 'Passwords hashed');
 blocked(fn() => $family->changePassword($a, $passB, $next), 'Wrong current password');
 blocked(fn() => $family->changePassword($a, $passA, $openPassword), 'Existing accounts retain their password change policy');
@@ -145,13 +132,30 @@ foreach ($children as $child) {
     $row = $db->query('SELECT level,id_owner,email,api_token FROM users WHERE id=' . $child)->fetch(PDO::FETCH_ASSOC);
     check((int)$row['level'] === 5 && (int)$row['id_owner'] === $admin, 'Level 5 child belongs to shared tenant');
     check($row['email'] === null && $row['api_token'] === null, 'Child has no direct login');
-    blocked(fn() => $family->invite($child), 'Child cannot invite');
+    blocked(fn() => $family->families($child), 'Child cannot open the family directory');
     blocked(fn() => $family->changePassword($child, $passA, $next), 'Child cannot change password');
     blocked(fn() => $pairing->createProfile($child, 'Child of child', 'en'), 'Child cannot create a profile');
     check($pairing->profiles($child) === [], 'Failed child creation rolled back');
     blocked(fn() => $solo->launch($child, $profileA), 'Child cannot launch its own screen directly');
 }
 check($parent->profiles($admin) === [], 'Tenant account does not inherit family profiles');
+$kidPassword=bin2hex(random_bytes(4));
+$family->updateChildLogin($a,$profileA,'child.a',$kidPassword);
+check($family->childLogin('CHILD.A',$kidPassword)===[$a,$profileA], 'Child gets the original profile by username');
+blocked(fn()=>$family->updateChildLogin($b,$profileB,'child.a',$kidPassword), 'Duplicate child username');
+blocked(fn()=>$family->updateChildLogin($b,$profileA,'child.b',$kidPassword), 'Other family cannot set password');
+blocked(fn()=>$family->childLogin('child.a',$passA), 'Child password differs from the parent password');
+$family->updateChildLogin($a,$profileA,'child.a',$next);
+blocked(fn()=>$family->childLogin('child.a',$kidPassword), 'Password change invalidates old credentials');
+check($family->childLogin('child.a',$next)===[$a,$profileA], 'New child password works');
+blocked(fn()=>$family->confirmAdult($a,$passB), 'Unrelated adult cannot authorize exit');
+$family->confirmAdult($a,$next);
+blocked(fn()=>$family->families($a), 'Only level 1 can list families');
+check(count($family->families($admin))===4, 'Level 1 sees all adults');
+$family->setActive($admin,$a,false);
+blocked(fn()=>$family->childLogin('child.a',$next), 'Paused family cannot log in');
+$family->setActive($admin,$a,true);
+check($family->childLogin('child.a',$next)===[$a,$profileA], 'Family activation preserves the child login');
 blocked(fn() => $parent->learning($admin, $profileA), 'Tenant account cannot read a different family');
 blocked(fn() => $solo->launch($admin, $profileA), 'Tenant account cannot launch a different family');
 
@@ -218,5 +222,41 @@ blocked(fn() => $family->changePassword($b, $passB, $next), 'Disabled parent can
 blocked(fn() => $solo->launch($b, $profileB), 'Disabled parent cannot start a new session');
 $db->prepare('UPDATE users SET is_active=0 WHERE id=?')->execute([$children[0]]);
 blocked(fn() => $solo->launch($a, $profileA), 'Disabled child cannot start a new session');
+
+$clockNow=1700000000;
+$time=new \App\Services\MochiTimeService($db,static function() use (&$clockNow): int { return $clockNow; });
+$row=['profile_id'=>$profileA,'id'=>$sessionA,'session_minutes'=>15,'sessions_per_day'=>2,'status'=>'ACTIVE','bedtime'=>1];
+$tick=static function(int $elapsed,bool $touch=true,bool $playing=true,string $action='') use (&$clockNow,$time,&$row): array {
+    $clockNow+=$elapsed;
+    return $time->tick($row,$touch,$playing,$action);
+};
+check($tick(0)['seconds']===900,'Fifteen minutes by default');
+check($tick(150,false)['idle'] && $tick(90,false)['seconds']===780,'After two minutes idle no further time is charged');
+$tick(0);
+for ($i=0;$i<3;$i++) $tick(120);
+check($tick(120)['warning']===300,'Five minute warning');
+$row['id']+=1;
+check($tick(120)['seconds']===180,'Switching devices preserves time');
+check($tick(120)['warning']===60,'One minute warning');
+check($tick(60)['grace'],'One minute to finish an activity');
+check($tick(59)['grace'],'Grace period continues');
+check($tick(1)['canContinue'],'Grace ends after sixty seconds');
+check($tick(0,true,false,'next-session')['seconds']===900,'Second session is available');
+for ($i=0;$i<7;$i++) $tick(120);
+check($tick(60,true,false)['canSleep'],'One bedtime story remains');
+check($tick(0,true,false,'bedtime')['bedtime'],'Free bedtime story starts');
+check($tick(30,true,true,'home')['finished'],'Story does not reset the timer');
+check(!$tick(0)['canSleep'],'No second bedtime story');
+check($tick(0)['finished'],'Time remains exhausted');
+$clockNow+=86400;
+check($tick(0)['seconds']===900,'New calendar day starts with the regular allowance');
+$row['profile_id']=$profileB;
+$row['session_minutes']=10;
+check($tick(0)['seconds']===600,'Different child has an independent clock');
+$db->prepare('UPDATE users SET is_active=1 WHERE id=?')->execute([$b]);
+$time->gift($b,$profileB);
+check($tick(0)['seconds']===900,'Adult adds five minutes');
+blocked(fn()=>$time->gift($b,$profileB),'Only one gift per day');
+blocked(fn()=>$time->gift($a,$profileB),'Another family cannot add minutes');
 
 echo "Mochi family isolation: $checks checks passed.\n";

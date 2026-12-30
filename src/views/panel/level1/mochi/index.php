@@ -6,13 +6,14 @@ use App\Services\MochiPairingService;
 use App\Services\MochiParentService;
 use App\Services\MochiPlaySite;
 use App\Services\MochiPlayEngine;
+use App\Services\MochiTimeService;
 use App\Utils\SiteContext;
 
 $user = MochiPlaySite::requireAdmin();
 $ownerId = MochiPlaySite::adultId($user);
 $families = MochiFamilyService::enabled();
 $admin = $families && $user->getLevel() === 1;
-$invitation = '';
+$family = $families ? new MochiFamilyService() : null;
 $service = new MochiParentService();
 $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -26,14 +27,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($action === 'invite' && $admin) {
-            $invitation = (new MochiFamilyService())->invite($ownerId);
+        if ($action === 'family-status' && $admin) {
+            $family->setActive($ownerId,(int)$_POST['adult_id'],($_POST['enabled']??'')==='1');
+            $notice = 'Estado de la familia actualizado.';
+        } elseif ($action === 'gift' && $families) {
+            (new MochiTimeService((new \App\Repositories\Connection())->pdo()))->gift($ownerId,$profileId);
+            $notice = 'Se añadieron 5 minutos para hoy.';
         } elseif ($action === 'create') {
+            $target=$admin && isset($_POST['adult_id']) ? (int)$_POST['adult_id'] : $ownerId;
+            if ($families) $family->adult($target);
+            if ($families && !isset($_POST['username'])) throw new DomainException('Invalid username.');
             $profileId = (new MochiPairingService())->createProfile(
-                $ownerId, (string)($_POST['display_name'] ?? ''), (string)($_POST['language'] ?? '')
+                $target, (string)($_POST['display_name'] ?? ''), (string)($_POST['language'] ?? ''), $families ? $_POST : []
             );
-            $notice = 'Perfil creado. Ya puedes entrar a su espacio.';
+            $notice = $target===$ownerId ? 'Perfil creado. Ya puedes entrar a su espacio.' : 'Perfil creado para la familia.';
         } elseif ($action === 'profile') {
+            if ($families && !isset($_POST['username'])) throw new DomainException('Invalid username.');
             $service->saveProfile($ownerId, $profileId, $_POST);
             $notice = 'Cambios guardados.';
         } elseif ($action === 'solo') {
@@ -66,16 +75,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } else {
             throw new DomainException('Acción no disponible.');
         }
-        if (!$invitation) {
-            $_SESSION['mochi_parent_notice'] = $notice;
-            $anchor = in_array($action, ['profile', 'create'], true) ? '#profile-' . $profileId : '#sessions';
-            header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
-            exit;
-        }
+        $_SESSION['mochi_parent_notice'] = $notice;
+        $anchor = match ($action) {
+            'family-status' => '#families',
+            'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
+            'profile','gift' => '#profile-'.$profileId,
+            default => '#sessions',
+        };
+        header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
+        exit;
     } catch (DomainException $e) {
         $notice = match ($e->getMessage()) {
             'Choose a valid date range.', 'Choose a valid profile and date range.' => 'Elige un período válido de hasta un año.',
             'Check the profile name and language.', 'Please check the profile settings.' => 'Revisa los datos del perfil.',
+            'Invalid username.' => 'El usuario debe tener entre 3 y 40 letras, números, puntos, guiones o guiones bajos.',
+            'Username already in use.' => 'Ese usuario ya está en uso. Elige otro.',
+            'Invalid password length or content.', 'Child password required.' => 'Escribe una contraseña de al menos 8 caracteres.',
+            'Bonus already used.' => 'Ya regalaste 5 minutos a este perfil hoy.',
             'Session unavailable or already changed.', 'Session changed. Refresh the page.' => 'La sesión cambió. Actualiza el panel.',
             default => 'No se pudo completar esta acción. Revisa los datos y vuelve a intentarlo.',
         };
@@ -124,7 +140,7 @@ $navigation = [
     ],
 ];
 if ($admin) {
-    $navigation['Administración'] = [['#families', 'Invitar a una familia', 'add']];
+    $navigation['Administración'] = [['#families', 'Familias', 'family']];
 }
 ?>
 <!doctype html>
@@ -136,7 +152,7 @@ if ($admin) {
     <title>Mochi · Panel familiar</title>
     <link rel="stylesheet" href="<?= $url('template/css/app.css') ?>">
     <link rel="stylesheet" href="<?= $url('assets/css/vnv-panel.css') ?>">
-    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-02') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=family-03') ?>">
     <script>
         // A child must never see an adult dashboard restored from browser history.
         addEventListener('pagehide', () => { document.documentElement.hidden = true; });
@@ -200,6 +216,7 @@ if ($admin) {
                             <label>Idioma
                                 <select name="language"><option value="es">Español</option><option value="en">Inglés</option></select>
                             </label>
+                            <?php if ($families): $fields=[]; require __DIR__.'/child-fields.php'; endif; ?>
                             <button name="action" value="create" class="button">Crear perfil</button>
                         </form>
                     </details>
@@ -239,15 +256,37 @@ if ($admin) {
             </section>
             <?php if ($admin): ?>
                 <section id="families" class="section card">
-                    <h2>Invitar a una familia</h2>
-                    <p class="muted">Comparte el código con un adulto. Solo se puede usar una vez y vence en 24 horas.</p>
-                    <form method="post" action="<?= $panel ?>#families">
-                        <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-                        <button name="action" value="invite" class="button">Generar invitación</button>
-                    </form>
-                    <?php if ($invitation): ?>
-                        <p class="notice" role="status">Código: <code><?= $esc($invitation) ?></code></p>
-                    <?php endif; ?>
+                    <h2>Familias</h2>
+                    <?php foreach ($family->families($ownerId) as $account): ?>
+                        <article class="family-row">
+                            <h3><?= $esc($account['name']) ?> · <?= $account['is_active']?'Activa':'En pausa' ?></h3>
+                            <p><?= $esc($account['email']) ?></p>
+                            <p>Registro <?= $account['registered_at'] ? date('d/m/Y',(int)$account['registered_at']) : 'Sin fecha' ?>
+                                · <?= $esc($account['label']) ?> · <?= (int)$account['children'] ?> perfiles
+                                · Último uso <?= $account['last_use'] ? date('d/m/Y H:i',(int)$account['last_use']) : 'Sin sesiones' ?></p>
+                            <?php if ((int)$account['id']!==$ownerId): ?>
+                                <form method="post" action="<?= $panel ?>#families">
+                                    <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                                    <input type="hidden" name="adult_id" value="<?= (int)$account['id'] ?>">
+                                    <input type="hidden" name="enabled" value="<?= $account['is_active']?'0':'1' ?>">
+                                    <button class="button alt" name="action" value="family-status"><?= $account['is_active']?'Pausar':'Reactivar' ?> familia</button>
+                                </form>
+                                <?php if ($account['is_active']): ?>
+                                    <details class="create">
+                                        <summary>Agregar niño a esta familia</summary>
+                                        <form class="card" method="post" action="<?= $panel ?>#families">
+                                            <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                                            <input type="hidden" name="adult_id" value="<?= (int)$account['id'] ?>">
+                                            <label>Nombre o apodo<input name="display_name" required maxlength="80"></label>
+                                            <label>Idioma<select name="language"><option value="es">Español</option><option value="en">Inglés</option></select></label>
+                                            <?php $fields=[]; require __DIR__.'/child-fields.php'; ?>
+                                            <button class="button" name="action" value="create">Crear perfil</button>
+                                        </form>
+                                    </details>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </article>
+                    <?php endforeach; ?>
                 </section>
             <?php endif; ?>
         </main>

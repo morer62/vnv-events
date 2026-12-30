@@ -357,6 +357,7 @@ class Kernel
             // On the dedicated family host, never resolve unrelated VNV/CMS views.
             if (SiteContext::siteKey() === 'mochi') {
                 \App\Services\MochiPlaySite::requireSite();
+                \App\Services\MochiPlaySite::guardChild($urlViews);
                 if (!$urlViews) {
                     if (\App\Services\MochiFamilyService::enabled()) {
                         require __DIR__.'/views/public/app/mochi-play/home.php';

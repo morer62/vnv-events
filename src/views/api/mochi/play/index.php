@@ -11,16 +11,22 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $action = (string)($_POST['action'] ?? '');
     $role = (string)($_GET['role'] ?? '');
-    if (($method === 'GET' && $role === 'solo') || ($method === 'POST' && in_array($action,['solo_demo','solo_input'],true))) {
+    if (($method === 'GET' && $role === 'solo') || ($method === 'POST' && in_array($action,['solo_demo','solo_input','child_exit','child_gift'],true))) {
         $solo = new MochiSoloService();
         $token = (string)($_COOKIE['mochi_local'] ?? '');
         if ($method === 'POST') {
             MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
+            if (in_array($action,['child_exit','child_gift'],true)) {
+                if (empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) throw new DomainException('Session unavailable.');
+                $solo->adultAction($token,(string)($_POST['password']??''),$action==='child_exit');
+                echo json_encode(['ok'=>true,'state'=>$action==='child_exit'?null:$solo->state($token)],JSON_THROW_ON_ERROR);
+                exit;
+            }
             $state = $action === 'solo_demo'
                 ? $solo->demo((string)($_POST['step'] ?? ''),(string)($_POST['language'] ?? 'es'))
-                : $solo->input($token,(string)($_POST['key'] ?? ''),(int)($_POST['revision'] ?? -1),(string)($_POST['input_id'] ?? ''));
+                : $solo->input($token,(string)($_POST['key'] ?? ''),(int)($_POST['revision'] ?? -1),(string)($_POST['input_id'] ?? ''),(int)($_POST['percent']??0));
         } else {
-            $state = $solo->state($token);
+            $state = $solo->state($token,($_GET['playing']??'')==='1',($_GET['touch']??'')==='1');
         }
         echo json_encode(['ok'=>true,'state'=>$state],JSON_THROW_ON_ERROR);
         exit;
@@ -72,7 +78,7 @@ try {
     }
 } catch (DomainException $e) {
     $message = $e->getMessage();
-    $locked = str_starts_with($message, 'PAIR_LOCK:');
+    $locked = str_starts_with($message, 'PAIR_LOCK:') || $e->getCode()===429;
     http_response_code($locked ? 429 : 400);
     echo json_encode(['ok' => false, 'error' => $locked ? 'Let\'s wait a little.' : $message, 'retry_after' => $locked ? (int)substr($message, 10) : 0]);
 } catch (Throwable $e) {

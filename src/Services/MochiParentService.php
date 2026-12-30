@@ -8,6 +8,8 @@ use PDO;
 
 final class MochiParentService
 {
+    public const AVATARS=['bear'=>'🐻','panda'=>'🐼','fox'=>'🦊','rabbit'=>'🐰','cat'=>'🐱','lion'=>'🦁','koala'=>'🐨','frog'=>'🐸','penguin'=>'🐧'];
+    public const COMMUNICATION=['sounds'=>'Sonidos','words'=>'Palabras sueltas','short'=>'Dos o tres palabras','sentences'=>'Frases'];
     private PDO $db;
     private \Closure $clock;
 
@@ -19,7 +21,12 @@ final class MochiParentService
 
     public function profiles(int $ownerId): array
     {
-        $q = $this->db->prepare('SELECT id,display_name,language,step,session_minutes,brightness,motion,volume,hint_fade_after FROM mochi_child_profiles WHERE owner_id=? ORDER BY id');
+        $family=class_exists(MochiFamilyService::class) && MochiFamilyService::enabled();
+        if ($family) (new MochiFamilyService($this->db))->adult($ownerId);
+        $q = $this->db->prepare($family
+            ? 'SELECT p.*,u.username FROM mochi_child_profiles p JOIN mochi_family_members m ON m.profile_id=p.id AND m.adult_id=p.owner_id
+               JOIN users u ON u.id=m.child_id WHERE p.owner_id=? ORDER BY p.id'
+            : 'SELECT id,display_name,language,step,session_minutes,brightness,motion,volume,hint_fade_after FROM mochi_child_profiles WHERE owner_id=? ORDER BY id');
         $q->execute([$ownerId]);
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -44,7 +51,8 @@ final class MochiParentService
             throw new DomainException('Please check the profile settings.');
         }
         $family=class_exists(MochiFamilyService::class) && MochiFamilyService::enabled();
-        if ($family) $this->db->beginTransaction();
+        $transaction=$family && !$this->db->inTransaction();
+        if ($transaction) $this->db->beginTransaction();
         try {
             $child=$family?(new MochiFamilyService($this->db))->child($ownerId,$profileId):null;
             $q = $this->db->prepare('UPDATE mochi_child_profiles SET display_name=?,language=?,step=?,session_minutes=?,brightness=?,motion=?,volume=?,hint_fade_after=? WHERE id=? AND owner_id=?');
@@ -56,10 +64,24 @@ final class MochiParentService
             }
             if ($family) {
                 $this->db->prepare('UPDATE users SET name=? WHERE id=? AND level=5')->execute([$name,$child]);
-                $this->db->commit();
+                if (isset($input['username'])) {
+                    $year=filter_var($input['birth_year']??null,FILTER_VALIDATE_INT);
+                    $daily=filter_var($input['sessions_per_day']??null,FILTER_VALIDATE_INT);
+                    $avatar=(string)($input['avatar']??'');
+                    $communication=(string)($input['communication']??'');
+                    $interests=trim((string)($input['interests']??''));
+                    if ($year===false || $year<1900 || $year>(int)date('Y') || $daily===false || $daily<1 || $daily>24
+                        || !isset(self::AVATARS[$avatar],self::COMMUNICATION[$communication]) || mb_strlen($interests)>400) {
+                        throw new DomainException('Please check the profile settings.');
+                    }
+                    (new MochiFamilyService($this->db))->updateChildLogin($ownerId,$profileId,(string)$input['username'],(string)($input['child_password']??''));
+                    $this->db->prepare('UPDATE mochi_child_profiles SET birth_year=?,avatar=?,communication=?,interests=?,sessions_per_day=?,bedtime=?
+                        WHERE id=? AND owner_id=?')->execute([$year,$avatar,$communication,$interests,$daily,(int)isset($input['bedtime']),$profileId,$ownerId]);
+                }
+                if ($transaction) $this->db->commit();
             }
         } catch (\Throwable $e) {
-            if ($family && $this->db->inTransaction()) $this->db->rollBack();
+            if ($transaction && $this->db->inTransaction()) $this->db->rollBack();
             throw $e;
         }
     }

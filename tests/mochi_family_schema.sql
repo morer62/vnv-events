@@ -13,10 +13,6 @@ CREATE TABLE IF NOT EXISTS mochi_family_members (
     child_id INTEGER NOT NULL UNIQUE REFERENCES users(id), legacy_id TEXT UNIQUE
 );
 CREATE INDEX IF NOT EXISTS mochi_family_adults ON mochi_family_members(adult_id);
-CREATE TABLE IF NOT EXISTS mochi_family_invites (
-    code_hash TEXT PRIMARY KEY, created_by INTEGER NOT NULL REFERENCES users(id),
-    expires_at INTEGER NOT NULL, used_at INTEGER, used_by INTEGER REFERENCES users(id)
-);
 CREATE TABLE IF NOT EXISTS mochi_login_limits (
     source_hash TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at INTEGER NOT NULL
 );

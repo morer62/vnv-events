@@ -7,7 +7,9 @@
     ['animales','50 animales con Mochi','25 min','animales.png'],
     ...titles.map((title,i) => ['semana-'+(i+1), title,'15 min','semana-'+(i+1)+'-miniatura.png']),
   ];
-  function show({base, node, title, button, settings, t, open, current, change, cleanup}) {
+  const englishTitles = ['The dog and the cat','50 animals with Mochi','Snack time','Colors at the table',
+    'Eating and drinking','Asking politely','Sizes and amounts','Review in the kitchen','A picnic in the park'];
+  function show({base, node, title, button, settings, t, open, current, change, cleanup, progress}) {
     const section=node('section','videos');
     const prefix=base+'mochi/videos/';
     if (current===null) {
@@ -38,10 +40,16 @@
     const track=node('track');
     track.kind='captions';track.srclang='es';track.label='Español';track.src=prefix+row[0]+'.vtt';
     film.append(track);film.src=prefix+row[0]+'.mp4';
-    const heading=title(row[1]);heading.lang='es';
+    const heading=title(t(row[1],englishTitles[episodes.indexOf(row)]));
     const back=button(t('Ver más videos','More videos'),()=>open(null));
     const notice=node('p','subtle');
     film.addEventListener('error',()=>{notice.textContent=t('No se pudo cargar este video. Elige otro.','Video unavailable. Choose a different one.')});
+    if (progress) {
+      film.addEventListener('timeupdate',()=> {
+        if (film.duration>0) progress(Math.min(99,Math.floor(film.currentTime/film.duration*100)));
+      });
+      film.addEventListener('ended',()=>progress(100));
+    }
     section.append(heading,film,notice,back);
     const onHide=()=>{if(document.hidden)film.pause()};
     document.addEventListener('visibilitychange',onHide);
@@ -52,5 +60,5 @@
     if(change)film.play().catch(()=>{});
     return section;
   }
-  window.MochiVideos={show};
+  window.MochiVideos={show,episodes,englishTitles};
 })();

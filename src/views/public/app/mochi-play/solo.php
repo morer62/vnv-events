@@ -15,17 +15,22 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#f8f6ee">
     <title>Mochi · Juegos y videos</title>
-    <link rel="stylesheet" href="<?= \App\Services\MochiPlaySite::path('mochi/solo.css') ?>?v=family3">
-    <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family3" defer></script>
-    <script src="<?= \App\Services\MochiPlaySite::path('mochi/arcade.js') ?>?v=arcade1" defer></script>
-    <script src="<?= \App\Services\MochiPlaySite::path('mochi/solo.js') ?>?v=family4" defer></script>
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=family5">
+    <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=family5" defer></script>
 </head>
 <body>
-<div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+<?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
+<div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-child="<?= $child?'1':'0' ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <header>
         <div class="brand"><span aria-hidden="true">✦</span> Mochi <b id="brand-word">Juega</b></div>
         <div class="tools">
-            <a id="adult-access" href="<?= MochiPlaySite::path('login') ?>">Acceso de adultos</a>
+            <?php if (!$child): ?><a id="adult-access" href="<?= MochiPlaySite::path('login') ?>">Acceso de adultos</a><?php endif; ?>
+            <?php if ($child): ?>
+                <button type="button" id="lock" aria-label="Cerrar sesión">🔒</button>
+                <div id="sun" aria-hidden="true"><span>☀️</span></div>
+            <?php endif; ?>
             <button type="button" id="home" hidden>Inicio</button>
             <button type="button" id="sound-toggle" aria-pressed="false">
                 <span aria-hidden="true">♪</span> <span id="sound-text">Voz</span>
@@ -37,6 +42,20 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
         <noscript>Activa JavaScript para jugar. Enable JavaScript to play.</noscript>
     </main>
     <div id="notice" role="status" aria-live="polite"></div>
+    <?php if ($child): ?>
+        <dialog id="idle-pause">
+            <button type="button" id="idle-resume">☀️ Seguir jugando</button>
+        </dialog>
+        <dialog id="parent-check">
+            <form id="parent-form" method="post">
+                <p id="parent-prompt"></p>
+                <input type="password" name="password" required autocomplete="off" maxlength="72" aria-labelledby="parent-prompt">
+                <p role="alert" id="parent-error"></p>
+                <button type="button" id="parent-cancel"></button>
+                <button type="submit" id="parent-submit"></button>
+            </form>
+        </dialog>
+    <?php endif; ?>
     <footer>
         <span id="session"></span>
         <button type="button" id="reset" hidden>Otra demostración</button>

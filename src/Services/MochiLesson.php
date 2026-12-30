@@ -20,6 +20,11 @@ final class MochiLesson
         7=>['Un picnic en el parque','A picnic in the park',[]],
     ];
 
+    public static function stories(string $language): array
+    {
+        return array_map(static fn(array $day): string => $day[$language==='en'?1:0],self::DAYS);
+    }
+
     public static function unit(): array
     {
         $items = [];

@@ -169,6 +169,16 @@ body.mochi-parent {
 .mochi-parent .progress-card { padding: 16px; background: #f4f7fb; border-radius: 14px; margin-bottom: 12px; }
 .mochi-parent .metrics, .mochi-parent .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .mochi-parent .fields label { display: flex; flex-direction: column; justify-content: space-between; }
+.mochi-parent .child-fields { grid-column: 1 / -1; margin: 12px 0; }
+.mochi-parent .child-fields .bedtime { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
+.mochi-parent .bedtime input { width: 22px; min-height: 22px; }
+.mochi-parent .family-row { padding: 20px 0; border-top: 1px solid #dce5f0; overflow-wrap: anywhere; }
+.mochi-parent .family-row summary { margin: 15px 0; color: #14564e; font-weight: 700; cursor: pointer; }
+.mochi-parent .create form:has(.child-fields) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.mochi-parent .create form:has(.child-fields) > button { grid-column: 1 / -1; }
+@media (max-width: 660px) {
+    .mochi-parent .create form:has(.child-fields), .mochi-parent .child-fields { grid-template-columns: minmax(0,1fr); }
+}
 .mochi-parent .metrics div { background: #fff; border-radius: 10px; padding: 10px; }
 .mochi-parent .metrics dt { color: #506079; font-size: .8rem; }
 .mochi-parent .metrics dd { color: #173c71; font-size: 1.35rem; font-weight: 800; }

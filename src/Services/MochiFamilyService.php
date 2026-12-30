@@ -51,13 +51,91 @@ final class MochiFamilyService
         if ((int)$q->fetchColumn()>15) throw new DomainException('Try again later.',429);
     }
 
-    public function invite(int $adminId): string
+    public function families(int $administrator): array
     {
-        if ($this->adult($adminId)!==1) throw new DomainException('Administrator required.');
-        $code=bin2hex(random_bytes(16));
-        $q=$this->db->prepare('INSERT INTO mochi_family_invites(code_hash,created_by,expires_at) VALUES(?,?,?)');
-        $q->execute([hash('sha256',$code),$adminId,time()+86400]);
-        return $code;
+        if ($this->adult($administrator)!==1) throw new DomainException('Administrator required.');
+        $q=$this->db->prepare('SELECT u.id,u.name,u.email,u.is_active,fp.registered_at,plan.label,
+            (SELECT count(*) FROM mochi_family_members WHERE adult_id=u.id) AS children,
+            (SELECT max(COALESCE(s.last_input_at,s.started_at)) FROM mochi_play_sessions s
+                JOIN mochi_family_members m ON m.profile_id=s.profile_id WHERE m.adult_id=u.id) AS last_use
+            FROM users u JOIN mochi_family_plans fp ON fp.adult_id=u.id JOIN mochi_plans plan ON plan.code=fp.plan_code
+            WHERE u.id_owner=? AND u.level IN (1,2) ORDER BY u.level,u.name');
+        $q->execute([SiteContext::businessOwnerId()]);
+        return $q->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function setActive(int $administrator,int $adult,bool $active): void
+    {
+        if ($this->adult($administrator)!==1) throw new DomainException('Administrator required.');
+        $q=$this->db->prepare('UPDATE users SET is_active=? WHERE id=? AND id_owner=? AND level=2');
+        $q->execute([(int)$active,$adult,SiteContext::businessOwnerId()]);
+        if (!$q->rowCount()) throw new DomainException('Adult account unavailable.');
+    }
+
+    public function childLogin(string $username,string $password): array
+    {
+        $rate='child:'.strtolower(trim($username));
+        $this->checkAttempts($rate);
+        $q=$this->db->prepare('SELECT u.password,m.adult_id,m.profile_id FROM users u
+            JOIN mochi_family_members m ON m.child_id=u.id
+            WHERE u.username=? AND u.id_owner=? AND u.level=5 AND u.is_active=1 AND u.email IS NULL');
+        $q->execute([trim($username),SiteContext::businessOwnerId()]);
+        $user=$q->fetch(PDO::FETCH_ASSOC);
+        if (!$user || strlen($password)>72 || !HashService::verifyPassword($password,$user['password'])) {
+            $this->limitLogin($rate);
+            throw new DomainException('Invalid credentials.');
+        }
+        $owner=(int)$user['adult_id'];
+        $profile=(int)$user['profile_id'];
+        $this->child($owner,$profile);
+        $this->clearAttempts($rate);
+        return [$owner,$profile];
+    }
+
+    private function checkAttempts(string $source): void
+    {
+        $q=$this->db->prepare('SELECT attempts FROM mochi_login_limits WHERE source_hash=? AND expires_at>?');
+        $q->execute([hash_hmac('sha256',$source,(string)$_ENV['VNV_SECRET_KEY']),time()]);
+        if ((int)$q->fetchColumn()>=5) throw new DomainException('Try again later.',429);
+    }
+
+    private function clearAttempts(string $source): void
+    {
+        $this->db->prepare('DELETE FROM mochi_login_limits WHERE source_hash=?')
+            ->execute([hash_hmac('sha256',$source,(string)$_ENV['VNV_SECRET_KEY'])]);
+    }
+
+    public function confirmAdult(int $owner,string $password): void
+    {
+        $this->adult($owner);
+        $rate='parent:'.$owner;
+        $this->checkAttempts($rate);
+        $q=$this->db->prepare('SELECT password FROM users WHERE id=? AND id_owner=?');
+        $q->execute([$owner,SiteContext::businessOwnerId()]);
+        $hash=$q->fetchColumn();
+        if (!$hash || strlen($password)>72 || !HashService::verifyPassword($password,$hash)) {
+            $this->limitLogin($rate);
+            throw new DomainException('Incorrect adult password.',1004);
+        }
+        $this->clearAttempts($rate);
+    }
+
+    public function updateChildLogin(int $owner,int $profile,string $username,string $password): void
+    {
+        $child=$this->child($owner,$profile);
+        $username=trim($username);
+        if (!preg_match('/^[a-zA-Z0-9._-]{3,40}$/D',$username)) throw new DomainException('Invalid username.');
+        $q=$this->db->prepare('SELECT username FROM users WHERE id=?');
+        $q->execute([$child]);
+        if ($password==='' && !$q->fetchColumn()) throw new DomainException('Child password required.');
+        $hash=$password==='' ? null : $this->password($password,self::SIGNUP_PASSWORD_MIN);
+        try {
+            $q=$this->db->prepare('UPDATE users SET username=?,password=COALESCE(?,password) WHERE id=? AND level=5 AND email IS NULL');
+            $q->execute([$username,$hash,$child]);
+        } catch (\PDOException $e) {
+            if ($e->getCode()==='23000') throw new DomainException('Username already in use.');
+            throw $e;
+        }
     }
 
     private function password(string $password, int $minimum): string
@@ -68,36 +146,24 @@ final class MochiFamilyService
         return HashService::hashPassword($password);
     }
 
-    public function register(string $email,string $name,string $password,string $invite='',bool $adultConsent=false): void
+    public function register(string $email,string $name,string $password,bool $adultConsent=false): void
     {
         if (!self::enabled() || !$adultConsent) throw new DomainException('Adult consent required.');
         $name=trim(strip_tags($name));
         $email=mb_strtolower(trim($email));
-        $invite=trim($invite);
-        if ($name==='' || mb_strlen($name)>80 || !filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254 ||
-            ($invite!=='' && !preg_match('/^[a-f0-9]{32}$/D',$invite))) {
+        if ($name==='' || mb_strlen($name)>80 || !filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254) {
             throw new DomainException('Check your details.');
         }
         $password=$this->password($password, self::SIGNUP_PASSWORD_MIN);
         $this->db->beginTransaction();
         try {
             $now=time();
-            if ($invite!=='') {
-                $hash=hash('sha256',$invite);
-                $q=$this->db->prepare('UPDATE mochi_family_invites SET used_at=? WHERE code_hash=? AND used_at IS NULL
-                    AND expires_at>? AND created_by IN (SELECT id FROM users WHERE id_owner=? AND level=1 AND is_active=1)');
-                $q->execute([$now,$hash,$now,SiteContext::businessOwnerId()]);
-                if ($q->rowCount()!==1) throw new DomainException('Invitation unavailable or expired.');
-            }
             $q=$this->db->prepare('INSERT INTO users(name,email,password,level,id_owner) VALUES(?,?,?,2,?)');
             $q->execute([$name,$email,$password,SiteContext::businessOwnerId()]);
             $id=$this->db->lastInsertId();
             $q=$this->db->prepare('INSERT INTO mochi_adult_consents(adult_id,accepted_at,version) VALUES(?,?,?)');
             $q->execute([$id,$now,self::CONSENT_VERSION]);
-            if ($invite!=='') {
-                $q=$this->db->prepare('UPDATE mochi_family_invites SET used_by=? WHERE code_hash=?');
-                $q->execute([$id,$hash]);
-            }
+            $this->db->prepare("INSERT INTO mochi_family_plans (adult_id,plan_code,registered_at) VALUES(?,'friends',?)")->execute([$id,$now]);
             $this->db->commit();
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
@@ -124,7 +190,7 @@ final class MochiFamilyService
         $q=$this->db->prepare('SELECT id FROM mochi_child_profiles WHERE id=? AND owner_id=?');
         $q->execute([$profile,$adult]);
         if (!$q->fetchColumn()) throw new DomainException('Profile unavailable.');
-        // No reusable password or email is issued. A child can only enter through a parent handoff.
+        // The child's username is set by its adult. Child accounts never receive an email or API token.
         $q=$this->db->prepare('INSERT INTO users(name,password,level,id_owner) VALUES(?,?,5,?)');
         $q->execute([$name,'!',SiteContext::businessOwnerId()]);
         $child=(int)$this->db->lastInsertId();

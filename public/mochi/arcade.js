@@ -230,7 +230,7 @@
     return view;
   }
 
-  function play(game, { node, button, t, title, settings, stop }) {
+  function play(game, { node, button, t, title, settings, stop, progress }) {
     const panel = node('section', 'arcade');
     const state = model(game);
     const view = canvas();
@@ -262,7 +262,10 @@
       if (last) {
         const before = state.score;
         tick(state, Math.min(.045, (now - last) / 1000) * pace);
-        if (state.score !== before) score.textContent = t('Puntos: ', 'Score: ') + state.score;
+        if (state.score !== before) {
+          score.textContent = t('Puntos: ', 'Score: ') + state.score;
+          progress?.(Math.min(100,state.score*20));
+        }
       }
       last = now;
       paint(state);

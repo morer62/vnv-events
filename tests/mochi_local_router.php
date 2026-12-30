@@ -69,6 +69,9 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
         $query=$db->prepare("INSERT INTO users(id,name,lastname,email,password,level,id_owner,membership_type,is_active,phone,phone_validation)
             VALUES(2,'Demo','Parent','parent@example.invalid',?,1,2,'FREE',1,'',1)");
         $query->execute([password_hash($loginFixture,PASSWORD_BCRYPT)]);
+        if (getenv('MOCHI_TEST_FAMILIES') === '1') {
+            $db->exec(file_get_contents($root.'/ops/mochi/family-v3.sql'));
+        }
     }
 }
 session_start();

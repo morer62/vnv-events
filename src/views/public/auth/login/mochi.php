@@ -52,9 +52,8 @@ if ($method === 'POST') {
         if ($signup || $change) {
             if ($password !== $field('confirm')) throw new DomainException('Password mismatch.', 1001);
             if ($signup && $field('adult_consent') !== '1') throw new DomainException('Consent required.', 1002);
-            if (isset($_POST['invite']) && !is_string($_POST['invite'])) throw new DomainException('Invalid invitation.');
             if ($signup) {
-                $family->register($email, $name, $password, $field('invite'), true);
+                $family->register($email, $name, $password, true);
                 $_SESSION['mochi_auth_notice'] = 'Tu cuenta está lista. Entra con tu correo y contraseña.';
             } else {
                 $family->changePassword((int)$adult->getId(), $field('old_password'), $password);
@@ -67,6 +66,10 @@ if ($method === 'POST') {
             exit;
         }
 
+        if ($families && !str_contains($email,'@')) {
+            [$owner,$profile]=$family->childLogin($email,$password);
+            MochiPlaySite::startChild($owner,$profile);
+        }
         $login = new LoginService();
         $verified = $login->verifyCredentials($email, $password);
         if ((int)$verified->is_active !== 1 || !in_array((int)$verified->level, $families ? [1,2] : [1], true)
@@ -90,7 +93,7 @@ if ($method === 'POST') {
             default => $signup
                 ? 'No pudimos crear la cuenta. Revisa tu nombre, correo y contraseña.'
                 : ($change ? 'No pudimos cambiar la contraseña. Revisa la actual y confirma la nueva.'
-                    : 'No pudimos iniciar sesión. Revisa tu correo y contraseña.'),
+                    : 'No pudimos iniciar sesión. Revisa tu usuario o correo y tu contraseña.'),
         };
         if ($exception->getCode() === 429) http_response_code(429);
     }
@@ -172,7 +175,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
         <h2 id="auth-title"><?= $esc($title) ?></h2>
         <p class="muted"><?= $signup ? 'Después de registrarte, crea un perfil para cada niño desde tu panel.' : ($change
             ? 'Escribe la contraseña actual y elige una nueva.'
-            : 'Entra con el correo y la contraseña de tu cuenta de adulto.') ?></p>
+            : 'Niños, escriban su usuario. Adultos, usen su correo electrónico.') ?></p>
         <?php if ($error !== ''): ?>
             <p class="notice" role="alert"><?= $esc($error) ?></p>
         <?php elseif ($notice !== ''): ?>
@@ -186,8 +189,8 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
                        value="<?= $esc(mb_substr($name, 0, 80)) ?>">
             <?php endif; ?>
             <?php if (!$change): ?>
-                <label for="email">Correo electrónico</label>
-                <input id="email" name="email" type="email" autocomplete="username" maxlength="254"
+                <label for="email"><?= $signup ? 'Correo electrónico' : 'Usuario o correo electrónico' ?></label>
+                <input id="email" name="email" type="<?= $signup ? 'email' : 'text' ?>" autocomplete="username" maxlength="254"
                        autocapitalize="none" spellcheck="false" value="<?= $esc(mb_substr($email, 0, 254)) ?>" required>
             <?php else: ?>
                 <?php $passwordField('old_password', 'Contraseña actual', false); ?>

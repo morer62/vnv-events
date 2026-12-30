@@ -22,16 +22,21 @@ async function login(p,email,password=pass) {
   await p.locator('#profiles').waitFor();
 }
 async function create(p,name){
-  if(!await p.locator('.create').evaluate(x=>x.open))await press(p,'.create summary');
-  await p.fill('.create [name=display_name]',name);
-  await press(p,'.create button[value=create]');
+  const form=p.locator('#profiles .create');
+  if(!await form.evaluate(x=>x.open))await form.locator('summary').click();
+  await form.locator('[name=display_name]').fill(name);
+  await form.locator('[name=username]').fill(name.replace(' ','_'));
+  await form.locator('[name=child_password]').fill(pass);
+  await form.locator('[name=birth_year]').fill('2021');
+  await form.locator('[name=communication]').selectOption('words');
+  await form.locator('button[value=create]').click();
   await p.locator('.profile').filter({hasText:name}).waitFor();
 }
 (async()=>{
  let browser;
  try{
-  for(let n=0;n<50&&!fs.existsSync(db);n++){try{await fetch(url+'/')}catch{}await new Promise(r=>setTimeout(r,100))}
-  browser=await chromium.launch({headless:true});
+  for(let n=0;n<50&&!fs.existsSync(db);n++){try{await (await fetch(url+'/')).text()}catch{}await new Promise(r=>setTimeout(r,100))}
+  browser=await chromium.launch({headless:true, ...(process.env.MOCHI_TEST_CHROME ? {channel:'chrome'} : {})});
   const parent=await browser.newPage({baseURL:url,viewport:{width:390,height:812},isMobile:true,hasTouch:true});
   const admin=await browser.newPage({baseURL:url,viewport:{width:1320,height:840}});
   parent.on('response',r=>{if(r.url().includes('/videos/')&&r.url().endsWith('.mp4')) console.log('video:',r.status(),r.url(),r.headers()['content-type'])});
@@ -72,23 +77,105 @@ async function create(p,name){
   await card.locator('[name=session_minutes]').fill('25');
   await card.locator('button[value=profile]').click();
   await parent.locator('.tag').filter({hasText:'25 min'}).waitFor();
-  await press(parent,'button[value=videos]');
-  await say(parent,'Elige un video');
-  assert.equal(await parent.locator('.film-card').count(),9);
-  const sample=parent.locator('.film-card').first();await sample.click();
-  if(fs.existsSync(path.join(root,'artifacts/mochi/studio/family-media/animales-muestra.mp4'))){
-    await parent.locator('video').evaluate(v=>{v.muted=true;return v.play()});
-    await parent.waitForFunction(()=>document.querySelector('video')?.duration===60 && document.querySelector('video').currentTime>.1);
+  const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
+  await child.goto('/login');
+  await child.fill('input[name=email]','Perfil_B');
+  await child.fill('input[name=password]',pass);
+  await press(child,'form button[type=submit]');
+  await child.locator('.child-home').waitFor();
+  assert.equal(await child.locator('a').count(),0);
+  assert.equal(await child.locator('.tile').count(),3);
+  await child.locator('.letter').last().evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
+  await snap(child,'child-home');
+  for (const [width,height] of [[768,1024],[390,844],[1024,768]]) {
+    await child.setViewportSize({width,height});
+    await checkWidth(child);
+    assert(await child.locator('.tile').evaluateAll(tiles=>tiles.every(tile=>tile.getBoundingClientRect().bottom<=window.innerHeight)));
   }
-  await snap(parent,'videos');
-  await press(parent,'#home');await press(parent,'#home');await say(parent,'¡Hola, Perfil B!');
-  assert(await parent.locator('#adult-access').isVisible());
-  const blocked=await parent.request.get('/panel/mochi');
-  assert(blocked.url().endsWith('/login')||blocked.status()===403);
-  assert(!((await blocked.text()).includes('Perfil B')));
-  await press(admin,'button[value=games]');await say(admin,'Elige un juego');
-  assert.equal(await admin.locator('.game-card').count(),7);
+  await child.context().clearCookies({name:'PHPSESSID'});
+  await child.goto('/login');
+  await child.locator('.child-home').waitFor();
+  assert.equal(await child.locator('a').count(),0);
+  await child.getByRole('button',{name:'¡Hola, Perfil B!'}).click();
+  await press(child,'.tile-stories');
+  assert.equal(await child.locator('.circle-card').count(),7);
+  await press(child,'.circle-card.today');
+  await child.locator('.lesson').waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  await press(child,'#home');
+  await press(child,'.tile-games');
+  assert.equal(await child.locator('.circle-card').count(),7);
+  await press(child,'.circle-card:nth-child(4)');
+  await child.locator('.game').waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  await press(child,'#home');
+  await press(child,'.tile-videos');
+  assert.equal(await child.locator('.circle-card').count(),9);
+  await child.locator('.circle-card').first().click();
+  await child.locator('video').waitFor();
+  await snap(child,'videos');
+  await child.goto('/panel/mochi');
+  await child.locator('#lock').waitFor();
+  assert.equal(await child.locator('#profiles').count(),0);
+  await child.goBack();
+  await child.locator('#lock').waitFor();
+  assert.equal(await child.locator('#profiles').count(),0);
+  await child.goto('/logout');
+  await child.locator('#lock').waitFor();
+  await child.reload();
+  await child.locator('video').waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  await press(child,'#home');
+  await child.locator('.child-home').waitFor();
+  await press(child,'#lock');
+  await child.fill('#parent-form [name=password]','wrong');
+  await press(child,'#parent-submit');
+  await child.locator('#parent-error:not(:empty)').waitFor();
+  await child.fill('#parent-form [name=password]',signupPassword);
+  await press(child,'#parent-submit');
+  await child.waitForURL('**/login');
+  assert.equal(await child.locator('#profiles').count(),0);
+  await child.goto('/panel/mochi');
+  await child.waitForURL('**/login');
+  await child.fill('input[name=email]','Perfil_B');
+  await child.fill('input[name=password]',pass);
+  await press(child,'form button[type=submit]');
+  await child.locator('.child-home').waitFor();
+  await parent.goto('/login');
+  await parent.fill('input[name=email]','Perfil_B');
+  await parent.fill('input[name=password]',pass);
+  await press(parent,'form button[type=submit]');
+  await parent.locator('.child-home').waitFor();
+  await parent.goto('/panel/mochi');
+  await parent.locator('.child-home').waitFor();
+  assert.equal(await parent.locator('#profiles').count(),0);
+  const { DatabaseSync }=require('node:sqlite');
+  const sqlite=new DatabaseSync(db);
+  sqlite.exec("UPDATE mochi_usage_days SET slot=2,spent=1500 WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
+  sqlite.close();
+  for (const page of [child,parent]) {
+    await page.reload();
+    await page.locator('.child-end').waitFor();
+    assert.equal(await page.locator('.tile').count(),0);
+    await page.reload();
+    await page.locator('.child-end').waitFor();
+  }
+  await child.getByRole('button',{name:/Un cuento antes de dormir/}).click();
+  await child.locator('.lesson').waitFor();
+  await press(child,'#home');
+  await child.locator('.child-end').waitFor();
+  assert.equal(await child.getByRole('button',{name:/Un cuento antes de dormir/}).count(),0);
+  await child.getByRole('button',{name:/5 minutos más/}).click();
+  await child.fill('#parent-form [name=password]',signupPassword);
+  await press(child,'#parent-submit');
+  await child.locator('.child-home').waitFor();
+  await press(admin,'button[value=games]');
+  await admin.locator('.circle-card').first().waitFor();
+  assert.equal(await admin.locator('.circle-card').count(),7);
   await snap(admin,'games');
   console.log('Family check: signup, two roles, profiles, video, games, adult session isolation OK.');
  }finally{await browser?.close();server.kill()}
-})().catch(err=>{console.error(err.message);process.exitCode=1});
+})().catch(err=>{console.error(err.stack);process.exitCode=1});

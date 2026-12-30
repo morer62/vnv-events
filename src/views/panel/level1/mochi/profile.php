@@ -17,6 +17,14 @@ if ($p['language'] === 'en') {
         <h3><?= $esc($p['display_name']) ?></h3>
         <span class="tag"><?= $families ? 'Nivel 5 · ' : '' ?><?= $p['language'] === 'es' ? 'Español' : 'Inglés' ?> · <?= (int)$p['session_minutes'] ?> min</span>
     </header>
+    <?php if ($families): ?>
+        <p><?= $esc(\App\Services\MochiParentService::AVATARS[$p['avatar']]??'🐻') ?> <?= $p['username'] ? 'Usuario · '.$esc($p['username']) : 'Configura el usuario y la contraseña en Editar perfil.' ?> · <?= (int)$p['sessions_per_day'] ?> sesiones al día</p>
+        <form action="<?= $panel ?>" method="post">
+            <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+            <input type="hidden" name="profile_id" value="<?= $id ?>">
+            <button class="button alt" name="action" value="gift">Regalar 5 minutos</button>
+        </form>
+    <?php endif; ?>
     <p class="lesson"><strong>Día <?= $day ?> de <?= count($unit['days']) ?></strong> · <?= $esc($unit['days'][$day - 1]['title']) ?></p>
     <form action="<?= $panel ?>" method="post" class="launches">
         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
@@ -55,6 +63,7 @@ if ($p['language'] === 'en') {
             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
             <input type="hidden" name="profile_id" value="<?= $id ?>">
             <label>Nombre o apodo<input name="display_name" value="<?= $esc($p['display_name']) ?>" required maxlength="80"></label>
+            <?php if ($families): $fields=$p; require __DIR__.'/child-fields.php'; endif; ?>
             <div class="fields">
                 <label>Idioma
                     <select name="language">
