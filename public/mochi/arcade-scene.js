@@ -9,6 +9,7 @@ window.MochiScene = ({
   calma,
   datos,
   session,
+  friends,
   son,
   escucha,
   rr,
@@ -48,6 +49,8 @@ window.MochiScene = ({
     ),
   };
   const AJ = { niveles: 20, porMundo: 4 };
+  // Each lap changes the scenery, while the challenge increases more gently.
+  const difficulty = () => 1 - Math.exp(-(nivel-1)/30);
   const J = { modo: 'menu' };
   let freeze = 0;
   const colors = ['#ea7189', '#368fc8', '#64c699', '#ae80dc', '#ffad63', '#f6d88a'];
@@ -303,7 +306,7 @@ window.MochiScene = ({
     session.reset();
     session.start(n);
     nivel = n;
-    world = Math.floor((n - 1) / 4);
+    world = Math.floor((n - 1) / 4) % 5;
     J.modo = 'juega';
     zone = world;
     x = px = w / 2;
@@ -346,7 +349,7 @@ window.MochiScene = ({
     if (game === 'flight') {
       x = goalX;
       y = h * 0.47;
-      need = 12 + Math.floor(n / 3);
+      need = 12 + Math.floor(difficulty()*10);
       tune.src = base + 'audio/city-' + zone + '.mp3';
       tune.volume = settings.volume / 480;
       if (!session.mudo) tune.play().catch(() => {});
@@ -385,10 +388,10 @@ window.MochiScene = ({
     const e = won ? 1 + Number(miss < 2) + Number(miss === 0) : 0;
     if (won) {
       datos.e[nivel] = Math.max(datos.e[nivel] || 0, e);
-      if (nivel === datos.n && nivel < 20) datos.n++;
+      if (nivel === datos.n && (session.laps || nivel < 20)) datos.n++;
       fuegos(nivel % 4 === 0 ? 16 : 8);
     }
-    session.save(nivel,e,game==='bouncing-ball'?points:0);
+    if (session.save(nivel,e,game==='bouncing-ball'?points:0)) return;
     $('fin').className = 'capa on ' + (won ? 'gana' : 'pierde') + (won && nivel % 4 === 0 ? ' copon' : '');
     $('ftit').textContent = won
       ? nivel % 4 === 0
@@ -407,7 +410,7 @@ window.MochiScene = ({
   }
   function drawStatus() {
     $('barra').style.width = Math.min(100, progress * 100) + '%';
-    $('lugar').textContent = t('Nivel ', 'Level ') + nivel;
+    if (!session.laps) $('lugar').textContent = t('Nivel ', 'Level ') + nivel;
     $('mon').textContent = score;
     if (game !== 'color-balloons') {
       for (let i = 0; i < 3; i++)
@@ -530,8 +533,8 @@ window.MochiScene = ({
     ctx.restore();
   }
   function flight(dt) {
-    const velocityX=clamp(w*.34,130,235);
-    const spacing=velocityX*(3.25-world*.14);
+    const velocityX=clamp(w*.34,130,235)*(1+.32*difficulty());
+    const spacing=velocityX*(3.25-.84*difficulty());
     const intro=elapsed<3;
     travel+=dt*velocityX;
     if (world===4) city();
@@ -553,7 +556,7 @@ window.MochiScene = ({
         kind:(phase+world)%2,phase:phase*1.9,marked:false,flash:0});
       phase++;
     }
-    const gap=Math.max(122,h*((difficult()?.47:.55)-world*.033));
+    const gap=Math.max(122,h*((difficult()?.47:.55)-difficulty()*.16));
     for (const gate of objects) {
       const sx=gate.pos-travel;
       const cy=clamp(h*(gate.center+Math.sin(elapsed*1.6+gate.phase)*world*.018),
@@ -589,6 +592,7 @@ window.MochiScene = ({
       ctx.stroke();
     }
     sprite('cape',x,y,size);
+    if (friends) ctx.drawImage(friends.sprite(),x-size*.33,y-size*.5,size*.66,size*.66);
     progress=points/need;
     score=t('Aros ','Rings ')+points+'/'+need;
     if (intro) {
