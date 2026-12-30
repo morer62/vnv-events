@@ -50,7 +50,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace,.game-loading') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -162,34 +162,97 @@
     words:[['manzana','banana','agua','quiero','más'],['apple','banana','water','want','more']],
     audio:['word-1-1','word-1-2','word-1-3','word-1-4','word-1-5']
   };
+  function gameLoader() {
+    const loader=node('div','game-loading');
+    const label=t('Preparando el juego…','Getting your game ready…');
+    const heading=node('strong','',label);
+    const percent=node('span','game-percent','0%');
+    const track=node('progress');
+    track.max=100;
+    track.value=0;
+    track.setAttribute('aria-label',label);
+    loader.append(artwork('wave'),heading,track,percent);
+    let target=0, animation=0;
+    const count=()=>{
+      track.value=Math.min(target,track.value+Math.max(1,Math.ceil((target-track.value)/5)));
+      percent.textContent=track.value+'%';
+      animation=track.value<target ? requestAnimationFrame(count) : 0;
+      if (track.value===100) loader.onComplete();
+    };
+    loader.advance=value=>{
+      target=Math.max(target,value);
+      if (!animation) count();
+    };
+    loader.cancel=()=>cancelAnimationFrame(animation);
+    return loader;
+  }
+
   function levelGame(game,demo=false) {
     const panel=node('section','level-game');
+    const loader=stage.querySelector('.child-shelf ~ .game-loading') || gameLoader();
     const frame=node('iframe');
     frame.title=t(...window.MochiGames.games[game].title);
     frame.src=base+'mochi-play?solo=1&game='+game+'&lang='+language+(demo?'&demo=1':'');
     frame.setAttribute('allow',demo?'microphone none':'microphone self');
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
-    panel.append(frame);
+    frame.inert=true;
+    frame.addEventListener('load',()=>{
+      if (!frame.contentDocument?.getElementById('c')) fail();
+    },{once:true});
+    panel.append(frame,loader);
+    loader.advance(10);
     const send=message=>frame.contentWindow?.postMessage(message,location.origin);
-    const receive=event=>{
+    let timer=setTimeout(fail,15000);
+    function cleanup() {
+      clearTimeout(timer);
+      loader.cancel();
+      window.removeEventListener('message',receive);
+    }
+    function fail() {
+      cleanup();
+      frame.remove();
+      const retry=button(t('Reintentar','Try again'),()=>{
+        if (demo) demoTour();
+        else render(true);
+      });
+      const back=button(t('Volver','Back'),goBack);
+      const error=node('div','game-loading');
+      error.append(artwork('wave'),node('strong','',t('No pudimos abrir el juego.','We couldn’t open the game.')),retry,back);
+      panel.replaceChildren(error);
+      retry.focus({preventScroll:true});
+    }
+    function receive(event) {
       if (event.origin!==location.origin || event.source!==frame.contentWindow) return;
-      const {type,level,stars,falls}=event.data;
+      const {type,level,stars,falls,percent}=event.data;
       if (type==='ready') {
+        loader.advance(20);
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
           voice:!demo && state.settings.microphone && state.can_listen});
-        frame.focus();
-      } else if (type==='back') goBack();
+      } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
+        loader.advance(percent);
+      } else if (type==='loaded') {
+        clearTimeout(timer);
+        loader.onComplete=()=>{
+          timer=setTimeout(()=>{
+            loader.remove();
+            frame.inert=false;
+            frame.focus();
+          },150);
+        };
+        loader.advance(100);
+      } else if (type==='load-error') fail();
+      else if (type==='back') goBack();
       else if (demo && type==='result') {
         fetch(base+'?home_event=finished&lang='+language,{
           method:'POST',headers:{'X-Mochi-Home':'1'},keepalive:true,redirect:'manual'
         }).catch(()=>{});
       } else if (!demo && type==='start') input('map-start',0,{label:String(level)});
       else if (!demo && type==='result') input('map-result',stars,{label:String(level),sequence:String(falls)});
-    };
+    }
     window.addEventListener('message',receive);
     panel.sync=key=>send({type:'sync',progress:state.game_map,saved:key==='map-result',expiring:state.time.grace});
-    stopArcade=()=>window.removeEventListener('message',receive);
+    stopArcade=cleanup;
     return panel;
   }
 
@@ -370,6 +433,7 @@
       const card=button(label,()=>{
         lastActivity=key;
         progressMark=0;
+        if (shelf==='games' && window.MochiGames.games[key]) stage.append(gameLoader());
         if (!['stories','videos'].includes(shelf) && key!=='dj') speak(label);
         input(key);
       },'circle-card');
@@ -696,6 +760,7 @@
       progress: child ? progress : undefined,
     }) : child && state?.time?.finished ? childEnd() : !state ? demo() : !active || state.phase === 'DONE' ? summary()
       : state.phase === 'HOME' ? home() : state.phase === 'LESSON' ? lesson() : game();
+    if (!content.matches('.level-game')) stage.querySelector('.game-loading')?.cancel();
     stage.replaceChildren(content);
     revealControls();
     if (child) {
@@ -723,6 +788,9 @@
     return el('title').textContent;
   }
   function showError() {
+    const loading=stage.querySelector('.game-loading');
+    loading?.cancel();
+    loading?.remove();
     if (films) { films = false; selectedFilm = null; if (!child) render(true); }
     stopArcade?.();
     if (arcade) {

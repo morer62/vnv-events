@@ -11,6 +11,7 @@ window.MochiScene = ({
   session,
   son,
   escucha,
+  rr,
   bola,
   M,
   ORDEN,
@@ -151,8 +152,7 @@ window.MochiScene = ({
   resize();
   function rect(x, y, width, height, color, r = 0) {
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x, y, width, height, r);
+    rr(ctx, x, y, width, height, r);
     ctx.fill();
   }
   function circle(x, y, r, color) {
@@ -933,6 +933,8 @@ window.MochiScene = ({
     pintaHud: drawStatus,
     arranca,
     key,
+    // A missing illustration can still use the colored circle in art().
+    assets: Promise.all(Object.values(images).map(img => img.decode?.().catch(() => {}))),
     portrait: MOCHI,
     get nivel() {
       return nivel;

@@ -25,11 +25,11 @@ header('Cache-Control: private, no-store');
     <title>Mochi</title>
     <link rel="stylesheet" href="<?= $base ?>levels.css?v=map1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=levels2" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=loader1" defer></script>
     <?php if ($arcade): ?>
-        <script src="<?= $base ?>arcade-scene.js?v=levels2" defer></script>
+        <script src="<?= $base ?>arcade-scene.js?v=loader1" defer></script>
     <?php else: ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=map1" defer></script>
+        <script src="<?= $base ?><?= $game ?>-scene.js?v=loader1" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">

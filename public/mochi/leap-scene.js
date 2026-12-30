@@ -14,6 +14,7 @@ window.MochiScene = ({
   ESC,
   musica,
   escucha,
+  rr,
   rad,
   S,
   bola,
@@ -480,8 +481,7 @@ window.MochiScene = ({
       x.closePath();
     },
     cubo(x, r) {
-      x.beginPath();
-      x.roundRect(-r * 0.88, -r * 0.88, r * 1.76, r * 1.76, r * 0.24);
+      rr(x, -r * 0.88, -r * 0.88, r * 1.76, r * 1.76, r * 0.24);
     },
     flor(x, r) {
       x.beginPath();

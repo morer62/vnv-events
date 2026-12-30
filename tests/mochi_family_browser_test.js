@@ -125,6 +125,8 @@ async function create(p,name){
   const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
   const errors=[];
   await child.addInitScript(()=>{
+    // Older WebViews do not implement roundRect. All maps and games must still draw.
+    if (window!==top) CanvasRenderingContext2D.prototype.roundRect=undefined;
     const start=OscillatorNode.prototype.start;
     window.djNotes=[];
     OscillatorNode.prototype.start=function(at,...args) {
@@ -290,7 +292,23 @@ async function create(p,name){
   await pond.locator('#jugar').filter({hasText:'nivel 2'}).waitFor();
   await pond.locator('#volver').click();
   await child.locator('.circle-card').first().waitFor();
+  await child.route('**/cars-scene.js*',route=>route.abort(),{times:1});
   await press(child,'.circle-card:nth-child(3)');
+  const failed=child.locator('.game-loading');
+  await failed.getByRole('button',{name:'Reintentar'}).waitFor();
+  await child.evaluate(()=>{
+    window.gameLoaded=false;
+    const observer=new MutationObserver(()=>{
+      if (document.querySelector('.game-loading progress')?.value===100) {
+        window.gameLoaded=true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
+  });
+  await failed.getByRole('button',{name:'Reintentar'}).click();
+  await child.waitForFunction(()=>window.gameLoaded);
+  await failed.waitFor({state:'hidden'});
   await raceForChild();
   async function raceForChild() {
     const cars=child.frameLocator('iframe');

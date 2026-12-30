@@ -9,16 +9,29 @@
   const tell = (type, data = {}) => parent.postMessage({ type, ...data }, location.origin);
   let ready = false;
   let scene;
+  let failed = false;
+  const fail = () => {
+    if (failed) return;
+    failed = true;
+    tell('load-error');
+  };
+  // A missing script or a failed draw must never leave a blank canvas.
+  window.addEventListener('error', fail);
+  window.addEventListener('unhandledrejection', fail);
   window.MochiVolver = () => tell('back');
   window.addEventListener('message', (event) => {
     if (event.source !== parent || event.origin !== location.origin) return;
     const payload = event.data;
     if (payload.type === 'init' && !ready) {
       ready = true;
+      tell('loading', { percent: 25 });
       scene = setup(payload);
-    } else if (payload.type === 'sync' && ready) scene.sync(payload);
+    } else if (payload.type === 'sync' && scene) scene.sync(payload);
   });
-  window.addEventListener('DOMContentLoaded', () => tell('ready'), { once: true });
+  window.addEventListener('DOMContentLoaded', () => {
+    if (!window.MochiScene || !window.MochiVoice) return fail();
+    tell('ready');
+  }, { once: true });
   function setup({ progress, settings, demo, voice }) {
     const calma = settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const datos = progress;
@@ -177,7 +190,16 @@
     /* ============ DIBUJOS ============ */
     const rr = (x, a, b, w, h, r) => {
       x.beginPath();
-      x.roundRect(a, b, w, h, r);
+      if (typeof x.roundRect === 'function') return x.roundRect(a, b, w, h, r);
+      // Older Android WebViews and Safari lack CanvasRenderingContext2D.roundRect.
+      const limit = Math.min(w, h) / 2;
+      const [tl, tr, br, bl] = (Array.isArray(r) ? r : [r, r, r, r]).map(n => Math.min(n, limit));
+      x.moveTo(a + tl, b);
+      x.arcTo(a + w, b, a + w, b + h, tr);
+      x.arcTo(a + w, b + h, a, b + h, br);
+      x.arcTo(a, b + h, a, b, bl);
+      x.arcTo(a, b, a + w, b, tl);
+      x.closePath();
     };
     const gr = (x, a, b, c, d, ...k) => {
       const q = x.createLinearGradient(a, b, c, d);
@@ -539,6 +561,7 @@
         paso = 0;
       },
     };
+    tell('loading', { percent: 45 });
     const game = window.MochiScene({
       $,
       cv,
@@ -870,11 +893,17 @@
       $('sig').textContent = LANG === 'es' ? 'Explorar Mochi' : 'Explore Mochi';
       $('amapa').hidden = true;
     }
-    document.fonts.ready.then(() => {
+    tell('loading', { percent: 65 });
+    const resources = [document.fonts?.ready, game.assets];
+    Promise.all(resources).then(() => {
+      tell('loading', { percent: 85 });
       if (demo) start(1);
       else menu();
-      requestAnimationFrame(cuadro);
-    });
+      requestAnimationFrame(time => {
+        cuadro(time);
+        if (!failed) tell('loaded');
+      });
+    }).catch(fail);
     return { sync };
   }
 })();
