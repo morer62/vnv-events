@@ -1,5 +1,67 @@
 (() => {
   'use strict';
+  // Draw the same food and controls on every device, including TVs without emoji fonts.
+  function symbol(name) {
+    const canvas=document.createElement('canvas');
+    canvas.className='mission-symbol '+name;
+    canvas.width=canvas.height=96;
+    const pen=canvas.getContext('2d');
+    const disk=(x,y,r,color)=>{
+      pen.fillStyle=color;
+      pen.beginPath();
+      pen.arc(x,y,r,0,Math.PI*2);
+      pen.fill();
+    };
+    const line=(color,width,shape)=>{
+      pen.strokeStyle=color;
+      pen.lineWidth=width;
+      pen.lineCap='round';
+      pen.beginPath();
+      shape();
+      pen.stroke();
+    };
+    if (name==='berry') {
+      const red=pen.createLinearGradient(24,26,63,88);
+      red.addColorStop(0,'#ff7b76');
+      red.addColorStop(1,'#be2649');
+      pen.fillStyle=red;
+      pen.beginPath();
+      pen.moveTo(48,89);
+      pen.bezierCurveTo(32,87,-12,15,48,28);
+      pen.bezierCurveTo(108,15,64,87,48,89);
+      pen.fill();
+      for (const [x,y] of [[28,44],[49,40],[66,44],[36,57],[55,57],[47,71]]) disk(x,y,3,'#ffe4a7');
+      line('#287352',7,()=>{pen.moveTo(48,30);pen.lineTo(55,10);});
+      for (const angle of [-1.25,0,1.25]) {
+        pen.beginPath();
+        pen.ellipse(48+Math.sin(angle)*15,26+Math.cos(angle)*9,7,16,-angle,0,Math.PI*2);
+        pen.fillStyle='#61b551';
+        pen.fill();
+      }
+    } else if (name==='ear') {
+      line('#e99364',17,()=>{
+        pen.moveTo(22,40);pen.bezierCurveTo(21,4,76,3,73,42);
+        pen.bezierCurveTo(72,57,55,60,52,74);pen.quadraticCurveTo(44,94,32,73);
+      });
+      line('#ffdab0',10,()=>{
+        pen.moveTo(22,40);pen.bezierCurveTo(21,4,76,3,73,42);
+        pen.bezierCurveTo(72,57,55,60,52,74);pen.quadraticCurveTo(44,94,32,73);
+      });
+      line('#dc8654',7,()=>{pen.moveTo(38,40);pen.quadraticCurveTo(52,22,57,40);pen.quadraticCurveTo(53,54,43,57);});
+    } else {
+      disk(48,48,42,'#e89826');
+      disk(48,45,40,'#ffdb6a');
+      for (const x of [33,63]) {
+        disk(x,37,5,'#283450');
+        disk(x-1,35,1.5,'white');
+        disk(x+(x<48?-9:9),50,6,'#f59d86');
+      }
+      line('#523043',6,()=>pen.arc(48,48,18,.23,Math.PI-.23));
+      disk(53,66,7,'#ff778a');
+    }
+    return canvas;
+  }
+
   const station = (state,ui) => {
     const {node,artwork,button,t,report,speak,settings,stop,base}=ui;
     const panel=node('section','station');
@@ -64,7 +126,7 @@
     animal.className='actor';
     if (m.game!=='scene') goal.append(animal);
     title(m.prompt);
-    if (m.step===0 && m.wrong===null && !m.help && !m.voice && !m.quiet) speak(m.prompt);
+    if (m.step===0 && m.wrong===null && !m.help && (!m.voice || m.game==='pizza') && !m.quiet) speak(m.prompt);
     const board=node('div','mission-board');
     const objects=node('div','mission-pieces');
     const slots=node('div','mission-slots');
@@ -82,9 +144,18 @@
       for (const letter of letters) slots.append(node('span','missing',letter));
     }
     if (m.game==='pizza') {
-      const pizza=artwork('pizza');
-      pizza.className='oven';
-      goal.append(pizza);
+      const oven=artwork('pizza');
+      oven.className='oven';
+      const plate=node('div','pizza-plate');
+      slots.classList.add('dough');
+      for (const [i,item] of Array.from(slots.children).entries()) {
+        const angle=i*2.4;
+        const radius=Math.sqrt(i/Math.max(1,m.placed.length))*35;
+        item.style.left=50+Math.cos(angle)*radius+'%';
+        item.style.top=50+Math.sin(angle)*radius+'%';
+      }
+      plate.append(slots);
+      goal.append(plate,oven);
     }
     if (m.game==='train') {
       const bridge=node('div','bridge');
@@ -99,27 +170,41 @@
     }
     if (m.game==='monster') {
       slots.replaceChildren();
-      if (m.done) slots.append(node('span','object','😋'));
+      if (m.done) {
+        slots.append(symbol('smile'));
+        timers.push(setTimeout(()=>speak(t('¡Ja, ja, ja!','Ha, ha, ha!')),850));
+      }
     }
     if (m.done && ['factory','fishing'].includes(m.game)) slots.replaceChildren(art(m.art));
     if (m.done) {
       panel.classList.add('celebrate');
       sound(m.sound);
-      if (m.game==='pizza') goal.append(node('span','object',['😋','🤩','😜'][m.round%3]));
+      if (m.game==='pizza') goal.append(symbol('smile'));
       if (m.game==='factory') goal.append(node('span','steam','☁️'));
-      timers.push(setTimeout(()=>report('mission-next'),m.wait*1000+180));
+      const next=button(m.round+1===m.total?t('Terminar','Finish'):t('Siguiente','Next'),()=>report('mission-next'),'mission-next');
+      next.disabled=true;
+      objects.append(next);
+      timers.push(setTimeout(()=>{
+        next.disabled=false;
+        next.focus({preventScroll:true});
+      },Math.max(m.wait*1000+100,m.game==='pizza'?2700:1250)));
     } else {
       const n=m.placed.length;
-      if (m.game==='pizza' && n && m.wrong===null) speak(String(n));
+      if (m.game==='pizza' && n && m.wrong===null && !m.help) speak(String(n));
       let ready=m.wait===0;
       if (!ready) timers.push(setTimeout(()=>{ready=true;},m.wait*1000+100));
       m.options.forEach((item,index)=>{
         const piece=node('div','mission-piece');
         piece.setAttribute('role','button');
         piece.tabIndex=0;
-        if (m.game==='pizza') piece.append(artwork(item));
+        if (m.game==='pizza') {
+          piece.append(artwork(item));
+          piece.setAttribute('aria-label',item==='tomato'?t('Tomate','Tomato'):t('Queso','Cheese'));
+        }
         else if (m.game==='monster') {
-          const food=node('span','plate','🍓'.repeat(Number(item)));
+          const food=node('div','plate');
+          for (let i=0;i<Number(item);i++) food.append(symbol('berry'));
+          piece.setAttribute('aria-label',item+' '+t(item===1?'fresa':'fresas',item===1?'strawberry':'strawberries'));
           piece.append(food);
         } else if (m.game==='train') {
           piece.append(node('span','wagon',String(item)));
@@ -134,7 +219,7 @@
         if (m.hint===index) piece.classList.add('glow');
         if (m.wrong===index) {
           piece.classList.add('wrong');
-          if(m.game==='monster') goal.append(node('span','object','😝'));
+          if(m.game==='monster') goal.append(symbol('smile'));
         }
         const move=()=>{
           if (!ready) return;
@@ -168,11 +253,12 @@
         objects.append(piece);
       });
     }
-    goal.append(slots);
+    if (m.game!=='pizza') goal.append(slots);
     board.append(goal,objects);
     panel.append(board);
     const controls=node('div','mission-controls');
-    const help=button('👂',()=>{speak(m.prompt); report('mission-help');});
+    const help=button('',()=>{speak(m.prompt); report('mission-help');});
+    help.append(symbol('ear'));
     help.setAttribute('aria-label',t('Escuchar','Listen'));
     controls.append(help);
     if(settings.microphone && !m.voice && !m.done) {
@@ -191,6 +277,23 @@
     for(let i=0;i<m.total;i++) dots.append(node('span',i<m.round+Number(m.done)?'filled':''));
     controls.append(dots);
     panel.append(controls);
+    if (m.game==='pizza' && m.placed.length && m.wrong===null && !m.help && !m.voice) {
+      const last=slots.lastElementChild;
+      const index=m.options.indexOf(m.placed.at(-1));
+      const source=objects.children[index]||objects.firstElementChild;
+      requestAnimationFrame(()=>{
+        if (!last?.isConnected || !source || settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const from=source.getBoundingClientRect();
+        const to=last.getBoundingClientRect();
+        const dx=from.x+from.width/2-to.x-to.width/2;
+        const dy=from.y+from.height/2-to.y-to.height/2;
+        last.animate([
+          {transform:'translate('+dx+'px,'+dy+'px) scale(1.65)'},
+          {transform:'translate('+(dx*.5)+'px,'+(dy*.5-45)+'px) scale(1.4)',offset:.56},
+          {transform:'translate(0,0) scale(1)'}
+        ],{duration:520,easing:'ease-out'});
+      });
+    }
     return panel;
   };
   window.MochiStation={station};

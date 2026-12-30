@@ -77,6 +77,21 @@ final class MochiMissions
         ];
     }
 
+    private function amount(int $count,int $en): string
+    {
+        $numbers=$en
+            ? ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty']
+            : ['cero','un','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte'];
+        return $numbers[$count]??(string)$count;
+    }
+
+    private function topping(int $count,string $ingredient,int $en): string
+    {
+        $name=$ingredient==='tomato'?($en?'tomato':'tomate'):($en?'cheese':'queso');
+        if ($count>1) $name.=$en && $ingredient==='tomato'?'es':'s';
+        return $this->amount($count,$en).' '.$name;
+    }
+
     private function math(string $id,int $level,int $n,int $en): array
     {
         $max=$this->config['numbers'][$level-1];
@@ -91,16 +106,22 @@ final class MochiMissions
                 $a=1+($n*3)%($max-1);
                 $b=1+($n%($max-$a));
             }
+            if ($n<2) {
+                $a=$n+1;
+                $b=1;
+            }
             $topping=($n%2 && !$b)?'cheese':'tomato';
             $options=['tomato','cheese'];
             $answer=array_fill(0,$a,$topping);
             if ($b) $answer=array_merge($answer,array_fill(0,$b,'cheese'));
-            $target=$a.' '.($topping==='tomato'?($en?'tomatoes':'tomates'):($en?'cheeses':'quesos'));
-            if ($b) $target.=($en?' and ':' y ').$b.($en?' cheeses':' quesos');
+            $target=$this->topping($a,$topping,$en);
+            if ($b) $target.=($en?' and ':' y ').$this->topping($b,'cheese',$en);
             $prompt=$en?"I want $target!":"¡Quiero $target!";
-            if ($level>=4 && $n%2) {
+            if ($level>=4 && $n>1 && $n%2) {
                 $extra=min($max-$a,1+$n%3);
-                $prompt.=$en?" Start with ".($a+$extra)." and take away $extra.":" Empieza con ".($a+$extra)." y quita $extra.";
+                $start=$this->topping($a+$extra,'tomato',$en);
+                $remove=$this->topping($extra,'tomato',$en);
+                $prompt.=$en?" Start with $start and take away $remove.":" Empieza con $start y quita $remove.";
             }
         } elseif ($id==='monster') {
             $mode=$level<2?$n%2:($level<4?$n%4:4);
@@ -116,11 +137,14 @@ final class MochiMissions
                 $value=$subtract?$a-$b:$a;
                 $target=$subtract?"$a − $b":($a-$b)." + $b";
                 $options=[$value,$value+1,$value===1?3:$value-1];
-                $prompt=$en?"Feed me $target!":"¡Dame $target!";
+                $operation=$subtract?($en?' minus ':' menos '):($en?' plus ':' más ');
+                $phrase=$this->amount($subtract?$a:$a-$b,$en).$operation.$this->amount($b,$en);
+                $prompt=$en?"Feed me $phrase!":"¡Dame $phrase!";
             } else {
                 $value=[max($options),min($options),$a,$b][$mode];
-                $prompt=($en?["I'm hungry! Give me more!",'Give me less!',"Two plates alike!", "Give me $b!"]
-                    :['¡Tengo hambre! ¡Dame más!','¡Dame menos!','¡Dos platos iguales!',"¡Dame $b!"])[$mode];
+                $fruit=$b===1?($en?'one strawberry':'una fresa'):$this->amount($b,$en).($en?' strawberries':' fresas');
+                $prompt=($en?["I'm hungry! Give me more!",'Give me less!',"Two plates alike!", "Give me $fruit!"]
+                    :['¡Tengo hambre! ¡Dame más!','¡Dame menos!','¡Dos platos iguales!',"¡Dame $fruit!"])[$mode];
                 $target=(string)$value;
             }
             $answer=[$value];

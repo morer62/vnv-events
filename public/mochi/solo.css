@@ -789,3 +789,109 @@ body:has(.dj-booth) { --page:#fff2dc; }
 #player[data-child="1"]:not(:has(.child-home)) #lock { display:none; }
 #player[data-child="1"] #home { opacity:1; }
 #player[data-child="1"] .finish-screen { min-height:calc(100dvh - 115px); }
+
+/* One playing surface for every mission, including narrow phones and televisions. */
+#player:has(.mission) { padding:0; height:100dvh; overflow:hidden; max-width:none; }
+#player:has(.mission) > header { min-height:0; height:0; padding:0; }
+#player:has(.mission) #stage { height:100%; }
+.station.mission {
+  width:min(100%,1060px); height:100dvh; min-height:0; margin:auto;
+  padding:clamp(68px,10dvh,88px) clamp(10px,2.5vw,26px) 12px;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  align-content:stretch; gap:clamp(4px,1.5dvh,15px);
+}
+.mission h1 { font-size:clamp(1.1rem,min(4.3vw,4.9dvh),2.9rem); line-height:1.12; }
+.mission .mission-board {
+  width:100%; height:100%; min-height:0;
+  grid-template-rows:minmax(0,1fr) minmax(0,.68fr);
+  gap:clamp(4px,1.5dvh,18px);
+}
+.mission .mission-goal { min-height:0; height:100%; padding:8px; gap:clamp(4px,1vw,12px); }
+.mission .mission-pieces { width:100%; gap:clamp(4px,1.5vw,18px); }
+.mission .mission-piece { padding:clamp(5px,1.2vw,15px); min-width:0; min-height:0; max-width:30%; }
+.mission .mission-piece > img { width:min(18vw,21dvh,150px); max-height:16dvh; }
+.mission .mission-pieces .mission-piece { max-height:100%; }
+.mission .mission-controls .mission-symbol { display:block; margin:0 auto; }
+.mission .mission-controls { gap:6px; flex-wrap:nowrap; max-width:100%; }
+#player[data-child="1"] #stage .mission-controls button { min-width:46px; min-height:46px; padding:5px; line-height:1; }
+.mission .mission-dots { flex-wrap:nowrap; gap:clamp(3px,1vw,10px); }
+.mission .mission-dots span { width:clamp(7px,1.5vw,15px); }
+.mission-symbol { width:36px; height:36px; vertical-align:middle; }
+.mission .mission-goal .actor,.mission .mission-goal .oven {
+  width:min(25%,23dvh); height:auto; max-height:90%; object-fit:contain;
+}
+.mission .mission-next { padding:12px 28px; background:#176550; color:white; border-radius:25px; font-size:clamp(1.25rem,4vw,2rem); }
+.mission .mission-next:disabled { opacity:.6; }
+#player[data-child="1"] #stage .mission .mission-next { min-height:52px; }
+.mission.pizza .mission-goal { background:#fff3d8; flex-wrap:nowrap; justify-content:space-around; }
+.mission.pizza .actor { order:3; }
+.mission.pizza .pizza-plate .placed { width:26%; height:26%; }
+.mission.pizza .mission-piece img { width:min(23vw,19dvh,145px); }
+.mission.pizza .oven { order:2; }
+.mission.pizza .pizza-plate {
+  width:min(39%,35dvh,305px); max-height:95%; aspect-ratio:1; position:relative;
+  border-radius:50%; background:#fff; box-shadow:0 5px 0 #d7c3a2,0 10px 20px #6444271f;
+  display:grid; place-items:center; isolation:isolate; z-index:2;
+}
+.pizza .dough {
+  position:relative; width:91%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle,#fbe49d 0 68%,#d48f43 70%,#f0ad57 74%);
+  border:clamp(5px,1.2vw,13px) solid #e5a55a;
+  box-shadow:inset 0 0 12px #c38134a8,0 2px 0 #c17b36;
+}
+.pizza .dough .placed { position:absolute; margin:0; width:26%; height:26%; min-width:0; padding:0; background:transparent; translate:-50% -50%; }
+.pizza .actor[src$="/cat.webp"] { clip-path:inset(0 8% 0 0); }
+.pizza .actor[src$="/frog.webp"] { clip-path:inset(0 8% 0 8%); }
+.pizza .placed img { width:100%; height:100%; object-fit:contain; }
+.pizza .mission-goal .smile,.monster .smile { position:absolute; right:7%; bottom:8%; width:min(9vw,8dvh,76px); height:auto; }
+.celebrate.pizza .dough,.celebrate.pizza .actor,.celebrate.monster .actor,.celebrate.monster .mission-slots { animation:none; }
+.celebrate.pizza .pizza-plate { animation:bake-pizza 2.6s .35s ease-in-out both; }
+.celebrate.pizza .actor { animation:taste-pizza .75s 1.85s ease-in-out both; }
+.celebrate.pizza .smile { animation:taste-pizza .5s 2.4s ease-in-out both; opacity:0; }
+@keyframes bake-pizza {
+  0%,12% { transform:none; }
+  33%,45% { transform:translateX(94%) scale(.52); filter:saturate(1.4) brightness(.92); }
+  57% { transform:translateX(94%) scale(.65); filter:saturate(1.6); }
+  75% { transform:translateX(175%) scale(.54); }
+  92%,100% { transform:translateX(185%) scale(.01); opacity:0; }
+}
+@keyframes taste-pizza { 0% { opacity:0; transform:scale(.9); } 45% { opacity:1; transform:scale(1.15) rotate(-6deg); } 100% { opacity:1; transform:scale(1); } }
+.mission.monster .mission-goal { background:#f3e4fb; }
+.mission.monster .actor { width:min(75%,38dvh,300px); max-width:none; }
+.mission.monster .mission-slots { min-width:0; }
+.monster .mission-piece { width:min(31%,200px); border-radius:24px; }
+.monster .plate {
+  display:grid; width:100%; aspect-ratio:1; grid-template-columns:repeat(5,minmax(0,1fr));
+  align-content:center; justify-content:center; gap:1px; padding:6%;
+  border-radius:50%; background:#fcf9ee; box-shadow:inset 0 0 0 4px #d3e9ef,0 4px 0 #b8c9d8;
+}
+.monster .plate .berry { width:100%; height:auto; }
+
+.monster .plate:not(:has(.berry:nth-child(5))) { grid-template-columns:repeat(2,33%); }
+.monster .plate:has(.berry:only-child) { grid-template-columns:50%; }
+.monster .plate:not(:has(.berry:nth-child(9))):has(.berry:nth-child(5)) { grid-template-columns:repeat(3,28%); }
+.celebrate.monster .actor { animation:chew 1.8s ease-in-out both; }
+@keyframes chew {
+  0%,20%,40% { transform:scale(1); }
+  10%,30%,50% { transform:scale(1.08,.91); }
+  68% { transform:scale(1.14) rotate(4deg); }
+  85% { transform:scale(1.09) rotate(-5deg); }
+  100% { transform:scale(1.1); }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .station.mission { padding:8px 12px; grid-template-rows:55px minmax(0,1fr) 44px; }
+  .mission h1 { padding:0 116px; font-size:clamp(1rem,4.3dvh,1.35rem); }
+  .mission .mission-board { grid-template-columns:1.3fr 1fr; grid-template-rows:1fr; }
+  .mission .mission-pieces { gap:8px; }
+  .mission .mission-piece { width:30%; }
+  .mission.pizza .mission-piece { width:42%; }
+  #player[data-child="1"] #stage .mission-controls button { min-height:38px; min-width:38px; padding:3px; }
+  .mission .mission-controls button canvas { width:30px; height:30px; }
+  .mission .mission-controls { height:44px; }
+  .mission .mission-goal { align-content:center; }
+  .mission .mission-goal .actor,.mission .mission-goal .oven { width:26%; }
+  .mission.monster .mission-goal .actor { width:min(75%,40dvh); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mission .actor,.mission .pizza-plate,.mission .smile { animation:none!important; opacity:1; }
+}
