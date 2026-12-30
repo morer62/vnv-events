@@ -74,7 +74,8 @@ final class MochiProgress
                 $found=true;
             }
         }
-        return ['child'=>$child,'days'=>$days,'day'=>$day,'usage'=>$today,'plan'=>$plan,'today'=>$days[$day],'remaining'=>$remaining,'limit'=>$limit,'words'=>$words,'phrase'=>$phrase];
+        $missions=(new MochiMissions($this->db))->summary($profile,$day);
+        return ['missions'=>$missions,'child'=>$child,'days'=>$days,'day'=>$day,'usage'=>$today,'plan'=>$plan,'today'=>$days[$day],'remaining'=>$remaining,'limit'=>$limit,'words'=>$words,'phrase'=>$phrase];
     }
 
     public function review(int $owner,int $profile,string $word,int $result): void

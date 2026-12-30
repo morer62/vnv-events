@@ -270,15 +270,19 @@ if ($admin) {
                     $groups = $admin ? [null] : $profiles;
                     $gameNames = ['cars'=>'Carritos','blocks'=>'Rompebloques','flight'=>'Vuelo de Mochi',
                         'bouncing-ball'=>'Pelota saltarina','color-balloons'=>'Fiesta de globos','stars'=>'Patrulla estelar'];
+                    $missions=(new \App\Services\MochiMissions((new \App\Repositories\Connection())->pdo()))->games();
+                    foreach ($missions as $key=>$game) $gameNames[$key]=$game['title'][0];
                     foreach ($groups as $childProfile):
                         $stats=$activities->stats($ownerId,$childProfile['id']??null);
                     ?>
                         <?php if ($childProfile): ?><h3><?= $esc($childProfile['display_name']) ?></h3><?php endif; ?>
                         <div style="overflow-x:auto"><table>
-                            <thead><tr><th>Juego</th><th>Minutos</th><th>Veces</th><th>Rondas</th><th>Repeticiones</th><th>Con voz</th></tr></thead>
+                            <thead><tr><th>Juego</th><th>Minutos</th><th>Veces</th><th>Rondas</th><th>Repeticiones</th><th>Con voz</th><?php if ($admin): ?><th>Sin necesitar recarga</th><?php endif ?></tr></thead>
                             <tbody><?php foreach ($stats as $key=>$row): ?>
                                 <tr><td><?= $gameNames[$key] ?></td><td><?= round($row['seconds']/60,1) ?></td>
-                                    <td><?= $row['opened'] ?></td><td><?= $row['completed'] ?></td><td><?= $row['repeated'] ?></td><td><?= $row['spoke'] ?></td></tr>
+                                    <td><?= $row['opened'] ?></td><td><?= $row['completed'] ?></td><td><?= $row['repeated'] ?></td><td><?= $row['spoke'] ?></td>
+                                    <?php if ($admin): ?><td><?= isset($missions[$key])?$row['voluntary']:'—' ?></td><?php endif ?>
+                                </tr>
                             <?php endforeach; ?></tbody>
                         </table></div>
                     <?php endforeach; ?>

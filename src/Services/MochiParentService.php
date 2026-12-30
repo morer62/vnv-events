@@ -85,6 +85,17 @@ final class MochiParentService
                     $this->db->prepare('UPDATE mochi_child_profiles SET birth_year=?,avatar=?,communication=?,interests=?,sessions_per_day=?,bedtime=?
                         WHERE id=? AND owner_id=?')->execute([$year,$avatar,$communication,$interests,$daily,(int)isset($input['bedtime']),$profileId,$ownerId]);
                 }
+                foreach (['math','reading'] as $skill) {
+                    $key=$skill.'_level';
+                    if (!isset($input[$key])) continue;
+                    $level=filter_var($input[$key],FILTER_VALIDATE_INT);
+                    if (!$level || $level>5) throw new DomainException('Invalid starting level.');
+                    $this->db->prepare("UPDATE mochi_child_profiles SET $key=? WHERE id=? AND owner_id=? AND $key<>?")
+                        ->execute([$level,$profileId,$ownerId,$level]);
+                    if ($this->db->query('SELECT changes()')->fetchColumn()) {
+                        $this->db->prepare('DELETE FROM mochi_skills WHERE profile_id=? AND skill=?')->execute([$profileId,$skill]);
+                    }
+                }
                 if (isset($input['plan'])) $this->savePlan($ownerId,$profileId,$input['plan'],false);
                 if ($transaction) $this->db->commit();
             }

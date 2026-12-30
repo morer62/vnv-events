@@ -64,6 +64,7 @@ final class MochiTimeService
         $q->execute([$profile,$day]);
         $d=$q->fetch(PDO::FETCH_ASSOC);
         $limits=self::limits($plan,$day,(int)$d['refills']);
+        $mission=$module==='mission';
         $previous=$d['active_module'];
         $charged=0;
         $last=(int)$d['last_tick'];
@@ -72,11 +73,14 @@ final class MochiTimeService
             $left=max(0,$limits[$previous]-(int)$d[$previous]);
             $charged=max(0,min($left,min($now,$idleAt)-$last));
             $d[$previous]+=$charged;
-            if ($left>0 && $charged===$left && $module===$previous && $action!=='home') {
+            if ($left>0 && $charged===$left && ($module===$previous || ($mission && $previous==='studio')) && $action!=='home') {
                 $d['grace_until']=$last+$left+60;
                 $d['grace_session']=$session;
                 $d['grace_module']=$module;
             }
+        }
+        if ($mission) {
+            $module=$limits['games']>$d['games']?'games':($plan['refills']>$d['refills']?null:'studio');
         }
         $ownGrace=(int)$d['grace_session']===$session;
         if ($d['grace_until']<=$now || ($ownGrace && ($module!==$d['grace_module'] || $action==='home'))) {

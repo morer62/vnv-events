@@ -136,7 +136,15 @@ async function create(p,name){
   await child.locator('.tile-stories.asleep').waitFor();
   await press(child,'.tile-games');
   assert.equal(await child.locator('.circle-card').count(),6);
-  for(let i=1;i<=6;i++) {
+  await press(child,'.circle-card:first-child');
+  await child.locator('.station .mission-choice').first().waitFor();
+  assert.equal(await child.locator('.mission-choice').count(),2);
+  await press(child,'.mission-choice:first-child');
+  await child.locator('.mission-piece').first().waitFor();
+  await snap(child,'mission');
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  for(let i=2;i<=6;i++) {
     await press(child,'.circle-card:nth-child('+i+')');
     await child.locator('.adventure canvas').waitFor();
     await child.locator('.adventure canvas').click();
@@ -146,6 +154,12 @@ async function create(p,name){
     await press(child,'#home');
     await child.locator('.circle-card').first().waitFor();
   }
+  await press(child,'.shelf-nav button');
+  await press(child,'.circle-card:first-child');
+  await child.locator('.adventure canvas').waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
+  await press(child,'.shelf-nav button');
   await press(child,'.circle-card:nth-child(4)');
   await child.locator('.adventure canvas').waitFor();
   await press(child,'#home');
@@ -202,6 +216,10 @@ async function create(p,name){
   sqlite.exec("UPDATE mochi_usage_days SET games=1500,refills=2,active_module=NULL WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
   await child.reload();
   await child.locator('.tile-games.asleep').waitFor();
+  await press(child,'.tile-games');
+  await child.locator('.mission-choice').first().waitFor();
+  await press(child,'#home');
+  await child.locator('.tile-videos').waitFor();
   await press(child,'.tile-videos');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');

@@ -1,0 +1,277 @@
+{
+  "rounds": 12,
+  "secondsPerRound": 10,
+  "games": {
+    "pizza": {
+      "title": [
+        "La pizzería de Mochi",
+        "Mochi's Pizzeria"
+      ],
+      "skill": "math",
+      "sound": "oven",
+      "home": [
+        "Pídele que prepare la mesa con la misma cantidad de cucharas.",
+        "Ask for the same number of spoons for the table."
+      ]
+    },
+    "monster": {
+      "title": [
+        "El monstruo comelón",
+        "The Hungry Monster"
+      ],
+      "skill": "math",
+      "sound": "crunch",
+      "home": [
+        "Hagan dos montones de fruta. ¿Cuál tiene más?",
+        "Make two piles of fruit. Which has more?"
+      ]
+    },
+    "train": {
+      "title": [
+        "El tren de números",
+        "The Number Train"
+      ],
+      "skill": "math",
+      "sound": "horn",
+      "home": [
+        "Formen un tren de juguetes y cuenten los vagones.",
+        "Line up some toys and count the cars."
+      ]
+    },
+    "fishing": {
+      "title": [
+        "Pesca palabras",
+        "Word Fishing"
+      ],
+      "skill": "reading",
+      "sound": "puff",
+      "home": [
+        "Busquen algo que empiece con el mismo sonido.",
+        "Look for something with the same first sound."
+      ]
+    },
+    "factory": {
+      "title": [
+        "La fábrica de letras",
+        "The Letter Factory"
+      ],
+      "skill": "reading",
+      "sound": "puff",
+      "home": [
+        "Dibujen la palabra y armen sus letras con palitos.",
+        "Draw the word and build its letters with sticks."
+      ]
+    },
+    "scene": {
+      "title": [
+        "Haz lo que dice",
+        "Do What It Says"
+      ],
+      "skill": "reading",
+      "sound": "puff",
+      "home": [
+        "Tú lees y tu hijo actúa. Después cambien de papel.",
+        "Read aloud while your child acts it out. Then swap roles."
+      ]
+    }
+  },
+  "numbers": [
+    5,
+    10,
+    20,
+    10,
+    20
+  ],
+  "words": [
+    [
+      "sol",
+      "sun",
+      "☀️"
+    ],
+    [
+      "pez",
+      "fish",
+      "🐟"
+    ],
+    [
+      "luna",
+      "moon",
+      "🌙"
+    ],
+    [
+      "gato",
+      "cat",
+      "🐱"
+    ],
+    [
+      "oso",
+      "bear",
+      "🐻"
+    ],
+    [
+      "casa",
+      "home",
+      "🏠"
+    ],
+    [
+      "flor",
+      "rose",
+      "🌹"
+    ],
+    [
+      "pato",
+      "duck",
+      "🦆"
+    ],
+    [
+      "pan",
+      "bun",
+      "🍞"
+    ],
+    [
+      "tren",
+      "train",
+      "🚂"
+    ],
+    [
+      "rana",
+      "frog",
+      "🐸"
+    ],
+    [
+      "mar",
+      "sea",
+      "🌊"
+    ],
+    [
+      "nube",
+      "cloud",
+      "☁️"
+    ],
+    [
+      "coche",
+      "car",
+      "🚗"
+    ],
+    [
+      "mano",
+      "hand",
+      "✋"
+    ],
+    [
+      "bola",
+      "ball",
+      "⚽"
+    ]
+  ],
+  "scenes": [
+    [
+      "gato",
+      "cat",
+      "🐱",
+      "sube",
+      "climbs",
+      "al árbol",
+      "the tall tree"
+    ],
+    [
+      "rana",
+      "frog",
+      "🐸",
+      "salta",
+      "jumps",
+      "sobre la roca",
+      "over the rock"
+    ],
+    [
+      "pato",
+      "duck",
+      "🦆",
+      "nada",
+      "swims",
+      "en el lago",
+      "in the lake"
+    ],
+    [
+      "oso",
+      "bear",
+      "🐻",
+      "baila",
+      "dances",
+      "con su amigo",
+      "with a friend"
+    ],
+    [
+      "pez",
+      "fish",
+      "🐟",
+      "gira",
+      "spins",
+      "en el agua",
+      "in the water"
+    ],
+    [
+      "perro",
+      "dog",
+      "🐶",
+      "corre",
+      "runs",
+      "por el jardín",
+      "in the garden"
+    ],
+    [
+      "conejo",
+      "rabbit",
+      "🐰",
+      "brinca",
+      "hops",
+      "sobre la hierba",
+      "on the grass"
+    ],
+    [
+      "pájaro",
+      "bird",
+      "🐦",
+      "vuela",
+      "flies",
+      "entre las nubes",
+      "over the clouds"
+    ],
+    [
+      "mono",
+      "monkey",
+      "🐵",
+      "salta",
+      "jumps",
+      "sobre la cama",
+      "on the bed"
+    ],
+    [
+      "ratón",
+      "mouse",
+      "🐭",
+      "corre",
+      "runs",
+      "por la casa",
+      "through the house"
+    ],
+    [
+      "caballo",
+      "horse",
+      "🐴",
+      "trota",
+      "trots",
+      "por el campo",
+      "across the field"
+    ],
+    [
+      "tortuga",
+      "turtle",
+      "🐢",
+      "camina",
+      "walks",
+      "por la arena",
+      "on the sand"
+    ]
+  ]
+}

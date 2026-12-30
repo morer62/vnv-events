@@ -7,7 +7,7 @@ use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
-    'Services/MochiAlbum','Services/MochiPrograms','Services/MochiActivities','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
+    'Services/MochiAlbum','Services/MochiPrograms','Services/MochiActivities','Services/MochiMissions','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
@@ -68,6 +68,7 @@ $next = bin2hex(random_bytes(16)) . 'Az!';
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-v3.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/activities.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/module-time.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/missions.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/programs.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/album.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
@@ -269,4 +270,43 @@ blocked(fn()=>$parent->savePlan($b,$profileB,$plan,false),'Refill cap validated'
 $programs=new \App\Services\MochiPrograms($db);
 check(count($programs->available([]))===5,'Only first week is available');
 check(count($programs->available(array_fill_keys(['episode-1','episode-2','episode-3','episode-4','episode-5'],100)))===10,'Five completed episodes unlock week two');
+$missions=new \App\Services\MochiMissions($db,static function() use (&$clockNow): int {return $clockNow;});
+$plan['refills']=2;
+$parent->savePlan($b,$profileB,$plan,false);
+$row['time_plan']=json_encode($plan);
+$run=['language'=>'es','episodes'=>$programs->available([]),'progress'=>[],'settings'=>['microphone'=>false]];
+foreach (array_keys($missions->games()) as $index=>$game) {
+    $run['time']=$tick(0,true,null);
+    $run['offers']=[$game=>true];
+    $missions->start($run,$profileB,$game);
+    check(!isset($missions->offers($profileB)[$game]),'No consecutive offer of '.$game);
+    $start=$clockNow;
+    $missions->move($run,$profileB,'mission-next');
+    check($run['mission']['round']===0,'No unattended progress');
+    if ($index===0) {
+        $wrong=array_search($run['run']['answer'][0],$run['mission']['options'],true)===0?1:0;
+        for ($attempt=1;$attempt<=3;$attempt++) {
+            $missions->move($run,$profileB,'piece-0-0-'.$wrong);
+            if ($attempt<3) check($run['mission']['step']===0,'No advance on random touch');
+            if ($attempt===2) check($run['mission']['hint']!==null,'Hint after two errors');
+            $clockNow++;
+        }
+        check($run['mission']['step']===1,'Third try assists');
+    }
+    while ($run['phase']==='MISSION') {
+        $m=$run['mission'];
+        if ($m['done']) {
+            $clockNow+=$m['wait'];
+            $missions->move($run,$profileB,'mission-next');
+        } else {
+            $choice=array_search($run['run']['answer'][$m['step']],$m['options'],true);
+            check($choice!==false,'Reachable choice in '.$game);
+            $missions->move($run,$profileB,'piece-'.$m['round'].'-'.$m['step'].'-'.$choice);
+        }
+    }
+    check($clockNow-$start>=120,'Minimum duration');
+    check($run['reward']===($index<2),'Daily cap applies to '.$game);
+    check($tick(0,true,null)['modules']['games']['duration']===900+300*min($index+1,2),'Exact refill');
+}
+check(count($missions->summary($profileB,$run['time']['day'])['skills'])===2,'Both skills summarized');
 echo "Mochi family isolation: $checks checks passed.\n";

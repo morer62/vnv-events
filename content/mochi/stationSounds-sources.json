@@ -1,0 +1,12 @@
+{
+  "source": "OpenAI Sound • original commission for Mochi",
+  "rights": "Original generated sound effects for this project. No third-party recordings, sample packs or music. Use subject to the applicable OpenAI terms.",
+  "sourceSha256": "23072FD783846CE8075F95E075B4C33FABDC27B6222AF190BD3B7026120C8B3E",
+  "clips": {
+    "oven": "bell, 0s",
+    "horn": "horn, 2s",
+    "tank": "bubbles, 4s",
+    "crunch": "crunch, 6s",
+    "puff": "pop, 8s"
+  }
+}

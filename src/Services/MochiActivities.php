@@ -25,10 +25,11 @@ final class MochiActivities
             throw new DomainException('Administrator required.');
         }
         $query=$this->db->prepare('SELECT game, COUNT(*) AS opened, SUM(seconds) AS seconds,
-            SUM(completed) AS completed, SUM(repeated) AS repeated, SUM(spoke) AS spoke, SUM(stars) AS stars
+            SUM(completed) AS completed, SUM(repeated) AS repeated, SUM(spoke) AS spoke, SUM(stars) AS stars, SUM(voluntary) AS voluntary
             FROM mochi_rounds '.($profile===null?'':'WHERE profile_id=?').' GROUP BY game');
         $query->execute($profile===null?[]:[$profile]);
-        $data=array_fill_keys(array_keys(self::GAMES),array_fill_keys(['opened','seconds','completed','repeated','spoke','stars'],0));
+        $keys=[...array_keys(self::GAMES),...array_keys((new MochiMissions($this->db))->games())];
+        $data=array_fill_keys($keys,array_fill_keys(['opened','seconds','completed','repeated','spoke','stars','voluntary'],0));
         foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $game=$row['game'];
             unset($row['game']);

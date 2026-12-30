@@ -49,7 +49,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -215,7 +215,7 @@
           speak(message);
           card.classList.add('wake');
           setTimeout(()=>card.classList.remove('wake'),1800);
-          if (rescue) openStation();
+          if (rescue || (key==='games' && state.time.modules.studio.seconds)) openStation();
           return;
         }
         shelf=key;
@@ -240,7 +240,7 @@
   function openStation() {
     shelf='games';
     page=0;
-    render(true);
+    input('station');
   }
 
   function childShelf() {
@@ -275,6 +275,7 @@
       const next=state.books.findIndex(book=>state.progress[book.id]!==100);
       if (next>=0) cards[next].classList.add('today');
     } else if (shelf==='games') {
+      add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
       for (const [key,game] of Object.entries(window.MochiGames.games)) add(key,t(...game.title),artwork(game.art));
     } else {
       const week=Math.floor((state.episodes.length-1)/5);
@@ -359,7 +360,7 @@
       pause.close();
     }
     const sun=el('sun');
-    sun.hidden=state.phase==='HOME' || time.bedtime || time.finished;
+    sun.hidden=state.phase==='HOME' || !time.seconds && !time.grace || time.bedtime || time.finished;
     sun.style.setProperty('--light-left',time.seconds/Math.max(1,time.duration));
     for (const tile of stage.querySelectorAll('[data-module]')) {
       const clock=time.modules[tile.dataset.module];
@@ -520,7 +521,9 @@
     el('reset').textContent = t('Cambiar nivel', 'Change level');
     el('session').textContent = child || !active ? '' : (state.demo ? t('Prueba · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
+    const content = child && active && ['STATION','MISSION','REWARD'].includes(state.phase)
+      ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
+      : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
       t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,
       speak,report:input,leave:()=>input('home'),stop:fn=>{stopFilm=fn;}
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
@@ -609,7 +612,7 @@
       const playing = !!video && !video.paused && !video.ended;
       const response = await fetch(base + 'api/mochi/play' + (data ? '' : '?role=solo'+(playing?'&playing=1':'')+(touch?'&touch=1':'')), config);
       const body = await response.json();
-      if (data?.action==='child_exit' || data?.action==='child_gift') {
+      if (data?.action==='child_exit') {
         if (!response.ok || !body.ok) {
           el('parent-error').textContent=response.status===429
             ? t('Mochi está descansando. Prueba otra vez en 10 minutos.','Mochi is taking a break. Try again in 10 minutes.')
@@ -637,6 +640,7 @@
         catalog = false;
         films = false;
         selectedFilm = null;
+        if (child && ['STATION','MISSION','REWARD'].includes(state?.phase)) shelf='games';
         if (child && initialView) {
           shelf=['videos','games'].includes(initialView) ? initialView : '';
           initialView=null;
@@ -647,7 +651,7 @@
           initialView = null;
         }
         render(Boolean(data || previous));
-        if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK','STUDIO'].includes(state?.phase)) {
+        if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK','STUDIO','MISSION','STATION','REWARD'].includes(state?.phase)) {
           speak(voiceFor(data.key));
         } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (child) {

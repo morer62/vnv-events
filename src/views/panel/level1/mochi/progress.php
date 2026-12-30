@@ -25,9 +25,26 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <span><?= $en?'Refills earned':'Recargas ganadas' ?><strong><?= (int)($metrics['usage']['refills']??0) ?> / <?= $metrics['plan']['refills'] ?></strong></span>
         </div>
     </section>
+    <?php $missions=$metrics['missions']; $lang=(int)$en; ?>
+    <section>
+        <h4><?= $en?'Reading and counting':'Leyendo y contando' ?></h4>
+        <?php if ($missions['favorite']): ?>
+            <p><?= $en?'Favorite mission':'Misión favorita' ?> · <?= $esc($missions['favorite']['title'][$lang]) ?></p>
+        <?php endif ?>
+        <?php foreach (['reading'=>$en?'Reading':'Lectura','math'=>$en?'Math':'Matemática'] as $skill=>$title): ?>
+            <p><strong><?= $title ?></strong>
+                <?php foreach ([$en?'Independently':'Sin ayuda',$en?'With help':'Con ayuda'] as $help=>$label): ?>
+                    · <?= $label ?>: <?= $esc($missions['skills'][$skill][$help]??'—') ?>
+                <?php endforeach ?>
+            </p>
+        <?php endforeach ?>
+    </section>
     <section class="home-practice">
         <h4><?= $en?'At home':'Para hacer en casa' ?></h4>
         <p><?= $esc($metrics['phrase']) ?></p>
+        <?php if ($latest=$missions['latest']): ?>
+            <p><?= $esc($latest['target']) ?> · <?= $esc($metrics['missions']['games'][$latest['game']]['home'][$lang]) ?></p>
+        <?php endif ?>
     </section>
     <section>
         <h4><?= $en?'How did these words go?':'¿Cómo le fue con estas palabras?' ?></h4>

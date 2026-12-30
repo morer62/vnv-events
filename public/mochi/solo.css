@@ -365,3 +365,67 @@ body:has(.weekly) [data-child="1"] #lock,body:has(.weekly) [data-child="1"] #hom
 .tile.asleep .tile-asleep { display:block; }
 .tile.asleep.wake .tile-asleep { transform:translateY(-8%); }
 .child-tiles:has(.asleep) .tile:not(.asleep) { box-shadow:inset 0 -7px 0 #1b3a4b12,0 5px 20px #eac45266; }
+.station { display:grid; justify-items:center; align-content:center; gap:clamp(10px,2vh,22px); min-height:calc(100dvh - 125px); text-align:center; }
+.station h1 { margin:0; font-size:clamp(1.3rem,3.6vw,2.9rem); }
+.station p { margin:0; font-size:clamp(1.1rem,2.2vw,1.8rem); }
+.tank,.mission-dots,.mission-choices,.mission-slots,.mission-pieces,.factory-shelf,.mission-controls { display:flex; justify-content:center; align-items:center; gap:clamp(6px,1vw,16px); flex-wrap:wrap; }
+.tank img { height:clamp(90px,22vh,235px); object-fit:contain; }
+.fuel { width:clamp(22px,4vw,46px); aspect-ratio:1; border:3px solid #fff; background:#f6c648; border-radius:65% 10% 70% 65%; transform:rotate(-45deg); box-shadow:inset 3px 1px #fffb; }
+.fuel.used { background:#d4e5e3; }
+.mission-choice { display:grid; justify-items:center; align-content:center; width:min(42vw,380px); border:0; background:#fcf8ed; border-radius:30px; font-size:clamp(1rem,2vw,1.7rem); box-shadow:0 6px 0 #1544621a; padding:16px; color:#1c3c51; }
+.mission-choice img { width:90%; height:clamp(92px,25vh,260px); object-fit:contain; }
+.mission-choice:nth-child(2) { background:#f4e6fa; }
+.mission-board { width:min(98vw,960px); max-width:100%; display:grid; justify-items:center; gap:18px; }
+.mission-goal { box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; padding:12px 18px; width:100%; min-height:clamp(135px,27vh,260px); background:#fff9e8; border-radius:35px; position:relative; }
+.mission-goal .actor,.mission-goal .oven { height:clamp(80px,19vh,210px); max-width:28%; object-fit:contain; border-radius:32px; }
+.mission-goal .object,.scenery,.hook,.steam { font-size:clamp(2.5rem,8vw,5rem); }
+.mission-slots { min-width:24%; max-width:100%; }
+.placed,.missing,.word-piece { display:inline-grid; place-items:center; font-size:clamp(1.25rem,4vw,2.6rem); font-weight:650; }
+.placed img { width:clamp(30px,5vw,64px); }
+.placed,.missing { min-width:1.2em; border-radius:15px; background:#e1f2ee; padding:.2em; }
+.missing { color:#547677; border:2px dashed #7a9d9d; }
+.mission-piece { display:grid; justify-items:center; align-content:center; background:#fff; border-radius:28px; box-shadow:0 6px 0 #29526c24; padding:clamp(9px,1.5vw,20px); min-width:52px; min-height:60px; cursor:grab; touch-action:none; user-select:none; position:relative; z-index:1; }
+.mission-piece[hidden] { display:none; }
+.mission-piece img { width:clamp(50px,12vw,126px); max-height:17vh; object-fit:contain; pointer-events:none; }
+.mission-piece .object { font-size:clamp(2rem,6vw,4.5rem); }
+.fishing .mission-piece { background:#d3f6fd; border-radius:50px; }
+.fishing .mission-piece img { width:clamp(45px,9vw,88px); }
+.fishing .mission-piece .word-piece { font-size:clamp(1.1rem,3vw,2rem); }
+.fishing .mission-goal { background:linear-gradient(#cff4ff,#8cd9e8); }
+.wagon { display:inline-block; background:#ef7a58; padding:.2em .5em; border-radius:10px; color:#142e40; font-size:clamp(1.25rem,4vw,2.1rem); font-weight:700; border-bottom:6px dotted #254461; }
+.surprise .wagon { background:#f6d871; }
+.plate { display:block; font-size:clamp(1rem,2.3vw,2rem); line-height:1.3; width:5em; overflow-wrap:anywhere; background:#fff9ef; border-radius:50%; padding:.5em; }
+.mission-controls button { font-size:1.6rem; min-width:54px; padding:.35em; }
+.mission-dots span { width:clamp(9px,1.5vw,16px); aspect-ratio:1; background:#dce9e7; border-radius:50%; }
+.mission-dots .filled { background:#198a82; }
+.factory-shelf { border-bottom:5px solid #be996e; padding:0 1em; }
+.factory-shelf img { width:40px; }
+.factory-shelf .object { font-size:1.8rem; }
+.mission-piece.glow { box-shadow:0 0 0 5px #ffdf73,0 0 28px #ffce3e; }
+.mission-piece.wrong { animation:try-again .95s ease; }
+.mission .big-voice { animation:big-cheer 1.5s ease; }
+.celebrate .actor,.celebrate .mission-slots { animation:big-cheer .9s ease; }
+.celebrate.train .mission-goal { background:linear-gradient(#d5f9fb 65%,#a3d6a0 65%); overflow:hidden; }
+.celebrate.train .mission-slots { animation:train-ride 2s ease-in-out; }
+.celebrate.train .bridge { position:absolute; bottom:14%; width:100%; height:20%; border-top:8px solid #d5aa72; border-radius:50%; }
+@keyframes train-ride { 0% { translate:-90% 0; } 45% { translate:0 -20px; } 100% { translate:90% 0; } }
+@keyframes try-again { 0%,60% { transform:translateY(-15px) rotate(-8deg); } 100% { transform:none; } }
+@keyframes big-cheer { 45% { transform:scale(1.25) rotate(-6deg); } }
+.still .mission * { animation:none; }
+@media(max-width:600px) {
+  .mission-piece { padding:8px; min-width:42px; }
+  .mission-choices { flex-wrap:nowrap; }
+  .mission-choice { padding:8px; }
+  .mission-goal { padding:10px; }
+  .plate { width:4.5em; }
+}
+.fishing .mission-piece { animation:swim 3.8s ease-in-out infinite alternate; }
+.fishing .mission-piece:nth-child(2) { animation-delay:-2s; }
+.fishing .mission-piece.wrong { animation:try-again .95s ease; }
+.celebrate .steam { animation:steam 1.3s ease-in-out infinite; }
+.celebrate.scene .placed { animation:climb 1.4s ease-in-out infinite alternate; }
+.celebrate.fishing .mission-slots { animation:swim 1s ease-in-out infinite alternate; }
+@keyframes swim { to { transform:translateY(-10px); } }
+@keyframes steam { to { transform:translateY(-32px); opacity:0; } }
+@keyframes climb { to { transform:translateY(-45px) rotate(10deg); } }
+.still .mission * { animation:none; }

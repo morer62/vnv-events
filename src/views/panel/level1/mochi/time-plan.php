@@ -26,6 +26,17 @@ $plan=$fields ? json_decode($fields['time_plan'],true) : [
         <input type="range" min="0" max="6" step="1" name="plan[refills]" value="<?= $plan['refills'] ?>">
     </label>
     <p><?= $english?'Each reading or math mission gives them 5 more minutes of Adventures.':'Cada misión de lectura o matemática le da 5 minutos más de Aventuras.' ?></p>
+    <div class="fields">
+        <?php foreach (['reading'=>$english?'Reading':'Lectura','math'=>$english?'Math':'Matemática'] as $skill=>$title): ?>
+            <label><?= $english?'Starting level':'Nivel inicial' ?> · <?= $title ?>
+                <select name="<?= $skill ?>_level">
+                    <?php for ($i=1;$i<=5;$i++): ?>
+                        <option value="<?= $i ?>" <?= (int)($fields[$skill.'_level']??1)===$i?'selected':'' ?>><?= $i ?></option>
+                    <?php endfor ?>
+                </select>
+            </label>
+        <?php endforeach ?>
+    </div>
     <?php if ($fields): ?>
         <button class="button alt" name="action" value="copy-plan" formnovalidate><?= $english?'Copy to my other children':'Copiar a mis otros hijos' ?></button>
     <?php endif ?>
