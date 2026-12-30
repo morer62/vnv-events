@@ -133,6 +133,10 @@
     async function challenge() {
       if (disposed) return;
       video.pause();
+      if (ui.expired?.()) {
+        report('video-complete');
+        return;
+      }
       if (!words.length) {
         report('video-complete');
         ui.finish(section,()=>ui.replay());

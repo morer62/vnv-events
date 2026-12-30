@@ -22,6 +22,7 @@
     };
     const tank=node('div','tank');
     tank.append(artwork('station'));
+    if (!state.time.limited) tank.append(node('strong','mission-stars','★ '+state.time.stars));
     for(let i=0;i<state.time.refillLimit;i++) {
       tank.append(node('span',i<state.time.refills?'fuel':'fuel used'));
     }
@@ -45,7 +46,7 @@
       panel.append(tank);
       if(state.reward) sound('tank');
       speak(phrase);
-      const next=!state.time.limited || state.time.modules.games.seconds?state.favorite:'station';
+      const next=state.time.modules.games.seconds!==0?state.favorite:'station';
       const game=window.MochiGames.games[next];
       const play=button(game?t(...game.title):t('Otra misión','Another mission'),()=>report(next),'mission-choice');
       play.prepend(artwork(game?.art||'station'));

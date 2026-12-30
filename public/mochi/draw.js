@@ -215,6 +215,7 @@
         item.completed=1;
         pad.highlight(-1);
         ui.store.save(item,canvas,true);
+        if (ui.expired?.()) ui.report('rest');
         pad.animate();
         say(free?t('¡Qué lindo! ¿Qué es?','Beautiful! What is it?'):t('¡Está vivo!','It’s alive!'));
         canvas.classList.add('alive',art.animation);

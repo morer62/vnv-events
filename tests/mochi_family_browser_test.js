@@ -87,12 +87,12 @@ async function create(p,name){
   assert(!await limits.isChecked());
   assert(!await card.locator('[data-limits]').isVisible());
   await limits.check();
-  await card.locator('[name="plan[weekdays][studio]"]').fill('25');
-  assert.equal(await card.locator('[data-total]').first().textContent(),'60');
+  await card.locator('[name="plan[weekdays][studio]"]').selectOption('30');
+  assert.equal(await card.locator('[name="plan[weekend][studio]"]').inputValue(),'30');
   await card.locator('select[name=challenge_mode]').selectOption('easy');
   await card.locator('input[name=show_arrows]').check();
   await card.locator('button[value=profile]').click();
-  await card.locator('[data-total]').first().waitFor({state:'attached'});
+  await card.locator('[data-limits]').first().waitFor({state:'attached'});
   assert.equal(await card.locator('select[name=challenge_mode]').inputValue(),'easy');
   await card.locator('button[value=skip-leap]').click();
   await card.locator('.challenge-summary').getByText('2',{exact:true}).waitFor();
@@ -252,17 +252,12 @@ async function create(p,name){
   // An unfinished book remains available without giving the child a second story.
   await press(child,'.tile-stories');
   await child.locator('.book-front .bookmark-ribbon').waitFor();
-  assert.equal(await child.locator('.book-front:enabled').count(),1);
-  await press(child,'.book-front:enabled');
+  await press(child,'.book-front:enabled:has(.bookmark-ribbon)');
   await child.locator('.book-hint').waitFor();
-  for (const number of ['4','6','8']) {
-    await press(child,'.book-corner');
-    await child.locator('.folio').first().filter({hasText:number}).waitFor();
-  }
-  await press(child,'.book-corner');
-  await child.locator('.good-night').waitFor();
-  assert.equal(await child.locator('.finish-actions').count(),0);
-  await child.locator('.tile-stories.asleep').waitFor({timeout:10000});
+  await press(child,'#home');
+  await child.locator('.child-shelf.stories').waitFor();
+  await press(child,'#home');
+  await child.locator('.tile-stories:not(.asleep)').waitFor();
   await child.keyboard.press('ArrowRight');
   await child.locator('.tile-videos:focus').waitFor();
   await child.keyboard.press('ArrowRight');
@@ -402,11 +397,14 @@ async function create(p,name){
   assert.equal(await parent.locator('#profiles').count(),0);
   const { DatabaseSync }=require('node:sqlite');
   const sqlite=new DatabaseSync(db);
-  sqlite.exec("UPDATE mochi_usage_days SET games=1500,refills=2,active_module=NULL WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
+  sqlite.exec("UPDATE mochi_usage_days SET games=1500,refills=0,active_module=NULL WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
   await child.reload();
   await child.locator('.tile-games.asleep').waitFor();
   await press(child,'.tile-games');
+  await child.getByRole('button',{name:'Ganar más tiempo'}).click();
   await child.locator('.mission-choice').first().waitFor();
+  await press(child,'#home');
+  await child.locator('.circle-card').first().waitFor();
   await press(child,'#home');
   await child.locator('.tile-videos').waitFor();
   await press(child,'.tile-videos');
@@ -417,10 +415,9 @@ async function create(p,name){
   sqlite.close();
   for (const page of [child,parent]) {
     await page.reload();
-    await page.locator('.child-end').waitFor();
-    assert.equal(await page.locator('.tile').count(),0);
-    await page.reload();
-    await page.locator('.child-end').waitFor();
+    await page.locator('.child-home').waitFor();
+    assert.equal(await page.locator('.tile.asleep').count(),4);
+    assert(await page.locator('.tile-stories:not(.asleep)').isVisible());
   }
   await press(admin,'button[value=games]');
   await admin.locator('.circle-card').first().waitFor();

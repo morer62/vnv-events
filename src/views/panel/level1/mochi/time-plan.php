@@ -15,26 +15,29 @@ $limited=($plan['enabled']??false)===true;
         <input type="checkbox" name="plan[enabled]" value="1" <?= $limited?'checked':'' ?>>
         <?= $english?'Enable daily limits':'Activar límites diarios' ?>
     </label>
-    <p><?= $english?'With limits off, all activities stay open. Your schedule stays saved.':'Con los límites desactivados, todas las actividades están disponibles. Tu plan de minutos se conserva.' ?></p>
+    <p data-free <?= $limited?'hidden':'' ?>><?= $english?'Plays freely, no limit.':'Juega libremente, sin límite.' ?></p>
     <div data-limits <?= $limited?'':'hidden' ?>>
-    <p><?= $english?'Choose how many minutes a day they use each module. You can change it anytime.':'Decide cuántos minutos al día usa cada módulo. Puedes cambiarlo cuando quieras.' ?></p>
-    <div class="fields">
-        <?php foreach (['weekdays'=>$english?'Weekdays':'Lunes a viernes','weekend'=>$english?'Weekend':'Fin de semana'] as $period=>$heading): ?>
-            <fieldset data-period>
-                <legend><?= $heading ?> · <output data-total><?= array_sum($plan[$period]) ?></output> min</legend>
-                <?php foreach (['videos'=>'Videos','games'=>$english?'Adventures':'Aventuras','studio'=>$english?'My Studio':'Mi taller','draw'=>$english?'Draw':'Dibujar'] as $module=>$title): ?>
-                    <label><span><?= $title ?> <strong><output><?= $plan[$period][$module] ?></output> min</strong></span>
-                        <input type="range" min="0" max="120" step="5" name="plan[<?= $period ?>][<?= $module ?>]" value="<?= $plan[$period][$module] ?>">
-                    </label>
-                <?php endforeach ?>
-            </fieldset>
-        <?php endforeach ?>
-    </div>
-    <p><?= $english?'Story Time · One story per night, outside the daily total.':'Cuentacuentos · Un cuento por noche, sin descontar tiempo.' ?></p>
-    <label><span><?= $english?'Adventure refills':'Recargas de Aventuras' ?> <strong><output><?= $plan['refills'] ?></output></strong></span>
-        <input type="range" min="0" max="6" step="1" name="plan[refills]" value="<?= $plan['refills'] ?>">
-    </label>
-    <p><?= $english?'Each reading or math mission gives them 5 more minutes of Adventures.':'Cada misión de lectura o matemática le da 5 minutos más de Aventuras.' ?></p>
+        <p><?= $english?'You choose the minutes for each part.':'Tú eliges los minutos de cada parte.' ?></p>
+        <div class="fields">
+            <?php foreach (['videos'=>'Videos','games'=>$english?'Adventures':'Aventuras','stories'=>$english?'Story Time':'Cuentacuentos','studio'=>$english?'My Studio':'Mi taller','draw'=>$english?'Draw':'Dibujar'] as $module=>$title):
+                $value=(int)($plan['weekdays'][$module]??0);
+                $choices=\App\Services\MochiTimeService::MINUTES;
+                if (!in_array($value,$choices,true)) { $choices[]=$value; sort($choices); }
+            ?>
+                <label><?= $title ?>
+                    <select name="plan[weekdays][<?= $module ?>]" data-module="<?= $module ?>">
+                        <?php foreach ($choices as $minutes): ?>
+                            <option value="<?= $minutes ?>" <?= $minutes===$value?'selected':'' ?>><?= $minutes?$minutes.' min':($english?'No limit':'Sin límite') ?></option>
+                        <?php endforeach ?>
+                    </select>
+                    <input type="hidden" data-weekend="<?= $module ?>" name="plan[weekend][<?= $module ?>]" value="<?= (int)($plan['weekend'][$module]??0) ?>">
+                </label>
+            <?php endforeach ?>
+        </div>
+        <input type="hidden" name="plan[refills]" value="<?= (int)$plan['refills'] ?>">
+        <?php if ($fields && $limited): ?>
+            <button class="button alt" name="action" value="extra-time" formnovalidate><?= $english?'+15 minutes today':'+15 minutos hoy' ?></button>
+        <?php endif ?>
     </div>
     <label><span><?= $english?'Volume':'Volumen' ?> · Mochi DJ <strong><output><?= $fields['volume']??70 ?></output>%</strong></span>
         <input type="range" name="volume" min="0" max="100" value="<?= $fields['volume']??70 ?>">

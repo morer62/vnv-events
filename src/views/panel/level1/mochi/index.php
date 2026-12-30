@@ -80,6 +80,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } elseif ($action==='skip-leap' && $families) {
             (new \App\Services\MochiChallenges((new \App\Repositories\Connection())->pdo()))->skip($ownerId,$profileId,(int)($_POST['level']??0));
             $notice='Nivel superado con ayuda de la familia.';
+        } elseif ($action==='extra-time' && $families) {
+            $service->addTime($ownerId,$profileId);
+            $notice='Listo. El cambio ya está activo.';
         } elseif ($action==='copy-plan' && $families) {
             $service->savePlan($ownerId,$profileId,$_POST['plan']??[],true);
             $notice='Plan de tiempo guardado para todos tus hijos.';
@@ -94,7 +97,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } elseif ($action === 'profile') {
             if ($families && !isset($_POST['username'])) throw new DomainException('Invalid username.');
             $service->saveProfile($ownerId, $profileId, $_POST);
-            $notice = 'Cambios guardados.';
+            $notice = ($_POST['language']??'es')==='en'?'Done. The change is on now.':'Listo. El cambio ya está activo.';
         } elseif ($action === 'solo') {
             if (!in_array($_POST['destination'] ?? 'default', ['default', 'games', 'videos'], true)) {
                 throw new DomainException('Destino no disponible.');
@@ -132,7 +135,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'episode' => '#programs',
             'family-status' => '#families',
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
-            'profile','copy-plan','skip-leap','remove-creation','title-creation','review' => '#profile-'.$profileId,
+            'profile','extra-time','copy-plan','skip-leap','remove-creation','title-creation','review' => '#profile-'.$profileId,
             default => '#sessions',
         };
         header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
@@ -440,15 +443,19 @@ if ($admin) {
         const enabled = plan.querySelector('input[type=checkbox][name="plan[enabled]"]');
         const refresh = () => {
             plan.querySelector('[data-limits]').hidden = !enabled.checked;
+            plan.querySelector('[data-free]').hidden = enabled.checked;
             for (const input of plan.querySelectorAll('input[type=range]')) {
                 input.parentElement.querySelector('output').value = input.value;
             }
-            for (const period of plan.querySelectorAll('[data-period]')) {
-                period.querySelector('[data-total]').value = Array.from(period.querySelectorAll('input'))
-                    .reduce((total, input) => total + Number(input.value), 0);
-            }
+
         };
-        plan.addEventListener('input', refresh);
+        plan.addEventListener('input', event => {
+            const choice=event.target;
+            if (choice.dataset.module) {
+                plan.querySelector('[data-weekend="'+choice.dataset.module+'"]').value=choice.value;
+            }
+            refresh();
+        });
         refresh();
     }
     for (const field of document.querySelectorAll('form [data-credentials]')) {

@@ -45,7 +45,7 @@ final class MochiMissions
         $query->execute([$skill,$profile]);
         $now=($this->clock)();
         $this->db->prepare('INSERT INTO mochi_rounds(profile_id,game,started,voluntary) VALUES(?,?,?,?)')
-            ->execute([$profile,$game,$now,(int)(!$state['time']['limited'] || $state['time']['modules']['games']['seconds']>0)]);
+            ->execute([$profile,$game,$now,(int)($state['time']['modules']['games']['seconds']!==0)]);
         $state['phase']='MISSION';
         $state['content']=$game;
         $state['run']=['id'=>(int)$this->db->lastInsertId(),'skill'=>$skill,'number'=>0,'voice'=>false,'shelf'=>[]];
@@ -271,11 +271,15 @@ final class MochiMissions
             AND (SELECT COUNT(*) FROM mochi_mission_results WHERE round_id=?)=CAST(? AS INTEGER)');
         $q->execute([$profile,$id,$id,$this->config['rounds']]);
         if (!$q->rowCount()) throw new DomainException('Incomplete mission.');
-        $q=$this->db->prepare("UPDATE mochi_usage_days SET refills=refills+1 WHERE profile_id=? AND day=?
+        $this->db->prepare("UPDATE mochi_usage_days SET mission_stars=mission_stars+1 WHERE profile_id=? AND day=?")
+            ->execute([$profile,$state['time']['day']]);
+        $extra=isset($state['rest_module']) && $state['rest_module']!=='games'?300:0;
+        $q=$this->db->prepare("UPDATE mochi_usage_days SET refills=refills+1,extra_seconds=extra_seconds+? WHERE profile_id=? AND day=?
             AND refills < (SELECT json_extract(time_plan,'$.refills') FROM mochi_child_profiles
                 WHERE id=? AND json_extract(time_plan,'$.enabled')=1)");
-        $q->execute([$profile,$state['time']['day'],$profile]);
+        $q->execute([$extra,$profile,$state['time']['day'],$profile]);
         $state['reward']=(bool)$q->rowCount();
+        unset($state['rest_module']);
         $state['phase']='REWARD';
         $q=$this->db->prepare('SELECT game FROM mochi_rounds WHERE profile_id=? AND game IN (?,?,?,?,?,?,?)
             GROUP BY game ORDER BY COUNT(*) DESC,MAX(id) DESC LIMIT 1');

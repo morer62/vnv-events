@@ -241,7 +241,8 @@
           },150);
         };
         loader.advance(100);
-      } else if (type==='load-error') fail();
+      } else if (type==='activity') activity=true;
+      else if (type==='load-error') fail();
       else if (type==='back') goBack();
       else if (demo && type==='result') {
         fetch(base+'?home_event=finished&lang='+language,{
@@ -365,15 +366,8 @@
     for (const [key,labels] of Object.entries({...categories,draw:['Dibujar','Draw','paint-fish']})) {
       const label=t(...labels);
       const card=button(label,()=>{
-        if (state.time.limited && !state.time.modules[key].seconds) {
-          const rescue=key==='games' && state.time.refills;
-          const message=rescue ? t('¡Aventuras se quedó sin gasolina! ¿La llenamos?', 'Adventures ran out of gas! Shall we fill it up?')
-            : key==='games' ? t('Aventuras está durmiendo. ¡Mañana volvemos!',"Adventures is asleep. We'll be back tomorrow!")
-            : label+t(' está durmiendo. ¿Qué más quieres hacer?', ' is asleep. What else do you want to do?');
-          speak(message);
-          card.classList.add('wake');
-          setTimeout(()=>card.classList.remove('wake'),1800);
-          if (rescue || (key==='games' && state.time.modules.studio.seconds)) openStation();
+        if (state.time.modules[key].seconds===0) {
+          restScreen();
           return;
         }
         if (key==='draw') { input('paint'); return; }
@@ -529,17 +523,21 @@
     return panel;
   }
 
-  function childEnd() {
+  function restScreen() {
+    shelf='';
     const panel=node('section','results child-end');
-    const time=state.time;
-    const ideas=[
-      t('Busca a tu familia y dale un abrazo.','Find your family and give a hug.'),
-      t('Cuéntale a alguien qué viste.','Tell someone what you saw.'),
-      t('¡Vamos a saltar tres veces!',"Let's jump three times!"),
-    ];
-    panel.append(artwork('sleep'),title(t('Mochi tiene sueño. ¡Buen trabajo, ','Mochi is sleepy. Great job, ')+state.display_name+'!'),
-      node('p','',ideas[(Number(time.day.slice(-2)))%3]));
-    panel.append(node('p','',t('Mochi está durmiendo. ¡Mañana jugamos otra vez!',"Mochi is asleep. We'll play again tomorrow!")));
+    const message=t('¡Qué bien jugaste! Mochi va a descansar.','Great playing! Mochi is going to rest.');
+    panel.append(artwork('sleep'),title(message));
+    const actions=node('div','tour-actions');
+    if (state.time.refills) actions.append(button(t('Ganar más tiempo','Earn more time'),openStation,'primary'));
+    actions.append(button(t('Inicio','Home'),()=>{
+      if (state.phase==='REST') input('home');
+      else render(true);
+    }));
+    panel.append(actions);
+    setBack(false);
+    if (state.phase!=='REST') stage.replaceChildren(panel);
+    speak(message);
     return panel;
   }
 
@@ -576,13 +574,13 @@
       pause.close();
     }
     const sun=el('sun');
-    sun.hidden=!time.limited || state.phase==='HOME' || !time.seconds && !time.grace || time.bedtime || time.finished;
-    if (time.limited) sun.style.setProperty('--light-left',time.seconds/Math.max(1,time.duration));
+    sun.hidden=time.duration===null || state.phase==='HOME' || state.phase==='REST';
+    if (!sun.hidden) sun.style.setProperty('--light-left',time.seconds/Math.max(1,time.duration));
     for (const tile of stage.querySelectorAll('[data-module]')) {
       const clock=time.modules[tile.dataset.module];
-      tile.classList.toggle('asleep',time.limited && !clock.seconds);
-      tile.querySelector('.tile-sun').hidden=!time.limited;
-      if (time.limited) tile.style.setProperty('--light-left',clock.seconds/Math.max(1,clock.duration));
+      tile.classList.toggle('asleep',clock.seconds===0);
+      tile.querySelector('.tile-sun').hidden=clock.duration===null;
+      if (clock.duration!==null) tile.style.setProperty('--light-left',clock.seconds/Math.max(1,clock.duration));
     }
   }
 
@@ -722,7 +720,7 @@
       if (arcade || state.phase==='GAME' || state.phase==='CONTINUE') shelf='games';
       if (['BOOK','LESSON','DONE'].includes(state.phase)) shelf='stories';
       if (state?.time?.bedtime) shelf='stories';
-      if (state?.time?.finished || state?.time?.expired || (state?.time?.limited && shelf && state.phase==='HOME' && !state?.time?.modules?.[shelf]?.seconds && !returnVoice)) shelf='';
+      if (state?.time?.finished || state?.time?.expired || (state?.time?.limited && shelf && state.phase==='HOME' && state?.time?.modules?.[shelf]?.seconds===0 && !returnVoice)) shelf='';
     }
     if (!child && (!active || state.phase !== 'HOME')) { arcade = null; films = false; selectedFilm = null; }
     setBack(active && !(state.phase==='HOME' && !shelf && !catalog && !arcade && !films),child && state?.phase==='HOME' && !!shelf);
@@ -735,19 +733,19 @@
     el('reset').textContent = t('Cambiar nivel', 'Change level');
     el('session').textContent = child || !active ? '' : (state.demo ? t('Prueba · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = child && active && ['STATION','MISSION','REWARD'].includes(state.phase)
+    const content = child && active && state.phase==='REST' ? restScreen() : child && active && ['STATION','MISSION','REWARD'].includes(state.phase)
       ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
       : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
       t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,store:drawStore,templates:state.drawing_templates,
-      pageButtons, setBack,
+      pageButtons, setBack,expired:()=>state.time?.seconds===0,
       speak,report:input,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : child && active && state.phase==='BOOK' ? window.MochiBooks.play(state.book,{
       base,t,node,button,artwork,settings:state.settings,language,name:state.display_name,stop:fn=>{stopFilm=fn;},
-      report:input,leave:goBack,finish:finishScreen,speak,bedtime:state.time.bedtime,
+      report:input,leave:goBack,finish:finishScreen,speak,expired:()=>state.time?.seconds===0,bedtime:state.time.bedtime,
       resume:state.progress['bookmark-'+state.book.id]||0,replay:()=>render(true)
     }) : films && child ? window.MochiWeekly.play(state.episode,{
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
-      progress,report:input,speak,guideEnabled,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
+      progress,report:input,speak,guideEnabled,expired:()=>state.time?.seconds===0,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : films ? window.MochiVideos.show({
       base, node, button, title, t, settings: state.settings, current: selectedFilm, change: true,
       open: id => { if (child) input('home'); else { selectedFilm = id; render(true); } },
@@ -762,14 +760,14 @@
       t, node, button, title, settings: state.settings,
       stop: cleanup => { stopArcade = cleanup; },
       progress: child ? progress : undefined,
-    }) : child && state?.time?.finished ? childEnd() : !state ? demo() : !active || state.phase === 'DONE' ? summary()
+    }) : !state ? demo() : !active || state.phase === 'DONE' ? summary()
       : state.phase === 'HOME' ? home() : state.phase === 'LESSON' ? lesson() : game();
     if (!content.matches('.level-game')) stage.querySelector('.game-loading')?.cancel();
     stage.replaceChildren(content);
     revealControls();
     if (child) {
       childClock();
-      if (state?.time?.finished) speak(t('¡Hasta mañana!','See you tomorrow!'));
+      if (state.phase==='REST') setBack(false);
       else if (state.phase==='HOME' && !shelf && !returnVoice) speak(t('¡Hola, ','Hi, ')+state.display_name+'!');
     }
     if (focus && !player.classList.contains('remote-active')) el('title')?.focus({preventScroll:true});
@@ -864,7 +862,7 @@
       const progressOnly = ['map-start','map-result','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
-      const change = (limitsChanged && ['STATION','REWARD','BOOK'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
+      const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && state?.content!=='paint')
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || (!state?.game_map && previous?.challenge?.board.nivel !== state?.challenge?.board.nivel)
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
@@ -893,9 +891,6 @@
           }
         }
         render(Boolean(data || previous));
-        if (previous?.phase==='VIDEO' && state?.time?.expired) {
-          speak(t('Guardé tu lugar. Seguimos mañana.','I saved your place. See you tomorrow.'));
-        }
         if (returnVoice && state?.phase==='HOME') {
           speak(returnVoice);
           returnVoice='';
@@ -903,7 +898,7 @@
           speak(voiceFor(data.key));
         } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
       } else if (child) {
-        if (state.time.limited && shelf && state.phase==='HOME' && !state.time.modules[shelf].seconds && shelf!=='stories') {
+        if (state.time.limited && shelf && state.phase==='HOME' && state.time.modules[shelf].seconds===0 && shelf!=='stories') {
           shelf='';
           render();
         } else {

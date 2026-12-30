@@ -14,25 +14,24 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?= $en?'Today':'Hoy' ?> <?= $esc($p['display_name']) ?> <?= $en?'spoke in':'habló en' ?> <?= $today['voice'] ?>
             <?= $en?'turns and practiced':'turnos y practicó' ?> <?= count($today['words']) ?> <?= $en?'words.':'palabras.' ?>
         <?php endif; ?></p></div>
-        <?php if ($metrics['limited']): ?>
+        <?php if ($metrics['limited'] && $metrics['limit']): ?>
             <strong class="day-sun"><?= (int)ceil($metrics['remaining']/60) ?> min <small><?= $en?'left':'restantes' ?></small></strong>
         <?php else: ?>
-            <strong class="day-sun"><small><?= $en?'No limits':'Sin límite' ?></small></strong>
+            <strong><?= $en?'Plays freely, no limit.':'Juega libremente, sin límite.' ?></strong>
         <?php endif; ?>
     </section>
     <?php require __DIR__.'/challenges.php'; ?>
+    <?php if ($metrics['limited']): ?>
     <section class="time-used">
         <h4><?= $en?'Their time today':'Su tiempo hoy' ?></h4>
         <div class="time-stats">
-            <?php foreach (['videos'=>'Videos','games'=>$en?'Adventures':'Aventuras','studio'=>$en?'My Studio':'Mi taller','draw'=>$en?'Draw':'Dibujar'] as $key=>$label): ?>
+            <?php foreach (['videos'=>'Videos','games'=>$en?'Adventures':'Aventuras','stories'=>$en?'Story Time':'Cuentacuentos','studio'=>$en?'My Studio':'Mi taller','draw'=>$en?'Draw':'Dibujar'] as $key=>$label): ?>
                 <span><?= $label ?><strong><?= round(($metrics['usage'][$key]??0)/60,1) ?> min</strong></span>
             <?php endforeach ?>
-            <?php if ($metrics['limited']): ?>
-            <span><?= $en?'Story Time':'Cuentacuentos' ?><strong><?= (int)($metrics['usage']['bedtime_used']??0) ?> / 1</strong></span>
             <span><?= $en?'Refills earned':'Recargas ganadas' ?><strong><?= (int)($metrics['usage']['refills']??0) ?> / <?= $metrics['plan']['refills'] ?></strong></span>
-            <?php endif; ?>
         </div>
     </section>
+    <?php endif; ?>
     <?php $missions=$metrics['missions']; $lang=(int)$en; ?>
     <section class="reading-summary">
         <h4><?= $en?'Reading and counting':'Leyendo y contando' ?></h4>

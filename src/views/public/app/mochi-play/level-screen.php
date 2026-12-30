@@ -25,7 +25,7 @@ header('Cache-Control: private, no-store');
     <title>Mochi</title>
     <link rel="stylesheet" href="<?= $base ?>levels.css?v=map1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=loader1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=free-1" defer></script>
     <?php if ($arcade): ?>
         <script src="<?= $base ?>arcade-scene.js?v=loader1" defer></script>
     <?php else: ?>

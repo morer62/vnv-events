@@ -23,7 +23,7 @@ final class MochiProgress
             $key=$start->modify("+$i days")->format('Y-m-d');
             $days[$key]=['minutes'=>0,'voice'=>0,'words'=>[]];
         }
-        $q=$this->db->prepare('SELECT day,seconds_used,videos,games,studio,draw,bedtime_used,refills FROM mochi_usage_days WHERE profile_id=? AND day>=?');
+        $q=$this->db->prepare('SELECT day,seconds_used,videos,games,studio,draw,stories,refills,extra_seconds,mission_stars FROM mochi_usage_days WHERE profile_id=? AND day>=?');
         $q->execute([$profile,$start->format('Y-m-d')]);
         $today=null;
         foreach ($q as $row) {
@@ -50,7 +50,7 @@ final class MochiProgress
         $child=$q->fetch(PDO::FETCH_ASSOC);
         $plan=json_decode($child['time_plan'],true);
         $limited=($plan['enabled']??false)===true;
-        $limits=$limited?MochiTimeService::limits($plan,$day,(int)($today['refills']??0)):[];
+        $limits=$limited?MochiTimeService::limits($plan,$day,(int)($today['refills']??0),(int)($today['extra_seconds']??0)):[];
         $limit=array_sum($limits);
         $remaining=0;
         foreach ($limits as $module=>$seconds) {

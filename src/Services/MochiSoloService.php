@@ -210,13 +210,17 @@ final class MochiSoloService
                 if ($module==='stories' && $action==='start' && !empty($state['progress']['bookmark-'.$state['content']])) {
                     $action='resume-book';
                 }
-                $finish=$module==='videos' && !empty($options[$state['content']]['finish']);
-                $racing=isset($state['game_map']) && ($state['content']??'')!=='leap' && !empty($state['map_level']) && empty($state['round_finished']);
-                $state['time']=$clock->tick($row,$touch,$module,$action,$finish,$racing);
-                if ($state['time']['limited'] && $state['phase']==='STATION' && !$state['time']['refills']
-                    && !$state['time']['modules']['games']['seconds'] && !$state['time']['modules']['studio']['seconds']) {
-                    $state['time']['expired']=true;
+                $inActivity=match ($state['phase']) {
+                    'ARCADE'=>!empty($state['map_level']) && empty($state['round_finished']),
+                    'VIDEO','BOOK'=>true,
+                    'STUDIO'=>empty($state['studio_saved']),
+                    default=>false,
+                };
+                $state['time']=$clock->tick($row,$touch,$module,$action,$inActivity);
+                if ($state['phase']==='REST' && ($state['time']['modules'][$state['rest_module']]['seconds']??null)!==0) {
+                    $action='home';
                 }
+                $state['time']['stars']=(int)$this->db()->query("SELECT COALESCE(SUM(mission_stars),0) FROM mochi_usage_days WHERE profile_id=".$profile)->fetchColumn();
                 $state['avatar']=$row['avatar'];
                 $state['phrases']=$row['communication']==='sentences';
                 $state['settings']['mode']=$row['challenge_mode'];
@@ -263,11 +267,6 @@ final class MochiSoloService
                 foreach ($state['progress'] as $key=>$mark) {
                     if (str_starts_with($key,'bookmark-') && $mark>0) $state['open_books'][]=substr($key,9);
                 }
-                if ($state['time']['limited'] && $row['bedtime'] && $state['open_books'] && !$state['time']['modules']['stories']['seconds']) {
-                    $state['time']['modules']['stories']['seconds']=1;
-                    $state['time']['finished']=false;
-                    $state['time']['resume_only']=true;
-                }
                 $state['books']=(new MochiPrograms($this->db()))->books();
                 $state['episodes']=(new MochiFamilyVideos($this->db()))->weekly($profile,$state['progress']);
                 foreach ($state['episodes'] as &$episode) {
@@ -295,12 +294,10 @@ final class MochiSoloService
                     }
                 }
                 $state['suggestion']=(new MochiParentService($this->db()))->learning((int)$row['owner_id'],(int)$row['profile_id'])['day'];
-                if ($state['time']['grace'] && isset($state['game_map']) && (empty($state['map_level']) || !empty($state['round_finished']))) {
-                    $action='home';
-                    $state['time']=$clock->tick($row,false,null,'home');
-                }
                 if ($state['time']['expired'] || $action==='home') {
-                    $state['phase']='HOME';
+                    $state['phase']=$state['time']['expired']?'REST':'HOME';
+                    if ($state['time']['expired']) $state['rest_module']=$module;
+                    else unset($state['rest_module']);
                     $state['game']=null;
                     unset($state['game_map'],$state['map_level'],$state['flight'],$state['car_best'],$state['crashed'],$state['last_points'],$state['challenge'],$state['content'],$state['book'],$state['episode'],$state['round_id'],$state['round_finished'],$state['mission'],$state['run'],$state['offers'],$state['reward']);
                 }
@@ -378,14 +375,16 @@ final class MochiSoloService
                 $state['phase']='HOME';
                 unset($state['reward']);
             }
-            if (isset($state['time']) && ($state['time']['expired'] || ($state['time']['finished'] && $key!=='home'))) {
+            if (isset($state['time']) && $state['phase']==='REST' && !in_array($key,['home','station'],true)) {
                 $this->db()->commit();
                 $_SESSION['mochi_solo']=$state;
                 return $this->view($state);
             }
             $now=(int)round(microtime(true)*1000);
             $event=['type'=>'home_navigation','requested'=>null,'correct'=>null,'assisted'=>null];
-            if (isset($state['time']) && $state['phase']==='ARCADE' && $state['content']==='flight' && str_starts_with($key,'flight-')) {
+            if (isset($state['time']) && $key==='rest' && $state['time']['seconds']===0) {
+                $event['type']='rest';
+            } elseif (isset($state['time']) && $state['phase']==='ARCADE' && $state['content']==='flight' && str_starts_with($key,'flight-')) {
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiChallenges($this->db()))->fly($profile,$state,$key,$percent);
                 $event['type']=$key;
@@ -394,7 +393,9 @@ final class MochiSoloService
                 $profile=(int)$this->session($token)['profile_id'];
                 $activities=new MochiActivities($this->db());
                 if (!preg_match('/^[1-9][0-9]?$/D',$label)) throw new DomainException('Invalid level.');
-                if ($key==='map-start') {
+                if ($key==='map-start' && $state['time']['seconds']===0) {
+                    $event['type']='rest';
+                } elseif ($key==='map-start') {
                     $activities->startLevel($state,$profile,(int)$label);
                     $event['type']='round_start';
                 } else {
@@ -412,8 +413,9 @@ final class MochiSoloService
                     $challenge->attempt($profile,$state,$key,$sequence);
                 }
                 $event['type']=$key;
-            } elseif (isset($state['time']) && $key==='station' && in_array($state['phase'],['HOME','REWARD','STATION'],true)) {
+            } elseif (isset($state['time']) && $key==='station' && in_array($state['phase'],['HOME','REWARD','STATION','REST'],true)) {
                 $profile=(int)$this->session($token)['profile_id'];
+                if ($state['phase']==='REST' && !$state['time']['refills']) throw new DomainException('No refills available.');
                 $state['offers']=(new MochiMissions($this->db()))->offers($profile);
                 $state['phase']='STATION';
                 unset($state['reward']);
@@ -489,7 +491,7 @@ final class MochiSoloService
                 $event['type']='content_progress';
                 if ($state['phase']==='VIDEO') $percent=min(45,$percent);
             } elseif ($key==='video-complete' && isset($state['time']) && $state['phase']==='VIDEO'
-                && empty($state['episode']['words'][0])) {
+                && (empty($state['episode']['words'][0]) || $state['time']['seconds']===0)) {
                 $event['type']='content_progress';
                 $content=$state['content'];
                 $percent=100;
@@ -575,7 +577,11 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=max($percent,$state['progress'][$progressKey]??0);
                     }
-                    if ($key==='home' || (($key==='map-result' || $key==='flight-crash' || $key==='flight-pass' || $key==='leap-win' || $state['phase']==='DONE' || ($progressKey && $percent===100))
+                    $atBoundary=$event['type']==='rest' || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
+                        || ($state['phase']==='VIDEO' && $percent===100);
+                    if ($atBoundary && $state['time']['seconds']===0) {
+                        $state=$this->current($token,true,true,'start',$state);
+                    } elseif ($key==='home' || (($key==='map-result' || $key==='flight-crash' || $key==='flight-pass' || $key==='leap-win' || $state['phase']==='DONE' || ($progressKey && $percent===100))
                         && ($state['time']['grace'] || $state['time']['bedtime']))) {
                         $state=$this->current($token,true,true,'home',$state);
                     }

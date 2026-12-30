@@ -126,6 +126,20 @@ final class MochiParentService
             ->execute([$plan,$owner,$copy?$owner:$profile]);
     }
 
+    public function addTime(int $owner,int $profile): void
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        $q=$this->db->prepare("SELECT time_plan FROM mochi_child_profiles WHERE id=? AND owner_id=?");
+        $q->execute([$profile,$owner]);
+        $plan=json_decode($q->fetchColumn(),true,512,JSON_THROW_ON_ERROR);
+        $day=MochiTimeService::day(($this->clock)());
+        if (empty($plan['enabled']) || !array_sum(MochiTimeService::limits($plan,$day,0))) {
+            throw new DomainException('Enable time limits first.');
+        }
+        $this->db->prepare("INSERT INTO mochi_usage_days(profile_id,day,extra_seconds) VALUES(?,?,900)
+            ON CONFLICT(profile_id,day) DO UPDATE SET extra_seconds=extra_seconds+900")->execute([$profile,$day]);
+    }
+
     public function live(int $ownerId): array
     {
         $q = $this->db->prepare("SELECT s.id,s.profile_id,s.status,s.phase,s.game_key,s.rounds_completed,s.paired_at,s.expires_at,p.display_name FROM mochi_play_sessions s JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE p.owner_id=? AND s.status IN ('PAIRING','ACTIVE','PAUSED') ORDER BY s.id DESC LIMIT 20");

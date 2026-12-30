@@ -823,7 +823,12 @@
       fg.globalAlpha = 1;
       ch = ch.filter((p) => p.t > 0 && p.y < innerHeight + 30);
     }
+    let lastSeen = 0;
     function cuadro(t) {
+      if (!demo && !document.hidden && J.modo !== 'menu' && !$('fin').classList.contains('on') && t-lastSeen>15000) {
+        lastSeen=t;
+        tell('activity');
+      }
       const dt = Math.min(0.034, (t - an) / 1000 || 0.016);
       an = t;
       if (!quieto) {

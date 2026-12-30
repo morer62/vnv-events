@@ -161,6 +161,7 @@
     }
     function turn(direction){
       if (turning || done) return;
+      if (ui.expired?.()) { mark(); report('rest'); return; }
       const next=Math.floor(index/2)*2+direction*2;
       if (next<0) return;
       if (next>=pages.length) {end();return;}
