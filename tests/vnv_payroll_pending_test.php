@@ -58,7 +58,7 @@ INSERT INTO user_institutions VALUES (4,12,NULL,1,20),(5,17,12,1,40),(6,17,NULL,
 INSERT INTO user_feature_permissions VALUES (5,'payroll');
 INSERT INTO payroll_hours VALUES (1,4,2,'2026-01-01 08:00:00','2026-01-01 09:15:00',0),
     (2,4,2,'2026-01-01 08:00:00','2026-01-01 09:15:00',1),(3,6,7,'2026-01-01 08:00:00','2026-01-01 09:15:00',0)");
-$actor = static fn(int $id,int $level)=>new User($id,'Test','','test@example.test','',null,1,null,$level,null,2,[],0,'','1');
+$actor = static fn(int $id,int $level,?int $owner=2)=>new User($id,'Test','','test@example.test','',null,1,null,$level,null,$owner,[],0,'','1');
 $admin = $actor(2,1);
 $manager = $actor(5,4);
 $checks = 0;
@@ -102,6 +102,24 @@ $pdo->exec('CREATE TABLE vnv_payroll_approvers (owner_id INT,user_id INT,enabled
 $data = $get($admin);
 $check(count($data['approvers']) === 1 && count($data['allEmployees']) === 2, 'Admin can see eligible staff');
 $check(str_contains(PendingTestView::$html, 'Allow approvals'), 'Administrator controls restored');
+$pdo->exec("INSERT INTO users VALUES (8,'Office','office@example.test',1,1,2,NULL)");
+$office = $actor(8,1);
+$get($office,false);
+$listed = $get($office);
+$check($listed['vnv'] && count($listed['records']) === 1 && $listed['records'][0]['user_id'] === 4, 'Level 1 uses business owner, not login ID');
+$check(!$listed['canManageApprovers'] && !$listed['allEmployees'] && !$listed['approvers']
+    && !str_contains(PendingTestView::$html,'Allow approvals'), 'No authority granted by listing access');
+$_GET = ['id'=>4];
+require dirname(__DIR__).'/src/views/panel/level1/planner-hub/management/payroll/pending/details/index.php';
+$_GET = [];
+$check(!PendingTestView::$data['canApprove'] && PendingTestView::$data['total_amount'] === 25.0, 'Read-only details');
+$db = new Connection();
+$pdo->exec('UPDATE users SET id_owner=7 WHERE id=8');
+$check(VnvPayrollController::pendingAccess($office,12,false,$db) === 403, 'Owner mismatch in database');
+$pdo->exec('UPDATE users SET id_owner=2,is_active=0 WHERE id=8');
+$check(VnvPayrollController::pendingAccess($office,12,false,$db) === 403, 'Inactive administrator');
+$get($actor(2,1,null));
+$check(str_contains(PendingTestView::$html,'Allow approvals'), 'Owner with no parent account');
 $data = $get($manager);
 $check(!$data['allEmployees'] && !$data['approvalUnavailable'], 'Read-only without approval grant');
 $pdo->exec('INSERT INTO vnv_payroll_approvers VALUES (2,5,1)');

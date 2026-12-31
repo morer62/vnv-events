@@ -97,7 +97,7 @@ $router->get(function () {
     $employee = $userRepo->getOne(["id" => $id]);
     
     $institutionRepo = new \App\Repositories\InstitutionProfileRepository();
-    $ownerInstitution = $institutionRepo->getByOwner($user->getIdOwner());
+    $ownerInstitution = $institutionRepo->getByOwner((int)$user->getOwner());
     $currentInstitutionId = $ownerInstitution ? $ownerInstitution->id : $user->getOwner();
     if ($vnv && $user->getLevel()===4) $currentInstitutionId = (int)$_SESSION["current_institution_id"];
     

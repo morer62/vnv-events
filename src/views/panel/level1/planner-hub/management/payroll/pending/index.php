@@ -17,12 +17,8 @@ $user = LoginService::getSession();
 if (!$user) {
     LocationUtils::redirectInternal('login');
 }
-$institutions = new \App\Repositories\InstitutionProfileRepository();
-$isTeam = $user->getLevel() === 4;
-$institutionId = $isTeam ? (int)($_SESSION['current_institution_id'] ?? 0) : 0;
-$institution = $isTeam ? ($institutionId ? $institutions->getById($institutionId) : null)
-    : $institutions->getByOwner((int)$user->getId());
-$ownerId = (int)($institution->id_owner ?? $user->getId());
+$ownerId = (int)$user->getOwner();
+$institution = (new \App\Repositories\InstitutionProfileRepository())->getByOwner($ownerId);
 $vnv = $ownerId === 2;
 $institutionId = (int)($institution->id ?? 0);
 if ($vnv) {
@@ -38,10 +34,6 @@ if ($vnv) {
         }
         return;
     }
-}
-if ($isTeam && !$institutionId && (int)$user->getOwner() === 2) {
-    http_response_code(403);
-    return;
 }
 $payroll = $vnv ? new VnvPayrollSettlement() : null;
 
@@ -158,6 +150,7 @@ $router->get(function () use ($user, $ownerId, $institutionId, $vnv, $payroll) {
             'approvalUnavailable' => $controls['approvalUnavailable'] ?? false,
             'csrf_token' => $vnv ? CSRF::generateCSRF() : null,
             'approvers' => $controls['approvers'] ?? [],
+            'canManageApprovers' => $controls['canManage'] ?? false,
             "employees" => $employees,
             "allEmployees" => $allEmployees,
             "employeeId" => $employeeId,

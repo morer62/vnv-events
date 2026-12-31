@@ -33,7 +33,7 @@ final class VnvPayrollController
         if (($team || $institution !== null) && $institution <= 0) return 403;
         if ($user->getIsActive() !== 1 || $user->getLevel() !== $level
             || SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY || VnvRecruitment::owner() !== 2
-            || (!$team && ($actor !== 2 || $user->getOwner() !== 2))
+            || (!$team && !VnvRecruitment::canManageStaff($user))
             || ($team && !$user->hasPermissionForModule('payroll'))
             || (new PayrollTipService($db))->ownerFor($actor, $level, $team ? $institution : 0) !== 2) {
             return 403;

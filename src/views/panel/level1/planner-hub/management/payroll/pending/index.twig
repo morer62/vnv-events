@@ -8,7 +8,7 @@
 	{% if approvalUnavailable|default(false) %}
 		<div role="alert" class="alert alert-warning">Pending hours are available to review. Payment approvals and manual entries are temporarily unavailable.</div>
 	{% endif %}
-	{% if vnv|default(false) and not approvalUnavailable|default(false) and not error|default(false) %}
+	{% if vnv|default(false) and canManageApprovers|default(false) and not error|default(false) %}
 		<section class="card mb-3" aria-labelledby="payroll-approval-title">
 			<div class="card-body">
 				<h2 class="h5" id="payroll-approval-title">Payroll approvers</h2>

@@ -94,8 +94,9 @@ final class VnvPayrollSettlement
     public function pendingControls(User $user): array
     {
         try {
-            $approvers = $user->getLevel() === 1 ? $this->approvers() : [];
-            return ['approvers'=>$approvers, 'canManage'=>$this->hasApprovalAuthority($user), 'approvalUnavailable'=>false];
+            $canManage = $this->hasApprovalAuthority($user);
+            $approvers = $user->getLevel() === 1 && $canManage ? $this->approvers() : [];
+            return ['approvers'=>$approvers, 'canManage'=>$canManage, 'approvalUnavailable'=>false];
         } catch (\PDOException $e) {
             error_log('VNV pending payroll approval lookup failed: '.$e->getCode());
             return ['approvers'=>[], 'canManage'=>false, 'approvalUnavailable'=>true];
