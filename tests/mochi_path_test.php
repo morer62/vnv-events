@@ -4,7 +4,7 @@ declare(strict_types=1);
 use App\Services\MochiPath;
 use App\Services\MochiPathActivities;
 
-foreach (['MochiPrograms','MochiTimeService','MochiPath','MochiPathActivities'] as $class) {
+foreach (['MochiPrograms','MochiTimeService','MochiPath','MochiPathActivities','MochiTalk'] as $class) {
     require dirname(__DIR__).'/src/Services/'.$class.'.php';
 }
 $db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
@@ -80,6 +80,25 @@ foreach ([$profile,$other] as $p) {
                 $test($q['prompt']!=='' && ($q['kind']==='trace' || isset($q['options'][$q['answer']])), 'Valid activity and answer');
             }
         }
+    }
+}
+$db->exec(file_get_contents(dirname(__DIR__).'/ops/mochi/family-talk.sql'));
+$talk=new App\Services\MochiTalk($db);
+foreach (['es'=>'pájaro','en'=>'bird'] as $lang=>$word) {
+    $id=$lang==='es'?3:4;
+    $db->exec("INSERT INTO mochi_path_state(profile_id,level,placement) VALUES($id,5,0)");
+    $today=$talk->today($id,$lang,[])['day'];
+    $db->prepare('UPDATE mochi_talk_days SET words=? WHERE profile_id=?')->execute([json_encode([$word]),$id]);
+    $check=static fn()=> $talk->today($id,$lang,[])['words'][0];
+    $test($check()['step']===1 && count(array_unique($check()['choices']))===3,'Three distinct drawings');
+    foreach (['recognized','heard','read','written'] as $i=>$result) {
+        $test($check()['step']===$i+1,'Word practice follows the ladder');
+        foreach (['2026-11-01','2026-11-02','2026-11-03','2026-11-04'] as $j=>$d) {
+            $db->prepare('INSERT OR IGNORE INTO mochi_talk_days VALUES(?,?,?,?)')->execute([$id,$d,$lang,json_encode([$word])]);
+            $talk->practice($id,$lang,$d,$word,$j===0?'together':$result,3);
+            $test(($path->ladder($id)['entries'][$lang.':'.$word]['step']??0)===$i+(int)($j===3),'Help does not raise a step');
+        }
+        $db->exec("DELETE FROM mochi_talk_practice WHERE profile_id=$id");
     }
 }
 echo "Mochi path checks passed.\n";

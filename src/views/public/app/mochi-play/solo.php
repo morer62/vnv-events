@@ -38,7 +38,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=path-1">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=path-3">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
@@ -61,9 +61,9 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
         <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/routines.css') ?>?v=space-3">
         <script src="<?= MochiPlaySite::path('mochi/space-icons.js') ?>?v=3" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/routines.js') ?>?v=space-4" defer></script>
-        <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/talk.css') ?>?v=space-4">
+        <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/talk.css') ?>?v=path-3">
         <script src="<?= MochiPlaySite::path('mochi/talk-vault.js') ?>?v=space-4" defer></script>
-        <script src="<?= MochiPlaySite::path('mochi/talk.js') ?>?v=guide-1" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/talk.js') ?>?v=path-3" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/path.js') ?>?v=1" defer></script>
     <?php endif ?>
     <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=guide-1" defer></script>

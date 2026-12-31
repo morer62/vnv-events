@@ -22,7 +22,7 @@ header("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-
 <title>Mochi · <?= $state['language']==='en'?'Workshop':'Mi taller' ?></title>
 <link rel="stylesheet" href="<?= $base ?>workshop.css?v=space-2">
 <script defer src="<?= $base ?>draw-art.js?v=4"></script>
-<script defer src="<?= $base ?>workshop.js?v=space-3"></script>
+<script defer src="<?= $base ?>workshop.js?v=path-3"></script>
 </head>
 <body data-levels="<?= MochiWorkshop::NUMBER_LEVELS ?>" data-csrf="<?= $offline ? '' : htmlspecialchars(MochiPlaySite::csrf(),ENT_QUOTES) ?>" data-base="<?= $base ?>" data-entry="<?= $offline ? '' : $state['content'] ?>" data-profile="<?= htmlspecialchars(json_encode($profile,JSON_THROW_ON_ERROR),ENT_QUOTES) ?>">
 <header><button class="volver" id="v"></button><h1 id="t"></h1><span class="est" id="e"></span></header>

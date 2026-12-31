@@ -12,7 +12,7 @@ final class MochiPathActivities
         ['pelota','ball','word-32'],['perro','dog','word-36'],['gato','cat','word-37'],
         ['pájaro','bird','word-38'],['pez','fish','word-39'],['caballo','horse','word-40'],
         ['mano','hand','word-41'],['boca','mouth','word-42'],['ojos','eyes','word-43'],
-        ['casa','home','word-48'],['parque','park','word-31']
+        ['casa','home','word-48'],['parque','park','word-31'],['baño','bathroom','word-44'],['mamá','mom','word-47']
     ];
 
     public static function pictures(): array

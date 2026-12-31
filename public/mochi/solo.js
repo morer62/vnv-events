@@ -262,7 +262,12 @@
     if (state.content==='numbers' || (practiceData && localWorkshop.includes(state.content))) frame.dataset.practiceQueue='true';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
     frame.addEventListener('workshop-exit',()=>input('home'),{once:true});
-    frame.addEventListener('load',()=>{if (alertNow) frame.contentWindow.postMessage({type:'routine',paused:true},location.origin);});
+    frame.addEventListener('load',()=>{
+      if (alertNow) frame.contentWindow.postMessage({type:'routine',paused:true},location.origin);
+      if (state.content==='write' && state.talk?.writing) {
+        frame.contentWindow.postMessage({type:'write-word',word:state.talk.writing},location.origin);
+      }
+    });
     const receive=event=>{
       if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
       if (event.data.type==='speak' && !alertNow) speak(event.data.word);
@@ -540,7 +545,7 @@
       const files=[...document.querySelectorAll('script[src],link[rel=stylesheet]')].map(el=>el.src||el.href);
       const icons=[state.avatar,'wave','sleep',...Object.values(categories).map(item=>item[2]),
         ...Object.values(window.MochiGames.games).map(item=>item.art),...Object.values(window.MochiStudio.items).map(item=>item[2])];
-      for (const word of state.talk?.words||[]) if (word.art) icons.push(word.art);
+      for (const word of state.talk?.words||[]) icons.push(word.art,...(word.choices||[]));
       for (const icon of new Set(icons.filter(Boolean))) files.push(artPath(icon));
       for (const book of library) {
         if (book.pages[0]?.art) files.push(artPath(book.pages[0].art));
