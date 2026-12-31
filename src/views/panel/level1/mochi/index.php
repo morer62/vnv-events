@@ -63,7 +63,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($inSpace && $action==='space-talk') {
+        if ($inSpace && $action==='space-path') {
+            (new \App\Services\MochiPath((new \App\Repositories\Connection())->pdo()))->parent($ownerId,$profileId,$_POST);
+            $notice=$panelText('Guardado','Saved');
+        } elseif ($inSpace && $action==='diploma') {
+            (new \App\Services\MochiProgress((new \App\Repositories\Connection())->pdo()))->pdf($ownerId,$profileId,$videoLanguage,true);
+        } elseif ($inSpace && $action==='space-talk') {
             (new \App\Services\MochiTalk((new \App\Repositories\Connection())->pdo()))->save($ownerId,$profileId,$_POST);
             $notice=$panelText('Guardado','Saved');
         } elseif ($inSpace && $action==='space-routine') {

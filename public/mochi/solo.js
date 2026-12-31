@@ -67,7 +67,7 @@
         callback();
         return;
       }
-      if (item.classList.contains('talk-bar')) {callback();return;}
+      if (item.classList.contains('talk-bar') || item.closest('.path-dialog,.path-entry')) {callback();return;}
       if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.child-name,.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace,.game-loading') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
@@ -294,7 +294,7 @@
   // WebKit can block even cached iframe requests during a network interruption.
   async function localFrame(frame,url,workshop=false) {
     if (!window.caches) return false;
-    const cache=await caches.open('mochi-player-guide-1');
+    const cache=await caches.open('mochi-player-path-1');
     let saved=await cache.match(url);
     // A language change can arrive before the worker has cached the new game pages.
     if (!saved && !workshop) {
@@ -561,7 +561,7 @@
         return;
       }
       const {drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books}=state;
-      const saved={talk:state.talk,routines:state.routines,drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books,
+      const saved={path:state.path,talk:state.talk,routines:state.routines,drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books,
         maps:gameMaps,books:library,practice:practiceData,phase:'HOME',status:'ACTIVE',episodes:[],family_videos:[],album:[]};
       if (state.phase==='STUDIO' && localWorkshop.includes(state.content)) {
         Object.assign(saved,{phase:'STUDIO',content:state.content});
@@ -786,6 +786,7 @@
       if (Date.now()-waitingAlert.at<180000) return;
     }
     waitingAlert=null;
+    document.querySelector('.path-dialog')?.close();
     alertNow=next;
     history.active=next.key;
     rememberAlerts(history);
@@ -812,6 +813,27 @@
     speak(phrases[greetingStep], spoken => {
       if (spoken) greetingStep++;
     }, {greeting:true});
+  }
+
+  function pathButton() {
+    const path=state.path;
+    const label=path.finished?t('Ver mi diploma','See my diploma'):
+      path.mode?t('Continuar','Continue'):
+      path.placement?t('¡Vamos a descubrir tu mundo!','Let’s find your world!'):
+      path.review?t('¡Tu gran repaso!','Your big review!'):path.worlds[path.level-1];
+    const entry=button(label,()=>{
+      if (!navigator.onLine || alertNow || talkSession || !csrf) return;
+      window.MochiPath.open({base,node,button,t,artwork,speak,name:state.display_name,
+        volume:()=>state.settings.volume/100,csrf:()=>csrf,path:()=>state.path,
+        update:next=>{
+          state.path=next;
+          stage.querySelector('.path-entry')?.replaceWith(pathButton());
+          saveSnapshot();
+        }});
+    },'path-entry');
+    entry.prepend(window.MochiPath.worlds(path.worlds,path.level,path.finished));
+    entry.disabled=!navigator.onLine || !csrf;
+    return entry;
   }
 
   function childHome() {
@@ -854,6 +876,7 @@
       grid.append(card);
     }
     panel.prepend(name,grid);
+    if (state.path && !state.time.bedtime) panel.insertBefore(pathButton(),grid);
     if (state.talk) {
       const bar=button('',()=>openTalk(),'talk-bar');
       const label=node('span','',t('Hora de hablar','Talk Time'));
@@ -1592,6 +1615,9 @@
       if (scienceChanged && !languageChanged) {
         stage.querySelector('iframe')?.contentWindow?.postMessage({type:'science-update',science:state.science},location.origin);
       }
+      const pathChanged=child && state?.phase==='HOME' && !shelf && JSON.stringify(state.path)!==JSON.stringify(previous?.path);
+      if (pathChanged && !document.querySelector('.path-dialog')) stage.querySelector('.path-entry')?.replaceWith(pathButton());
+      if (child && (languageChanged || state?.status!=='ACTIVE' || state.time?.finished || state.time?.bedtime)) document.querySelector('.path-dialog')?.close();
       const talkChanged=child && state?.phase==='HOME' && !shelf && !talkSession && JSON.stringify(previous?.talk)!==JSON.stringify(state.talk);
       const change = talkChanged || (languageChanged && !editing) || previous?.settings?.both!==state?.settings?.both || (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && !sameActivity && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
@@ -1662,7 +1688,7 @@
       if (connectionLost && child) el('parent-error').textContent='';
       if (child) {
         const changedSchedule=JSON.stringify(previous?.routines)!==JSON.stringify(state.routines);
-        if (data || connectionLost || languageChanged || limitsChanged || !previous || changedSchedule || talkChanged) saveSnapshot();
+        if (data || connectionLost || languageChanged || limitsChanged || !previous || changedSchedule || talkChanged || pathChanged) saveSnapshot();
         checkAlerts(['map-result','bookmark','book-complete','home','practice','video-complete'].includes(data?.key));
       }
       retryDelay=3000;
@@ -1848,11 +1874,16 @@
     window.addEventListener('pagehide',()=>{talkSession?.exit();saveSnapshot();document.documentElement.hidden=true;});
     window.addEventListener('pageshow',event=>{if(event.persisted) document.documentElement.hidden=false;});
     window.addEventListener('offline',()=>{
+      document.querySelector('.path-dialog')?.close();
+      if (stage.querySelector('.path-entry')) stage.querySelector('.path-entry').disabled=true;
       connectionLost=true;
       clearTimeout(pollTimer);
       pollTimer=null;
     });
-    window.addEventListener('online',()=>{retryDelay=3000;request();});
+    window.addEventListener('online',()=>{
+      if (stage.querySelector('.path-entry')) stage.querySelector('.path-entry').disabled=false;
+      retryDelay=3000;request();
+    });
 
   }
   el('reset').addEventListener('click', () => { if (!pending) input('reset'); });
@@ -1878,7 +1909,7 @@
     }
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { talkSession?.exit();speak(); clearTimeout(pollTimer); }
+    if (document.hidden) { document.querySelector('.path-dialog')?.close();talkSession?.exit();speak(); clearTimeout(pollTimer); }
     else if(!tour) request();
   });
   window.addEventListener('pageshow', event => { if (event.persisted&&!tour) request(); });
