@@ -85,7 +85,7 @@ foreach ([$profile,$other] as $p) {
                     $test(count($entry)===2,'Both languages');
                     $v=$entry[(int)($p['language']==='en')];
                     $test($v['prompt']!=='' && $v['answer']!=='' && (!count($v['options']) || count(array_unique($v['options']))===3 && in_array($v['answer'],$v['options'],true)),'Unique correct answer');
-                    $seen[json_encode([$v['prompt'],$v['reading'],$v['options'],$v['answer'],$v['art']??'',$v['sound']??'',$v['variant']??0])]=true;
+                    $seen[json_encode([$v['prompt'],$v['reading'],$v['options'],$v['answer'],$v['art']??'',$v['sound']??'',$v['variant']??0,$v['context']??'',$v['staff']??0])]=true;
                 }
                 $test(count($seen)===12,'Distinct activities for level '.$level.' goal '.array_search($group,$tasks,true));
             }
