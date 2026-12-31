@@ -61,12 +61,45 @@ final class VnvPayrollSettlement
     public function canApprove(User $user, int $target): bool
     {
         if ($target <= 0 || $target === (int)$user->getId()) return false;
+        return $this->hasApprovalAuthority($user);
+    }
+
+    private function hasApprovalAuthority(User $user): bool
+    {
         if ($this->admin($user)) return true;
         $institution = (int)($_SESSION['current_institution_id'] ?? 0);
         return $institution > 0 && $user->getLevel() === 4
             && (bool)$this->query('SELECT u.id'.self::STAFF.self::PAYROLL.' AND ip.id=:institution AND u.id=:actor
                 AND EXISTS (SELECT 1 FROM vnv_payroll_approvers a WHERE a.owner_id=2 AND a.user_id=u.id AND a.enabled=1)',
                 ['actor'=>$user->getId(),'institution'=>$institution])->fetchOne();
+    }
+
+    /** Pending hours do not depend on the contracts or roles screens. */
+    public function pendingRoster(int $institution): array
+    {
+        return $this->query('SELECT u.id,u.email,CASE WHEN COUNT(*)=1 THEN MAX(ui.hourly_rate) END AS institution_hourly_rate'
+            .self::STAFF.' AND ip.id=:institution GROUP BY u.id,u.email ORDER BY u.email',
+            ['institution'=>$institution])->fetchAll();
+    }
+
+    public function pendingRate(int $employee, int $institution): ?float
+    {
+        $rows = $this->query('SELECT ui.hourly_rate'.self::STAFF.' AND ip.id=:institution AND u.id=:id',
+            ['institution'=>$institution,'id'=>$employee])->fetchAll();
+        return count($rows) === 1 && is_numeric($rows[0]->hourly_rate) && $rows[0]->hourly_rate > 0
+            ? (float)$rows[0]->hourly_rate : null;
+    }
+
+    /** A failure to read authorization state must never grant an action or hide the hours. */
+    public function pendingControls(User $user): array
+    {
+        try {
+            $approvers = $user->getLevel() === 1 ? $this->approvers() : [];
+            return ['approvers'=>$approvers, 'canManage'=>$this->hasApprovalAuthority($user), 'approvalUnavailable'=>false];
+        } catch (\PDOException $e) {
+            error_log('VNV pending payroll approval lookup failed: '.$e->getCode());
+            return ['approvers'=>[], 'canManage'=>false, 'approvalUnavailable'=>true];
+        }
     }
 
     public function assertEmployee(int $userId): void

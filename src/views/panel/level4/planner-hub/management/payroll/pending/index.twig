@@ -5,6 +5,9 @@
 
 	<h1 class="h3 mb-4">💰 Pending Hours to Pay</h1>
 	{{ macros.breadcrumb2() }}
+	{% if approvalUnavailable|default(false) %}
+		<div role="alert" class="alert alert-warning">Pending hours are available to review. Payment approvals and manual entries are temporarily unavailable.</div>
+	{% endif %}
 
 	{% if error|default('') %}
 		<div class="alert alert-danger" role="alert">{{ error }}</div>

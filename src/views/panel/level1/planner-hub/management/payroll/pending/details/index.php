@@ -33,10 +33,6 @@ $router->get(function () {
         LocationUtils::redirectInternal("panel/planner-hub/management/payroll/pending");
     }
 
-    $stripeRepo = new StripeAccountsRepository();
-    $stripeAccount = $stripeRepo->getByUser($id);
-    $isStripeVerified = $stripeAccount && $stripeAccount->is_verified == 1;
-
     $currentOwnerId = $user->getOwner();
     
     if ($user->getLevel() === 4) {
@@ -105,9 +101,12 @@ $router->get(function () {
     $currentInstitutionId = $ownerInstitution ? $ownerInstitution->id : $user->getOwner();
     if ($vnv && $user->getLevel()===4) $currentInstitutionId = (int)$_SESSION["current_institution_id"];
     
-    $userInstitutionsRepo = new UserInstitutionsRepository();
-    $userInstitutionData = $userInstitutionsRepo->getUserInstitutionRecord($id, $currentInstitutionId);
-    $hourlyRate = $userInstitutionData->hourly_rate ?? null;
+    if ($vnv) {
+        $hourlyRate = (new \App\Services\VnvPayrollSettlement())->pendingRate((int)$id, (int)$currentInstitutionId);
+    } else {
+        $userInstitutionData = (new UserInstitutionsRepository())->getUserInstitutionRecord($id, $currentInstitutionId);
+        $hourlyRate = $userInstitutionData->hourly_rate ?? null;
+    }
 
     $totalSeconds = 0;
     foreach ($totalDiff as $interval) {
@@ -119,15 +118,16 @@ $router->get(function () {
     $totalHoursDecimal = round($totalSeconds / 3600, 2);
     $totalAmount = is_numeric($hourlyRate) ? ($vnv ? $totalSeconds/3600 : $totalHoursDecimal) * $hourlyRate : null;
 
-    $cardsRepo = new UserCardsRepository();
-    $cards = $cardsRepo->getByUserId($user->getId());
-    $hasCard = count($cards) > 0;
-
-
-    $stripeRepo = new StripeAccountsRepository();
-    $employeeStripe = $stripeRepo->getByUser($_GET["id"]);
-
-    $accountId = $vnv ? null : ($employeeStripe->stripe_account_id ?? null);
+    // VNV uses verified recipients, never the legacy card repository (which can issue DDL).
+    $cards = [];
+    $isStripeVerified = false;
+    $accountId = null;
+    if (!$vnv) {
+        $cards = (new UserCardsRepository())->getByUserId($user->getId());
+        $employeeStripe = (new StripeAccountsRepository())->getByUser($id);
+        $isStripeVerified = $employeeStripe && $employeeStripe->is_verified == 1;
+        $accountId = $employeeStripe->stripe_account_id ?? null;
+    }
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "hours" => $hours,
@@ -135,7 +135,7 @@ $router->get(function () {
         "total" => $total,
         "hourly_rate" => $hourlyRate,
         "total_amount" => $totalAmount,
-        "hasCard" => $hasCard,
+        "hasCard" => count($cards) > 0,
         "cards" => $cards,
         "isStripeVerified" => $isStripeVerified,
         "stripe_key" => $vnv ? null : ($_ENV["STRIPE_PUBLIC"] ?? null),

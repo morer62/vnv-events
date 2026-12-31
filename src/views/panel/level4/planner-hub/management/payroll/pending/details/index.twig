@@ -60,7 +60,9 @@
 
     {% if vnv %}
         <div class="alert alert-info mb-3">
-            {% if not editable %}
+            {% if approvalUnavailable|default(false) %}
+                Payment approvals are temporarily unavailable. You can still review these hours.
+            {% elseif not editable %}
                 Only an authorized payroll approver can make changes or approve a payment.
             {% elseif hourly_rate <= 0 %}
                 Set a valid hourly rate for this employee before reviewing a payment.

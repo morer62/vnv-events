@@ -3,9 +3,8 @@
 use App\Repositories\UserRepository;
 use App\Repositories\PayrollHoursRepository;
 use App\Services\LoginService;
-use App\Services\PayrollTipService;
+use App\Services\VnvPayrollController;
 use App\Repositories\Connection;
-use App\Utils\SiteContext;
 use App\Utils\TemplateResponse;
 use App\Utils\Router;
 
@@ -21,24 +20,43 @@ if (!$user) {
 $institutions = new \App\Repositories\InstitutionProfileRepository();
 $isTeam = $user->getLevel() === 4;
 $institutionId = $isTeam ? (int)($_SESSION['current_institution_id'] ?? 0) : 0;
+$recoverInstitution = $isTeam && !$institutionId && $user->getOwner() === 2 && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET';
+if ($recoverInstitution) {
+    $institutionId = VnvPayrollController::soleInstitution($user, new Connection());
+    if (!$institutionId) {
+        http_response_code(403);
+        echo 'Select your active company in the dashboard before opening Payroll.';
+        return;
+    }
+}
 $institution = $isTeam ? ($institutionId ? $institutions->getById($institutionId) : null)
     : $institutions->getByOwner((int)$user->getId());
 $ownerId = (int)($institution->id_owner ?? $user->getId());
 $vnv = $ownerId === 2;
+if ($recoverInstitution && !$vnv) {
+    http_response_code(403);
+    echo 'Select your active company in the dashboard before opening Payroll.';
+    return;
+}
 $institutionId = (int)($institution->id ?? 0);
 if ($vnv) {
-    $actor = (int)$user->getId();
-    $actorOwner = (new PayrollTipService(new Connection()))->ownerFor($actor, $user->getLevel(), $isTeam ? $institutionId : 0);
-    if ($actorOwner !== 2 || (int)($_SESSION['vnv_credentials_verified_for'] ?? 0) !== $actor
-        || SiteContext::siteKey() !== SiteContext::DEFAULT_SITE_KEY || \App\Services\VnvRecruitment::owner() !== 2) {
-        http_response_code(403);
+    header('Cache-Control: private, no-store');
+    $status = VnvPayrollController::pendingAccess($user, $institutionId, true, new Connection());
+    if ($status !== 200) {
+        http_response_code($status);
+        if ($status === 401 && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            echo 'Please sign in again to view payroll. <a href="' .
+                htmlspecialchars(LocationUtils::pathFor('logout'), ENT_QUOTES, 'UTF-8') . '">Log out and sign in again</a>';
+        } else {
+            echo 'Payroll access is unavailable. Check your active company and Payroll permissions.';
+        }
         return;
     }
-    header('Cache-Control: private, no-store');
+    if ($isTeam && empty($_SESSION['current_institution_id'])) {
+        $_SESSION['current_institution_id'] = $institutionId;
+    }
 }
-if (($isTeam && !$institutionId && (int)$user->getOwner() === 2)
-    || ($vnv && (!$institutionId || $user->getIsActive() !== 1 ||
-        !$isTeam || !$user->hasPermissionForModule('payroll')))) {
+if ($isTeam && !$institutionId && (int)$user->getOwner() === 2) {
     http_response_code(403);
     return;
 }
@@ -103,6 +121,9 @@ $router->get(function () use ($user, $ownerId, $institutionId, $vnv, $payroll) {
                     $data["to"] = "";
                 }
 
+                if ($vnv) {
+                    continue;
+                }
                 $userData = $repoUsers->getOne(["id" => $id]);
                 $data["hourly_rate"] = $userData->hourly_rate ?? null;
 
@@ -120,10 +141,9 @@ $router->get(function () use ($user, $ownerId, $institutionId, $vnv, $payroll) {
         }
         unset($data);
 
-        $userInstitutionsRepo = new \App\Repositories\UserInstitutionsRepository();
-        $linkedUsers = $userInstitutionsRepo->getUsersForInstitution(
-            $institutionId ?: (int)$user->getId(), $vnv ? ['level' => 4] : []
-        );
+        $linkedUsers = $vnv ? $payroll->pendingRoster($institutionId)
+            : (new \App\Repositories\UserInstitutionsRepository())->getUsersForInstitution($institutionId ?: (int)$user->getId());
+        $controls = $vnv ? $payroll->pendingControls($user) : [];
         $employees = [];
         $allEmployees = [];
         $records = [];
@@ -139,7 +159,7 @@ $router->get(function () use ($user, $ownerId, $institutionId, $vnv, $payroll) {
                 $data['total_payment'] = is_numeric($rate) && $rate > 0
                     ? round(($data['seconds'] ?? 0) * round((float)$rate * 100) / 3600) / 100 : null;
             }
-            if (!$vnv || $payroll->canApprove($user, (int)$employee->id)) {
+            if (!$vnv || ($controls['canManage'] && (int)$employee->id !== (int)$user->getId())) {
                 $allEmployees[] = $employee;
             }
             $totalHours = round($data["total_hours"] ?? 0, 2);
@@ -160,6 +180,7 @@ $router->get(function () use ($user, $ownerId, $institutionId, $vnv, $payroll) {
         
         return TemplateResponse::render(__DIR__ . "/index.twig", [
             'vnv' => $vnv,
+            'approvalUnavailable' => $controls['approvalUnavailable'] ?? false,
             'csrf_token' => $vnv ? CSRF::generateCSRF() : null,
             "employees" => $employees,
             "allEmployees" => $allEmployees,
@@ -169,8 +190,12 @@ $router->get(function () use ($user, $ownerId, $institutionId, $vnv, $payroll) {
             "records" => $records
         ]);
         
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
+        if ($vnv) {
+            error_log('VNV pending payroll list failed: '.$e->getCode());
+        }
         return TemplateResponse::render(__DIR__ . "/index.twig", [
+            'vnv' => $vnv,
             "employees" => [],
             "allEmployees" => [],
             "employeeId" => null,
