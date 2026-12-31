@@ -63,15 +63,18 @@
       const variant=Number(variation||0);
       const rhythm=/^[●· ]+$/.test(sound)?sound.split(' '):null;
       const notes=/^[1-7 ]+$/.test(sound)?sound.split(' '):null;
+      const meter=kind==='meter3'?3:kind==='meter4'?4:0;
       const gap=kind==='fast'?.19:kind==='slow'?.58:.34;
       const volume=(kind==='soft'?.025:.14)*ui.volume();
       const pitches=[262,294,330,349,392,440,494];
-      for (let i=0;i<(rhythm?.length||notes?.length||3+variant%4);i++) {
+      for (let i=0;i<(meter?meter*3:rhythm?.length||notes?.length||3+variant%4);i++) {
         if (rhythm?.[i]==='·') continue;
         const start=context.currentTime+.04+i*gap;
         const tone=context.createOscillator(), gain=context.createGain();
         tone.frequency.value=notes?pitches[Number(notes[i])-1]:kind==='high'?784:kind==='low'?196:440;
         if (variation) tone.frequency.value=220*2**((variant%12+i%3)/12);
+        if (meter) tone.frequency.value=i%meter?330:660;
+        if (kind==='high' || kind==='low') tone.frequency.value=(kind==='high'?784:196)*2**(variant/24);
         const harmonics={piano:[1,.48,.28,.14,.07],marimba:[1,0,0,.42],bells:[1,.24,.6,.12,.25],flute:[1,.05,.01],drum:[1,.3,.1,.04]};
         tone.type=kind==='strings'?'sawtooth':kind==='wind'?'sine':kind==='brass'?'square':'triangle';
         if (harmonics[kind]) {
@@ -179,6 +182,45 @@
       }
       return canvas;
     }
+    function staff(position) {
+      const canvas=node('canvas','path-clock');
+      canvas.width=300;
+      canvas.height=180;
+      const ctx=canvas.getContext('2d');
+      ctx.strokeStyle='#203348';
+      ctx.fillStyle='#203348';
+      ctx.lineWidth=2;
+      for (let i=0;i<5;i++) {
+        ctx.beginPath();ctx.moveTo(15,45+i*22);ctx.lineTo(285,45+i*22);ctx.stroke();
+      }
+      ctx.font='96px serif';
+      ctx.fillText('𝄞',20,125);
+      const y=133-(position-1)*11;
+      ctx.beginPath();ctx.ellipse(176,y,13,9,-.4,0,2*Math.PI);ctx.fill();
+      ctx.beginPath();ctx.moveTo(187,y);ctx.lineTo(187,y-54);ctx.stroke();
+      return canvas;
+    }
+    function compose(options) {
+      const keys=node('div','path-keys');
+      const labels=t(['Do','Re','Mi','Fa','Sol','La','Si'],['C','D','E','F','G','A','B']);
+      const strip=node('p','path-reading');
+      let entered='';
+      const save=choice(t('Guardar','Save'),()=>move('answer',{answer:entered}));
+      const update=()=>{
+        strip.textContent=Array.from(entered,key=>labels[Number(key)-1]).join(' ');
+        save.disabled=entered.length<2;
+      };
+      labels.forEach((label,i)=>keys.append(choice(label,()=>{
+        if (entered.length>=32) return;
+        entered+=i+1;
+        beat(String(i+1));
+        update();
+      })));
+      const undo=choice(t('Borrar la última','Undo last note'),()=>{entered=entered.slice(0,-1);update();});
+      const listen=choice(t('Escuchar','Listen'),()=>{if (entered) beat(entered.split('').join(' '));});
+      update();
+      options.append(strip,keys,undo,listen,save);
+    }
     function piano(q,options) {
       const keys=node('div','path-keys');
       const notes=t(['Do','Re','Mi','Fa','Sol'],['C','D','E','F','G']);
@@ -219,7 +261,8 @@
         speak(q.context?q.context+' '+line:line,()=>beat(q.sound));
       };
       const prompt=choice(t('Oír otra vez','Hear it again'),repeat);
-      if (q.kind==='trace') options.append(...trace(q));
+      if (q.compose) compose(options);
+      else if (q.kind==='trace') options.append(...trace(q));
       else if (q.kind==='music' && /^[1-5]( [1-5]){4}$/.test(q.sound)) piano(q,options);
       else q.options.forEach((label,i)=>{
         const item=choice(label,()=>move('answer',{answer:i}));
@@ -234,6 +277,7 @@
       const parts=[node('small','path-label',active.world+' · '+active.area)];
       if (q.art) parts.push(artwork(q.art));
       if (q.clock) parts.push(clock(q.clock));
+      if (q.staff) parts.push(staff(q.staff));
       if (q.context) parts.push(node('p','path-reading',q.context));
       if (q.reading && q.kind!=='trace') parts.push(node('p','path-reading',q.reading));
       if (active.retry) parts.push(node('p','',t('¡Otra vez!','Again!')));

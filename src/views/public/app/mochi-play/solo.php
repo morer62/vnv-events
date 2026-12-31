@@ -64,7 +64,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
         <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/talk.css') ?>?v=path-3">
         <script src="<?= MochiPlaySite::path('mochi/talk-vault.js') ?>?v=space-4" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/talk.js') ?>?v=path-3" defer></script>
-        <script src="<?= MochiPlaySite::path('mochi/path.js') ?>?v=path-6" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/path.js') ?>?v=path-7" defer></script>
     <?php endif ?>
     <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=guide-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=guide-1" defer></script>

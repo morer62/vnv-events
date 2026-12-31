@@ -9,7 +9,7 @@ use DomainException;
 final class MochiPath
 {
     private const LAST_LEVEL = 10;
-    private const READY = 6;
+    private const READY = 8;
     private const GOALS = 14;
 
     public function __construct(private PDO $db) {}
@@ -308,6 +308,14 @@ final class MochiPath
                 $correct=$op==='answer' && mb_strtolower($answer)===mb_strtolower((string)$question['answer']);
                 $creative=$question['creative'] && $run['mode']==='practice';
                 if ($creative) $correct=$op==='answer' && $answer!=='' && mb_strlen($answer)<=1800;
+                if ($creative && $question['compose'] && $correct) {
+                    if (!preg_match('/^[1-7]{2,32}$/D',$answer)) throw new DomainException('Invalid notes.');
+                    $keys=[0,2,4,5,7,9,11];
+                    $notes=[];
+                    foreach (str_split($answer) as $i=>$key) $notes[]=[$i*400,$keys[(int)$key-1],370,0];
+                    $song=['version'=>2,'duration'=>count($notes)*400,'notes'=>$notes];
+                    (new MochiAlbum($this->db))->addMix($id,json_encode($song,JSON_THROW_ON_ERROR));
+                }
                 $run['tries']++;
                 if ($correct || $run['tries']>=2 || $op==='skip') {
                     if (!$correct || $run['help']) $run['missed'][]=$item['goal'];
@@ -349,6 +357,7 @@ final class MochiPath
             $view['help']=$run['help'];
             if ($question['creative'] && $run['mode']!=='practice') {
                 $question['creative']=false;
+                $question['compose']=false;
                 $question['prompt']=$lang?'Copy the sentence':'Copia la frase';
             }
             $view['question']=$question;
