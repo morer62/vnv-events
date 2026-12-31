@@ -462,6 +462,8 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
     txt = txt.filter((t) => t.t > 0);
   }
   function pintaLetreros(y0) {
+    // The banner uses canvas pixels. Preserve the scene's scale for the next level.
+    g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.textAlign = 'center';
     g.lineJoin = 'round';
@@ -481,7 +483,7 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
       if (t.b) es(t.b, f * 0.5, y + f * 0.72, '#fff');
       if (t.im) g.drawImage(S[t.im], cv.width / 2 - f * 0.9, y + f * 0.05, f * 1.8, f * 1.8);
     }
-    g.globalAlpha = 1;
+    g.restore();
   }
   function corazones(n, m, t) {
     g.setTransform(1, 0, 0, 1, 0, 0);

@@ -132,7 +132,7 @@ async function create(p,name){
   await press(demo,'#home');
   assert(!await demo.locator('#home').isVisible());
   await demo.close();
-  const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true});
+  const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true,deviceScaleFactor:2});
   const errors=[];
   await child.addInitScript(()=>{
     // Older WebViews do not implement roundRect. All maps and games must still draw.
@@ -339,17 +339,39 @@ async function create(p,name){
     await cars.locator('#volver').click();
     await child.locator('.circle-card').first().waitFor();
   }
+  const { DatabaseSync }=require('node:sqlite');
+  const sqlite=new DatabaseSync(db);
+  sqlite.exec(`INSERT INTO mochi_game_levels(profile_id,game,level,stars,losses)
+    SELECT id,'stars',4,3,0 FROM mochi_child_profiles WHERE display_name='Perfil B'`);
   for(const i of [1,2,3,4,5,6,7,8,9,12,13,14,15]) {
     const card=child.locator('.circle-card:nth-child('+i+')');
     const gameKey=await card.getAttribute('data-game');
     await card.click();
     const game=child.frameLocator('iframe');
+    if (gameKey==='stars') {
+      // Keep the targets on the ship's path so level five can finish without steering.
+      await child.setViewportSize({width:390,height:756});
+      await game.locator('#jugar').filter({hasText:'nivel 5'}).waitFor();
+      await game.locator('#c').evaluate(()=>{ Math.random=()=>0.5; });
+    }
     await game.locator('#jugar').click();
     await game.locator('body:not(.menu) #c').waitFor();
     await game.locator('#mon').waitFor({state:'attached'});
     await child.waitForTimeout(300);
     assert.notEqual(await game.locator('#mon').textContent(),'');
     assert(await game.locator('canvas#c').evaluate(c=>c.width>0&&c.height>0));
+    if (gameKey==='stars') {
+      await game.locator('#fin.on #sig').waitFor({timeout:65000});
+      await game.locator('#sig').click();
+      await game.locator('#lugar').filter({hasText:'6'}).waitFor();
+      await game.locator('#c').evaluate(c=>new Promise(resolve=>requestAnimationFrame(resolve)));
+      assert(await game.locator('#c').evaluate(c=>{
+        const ctx=c.getContext('2d');
+        const {a,d}=ctx.getTransform();
+        return a===c.width/c.clientWidth && d===c.height/c.clientHeight
+          && ctx.getImageData(c.width-1,c.height-1,1,1).data[3]===255;
+      }), 'The whole playfield must be drawn after the level-five celebration');
+    }
     await snap(child,'game-'+i);
     await game.locator('#volver').click();
     if (!['arcoiris','neon','encierra','flight','fruit','buddies'].includes(gameKey)) {
@@ -423,8 +445,6 @@ async function create(p,name){
   await parent.goto('/panel/mochi');
   await parent.locator('.child-home').waitFor();
   assert.equal(await parent.locator('#profiles').count(),0);
-  const { DatabaseSync }=require('node:sqlite');
-  const sqlite=new DatabaseSync(db);
   sqlite.exec("UPDATE mochi_usage_days SET games=1500,refills=0,active_module=NULL WHERE profile_id=(SELECT id FROM mochi_child_profiles WHERE display_name='Perfil B')");
   await child.reload();
   await child.locator('.tile-games.asleep').waitFor();
