@@ -252,6 +252,10 @@ final class MochiSoloService
             $state['game_map']['resume']=$state['map_resume'];
         }
         unset($state['map_resume']);
+        // Only the open book needs its full text and word timings on the device.
+        foreach ($state['books']??[] as $i=>$book) {
+            $state['books'][$i]['pages']=[array_intersect_key($book['pages'][0],['art'=>true,'file'=>true])];
+        }
         return $state;
     }
 
@@ -347,6 +351,10 @@ final class MochiSoloService
                     if (str_starts_with($key,'bookmark-') && $mark>0) $state['open_books'][]=substr($key,9);
                 }
                 $state['books']=(new MochiPrograms($this->db()))->books();
+                $bookIds=array_column($state['books'],'id');
+                $state['open_books']=array_values(array_intersect($state['open_books'],$bookIds));
+                $state['return_to_stories']=$state['phase']==='BOOK' && !in_array($state['content']??'', $bookIds,true);
+                if ($state['return_to_stories']) $action='home';
                 $state['episodes']=(new MochiFamilyVideos($this->db()))->weekly($profile,$state['progress']);
                 foreach ($state['episodes'] as &$episode) {
                     $episode['resume']=(int)($options[$episode['id']]['seconds']??0);

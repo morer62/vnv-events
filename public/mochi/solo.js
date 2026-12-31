@@ -1024,6 +1024,10 @@
       }
       if (child && !previous && !initialView) restorePlace();
       if (child && state.return_to_games && state.phase==='HOME') shelf='games';
+      if (child && state.return_to_stories && state.phase==='HOME') {
+        shelf='stories';
+        page=0;
+      }
       // On reload, apply pending levels before the workshop reads its saved progress.
       if (!stage.querySelector('section') && queued[0]?.key==='practice') return;
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;

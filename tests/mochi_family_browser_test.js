@@ -256,6 +256,11 @@ async function create(p,name){
   await child.locator('.book').waitFor();
   await child.locator('.book-word').first().waitFor({timeout:10000});
   await snap(child,'book');
+  const folio=child.locator('.book-cover > .spread > .book-paper .folio');
+  assert.equal(await folio.textContent(),'1 / 40');
+  await press(child,'.book-corner');
+  await folio.filter({hasText:'2 / 40'}).waitFor();
+  await child.locator('.leaf').waitFor({state:'detached'});
   await press(child,'#home');
   await child.locator('.child-shelf.stories').waitFor();
   await press(child,'#home');
@@ -264,6 +269,7 @@ async function create(p,name){
   await child.locator('.book-front .bookmark-ribbon').waitFor();
   await press(child,'.book-front:enabled:has(.bookmark-ribbon)');
   await child.locator('.book-hint').waitFor();
+  assert.equal(await folio.textContent(),'2 / 40');
   await press(child,'#home');
   await child.locator('.child-shelf.stories').waitFor();
   await press(child,'#home');

@@ -4,11 +4,14 @@
   function play(book,ui) {
     const {base,t,node,button,artwork,settings,stop,report,speak}=ui;
     const lang=ui.language==='es'?0:1;
-    const night=ui.bedtime && /^book-[1-3]$/.test(book.id);
+    const singlePage=book.format==='bedtime';
+    const step=singlePage ? 1 : 2;
+    const night=ui.bedtime && (singlePage || /^book-[1-3]$/.test(book.id));
     const reading=settings.guide_voice===false ? 0 : Number(settings.read_aloud??1);
     const mode=night && reading ? 1 : reading;
     const calm=settings.calm || settings.motion<30 || matchMedia('(prefers-reduced-motion:reduce)').matches;
     const view=node('section','book classic-book');
+    if (singlePage) view.classList.add('bedtime-book');
     const cover=node('div','book-cover');
     const spread=node('div','spread');
     const paper=node('div','book-paper');
@@ -36,7 +39,7 @@
       image.className='book-art';
       image.alt='';
       image.decoding='async';
-      image.decode().catch(()=>{});
+      if (!singlePage) image.decode().catch(()=>{});
       const ranges=page.times?.[lang];
       return {image,ranges,text:page.text[lang],clip:base+'mochi/audio/'+book.id+'-'+(i+1)+'-'+lang+'.mp3'};
     });
@@ -147,7 +150,7 @@
       clearTimeout(waiting);
       waiting=setTimeout(()=>{
         if (index+1>=pages.length) end();
-        else if (index%2===0) read(index+1);
+        else if (step===2 && index%2===0) read(index+1);
         else forward.focus({preventScroll:true});
       },650);
     }
@@ -162,7 +165,7 @@
     function turn(direction){
       if (turning || done) return;
       if (ui.expired?.()) { mark(); report('rest'); return; }
-      const next=Math.floor(index/2)*2+direction*2;
+      const next=Math.floor(index/step)*step+direction*step;
       if (next<0) return;
       if (next>=pages.length) {end();return;}
       cancelReading();
@@ -202,7 +205,7 @@
     }
     function showSpread(first,intro=false,turningPage=false){
       index=first;
-      const group=pages.slice(first,first+2);
+      const group=pages.slice(first,first+step);
       text.replaceChildren();
       picture.replaceChildren();
       for (const [offset,item] of group.entries()){
@@ -216,7 +219,7 @@
             const repeat=()=>{
               if (turning || done) return;
               if (paused) togglePause();
-              prompted=first/2;
+              prompted=first/step;
               read(first+offset,i);
             };
             el.addEventListener('click',repeat);
@@ -234,8 +237,12 @@
       fit();
       group[0].image.classList.add('visible');
       previous.disabled=first===0;
-      folio.textContent=String(first+2);
-      rightFolio.textContent=String(first+3);
+      folio.textContent=singlePage ? (first+1)+' / '+pages.length : String(first+2);
+      rightFolio.textContent=singlePage ? '' : String(first+3);
+      if (singlePage) {
+        picture.classList.toggle('detail',first%2===1);
+        pages[first+1]?.image.decode().catch(()=>{});
+      }
       if (intro) {
         cancelReading();
         words=group[0].words;
@@ -246,10 +253,10 @@
         else speak(book.title[lang],start);
       } else if (!turningPage) read(first);
     }
-    const canInvite=()=>mode===2 && index%2===0 && prompted!==Math.floor(index/2);
+    const canInvite=()=>mode===2 && index%2===0 && prompted!==Math.floor(index/step);
     async function invite(item,token){
       if (disposed || paused || token!==epoch) return;
-      prompted=Math.floor(index/2);
+      prompted=Math.floor(index/step);
       voiceWaiting=true;
       audio.pause();
       const n=words.length-1;
@@ -317,7 +324,11 @@
         track(item,token);
       };
       audio.onended=advance;
-      audio.onerror=advance;
+      audio.onerror=()=>{
+        if (disposed || token!==epoch) return;
+        item.ranges=null;
+        read(index,Math.max(0,active));
+      };
       audio.play().catch(()=>{if (token===epoch && !disposed && !paused) togglePause();});
     }
     hold.hidden=!mode;
@@ -357,7 +368,7 @@
     if (mode===2) view.append(listener);
     if (calm) view.classList.add('quiet-motion');
     else view.classList.add('opening');
-    const begin=Math.floor(index/2)*2;
+    const begin=Math.floor(index/step)*step;
     showSpread(begin,!!mode);
     playMusic();
     if (ui.resume) {

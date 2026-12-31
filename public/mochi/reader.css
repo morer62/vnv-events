@@ -133,6 +133,10 @@ body:has(.classic-book)::after {
 }
 .classic-book .book-art.visible { opacity:1; animation:reading-motion 8s ease-in-out infinite alternate; }
 @keyframes reading-motion { to { transform:scale(1.055) translateY(-1%); filter:brightness(1.07); } }
+.bedtime-book .book-picture.detail .book-art { scale:1.12; }
+.bedtime-book .book-paper { padding-bottom:clamp(32px,6dvh,70px); }
+.bedtime-book .book-paper .folio { bottom:6px; }
+.bedtime-book .book-text { font-size:clamp(1rem,min(6.8cqw,7.8cqh),2.75rem); }
 .book-picture.answer { filter:brightness(1.18); }
 .book-picture::after { content:""; position:absolute; inset:0; box-shadow:inset 0 0 18px #5c382f38; pointer-events:none; }
 .folio { position:absolute; bottom:1.6%; font:500 1rem Literata,serif; color:#946c40; }
@@ -248,7 +252,7 @@ body:has(.classic-book)::after {
   .book-corner { position:absolute; }
   .classic-book .leaf,.classic-book .leaf.to-right { inset:0; }
   .classic-book .leaf-back { background:#fff8e6; }
-  .classic-book .bookmark-ribbon { bottom:-4%; height:8%; }
+  .classic-book .bookmark-ribbon { left:82%; bottom:-4%; height:8%; }
   .classic-book .book-art { object-fit:contain; }
   .book-picture { background:radial-gradient(ellipse,#fff8e6,#e6cf9f); }
 }
