@@ -215,3 +215,13 @@ a{color:inherit;text-decoration:none}
 
 .space .fv-record{display:inline-flex}
 .space .fv-dialog{width:min(92vw,620px)}
+
+.science-tip{background:#FFF3D0;border-radius:16px;padding:13px 16px;margin-top:14px}
+.fot{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+.fot img{aspect-ratio:1;border-radius:20px;display:block}
+.fot label{position:relative}
+.fot input[type=file]{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.fot label:focus-within{outline:3px solid var(--verde)}
+.fot .btn{margin-top:8px}
+.car form:has(input[name="steps[]"]){gap:0}
+.car textarea{width:100%;min-height:120px}

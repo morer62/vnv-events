@@ -244,7 +244,7 @@ async function create(p,name){
   await greeting.click();
   assert.equal(await child.evaluate(()=>window.guide.at(-1)),'');
   await press(child,'.tile-studio');
-  assert.equal(await child.locator('.circle-card').count(),6);
+  assert.equal(await child.locator('.circle-card').count(),5);
   await press(child,'.circle-card:nth-child(5)');
   await child.locator('.dj-booth').waitFor();
   assert.equal(await child.locator('.dj-white').count(),8);
@@ -281,14 +281,12 @@ async function create(p,name){
   await child.locator('.dj-status').filter({hasText:'Tu canción'}).waitFor();
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
-  await press(child,'.circle-card:nth-child(6)');
-  await child.locator('.creation button').first().click();
-  const recorded=await child.evaluate(()=>window.djNotes.length);
-  await child.locator('.dj-play').click();
-  await child.waitForFunction(n=>window.djNotes.length>=n+3,recorded);
-  assert.equal(await child.evaluate(()=>window.guide.filter(Boolean).at(-1)),'¡Hola, Perfil B!');
+  await view('creations');
+  await parent.locator('.gal a:has([data-icon=hab])').first().click();
+  await parent.locator('[data-song]').click();
+  await parent.locator('[data-song]').filter({hasText:'Detener'}).waitFor();
+  await view('settings','preferences');
   await saved(()=>guide.check());
-  await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'.circle-card:nth-child(2)');
   const workshop=child.frameLocator('iframe');

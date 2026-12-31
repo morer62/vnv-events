@@ -63,7 +63,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($inSpace && $action==='space-setting') {
+        if ($inSpace && $action==='space-science') {
+            $family->child($ownerId,$profileId);
+            $op=(string)($_POST['operation']??'');
+            if (!in_array($op,['start','steps','photo','note','finish','reopen','restart'],true)) throw new DomainException('Invalid action.');
+            $data=['project'=>(string)($_POST['project']??''),'day'=>(int)($_POST['day']??0),
+                'steps'=>json_encode(array_map('intval',$_POST['steps']??[])), 'observation'=>(string)($_POST['observation']??'')];
+            $workshop->action($profileId,$op,$data);
+            $notice=$panelText('Guardado','Saved');
+        } elseif ($inSpace && $action==='space-setting') {
             (new \App\Services\MochiFamilySpace((new \App\Repositories\Connection())->pdo()))->update($ownerId,$profileId,$_POST);
             $notice=$panelText('Guardado','Saved');
         } elseif ($inSpace && $action==='delete-profile') {

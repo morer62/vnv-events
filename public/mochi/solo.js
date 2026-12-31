@@ -281,7 +281,7 @@
   // WebKit can block even cached iframe requests during a network interruption.
   async function localFrame(frame,url,workshop=false) {
     if (!window.caches) return false;
-    const cache=await caches.open('mochi-player-locale-1');
+    const cache=await caches.open('mochi-player-space-2');
     let saved=await cache.match(url);
     // A language change can arrive before the worker has cached the new game pages.
     if (!saved && !workshop) {
@@ -668,7 +668,7 @@
       const value=Number(state.map_progress?.[key]?.percent??state.progress?.[key]??0);
       const card=button(label,()=>{
         if ((connectionLost || !navigator.onLine) && !state.time.limited &&
-            (shelf==='videos' || key==='science' || key==='album' || (shelf==='stories' && !library.some(book=>book.id===key)))) {
+            (shelf==='videos' || key==='science' || (shelf==='stories' && !library.some(book=>book.id===key)))) {
           shelf='games';
           render(true);
           speak(t(...categories.games.slice(3)));
@@ -702,7 +702,7 @@
     };
     if (shelf==='studio') {
       for (const [key,item] of Object.entries(window.MochiStudio.items)) add(key,t(item[0],item[1]),artwork(item[2]));
-      if (cards.length===6) {
+      if (cards.length===5) {
         grid.append(...cards);
         return panel;
       }
@@ -1344,6 +1344,10 @@
           frame.title=t(...window.MochiStudio.items.paint);
           frame.contentWindow.postMessage({type:'language', language},location.origin);
         } else stage.querySelector('.dj-booth')?.localize();
+      }
+      const scienceChanged=state?.content==='science' && previous?.content==='science' && JSON.stringify(state.science)!==JSON.stringify(previous.science);
+      if (scienceChanged && !languageChanged) {
+        stage.querySelector('iframe')?.contentWindow?.postMessage({type:'science-update',science:state.science},location.origin);
       }
       const change = (languageChanged && !editing) || previous?.settings?.both!==state?.settings?.both || (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && !sameActivity && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day

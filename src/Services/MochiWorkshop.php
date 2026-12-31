@@ -72,7 +72,7 @@ final class MochiWorkshop
         $index=intdiv((new DateTimeImmutable($record['week_start']))->diff(new DateTimeImmutable($week))->days,7)%count($projects);
         $e=json_decode($record['practice'],true,512,JSON_THROW_ON_ERROR);
         $runs=[];
-        foreach ($this->run('SELECT project,attempt,steps,started,finished FROM mochi_experiments WHERE profile_id=? ORDER BY attempt',[$profile]) as $row) {
+        foreach ($this->run('SELECT project,attempt,steps,started,finished,observation FROM mochi_experiments WHERE profile_id=? ORDER BY attempt',[$profile]) as $row) {
             $row['steps']=json_decode($row['steps'],true);
             $runs[$row['project']]=$row;
             $e['p'.$row['project']]=$row['steps'];
@@ -160,12 +160,20 @@ final class MochiWorkshop
         $p=$projects[$key]??throw new DomainException('Unknown project.');
         $run=$this->run('SELECT * FROM mochi_experiments WHERE profile_id=? AND project=? ORDER BY attempt DESC LIMIT 1',[$profile,$key])->fetch(PDO::FETCH_ASSOC);
         $attempt=(int)($run['attempt']??0);
+        if ($action==='start' && $run) return;
+        if (!$run && in_array($action,['note','reopen'],true)) throw new DomainException('Start the experiment first.');
         if ($action==='restart' || !$run) {
             $attempt++;
             $this->run('INSERT INTO mochi_experiments(profile_id,project,attempt,started) VALUES(?,?,?,?)',[$profile,$key,$attempt,MochiTimeService::day(time())]);
-            if ($action==='restart') return;
+            if (in_array($action,['start','restart'],true)) return;
         }
-        if ($action==='steps') {
+        if ($action==='note') {
+            $note=trim((string)($data['observation']??''));
+            if (mb_strlen($note)>300) throw new DomainException('Too long.');
+            $this->run('UPDATE mochi_experiments SET observation=? WHERE profile_id=? AND project=? AND attempt=?',[$note,$profile,$key,$attempt]);
+        } elseif ($action==='reopen') {
+            $this->run('UPDATE mochi_experiments SET finished=0 WHERE profile_id=? AND project=? AND attempt=?',[$profile,$key,$attempt]);
+        } elseif ($action==='steps') {
             $steps=json_decode($data['steps']??'[]',true,8,JSON_THROW_ON_ERROR);
             if (!is_array($steps) || !array_is_list($steps)) throw new DomainException('Invalid steps.');
             foreach ($steps as $i) if (!is_int($i) || !isset($p['p'][$i])) throw new DomainException('Invalid step.');
@@ -257,7 +265,7 @@ final class MochiWorkshop
             $this->db->exec('ROLLBACK');
             throw $e;
         }
-        if ($action==='photo') {
+        if ($action==='photo' && ($data['comment']??false)) {
             try {
                 $this->comment($profile,(string)$data['project'],(int)$data['day']);
             } catch (\Throwable) {
