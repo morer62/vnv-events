@@ -2,35 +2,35 @@
 use App\Services\MochiParentService;
 $existing = !empty($fields['username']);
 ?>
-<p class="muted" data-credentials <?= $existing?'hidden':'' ?>>Crea el usuario y la contraseña de <span><?= $esc($fields['display_name']??'tu hijo') ?></span>. Los usará para entrar a su espacio.</p>
+<p class="muted" data-credentials <?= $existing?'hidden':'' ?>><?= $panelText('Crea el usuario y la contraseña de','Set a username and password for') ?> <span><?= $esc($fields['display_name']??$panelText('tu hijo','your child')) ?></span>. <?= $panelText('Los usará para entrar a su espacio.','They will use them to sign in.') ?></p>
 <div class="fields child-fields">
-    <label>Usuario del niño
+    <label><?= $panelText('Usuario del niño','Child’s username') ?>
         <input name="username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]{3,40}"
                autocomplete="off" autocapitalize="none" value="<?= $esc($fields['username']??'') ?>">
     </label>
-    <label><?= $existing?'Nueva contraseña (opcional)':'Contraseña del niño' ?>
+    <label><?= $existing?$panelText('Nueva contraseña (opcional)','New password (optional)'):$panelText('Contraseña del niño','Child’s password') ?>
         <input name="child_password" type="password" minlength="4" maxlength="72" autocomplete="new-password"
-               placeholder="Mínimo 4 caracteres" <?= $existing?'':'required' ?>>
+               placeholder="<?= $panelText('Mínimo 4 caracteres','At least 4 characters') ?>" <?= $existing?'':'required' ?>>
     </label>
-    <label>Año de nacimiento
+    <label><?= $panelText('Año de nacimiento','Birth year') ?>
         <input name="birth_year" type="number" min="1900" max="<?= date('Y') ?>" required value="<?= $esc($fields['birth_year']??'') ?>">
     </label>
-    <label>Avatar de Mochi
+    <label><?= $panelText('Avatar de Mochi','Mochi avatar') ?>
         <select name="avatar">
         <?php foreach (MochiParentService::AVATARS as $key=>$avatar): ?>
-            <option value="<?= $key ?>" <?= ($fields['avatar']??'bear')===$key?'selected':'' ?>><?= $avatar ?></option>
+            <option value="<?= $key ?>" <?= ($fields['avatar']??'bear')===$key?'selected':'' ?>><?= $panelEnglish ? ($key==='frog'?'Mochi':'Mochi with a '.$key) : $avatar ?></option>
         <?php endforeach; ?>
         </select>
     </label>
-    <label>¿Cómo se comunica hoy?
+    <label><?= $panelText('¿Cómo se comunica hoy?','How does your child communicate today?') ?>
         <select name="communication" required>
-            <option value="">Elige una opción</option>
+            <option value=""><?= $panelText('Elige una opción','Choose an option') ?></option>
             <?php foreach (MochiParentService::COMMUNICATION as $key=>$label): ?>
-                <option value="<?= $key ?>" <?= ($fields['communication']??'')===$key?'selected':'' ?>><?= $label ?></option>
+                <option value="<?= $key ?>" <?= ($fields['communication']??'')===$key?'selected':'' ?>><?= $panelEnglish ? ['sounds'=>'Sounds','words'=>'Single words','short'=>'Two or three words','sentences'=>'Sentences'][$key] : $label ?></option>
             <?php endforeach; ?>
         </select>
     </label>
-    <label>¿Qué le gusta?
+    <label><?= $panelText('¿Qué le gusta?','Interests') ?>
         <input name="interests" maxlength="400" value="<?= $esc($fields['interests']??'') ?>">
     </label>
     <?php require __DIR__.'/time-plan.php'; ?>
@@ -42,30 +42,30 @@ $existing = !empty($fields['username']);
     </label>
     <p><?= $english?'Easygoing forgives mistakes. Challenge has levels, time and records. Change it anytime.':'Tranquilo perdona los errores. Reto tiene niveles, tiempo y récords. Cámbialo cuando quieras.' ?></p>
     <label class="bedtime"><input name="show_arrows" type="checkbox" value="1" <?= ($fields['show_arrows']??0)?'checked':'' ?>> <?= $english?'Large on-screen arrows':'Flechas grandes en pantalla' ?></label>
-    <label class="bedtime"><input name="calm" type="checkbox" value="1" <?= ($fields['calm']??0)?'checked':'' ?>> Modo calma</label>
-    <p>Menos movimiento, sonidos más bajos y celebraciones tranquilas.</p>
+    <label class="bedtime"><input name="calm" type="checkbox" value="1" <?= ($fields['calm']??0)?'checked':'' ?>> <?= $panelText('Modo calma','Calm mode') ?></label>
+    <p><?= $panelText('Menos movimiento, sonidos más bajos y celebraciones tranquilas.','Less motion, softer sounds and quiet celebrations.') ?></p>
     <label class="bedtime">
         <input type="hidden" name="guide_voice" value="0">
         <input name="guide_voice" type="checkbox" value="1" <?= ($fields['guide_voice']??1)?'checked':'' ?>>
         <?= $english?'Mochi’s voice':'Voz de Mochi' ?>
     </label>
     <p><?= $english?'Hear greetings, hints and instructions. You can still use the microphone, play music and watch videos with sound.':'Activa los saludos, las pistas y las indicaciones. El micrófono, la música y el sonido de los videos se controlan por separado.' ?></p>
-    <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> Activar micrófono</label>
-    <p><strong>Que su voz mueva el juego</strong><br>Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.</p>
-    <label>Color de su espacio
+    <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> <?= $panelText('Activar micrófono','Enable microphone') ?></label>
+    <p><strong><?= $panelText('Que su voz mueva el juego','Use their voice to play') ?></strong><br><?= $panelText('Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.','Mochi uses the microphone only during speaking turns to detect a voice. We do not record, store or send audio. You can turn it off anytime.') ?></p>
+    <label><?= $panelText('Color de su espacio','Room color') ?>
         <select name="color">
-            <?php foreach (['blue'=>'Azul','lavender'=>'Lavanda','coral'=>'Coral','sage'=>'Salvia'] as $key=>$text): ?>
+            <?php foreach (['blue'=>$panelText('Azul','Blue'),'lavender'=>$panelText('Lavanda','Lavender'),'coral'=>'Coral','sage'=>$panelText('Salvia','Sage')] as $key=>$text): ?>
                 <option value="<?= $key ?>" <?= ($fields['color']??'blue')===$key?'selected':'' ?>><?= $text ?></option>
             <?php endforeach; ?>
         </select>
     </label>
-    <label>¿A quién llama en «Mi familia»?
-        <input name="family_word" list="family-names" value="<?= $esc($fields['family_word']??'papá') ?>" maxlength="20" required>
+    <label><?= $panelText('¿A quién llama en «Mi familia»?','Who do they call in “My Family”?') ?>
+        <input name="family_word" list="family-names" value="<?= $esc($fields['family_word']??$panelText('papá','Dad')) ?>" maxlength="20" required>
     </label>
-    <datalist id="family-names"><option value="papá"><option value="mamá"><option value="abuelo"><option value="abuela"></datalist>
-    <label>Escritura
+    <datalist id="family-names"><option value="<?= $panelText('papá','Dad') ?>"><option value="<?= $panelText('mamá','Mom') ?>"><option value="<?= $panelText('abuelo','Grandpa') ?>"><option value="<?= $panelText('abuela','Grandma') ?>"></datalist>
+    <label><?= $panelText('Escritura','Writing') ?>
         <select name="writing_level">
-            <?php foreach (['Completar la letra','Ordenar letras','Escribir la palabra'] as $i=>$level): ?>
+            <?php foreach ($panelEnglish ? ['Fill in the missing letter','Arrange the letters','Write the word'] : ['Completar la letra','Ordenar letras','Escribir la palabra'] as $i=>$level): ?>
                 <option value="<?= $i+1 ?>" <?= ($fields['writing_level']??1)===$i+1?'selected':'' ?>><?= $level ?></option>
             <?php endforeach; ?>
         </select>
@@ -79,6 +79,6 @@ $existing = !empty($fields['username']);
         </select>
     </label>
     <p><?= $english?'We read together gives your child four seconds to finish a phrase. At bedtime, Mochi reads softly unless you choose to read aloud yourself.':'En Leemos juntos, Mochi espera cuatro segundos para que tu hijo termine una frase. A la hora de dormir, Mochi lee en voz baja o puedes leer tú.' ?></p>
-    <label class="bedtime"><input name="bedtime_music" type="checkbox" value="1" <?= ($fields['bedtime_music']??1)?'checked':'' ?>> Música de fondo</label>
-    <label class="bedtime"><input name="bedtime" type="checkbox" value="1" <?= ($fields['bedtime']??1)?'checked':'' ?>> Cuento antes de dormir</label>
+    <label class="bedtime"><input name="bedtime_music" type="checkbox" value="1" <?= ($fields['bedtime_music']??1)?'checked':'' ?>> <?= $panelText('Música de fondo','Background music') ?></label>
+    <label class="bedtime"><input name="bedtime" type="checkbox" value="1" <?= ($fields['bedtime']??1)?'checked':'' ?>> <?= $panelText('Cuento antes de dormir','Bedtime story') ?></label>
 </div>

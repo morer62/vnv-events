@@ -1,6 +1,6 @@
 <?php
 $metrics=(new \App\Services\MochiProgress((new \App\Repositories\Connection())->pdo()))->summary($ownerId,$id);
-$en=$p['language']==='en';
+$en=$panelEnglish;
 $today=$metrics['today'];
 $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','La dijo solo'];
 ?>
@@ -32,7 +32,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         </div>
     </section>
     <?php endif; ?>
-    <?php $missions=$metrics['missions']; $lang=(int)$en; ?>
+    <?php $missions=$metrics['missions']; $lang=(int)($p['language']==='en'); ?>
     <section class="reading-summary">
         <h4><?= $en?'Reading and counting':'Leyendo y contando' ?></h4>
         <?php if ($missions['favorite']): ?>
@@ -56,7 +56,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
     <section>
         <h4><?= $en?'How did these words go?':'¿Cómo le fue con estas palabras?' ?></h4>
         <?php foreach ($today['words'] as $word=>$_): ?>
-            <form class="word-review" method="post" action="<?= $panel ?>">
+            <form class="word-review" method="post" action="<?= $panelForm ?>">
                 <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                 <input type="hidden" name="profile_id" value="<?= $id ?>">
                 <input type="hidden" name="action" value="review">
@@ -90,7 +90,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?php endforeach; ?>
         </div>
     </section>
-    <form method="post" action="<?= $panel ?>">
+    <form method="post" action="<?= $panelForm ?>">
         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
         <input type="hidden" name="profile_id" value="<?= $id ?>">
         <button class="button" name="action" value="pdf"><?= $en?'Download progress':'Descargar avance' ?> · PDF</button>

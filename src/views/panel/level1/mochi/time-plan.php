@@ -1,5 +1,5 @@
 <?php
-$english=($fields['language']??'es')==='en';
+$english=$panelEnglish;
 $plan=$fields ? json_decode($fields['time_plan'],true) : [
     'weekdays'=>['videos'=>10,'games'=>15,'studio'=>10,'draw'=>10],
     'weekend'=>['videos'=>10,'games'=>15,'studio'=>10,'draw'=>10],
