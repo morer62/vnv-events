@@ -1032,3 +1032,5 @@ body:has(.dj-booth) { --page:#fff2dc; }
 .path-keys .path-action,.path-notes span{display:grid;place-items:center;flex:1;max-width:100px;min-width:0;padding:10px 3px;color:#173348;border-radius:14px}
 .path-keys .path-action{min-height:80px}
 .path-notes .played{outline:3px solid #176550}
+
+.path-trace.path-notebook{height:clamp(205px,46dvh,440px);width:min(100%,610px)}
