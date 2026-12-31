@@ -9,7 +9,7 @@ use DomainException;
 final class MochiPath
 {
     private const LAST_LEVEL = 10;
-    private const READY = 4;
+    private const READY = 6;
     private const GOALS = 14;
 
     public function __construct(private PDO $db) {}
