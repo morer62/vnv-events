@@ -56,7 +56,7 @@ $english=$panelEnglish;
     </label>
     <p><?= $english?'Hear greetings, hints and instructions. You can still use the microphone, play music and watch videos with sound.':'Activa los saludos, las pistas y las indicaciones. El micrófono, la música y el sonido de los videos se controlan por separado.' ?></p>
     <label class="bedtime"><input name="microphone" type="checkbox" value="1" <?= ($fields['microphone']??0)?'checked':'' ?>> <?= $panelText('Activar micrófono','Enable microphone') ?></label>
-    <p><strong><?= $panelText('Que su voz mueva el juego','Use their voice to play') ?></strong><br><?= $panelText('Mochi usa el micrófono solo en el turno de hablar y solo para saber si hubo voz. No grabamos, no guardamos y no enviamos el audio. Puedes apagarlo cuando quieras.','Mochi uses the microphone only during speaking turns to detect a voice. We do not record, store or send audio. You can turn it off anytime.') ?></p>
+    <p><strong><?= $panelText('Que su voz mueva el juego','Use their voice to play') ?></strong><br><?= $panelText('En los juegos, Mochi detecta si hubo voz. En Hora de hablar, tu hijo puede oírse. Solo se guarda en este aparato si activas «Guardar su voz». Puedes apagar el micrófono cuando quieras.','In games, Mochi detects a voice. In Talk Time, your child can hear themselves. Recordings stay on this device only if you turn on “Save their voice”. You can turn off the microphone anytime.') ?></p>
     <label><?= $panelText('Color de su espacio','Room color') ?>
         <select name="color">
             <?php foreach (['blue'=>$panelText('Azul','Blue'),'lavender'=>$panelText('Lavanda','Lavender'),'coral'=>'Coral','sage'=>$panelText('Salvia','Sage')] as $key=>$text): ?>

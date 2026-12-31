@@ -79,6 +79,13 @@ final class MochiSoloService
         if (is_array($saved)) $_SESSION['mochi_solo']=array_replace($_SESSION['mochi_solo'],$saved);
     }
 
+    public function practiceWord(string $token,array $input): void
+    {
+        $row=$this->session($token);
+        (new MochiTalk($this->db()))->practice((int)$row['profile_id'],(string)($input['language']??''),
+            (string)($input['day']??''),(string)($input['word']??''),(string)($input['result']??''),(int)($input['seconds']??0));
+    }
+
     public function confirmRoutine(string $token,string $password): void
     {
         $row=$this->session($token);
@@ -409,6 +416,7 @@ final class MochiSoloService
                         $state['words'][]=['label'=>$word,'art'=>$episode['art'][$i]];
                     }
                 }
+                $state['talk']=(new MochiTalk($this->db()))->today($profile,$row['language'],$state['episodes'],$state['family_videos']);
                 $state['suggestion']=(new MochiParentService($this->db()))->learning((int)$row['owner_id'],(int)$row['profile_id'])['day'];
                 if ($state['time']['expired'] || $action==='home') {
                     $state['phase']=$state['time']['expired']?'REST':'HOME';
@@ -510,6 +518,9 @@ final class MochiSoloService
             if ($state['status']!=='ACTIVE' || $revision!==$state['revision'] || $id===$state['last_input']) {
                 if ($persist) $this->db()->commit();
                 return $this->view($state);
+            }
+            if ($state['phase']==='HOME' && !empty($state['talk']['first']) && !$state['talk']['complete'] && isset(MochiActivities::LEVELS[$key])) {
+                throw new DomainException('Talk first.');
             }
             $workshopTurn=$state['phase']==='STUDIO' && (
                 ($key==='practice' && in_array($gameKey,['numbers','write'],true))

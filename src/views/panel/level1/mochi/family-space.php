@@ -14,6 +14,7 @@ $profilesById=array_column($profiles,null,'id');
 $p=$profilesById[$id]??null;
 $sections=[
     'progress'=>[$t('Cómo va','How it’s going'),'ava','#DCEBE1'],
+    'talk'=>[$t('Hora de hablar','Talk Time'),'hab','#F6B8A6'],
     'routines'=>[$t('Horarios','Routines'),'hor','#A9D0EA'],
     'science'=>[$t('Ciencias','Science'),'cie','#BFE2F5'],
     'creations'=>[$t('Sus creaciones','Creations'),'cre','#C9BDEB'],
@@ -71,6 +72,14 @@ if ($p) {
     $catalog=$library->catalog($ownerId);
     $approved=count(array_intersect_key($catalog,array_filter($options,static fn($v)=>$v['enabled'])));
     $pending=count($catalog)-$approved;
+    if (in_array($section,['talk','child'],true)) {
+        $episodes=$library->weekly($id,[]);
+        foreach ($episodes as &$episode) {
+            if ($episode['id']==='episode-10') $episode['words'][(int)($p['language']==='en')][0]=\App\Services\MochiFamilyVideos::familyWord($p['family_word'],$p['language']);
+        }
+        unset($episode);
+        $talk=(new \App\Services\MochiTalk($db))->today($id,$p['language'],$episodes,$library->familyForChild($ownerId,$options),true);
+    }
     if (in_array($section,['routines','child'],true)) $routines=(new \App\Services\MochiRoutines($db))->list($id);
     if (in_array($section,['science','child'],true)) $science=$workshop->open($id);
     $minutes=$metrics['today']['minutes'];
@@ -88,16 +97,18 @@ header('Cache-Control: private, no-store');
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=space-1') ?>"></script>
     <?php endif ?>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=space-3') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=space-4') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
     <?php if ($section==='routines'): ?>
         <link rel="stylesheet" href="<?= $url('mochi/routines.css?v=space-3') ?>">
-        <script defer src="<?= $url('mochi/routines.js?v=space-3') ?>"></script>
+        <script defer src="<?= $url('mochi/routines.js?v=space-4') ?>"></script>
     <?php endif ?>
-    <script defer src="<?= $url('mochi/family-space.js?v=space-3') ?>"></script>
+    <script defer src="<?= $url('mochi/talk-vault.js?v=space-4') ?>"></script>
+    <script defer src="<?= $url('mochi/family-space.js?v=space-4') ?>"></script>
 </head>
-<body class="space" data-saved="<?= $t('Guardado','Saved') ?>" data-failed="<?= $t('No se pudo guardar. Revisa los datos e inténtalo de nuevo.','Could not save. Check the details and try again.') ?>">
+<body class="space" data-voice-remove="<?= $esc($_SESSION['mochi_voice_delete']??'') ?>" data-saved="<?= $t('Guardado','Saved') ?>" data-failed="<?= $t('No se pudo guardar. Revisa los datos e inténtalo de nuevo.','Could not save. Check the details and try again.') ?>">
+<?php unset($_SESSION['mochi_voice_delete']); ?>
 <header><div>
     <?php if ($section===''): ?>
         <span class="logo"><img src="<?= $url('mochi/art/wave.webp') ?>" alt="">Mochi</span>
@@ -146,6 +157,7 @@ header('Cache-Control: private, no-store');
         <?php
         $subtitles=[
             'progress'=>$t('Hoy','Today').': '.$minutes.' min',
+            'talk'=>count(array_filter($talk['words'],static fn($w)=>$w['done'])).' '.$t('de','of').' '.count($talk['words']).' '.$t('palabras','words'),
             'routines'=>count(array_filter($routines,static fn($r)=>$r['on'])).' '.$t('activos','on'),
             'science'=>count((array)$science['runs']).' '.$t('proyectos','projects'),
             'creations'=>count($creations).' '.$t('creaciones','creations'),

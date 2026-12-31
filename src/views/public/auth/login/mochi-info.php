@@ -40,7 +40,11 @@ if ($method === 'POST') {
     }
     $adult = MochiPlaySite::requireAdmin();
     try {
+        $query=(new Connection())->pdo()->prepare('SELECT s.scope FROM mochi_talk_settings s JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE p.owner_id=?');
+        $query->execute([(int)$adult->getId()]);
+        $deleting=$query->fetchAll(PDO::FETCH_COLUMN);
         $pending = (new MochiFamilyDeletion((new Connection())->pdo()))->delete((int)$adult->getId(), $_POST['password']);
+        $scopes=$deleting;
         LoginService::logout();
         MochiPlaySite::forgetChild();
         $_SESSION = [];
@@ -67,10 +71,11 @@ $title = match ($info) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $escape($title) ?> · Mochi Learning</title>
+    <?php if ($pending!==null): ?><script defer src="<?= $link('mochi/talk-vault.js?v=space-4') ?>"></script><?php endif ?>
     <link rel="stylesheet" href="<?= $link('mochi/auth.css?v=1') ?>">
     <link rel="icon" href="<?= $link('mochi/art/logo.webp') ?>">
 </head>
-<body>
+<body data-voice-remove="<?= $escape(implode(',',$scopes??[])) ?>">
 <main class="auth-shell">
     <nav class="auth-nav">
         <a class="brand" href="/<?= $language ?>"><img src="<?= $link('mochi/art/logo.webp') ?>" alt="">Mochi</a>
@@ -84,6 +89,9 @@ $title = match ($info) {
             <p class="muted"><?= $t('Mochi Learning es una aplicación educativa de VNV Events. La persona adulta crea la cuenta con su nombre, correo y contraseña y decide qué perfiles infantiles crear.', 'Mochi Learning is an educational app by VNV Events. An adult creates an account with their name, email and password and decides which child profiles to create.') ?></p>
             <p class="muted"><?= $t('Guardamos los datos del perfil, las preferencias y el progreso en juegos, lecturas y actividades. El panel familiar permite consultar el progreso. Los perfiles infantiles no necesitan correo electrónico.', 'We store profile details, preferences and progress in games, reading and activities. Adults can review progress in the family dashboard. Child profiles do not need an email address.') ?></p>
             <p class="muted"><?= $t('La práctica con micrófono detecta sonido en el dispositivo. Los dibujos, fotos y videos que decidas guardar se asocian al perfil o a la cuenta familiar. Los recordatorios opcionales se envían al correo de la persona adulta.', 'Microphone practice detects sound on the device. Drawings, photos and videos you choose to save are linked to the profile or family account. Optional reminders go to the adult’s email address.') ?></p>
+            <p class="muted"><strong><?= $t('La voz de tu hijo.','Your child’s voice.') ?></strong>
+                <?= $t('Mochi escucha solo cuando el micrófono está encendido y la pantalla lo muestra. La voz se procesa en el aparato y no se envía a nuestros servidores ni a otras empresas. Si activas «Guardar su voz», las grabaciones quedan en ese aparato hasta por 30 días. Solo se pueden oír desde ahí, con tu cuenta. Puedes borrarlas cuando quieras. Nosotros guardamos qué palabras practicó y qué día, para mostrarte su avance.','Mochi listens only when the microphone is on and the screen shows it. Voice is processed on the device and is not sent to our servers or to other companies. If you turn on "Save their voice", recordings stay on that device for up to 30 days. They can only be played there, with your account. You can delete them anytime. We store which words were practiced and on what day, to show you their progress.') ?>
+            </p>
             <p class="muted"><?= $t('Si autorizas las sugerencias de IA, Mochi puede enviar a OpenAI fotos de experimentos o, para los videos familiares, audio, fragmentos de imagen y la transcripción. Puedes usar las actividades sin solicitar sugerencias.', 'If you enable AI suggestions, Mochi may send experiment photos to OpenAI or, for family videos, audio, still frames and a transcript. You can use activities without requesting suggestions.') ?></p>
             <p class="muted"><?= $t('Las cookies mantienen la sesión y el idioma. Para proteger el acceso se registran intentos de inicio de sesión. La portada cuenta usos por semana e idioma.', 'Cookies keep you signed in and remember your language. Sign-in attempts are counted to protect access. The home page counts visits and activity by week and language.') ?></p>
             <p class="muted"><?= $t('Puedes modificar los perfiles desde el panel y eliminar tu cuenta familiar desde el enlace de esta página. Si necesitas ayuda con tus datos, escribe a VNV Events.', 'You can edit profiles in the dashboard and delete your family account using the link on this page. For help with your data, contact VNV Events.') ?></p>

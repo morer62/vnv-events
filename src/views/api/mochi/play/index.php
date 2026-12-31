@@ -11,6 +11,12 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $action = (string)($_POST['action'] ?? '');
     $role = (string)($_GET['role'] ?? '');
+    if ($method==='POST' && $action==='talk-practice') {
+        MochiPlaySite::requireCsrf($_POST['csrf']??null);
+        (new MochiSoloService())->practiceWord((string)($_COOKIE['mochi_local']??''),$_POST);
+        echo json_encode(['ok'=>true]);
+        exit;
+    }
     if ($method==='POST' && $action==='routine-auth') {
         MochiPlaySite::requireCsrf($_POST['csrf']??null);
         (new MochiSoloService())->confirmRoutine((string)($_COOKIE['mochi_local']??''),(string)($_POST['password']??''));

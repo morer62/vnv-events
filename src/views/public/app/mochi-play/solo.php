@@ -28,7 +28,7 @@ if (isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']) {
 $nonce = $child ? base64_encode(random_bytes(18)) : '';
 $scripts = $child ? "'self' 'nonce-{$nonce}'" : "'self'";
 $styles = $child ? "'self' 'unsafe-inline'" : "'self'";
-header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; style-src {$styles}; media-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; style-src {$styles}; media-src 'self' blob:; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 ?>
 <!doctype html>
 <html lang="<?= $english?'en':'es' ?>">
@@ -60,9 +60,12 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <?php if ($child): ?>
         <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/routines.css') ?>?v=space-3">
         <script src="<?= MochiPlaySite::path('mochi/space-icons.js') ?>?v=3" defer></script>
-        <script src="<?= MochiPlaySite::path('mochi/routines.js') ?>?v=space-3" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/routines.js') ?>?v=space-4" defer></script>
+        <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/talk.css') ?>?v=space-4">
+        <script src="<?= MochiPlaySite::path('mochi/talk-vault.js') ?>?v=space-4" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/talk.js') ?>?v=space-4" defer></script>
     <?php endif ?>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=space-3"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=space-4"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

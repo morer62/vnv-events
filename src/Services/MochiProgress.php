@@ -83,6 +83,17 @@ final class MochiProgress
                 $found=true;
             }
         }
+        $q=$this->db->prepare('SELECT word,day,seconds FROM mochi_talk_practice WHERE profile_id=? ORDER BY day DESC');
+        $q->execute([$profile]);
+        foreach ($q as $turn) {
+            $word=$turn['word'];
+            $words[$word]=['review'=>$reviews[$word]??null,'practiced'=>true];
+            if (!isset($days[$turn['day']])) continue;
+            $days[$turn['day']]['words'][$word]=true;
+            $days[$turn['day']]['talk'][]=$word;
+            $days[$turn['day']]['usage']['talk']=($days[$turn['day']]['usage']['talk']??0)+$turn['seconds'];
+            $days[$turn['day']]['voice']++;
+        }
         $missions=(new MochiMissions($this->db))->summary($profile,$day);
         return ['missions'=>$missions,'child'=>$child,'days'=>$days,'day'=>$day,'usage'=>$today,'plan'=>$plan,'today'=>$days[$day],'limited'=>$limited,'remaining'=>$limited?$remaining:null,'limit'=>$limit,'words'=>$words,'phrase'=>$phrase];
     }
@@ -123,6 +134,9 @@ final class MochiProgress
         $pdf->Cell(0,12,$english?'Words practiced':'Palabras practicadas',0,1);
         $pdf->SetFont('dejavusans','',11);
         $labels=$english?['Not yet','With help','Independently']:['Todavía no','Con ayuda','La dijo solo'];
+        foreach ($stats['days'] as $date=>$values) {
+            if (!empty($values['talk'])) $pdf->MultiCell(0,8,$date.' · '.($english?'Talk Time':'Hora de hablar').' · '.implode(', ',$values['talk']));
+        }
         foreach ($stats['words'] as $word=>$status) {
             if ($status['practiced']) $pdf->MultiCell(0,8,$word.' · '.($labels[$status['review']]??($english?'To review':'Por confirmar')));
         }

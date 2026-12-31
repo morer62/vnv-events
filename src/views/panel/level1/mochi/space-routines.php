@@ -1,5 +1,5 @@
 <?php
-$labels=['des'=>$t('Desayunar','Breakfast'),'alm'=>$t('Almorzar','Lunch'),'cen'=>$t('Cenar en familia','Family dinner'),'ban'=>$t('Ir al baño','Bathroom'),'dor'=>$t('Hora de dormir','Bedtime')];
+$labels=['des'=>$t('Desayunar','Breakfast'),'alm'=>$t('Almorzar','Lunch'),'cen'=>$t('Cenar en familia','Family dinner'),'ban'=>$t('Ir al baño','Bathroom'),'hab'=>$t('Hora de hablar','Talk Time'),'dor'=>$t('Hora de dormir','Bedtime')];
 $hour=static function(string $h) use ($t):string {
     [$hours,$minutes]=explode(':',$h);
     return ((int)$hours%12?:12).':'.$minutes.' '.($hours>=12?$t('p. m.','PM'):$t('a. m.','AM'));
@@ -70,6 +70,8 @@ if ($detail===''):
             $toggle('cuentos',$r['cuentos'],$t('Dejar los cuentos abiertos','Keep stories open'),$t('Todo lo demás se duerme hasta la mañana.','Everything else sleeps until morning.'));
         ?>
             <p class="gris"><?= $t('Esto duerme a Mochi. Para que no abra otras aplicaciones, usa Acceso guiado en iPad o Fijar aplicación en Android.','This puts Mochi to sleep. To keep other apps closed, use Guided Access on iPad or App pinning on Android.') ?></p>
+        <?php elseif ($r['k']==='hab'): ?>
+            <p><?= $t('Mochi termina lo que está haciendo y abre Hora de hablar. Lo demás espera hasta que diga sus palabras.','Mochi finishes what’s open, then opens Talk Time. Everything else waits until the words are done.') ?></p>
         <?php else: ?>
             <h2><?= $t('¿Quién le da a «Listo»?','Who taps “Done”?') ?></h2>
             <?php $choice('c',[$p['display_name'],$t('Yo, con mi contraseña','Me, with my password')],(int)$r['c']) ?>

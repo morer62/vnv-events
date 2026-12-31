@@ -23,7 +23,7 @@ $db->exec("INSERT INTO users(id,name,email,password,level,id_owner) VALUES(1,'Ad
 foreach (['family-v3','activities','module-time','free-play','persistent-play','endless-games','three-adventures',
           'rainbow-ball','missions','programs','album','dj','leap','game-levels','arcade-levels','adventure-laps',
           'flight-endless','adventure-lot-3','three-games','workshop','guide-voice','flight','drawing','drawing-voice',
-          'family-videos','video-approvals','video-lists','video-suggestions','home-metrics','family-space','family-science','family-routines'] as $migration) {
+          'family-videos','video-approvals','video-lists','video-suggestions','home-metrics','family-space','family-science','family-routines','family-talk'] as $migration) {
     $db->exec(file_get_contents(dirname(__DIR__).'/ops/mochi/'.$migration.'.sql'));
 }
 $checks = 0;

@@ -9,7 +9,7 @@ use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/LoginService', 'Services/MochiFamilyService', 'Services/MochiLesson',
     'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiGameLevels','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
-    'Services/MochiRoutines','Services/MochiWorkshop','Services/MochiFamilyDeletion','Services/MochiSoloService'] as $file) {
+    'Services/MochiTalk','Services/MochiRoutines','Services/MochiWorkshop','Services/MochiFamilyDeletion','Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
 
@@ -96,6 +96,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-approvals.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-lists.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-suggestions.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-space.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-talk.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-routines.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-science.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
@@ -277,6 +278,16 @@ $play('crew-gate',1,'sum',$gate);
 $play('crew-gate',0,'sum');
 $play('crew-gate',1,'div');
 $db->exec("UPDATE mochi_play_events SET happened_at=happened_at-864000 WHERE requested='div' AND event_type='crew_gate'");
+$talk=new \App\Services\MochiTalk($db);
+$talk->save($b,$profileB,['word'=>'caracol']);
+$day=$talk->today($profileB,'es',[]);
+check(count($day['words'])===5 && $day['words'][0]['word']==='caracol' && !$day['first'] && !$day['recording'],'Daily words, opt-in settings');
+$talk->practice($profileB,'es',$day['day'],'caracol','practice',8);
+$talk->practice($profileB,'es',$day['day'],'caracol','practice',8);
+check($talk->today($profileB,'es',[])['words'][0]['done'],'Practice survives a reload');
+blocked(fn()=>$talk->practice($profileA,'es',$day['day'],'caracol','practice',8),'Cannot report another child’s words');
+$testCount=$db->query('SELECT count(*) FROM mochi_talk_practice')->fetchColumn();
+check((int)$testCount===1,'Practice is idempotent');
 $routine=new \App\Services\MochiRoutines($db);
 check(!array_filter($routine->list($profileA),static fn($r)=>$r['on']),'Routines default to off');
 $routine->save($b,$profileB,['routine'=>'ban','hours'=>['15:10','08:30'],'days'=>['0','3']]);

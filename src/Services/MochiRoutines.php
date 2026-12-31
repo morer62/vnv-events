@@ -13,7 +13,7 @@ final class MochiRoutines
     public function list(int $profile): array
     {
         $items=[];
-        foreach (['des'=>'07:30','alm'=>'12:30','cen'=>'18:30','ban'=>'10:00','dor'=>'20:00'] as $key=>$hour) {
+        foreach (['des'=>'07:30','alm'=>'12:30','cen'=>'18:30','ban'=>'10:00','hab'=>'17:00','dor'=>'20:00'] as $key=>$hour) {
             $items[$key]=['k'=>$key,'on'=>false,'h'=>[$hour],'d'=>array_fill(0,7,1),'c'=>false,'ense'=>true,'cuentos'=>true,'hasta'=>'07:00','t'=>''];
         }
         $query=$this->db->prepare('SELECT id,settings FROM mochi_routines WHERE profile_id=? ORDER BY id');

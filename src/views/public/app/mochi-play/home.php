@@ -419,7 +419,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 </g>
 </svg>
 <span>
-<?= $t('El micrófono se activa solo si tú quieres. No grabamos ni enviamos su voz.','The microphone is on only if you want it. We don’t record or send their voice.') ?>
+<?= $t('El micrófono se enciende solo si tú quieres. La voz de tu hijo no sale de la tableta.','The microphone is on only if you want it. Your child’s voice never leaves the tablet.') ?>
 </span>
 </div>
 <div>
