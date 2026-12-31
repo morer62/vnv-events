@@ -229,7 +229,9 @@ final class MochiPathActivities
         $context=$task['context']??'';
         $clock=$task['clock']??null;
         $staff=$task['staff']??null;
-        $compose=$goal===13 && $level>=8 && $creative;
-        return compact('compose','staff','clock','creative','context','variant','page','kind','prompt','options','answer','word','art','reading','images','sound');
+        $compose=($goal===13 && $level===8 || $goal===12 && $level===10) && $creative;
+        $cursive=$task['cursive']??false;
+        $bass=$task['bass']??false;
+        return compact('cursive','bass','compose','staff','clock','creative','context','variant','page','kind','prompt','options','answer','word','art','reading','images','sound');
     }
 }

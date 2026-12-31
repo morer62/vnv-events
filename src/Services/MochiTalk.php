@@ -130,11 +130,17 @@ final class MochiTalk
         $words=[];
         $pictures=[];
         foreach (MochiPathActivities::pictures() as $picture) $pictures[$picture[$lang]]=$picture[2];
+        foreach (MochiPrograms::episodes() as $episode) {
+            foreach ($episode['words'][$lang] as $i=>$label) {
+                $pictures[mb_strtolower($label)]??=$episode['art'][$i];
+            }
+        }
         foreach ($chosen as $word) {
             $step=$ladder[$language.':'.$word]['step']??0;
             $image=$pictures[$word]??$art[$word]??'';
             $visual=isset($pictures[$word]);
-            $task=$step===0 && $visual ? 1 : ($visual && $level>=3 && $step>=2 ? min(4,$step+1) : 2);
+            $spelling=preg_match('/^[\p{L}]{1,24}$/uD',$word);
+            $task=$step===0 && $visual ? 1 : ($visual && $level>=3 && $step>=2 ? min($spelling?4:3,$step+1) : 2);
             $choices=[];
             if ($task===1 || $task===3) {
                 $others=array_values(array_diff($pictures,[$image]));
