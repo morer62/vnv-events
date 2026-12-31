@@ -54,6 +54,12 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
+      // A child can reopen a shelf while the clock refreshes. This is local navigation;
+      // the server still checks the time allowance when an activity starts.
+      if (child && state?.phase === 'HOME' && item.closest('.child-tiles')) {
+        callback();
+        return;
+      }
       if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.child-name,.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace,.game-loading') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
