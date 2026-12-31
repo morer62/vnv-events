@@ -3,7 +3,7 @@
   const el = id => document.getElementById(id);
   const player = el('player');
   const stage = el('stage');
-  const csrf = player.dataset.csrf;
+  let csrf = player.dataset.csrf;
   const base = player.dataset.base || '/';
   const games = {
     'bouncing-ball': ['Pelota saltarina', 'Bouncing ball'],
@@ -42,6 +42,12 @@
   let initialView = params.get('view');
   let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
+  let leaving = false;
+  let retryDelay = 3000;
+  let gameMaps = {}, library = [], practiceData = null;
+  const localWorkshop = ['numbers','write','paint'];
+  const snapshotKey = 'mochi:player:' + base;
+  const offlineShell = player.dataset.offline === '1';
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
     const element = document.createElement(tag);
@@ -210,6 +216,7 @@
     if (!child || !state?.drawing_scope) return;
     try {
       sessionStorage.setItem('mochi:place:'+state.drawing_scope,JSON.stringify({shelf,page,gamePlace}));
+      saveSnapshot();
     } catch {}
   }
 
@@ -228,17 +235,27 @@
     const panel=node('section','level-game workshop');
     const frame=node('iframe');
     frame.title=t(...window.MochiStudio.items[state.content]);
-    frame.src=base+'mochi-play?solo=1&workshop=1';
-    if (state.content==='numbers') frame.dataset.practiceQueue='true';
+    const url=base+'mochi-play?solo=1&workshop=1';
+    const local=practiceData && localWorkshop.includes(state.content) && !state.time.limited && (connectionLost || !navigator.onLine);
+    if (local) {
+      localFrame(frame,url+'&offline=1',true).then(ok=>{
+        if (!ok && frame.isConnected) goBack(true);
+      }).catch(()=>{if (frame.isConnected) goBack(true);});
+    } else frame.src=url;
+    if (state.content==='numbers' || (practiceData && localWorkshop.includes(state.content))) frame.dataset.practiceQueue='true';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
     frame.addEventListener('workshop-exit',()=>input('home'),{once:true});
     const receive=event=>{
       if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
       if (event.data.type==='speak') speak(event.data.word);
       else if (event.data.type==='activity') activity=true;
-      else if (event.data.type==='practice' && state.content==='numbers') {
+      else if (event.data.type==='practice' && ['numbers','write'].includes(state.content)) {
         const {key,label,value}=event.data.word;
+        if (practiceData) practiceData.e[key]=Math.max(value,practiceData.e[key]||0);
         input('practice',value,{label:key,sequence:label});
+      } else if (event.data.type==='paint' && state.content==='paint') {
+        const {drawing_id,label,preview,done}=event.data.word;
+        input('paint-preview',done,{label,sequence:drawing_id,image:preview});
       }
     };
     window.addEventListener('message',receive);
@@ -247,18 +264,79 @@
     panel.append(frame);
     return panel;
   }
+  async function dataUrl(response) {
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    let binary='';
+    for (let i=0;i<bytes.length;i+=8192) {
+      binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    }
+    return 'data:'+response.headers.get('content-type')+';base64,'+btoa(binary);
+  }
+
+  // WebKit can block even cached iframe requests during a network interruption.
+  async function localFrame(frame,url,workshop=false) {
+    if (!window.caches) return false;
+    const cache=await caches.open('mochi-player-device-1');
+    const saved=await cache.match(url);
+    if (!saved) return false;
+    const doc=new DOMParser().parseFromString(await saved.text(),'text/html');
+    if (workshop) {
+      if (!doc.getElementById('m') || !practiceData || doc.body.dataset.csrf!=='') return false;
+      doc.documentElement.lang=language;
+      doc.body.dataset.entry=state.content;
+      doc.body.dataset.profile=JSON.stringify({...practiceData,name:state.display_name,volume:state.settings.volume,projects:[]});
+      doc.body.dataset.art=artPath('wave');
+    } else if (doc.body.dataset.game!==state.content || !doc.getElementById('c')) return false;
+    const file=async path=>{
+      const asset=new URL(path,location.href);
+      if (asset.origin!==location.origin || !asset.pathname.startsWith(base+'mochi/')) throw Error();
+      const response=await cache.match(asset.href);
+      if (!response) throw Error();
+      return response;
+    };
+    const css=doc.querySelector('link[rel=stylesheet]');
+    const style=doc.createElement('style');
+    const font=await dataUrl(await file(base+'mochi/fredoka.woff2'));
+    style.textContent=(await (await file(css.getAttribute('href'))).text()).replace('fredoka.woff2',font);
+    css.replaceWith(style);
+    const nonce=document.querySelector('script[nonce]')?.nonce;
+    if (!nonce) return false;
+    for (const script of doc.querySelectorAll('script[src]')) {
+      const path=script.getAttribute('src');
+      script.remove();
+      if (new URL(path,location.href).pathname===base+'mochi/listen.js') continue;
+      const source=await (await file(path)).text();
+      if (/<\/script/i.test(source)) return false;
+      const cached=doc.createElement('script');
+      cached.setAttribute('nonce',nonce);
+      cached.textContent=source;
+      doc.body.append(cached);
+    }
+    doc.body.dataset.art=await dataUrl(await file(doc.body.dataset.art));
+    if (frame.isConnected) frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
+    return true;
+  }
+
   function levelGame(game,demo=false) {
     const panel=node('section','level-game');
     const loader=stage.querySelector('.child-shelf ~ .game-loading') || gameLoader();
     const frame=node('iframe');
     frame.title=t(...window.MochiGames.games[game].title);
-    frame.src=base+'mochi-play?solo=1&game='+game+'&lang='+language+(demo?'&demo=1':'');
+    const url=base+'mochi-play?solo=1&game='+game+'&lang='+language+(demo?'&demo=1':'');
+    const local=child && !demo && (connectionLost || !navigator.onLine);
+    if (!local) frame.src=url;
     frame.setAttribute('allow',demo?'microphone none':'microphone self');
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
     frame.inert=true;
     frame.addEventListener('load',()=>{
+      if (local && !frame.srcdoc && !frame.hasAttribute('src')) return;
       if (!frame.contentDocument?.getElementById('c')) fail();
-    },{once:true});
+    });
+    if (local) {
+      localFrame(frame,url).catch(()=>false).then(loaded=>{
+        if (!loaded && frame.isConnected) frame.src=url;
+      });
+    }
     panel.append(frame,loader);
     loader.advance(10);
     const send=message=>frame.contentWindow?.postMessage(message,location.origin);
@@ -277,7 +355,11 @@
       });
       const back=button(t('Volver','Back'),goBack);
       const error=node('div','game-loading');
-      error.append(artwork('wave'),node('strong','',t('No pudimos abrir el juego.','We couldn’t open the game.')),retry,back);
+      if (child && (connectionLost || !navigator.onLine)) {
+        error.append(artwork('wave'),node('strong','',t('¿Elegimos otro juego?','Let’s pick another game.')),back);
+      } else {
+        error.append(artwork('wave'),node('strong','',t('No pudimos abrir el juego.','We couldn’t open the game.')),retry,back);
+      }
       panel.replaceChildren(error);
       retry.focus({preventScroll:true});
     }
@@ -407,12 +489,83 @@
     stories: ['Cuentacuentos','Story Time','stories','¿Qué cuento leemos hoy?','Which story should we read today?'],
     studio: ['Mi taller','My Studio','studio','¿Qué creamos hoy?','What should we make today?'],
   };
+  const artPath = key => base+'mochi/art/'+key+(['fruit','buddies','pandilla','memoria','lengua'].includes(key)?'.png':'.webp');
   const artwork = key => {
     const image = node('img');
     image.alt = '';
-    image.src = base+'mochi/art/'+key+(['fruit','buddies','pandilla','memoria','lengua'].includes(key)?'.png':'.webp');
+    const path=artPath(key);
+    if (child && !navigator.onLine && window.caches) {
+      caches.match(path).then(async saved=>{
+        if (!saved) return;
+        image.src=await dataUrl(saved);
+      }).catch(()=>{});
+    } else image.src=path;
     return image;
   };
+  async function preparePlayer() {
+    if (!navigator.serviceWorker || !window.isSecureContext) return;
+    try {
+      const registration = await navigator.serviceWorker.register(base+'mochi-play?worker=1', {
+        scope:base+'mochi-play', updateViaCache:'none'
+      });
+      const ready=await navigator.serviceWorker.ready;
+      const files=[...document.querySelectorAll('script[src],link[rel=stylesheet]')].map(el=>el.src||el.href);
+      const icons=[state.avatar,'wave','sleep',...Object.values(categories).map(item=>item[2]),
+        ...Object.values(window.MochiGames.games).map(item=>item.art),...Object.values(window.MochiStudio.items).map(item=>item[2])];
+      for (const icon of new Set(icons.filter(Boolean))) files.push(artPath(icon));
+      for (const book of library) {
+        if (book.pages[0]?.art) files.push(artPath(book.pages[0].art));
+      }
+      (registration.active||ready.active)?.postMessage({type:'prepare',lang:language,files});
+    } catch {
+      // A WebView can disable workers. Keep the running activity and its pending turns in memory.
+    }
+  }
+
+  // Store only the current tab's progress, built-in books and public assets.
+  function saveSnapshot() {
+    if (!child || leaving || !state?.drawing_scope) return;
+    try {
+      if (state.status!=='ACTIVE' || state.time.limited) {
+        practiceData=null;
+        sessionStorage.removeItem(snapshotKey);
+        return;
+      }
+      const {drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books}=state;
+      const saved={drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books,
+        maps:gameMaps,books:library,practice:practiceData,phase:'HOME',status:'ACTIVE',episodes:[],family_videos:[],album:[]};
+      if (state.phase==='STUDIO' && localWorkshop.includes(state.content)) {
+        Object.assign(saved,{phase:'STUDIO',content:state.content});
+      }
+      if (state.phase==='ARCADE') Object.assign(saved,{phase:'ARCADE',content:state.content,game_map:state.game_map});
+      if (state.phase==='BOOK' && library.some(book=>book.id===state.content)) {
+        Object.assign(saved,{phase:'BOOK',content:state.content,book:state.book});
+      }
+      sessionStorage.setItem(snapshotKey,JSON.stringify(saved));
+    } catch {}
+  }
+
+  function restoreSnapshot() {
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(snapshotKey));
+      if (!saved?.drawing_scope || saved.time?.limited || saved.status!=='ACTIVE') return;
+      state=saved;
+      gameMaps=saved.maps;
+      practiceData=saved.practice;
+      library=saved.books;
+      language=saved.language;
+      restoreTurns();
+      restorePlace();
+      render(true);
+    } catch {}
+  }
+
+  function forgetSnapshot() {
+    leaving=true;
+    clearTimeout(pollTimer);
+    try { sessionStorage.removeItem(snapshotKey); } catch {}
+  }
+
   let page = 0;
   const smallShelf=matchMedia('(max-width:550px) and (orientation:portrait)');
   smallShelf.addEventListener('change',event=>{
@@ -496,6 +649,13 @@
     const add = (key,label,art) => {
       const value=Number(state.map_progress?.[key]?.percent??state.progress?.[key]??0);
       const card=button(label,()=>{
+        if ((connectionLost || !navigator.onLine) && !state.time.limited &&
+            (shelf==='videos' || key==='science' || key==='album' || (shelf==='stories' && !library.some(book=>book.id===key)))) {
+          shelf='games';
+          render(true);
+          speak(t(...categories.games.slice(3)));
+          return;
+        }
         lastActivity=key;
         progressMark=0;
         if (shelf==='games' && window.MochiGames.games[key]) stage.append(gameLoader());
@@ -584,8 +744,15 @@
       if (next && !panel.querySelector('.today')) panel.querySelector('[data-video="'+next.id+'"]').classList.add('today');
       if (!cards.length) {
         const empty=node('div','empty-videos');
-        empty.append(artwork('videos'),node('h2','',t('Aquí van a estar tus videos.','Your videos will be here.')),
-          node('p','',t('Pídele a mami o a papi que escoja el primero.','Ask mommy or daddy to pick the first one.')));
+        if (connectionLost || !navigator.onLine) {
+          empty.append(artwork('wave'),title(t(...categories.games.slice(3))),button(t(...categories.games),()=>{
+            shelf='games';
+            render(true);
+          }));
+        } else {
+          empty.append(artwork('videos'),node('h2','',t('Aquí van a estar tus videos.','Your videos will be here.')),
+            node('p','',t('Pídele a mami o a papi que escoja el primero.','Ask mommy or daddy to pick the first one.')));
+        }
         panel.append(empty);
       }
       return panel;
@@ -882,9 +1049,10 @@
         const key = localStorage.key(i);
         if (!key?.startsWith(prefix)) continue;
         const turn = JSON.parse(localStorage.getItem(key));
-        if (turn?.action !== 'solo_input' || !turn.game || key !== prefix + turn.input_id) continue;
-        const practice=turn.game==='numbers' && turn.key==='practice';
-        if (!practice && (!isGameAction(turn.key) || !Object.hasOwn(window.MochiGames.games,turn.game))) continue;
+        if (turn?.action !== 'solo_input' || key !== prefix + turn.input_id) continue;
+        const workshopTurn=localWorkshop.includes(turn.game) && ['practice','paint-preview','home'].includes(turn.key);
+        const opening=turn.opening && (Object.hasOwn(window.MochiGames.games,turn.key) || localWorkshop.includes(turn.key));
+        if (!opening && !workshopTurn && (!isGameAction(turn.key) || !Object.hasOwn(window.MochiGames.games,turn.game))) continue;
         turns.push(turn);
       }
       turns.sort((a, b) => a.time - b.time);
@@ -894,16 +1062,54 @@
   }
   const isGameAction = key => /^(crew-gate$|friend-|map-|leap-|flight-|progress-|voice-|round-end$|home$)/.test(key);
 
+  // Run supported activities locally while the original inputs wait for their server receipts.
+  function playLocally(turn) {
+    if (!child || !state || state.status!=='ACTIVE' || state.time.limited || !turn) return;
+    const key=turn.key;
+    if (turn.opening && gameMaps[key] && state.phase==='HOME') {
+      state={...state,phase:'ARCADE',content:key,game_map:gameMaps[key]};
+    } else if (state.phase==='HOME' && library.some(book=>book.id===key)) {
+      state={...state,phase:'BOOK',content:key,book:library.find(book=>book.id===key)};
+    } else if ((key==='dj' || (practiceData && localWorkshop.includes(key))) && state.phase==='HOME') {
+      state={...state,phase:'STUDIO',content:key};
+    } else if (key==='home' && state.phase!=='HOME') {
+      state={...state,phase:'HOME',content:null,game_map:null,book:null,episode:null};
+      returnVoice='';
+    } else if (key==='bookmark' && state.phase==='BOOK') {
+      state.progress['bookmark-'+state.content]=turn.percent;
+      saveSnapshot();
+      return;
+    } else if (key==='book-complete' && state.phase==='BOOK') {
+      delete state.progress['bookmark-'+state.content];
+      state.progress[state.content]=100;
+      saveSnapshot();
+      return;
+    } else {
+      if (state.phase==='HOME' && stage.querySelector('.game-loading')) {
+        stage.querySelector('.game-loading').cancel();
+        stage.querySelector('.game-loading').remove();
+      }
+      return;
+    }
+    render(true);
+  }
+
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
     const turn={action:'solo_input',key,percent,...extra,input_id:crypto.randomUUID()};
-    const practice=key==='practice' && state.phase==='STUDIO' && state.content==='numbers';
-    if (child && (practice || (state.phase==='ARCADE' && state.game_map && isGameAction(key)))) {
-      turn.game=state.content;
+    const workshopTurn=state.phase==='STUDIO' && localWorkshop.includes(state.content)
+      && ['practice','paint-preview','home'].includes(key);
+    const opening=child && state.phase==='HOME' && (Object.hasOwn(window.MochiGames.games,key) || localWorkshop.includes(key));
+    if (opening || (child && (workshopTurn || (state.phase==='ARCADE' && state.game_map && isGameAction(key))))) {
+      if (opening) turn.opening=true;
+      else turn.game=state.content;
       turn.time=turnTime=Math.max(Date.now(),turnTime+1);
       // Merge only turns still waiting in memory. An in-flight ID must never change its value.
       const last=queued.at(-1);
-      if (last?.game===turn.game && last.key==='friend-save' && last.label===turn.label &&
+      if (key==='paint-preview' && last?.key===key && !last.percent && turn.sequence===last.sequence) {
+        removeTurn(queued.pop());
+      }
+      if (last?.key==='friend-save' && last.game===turn.game && last.label===turn.label &&
           ['friend-save','friend-advance','friend-map'].includes(key) && last.percent+percent<=100) {
         const merged={...turn,input_id:last.input_id,time:last.time,percent:last.percent+percent};
         if (saveTurn(merged)) {
@@ -914,6 +1120,14 @@
       if (saveTurn(turn) && key==='map-result' && !state.time.limited) {
         stage.querySelector('.level-game')?.savedLocally?.(Number(extra.label),percent);
       }
+    }
+    if (child && (connectionLost || !navigator.onLine) && !state.time.limited) {
+      // Rendering a book can immediately add a bookmark. Queue the opening first.
+      if (opening || turn.game || ['home','bookmark','book-complete','dj','save-dj'].includes(key)
+          || library.some(book=>book.id===key)) queued.push(turn);
+      playLocally(turn);
+      if (!pending && !pollTimer) request();
+      return;
     }
     if (pending || retryInput || document.hidden || queued.length) {
       queued.push(turn);
@@ -936,13 +1150,11 @@
   function showError() {
     if (child) {
       connectionLost=true;
-      if (['ARCADE','GAME','LESSON','CONTINUE','MISSION','REWARD','STUDIO'].includes(state?.phase)) {
-        el('notice').replaceChildren();
-        return;
+      el('notice').replaceChildren();
+      if (!state) restoreSnapshot();
+      if (el('parent-check').open) {
+        el('parent-error').textContent=t('Inténtalo de nuevo en un momento.','Please try again shortly.');
       }
-      const message=t('Mochi está buscando la conexión…','Mochi is looking for the connection…');
-      el('notice').replaceChildren(node('p','',message));
-      if (el('parent-check').open) el('parent-error').textContent=message;
       return;
     }
     const loading=stage.querySelector('.game-loading');
@@ -965,21 +1177,28 @@
   }
   let retryInput=null;
   async function request(data = null) {
-    if (pending || document.hidden) return;
+    if (leaving || pending || document.hidden) return;
+    if (child && !navigator.onLine) {
+      connectionLost=true;
+      if (data?.action==='child_exit') showError();
+      return;
+    }
     clearTimeout(pollTimer);
-    data=retryInput??data;
-    if (data?.game) data.revision=state.revision;
+    pollTimer=null;
+    if (child && !csrf) data=null;
+    else if (data?.action!=='child_exit') data=retryInput??data;
+    if (child && data?.action==='solo_input') data.revision=state.revision;
     pending = true;
     const previous = state;
     const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), 8500);
+    const timer = setTimeout(() => timeout.abort(), child ? 4000 : 8500);
     if (data && !data.game) {
       stage.setAttribute('aria-busy','true');
       stage.querySelectorAll('button:not(#home)').forEach(item => item.setAttribute('aria-disabled','true'));
     }
     try {
       const config = {credentials:'same-origin', cache:'no-store', signal:timeout.signal};
-      if (data?.game) config.keepalive=true;
+      if (data?.game && data.key!=='paint-preview') config.keepalive=true;
       const touch = activity;
       activity = false;
       const video = stage.querySelector('video');
@@ -991,14 +1210,14 @@
         config.body = new URLSearchParams({...data, csrf});
       }
       const playing = !!video && !video.paused && !video.ended;
-      const response = await fetch(base + 'api/mochi/play' + (data ? '' : '?role=solo'+(playing?'&playing=1':'')+(touch?'&touch=1':'')+(position!==null?'&at='+position:'')), config);
+      const response = await fetch(base + 'api/mochi/play' + (data ? '' : '?role=solo'+(child && (!state || !csrf || (connectionLost && !queued.length && !retryInput))?'&library=1':'')+(playing?'&playing=1':'')+(touch?'&touch=1':'')+(position!==null?'&at='+position:'')), config);
       const body = await response.json();
       if (child && response.status===401 && body.code==='child_session_ended') {
+        forgetSnapshot();
         location.replace(base+'login');
         return;
       }
       if (response.status>=500) throw new Error();
-      retryInput=null;
       if (data?.action==='child_exit') {
         if (!response.ok || !body.ok) {
           el('parent-error').textContent=response.status===429
@@ -1008,27 +1227,42 @@
         }
         el('parent-check').close();
         if (data.action==='child_exit') {
+          forgetSnapshot();
           stage.replaceChildren();
           location.replace(base+'login');
           return;
         }
       }
+      retryInput=null;
       if (!response.ok || !body.ok || !Object.hasOwn(body,'state')) {
         if (child && response.status===400) {
-          if (data?.game) removeTurn(data);
-          else queued.length=0;
+          if (data?.game || data?.opening) removeTurn(data);
           return;
         }
         throw new Error();
       }
       if (child && (!body.state || body.state.demo)) throw new Error();
+      if (child && body.csrf) csrf=body.csrf;
       state = body.state;
-      if (data?.game && state.receipt!==data.input_id) {
+      if (child && state.maps) {
+        gameMaps=state.maps;
+        practiceData=state.practice??null;
+        library=state.books.filter(book=>book.id.startsWith('book-') && book.pages.every(page=>!page.file));
+        if (!previous || offlineShell || connectionLost) preparePlayer();
+      }
+      if (child && state.phase==='ARCADE' && state.game_map) gameMaps[state.content]=state.game_map;
+      if ((data?.game || data?.opening) && state.receipt!==data.input_id && state.status==='ACTIVE' && state.phase!=='REST') {
         retryInput=data;
         return;
       }
-      if (data?.game) removeTurn(data);
+      if (data?.game || data?.opening) removeTurn(data);
       if (child && !previous) restoreTurns();
+      if (child && connectionLost && previous && queued.length && state.status==='ACTIVE'
+          && !state.time.limited && previous.drawing_scope===state.drawing_scope) {
+        // Do not replace a live canvas with an older step in the replay.
+        state={...previous,revision:state.revision};
+        return;
+      }
       // A delayed save must not reopen the game after the child has returned to the shelf.
       if (data?.game && previous?.phase==='HOME' && queued.some(turn=>turn.key==='home')) {
         state={...state,phase:'HOME',content:null,game_map:null};
@@ -1050,10 +1284,11 @@
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = data?.key==='crew-gate' || data?.key==='practice' || data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = data?.key==='paint-preview' || data?.key==='crew-gate' || data?.key==='practice' || data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
-      const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
+      const sameActivity=child && connectionLost && state.phase!=='HOME' && previous?.phase===state?.phase && previous?.content===state?.content;
+      const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && !sameActivity && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || (!state?.game_map && previous?.challenge?.board.nivel !== state?.challenge?.board.nivel)
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
@@ -1120,20 +1355,29 @@
         stage.querySelector('.dj-booth')?.saved(true);
       }
       if (connectionLost && child) el('parent-error').textContent='';
+      if (child && (data || connectionLost || limitsChanged || !previous)) saveSnapshot();
+      retryDelay=3000;
       connectionLost = false;
       el('notice').replaceChildren();
     } catch {
-      if (child && data?.action==='solo_input') retryInput=data;
+      if (child && data?.action==='solo_input') {
+        retryInput=data;
+        playLocally(data);
+      }
       if (!child && data?.key==='save-dj') stage.querySelector('.dj-booth')?.saved(false);
       showError();
     } finally {
       clearTimeout(timer);
       pending = false;
-      if (!retryInput && queued.length && !document.hidden) request(queued.shift());
       stage.removeAttribute('aria-busy');
       stage.querySelectorAll('[aria-disabled]').forEach(item => item.removeAttribute('aria-disabled'));
-      if (!document.hidden && (connectionLost || (state && state.status !== 'ENDED'))) {
-        pollTimer = setTimeout(() => request(), child ? 3000 : 5000);
+      if (leaving) return;
+      if (child && !navigator.onLine) return;
+      if (!document.hidden && !retryInput && queued.length && (!child || csrf)) {
+        request(queued.shift());
+      } else if (!document.hidden && (connectionLost || (state && state.status !== 'ENDED'))) {
+        pollTimer = setTimeout(() => request(), child ? retryDelay : 5000);
+        if (child && connectionLost) retryDelay=Math.min(30000,retryDelay*2);
       }
     }
   }
@@ -1236,11 +1480,7 @@
         returnVoice=paths[shelf]||homeVoice;
         if (state.content==='paint') shelf='';
         if (state.phase==='BOOK') window.MochiBooks.checkpoint?.();
-        if (!queued.some(item=>item.key==='home')) input('home');
-        if (state.phase==='ARCADE' && (connectionLost || navigator.onLine===false)) {
-          state={...state,phase:'HOME',content:null,game_map:null};
-          render(true);
-        }
+        if (queued.at(-1)?.key!=='home') input('home');
       }
       return;
     }
@@ -1283,9 +1523,15 @@
       lastTouch=Date.now();
       activity=true;
     });
-    window.addEventListener('pagehide',()=>{document.documentElement.hidden=true;});
-    window.addEventListener('online',()=>{ if (child && !tour) request(); });
-  window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
+    window.addEventListener('pagehide',()=>{saveSnapshot();document.documentElement.hidden=true;});
+    window.addEventListener('pageshow',event=>{if(event.persisted) document.documentElement.hidden=false;});
+    window.addEventListener('offline',()=>{
+      connectionLost=true;
+      clearTimeout(pollTimer);
+      pollTimer=null;
+    });
+    window.addEventListener('online',()=>{retryDelay=3000;request();});
+
   }
   el('reset').addEventListener('click', () => { if (!pending) input('reset'); });
   el('sound-toggle').addEventListener('click', () => {
@@ -1331,5 +1577,11 @@
       }).catch(()=>{});
     }
     demoTour();
-  } else request();
+  } else {
+    if (child && (offlineShell || !navigator.onLine)) {
+      connectionLost=true;
+      restoreSnapshot();
+    }
+    request();
+  }
 })();

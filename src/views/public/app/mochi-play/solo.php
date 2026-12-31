@@ -18,12 +18,17 @@ if (($_GET['solo'] ?? '') === '1' &&
     header('Location: '.MochiPlaySite::path('mochi-play?solo=1&demo=1&guided=1&lang='.$lang),true,302);
     exit;
 }
-$csrf = MochiPlaySite::csrf();
+$child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo'];
+$offlineShell=$child && isset($_GET['offline']);
+$csrf = $offlineShell ? '' : MochiPlaySite::csrf();
 $english=($_SESSION['mochi_solo']['language']??$_GET['lang']??'es')==='en';
 if (isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']) {
     header('Permissions-Policy: camera=(), microphone=(self), geolocation=()');
 }
-header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+$nonce = $child ? base64_encode(random_bytes(18)) : '';
+$scripts = $child ? "'self' 'nonce-{$nonce}'" : "'self'";
+$styles = $child ? "'self' 'unsafe-inline'" : "'self'";
+header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; style-src {$styles}; media-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 ?>
 <!doctype html>
 <html lang="<?= $english?'en':'es' ?>">
@@ -52,14 +57,13 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=free-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=approvals-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=nav-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=lot-4" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=device-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>
     <template id="sample-book"><?= htmlspecialchars(json_encode(json_decode(file_get_contents(dirname(__DIR__,5).'/content/mochi/books.json'),true)[0]), ENT_QUOTES, 'UTF-8') ?></template>
 <?php endif; ?>
-<?php $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']; ?>
-<div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-child="<?= $child?'1':'0' ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+<div id="player" data-base="<?= MochiPlaySite::path('') ?>" data-offline="<?= $offlineShell?'1':'0' ?>" data-child="<?= $child?'1':'0' ?>" data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <header>
         <div class="brand"><img alt="" src="<?= MochiPlaySite::path('mochi/art/wave.webp') ?>" width="56" height="56"> Mochi <b id="brand-word"><?= $english?'Play':'Juega' ?></b></div>
         <div class="tools">

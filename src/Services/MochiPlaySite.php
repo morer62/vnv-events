@@ -110,6 +110,14 @@ final class MochiPlaySite
         $token=(string)($_COOKIE['mochi_local']??'');
         $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo'];
         $api=$urlViews===['api','mochi','play'];
+        if ($token==='' && $api && ($child || isset($_COOKIE['mochi_present']))) {
+            // A suspended WebView may make a request before its cookie store is ready.
+            // Keep the device and its checkpoint intact while the player retries.
+            http_response_code(503);
+            header('Content-Type: application/json');
+            echo '{"ok":false,"code":"device_pending"}';
+            exit;
+        }
         if (!$child && $token==='') {
             if (isset($_COOKIE['mochi_present'])) {
                 if (session_status()!==PHP_SESSION_ACTIVE) {
@@ -174,7 +182,7 @@ final class MochiPlaySite
             'path' => self::path(''),
             'secure' => true,
             'httponly' => true,
-            'samesite' => 'Strict',
+            'samesite' => $device ? 'Lax' : 'Strict',
         ]);
     }
 }

@@ -6,7 +6,7 @@ use App\Services\MochiPairingService;
 use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
 
-foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
+foreach (['Utils/SiteContext', 'Services/HashService', 'Services/LoginService', 'Services/MochiFamilyService', 'Services/MochiLesson',
     'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiGameLevels','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
     'Services/MochiWorkshop','Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
@@ -14,6 +14,7 @@ foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyServ
 
 $_ENV = ['SITE_KEY' => 'mochi', 'SITE_BUSINESS_USER_ID' => '1', 'MOCHI_FAMILIES' => '1'];
 $_ENV['VNV_SECRET_KEY'] = bin2hex(random_bytes(32));
+session_start();
 $_SESSION = [];
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $db->exec('PRAGMA foreign_keys = ON');
@@ -213,6 +214,12 @@ check($solo->state($tokenB)['language'] === 'es', 'Correct profile launched');
 blocked(fn() => $solo->state($tokenA), 'Token alone cannot cross family context');
 $_SESSION = $contextA;
 check($solo->state($tokenA)['language'] === 'en', 'First family still active');
+$db->exec("UPDATE mochi_play_sessions SET expires_at=1 WHERE profile_id=".$profileA);
+$_SESSION=[];
+check($solo->restore($tokenA), 'A registered device survives an expired timestamp and missing PHP session');
+check($solo->state($tokenA)['status']==='ACTIVE', 'The new session restores the same child');
+check((int)$db->query("SELECT expires_at FROM mochi_play_sessions WHERE profile_id=".$profileA)->fetchColumn()>time(),
+    'The device lifetime is renewed');
 blocked(fn() => $solo->state($tokenB), 'Second family token rejected');
 $liveA = $parent->live($a);
 $liveB = $parent->live($b);
@@ -262,6 +269,7 @@ check($workshop->report($profileB)['crew']===[],'Crew results are private to eac
 blocked(fn()=>$play('crew-gate',2,'sum'),'Invalid gate score');
 blocked(fn()=>$play('crew-gate',1,'other'),'Unknown mathematics group');
 $parent->control($a, $sessionA, 'end');
+check(!$solo->restore($tokenA), 'A parent can still revoke the device');
 check($parent->live($a) === [], 'No first family session after ending it');
 $_SESSION = $contextB;
 check($solo->state($tokenB)['status'] === 'ACTIVE', 'Ending one session does not affect the other');
