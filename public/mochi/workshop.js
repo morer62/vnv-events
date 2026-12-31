@@ -80,6 +80,14 @@
       saveDrawing?.();
       A?.suspend();
     } else if (event.data?.type==='routine') A?.resume();
+    if (event.data?.type==='write-word' && config.entry==='write' && /^[\p{L}]{1,24}$/u.test(event.data.word)) {
+      const word=event.data.word;
+      escribeP(word,null,()=>{
+        G.e.pal=(G.e.pal||0)+1;
+        complete('pal',word);
+        escribir();
+      },escribir);
+    }
     if (event.data?.type === 'back') $('v').click();
     if (event.data?.type === 'language' && config.entry === 'paint' && ['es', 'en'].includes(event.data.language)) {
       document.documentElement.lang = event.data.language;

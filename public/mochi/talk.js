@@ -99,8 +99,8 @@
   }
 
   function parts(word,language) {
-    const marks=language==='en'?{water:'wa-ter',apple:'ap-ple',yellow:'yel-low',purple:'pur-ple',orange:'or-ange',banana:'ba-na-na',cookie:'cook-ie',mommy:'mom-my',daddy:'dad-dy'}:
-      {agua:'a-gua',gato:'ga-to',casa:'ca-sa',manzana:'man-za-na',oso:'o-so',luna:'lu-na',pato:'pa-to',carro:'ca-rro',mamá:'ma-má',papá:'pa-pá',galleta:'ga-lle-ta',leche:'le-che',mesa:'me-sa',vaso:'va-so',plato:'pla-to',pan:'pan',rojo:'ro-jo',amarillo:'a-ma-ri-llo',verde:'ver-de',azul:'a-zul',naranja:'na-ran-ja'};
+    const marks=language==='en'?{water:'wa-ter',table:'ta-ble',sugar:'sug-ar',apple:'ap-ple',yellow:'yel-low',purple:'pur-ple',orange:'or-ange',banana:'ba-na-na',cookie:'cook-ie',mommy:'mom-my',daddy:'dad-dy'}:
+      {agua:'a-gua',pájaro:'pá-ja-ro',pequeño:'pe-que-ño',cuchara:'cu-cha-ra',pelota:'pe-lo-ta',caballo:'ca-ba-llo',ojos:'o-jos',parque:'par-que',perro:'pe-rro',baño:'ba-ño',banana:'ba-na-na',gato:'ga-to',casa:'ca-sa',manzana:'man-za-na',oso:'o-so',luna:'lu-na',pato:'pa-to',carro:'ca-rro',mamá:'ma-má',papá:'pa-pá',galleta:'ga-lle-ta',leche:'le-che',mesa:'me-sa',vaso:'va-so',plato:'pla-to',pan:'pan',rojo:'ro-jo',amarillo:'a-ma-ri-llo',verde:'ver-de',azul:'a-zul',naranja:'na-ran-ja'};
     return (marks[word]||word).split('-');
   }
 
@@ -174,8 +174,117 @@
       playUrl=null;
     };
     const progress=dots(words);
+    async function visualRound(word) {
+      const writing=word.step===4;
+      const reading=word.step===3;
+      const prompt=make('div',writing?t('Escríbela tú','You write it'):reading?t('Léela y toca su dibujo','Read it and tap the picture'):t('¿Dónde está?','Where is it?'),'talk-prompt');
+      const line=make('div',reading?word.word:'','talk-word');
+      const options=make('div','',writing?'talk-letters':'talk-pictures');
+      const letters=Array.from(word.word.normalize('NFC'));
+      let index=0,errors=0,assisted=false;
+      const setBusy=waiting=>{
+        options.inert=waiting;
+        options.setAttribute('aria-busy',String(waiting));
+      };
+      setBusy(true);
+      const target=()=>writing?letters[index]:word.art;
+      const choices=writing?[...letters]:word.choices;
+      if (writing) {
+        for (let i=choices.length-1;i>0;i--) {
+          const j=Math.floor(Math.random()*(i+1));
+          [choices[i],choices[j]]=[choices[j],choices[i]];
+        }
+        if (choices.join('')===word.word) choices.reverse();
+        line.textContent='·'.repeat(letters.length);
+      }
+      const repeat=make('button',t('Escuchar','Listen'),'talk-repeat');
+      const replayWord=async()=>{
+        if (options.inert || !alive()) return;
+        setBusy(true);
+        await sayWord(word,.78);
+        setBusy(false);
+      };
+      repeat.onclick=replayWord;
+      const answer=new Promise(resolve=>{
+        const select=async (value,button)=>{
+          if (options.inert || !alive() || button.disabled) return;
+          setBusy(true);
+          if (value===target()) {
+            button.disabled=true;
+            if (writing) {
+              index++;
+              line.textContent=letters.slice(0,index).join('')+'·'.repeat(letters.length-index);
+              if (index<letters.length) {
+                if (errors>=2) hint();
+                setBusy(false);
+                return;
+              }
+            }
+            dialog.onkeydown=null;
+            resolve(assisted?'together':writing?'written':reading?'read':'recognized');
+            return;
+          }
+          errors++;
+          if (reading) {
+            assisted=true;
+            const pieces=parts(word.word,language);
+            line.textContent=pieces.join(' · ');
+            for (const piece of pieces) {
+              if (!alive()) return;
+              await say(piece,.7);
+            }
+          } else if (errors>=2) hint();
+          else await say(t('¡Otra vez!','Try again!'));
+          setBusy(false);
+        };
+        function hint() {
+          assisted=true;
+          for (const button of options.children) {
+            button.classList.toggle('hint',!button.disabled && button.dataset.value===target());
+          }
+        }
+        choices.forEach((value,i)=>{
+          const button=make('button',writing?value:'');
+          button.dataset.value=value;
+          if (!writing) {
+            button.append(artwork(value));
+            button.setAttribute('aria-label',t('Dibujo ','Picture ')+(i+1));
+          }
+          button.onclick=()=>select(value,button);
+          options.append(button);
+        });
+        dialog.onkeydown=event=>{
+          if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+          const key=event.key.normalize('NFC').toLocaleLowerCase(language);
+          const button=Array.from(options.children).find((b,i)=>!b.disabled && (writing?b.dataset.value===key:String(i+1)===key));
+          if (button) {event.preventDefault();button.click();}
+        };
+      });
+      show(progress,prompt,...(writing?[artwork(word.art)]:[]),line,options,...(reading?[]:[repeat]));
+      await say(prompt.textContent);
+      if (alive() && !reading) await sayWord(word,.78);
+      setBusy(false);
+      dialog.focus({preventScroll:true});
+      return answer;
+    }
+
+    async function finishWord(word,outcome,since,prompt) {
+      if (!alive()) return;
+      word.done=true;
+      if (!plan.complete) complete(word.word,outcome,Math.min(180,Math.round((Date.now()-since)/1000)));
+      progress.replaceChildren(...dots(words).children);
+      const remaining=words.filter(w=>!w.done).length;
+      const praise=remaining>1?t('¡Genial! Te faltan '+remaining+' palabras.','Great! '+remaining+' words to go.'):
+        remaining?t('¡Genial! Te falta 1 palabra.','Great! 1 word to go.'):t('¡Genial!','Great!');
+      prompt.textContent=praise;
+      await say(praise);
+    }
     async function round(word) {
       const since=Date.now();
+      if (word.step && word.step!==2) {
+        const outcome=await visualRound(word);
+        return finishWord(word,outcome,since,dialog.querySelector('.talk-prompt'));
+      }
       const display=make('div','','talk-word');
       const syllables=parts(word.word,language).map(s=>make('span',s));
       display.append(...syllables);
@@ -249,7 +358,7 @@
           await explain(t('Así la dijiste tú:','This is how you said it:'));
           await replay(result.blob);
         }
-        if (similar(word.word,result.heard)) {outcome='heard';break;}
+        if (similar(word.word,result.heard)) {outcome=attempt===0?'heard':'together';break;}
         if (attempt===0) {
           await explain(t('¡Buen intento! Ahora óyela así:','Good try! Now hear it like this:'));
           await slow();
@@ -259,14 +368,8 @@
       if (!alive()) return;
       if (best && plan.recording) await window.MochiVoiceVault.save(plan.scope,plan.day,word.word,best).catch(()=>{});
       if (!alive()) return;
-      word.done=true;
-      if (!plan.complete) complete(word.word,outcome,Math.min(180,Math.round((Date.now()-since)/1000)));
-      progress.replaceChildren(...dots(words).children);
       button.hidden=true;
-      const remaining=words.filter(w=>!w.done).length;
-      const praise=remaining>1?t('¡Genial! Te faltan '+remaining+' palabras.','Great! '+remaining+' words to go.'):
-        remaining?t('¡Genial! Te falta 1 palabra.','Great! 1 word to go.'):t('¡Genial!','Great!');
-      await explain(praise);
+      await finishWord(word,outcome,since,prompt);
     }
     const start=async()=>{
       if (started) return;
@@ -284,14 +387,23 @@
       }
       if (!alive()) return;
       const n=words.length;
-      const title=t('¡Dijiste '+n+' palabras!','You said '+n+' words!');
+      if (plan.reading) {
+        const read=make('div',plan.reading,'talk-passage');
+        const next=make('button',t('¡Listo!','Done!'),'talk-go');
+        const prompt=make('div',t('Lee en voz alta','Read aloud'),'talk-prompt');
+        show(progress,prompt,read,next);
+        speak(prompt.textContent);
+        await new Promise(resolve=>{next.onclick=resolve;});
+        if (!alive()) return;
+      }
+      const title=words.every(w=>w.step===2)?t('¡Dijiste '+n+' palabras!','You said '+n+' words!'):t('¡Muy bien!','Great job!');
       const play=make('button',t('¡A jugar!','Let’s play!'),'talk-go');
       play.onclick=exit;
       back.hidden=true;
       show(artwork('wave'),make('h1',title),progress,play);
       speak(title+' '+play.textContent);
     };
-    const intro=make('h1',plan.complete?t('¿Decimos más palabras?','Want to say more words?'):t('Yo digo una palabra y tú la repites','I say a word, you say it back'));
+    const intro=make('h1',words.some(w=>w.step!==2)?t('¡Vamos a jugar con las palabras!','Let’s play with words!'):plan.complete?t('¿Decimos más palabras?','Want to say more words?'):t('Yo digo una palabra y tú la repites','I say a word, you say it back'));
     const go=make('button',t('¡Vamos!','Let’s go!'),'talk-go');
     go.onclick=start;
     show(artwork('wave'),intro,go);
