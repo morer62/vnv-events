@@ -117,4 +117,14 @@ foreach (['es'=>'pájaro','en'=>'bird'] as $lang=>$word) {
         $db->exec("DELETE FROM mochi_talk_practice WHERE profile_id=$id");
     }
 }
+$placed=$path->screen($other,$day);
+$path->child($other,['operation'=>'close','revision'=>$placed['revision']],$day);
+foreach (range(1,1500) as $i) $db->exec("INSERT INTO mochi_word_review VALUES(2,'fixture$i',2)");
+foreach (range(1,13) as $goal) {
+    foreach (['2026-12-29','2026-12-30',$day] as $d) $path->mark(2,10,$goal,$d);
+}
+$test($path->screen($other,$day)['review'],'Final review is available');
+$completed=$run($other,'review',2,$day);
+$test($completed['finished'] && $completed['celebration']==='finished','Diploma after level ten');
+$test($path->progress(1)['level']===2,'Final review does not affect siblings');
 echo "Mochi path checks passed.\n";

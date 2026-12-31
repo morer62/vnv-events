@@ -9,7 +9,7 @@ use DomainException;
 final class MochiPath
 {
     private const LAST_LEVEL = 10;
-    private const READY = 8;
+    private const READY = 10;
     private const GOALS = 14;
 
     public function __construct(private PDO $db) {}
@@ -219,6 +219,24 @@ final class MochiPath
         $revision=(int)$this->read($profile)['revision'];
         foreach ($goals as $goal) {
             $variant=$mode==='practice' && $goal>0 ? (($done[$goal]??0)+$revision)%12 : random_int(0,11);
+            if ($mode==='practice' && $goal===0) {
+                $entries=$this->ladder($profile)['entries'];
+                $pictures=MochiPathActivities::pictures();
+                $labels=array_column($pictures,0);
+                $history=[];
+                foreach ($entries as $entry) {
+                    $history[$entry['concept']]=max($history[$entry['concept']]??0,count($entry['days'][1]??[]));
+                }
+                $least=PHP_INT_MAX;
+                foreach (range(0,11) as $i) {
+                    $index=($i+($level-1)*3)%count($pictures);
+                    $count=$history[$labels[$index]]??0;
+                    if ($count<$least) {
+                        $least=$count;
+                        $variant=$i;
+                    }
+                }
+            }
             $items[]=['goal'=>$goal,'variant'=>$variant,'seed'=>random_int(1,1000000)];
         }
         return ['mode'=>$mode,'level'=>$level,'items'=>$items,'index'=>0,'tries'=>0,'help'=>false,'missed'=>[],'best'=>0,'low'=>1,'high'=>self::LAST_LEVEL];

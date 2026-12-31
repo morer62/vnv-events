@@ -55,7 +55,7 @@
         if (dialog.open) show(title(t('Inténtalo de nuevo.','Try again.')),choice(t('¡Vamos!','Let’s go!'),()=>move(operation,data)));
       } finally {busy=false;}
     }
-    function beat(sound) {
+    function beat(sound,bass=false) {
       if (!sound || !window.AudioContext || !ui.volume()) return;
       context??=new AudioContext();
       context.resume().catch(()=>{});
@@ -91,6 +91,16 @@
         tone.start(start);
         tone.stop(start+.13);
         tones.push(tone);
+        if (bass) {
+          const low=context.createOscillator(),amp=context.createGain();
+          low.frequency.value=i%2?196:131;
+          amp.gain.setValueAtTime(.08*ui.volume(),start);
+          amp.gain.exponentialRampToValueAtTime(.001,start+.28);
+          low.connect(amp).connect(context.destination);
+          low.start(start);
+          low.stop(start+.3);
+          tones.push(low);
+        }
       }
     }
     function trace(q) {
@@ -98,6 +108,15 @@
       canvas.width=480;canvas.height=210;
       const ctx=canvas.getContext('2d');
       const shape=q.reading;
+      if (q.cursive) {
+        const field=node('textarea','path-write');
+        field.rows=4;
+        field.maxLength=400;
+        const titleLine=title(shape);
+        titleLine.style.fontFamily='cursive';
+        const done=choice(t('¡Listo!','Done!'),()=>move('answer',{answer:field.value.normalize('NFC').trim()}));
+        return [titleLine,field,done];
+      }
       const routes={
         line:[[45,110],[150,110],[240,110],[330,110],[435,110]],
         cross:[[155,105],[240,105],[325,105],[240,105],[240,20],[240,105],[240,190]],
@@ -235,6 +254,7 @@
       }
       notes.forEach((name,i)=>{
         const key=choice(name,()=>{
+          if (q.bass) beat(entered.length%2?'5':'1',true);
           beat(String(i+1));
           entered.push(i+1);
           strip.children[entered.length-1].classList.add('played');
@@ -258,7 +278,7 @@
       const repeat=()=> {
         stop();
         const line=q.reading && ['choice','phrase'].includes(q.kind)?q.reading+' '+q.prompt:q.prompt;
-        speak(q.context?q.context+' '+line:line,()=>beat(q.sound));
+        speak(q.context?q.context+' '+line:line,()=>beat(q.sound,q.bass));
       };
       const prompt=choice(t('Oír otra vez','Hear it again'),repeat);
       if (q.compose) compose(options);

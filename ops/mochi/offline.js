@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-path-7';
+const cacheName = 'mochi-player-path-8';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
