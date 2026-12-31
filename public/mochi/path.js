@@ -108,13 +108,17 @@
         if (q.variant%2) points.reverse();
       }
       if (!points) {
-        const field=node('input','path-write');
+        const field=node(q.creative?'textarea':'input','path-write');
+        if (q.creative) {
+          field.rows=4;
+          field.maxLength=1800;
+        }
         field.autocomplete='off';
         field.autocapitalize='off';
         field.setAttribute('aria-label',q.prompt);
         const submit=choice(t('¡Listo!','Done!'),()=>move('answer',{answer:field.value.normalize('NFC').trim()}));
-        field.onkeydown=event=>{if (event.key==='Enter') submit.click();};
-        return [title(shape),field,submit];
+        field.onkeydown=event=>{if (!q.creative && event.key==='Enter') submit.click();};
+        return q.creative?[field,submit]:[title(shape),field,submit];
       }
       ctx.lineCap='round';
       ctx.lineJoin='round';
@@ -155,7 +159,7 @@
       const repeat=()=> {
         stop();
         const line=q.reading && ['choice','phrase'].includes(q.kind)?q.reading+' '+q.prompt:q.prompt;
-        speak(line,()=>beat(q.sound));
+        speak(q.context?q.context+' '+line:line,()=>beat(q.sound));
       };
       const prompt=choice(t('Oír otra vez','Hear it again'),repeat);
       if (q.kind==='trace') options.append(...trace(q));
@@ -171,6 +175,7 @@
       });
       const parts=[node('small','path-label',active.world+' · '+active.area)];
       if (q.art) parts.push(artwork(q.art));
+      if (q.context) parts.push(node('p','path-reading',q.context));
       if (q.reading && q.kind!=='trace') parts.push(node('p','path-reading',q.reading));
       if (active.retry) parts.push(node('p','',t('¡Otra vez!','Again!')));
       const tools=node('div','path-tools');
