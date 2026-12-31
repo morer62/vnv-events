@@ -204,7 +204,7 @@ final class MochiPath
         if ($goal!==null) $this->mark($profile,$level,$goal,$day);
     }
 
-    private function plan(string $mode,int $level,array $goals): array
+    private function plan(string $mode,int $level,array $goals,int $profile): array
     {
         if (!$goals) {
             $goals=[];
@@ -215,35 +215,41 @@ final class MochiPath
             shuffle($goals);
         }
         $items=[];
-        foreach ($goals as $goal) $items[]=['goal'=>$goal,'variant'=>random_int(0,11),'seed'=>random_int(1,1000000)];
+        $done=$this->query('SELECT goal,count(*) FROM mochi_path_days WHERE profile_id=? AND level=? GROUP BY goal',[$profile,$level])->fetchAll(PDO::FETCH_KEY_PAIR);
+        $revision=(int)$this->read($profile)['revision'];
+        foreach ($goals as $goal) {
+            $variant=$mode==='practice' && $goal>0 ? (($done[$goal]??0)+$revision)%12 : random_int(0,11);
+            $items[]=['goal'=>$goal,'variant'=>$variant,'seed'=>random_int(1,1000000)];
+        }
         return ['mode'=>$mode,'level'=>$level,'items'=>$items,'index'=>0,'tries'=>0,'help'=>false,'missed'=>[],'best'=>0,'low'=>1,'high'=>self::LAST_LEVEL];
     }
 
     private function start(array $state,array $profile,string $day,array $input): array
     {
         $level=(int)$state['level'];
+        $id=(int)$profile['profile_id'];
         if ($state['run'] || $state['celebration']) return $state;
         $mode=$input['mode']??'';
         if ($mode==='placement' && $state['placement']) {
             $age=(int)substr($day,0,4)-(int)($profile['birth_year']??0);
             $first=$age>=3 && $age<=15?max(1,min(10,$age-2)):$level;
-            $state['run']=$this->plan('placement',$first,[]);
+            $state['run']=$this->plan('placement',$first,[],$id);
         } elseif ($mode==='review' && !$state['placement'] && !$state['finished'] && $state['review_day']!==$day
             && $this->progress((int)$profile['profile_id'])['percent']===100) {
-            $state['run']=$this->plan('review',$level,[]);
+            $state['run']=$this->plan('review',$level,[],$id);
         } elseif ($mode==='practice') {
             $goal=(int)($input['goal']??-1);
             $target=(int)($input['level']??$level);
-            if ($goal<0 || $goal>=self::GOALS || $target<$level || $target>min($level+1,self::READY)) throw new DomainException('Unavailable practice.');
+            if ($goal<0 || $goal>=self::GOALS || $target<$level || $target>max($level,min($level+1,self::READY))) throw new DomainException('Unavailable practice.');
             $progress=$this->progress((int)$profile['profile_id']);
             if ($target>$level && min(array_slice($progress['scores'],intdiv($goal,2)*2,2))<1) throw new DomainException('Unavailable practice.');
             if ($state['missed'] && ($target!==$level || !in_array($goal,$state['missed'],true))) throw new DomainException('Unavailable practice.');
-            $state['run']=$this->plan('practice',$target,[$goal]);
+            $state['run']=$this->plan('practice',$target,[$goal],$id);
         } else throw new DomainException('Unavailable activity.');
         return $state;
     }
 
-    private function finish(array $state,string $day): array
+    private function finish(array $state,string $day,int $id): array
     {
         $run=$state['run'];
         $level=$run['level'];
@@ -258,7 +264,7 @@ final class MochiPath
             $low=$passed?$level+1:$run['low'];
             $high=$passed?$run['high']:$level-1;
             if ($low<=$high) {
-                $next=$this->plan('placement',intdiv($low+$high,2),[]);
+                $next=$this->plan('placement',intdiv($low+$high,2),[],$id);
                 $state['run']=array_replace($next,compact('low','high','best'));
                 return $state;
             }
@@ -313,7 +319,7 @@ final class MochiPath
                 }
             }
             $state['run']=$run;
-            if ($run['index']===count($run['items'])) $state=$this->finish($state,$day);
+            if ($run['index']===count($run['items'])) $state=$this->finish($state,$day,$id);
         } else throw new DomainException('Unavailable activity.');
         $this->write($id,$state);
         return $this->screen($profile,$day);
@@ -335,6 +341,7 @@ final class MochiPath
             $run=$state['run'];
             $item=$run['items'][$run['index']];
             $question=MochiPathActivities::question($run['level'],$item,$profile);
+            $view['activity_level']=$run['level'];
             $view['mode']=$run['mode'];
             $view['retry']=$run['tries']>0;
             $view['help']=$run['help'];

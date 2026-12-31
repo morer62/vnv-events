@@ -20,6 +20,24 @@ final class MochiPathActivities
         return self::PICTURES;
     }
 
+    private static function task(int $level,int $goal,int $i,int $en,string $name): ?array
+    {
+        static $data=[];
+        if (!isset($data[$level])) {
+            $file=dirname(__DIR__,2).'/content/mochi/path-'.$level.'.json';
+            $data[$level]=is_file($file)?json_decode(file_get_contents($file),true,16,JSON_THROW_ON_ERROR):[];
+        }
+        $task=$data[$level][$goal][$i][$en]??null;
+        if (!$task) return null;
+        $substitute=static fn(string $value):string=>strtr($value,['{name}'=>$name,'{initial}'=>mb_strtoupper(mb_substr($name,0,1))]);
+        foreach (['prompt','reading','answer'] as $key) $task[$key]=$substitute($task[$key]);
+        $task['options']=array_map($substitute,$task['options']);
+        if ($task['options'] && count(array_unique($task['options']))<3) {
+            $task['options']=array_values(array_unique([...$task['options'],'Mochi','Sol','Leo','Luna']));
+        }
+        return $task;
+    }
+
     public static function question(int $level,array $item,array $profile): array
     {
         $en=(int)($profile['language']==='en');
@@ -45,7 +63,17 @@ final class MochiPathActivities
             for ($j=0;$j<3;$j++) $set[]=$items[($offset+$j)%count($items)][$lang];
             return $set;
         };
-        switch ($goal) {
+        $task=self::task($level,$goal,$i,$en,$name);
+        if ($task) {
+            $kind=$task['kind']??'choice';
+            $prompt=$task['prompt'];
+            $options=$task['options'];
+            $reading=$task['reading'];
+            $answer=$task['answer'];
+            $art=$task['art']??'';
+            $sound=$task['sound']??'';
+            $word=$task['word']??$word;
+        } else switch ($goal) {
             case 0:
                 $kind='pictures';
                 $options=$pick(self::PICTURES,($i+($level-1)*3)%count(self::PICTURES),$en);
@@ -195,6 +223,8 @@ final class MochiPathActivities
         if ($kind==='pictures') {
             foreach ($options as $choice) $images[]=self::PICTURES[array_search($choice,array_column(self::PICTURES,$en),true)][2];
         }
-        return compact('kind','prompt','options','answer','word','art','reading','images','sound');
+        $variant=$task['variant']??$i;
+        $page=$task['page']??false;
+        return compact('variant','page','kind','prompt','options','answer','word','art','reading','images','sound');
     }
 }

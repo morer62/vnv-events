@@ -59,12 +59,29 @@
       if (!sound || !window.AudioContext || !ui.volume()) return;
       context??=new AudioContext();
       context.resume().catch(()=>{});
-      const gap=sound==='fast'?.19:.5;
-      const volume=(sound==='soft'?.025:.14)*ui.volume();
-      for (let i=0;i<4;i++) {
+      const [kind,variation]=sound.split('-');
+      const variant=Number(variation||0);
+      const rhythm=/^[●· ]+$/.test(sound)?sound.split(' '):null;
+      const notes=/^[1-7 ]+$/.test(sound)?sound.split(' '):null;
+      const gap=kind==='fast'?.19:kind==='slow'?.58:.34;
+      const volume=(kind==='soft'?.025:.14)*ui.volume();
+      const pitches=[262,294,330,349,392,440,494];
+      for (let i=0;i<(rhythm?.length||notes?.length||3+variant%4);i++) {
+        if (rhythm?.[i]==='·') continue;
         const start=context.currentTime+.04+i*gap;
         const tone=context.createOscillator(), gain=context.createGain();
-        tone.frequency.value=440;
+        tone.frequency.value=notes?pitches[Number(notes[i])-1]:kind==='high'?784:kind==='low'?196:440;
+        if (variation) tone.frequency.value=220*2**((variant%12+i%3)/12);
+        const harmonics={piano:[1,.48,.28,.14,.07],marimba:[1,0,0,.42],bells:[1,.24,.6,.12,.25],flute:[1,.05,.01],drum:[1,.3,.1,.04]};
+        tone.type=kind==='strings'?'sawtooth':kind==='wind'?'sine':kind==='brass'?'square':'triangle';
+        if (harmonics[kind]) {
+          const partials=harmonics[kind];
+          tone.setPeriodicWave(context.createPeriodicWave(new Float32Array(partials.length+1),new Float32Array([0,...partials])));
+          if (kind==='drum') {
+            tone.frequency.setValueAtTime(150,start);
+            tone.frequency.exponentialRampToValueAtTime(45,start+.11);
+          }
+        }
         gain.gain.setValueAtTime(volume,start);
         gain.gain.exponentialRampToValueAtTime(.001,start+.12);
         tone.connect(gain).connect(context.destination);
@@ -84,6 +101,12 @@
         circle:Array.from({length:13},(_,i)=>[240+80*Math.cos(i*Math.PI/6),105+80*Math.sin(i*Math.PI/6)])
       };
       const points=routes[shape];
+      if (points) {
+        const offset=(q.variant%4-1.5)*18;
+        for (const point of points) point[0]+=offset;
+        if (shape==='line') points.forEach((point,i)=>{point[1]+=((q.variant%3)-1)*(i-2)*32;});
+        if (q.variant%2) points.reverse();
+      }
       if (!points) {
         const field=node('input','path-write');
         field.autocomplete='off';
@@ -126,11 +149,12 @@
     }
     function question() {
       const q=active.question;
+      dialog.classList.toggle('path-older',active.activity_level>=7);
       const options=node('div','path-options');
       const heading=title(q.prompt);
       const repeat=()=> {
         stop();
-        const line=q.reading && q.kind==='choice'?q.reading+' '+q.prompt:q.prompt;
+        const line=q.reading && ['choice','phrase'].includes(q.kind)?q.reading+' '+q.prompt:q.prompt;
         speak(line,()=>beat(q.sound));
       };
       const prompt=choice(t('Oír otra vez','Hear it again'),repeat);
@@ -151,12 +175,22 @@
       if (active.retry) parts.push(node('p','',t('¡Otra vez!','Again!')));
       const tools=node('div','path-tools');
       tools.append(prompt,choice(t('Ayuda','Help'),()=>move('help')),choice(t('Siguiente','Next'),()=>move('skip')));
+      if (q.page && !active.help && !active.retry) {
+        const page=choice(t('Pasar la página','Turn the page'),()=>{
+          show(...parts,heading,options,tools);
+          repeat();
+        });
+        show(...parts,page);
+        speak(q.reading+' '+page.textContent);
+        return;
+      }
       show(...parts,heading,options,tools);
       repeat();
     }
     function render() {
       const state=active;
       if (state.question) return question();
+      dialog.classList.toggle('path-older',state.level>=7);
       const names=state.worlds;
       const path=worlds(names,state.level,state.finished,artwork('wave'));
       const world=names[state.level-1];
