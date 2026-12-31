@@ -1026,3 +1026,9 @@ body:has(.dj-booth) { --page:#fff2dc; }
 .path-older .path-body{justify-content:safe center}
 .path-older .path-practice .path-action{min-height:72px}
 .path-dialog .path-reading{white-space:pre-wrap}
+
+.path-clock{width:min(46vw,220px)}
+.path-notes,.path-keys{display:flex;gap:6px;justify-content:center;width:100%}
+.path-keys .path-action,.path-notes span{display:grid;place-items:center;flex:1;max-width:100px;min-width:0;padding:10px 3px;color:#173348;border-radius:14px}
+.path-keys .path-action{min-height:80px}
+.path-notes .played{outline:3px solid #176550}

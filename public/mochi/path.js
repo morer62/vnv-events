@@ -151,6 +151,63 @@
       };
       return [canvas];
     }
+    function clock(time) {
+      const canvas=node('canvas','path-clock');
+      canvas.width=canvas.height=240;
+      const ctx=canvas.getContext('2d');
+      ctx.translate(120,120);
+      ctx.fillStyle='#fff';
+      ctx.beginPath();
+      ctx.arc(0,0,115,0,Math.PI*2);
+      ctx.fill();
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.font='bold 21px Nunito, sans-serif';
+      ctx.fillStyle='#203348';
+      for (let n=1;n<=12;n++) {
+        const angle=n*Math.PI/6;
+        ctx.fillText(n,92*Math.sin(angle),-92*Math.cos(angle));
+      }
+      ctx.lineCap='round';
+      const [hour,minute]=time;
+      for (const [angle,len,width] of [[(hour+minute/60)*Math.PI/6,52,8],[minute*Math.PI/30,78,5]]) {
+        ctx.lineWidth=width;
+        ctx.beginPath();
+        ctx.moveTo(0,0);
+        ctx.lineTo(len*Math.sin(angle),-len*Math.cos(angle));
+        ctx.stroke();
+      }
+      return canvas;
+    }
+    function piano(q,options) {
+      const keys=node('div','path-keys');
+      const notes=t(['Do','Re','Mi','Fa','Sol'],['C','D','E','F','G']);
+      const colors=['#ffb4ae','#f9d48a','#e3ed9a','#91dac6','#93c2e9'];
+      const sequence=q.sound.split(' ').map(Number);
+      let entered=[];
+      const strip=node('div','path-notes');
+      for (const n of sequence) {
+        const note=node('span','',notes[n-1]);
+        note.style.backgroundColor=colors[n-1];
+        strip.append(note);
+      }
+      notes.forEach((name,i)=>{
+        const key=choice(name,()=>{
+          beat(String(i+1));
+          entered.push(i+1);
+          strip.children[entered.length-1].classList.add('played');
+          if (entered.length===sequence.length) {
+            const matched=entered.join(' ')===q.sound;
+            const answer=q.options.findIndex(option=>option===sequence.map(n=>notes[n-1]).join(' '));
+            move('answer',{answer:matched?answer:-1});
+            entered=[];
+          }
+        });
+        key.style.backgroundColor=colors[i];
+        keys.append(key);
+      });
+      options.append(strip,keys);
+    }
     function question() {
       const q=active.question;
       dialog.classList.toggle('path-older',active.activity_level>=7);
@@ -163,6 +220,7 @@
       };
       const prompt=choice(t('Oír otra vez','Hear it again'),repeat);
       if (q.kind==='trace') options.append(...trace(q));
+      else if (q.kind==='music' && /^[1-5]( [1-5]){4}$/.test(q.sound)) piano(q,options);
       else q.options.forEach((label,i)=>{
         const item=choice(label,()=>move('answer',{answer:i}));
         if (q.images[i]) {
@@ -175,11 +233,26 @@
       });
       const parts=[node('small','path-label',active.world+' · '+active.area)];
       if (q.art) parts.push(artwork(q.art));
+      if (q.clock) parts.push(clock(q.clock));
       if (q.context) parts.push(node('p','path-reading',q.context));
       if (q.reading && q.kind!=='trace') parts.push(node('p','path-reading',q.reading));
       if (active.retry) parts.push(node('p','',t('¡Otra vez!','Again!')));
       const tools=node('div','path-tools');
       tools.append(prompt,choice(t('Ayuda','Help'),()=>move('help')),choice(t('Siguiente','Next'),()=>move('skip')));
+      if (q.page && q.reading.includes('\n') && !active.help && !active.retry) {
+        const pages=q.reading.split('\n');
+        let index=0;
+        const turn=()=>{
+          const line=pages[index++];
+          show(node('p','path-reading',line),choice(t('Pasar la página','Turn the page'),()=>{
+            if (index<pages.length) turn();
+            else show(heading,options,tools);
+          }));
+          speak(line);
+        };
+        turn();
+        return;
+      }
       if (q.page && !active.help && !active.retry) {
         const page=choice(t('Pasar la página','Turn the page'),()=>{
           show(...parts,heading,options,tools);
