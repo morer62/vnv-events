@@ -16,6 +16,7 @@ window.MochiScene = ({
   escucha,
   rr,
   bola,
+  sp,
   S,
   M,
   ORDEN,
@@ -50,7 +51,7 @@ window.MochiScene = ({
       ['Easy', 'Medium', 'Hard', 'Very hard', 'Expert'],
     ),
   };
-  const AJ = { niveles: 20, porMundo: 4 };
+  const AJ = { niveles: 20, porMundo: game === 'stars' ? 5 : 4 };
   // Each lap changes the scenery, while the challenge increases more gently.
   const difficulty = () => 1 - Math.exp(-(dif(nivel) - 1) / 30);
   let challengeLevel = {};
@@ -104,7 +105,6 @@ window.MochiScene = ({
     secret,
     stars,
     miss,
-    shield,
     invulnerable,
     boost,
     asked,
@@ -112,7 +112,6 @@ window.MochiScene = ({
     objects,
     particles,
     balls,
-    shots,
     bursts,
     spawn,
     points,
@@ -133,6 +132,9 @@ window.MochiScene = ({
     extra = 0;
   const pointers = new Map();
   const difficult = () => settings.mode !== 'easy' && (datos.f?.[nivel] || 0) < 2;
+  const starPatrol = game === 'stars' ? window.MochiStarPatrol({
+    ctx, t, rect, circle, star, art, spark, say, son, friends, calma, sp, S, hit: lose, finish,
+  }) : null;
   function resize() {
     const ratio = Math.min(2, devicePixelRatio || 1);
     const ow = w,
@@ -143,13 +145,14 @@ window.MochiScene = ({
     cv.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (!ow || !oh || J.modo === 'menu') return;
+    starPatrol?.resize(w, h);
     const sx = w / ow,
       sy = h / oh;
     x *= sx;
     px *= sx;
     y *= sy;
     py *= sy;
-    for (const o of [...objects, ...balls, ...shots, ...bursts]) {
+    for (const o of [...objects, ...balls, ...bursts]) {
       if (o.x !== undefined) o.x *= sx;
       if (o.y !== undefined) o.y *= sy;
       if (o.width) o.width *= sx;
@@ -300,7 +303,6 @@ window.MochiScene = ({
     if (game === 'bouncing-ball') velocity = -Math.sqrt(h) * 22;
     if (game === 'color-balloons')
       for (const o of objects) if (o.color === requested || requested < 0) pop(o);
-    if (game === 'stars') for (let i = 0; i < 6; i++) bursts.push({ x: (w * (i + 1)) / 7, y: 80 });
     son.turbo();
   }
   $('pide').onclick = () => {
@@ -312,7 +314,7 @@ window.MochiScene = ({
     nivel = n;
     challengeLevel = sabor(n);
     randomBalloon = azar(n*977+23);
-    world = Math.floor((n - 1) / 4) % 5;
+    world = Math.floor((n - 1) / AJ.porMundo) % 5;
     J.modo = 'juega';
     zone = world;
     x = px = w / 2;
@@ -335,13 +337,11 @@ window.MochiScene = ({
     points = 0;
     goalX = w * 0.22;
     phase = 0;
-    shield = challengeLevel.shield ? 2 : 1;
     message = '';
     messageTime = 0;
     objects = [];
     particles = [];
     balls = [];
-    shots = [];
     bursts = [];
     requested = -1;
     combo = streak = 0;
@@ -364,7 +364,10 @@ window.MochiScene = ({
       if (session.laps && n>1) serve();
     }
     else if (game === 'bouncing-ball') platforms();
-    else if (game === 'stars') need = 11 + Math.floor(22 * difficulty()) + (challengeLevel.g ? 5 : 0);
+    else if (starPatrol) {
+      starPatrol.start(n, difficulty(), !difficult(), challengeLevel, w, h);
+      score = '★ 0';
+    }
     else need = 18 + Math.floor(30 * difficulty()) + (challengeLevel.g ? 5 : 0);
   }
   function lose(reason) {
@@ -398,12 +401,12 @@ window.MochiScene = ({
     if (won) {
       datos.e[nivel] = Math.max(datos.e[nivel] || 0, e);
       if (nivel === datos.n && (session.laps || nivel < 20)) datos.n++;
-      fuegos(nivel % 4 === 0 ? 16 : 8);
+      fuegos(nivel % AJ.porMundo === 0 ? 16 : 8);
     }
     if (session.save(nivel,e,game==='bouncing-ball'?points:0)) return;
-    $('fin').className = 'capa on ' + (won ? 'gana' : 'pierde') + (won && nivel % 4 === 0 ? ' copon' : '');
+    $('fin').className = 'capa on ' + (won ? 'gana' : 'pierde') + (won && nivel % AJ.porMundo === 0 ? ' copon' : '');
     $('ftit').textContent = won
-      ? nivel % 4 === 0
+      ? nivel % AJ.porMundo === 0
         ? t('¡Mundo completo!', 'World complete!')
         : t('¡Ganaste!', 'You won!')
       : t('¡Casi!', 'So close!');
@@ -449,12 +452,13 @@ window.MochiScene = ({
     }
     if (messageTime > 0) {
       ctx.textAlign = 'center';
+      const messageY = starPatrol ? h - 64 : h * 0.28;
       ctx.font = '600 ' + Math.min(w * 0.1, 48) + 'px Fredoka';
       ctx.lineWidth = 5;
       ctx.strokeStyle = '#253961';
       ctx.fillStyle = '#ffd84d';
-      ctx.strokeText(message, w * 0.5, h * 0.28);
-      ctx.fillText(message, w * 0.5, h * 0.28);
+      ctx.strokeText(message, w * 0.5, messageY, w * .88);
+      ctx.fillText(message, w * 0.5, messageY, w * .88);
       ctx.textAlign = 'start';
     }
   }
@@ -1062,99 +1066,12 @@ window.MochiScene = ({
   }
 
   function patrol(dt) {
-    x = clamp(px, 44, w - 44);
-    y = clamp(py, h * 0.36, h - 64);
-    for (let i = 0; i < 48; i++) circle((i * 43) % w, (i * 113 + elapsed * 26) % h, 2, '#ffffffbb');
-    if (spawn <= 0 && phase < need) {
-      const boss = phase === need - 1;
-      const center = challengeLevel.line ? w * (0.2 + (phase % 5) * 0.15) : phase % 3 === 0 ? w / 2 : random(44, w - 44);
-      const health = boss ? 6 + world + (challengeLevel.boss ? 10 : 0) : 1;
-      objects.push({ x: center, center, y: -33, boss, health, maxHealth: health, id: phase++ });
-      spawn = challengeLevel.line && phase % 5 ? 0.13 : 1.65 - difficulty() * 0.64;
-      if (challengeLevel.rain) bursts.push({ x: random(22,w-22), y: -20, meteor: true });
-    }
-    if (Math.floor(elapsed * 7) > Math.floor((elapsed - dt) * 7)) shots.push({ x, y: y - 35 });
-    for (const shot of shots) {
-      shot.y -= dt * 480;
-      circle(shot.x, shot.y, 8, '#aafce9');
-    }
-    for (const o of objects) {
-      const radius = o.boss ? (challengeLevel.boss ? 86 : 62) : 29;
-      o.y += dt * (o.boss ? 42 : 98 + difficulty() * 85);
-      if (o.boss) o.y = Math.min(h * 0.28, o.y);
-      const wave = Math.sin(elapsed * (1.6 + difficulty() * 1.5) + (challengeLevel.line ? 0 : o.id));
-      o.x = clamp(o.center + wave * w * (o.boss ? 0.23 : 0.08 + world * 0.027), radius, w - radius);
-      const shot = shots.find((s) => !s.used && Math.hypot(s.x - o.x, s.y - o.y) < radius + 10);
-      if (shot || boost) {
-        if (shot) shot.used = true;
-        o.health -= boost ? 2 : 1;
-        if (o.health <= 0) {
-          o.used = true;
-          points++;
-          stars++;
-          spark(o.x, o.y, '#ffdf72');
-          son.estrella();
-          if (!shield && stars >= 5) {
-            shield = 1;
-            stars = 0;
-          }
-          if (o.boss) {
-            finish(true, t('¡El marciano se rindió!', 'The alien surrendered!'));
-            return;
-          }
-          continue;
-        }
-      }
-      if (Math.hypot(x - o.x, y - o.y) < radius + 33 && !invulnerable) {
-        if (shield) {
-          shield--;
-          stars = 0;
-          invulnerable = 1.6;
-          son.golpe();
-        } else lose(t('Marcianos que faltan ', 'Aliens left ') + (need - points));
-        if (J.modo !== 'juega') return;
-      }
-      circle(o.x, o.y, radius, '#94dca6');
-      for (const side of [-1, 1]) {
-        circle(o.x + side * radius * 0.36, o.y - 5, radius * 0.28, '#fff');
-        circle(o.x + side * radius * 0.36, o.y - 5, radius * 0.14, '#1b3a4b');
-      }
-      circle(o.x, o.y + radius * 0.45, 5, '#176550');
-      if (o.boss)
-        rect(o.x - radius, o.y - radius - 10, (2 * radius * o.health) / o.maxHealth, 6, '#ffd84d', 3);
-    }
-    objects = objects.filter((o) => o.y < h + 80 && !o.used);
-    shots = shots.filter((o) => o.y > -10 && !o.used);
-    for (const gift of bursts) {
-      gift.y += dt * 180;
-      if (gift.meteor) {
-        circle(gift.x, gift.y - 12, 13, '#ff9c52');
-        circle(gift.x, gift.y, 17, '#df6543');
-        if (!invulnerable && Math.hypot(gift.x - x, gift.y - y) < 47) {
-          gift.used = true;
-          lose(t('¡Meteoro!', 'Meteor!'));
-        }
-        continue;
-      }
-      star(gift.x, gift.y, 14);
-      if (gift.y > y - 36 && Math.abs(gift.x - x) < 52 && !gift.used) {
-        stars++;
-        gift.used = true;
-        son.estrella();
-      }
-    }
-    bursts = bursts.filter((o) => !o.used && o.y < h);
-    art('rocket', x, y, 84);
-    if (friends) ctx.drawImage(friends.sprite(), x - 19, y - 22, 38, 38);
-    if (shield || invulnerable) {
-      ctx.strokeStyle = '#a4f7ff';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(x, y, 48, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    progress = points / need;
-    score = '★ ' + stars + ' · ' + points + '/' + need;
+    const top = w <= 700 ? 128 : 80;
+    x = clamp(px, 40, w - 40);
+    y = clamp(py, Math.max(h * .58, top + (h - top) * .55), h - 46);
+    const status = starPatrol.play(dt, x, y, boost > 0, invulnerable > 0);
+    score = status.score;
+    progress = status.progress;
   }
   const games = { flight, blocks, 'bouncing-ball': bouncing, 'color-balloons': balloons, stars: patrol };
   function actualiza(dt) {
@@ -1184,7 +1101,7 @@ window.MochiScene = ({
     extra = Math.max(0, extra - dt);
     messageTime = Math.max(0, messageTime - dt);
     if (game==='blocks') landscape();
-    else if (game!=='flight') rect(0, 0, w, h, game === 'stars' ? '#1f2a4d' : M[ORDEN[world]].c[1]);
+    else if (game==='color-balloons') rect(0, 0, w, h, M[ORDEN[world]].c[1]);
     games[game](dt);
     if (J.modo !== 'juega') return;
     for (const p of particles) {
@@ -1252,6 +1169,7 @@ window.MochiScene = ({
     key,
     // A missing illustration can still use the colored circle in art().
     assets: Promise.all(Object.values(images).map(img => img.decode?.().catch(() => {}))),
+    worlds: starPatrol?.worlds,
     portrait: MOCHI,
     resultData:()=>game==='blocks'?picture.map(o=>!!o.used):null,
     restoreResult(data) {
