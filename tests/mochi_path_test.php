@@ -51,6 +51,12 @@ foreach (['2026-12-29','2026-12-30',$day] as $d) {
     $path->word(1,'en','water',1,$d);
 }
 $test($path->progress(1)['words']===1,'One bilingual concept');
+$test($path->ladder(1)['counts']===[1,0,0,0],'Both languages count as one at the first step');
+for ($i=0;$i<3;$i++) $path->word(1,'es','agua',2,$day);
+$test($path->ladder(1)['counts']===[1,0,0,0],'No word promotion on repetitions in one day');
+foreach (['2026-12-29','2026-12-30',$day] as $d) $path->word(1,'en','water',2,$d);
+$test($path->ladder(1)['counts']===[1,1,0,0],'The most advanced step wins');
+$test(count($path->ladder(1)['entries'])===2,'Each language keeps its own record');
 for ($i=1;$i<50;$i++) $db->exec("INSERT INTO mochi_word_review VALUES(1,'word$i',2)");
 foreach (range(1,12) as $goal) {
     foreach (['2026-12-29','2026-12-30',$day] as $d) $path->mark(1,1,$goal,$d);

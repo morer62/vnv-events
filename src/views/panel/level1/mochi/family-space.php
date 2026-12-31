@@ -105,7 +105,7 @@ header('Cache-Control: private, no-store');
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=space-1') ?>"></script>
     <?php endif ?>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=path-1') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=path-2') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
     <?php if ($section==='routines'): ?>
@@ -139,12 +139,12 @@ header('Cache-Control: private, no-store');
         <div class="nin">
         <?php foreach ($profiles as $child):
             $summary=$stats->summary($ownerId,(int)$child['id']);
-            $words=count(array_filter($summary['words'],static fn($word)=>$word['review']===2));
+            $words=$learning->ladder((int)$child['id'])['counts'][0];
         ?>
             <a class="profile" href="<?= $path('child',(int)$child['id']) ?>"><?= $avatar($child) ?>
                 <strong><?= $esc($child['display_name']) ?></strong>
                 <span class="dato"><?= $pathLabel($learning->progress((int)$child['id'])) ?></span>
-                <span class="dato"><?= $t('Hoy','Today') ?>: <?= $summary['today']['minutes'] ?> min · <?= $words ?> <?= $t('palabras nuevas','new words') ?></span>
+                <span class="dato"><?= $t('Hoy','Today') ?>: <?= $summary['today']['minutes'] ?> min · <?= $words ?> <?= $t('palabras comprobadas','words checked') ?></span>
             </a>
         <?php endforeach ?>
             <a class="mas" href="<?= $path('add') ?>">+ <?= $t('Agregar un niño','Add a child') ?></a>
