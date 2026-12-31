@@ -38,7 +38,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#FBF7EF">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=space-2">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=space-3">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
@@ -47,9 +47,9 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=lot-4" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=locale-1" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/reader.css') ?>?v=bedtime-1">
-    <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=locale-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=space-3" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=shelf" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/dj.js') ?>?v=space-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/dj.js') ?>?v=space-3" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/draw.css') ?>?v=shelf-20261230">
     <script src="<?= MochiPlaySite::path('mochi/ink.js') ?>?v=play-20261230b" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/draw-art.js') ?>?v=4" defer></script>
@@ -57,7 +57,12 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <script src="<?= MochiPlaySite::path('mochi/draw.js') ?>?v=free-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=space-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=nav-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=space-2"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
+    <?php if ($child): ?>
+        <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/routines.css') ?>?v=space-3">
+        <script src="<?= MochiPlaySite::path('mochi/space-icons.js') ?>?v=3" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/routines.js') ?>?v=space-3" defer></script>
+    <?php endif ?>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=space-3"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

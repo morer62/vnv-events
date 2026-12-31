@@ -72,10 +72,14 @@
   const inicio = () => {
     queue.then(() => window.frameElement?.dispatchEvent(new Event('workshop-exit')));
   };
-  let resize = null, canvasObserver = null, paintSheet = null;
+  let resize = null, canvasObserver = null, paintSheet = null, saveDrawing = null;
   window.addEventListener('resize', () => resize?.());
   window.addEventListener('message', (event) => {
     if (event.origin !== window.origin || event.source !== parent) return;
+    if (event.data?.type==='routine' && event.data.paused) {
+      saveDrawing?.();
+      A?.suspend();
+    } else if (event.data?.type==='routine') A?.resume();
     if (event.data?.type === 'back') $('v').click();
     if (event.data?.type === 'language' && config.entry === 'paint' && ['es', 'en'].includes(event.data.language)) {
       document.documentElement.lang = event.data.language;
@@ -337,6 +341,7 @@
     canvasObserver = null;
     $('t').textContent = t;
     paintSheet = null;
+    saveDrawing = null;
     m.innerHTML = h;
     atras = at;
     m.className = /class="(bolas|fich|preg)"/.test(h) && !fijo ? 'cen' : '';
@@ -640,6 +645,7 @@
         done: done ? 1 : 0,
       });
     };
+    saveDrawing=save;
     const di_ = () => {
       const D = Math.min(2, devicePixelRatio || 1),
         r = c.getBoundingClientRect(),

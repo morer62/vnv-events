@@ -15,7 +15,7 @@ final class MochiFamilyDeletion
         'mochi_flight','mochi_friends','mochi_game_levels','mochi_leap_attempts',
         'mochi_leap_help','mochi_leap_progress','mochi_level_positions','mochi_level_resets',
         'mochi_play_sessions','mochi_rounds','mochi_science_photos','mochi_seed_reminders',
-        'mochi_skills','mochi_usage_days','mochi_video_options','mochi_voice_turns',
+        'mochi_routines','mochi_skills','mochi_usage_days','mochi_video_options','mochi_voice_turns',
         'mochi_word_review','mochi_workshop','mochi_workshop_log',
     ];
 

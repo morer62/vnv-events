@@ -14,6 +14,7 @@ $profilesById=array_column($profiles,null,'id');
 $p=$profilesById[$id]??null;
 $sections=[
     'progress'=>[$t('Cómo va','How it’s going'),'ava','#DCEBE1'],
+    'routines'=>[$t('Horarios','Routines'),'hor','#A9D0EA'],
     'science'=>[$t('Ciencias','Science'),'cie','#BFE2F5'],
     'creations'=>[$t('Sus creaciones','Creations'),'cre','#C9BDEB'],
     'videos'=>['Videos','vid','#F6D88A'],
@@ -70,6 +71,7 @@ if ($p) {
     $catalog=$library->catalog($ownerId);
     $approved=count(array_intersect_key($catalog,array_filter($options,static fn($v)=>$v['enabled'])));
     $pending=count($catalog)-$approved;
+    if (in_array($section,['routines','child'],true)) $routines=(new \App\Services\MochiRoutines($db))->list($id);
     if (in_array($section,['science','child'],true)) $science=$workshop->open($id);
     $minutes=$metrics['today']['minutes'];
 }
@@ -86,10 +88,14 @@ header('Cache-Control: private, no-store');
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=space-1') ?>"></script>
     <?php endif ?>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=space-2') ?>">
-    <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-1') ?>"></script><?php endif ?>
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=space-3') ?>">
+    <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
-    <script defer src="<?= $url('mochi/family-space.js?v=space-2') ?>"></script>
+    <?php if ($section==='routines'): ?>
+        <link rel="stylesheet" href="<?= $url('mochi/routines.css?v=space-3') ?>">
+        <script defer src="<?= $url('mochi/routines.js?v=space-3') ?>"></script>
+    <?php endif ?>
+    <script defer src="<?= $url('mochi/family-space.js?v=space-3') ?>"></script>
 </head>
 <body class="space" data-saved="<?= $t('Guardado','Saved') ?>" data-failed="<?= $t('No se pudo guardar. Revisa los datos e inténtalo de nuevo.','Could not save. Check the details and try again.') ?>">
 <header><div>
@@ -140,6 +146,7 @@ header('Cache-Control: private, no-store');
         <?php
         $subtitles=[
             'progress'=>$t('Hoy','Today').': '.$minutes.' min',
+            'routines'=>count(array_filter($routines,static fn($r)=>$r['on'])).' '.$t('activos','on'),
             'science'=>count((array)$science['runs']).' '.$t('proyectos','projects'),
             'creations'=>count($creations).' '.$t('creaciones','creations'),
             'videos'=>$pending?$pending.' '.$t('para aprobar','to approve'):$t('Todo al día','All set'),

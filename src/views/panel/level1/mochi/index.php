@@ -63,7 +63,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($inSpace && $action==='space-science') {
+        if ($inSpace && $action==='space-routine') {
+            $routineId=(new \App\Services\MochiRoutines((new \App\Repositories\Connection())->pdo()))->save($ownerId,$profileId,$_POST);
+            $notice=$panelText('Guardado','Saved');
+        } elseif ($inSpace && $action==='space-science') {
             $family->child($ownerId,$profileId);
             $op=(string)($_POST['operation']??'');
             if (!in_array($op,['start','steps','photo','note','finish','reopen','restart'],true)) throw new DomainException('Invalid action.');
@@ -185,7 +188,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
         if ($autosave) {
             header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['ok'=>true]);
+            echo json_encode(['ok'=>true,'routine'=>$routineId??null]);
             exit;
         }
         $_SESSION['mochi_parent_notice'] = $notice;

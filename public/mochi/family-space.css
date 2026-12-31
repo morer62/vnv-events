@@ -225,3 +225,12 @@ a{color:inherit;text-decoration:none}
 .fot .btn{margin-top:8px}
 .car form:has(input[name="steps[]"]){gap:0}
 .car textarea{width:100%;min-height:120px}
+
+.li>.li{border:0;flex:1;padding:0}
+#routine input[type=time]{min-width:0}
+#routine .hor>span{max-width:100%}
+#routine .hor input{max-width:100%}
+#routine .op.d7{margin:0}
+#routine .li{padding-inline:0}
+#routine .sw{width:58px}
+#routine .sw[aria-checked=true]::after{left:24px}

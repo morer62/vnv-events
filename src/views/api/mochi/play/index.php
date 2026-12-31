@@ -11,6 +11,12 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $action = (string)($_POST['action'] ?? '');
     $role = (string)($_GET['role'] ?? '');
+    if ($method==='POST' && $action==='routine-auth') {
+        MochiPlaySite::requireCsrf($_POST['csrf']??null);
+        (new MochiSoloService())->confirmRoutine((string)($_COOKIE['mochi_local']??''),(string)($_POST['password']??''));
+        echo json_encode(['ok'=>true]);
+        exit;
+    }
     if ($method==='POST' && $action==='workshop') {
         MochiPlaySite::requireCsrf($_POST['csrf']??null);
         $result=(new MochiSoloService())->workshop((string)($_COOKIE['mochi_local']??''),(string)($_POST['operation']??''),$_POST);
@@ -41,7 +47,7 @@ try {
                 : $solo->input($token,(string)($_POST['key'] ?? ''),(int)($_POST['revision'] ?? -1),(string)($_POST['input_id'] ?? ''),(int)($_POST['percent']??0),(string)($_POST['label']??''),(string)($_POST['image']??''),(string)($_POST['sequence']??''),isset($_POST['at'])?(int)$_POST['at']:null,(string)($_POST['game']??''));
         } else {
             $state = $solo->state($token,($_GET['playing']??'')==='1',($_GET['touch']??'')==='1',
-                isset($_GET['at'])?(int)$_GET['at']:null,($_GET['library']??'')==='1');
+                isset($_GET['at'])?(int)$_GET['at']:null,($_GET['library']??'')==='1',(string)($_GET['routine']??''));
         }
         $result=['ok'=>true,'state'=>$state];
         if ($method==='GET' && isset($_SESSION['mochi_solo']['child_id']) && empty($_SESSION['mochi_solo']['demo'])) {
