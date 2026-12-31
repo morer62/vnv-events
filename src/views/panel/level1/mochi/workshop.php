@@ -21,6 +21,19 @@ $wFields='<input type="hidden" name="csrf" value="'.$esc($csrf).'"><input type="
             ? $wT('Completado','Completed').' · '.$total.'/'.$total
             : $wT('Nivel','Level').' '.($completed+1).$wT(' de ',' of ').$total ?></p>
     <?php endforeach; ?>
+    <?php if ($wReport['crew']): ?>
+        <h3><?= $wT('Matemática en Pandilla Mochi',"Math in Mochi's Crew") ?></h3>
+        <?php foreach ([
+            'sum'=>['Sumas','Adding'], 'res'=>['Restas','Taking away'],
+            'mul'=>['Dobles y triples','Doubles and triples'], 'div'=>['Mitades y repartos','Halves and sharing'],
+        ] as $operation=>$title): ?>
+            <?php if (isset($wReport['crew'][$operation])): ?>
+                <?php $result=$wReport['crew'][$operation]; ?>
+                <p><?= $wT(...$title) ?>: <?= $wT('escogió bien','chose well') ?> <?= (int)$result['hits'] ?>
+                    <?= $wT('de','out of') ?> <?= (int)$result['attempts'] ?></p>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    <?php endif; ?>
     <h3><?= $wT('Ciencias en casa','Science at home') ?></h3>
     <form method="post">
         <?= $wFields ?>

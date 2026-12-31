@@ -281,18 +281,18 @@ async function create(p,name){
   await child.keyboard.press('Enter');
   await child.locator('.circle-card:focus').waitFor();
   const adventures=await child.locator('.circle-card').allTextContents();
-  assert.equal(adventures.length,15);
+  assert.equal(adventures.length,18);
   await child.locator('.child-shelf.games img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
-  assert.equal(adventures[0],'Bolita ArcoírisRebota, pinta y descubre la canción.');
+  assert.equal(adventures[3],'Bolita ArcoírisRebota, pinta y descubre la canción.');
   assert.deepEqual(await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game)),
-    ['arcoiris','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars']);
-  assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),5);
+    ['pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars']);
+  assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),6);
   await child.setViewportSize({width:390,height:844});
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
   assert.equal(await child.locator('.shelf-nav').count(),0);
   assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),3);
   await child.setViewportSize({width:768,height:1024});
-  assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),5);
+  assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),6);
   await child.setViewportSize({width:1024,height:768});
   await press(child,'[data-game="leap"]');
   const pond=child.frameLocator('iframe');
@@ -354,7 +354,8 @@ async function create(p,name){
       };
     },{once:true});
   });
-  for(const i of [1,2,3,4,5,6,7,8,9,12,13,14,15]) {
+  assert.equal(await child.locator('.game-new').count(),3);
+  for(const i of [1,2,3,4,5,6,7,8,9,10,11,12,15,16,17,18]) {
     const card=child.locator('.circle-card:nth-child('+i+')');
     const gameKey=await card.getAttribute('data-game');
     await card.click();
@@ -401,13 +402,14 @@ async function create(p,name){
     }
     await snap(child,'game-'+i);
     await game.locator('#volver').click();
-    if (!['arcoiris','neon','encierra','flight','fruit','buddies'].includes(gameKey)) {
+    if (!['arcoiris','neon','encierra','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey)) {
       if (gameKey==='aventura') await game.locator('body.menu #jugar').waitFor();
       await game.locator('#volver').click();
     }
     await child.locator('.circle-card').first().waitFor();
   }
-  assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
+  assert.equal(await child.locator('.game-new').count(),0);
+  assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures.map(label=>label.replace('¡Nuevo!','')));
   await press(child,'[data-game="brinca"]');
   await child.frameLocator('iframe').locator('#jugar').waitFor();
   await child.frameLocator('iframe').locator('#volver').click();
@@ -494,7 +496,7 @@ async function create(p,name){
   }
   await press(admin,'button[value=games]');
   await admin.locator('.circle-card').first().waitFor();
-  assert.equal(await admin.locator('.circle-card').count(),15);
+  assert.equal(await admin.locator('.circle-card').count(),18);
   await snap(admin,'games');
   assert.deepEqual(errors,[]);
   console.log('Family check: signup, two roles, profiles, video, games, adult session isolation OK.');

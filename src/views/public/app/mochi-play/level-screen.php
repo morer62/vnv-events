@@ -15,7 +15,7 @@ $pond = $game === 'leap';
 $endless = in_array($game, \App\Services\MochiActivities::ENDLESS, true);
 $laps = $child && in_array($game, \App\Services\MochiActivities::LAPS, true);
 $arcade = !$pond && !$endless && $game !== 'cars';
-$version = $game === 'stars' ? 'patrol-1' : 'lot-3';
+$version = $game === 'stars' ? 'patrol-1' : 'lot-4';
 header('Permissions-Policy: camera=(), microphone='.($child ? '(self)' : '()').', geolocation=()');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Cache-Control: private, no-store');
@@ -26,17 +26,20 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=patrol-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=lot-4">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=scale-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=<?= $version ?>" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=lot-4" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>
         <?php endif; ?>
         <script src="<?= $base ?>arcade-scene.js?v=<?= $version ?>" defer></script>
     <?php else: ?>
+        <?php if ($game === 'lengua'): ?>
+            <script src="<?= $base ?>matter.js?v=0.20.0" defer></script>
+        <?php endif; ?>
         <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $version ?>" defer></script>
     <?php endif; ?>
 </head>
@@ -44,7 +47,7 @@ header('Cache-Control: private, no-store');
 <?php if ($pond): ?>
     <template id="boards"><?= htmlspecialchars(file_get_contents(dirname(__DIR__,5).'/content/mochi/pond.json'), ENT_QUOTES, 'UTF-8') ?></template>
 <?php endif; ?>
-<canvas id="c" tabindex="0" aria-label="<?= $game === 'stars' ? ($english ? 'Star Patrol' : 'Patrulla estelar') : ($pond ? ($english ? 'Lily Leap' : 'Salta hojas') : ($english ? 'Cars' : 'Carritos')) ?>"></canvas>
+<canvas id="c" tabindex="0" aria-label="<?= \App\Services\MochiGameLevels::NAMES[$game][(int)$english] ?>"></canvas>
 <div class="hud">
  <button class="volver" id="volver"><svg width="24" height="20" viewBox="0 0 24 20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 3 10l7 7M4 10h18"/></svg><span></span></button>
 <?php if ($laps): ?><b class="tope" id="lugar"></b><?php endif; ?>

@@ -488,6 +488,12 @@ final class MochiSoloService
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiChallenges($this->db()))->fly($profile,$state,$key,$percent);
                 $event['type']=$key;
+            } elseif ($key==='crew-gate') {
+                if (!$persist || $gameKey!=='pandilla' || !isset($state['map_level']) ||
+                    !in_array($label,['sum','res','mul','div'],true) || !in_array($percent,[0,1],true)) {
+                    throw new DomainException('Invalid gate result.');
+                }
+                $event=['type'=>'crew_gate','requested'=>$label,'correct'=>$percent,'assisted'=>null];
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && (
                 ($key==='friend-choose' && in_array($state['content'],MochiActivities::LAPS,true))
                 || (in_array($state['content'],MochiActivities::ENDLESS,true)
@@ -715,7 +721,7 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=$key==='map-result'?$percent:max($percent,$state['progress'][$progressKey]??0);
                     }
-                    $levelFinished=$key==='friend-advance' && ((int)$label%5===0 || in_array($game,['neon','aventura','encierra','arcoiris','flight','fruit','buddies'],true));
+                    $levelFinished=$key==='friend-advance' && ((int)$label%5===0 || (in_array($game,MochiActivities::ENDLESS,true) && !in_array($game,['brinca','fila'],true)));
                     $atBoundary=$event['type']==='rest' || $levelFinished
                         || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
                         || ($state['phase']==='VIDEO' && $percent===100);

@@ -8,7 +8,7 @@ use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/MochiFamilyService', 'Services/MochiLesson',
     'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiGameLevels','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
-    'Services/MochiSoloService'] as $file) {
+    'Services/MochiWorkshop','Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
 
@@ -83,6 +83,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/arcade-levels.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/adventure-laps.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight-endless.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/adventure-lot-3.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/three-games.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/workshop.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/guide-voice.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
@@ -240,6 +241,26 @@ $reportA = $parent->report($a, $profileA, $from, $to);
 $reportB = $parent->report($b, $profileB, $from, $to);
 check(str_contains($reportA, 'Child A') && !str_contains($reportA, 'Child B'), 'First family report isolated');
 check(str_contains($reportB, 'Child B') && !str_contains($reportB, 'Child A'), 'Second family report isolated');
+// A crew gate must be counted once, for its own child and only in the current week.
+$play = static function(string $key, int $correct=0, string $label='', string $id='') use ($solo,$tokenA): void {
+    $solo->input($tokenA,$key,$solo->state($tokenA)['revision'],$id ?: bin2hex(random_bytes(18)),
+        $correct,$label,'','',null,in_array($key,['pandilla','home'],true) ? '' : 'pandilla');
+};
+$play('home');
+$play('pandilla');
+$play('map-start',0,'1');
+$gate=bin2hex(random_bytes(18));
+$play('crew-gate',1,'sum',$gate);
+$play('crew-gate',1,'sum',$gate);
+$play('crew-gate',0,'sum');
+$play('crew-gate',1,'div');
+$db->exec("UPDATE mochi_play_events SET happened_at=happened_at-864000 WHERE requested='div' AND event_type='crew_gate'");
+$workshop=new \App\Services\MochiWorkshop($db);
+$crew=$workshop->report($profileA)['crew'];
+check(count($crew)===1 && (int)$crew['sum']['hits']===1 && (int)$crew['sum']['attempts']===2,'Weekly gates exclude retries and past weeks');
+check($workshop->report($profileB)['crew']===[],'Crew results are private to each profile');
+blocked(fn()=>$play('crew-gate',2,'sum'),'Invalid gate score');
+blocked(fn()=>$play('crew-gate',1,'other'),'Unknown mathematics group');
 $parent->control($a, $sessionA, 'end');
 check($parent->live($a) === [], 'No first family session after ending it');
 $_SESSION = $contextB;

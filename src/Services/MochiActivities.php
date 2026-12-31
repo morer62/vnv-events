@@ -9,6 +9,7 @@ use PDO;
 final class MochiActivities
 {
     public const GAMES = [
+        'pandilla'=>['¡Vamos!',"Let's go!"], 'memoria'=>['¡Mira!','Look!'], 'lengua'=>['¡Pum!','Pop!'],
         'arcoiris'=>['¡Color!','Color!'], 'fruit'=>['¡Pum!','Pop!'], 'buddies'=>['¡Pum!','Pop!'],
         'neon'=>['¡YA!','Go!'], 'aventura'=>['¡Vuela!','Fly!'], 'encierra'=>['¡Para!','Stop!'],
         'brinca'=>['¡Salta!','Jump!'], 'fila'=>['¡Vamos!','Go!'],
@@ -20,11 +21,12 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
-    public const ENDLESS=['brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'];
+    public const ENDLESS=['pandilla','memoria','lengua','brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'];
     public const LAPS=['cars','bouncing-ball','blocks','color-balloons','leap','stars'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600,0];
 
     public const LEVELS = [
+        'pandilla'=>0,'memoria'=>0,'lengua'=>0,
         'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,'arcoiris'=>0,'fruit'=>0,'buddies'=>0,
         'cars'=>20,'leap'=>0,'flight'=>0,'blocks'=>20,
         'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>0,
@@ -53,7 +55,7 @@ final class MochiActivities
                 $stars+=(int)$legacy->fetchColumn();
             }
             $result[$row['game']]=['percent'=>($completed%20)*5,'stars'=>$stars,
-                'levels'=>$completed,'total'=>null];
+                'levels'=>$completed,'total'=>null,'played'=>true];
         }
         foreach ((new MochiGameLevels($this->db))->overrides($profile) as $game=>$level) {
             $result[$game]??=['stars'=>0,'total'=>null];

@@ -40,7 +40,7 @@
   let stopFilm = null;
   const params = new URLSearchParams(location.search);
   let initialView = params.get('view');
-  let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight','fruit','buddies','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
+  let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
@@ -288,7 +288,7 @@
         loader.advance(20);
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'].includes(game))});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
@@ -308,6 +308,8 @@
       } else if (type==='friend-save' && !demo) {
         const {action,choice,record,flag}=event.data;
         input('friend-'+action,stars,{label:String(level),sequence:[choice,record,flag].join(':')});
+      } else if (type==='crew-gate' && !demo && game==='pandilla') {
+        input('crew-gate',Number(event.data.correct),{label:event.data.operation});
       } else if (type==='speak' && !demo) speak(event.data.word);
       else if (type==='map-exit' && !demo) input('map-exit');
       else if (type==='activity') activity=true;
@@ -408,7 +410,7 @@
   const artwork = key => {
     const image = node('img');
     image.alt = '';
-    image.src = base+'mochi/art/'+key+(['fruit','buddies'].includes(key)?'.png':'.webp');
+    image.src = base+'mochi/art/'+key+(['fruit','buddies','pandilla','memoria','lengua'].includes(key)?'.png':'.webp');
     return image;
   };
   let page = 0;
@@ -545,6 +547,9 @@
       for (const [key,game] of Object.entries(window.MochiGames.games)) {
         const card=add(key,t(...game.title),artwork(game.art));
         card.dataset.game=key;
+        if (game.isNew && !state.map_progress?.[key]?.played) {
+          card.querySelector('.ring').append(node('span','game-new',t('¡Nuevo!','New!')));
+        }
         if (game.tip) {
           const tip=t(...game.tip);
           card.append(node('small','game-tip',tip));
@@ -887,7 +892,7 @@
       if (turns.length) turnTime = turns.at(-1).time;
     } catch {}
   }
-  const isGameAction = key => /^(friend-|map-|leap-|flight-|progress-|voice-|round-end$|home$)/.test(key);
+  const isGameAction = key => /^(crew-gate$|friend-|map-|leap-|flight-|progress-|voice-|round-end$|home$)/.test(key);
 
   function input(key,percent=0,extra={}) {
     if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
@@ -1045,7 +1050,7 @@
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       language = state?.language ?? language;
-      const progressOnly = data?.key==='practice' || data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
+      const progressOnly = data?.key==='crew-gate' || data?.key==='practice' || data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
       const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)

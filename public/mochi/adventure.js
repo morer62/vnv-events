@@ -1,6 +1,9 @@
 (() => {
   'use strict';
   const games={
+    pandilla:{title:['Pandilla Mochi',"Mochi's Crew"],art:'pandilla',tip:['Elige la puerta que da más.','Choose the gate that gives you more.'],isNew:true},
+    memoria:{title:['Memoria de Mochi','Mochi Memory'],art:'memoria',tip:['Encuentra las parejas.','Match the pairs.'],isNew:true},
+    lengua:{title:['La lengua de Mochi','Mochi Swing'],art:'lengua',tip:['Balancéate y tumba la torre.','Swing and topple the tower.'],isNew:true},
     arcoiris:{title:['Bolita Arcoíris','Rainbow Ball'],art:'arcoiris',tip:['Rebota, pinta y descubre la canción.','Bounce, paint and find the song.']},
     fruit:{title:['Fruta Pum','Fruit Pop'],art:'fruit',tip:['Junta tres frutas iguales.','Match three fruits.']},
     buddies:{title:['Bloquecitos','Block Buddies'],art:'buddies',tip:['Gira las piezas y llena filas.','Turn the pieces and fill rows.']},
