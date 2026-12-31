@@ -9,7 +9,7 @@ use DomainException;
 final class MochiPath
 {
     private const LAST_LEVEL = 10;
-    private const READY = 2;
+    private const READY = 4;
     private const GOALS = 14;
 
     public function __construct(private PDO $db) {}
@@ -306,10 +306,12 @@ final class MochiPath
             } else {
                 $answer=trim((string)($input['answer']??''));
                 $correct=$op==='answer' && mb_strtolower($answer)===mb_strtolower((string)$question['answer']);
+                $creative=$question['creative'] && $run['mode']==='practice';
+                if ($creative) $correct=$op==='answer' && $answer!=='' && mb_strlen($answer)<=1800;
                 $run['tries']++;
                 if ($correct || $run['tries']>=2 || $op==='skip') {
                     if (!$correct || $run['help']) $run['missed'][]=$item['goal'];
-                    elseif ($run['mode']!=='placement') {
+                    elseif (!$creative && $run['mode']!=='placement') {
                         if ($item['goal']===0) $this->word($id,$profile['language'],$question['word'],1,$day);
                         else $this->mark($id,$run['level'],$item['goal'],$day);
                     }
@@ -345,6 +347,10 @@ final class MochiPath
             $view['mode']=$run['mode'];
             $view['retry']=$run['tries']>0;
             $view['help']=$run['help'];
+            if ($question['creative'] && $run['mode']!=='practice') {
+                $question['creative']=false;
+                $question['prompt']=$lang?'Copy the sentence':'Copia la frase';
+            }
             $view['question']=$question;
             $view['area']=$curriculum['A'][intdiv($item['goal'],2)][$lang];
             $view['world']=$curriculum['N'][$run['level']-1]['m'][$lang];
