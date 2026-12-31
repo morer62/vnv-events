@@ -1,34 +1,55 @@
 'use strict';
 window.MochiScene = ({
-  $,
-  cv,
-  g,
-  LANG,
-  calma,
-  datos,
-  session,
-  nota,
-  ruido,
-  son,
-  ESC,
-  escucha,
-  rr,
-  gr,
-  rad,
-  sp,
-  S,
-  bola,
-  M,
-  azar,
-  ORDEN,
-  IC,
-  fuegos,
-  settings,
-  audio,
-  friends,
+  $, cv, g, LANG, calma, datos, session, nota, ruido, son, ESC, escucha, rr, gr, rad,
+  sp, S, bola, M, azar, ORDEN, musica, audio, friends, difficulty, settings,
 }) => {
-  const { T, AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait } =
-    friends;
+  const { AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait, corazones } = friends;
+  const { dif, sabor, nomS } = difficulty;
+  const T = {
+    ...friends.T,
+    ...(LANG === 'es'
+      ? {
+          ya: '¡Salta!',
+          luz: '¡Se prendió!',
+          abre: '¡Ábrete!',
+          sigue: 'Desde la bandera',
+        }
+      : {
+          ya: 'Jump!',
+          luz: 'Lights on!',
+          abre: 'Open up!',
+          sigue: 'Back to the flag',
+        }),
+  };
+  const AJ = {
+    porMundo: 4,
+    get niveles() {
+      return Math.ceil((datos.n + 80) / 20) * 20;
+    },
+    g: 48.9,
+    salta: 14.7,
+    muelle: 20.6,
+    vel: (n) => 5.6 + 3.6 * (1 - Math.exp(-n / 45)), // sube siempre, cada vez más suave: nunca se vuelve imposible
+    dura: (n) => 16 + Math.min(20, n * 0.5), // segundos por nivel
+    calma: (n) => 0.42 + 0.62 * Math.exp(-n / 22), // respiro entre retos
+    cargaEscudo: 12,
+    paradaCada: 5,
+  };
+  const SAB = [
+      [3, '¡Lluvia de púas!', 'Spike rain!', { op: ['pincho', 'dobles'] }],
+      [3, '¡Cuántos resortes!', 'So many springs!', { op: ['muelle'] }],
+      [4, '¡Arriba, arriba!', 'Up, up, up!', { op: ['escalera', 'mesa'] }],
+      [6, '¡Abejas traviesas!', 'Cheeky bees!', { op: ['abeja'] }],
+      [7, '¡Puentes en el aire!', 'Bridges in the air!', { op: ['puentes'] }],
+      [8, '¡A toda velocidad!', 'Full speed!', { v: 1.12 }],
+      [9, '¡Botones de luz!', 'Light buttons!', { op: ['boton', 'puerta'] }],
+      [11, '¡Agacha la cabeza!', 'Duck your head!', { op: ['colgado', 'tunel'] }],
+    ],
+    GRAN = { v: 1.05, largo: 1.2 };
+  difficulty.configure(SAB, GRAN);
+  const hx = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)),
+    mez = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
+    cs = (a) => `rgb(${a.map(Math.round)})`;
   sp('abeja', 220, 206, (x) => {
     x.fillStyle = '#ffffffc8';
     for (const [a, r] of [
@@ -71,33 +92,6 @@ window.MochiScene = ({
     x.quadraticCurveTo(64, 134, 78, 142);
     x.stroke();
   });
-  const PRUEBA = {
-    paso1,
-    crea,
-    gana_,
-    nivelDe,
-    get L() {
-      return L;
-    },
-  };
-
-  const AJ = {
-    porMundo: 4,
-    get niveles() {
-      return Math.ceil(Math.max(datos.n, 1) / 20) * 20;
-    },
-    g: 48.9,
-    salta: 14.7,
-    muelle: 20.6,
-    vel: (n) => 5.6 + 3.6 * (1 - Math.exp(-n / 45)), // sube siempre, cada vez más suave: nunca se vuelve imposible
-    dura: (n) => 16 + Math.min(20, n * 0.5), // segundos por nivel
-    calma: (n) => 0.42 + 0.62 * Math.exp(-n / 22), // respiro entre retos
-    cargaEscudo: 12,
-    paradaCada: 5,
-  };
-  const hx = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)),
-    mez = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
-    cs = (a) => `rgb(${a.map(Math.round)})`;
   let W,
     H,
     D,
@@ -105,6 +99,7 @@ window.MochiScene = ({
 
   /* ============ PASO DE FÍSICA: el mismo para el niño y para el programa que comprueba cada nivel ============ */
   const PA = 1 / 120; // paso fijo: el juego se comporta igual en cualquier pantalla
+  const hay = (p, s) => !p.luz || s.luz >= p.luz; // las plataformas de luz solo existen si ya piso su boton
   const enX = (e, x) => e.x + (e.x - x) * 0.35;
   function paso1(s, brinca, L, dt) {
     s.ev = null;
@@ -126,7 +121,14 @@ window.MochiScene = ({
       let t = null;
       if (s.vy <= 0) {
         for (const p of L.pl)
-          if (s.x + 0.34 > p.x && s.x - 0.34 < p.x + p.w && s.y >= p.y - 0.3 && y <= p.y && (!t || p.y > t.y))
+          if (
+            hay(p, s) &&
+            s.x + 0.34 > p.x &&
+            s.x - 0.34 < p.x + p.w &&
+            s.y >= p.y - 0.3 &&
+            y <= p.y &&
+            (!t || p.y > t.y)
+          )
             t = p;
       }
       if (t) {
@@ -135,6 +137,10 @@ window.MochiScene = ({
         s.suelo = true;
         s.p = t;
         s.ev = 'cae';
+        if (t.bt && !(s.luz >= t.bt)) {
+          s.luz = t.bt;
+          s.ev = 'boton';
+        }
       } else if (y <= 0) {
         s.y = 0;
         s.vy = 0;
@@ -151,13 +157,19 @@ window.MochiScene = ({
         s.ev = 'muelle';
       }
     for (const p of L.pl)
-      if (s.x + 0.33 > p.x && s.x - 0.2 < p.x + 0.5 && s.y < p.y - 0.3 && s.y + 0.7 > p.y - p.h) {
+      if (hay(p, s) && s.x + 0.33 > p.x && s.x - 0.2 < p.x + 0.5 && s.y < p.y - 0.3 && s.y + 0.7 > p.y - p.h) {
         s.ev = 'muere';
         s.con = p;
         return;
       }
     for (const h of L.pi)
-      if (s.x + 0.24 > h.x && s.x - 0.24 < h.x + h.w && s.y < h.y1 && s.y + 0.66 > h.y0) {
+      if (
+        !(h.pu && s.luz >= h.pu) &&
+        s.x + 0.24 > h.x &&
+        s.x - 0.24 < h.x + h.w &&
+        s.y < h.y1 &&
+        s.y + 0.66 > h.y0
+      ) {
         s.ev = 'muere';
         s.con = h;
         return;
@@ -184,7 +196,14 @@ window.MochiScene = ({
         return r.reverse();
       }
       if (a.i > N) continue;
-      const k = a.i + '|' + Math.round(a.s.y * 16) + '|' + Math.round(a.s.vy * 3) + (a.s.suelo ? 's' : '');
+      const k =
+        a.i +
+        '|' +
+        Math.round(a.s.y * 16) +
+        '|' +
+        Math.round(a.s.vy * 3) +
+        (a.s.suelo ? 's' : '') +
+        (a.s.luz || 0);
       if (v.has(k)) continue;
       v.add(k);
       for (const b of a.s.suelo ? [1, 0] : [0]) {
@@ -203,11 +222,13 @@ window.MochiScene = ({
     return null;
   }
   /* ============ NIVELES INFINITOS ============ */
-  function crea(n, sem) {
-    const R = azar(n * 7919 + sem * 131 + 5),
-      v = AJ.vel(n),
-      L = { n, v, pl: [], pi: [], sp: [], en: [], mo: [], ck: [0] },
-      fin = v * AJ.dura(n);
+  function crea(N, sem) {
+    const n = dif(N),
+      sa = sabor(N),
+      R = azar(N * 7919 + sem * 131 + 5),
+      v = AJ.vel(n) * (sa.v || 1),
+      L = { n: N, v, pl: [], pi: [], sp: [], en: [], mo: [], ck: [0], bt: 0 },
+      fin = v * AJ.dura(n) * (sa.largo || 1);
     let x = v * 1.5,
       ult = '';
     const T_ = (t) => v * t,
@@ -295,6 +316,47 @@ window.MochiScene = ({
         for (let i = 0; i < 3; i++) mon(x + w * (0.2 + i * 0.3), 0.55);
         x += w;
       },
+      boton() {
+        const i = ++L.bt,
+          b = pl(x, 1.05, 1, 1);
+        b.bt = i;
+        x += 1.05;
+        const w0 = T_(0.42);
+        pl(x, w0, 1, 1);
+        x += w0;
+        const a = x,
+          h1 = T_(0.36),
+          w1 = T_(0.5 + Math.max(0, 0.2 - n * 0.004)),
+          h2 = T_(0.36),
+          p = pl(x + h1, w1, 1.7, 0.24);
+        p.luz = i;
+        for (let q = 0; q < 3; q++) mon(x + h1 + w1 * (0.2 + q * 0.3), 2.3);
+        x += h1 + w1 + h2;
+        if (n > 17 && R() < 0.5) {
+          const h = T_(0.3),
+            w2 = T_(0.5);
+          const p2 = pl(x, w2, 2.2, 0.24);
+          p2.luz = i;
+          x += w2 + h2;
+        }
+        for (let q = a + 0.15; q < x - 0.75; q += 0.62) pin(q, 1);
+        const w3 = T_(0.5);
+        pl(x, w3, 1, 1);
+        x += w3;
+      },
+      puerta() {
+        const i = ++L.bt,
+          b = pl(x, 1.05, 1, 1);
+        b.bt = i;
+        x += 1.05 + T_(0.85);
+        L.pi.push({ x, w: 0.55, y0: 0, y1: 12, t: 'puerta', pu: i });
+        for (let q = 0; q < 3; q++) mon(x + 1 + q * 0.7, 0.55);
+        x += 0.6 + T_(0.25);
+        if (n > 14 && R() < 0.5) {
+          pin(x + T_(0.2), 1);
+          x += T_(0.35);
+        }
+      },
       tunel() {
         const w = T_(1.5);
         pl(x, w, 1, 1);
@@ -306,14 +368,17 @@ window.MochiScene = ({
     const op = ['pincho', 'pincho', 'mesa'];
     if (n > 1) op.push('escalera', 'muelle');
     if (n > 2) op.push('dobles', 'abeja');
+    if (N > 2) op.push('boton');
     if (n > 3) op.push('puentes', 'puentes');
+    if (N > 4) op.push('puerta', 'boton');
     if (n > 5) op.push('colgado', 'abeja', 'escalera');
     if (n > 9) op.push('tunel', 'puentes', 'dobles');
     while (x < fin) {
       L.ck.push(x - v * AJ.calma(n) * 0.9);
       let q;
-      do q = op[(R() * op.length) | 0];
-      while (q === ult && R() < 0.8);
+      do q = sa.op && R() < 0.6 ? sa.op[(R() * sa.op.length) | 0] : op[(R() * op.length) | 0];
+      while (q === ult && R() < (sa.op ? 0.35 : 0.8));
+      if (N > 2 && !L.bt && x > fin * 0.42) q = N > 4 && N % 2 ? 'puerta' : 'boton';
       ult = q;
       C[q]();
       x += T_(AJ.calma(n) + 0.3);
@@ -337,15 +402,7 @@ window.MochiScene = ({
         return (hechos[n] = L);
       }
     }
-    const safe = crea(n, 40);
-    safe.pi = [];
-    safe.pl = [];
-    safe.sp = [];
-    safe.en = [];
-    safe.sol = gana_(safe);
-    safe.K = 5;
-    safe.ck = [0];
-    return (hechos[n] = safe);
+    return (hechos[n] = nivelDe(Math.max(1, n - 1)));
   }
   /* ============ JUEGO ============ */
   const J = {
@@ -379,7 +436,6 @@ window.MochiScene = ({
     L.en.forEach((e) => (e.f = 0));
     Object.assign(J, {
       modo: 'juega',
-      ac: 0,
       s: { x: -L.v * 1.2, y: 0, vy: 0, suelo: true, p: null },
       ck: 0,
       golpes: 0,
@@ -400,10 +456,11 @@ window.MochiScene = ({
     if (session.restoring && datos.checkpoint && L.ck[datos.checkpoint] !== undefined) {
       J.ck = datos.checkpoint;
       J.s.x = L.ck[J.ck];
+      J.s.luz = L.pl.filter(p => p.bt && p.x < J.s.x).at(-1)?.bt || 0;
       L.mo.forEach((m) => (m.ok = m.x < J.s.x));
     }
     clear();
-    dice({ s: T.niv + ' ' + n, t: 1.3, g: 0.9 });
+    dice({ s: T.niv + ' ' + n, b: nomS(n), t: 1.3, g: 0.9 });
     cierra();
   }
   function cierra() {
@@ -419,12 +476,12 @@ window.MochiScene = ({
     L = nivelDe(n);
     L.mo.forEach((m) => (m.ok = 0));
     L.en.forEach((e) => (e.f = 0));
-    J.s = { x: -L.v * 1.1, y: 0, vy: 0, suelo: true, p: null };
-    J.ac = 0;
+    J.s = { x: -L.v * 1.1, y: J.s.y, vy: J.s.vy, suelo: J.s.y <= 0, p: null };
     J.ck = 0;
     J.golpes = 0;
     J.modo = 'juega';
     J.falla = null;
+    dice({ s: T.niv + ' ' + n, b: nomS(n), t: 1.4, g: 0.9 });
     if ((n - 1) % AJ.paradaCada === 0) {
       J.modo = 'parada';
       parada();
@@ -453,7 +510,7 @@ window.MochiScene = ({
   }
   function pierde() {
     const c = J.s.con;
-    if (J.inm > 0) return;
+    if (J.inm > 0 && c.t !== 'puerta') return;
     if (J.escudo > 0) {
       J.escudo--;
       J.inm = 1.3;
@@ -466,7 +523,7 @@ window.MochiScene = ({
       return;
     }
     J.modo = 'muere';
-    J.muere = 1;
+    J.muere = 1.25;
     J.falla = c;
     J.golpes++;
     J.sac = 0.3;
@@ -477,6 +534,7 @@ window.MochiScene = ({
   }
   function actualiza(dt) {
     J.t += dt;
+    musica();
     letreros(dt);
     J.sac = Math.max(0, J.sac - dt);
     J.sq = Math.max(0, J.sq - dt);
@@ -491,18 +549,18 @@ window.MochiScene = ({
     const s = J.s;
     if (J.pide > 0) {
       J.pide -= dt;
-      const v = escucha(dt);
+      const v = escucha();
       if (v || J.pide <= 0) {
         J.pide = 0;
         session.oye = false;
         $('pide').classList.remove('on');
         escudo(v ? 2 : 1);
       }
-    } else escucha(dt);
+    } else escucha();
     if (J.modo === 'muere') {
       if ((J.muere -= dt) <= 0) {
         const x = L.ck[J.ck];
-        J.s = { x: x, y: 0, vy: 0, suelo: true, p: null };
+        J.s = { x, y: 0, vy: 0, suelo: true, p: null, luz: L.pl.filter(p => p.bt && p.x < x).at(-1)?.bt || 0 };
         J.modo = 'juega';
         J.falla = null;
         J.giro = 0;
@@ -538,10 +596,6 @@ window.MochiScene = ({
       return;
     }
     if (J.modo !== 'juega') return;
-    if (J.sale > 0) {
-      J.sale -= dt;
-      return;
-    }
     J.buf -= dt;
     J.ac = Math.min(0.05, (J.ac || 0) + dt);
     while (J.ac >= PA) {
@@ -558,6 +612,15 @@ window.MochiScene = ({
         J.sq = -0.12;
         J.giro = (Math.round(J.giro / (Math.PI / 2)) * Math.PI) / 2;
         chispa(3, '#ffffffa0', { y: s.y + 0.1, vy: 2, r: 0.08 });
+      } else if (s.ev === 'boton') {
+        son.cae();
+        [659, 880, 1175].forEach((f, i) => nota(f, 0.22, 0.18, 'triangle', i * 0.07));
+        J.sq = -0.12;
+        J.giro = (Math.round(J.giro / (Math.PI / 2)) * Math.PI) / 2;
+        J.luzT = J.t;
+        chispa(14, ['#7df0a0', '#fff', '#ffd84d']);
+        if (nivel < 8)
+          dice({ s: L.pi.some((h) => h.pu === s.luz) ? T.abre : T.luz, t: 0.8, g: 0.55, c: '#ffd84d' });
       } else if (s.ev === 'muelle') {
         son.muelle();
         chispa(12, ['#ffd84d', '#fff']);
@@ -624,14 +687,7 @@ window.MochiScene = ({
       X = (x) => px + (x - s.x) * u,
       Y = (y) => sue - (y - J.camy) * u,
       sa = calma ? 0 : J.sac * u * 0.5;
-    g.setTransform(
-      1,
-      0,
-      0,
-      1,
-      Math.round((Math.random() - 0.5) * sa),
-      Math.round((Math.random() - 0.5) * sa),
-    );
+    g.setTransform(1, 0, 0, 1, Math.round((Math.random() - 0.5) * sa), Math.round((Math.random() - 0.5) * sa));
     g.fillStyle = gr(g, 0, 0, 0, sue, cs(cielo[0]), cs(cielo[1]), cs(cielo[2]));
     g.fillRect(-30, -30, W + 60, H + 60);
     const mun = J.t * 0 + s.x + nivel * 300;
@@ -694,7 +750,6 @@ window.MochiScene = ({
     g.fillRect(-30, y0, W + 60, H - y0 + 40);
     g.fillStyle = '#ffffff1c';
     for (let i = Math.floor((s.x - 8) / 2); i < s.x / 2 + W / u / 2 + 2; i++) {
-      g.beginPath();
       rr(g, X(i * 2) + u * 0.2, y0 + u * (0.62 + (i & 1) * 0.5), u * 1.1, u * 0.3, u * 0.12);
       g.fill();
     }
@@ -723,15 +778,7 @@ window.MochiScene = ({
       g.fillStyle = '#fff8';
       for (let i = 0; i < 3; i++) {
         g.beginPath();
-        g.ellipse(
-          x,
-          Y(1.8),
-          u * (0.9 - i * 0.2 + Math.sin(J.t * 5 + i) * 0.06),
-          u * (2.1 - i * 0.35),
-          0,
-          0,
-          7,
-        );
+        g.ellipse(x, Y(1.8), u * (0.9 - i * 0.2 + Math.sin(J.t * 5 + i) * 0.06), u * (2.1 - i * 0.35), 0, 0, 7);
         g.fill();
       }
       g.drawImage(S.estrella, x - u * 0.6, Y(2.4), u * 1.2, u * 1.2);
@@ -742,18 +789,92 @@ window.MochiScene = ({
           y = Y(p.y),
           wd = p.w * u,
           h = p.h * u;
+        if (p.luz) {
+          const on = s.luz >= p.luz;
+          if (!on) {
+            g.strokeStyle = '#ffffffa0';
+            g.lineWidth = u * 0.05;
+            g.setLineDash([u * 0.16, u * 0.14]);
+            rr(g, x, y, wd, h, h / 2);
+            g.stroke();
+            g.setLineDash([]);
+            continue;
+          }
+          const k = Math.min(1, (J.t - (J.luzT || 0)) * 5),
+            c = x + wd / 2;
+          g.shadowColor = '#ffe27a';
+          g.shadowBlur = u * 0.6;
+          g.fillStyle = gr(g, 0, y, 0, y + h, '#fff6b8', '#ffc21f');
+          rr(g, c - (wd / 2) * k, y, wd * k, h, h / 2);
+          g.fill();
+          g.shadowBlur = 0;
+          g.fillStyle = '#fff';
+          rr(g,
+            c - (wd / 2) * k + u * 0.1,
+            y + u * 0.03,
+            Math.max(0, wd * k - u * 0.2),
+            u * 0.06,
+            u * 0.03,
+          );
+          g.fill();
+          for (let i = 0; i < 3; i++) {
+            const a = x + wd * (0.2 + i * 0.3),
+              b = y + h + u * (0.22 + Math.sin(J.t * 5 + i) * 0.03);
+            g.strokeStyle = '#ffc21f';
+            g.lineWidth = u * 0.04;
+            g.beginPath();
+            g.moveTo(a, y + h);
+            g.lineTo(a, b);
+            g.stroke();
+            bola(g, a, b + u * 0.1, u * 0.12 * k, '#fffbe0', '#ffe27a', '#ffb703');
+          }
+          continue;
+        }
+        if (p.bt) {
+          const on = s.luz >= p.bt,
+            d = on ? u * 0.1 : Math.sin(J.t * 6) * u * 0.02;
+          g.fillStyle = '#0b1d3326';
+          g.fillRect(x + u * 0.1, y + h, wd - u * 0.2, u * 0.12);
+          g.shadowColor = on ? '#5fe08a' : '#ffd84d';
+          g.shadowBlur = u * 0.45;
+          g.fillStyle = on
+            ? gr(g, 0, y, 0, y + h, '#8ff0ac', '#2f9e66')
+            : gr(g, 0, y, 0, y + h, '#fff0a0', '#f2a900');
+          rr(g, x, y + d, wd, h - d, u * 0.18);
+          g.fill();
+          g.shadowBlur = 0;
+          g.strokeStyle = '#fff';
+          g.lineWidth = u * 0.07;
+          g.stroke();
+          g.strokeStyle = on ? '#fff' : '#7a4a00';
+          g.lineWidth = u * 0.13;
+          g.lineCap = g.lineJoin = 'round';
+          g.beginPath();
+          const c = x + wd / 2,
+            e = y + h / 2 + d / 2;
+          if (on) {
+            g.moveTo(c - u * 0.24, e);
+            g.lineTo(c - u * 0.06, e + u * 0.18);
+            g.lineTo(c + u * 0.26, e - u * 0.18);
+          } else {
+            g.moveTo(c, e - u * 0.24);
+            g.lineTo(c, e + u * 0.22);
+            g.moveTo(c - u * 0.2, e + u * 0.03);
+            g.lineTo(c, e + u * 0.23);
+            g.lineTo(c + u * 0.2, e + u * 0.03);
+          }
+          g.stroke();
+          continue;
+        }
         g.fillStyle = '#0b1d3326';
         g.fillRect(x + u * 0.1, y + h, wd - u * 0.2, u * 0.12);
         g.fillStyle = gr(g, 0, y, 0, y + h, t1, t2);
-        g.beginPath();
         rr(g, x, y, wd, h, u * 0.16);
         g.fill();
         g.fillStyle = t0;
-        g.beginPath();
         rr(g, x - u * 0.04, y - u * 0.03, wd + u * 0.08, u * 0.27, u * 0.13);
         g.fill();
         g.fillStyle = '#ffffff80';
-        g.beginPath();
         rr(g, x + u * 0.08, y + u * 0.01, wd - u * 0.16, u * 0.07, u * 0.04);
         g.fill();
       }
@@ -763,7 +884,6 @@ window.MochiScene = ({
           y = Y(z.y),
           k = Math.abs(s.x - z.x) < 1 && s.vy > 10 ? 0.55 : 0.3;
         g.fillStyle = '#c98a00';
-        g.beginPath();
         rr(g, x - u * 0.42, y - u * 0.14, u * 0.84, u * 0.16, u * 0.06);
         g.fill();
         g.strokeStyle = '#8a95a8';
@@ -772,20 +892,38 @@ window.MochiScene = ({
         for (let i = 0; i < 5; i++) g.lineTo(x + (i % 2 ? 1 : -1) * u * 0.2, y - u * (0.14 + (i * k) / 4));
         g.stroke();
         g.fillStyle = gr(g, 0, y - u * (k + 0.34), 0, y - u * k, '#fff3a8', '#ffc21f');
-        g.beginPath();
         rr(g, x - u * 0.48, y - u * (k + 0.32), u * 0.96, u * 0.22, u * 0.1);
         g.fill();
       }
     for (const h of L.pi)
       if (ve(h.x, h.w)) {
-        if (h.t === 'colgado') {
+        if (h.t === 'puerta') {
+          const on = s.luz >= h.pu,
+            k = on ? Math.min(1, (J.t - (J.luzT || 0)) * 3.5) : 0,
+            x = X(h.x),
+            wd = h.w * u,
+            al = u * 4.2,
+            y = Y(0) - al - k * al * 1.05;
+          g.fillStyle = '#ffffffd0';
+          g.fillRect(x - u * 0.12, Y(4.2) - u * 0.2, u * 0.12, u * 4.4);
+          g.fillRect(x + wd, Y(4.2) - u * 0.2, u * 0.12, u * 4.4);
+          g.save();
+          g.beginPath();
+          g.rect(x - u * 0.2, -50, wd + u * 0.4, Y(0) + 50);
+          g.clip();
+          g.fillStyle = gr(g, x, 0, x + wd, 0, '#ff9a8a', '#e5533d', '#b2341f');
+          g.fillRect(x, y, wd, al);
+          g.fillStyle = '#ffe0a8';
+          for (let i = 0; i < 7; i++) g.fillRect(x, y + (al * (i + 0.35)) / 7, wd, u * 0.16);
+          g.restore();
+          if (!on) bola(g, x + wd / 2, Y(1.1), u * 0.3, '#fff3a8', '#ffc21f', '#c98a00');
+        } else if (h.t === 'colgado') {
           const x = X(h.x),
             y = Y(h.y0),
             wd = h.w * u,
             k = Math.max(2, Math.round(h.w / 0.5)),
             a = wd / k;
           g.fillStyle = t1;
-          g.beginPath();
           rr(g, x - u * 0.1, -40, wd + u * 0.2, y - u * 0.5 + 40, u * 0.12);
           g.fill();
           g.fillStyle = t0;
@@ -830,7 +968,15 @@ window.MochiScene = ({
       const c = J.falla,
         cx = c.b !== undefined ? enX(c, s.x) : c.x + Math.min(c.w, 1) / 2,
         cy =
-          c.b !== undefined ? c.y : c.y0 !== undefined ? (c.t === 'colgado' ? c.y0 : c.y0 + 0.3) : c.y - 0.2;
+          c.t === 'puerta'
+            ? s.y + 0.4
+            : c.b !== undefined
+              ? c.y
+              : c.y0 !== undefined
+                ? c.t === 'colgado'
+                  ? c.y0
+                  : c.y0 + 0.3
+                : c.y - 0.2;
       g.strokeStyle = '#ff3b30';
       g.lineWidth = u * 0.11;
       g.beginPath();
@@ -911,12 +1057,20 @@ window.MochiScene = ({
     },
     tecla = (k) => {
       if (k === ' ' || k === 'Enter' || k === 'ArrowUp' || k === 'ArrowRight') {
-        toca();
+        brinca();
         return true;
       }
     },
     desliza = () => {};
-  addEventListener('keyup', suelta);
+  const PRUEBA = {
+    paso1,
+    crea,
+    gana_,
+    nivelDe,
+    get L() {
+      return L;
+    },
+  };
   let to = null;
   cv.addEventListener('pointerdown', (e) => {
     audio();
@@ -966,7 +1120,7 @@ window.MochiScene = ({
     resume() {
       J.modo = 'juega';
       J.sale = 0.6;
-      dice({ s: T.niv + ' ' + nivel, t: 1.2, g: 0.9 });
+      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       cv.focus({ preventScroll: true });
     },
     get test() {

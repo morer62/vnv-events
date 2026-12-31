@@ -39,7 +39,7 @@
   let stopFilm = null;
   const params = new URLSearchParams(location.search);
   let initialView = params.get('view');
-  let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
+  let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight','fruit','buddies','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
   const t = (es, en) => language === 'es' ? es : en;
   const node = (tag, cls = '', text = '') => {
@@ -53,7 +53,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace,.game-loading') || item.closest('.station') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace,.game-loading') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -272,7 +272,7 @@
         loader.advance(20);
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra','arcoiris','flight'].includes(game))});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
@@ -392,7 +392,7 @@
   const artwork = key => {
     const image = node('img');
     image.alt = '';
-    image.src = base+'mochi/art/'+key+'.webp';
+    image.src = base+'mochi/art/'+key+(['fruit','buddies'].includes(key)?'.png':'.webp');
     return image;
   };
   let page = 0;
@@ -442,12 +442,6 @@
     }
     panel.prepend(name,grid);
     return panel;
-  }
-
-  function openStation() {
-    shelf='games';
-    page=0;
-    input('station');
   }
 
   function pageButtons(current,total,go) {
@@ -521,7 +515,6 @@
       for (const [key,game] of Object.entries(window.MochiGames.games)) {
         const card=add(key,t(...game.title),artwork(game.art));
         card.dataset.game=key;
-        if (key==='arcoiris') add('station',t('La Estación de Mochi',"Mochi's Station"),artwork('station'));
         if (game.tip) {
           const tip=t(...game.tip);
           card.append(node('small','game-tip',tip));
@@ -582,7 +575,6 @@
     const message=t('¡Qué bien jugaste! Mochi va a descansar.','Great playing! Mochi is going to rest.');
     panel.append(artwork('sleep'),title(message));
     const actions=node('div','tour-actions');
-    if (state.time.refills) actions.append(button(t('Ganar más tiempo','Earn more time'),openStation,'primary'));
     actions.append(button(t('Inicio','Home'),()=>{
       if (state.phase==='REST') input('home');
       else render(true);
@@ -786,8 +778,7 @@
     el('reset').textContent = t('Cambiar nivel', 'Change level');
     el('session').textContent = child || !active ? '' : (state.demo ? t('Prueba · ', 'Demo · ') : '')
       + t('Día ', 'Day ') + state.lesson.day + ' · ' + Math.ceil(state.seconds_remaining / 60) + ' min';
-    const content = child && active && state.phase==='REST' ? restScreen() : child && active && ['STATION','MISSION','REWARD'].includes(state.phase)
-      ? window.MochiStation.station(state,{t,node,button,artwork,base,settings:state.settings,speak,report:input,stop:fn=>{stopFilm=fn;}})
+    const content = child && active && state.phase==='REST' ? restScreen()
       : child && active && state.phase==='STUDIO' && ['paint','write','science','numbers'].includes(state.content) ? workshop()
     : child && active && state.phase==='STUDIO' ? window.MochiStudio.play(state.content,{
       t,node,button,artwork,base,settings:state.settings,name:state.display_name,words:state.words,album:state.album,phrases:state.phrases,store:drawStore,templates:state.drawing_templates,
@@ -1008,6 +999,7 @@
         state={...state,phase:'HOME',content:null,game_map:null};
       }
       if (child && !previous && !initialView) restorePlace();
+      if (child && state.return_to_games && state.phase==='HOME') shelf='games';
       // On reload, apply pending levels before the workshop reads its saved progress.
       if (!stage.querySelector('section') && queued[0]?.key==='practice') return;
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
@@ -1033,7 +1025,11 @@
         catalog = false;
         films = false;
         selectedFilm = null;
-        if (child && ['STATION','MISSION','REWARD'].includes(state?.phase)) shelf='games';
+        if (child && ['STATION','MISSION','REWARD'].includes(state?.phase)) {
+          shelf='games';
+          input('home');
+          return;
+        }
         if (requestedGame && state?.status==='ACTIVE') {
           const section=['paint','write','science','numbers'].includes(requestedGame)?'studio':'games';
           if (state.phase==='HOME' && state.time.modules[section].seconds!==0) {
@@ -1197,11 +1193,7 @@
         render(true);
         speak(homeVoice);
       } else {
-        if (state.phase==='MISSION' || state.phase==='REWARD') {
-          input('station');
-          return;
-        }
-        lastActivity=state.content||'station';
+        lastActivity=state.content;
         returnVoice=paths[shelf]||homeVoice;
         if (state.content==='paint') shelf='';
         if (state.phase==='BOOK') window.MochiBooks.checkpoint?.();

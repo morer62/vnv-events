@@ -1,62 +1,49 @@
 'use strict';
 window.MochiScene = ({
-  $,
-  cv,
-  g,
-  LANG,
-  calma,
-  datos,
-  session,
-  nota,
-  ruido,
-  son,
-  ESC,
-  escucha,
-  rr,
-  gr,
-  rad,
-  sp,
-  S,
-  bola,
-  M,
-  azar,
-  ORDEN,
-  IC,
-  fuegos,
-  settings,
-  audio,
-  friends,
+  $, cv, g, LANG, calma, datos, session, nota, ruido, son, ESC, escucha, rr, gr, rad,
+  sp, S, bola, M, azar, ORDEN, musica, audio, friends, difficulty, settings,
 }) => {
-  const { T, AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait } =
-    friends;
-  const PRUEBA = {
-    get fr() {
-      return fr;
-    },
-    get ro() {
-      return ro;
-    },
-    get C() {
-      return C;
-    },
-    get F() {
-      return F;
-    },
+  const { AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait, corazones } = friends;
+  const { dif, sabor, nomS } = difficulty;
+  const T = {
+    ...friends.T,
+    ...(LANG === 'es'
+      ? {
+          ya: '¡Más!',
+          amigo: 'amigo',
+          amigos: 'amigos',
+          record: '¡Nuevo récord!',
+          mejor: 'Récord',
+        }
+      : {
+          ya: 'More!',
+          amigo: 'friend',
+          amigos: 'friends',
+          record: 'New record!',
+          mejor: 'Best',
+        }),
   };
-
   const AJ = {
     porMundo: 4,
     get niveles() {
-      return Math.ceil(Math.max(datos.n, 1) / 20) * 20;
+      return Math.ceil((datos.n + 80) / 20) * 20;
     },
-    paso: (n) => 0.125 + 0.165 * Math.exp(-n / 18), // segundos por casilla: cada nivel un poco más rápido
-    pide: (n) => Math.min(12, 4 + Math.floor(n / 2)), // frutas para pasar de nivel
-    piedras: (n) => (n < 3 ? 0 : Math.min(18, 2 + Math.floor((n - 3) * 0.9))),
+    paso: (n) => Math.max(0.12, (0.29 - 0.0072 * Math.min(24, dif(n))) * (sabor(n).p || 1)), // segundos por casilla: cada nivel un poco más rápido
+    pide: (n) => Math.min(14, 4 + Math.floor(dif(n) / 2.5)) + (sabor(n).f || 0), // frutas para pasar de nivel
+    piedras: (n) => (n < 3 ? 0 : Math.min(20, 2 + Math.floor((dif(n) - 3) * 0.7)) + (sabor(n).r || 0)),
     cerca: (n) => n >= 4, // antes del 4, sale por un lado y entra por el otro
     gracia: 0.17,
     vozCada: 5,
     paradaCada: 5,
   };
+  const SAB = [
+      [3, '¡Jardín de piedras!', 'Rock garden!', { r: 5 }],
+      [3, '¡Canasta llena!', 'Fill the basket!', { f: 4, d: 1 }],
+      [4, '¡Rapidito!', 'Quick, quick!', { p: 0.84 }],
+      [7, '¡Laberinto!', 'Maze!', { r: 9, p: 1.12 }],
+    ],
+    GRAN = { f: 3, r: 3, p: 0.93 };
+  difficulty.configure(SAB, GRAN);
   const hx = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)),
     mez = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
     cs = (a) => `rgb(${a.map(Math.round)})`;
@@ -321,17 +308,16 @@ window.MochiScene = ({
     }
     return v.size === C * F - l.length ? l : sem < 60 ? rocas(n, sem + 1) : [];
   }
-  let fruitRandom;
   function fruta(o = {}) {
     let x,
       y,
       g = 0;
     do {
-      x = (1 + fruitRandom() * (C - 2)) | 0;
-      y = (1 + fruitRandom() * (F - 2)) | 0;
+      x = (1 + Math.random() * (C - 2)) | 0;
+      y = (1 + Math.random() * (F - 2)) | 0;
     } while ((llena(x, y) || Math.abs(x - J.cu[0][0]) + Math.abs(y - J.cu[0][1]) < 3) && g++ < 200);
     let k;
-    do k = (fruitRandom() * 8) | 0;
+    do k = (Math.random() * 8) | 0;
     while (fr.some((f) => f.k === k));
     fr.push({ x, y, k, t: 0, ...o });
   }
@@ -342,7 +328,7 @@ window.MochiScene = ({
       [3, y],
       [2, y],
     ];
-    J.am = [datos.k, datos.k, datos.k];
+    J.am = [datos.k, (datos.k + 1) % AMIGOS.length, (datos.k + 2) % AMIGOS.length];
     J.d = [1, 0];
     J.q = [];
     J.k = 0;
@@ -353,7 +339,6 @@ window.MochiScene = ({
     nivel = n;
     talla();
     nace();
-    fruitRandom = azar(n * 6323 + 15);
     fr = [];
     ro = rocas(n);
     par = [];
@@ -371,8 +356,8 @@ window.MochiScene = ({
       num: 0,
     });
     fruta();
-    if (n > 5) fruta();
-    dice({ s: T.niv + ' ' + n, t: 1.3, g: 0.9 });
+    if (n > 5 || sabor(n).d) fruta();
+    dice({ s: T.niv + ' ' + n, b: nomS(n), t: 1.3, g: 0.9 });
     cierra();
   }
   function cierra() {
@@ -404,7 +389,6 @@ window.MochiScene = ({
     J.sale = Math.min(J.sale, 0.05);
     nota(520, 0.05, 0.06);
   }
-  /* dice la palabra con la voz del aparato */
   function habla(p) {
     if (!session.mudo && settings.guide_voice !== false) session.speak(p);
   }
@@ -450,7 +434,7 @@ window.MochiScene = ({
     const f = fr.find((f) => f.x === x && f.y === y);
     if (f) {
       fr.splice(fr.indexOf(f), 1);
-      J.am.push((fruitRandom() * Math.max(1, AMIGOS.filter((a) => a[0] <= datos.s).length)) | 0);
+      J.am.push((J.am[J.am.length - 1] + 1 + ((Math.random() * 8) | 0)) % AMIGOS.length);
       J.com++;
       J.crece = 1;
       son.estrella();
@@ -495,6 +479,7 @@ window.MochiScene = ({
   }
   function actualiza(dt) {
     J.t += dt;
+    musica();
     letreros(dt);
     J.sac = Math.max(0, J.sac - dt);
     for (const p of par) {
@@ -512,7 +497,7 @@ window.MochiScene = ({
     fr = fr.filter((f) => !f.oro || f.v > 0);
     if (J.pide > 0) {
       J.pide -= dt;
-      const v = escucha(dt);
+      const v = escucha();
       if (v || J.pide <= 0) {
         J.pide = 0;
         session.oye = false;
@@ -520,7 +505,7 @@ window.MochiScene = ({
         son.burbuja();
         for (let i = 0; i < (v ? 4 : 1); i++) fruta({ oro: 1, v: v ? 12 : 9 });
       }
-    } else escucha(dt);
+    } else escucha();
     if (J.modo === 'muere') {
       J.muere += dt;
       const n = J.cu.length;
@@ -557,8 +542,6 @@ window.MochiScene = ({
       }
       if (J.pasa <= 0 && J.cu.length <= 3) {
         nivel++;
-        nace();
-        fruitRandom = azar(nivel * 6323 + 15);
         J.com = 0;
         fr = [];
         fondo = null;
@@ -593,7 +576,6 @@ window.MochiScene = ({
     }
     pintaHud();
   }
-
   /* ============ PINTAR ============ */
   function talla() {
     D = Math.min(devicePixelRatio || 1, 2);
@@ -650,31 +632,26 @@ window.MochiScene = ({
       x.drawImage(s, px - (X > u * 1.3 ? 0 : wd / 2), py, wd, h);
     }
     x.fillStyle = '#0b1d3338';
-    x.beginPath();
     rr(x, X - u * 0.35, Y - u * 0.2, u * (C + 0.7), u * (F + 0.65), u * 0.5);
     x.fill();
     const cer = AJ.cerca(nivel);
     x.fillStyle = cer ? '#8a5a37' : '#ffffff';
-    x.beginPath();
     rr(x, X - u * 0.35, Y - u * 0.35, u * (C + 0.7), u * (F + 0.7), u * 0.5);
     x.fill();
     if (cer) {
       x.fillStyle = '#d9a066';
       for (let i = 0; i < C; i++)
         for (const y of [-0.32, F + 0.04]) {
-          x.beginPath();
           rr(x, X + (i + 0.12) * u, Y + y * u, u * 0.74, u * 0.27, u * 0.12);
           x.fill();
         }
       for (let i = 0; i < F; i++)
         for (const a of [-0.32, C + 0.04]) {
-          x.beginPath();
           rr(x, X + a * u, Y + (i + 0.12) * u, u * 0.27, u * 0.74, u * 0.12);
           x.fill();
         }
     }
     x.save();
-    x.beginPath();
     rr(x, X, Y, u * C, u * F, u * 0.24);
     x.clip();
     for (let y = 0; y < F; y++)
@@ -689,14 +666,7 @@ window.MochiScene = ({
     if (!fondo) hazFondo();
     const { u, x: X0, y: Y0 } = cam,
       sa = calma ? 0 : J.sac * u * 0.5;
-    g.setTransform(
-      1,
-      0,
-      0,
-      1,
-      Math.round((Math.random() - 0.5) * sa),
-      Math.round((Math.random() - 0.5) * sa),
-    );
+    g.setTransform(1, 0, 0, 1, Math.round((Math.random() - 0.5) * sa), Math.round((Math.random() - 0.5) * sa));
     g.drawImage(fondo, 0, 0);
     const P = (x, y) => [X0 + (x + 0.5) * u, Y0 + (y + 0.5) * u];
     const na = Math.min(1, (J.t - (J.nac || 0)) / 0.4);
@@ -811,6 +781,20 @@ window.MochiScene = ({
       }
     },
     desliza = (x, y) => mueve(Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)]);
+  const PRUEBA = {
+    get fr() {
+      return fr;
+    },
+    get ro() {
+      return ro;
+    },
+    get C() {
+      return C;
+    },
+    get F() {
+      return F;
+    },
+  };
   let to = null;
   cv.addEventListener('pointerdown', (e) => {
     audio();
@@ -860,7 +844,7 @@ window.MochiScene = ({
     resume() {
       J.modo = 'juega';
       J.sale = 0.6;
-      dice({ s: T.niv + ' ' + nivel, t: 1.2, g: 0.9 });
+      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       J.am[0] = datos.k;
       cv.focus({ preventScroll: true });
     },

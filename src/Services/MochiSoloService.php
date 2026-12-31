@@ -289,7 +289,10 @@ final class MochiSoloService
                     default=>false,
                 };
                 $state['time']=$clock->tick($row,$touch,$module,$action,$inActivity);
-                if ($state['phase']==='REST' && ($state['time']['modules'][$state['rest_module']]['seconds']??null)!==0) {
+                // Return a saved Station session to the games shelf on the next poll or login.
+                $state['return_to_games']=in_array($state['phase'],['STATION','MISSION','REWARD'],true);
+                if ($state['return_to_games']
+                    || ($state['phase']==='REST' && ($state['time']['modules'][$state['rest_module']]['seconds']??null)!==0)) {
                     $action='home';
                 }
                 $state['time']['stars']=(int)$this->db()->query("SELECT COALESCE(SUM(mission_stars),0) FROM mochi_usage_days WHERE profile_id=".$profile)->fetchColumn();
@@ -512,8 +515,7 @@ final class MochiSoloService
                 } else {
                     $activities->finishLevel($state,$profile,(int)$label,$percent,(int)$sequence);
                     unset($state['map_resume']);
-                    if (!empty($state['game_map']['laps']) && $percent>0
-                        && ($state['content']!=='leap' || (int)$label<MochiActivities::LEVELS['leap'])) {
+                    if (!empty($state['game_map']['laps']) && $percent>0) {
                         $state['map_resume']=['screen'=>(int)$label%5===0?'pause':'level','level'=>(int)$label+1,'completed'=>true];
                     }
                     $event['type']=$percent>0 ? 'round_complete' : 'round_lost';
@@ -705,7 +707,7 @@ final class MochiSoloService
                         $clock->record($profile,$progressKey,$percent);
                         $state['progress'][$progressKey]=$key==='map-result'?$percent:max($percent,$state['progress'][$progressKey]??0);
                     }
-                    $levelFinished=$key==='friend-advance' && ((int)$label%5===0 || in_array($game,['neon','aventura','encierra','arcoiris','flight'],true));
+                    $levelFinished=$key==='friend-advance' && ((int)$label%5===0 || in_array($game,['neon','aventura','encierra','arcoiris','flight','fruit','buddies'],true));
                     $atBoundary=$event['type']==='rest' || $levelFinished
                         || in_array($key,['map-result','video-complete','save-paint','save-write','save-letters','save-dj','book-complete'],true)
                         || ($state['phase']==='VIDEO' && $percent===100);

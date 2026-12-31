@@ -9,7 +9,7 @@ use PDO;
 final class MochiActivities
 {
     public const GAMES = [
-        'arcoiris'=>['¡Color!','Color!'],
+        'arcoiris'=>['¡Color!','Color!'], 'fruit'=>['¡Pum!','Pop!'], 'buddies'=>['¡Pum!','Pop!'],
         'neon'=>['¡YA!','Go!'], 'aventura'=>['¡Vuela!','Fly!'], 'encierra'=>['¡Para!','Stop!'],
         'brinca'=>['¡Salta!','Jump!'], 'fila'=>['¡Vamos!','Go!'],
         'leap'=>['¡Ayuda!','Help!'],
@@ -20,14 +20,14 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
-    public const ENDLESS=['brinca','fila','neon','aventura','encierra','arcoiris','flight'];
-    public const LAPS=['cars','bouncing-ball','blocks','color-balloons','leap'];
-    private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600];
+    public const ENDLESS=['brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'];
+    public const LAPS=['cars','bouncing-ball','blocks','color-balloons','leap','stars'];
+    private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600,0];
 
     public const LEVELS = [
-        'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,'arcoiris'=>0,
-        'cars'=>20,'leap'=>60,'flight'=>0,'blocks'=>20,
-        'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>20,
+        'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,'arcoiris'=>0,'fruit'=>0,'buddies'=>0,
+        'cars'=>20,'leap'=>0,'flight'=>0,'blocks'=>20,
+        'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>0,
     ];
 
     public function progress(int $profile): array
@@ -38,15 +38,9 @@ final class MochiActivities
         $result=[];
         foreach ($q as $row) {
             $game=$row['game'];
-            if (!isset(self::LEVELS[$game]) || in_array($game,self::ENDLESS,true)) continue;
-            if ($game!=='leap' && in_array($game,self::LAPS,true)) {
-                $completed=(int)$row['completed'];
-                $result[$game]=['percent'=>($completed%20)*5,'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>null];
-                continue;
-            }
-            $total=self::LEVELS[$game];
-            $completed=min($total,(int)$row['completed']);
-            $result[$game]=['percent'=>(int)floor(100*$completed/$total),'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>$total];
+            if (!in_array($game,self::LAPS,true)) continue;
+            $completed=(int)$row['completed'];
+            $result[$game]=['percent'=>($completed%20)*5,'stars'=>(int)$row['stars'],'levels'=>$completed,'total'=>null];
         }
         $q=$this->db->prepare('SELECT game,level,stars FROM mochi_endless WHERE profile_id=?');
         $q->execute([$profile]);
@@ -95,7 +89,7 @@ final class MochiActivities
     {
         $game=$state['content'];
         $shared=$action==='choose' && in_array($game,self::LAPS,true);
-        if ((!$shared && !in_array($game,self::ENDLESS,true)) || !preg_match('/^([0-9]):([0-9]{1,2}):([0-3])$/D',$sequence,$m)) {
+        if ((!$shared && !in_array($game,self::ENDLESS,true)) || !preg_match('/^(10|[0-9]):([0-9]{1,2}):([0-3])$/D',$sequence,$m)) {
             throw new DomainException('Invalid game progress.');
         }
         [$choice,$record,$flag]=array_map('intval',array_slice($m,1));
@@ -150,7 +144,7 @@ final class MochiActivities
         $positions=(new MochiGameLevels($this->db))->overrides($profile);
         $next=(int)($positions[$game]??$next);
         $laps=in_array($game,self::LAPS,true);
-        $map=['n'=>$laps && $game!=='leap'?$next:min(self::LEVELS[$game],$next),'e'=>(object)$stars,'f'=>(object)$losses];
+        $map=['n'=>$next,'e'=>(object)$stars,'f'=>(object)$losses];
         if ($laps) $map+=['laps'=>true]+$this->friends($profile);
         if ($game==='bouncing-ball') {
             $q=$this->db->prepare("SELECT substr(content_key,8),percent FROM mochi_content_progress WHERE profile_id=? AND content_key LIKE 'height-%'");
@@ -198,7 +192,7 @@ final class MochiActivities
         if ($game==='bouncing-ball') {
             (new MochiTimeService($this->db))->record($profile,'height-'.$level,min(14+$level,$falls));
         }
-        if ($stars>0) (new MochiGameLevels($this->db))->advance($profile,$game,min($level+1,$game==='leap'?60:($game==='stars'?20:PHP_INT_MAX)));
+        if ($stars>0) (new MochiGameLevels($this->db))->advance($profile,$game,$level+1);
         $state['game_map']=$this->map($profile,$game);
     }
 

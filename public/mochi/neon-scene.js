@@ -23,6 +23,7 @@ window.MochiScene = ({
   musica,
   audio,
   friends,
+  difficulty,
 }) => {
   const {
     AMIGOS,
@@ -56,10 +57,11 @@ window.MochiScene = ({
       },
     }[LANG],
   };
+  const { dif, sabor, nomS } = difficulty;
   const AJ = {
     porMundo: 4,
     get niveles() {
-      return Math.ceil(Math.max(datos.n, 1) / 20) * 20;
+      return Math.ceil((datos.n + 80) / 20) * 20;
     },
     carril: 0.62,
     radio: 1000,
@@ -68,7 +70,7 @@ window.MochiScene = ({
     camH: 1000,
     camD: 0.84,
     carroZ: 1000,
-    vel: (n) => 7350 + 4600 * (1 - Math.exp(-n / 26)),
+    vel: (n) => 6500 + 4200 * (1 - Math.exp(-n / 26)),
     compas: (n) => 0.5 - 0.1 * (1 - Math.exp(-n / 30)),
     pulsos: (n) => 56 + Math.min(56, n * 3),
     hueco: (n) => (n < 3 ? 2.5 : n < 8 ? 2 : n < 16 ? 1.5 : 1), // en pulsos de la música
@@ -79,6 +81,17 @@ window.MochiScene = ({
     corazones: 3,
     paradaCada: 5,
   };
+  const SAB = [
+      [3, '¡Lluvia de gemas!', 'Gem rain!', { op: ['linea', 'zig'] }],
+      [3, '¡Pura curva!', 'All curves!', { cu: 1.7 }],
+      [4, '¡A saltar!', 'Jump time!', { op: ['salto'] }],
+      [6, '¡Escoge el camino!', 'Pick your lane!', { op: ['dos'] }],
+      [7, '¡Zigzag!', 'Zigzag!', { op: ['eses', 'uno'] }],
+      [8, '¡Turbo!', 'Turbo!', { v: 1.12 }],
+      [11, '¡Doble salto!', 'Double jump!', { op: ['doble'] }],
+    ],
+    GRAN = { v: 1.05, largo: 1.2, cu: 1.3 };
+  difficulty.configure(SAB, GRAN);
   let W,
     H,
     D,
@@ -463,12 +476,14 @@ window.MochiScene = ({
     m.p = ['t' + w + '1', 'palm', 't' + w + '0'];
   });
   /* ============ PISTA: todo cae en el pulso de la música ============ */
-  function pista(n, sem = 0) {
-    const R = azar(n * 977 + sem * 31 + 7),
-      v = AJ.vel(n),
+  function pista(N_, sem = 0) {
+    const n = dif(N_),
+      sa = sabor(N_),
+      R = azar(N_ * 977 + sem * 31 + 7),
+      v = AJ.vel(n) * (sa.v || 1),
       co = AJ.compas(n),
       pz = v * co,
-      tot = AJ.pulsos(n),
+      tot = Math.round(AJ.pulsos(n) * (sa.largo || 1)),
       largo = tot * pz,
       N = ((largo / AJ.seg) | 0) + 300,
       s = [];
@@ -479,7 +494,7 @@ window.MochiScene = ({
     for (let i = 0; i < N; i++) {
       if (--q < 0) {
         q = (50 + R() * 80) | 0;
-        me = R() < 0.25 ? 0 : (R() * 2 - 1) * (2 + Math.min(3, n * 0.14));
+        me = R() < 0.25 ? 0 : (R() * 2 - 1) * (2 + Math.min(3, n * 0.14)) * (sa.cu || 1);
       }
       cu += (me - cu) * 0.04;
       const am = Math.min(1, i / 80) * (360 + Math.min(500, n * 24));
@@ -504,7 +519,14 @@ window.MochiScene = ({
       if (n > 2) op.push('salto');
       if (n > 5) op.push('eses', 'dos', 'salto');
       if (n > 10) op.push('eses', 'doble');
-      const p = k === 0 ? 'linea' : k === 1 ? 'uno' : op[(R() * op.length) | 0];
+      const p =
+        k === 0
+          ? 'linea'
+          : k === 1
+            ? 'uno'
+            : sa.op && R() < 0.6
+              ? sa.op[(R() * sa.op.length) | 0]
+              : op[(R() * op.length) | 0];
       k++;
       if (p === 'linea') {
         for (let i = 0; i < 6; i++) pon('gema', b + i * 0.5, ul);
@@ -556,7 +578,7 @@ window.MochiScene = ({
     for (let j = 8; j * pz < N * AJ.seg; j += 8) s[((j * pz) / AJ.seg) | 0].arco = 1;
     s[(largo / AJ.seg) | 0].meta = 1;
     return {
-      n,
+      n: N_,
       v,
       largo,
       pz,
@@ -632,7 +654,7 @@ window.MochiScene = ({
       J.pos = P_.ck[J.ck] - AJ.carroZ;
       J.escudo = 1.2;
     }
-    dice({ s: T.niv + ' ' + n, t: 1.05, g: 0.61 });
+    dice({ s: T.niv + ' ' + n, b: nomS(n), t: 1.4, g: 0.9 });
     cierra();
   }
   function cierra() {
@@ -1349,7 +1371,7 @@ window.MochiScene = ({
     },
     resume() {
       J.modo = 'juega';
-      dice({ s: T.niv + ' ' + nivel, t: 1.2, g: 0.9 });
+      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       cv.focus({ preventScroll: true });
     },
     get test() {

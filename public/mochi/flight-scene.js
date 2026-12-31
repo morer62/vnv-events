@@ -1,59 +1,36 @@
 'use strict';
 window.MochiScene = ({
-  $,
-  cv,
-  g,
-  LANG,
-  calma,
-  datos,
-  session,
-  nota,
-  son,
-  escucha,
-  rr,
-  gr,
-  sp,
-  S,
-  M,
-  azar,
-  ORDEN,
-  audio,
-  friends,
-  musica,
-  bola,
+  $, cv, g, LANG, calma, datos, session, nota, ruido, son, ESC, escucha, rr, gr, rad,
+  sp, S, bola, M, azar, ORDEN, musica, audio, friends, difficulty, settings,
 }) => {
-  const {
-    AMIGOS,
-    dice,
-    clear,
-    guarda,
-    subeNivel,
-    parada,
-    gana1,
-    letreros,
-    pintaLetreros,
-    portrait,
-    corazones,
-  } = friends;
+  const { AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait, corazones } = friends;
+  const { dif, sabor, nomS } = difficulty;
   const T = {
     ...friends.T,
     ...(LANG === 'es'
       ? {
+          casi: '¡Casi!',
           ya: '¡Arriba!',
           como: 'Toca el botón para subir',
           arr: '¡Sube!',
           boing: '¡BOING!',
+          sigue: 'Desde la bandera',
           super: '¡Súper capa!',
         }
-      : { ya: 'Up!', como: 'Tap the button to go up', arr: 'Up!', boing: 'BOING!', super: 'Super cape!' }),
+      : {
+          casi: 'So close!',
+          ya: 'Up!',
+          como: 'Tap the button to go up',
+          arr: 'Up!',
+          boing: 'BOING!',
+          sigue: 'Back to the flag',
+          super: 'Super cape!',
+        }),
   };
-  const cape = new Image();
-  cape.src = document.body.dataset.base + 'art/cape.webp';
-  const assets = cape.decode().catch(() => {});
   const AJ = {
     porMundo: 4,
     get niveles() {
-      return Math.ceil(Math.max(datos.n, 1) / 20) * 20;
+      return Math.ceil((datos.n + 80) / 20) * 20;
     },
     g: 9.5,
     toque: 4.3,
@@ -69,12 +46,31 @@ window.MochiScene = ({
     capaVozS: 8,
     paradaCada: 5,
   };
+  const SAB = [
+      [3, '¡Fiesta de aros!', 'Ring party!', { aros: 8, ob: 0.2 }],
+      [3, '¡Sube y baja!', 'Up and down!', { dy: 1.5 }],
+      [4, '¡Cielo de nubes!', 'Cloudy sky!', { ob: 1 }],
+      [6, '¡Viento a favor!', 'Tailwind!', { v: 1.15 }],
+      [8, '¡Pasa por lo angostito!', 'Squeeze through!', { h: 0.86 }],
+    ],
+    GRAN = { v: 1.05, aros: 6, ob: 1 };
+  difficulty.configure(SAB, GRAN);
+  const cape = new Image();
+  cape.src = document.body.dataset.base + 'art/cape.webp';
+  const assets = cape.decode().catch(() => {});
   const hx = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)),
+    mez = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
     cs = (a) => `rgb(${a.map(Math.round)})`;
   let W,
     H,
     D,
     nivel = 1;
+
+  function habla(p) {
+    if (!session.mudo && settings.guide_voice !== false) session.speak(p);
+  }
+
+
   function fondoMundo(m, mun, u, sue, y0) {
     g.fillStyle = gr(g, 0, 0, 0, sue, cs(cielo[0]), cs(cielo[1]), cs(cielo[2]));
     g.fillRect(-30, -30, W + 60, H + 60);
@@ -147,7 +143,6 @@ window.MochiScene = ({
       c(70, h * 0.58, 46 + k);
       c(128, h * 0.42, 58 + k);
       c(190, h * 0.56, 48 + k);
-      x.beginPath();
       rr(x, 28 - k, h * 0.56 - k, 204 + k * 2, h * 0.32 + k * 2, 36 + k);
       x.fill();
     }
@@ -207,29 +202,30 @@ window.MochiScene = ({
     x.bezierCurveTo(166, 12, 160, 120, 85, 172);
     x.stroke();
     x.fillStyle = '#c08a5c';
-    x.beginPath();
     rr(x, 62, 194, 46, 40, 8);
     x.fill();
     x.strokeStyle = '#fff';
     x.stroke();
   });
   /* ============ NIVELES: primero el camino, después lo que estorba, siempre fuera del camino ============ */
-  function crea(n, sem = 0) {
-    const R = azar(n * 4703 + sem * 61 + 5),
-      v = AJ.vel(n),
-      h = AJ.hueco(n),
-      L = { n, v, h, ob: [], ar: [], ck: [0], largo: 0 };
+  function crea(N, sem = 0) {
+    const n = dif(N),
+      sa = sabor(N),
+      R = azar(N * 4703 + sem * 61 + 5),
+      v = AJ.vel(n) * (sa.v || 1),
+      h = Math.max(2.9, AJ.hueco(n) * (sa.h || 1)),
+      L = { n: N, v, h, ob: [], ar: [], ck: [0], largo: 0 };
     let x = 9,
       y = 5;
-    const N = AJ.aros(n);
-    for (let i = 0; i < N; i++) {
+    const NA = AJ.aros(n) + (sa.aros || 0);
+    for (let i = 0; i < NA; i++) {
       const d = v * (1.05 + R() * 0.45) * (n < 4 ? 1.25 : 1),
-        dy = (R() * 2 - 1) * Math.min(3.2, 0.9 + n * 0.16) * (d / v);
+        dy = (R() * 2 - 1) * Math.min(3.2, 0.9 + n * 0.16) * (sa.dy || 1) * (d / v);
       x += d;
       y = Math.max(2.1, Math.min(7.9, y + dy));
       if (Math.abs(y - (L.ar[i - 1]?.y ?? 5)) < 0.3) y += y > 5 ? -0.8 : 0.8;
       L.ar.push({ x, y });
-      if (i > 0 && R() < Math.min(0.95, 0.42 + n * 0.05)) {
+      if (i > 0 && R() < (sa.ob ?? Math.min(0.95, 0.42 + n * 0.05))) {
         const k = R();
         const ar = (n > 1 && k < 0.45) || k < 0.2;
         if (ar || R() < 0.4)
@@ -249,7 +245,7 @@ window.MochiScene = ({
             f: R() * 6,
           });
       }
-      if (i === N >> 1 || (N > 16 && i === (N >> 2) * 3)) {
+      if (i === NA >> 1 || (NA > 16 && i === (NA >> 2) * 3)) {
         x += v * 0.6;
         L.ck.push(x);
         x += v * 0.4;
@@ -388,7 +384,7 @@ window.MochiScene = ({
     par = [];
     on = [];
     clear();
-    dice({ s: T.niv + ' ' + n, b: T.como, t: 1.9, g: 0.8 });
+    dice({ s: T.niv + ' ' + n, b: n < 3 ? T.como : nomS(n), t: 1.9, g: 0.8 });
     cierra();
   }
   function cierra() {
@@ -474,16 +470,16 @@ window.MochiScene = ({
     for (const o of L.ob) if (o.k) o.k += dt;
     if (J.pide > 0) {
       J.pide -= dt;
-      const v = escucha(dt);
+      const v = escucha();
       if (v || J.pide <= 0) {
         J.pide = 0;
         session.oye = false;
         $('pide').classList.remove('on');
         J.capa = v ? AJ.capaVozS : AJ.capaS;
-        son.turbo();
+        son.turbo && son.turbo();
         dice({ s: T.super, t: 1, g: 0.6, c: '#ff8a7a' });
       }
-    } else escucha(dt);
+    } else escucha();
     if (J.modo === 'muere') {
       s.y += (5 - s.y) * dt * 2;
       if ((J.muere -= dt) <= 0) {
@@ -571,7 +567,7 @@ window.MochiScene = ({
         J.vida = AJ.corazones;
         J.modo = 'juega';
         lanza(0);
-        dice({ s: T.niv + ' ' + nivel, t: 1.1, g: 0.8 });
+        dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.1, g: 0.8 });
         if ((nivel - 1) % AJ.paradaCada === 0) {
           J.modo = 'parada';
           clear();
@@ -612,7 +608,7 @@ window.MochiScene = ({
       q = m.c.map(hx).concat(m.mon.map(hx));
     cielo = q;
     const sa = calma ? 0 : J.sac * u * 0.5;
-    g.setTransform(1, 0, 0, 1, 0, (Math.random() - 0.5) * sa);
+    g.setTransform(1, 0, 0, 1, (Math.random() - 0.5) * sa, (Math.random() - 0.5) * sa);
     fondoMundo(m, s.x + nivel * 30, u, su, su);
     g.fillStyle = gr(g, 0, su, 0, H, ...SU[w]);
     g.fillRect(-30, su, W + 60, H - su + 60);
@@ -724,35 +720,28 @@ window.MochiScene = ({
           g.fill();
         }
         g.rotate(gi + Math.max(-0.42, Math.min(0.35, -(s.vy || 0) * 0.065)));
+        const f = Math.sin(J.t * 16) * 0.12 + (J.ala > 0 ? -0.25 : 0);
+        g.fillStyle = gr(g, 0, -u * 0.6, 0, u * 0.6, '#ff6a62', '#c41f2c');
+        g.beginPath();
+        g.moveTo(u * 0.1, -u * 0.36);
+        g.bezierCurveTo(-u * 0.7, -u * (0.75 + f), -u * 1.1, -u * (0.45 - f), -u * 1.75, -u * (0.35 + f * 2));
+        g.lineTo(-u * 1.55, u * (0.05 + f));
+        g.lineTo(-u * 1.8, u * (0.38 - f));
+        g.bezierCurveTo(-u * 1.05, u * (0.35 + f), -u * 0.6, u * 0.5, u * 0.1, u * 0.4);
+        g.fill();
+        const c = AMIGOS[datos.k];
+        const bz = (a, b, r) => bola(g, a, b, r, c[1], c[2], c[3]);
+        bz(-u * 0.42, u * 0.5, u * 0.16);
+        bz(-u * 0.12, u * 0.58, u * 0.16);
+        const z = J.gi > 0 ? 1 + Math.sin(J.gi * 22) * 0.14 : J.ala > 0 ? 1.06 : 1;
+        g.scale(z, 2 - z);
         if (datos.k === 0 && cape.naturalWidth) {
-          const size = u * 2.7;
+          const size = u * 3.05;
           g.drawImage(cape, -size * 0.65, -size * 0.5, size, size);
         } else {
-          const f = Math.sin(J.t * 16) * 0.12 + (J.ala > 0 ? -0.25 : 0);
-          g.fillStyle = gr(g, 0, -u * 0.6, 0, u * 0.6, '#ff6a62', '#c41f2c');
-          g.beginPath();
-          g.moveTo(u * 0.1, -u * 0.36);
-          g.bezierCurveTo(
-            -u * 0.7,
-            -u * (0.75 + f),
-            -u * 1.1,
-            -u * (0.45 - f),
-            -u * 1.75,
-            -u * (0.35 + f * 2),
-          );
-          g.lineTo(-u * 1.55, u * (0.05 + f));
-          g.lineTo(-u * 1.8, u * (0.38 - f));
-          g.bezierCurveTo(-u * 1.05, u * (0.35 + f), -u * 0.6, u * 0.5, u * 0.1, u * 0.4);
-          g.fill();
-          const c = AMIGOS[datos.k];
-          const bz = (a, b, r) => bola(g, a, b, r, c[1], c[2], c[3]);
-          bz(-u * 0.42, u * 0.5, u * 0.16);
-          bz(-u * 0.12, u * 0.58, u * 0.16);
-          const z = J.gi > 0 ? 1 + Math.sin(J.gi * 22) * 0.14 : J.ala > 0 ? 1.06 : 1;
-          g.scale(z, 2 - z);
           g.drawImage(S['o' + datos.k], -e / 2, -e * 0.56, e, e);
-          bz(u * 0.72, u * (0.2 - (J.ala > 0 ? 0.18 : 0)), u * 0.17);
         }
+        bz(u * 0.72, u * (0.2 - (J.ala > 0 ? 0.18 : 0)), u * 0.17);
         g.restore();
         if (J.gi > 0)
           for (let i = 0; i < 3; i++) {
@@ -779,7 +768,7 @@ window.MochiScene = ({
       }
     }
     g.globalAlpha = 1;
-    corazones(J.vida, AJ.corazones, J.t);
+    corazones(J.vida, AJ.corazones);
     if (J.capa > 0) {
       g.fillStyle = '#ffffffc0';
       g.fillRect(X(s.x) - u * 0.7, Y(s.y + 1.5), u * 1.4, u * 0.14);
@@ -800,22 +789,25 @@ window.MochiScene = ({
     $('lugar').textContent = nivel;
     $('luego').textContent = nivel + 1;
   }
-  const tecla = (k) => {
-    if (k === ' ' || k === 'Enter' || k === 'ArrowUp') {
-      sube();
-      return true;
-    }
-  };
+  const toca = () => sube(),
+    suelta = () => {},
+    desliza = () => {},
+    tecla = (k) => {
+      if (k === ' ' || k === 'Enter' || k === 'ArrowUp') {
+        sube();
+        return true;
+      }
+    };
   document.body.insertAdjacentHTML(
     'beforeend',
     `<button class="sube" tabindex="-1"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 32 32 14l18 18M32 16v36"/></svg>${T.arr}</button>`,
   );
-  const bot = document.querySelector('.sube');
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     audio();
     sube();
   });
+  const bot = document.querySelector('.sube');
   bot.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     audio();
@@ -860,7 +852,7 @@ window.MochiScene = ({
     },
     resume() {
       J.modo = 'juega';
-      dice({ s: T.niv + ' ' + nivel, t: 1.2, g: 0.9 });
+      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       cv.focus({ preventScroll: true });
     },
     get test() {

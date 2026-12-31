@@ -9,6 +9,7 @@ window.MochiScene = ({
   datos,
   session,
   friends,
+  difficulty: { dif, sabor },
   nota,
   ruido,
   son,
@@ -83,6 +84,25 @@ window.MochiScene = ({
     resto: (x, t) => AJ.on - ((((t + (x === 'B' ? AJ.ciclo / 2 : 0)) % AJ.ciclo) + AJ.ciclo) % AJ.ciclo),
   };
   const NIV = JSON.parse($('boards').content.textContent);
+  // Continue the verified paths through new layouts without a hard stop at the last pond.
+  function board(n) {
+    if (n <= NIV.length) return NIV[n - 1];
+    const pond = NIV[(n - 1) % NIV.length];
+    const cycle = Math.floor((n - 1) / NIV.length);
+    const horizontal = cycle % 2 === 1;
+    const vertical = cycle % 4 >= 2;
+    const rows = pond.t.map(row => horizontal ? [...row].reverse().join('') : row);
+    if (vertical) rows.reverse();
+    const solution = [...pond.sol].map(move => {
+      if (horizontal && move === 'L') return 'R';
+      if (horizontal && move === 'R') return 'L';
+      if (vertical && move === 'U') return 'D';
+      if (vertical && move === 'D') return 'U';
+      return move;
+    }).join('');
+    return { ...pond, t: rows, sol: solution };
+  }
+  let challenge = {};
   const DI = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] },
     LE = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
   const J = {
@@ -122,7 +142,13 @@ window.MochiScene = ({
       J.caidas = 0;
     }
     nivel = n;
-    N = NIV[n - 1];
+    N = board(n);
+    challenge = sabor(n);
+    const intensity = 1 - Math.exp(-(dif(n) - 1) / 32);
+    AJ.salto = (0.17 - 0.055 * intensity) * (challenge.quick ? 0.76 : 1);
+    AJ.ciclo = (3.4 - 0.65 * intensity) * (challenge.quick ? 0.72 : 1);
+    AJ.on = AJ.ciclo * 0.62;
+    AJ.hoja = 3 - intensity * 0.6;
     G = N.t.map((f, r) =>
       [...f].map((x, c) => (x === '.' ? null : { x, r, c, pis: -1, fuera: 0, nace: (r + c) * 0.035, av: 0 })),
     );
@@ -178,10 +204,13 @@ window.MochiScene = ({
   }
   function sigue() {
     if (J.s < 1 || !J.cola.length || J.falla || J.modo !== 'juega') return;
-    const [a, b] = J.cola.shift(),
-      r = J.p[0] + a,
-      c = J.p[1] + b,
-      k = cas(r, c);
+    const [a, b] = J.cola.shift();
+    let r = J.p[0] + a, c = J.p[1] + b;
+    if (challenge.long && !cas(r, c) && cas(r + a, c + b)) {
+      r += a;
+      c += b;
+    }
+    const k = cas(r, c);
     if (b) J.mira = b;
     if (!k) {
       J.tope = [a, b, 0.16];
@@ -283,7 +312,10 @@ window.MochiScene = ({
       nota(392, 0.07, 0.035);
     },
   });
-  const cen = (k) => [cam.x + (k.c + 0.5) * cam.u, cam.y + (k.r + 0.5) * cam.u];
+  const cen = (k) => {
+    const drift = challenge.moving && 'HABI'.includes(k.x) ? 0.14 * Math.sin(J.t * 2.6 + k.c + k.r) : 0;
+    return [cam.x + (k.c + 0.5 + drift) * cam.u, cam.y + (k.r + 0.5) * cam.u];
+  };
   const brillo = (k, c, n) => {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * 6.283,
@@ -424,7 +456,7 @@ window.MochiScene = ({
     c.width = W;
     c.height = H;
     const x = c.getContext('2d'),
-      w = ((nivel - 1) / AJ.porMundo) | 0,
+      w = Math.floor((nivel - 1) / AJ.porMundo) % 5,
       a = AGUA[w],
       q = x.createRadialGradient(W / 2, H * 0.5, 20, W / 2, H * 0.5, Math.max(W, H) * 0.75);
     q.addColorStop(0, a[0]);
@@ -503,8 +535,8 @@ window.MochiScene = ({
   function bloque(k) {
     const u = cam.u,
       [X, Y] = cen(k),
-      w = ((nivel - 1) / AJ.porMundo) | 0,
-      R = u * 0.44,
+      w = Math.floor((nivel - 1) / AJ.porMundo) % 5,
+      R = u * (challenge.tiny && 'HABI'.includes(k.x) ? 0.29 : 0.44),
       al = u * 0.13;
     let e = 1,
       sx = 0,
@@ -739,7 +771,8 @@ window.MochiScene = ({
         su = q * q * (3 - 2 * q);
       let r = a[0] + (J.p[0] - a[0]) * su,
         c = a[1] + (J.p[1] - a[1]) * su,
-        al = J.s < 1 ? Math.sin(q * Math.PI) * 0.42 : 0;
+        al = J.s < 1 ? Math.sin(q * Math.PI) * (challenge.long ? 0.88 : 0.42) : 0;
+      if (challenge.moving && J.s === 1) c = (cen(cas(...J.p))[0] - cam.x) / u - 0.5;
       if (J.tope) {
         const z = Math.sin((J.tope[2] / 0.16) * 3.14) * 0.14;
         r += J.tope[0] * z;
@@ -820,7 +853,7 @@ window.MochiScene = ({
     if (!session.laps) $('lugar').textContent = T.niv + ' ' + nivel;
   }
   function final() {
-    const e = J.reloj <= N.estrella ? 3 : J.reloj <= N.estrella * 1.7 ? 2 : 1,
+    const e = J.caidas === 0 ? 3 : J.caidas <= 2 ? 2 : 1,
       ult = nivel >= AJ.niveles;
     datos.e[nivel] = Math.max(datos.e[nivel] || 0, e);
     if (nivel === datos.n && !ult) datos.n++;

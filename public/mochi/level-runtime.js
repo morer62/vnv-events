@@ -39,7 +39,7 @@
     const datos = progress;
     const pond = document.body.classList.contains('leap');
     const gameKey=document.body.dataset.game;
-    const newGame=['neon','aventura','encierra','arcoiris','flight'].includes(gameKey);
+    const newGame=['neon','aventura','encierra','arcoiris','flight','fruit','buddies'].includes(gameKey);
     const endless=newGame || ['brinca','fila'].includes(gameKey);
     const laps = !demo && !!datos.laps;
     if (laps && !place) place=datos.resume;
@@ -554,7 +554,7 @@
       },
       save(n, stars, falls = 0) {
         resetVoice();
-        if (laps && stars>0 && (!pond || n<AJ.niveles)) {
+        if (laps && stars>0) {
           transition={level:n+1,delay:1.45};
           waiting=true;
           J.modo='celebrating';
@@ -606,7 +606,9 @@
     };
     tell('loading', { percent: 45 });
     const friends=(endless || laps)?window.MochiFriends({sp,rr,gr,bola,S,datos,LANG,IC,session,nota,son,fuegos,g,cv}):null;
+    const difficulty = window.MochiDifficulty(LANG, gameKey);
     const game = window.MochiScene({
+      difficulty,
       friends,
       $,
       cv,
@@ -638,11 +640,19 @@
       audio,
     });
     const { T, AJ, J, actualiza, pinta, pintaHud, arranca } = game;
+    let challengeUntil = 0;
+    function announce(level) {
+      const title = difficulty.nomS(level);
+      $('challenge').textContent = title;
+      $('challenge').hidden = !title;
+      challengeUntil = performance.now() + 2200;
+    }
     cv.setAttribute('aria-label',game.title || document.title);
     const FOTO = game.portrait;
     if (laps) {
       T.vuelta=friends.T.vuelta;
-      if (!pond) Object.defineProperty(AJ,'niveles',{get:()=>Math.ceil(datos.n/20)*20});
+      const span = AJ.porMundo * 5;
+      Object.defineProperty(AJ,'niveles',{get:()=>Math.ceil((datos.n+80)/span)*span});
     }
     $('ropab').hidden=!friends;
 
@@ -744,6 +754,7 @@
         if (laps) tell('map-exit');
       }
       pauseLevel=0;
+      $('challenge').hidden = true;
       transition=null;
       friends?.clear();
       $('cambia').hidden=true;
@@ -923,6 +934,10 @@
     let leaving = false;
     function cuadro(t) {
       if (leaving) return;
+      if (challengeUntil && t >= challengeUntil) {
+        $('challenge').hidden = true;
+        challengeUntil = 0;
+      }
       if (!demo && !document.hidden && J.modo !== 'menu' && !$('fin').classList.contains('on') && t-lastSeen>15000) {
         lastSeen=t;
         tell('activity');
@@ -970,7 +985,7 @@
         const {level,stars}=payload.localResult;
         if (stars>0) {
           datos.e[level]=Math.max(stars,datos.e[level]||0);
-          datos.n=Math.max(datos.n,pond?Math.min(AJ.niveles,level+1):level+1);
+          datos.n=Math.max(datos.n,level+1);
         }
       } else if (friends && payload.progress) {
         const {n,s,k,r}=payload.progress;
@@ -1029,9 +1044,10 @@
         $('cambia').hidden=true;
         if ($('picture')) $('picture').hidden=false;
         $('lugar').textContent=n;
-        $('luego').textContent=pond && n===AJ.niveles?'✓':n+1;
+        $('luego').textContent=n+1;
       }
       arranca(n);
+      if (laps) announce(n);
     }
     // Reopening an adventure shows the map first. Resume its flag only on explicit play.
     let resumeFlag = gameKey==='aventura' && datos.resume?.screen==='level' && datos.checkpoint>0;

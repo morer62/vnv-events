@@ -10,6 +10,7 @@ window.MochiScene = ({
   datos,
   session,
   friends,
+  difficulty: { dif, sabor },
   azar,
   son,
   escucha,
@@ -51,7 +52,8 @@ window.MochiScene = ({
   };
   const AJ = { niveles: 20, porMundo: 4 };
   // Each lap changes the scenery, while the challenge increases more gently.
-  const difficulty = () => 1 - Math.exp(-(nivel-1)/30);
+  const difficulty = () => 1 - Math.exp(-(dif(nivel) - 1) / 30);
+  let challengeLevel = {};
   const J = { modo: 'menu' };
   let freeze = 0;
   const colors = ['#ea7189', '#368fc8', '#64c699', '#ae80dc', '#ffad63', '#f6d88a'];
@@ -308,6 +310,7 @@ window.MochiScene = ({
     session.reset();
     session.start(n);
     nivel = n;
+    challengeLevel = sabor(n);
     randomBalloon = azar(n*977+23);
     world = Math.floor((n - 1) / 4) % 5;
     J.modo = 'juega';
@@ -332,7 +335,7 @@ window.MochiScene = ({
     points = 0;
     goalX = w * 0.22;
     phase = 0;
-    shield = 1;
+    shield = challengeLevel.shield ? 2 : 1;
     message = '';
     messageTime = 0;
     objects = [];
@@ -361,8 +364,8 @@ window.MochiScene = ({
       if (session.laps && n>1) serve();
     }
     else if (game === 'bouncing-ball') platforms();
-    else if (game === 'stars') need = 10 + n;
-    else need = 18 + Math.floor(30*difficulty());
+    else if (game === 'stars') need = 11 + Math.floor(22 * difficulty()) + (challengeLevel.g ? 5 : 0);
+    else need = 18 + Math.floor(30 * difficulty()) + (challengeLevel.g ? 5 : 0);
   }
   function lose(reason) {
     if (invulnerable > 0) return;
@@ -410,9 +413,9 @@ window.MochiScene = ({
     [...$('est').children].forEach((item, i) => {
       if (i < e) setTimeout(() => item.classList.add('on'), 220 + 320 * i);
     });
-    $('sig').style.display = won && nivel < 20 ? '' : 'none';
-    $('otra').className = won && nivel < 20 ? 'sec' : 'gran';
-    $(won && nivel < 20 ? 'sig' : 'otra').focus({ preventScroll: true });
+    $('sig').style.display = won ? '' : 'none';
+    $('otra').className = won ? 'sec' : 'gran';
+    $(won ? 'sig' : 'otra').focus({ preventScroll: true });
   }
   function drawStatus() {
     $('barra').style.width = Math.min(100, progress * 100) + '%';
@@ -661,17 +664,19 @@ window.MochiScene = ({
         const type = (j * 9 + i + nivel) % 12;
         objects.push({
           x: cx,
+          base: cx,
           y: cy,
           width: cellW - 3,
           height: cellH - 3,
           color: colors[(j + world) % 6],
           col:i,row:j,
-          solid: nivel >= 9 && type === 8,
+          solid: challengeLevel.hard ? type % 3 === 0 : challengeLevel.g && type % 4 === 0,
         });
       }
     need = objects.length;
     picture=[...objects];
     barSize=Math.min(w*.34,140)*1.4*(1-difficulty()*.36)*(difficult()?1:1.22);
+    if (challengeLevel.short) barSize *= 0.65;
     readyBall=true;
   }
   function toyBlock(surface,x,y,width,height,color) {
@@ -714,7 +719,7 @@ window.MochiScene = ({
     readyBall=false;
     invulnerable=freeze=0;
     messageTime=0;
-    launch(x,h-53-ballRadius,1);
+    launch(x,h-53-ballRadius,challengeLevel.double ? 2 : 1);
     son.bum();
   }
   function blocks(dt) {
@@ -726,6 +731,7 @@ window.MochiScene = ({
     rect(left+6,h-51,bar-12,5,'#ffffff78',3);
     if (friends) ctx.drawImage(friends.sprite(),x-22,h-42,44,44);
     for (const o of objects) {
+      if (challengeLevel.moving) o.x = o.base + Math.sin(elapsed * 2.4 + o.row) * o.width * 0.48;
       toyBlock(ctx,o.x-o.width/2,o.y-o.height/2,o.width,o.height,o.color);
       if (o.solid) rect(o.x - o.width * 0.4, o.y - 2, o.width * 0.8, 4, '#fff');
     }
@@ -822,7 +828,7 @@ window.MochiScene = ({
   let bestHeight=0,landingTime=0;
   const landed=new Set();
   function platforms() {
-    need=15+Math.floor(25*difficulty());
+    need=15+Math.floor(25*difficulty())+(challengeLevel.high ? 18 : challengeLevel.g ? 7 : 0);
     landed.clear();
     bestHeight=datos.heights?.[nivel]||0;
     landingTime=0;
@@ -937,18 +943,22 @@ window.MochiScene = ({
         p.x=p.base;
       }
       if (p.used || p.id>need) continue;
-      if (nivel>4 && p.kind===3)
+      if (challengeLevel.moving && p.kind===3)
         p.x=clamp(p.base+Math.sin(elapsed*(1.6+.7*difficulty())+p.id)*w*.12,bar/2,w-bar/2);
-      const spring=p.kind===2;
+      const spring=challengeLevel.springs && p.kind===2;
       platform(p,bar);
       if (spring && !landed.has(p.id)) star(p.x,p.y-12,15);
+      if (challengeLevel.crumbles && p.kind===1) {
+        rect(p.x-8,p.y+1,4,12,'#493e50',2);
+        rect(p.x-4,p.y+9,9,4,'#493e50',2);
+      }
       if (p.id===need) flag(p.x+bar*.22,p.y,false);
       if (p.id===bestHeight && bestHeight>0) flag(p.x-bar*.35,p.y,true);
       if (Math.abs(x-p.x)<bar/2+18 && velocity>0 && y+24>=p.y && previous+24<p.y) {
         y=p.y-24;
         velocity=spring?-585:-Math.sqrt(gap*gravity*2.97);
         landingTime=.16;
-        if (nivel>=9 && p.kind===1) p.used=true;
+        if (challengeLevel.crumbles && p.kind===1) p.used=true;
         if (!landed.has(p.id)) {
           landed.add(p.id);
           stars++;
@@ -990,6 +1000,7 @@ window.MochiScene = ({
   }
   function pop(o) {
     if (o.used) return;
+    if (challengeLevel.red && o.color !== 0) return;
     o.used = true;
     ++points;
     stars += o.color === requested ? 2 : 1;
@@ -1012,23 +1023,28 @@ window.MochiScene = ({
     combo = Math.max(0, combo - dt);
     if (!combo) streak = 0;
     if (spawn <= 0) {
-      const gift = phase % 11 === 8;
-      const radius = gift ? 54 : 38 - 10*difficulty();
+      const gift = !challengeLevel.red && phase % 11 === 8;
+      const radius = gift ? 54 : (38 - 10*difficulty()) * (challengeLevel.tiny ? 0.64 : 1);
       objects.push({
         x: radius + randomBalloon() * (w - 2*radius),
         y: h + radius,
         radius,
-        color: phase % 6,
+        color: challengeLevel.red && phase % 3 === 0 ? 0 : phase % 6,
         gift,
         phase: phase++,
       });
       spawn = 0.8 - difficulty() * 0.31;
-      if (phase % 8 === 0) requested = phase % 6;
+      if (challengeLevel.red) requested = 0;
+      else if (phase % 8 === 0) requested = phase % 6;
     }
     for (const o of objects) {
       o.y -= dt * (95 + difficulty() * 80);
-      if (nivel >= 5 && o.phase !== undefined)
-        o.x = clamp(o.x + Math.sin(elapsed * 2 + o.phase) * dt * 30, o.radius, w - o.radius);
+      if (o.phase !== undefined) {
+        const wind = challengeLevel.wind ? 78 * Math.sin(elapsed * 1.8) : 0;
+        const wiggle = challengeLevel.cheeky ? 96 * Math.cos(elapsed * 6 + o.phase) : 0;
+        o.x = clamp(o.x + (wind + wiggle) * dt, o.radius, w - o.radius);
+        if (challengeLevel.cheeky) o.y += 75 * Math.cos(elapsed * 5 + o.phase) * dt;
+      }
       if ([...pointers.values()].some((p) => Math.hypot(o.x - p.x, o.y - p.y) < o.radius + 10)) pop(o);
       if (o.used) continue;
       rect(o.x - 1, o.y, 2, o.radius * 1.8, '#59788b');
@@ -1040,10 +1056,9 @@ window.MochiScene = ({
     objects = objects.filter((o) => !o.used && o.y > -90);
     if (requested >= 0) circle(w * 0.5, 105, 20, colors[requested]);
     if (keys.size) circle(px, py, 12, '#ffffffbb');
-    score = points + '/' + need + ' · ' + Math.max(0, Math.ceil(55 - elapsed)) + 's';
+    score = points + '/' + need;
     progress = points / need;
     if (points >= need) finish(true, t('¡Explosión de colores!', 'A burst of color!'));
-    else if (elapsed >= 55) finish(false, t('Globos que faltan ', 'Balloons left ') + (need - points));
   }
 
   function patrol(dt) {
@@ -1052,9 +1067,11 @@ window.MochiScene = ({
     for (let i = 0; i < 48; i++) circle((i * 43) % w, (i * 113 + elapsed * 26) % h, 2, '#ffffffbb');
     if (spawn <= 0 && phase < need) {
       const boss = phase === need - 1;
-      const center = phase % 3 === 0 ? w / 2 : random(44, w - 44);
-      objects.push({ x: center, center, y: -33, boss, health: boss ? 6 + world : 1, id: phase++ });
-      spawn = 1.65 - world * 0.14;
+      const center = challengeLevel.line ? w * (0.2 + (phase % 5) * 0.15) : phase % 3 === 0 ? w / 2 : random(44, w - 44);
+      const health = boss ? 6 + world + (challengeLevel.boss ? 10 : 0) : 1;
+      objects.push({ x: center, center, y: -33, boss, health, maxHealth: health, id: phase++ });
+      spawn = challengeLevel.line && phase % 5 ? 0.13 : 1.65 - difficulty() * 0.64;
+      if (challengeLevel.rain) bursts.push({ x: random(22,w-22), y: -20, meteor: true });
     }
     if (Math.floor(elapsed * 7) > Math.floor((elapsed - dt) * 7)) shots.push({ x, y: y - 35 });
     for (const shot of shots) {
@@ -1062,10 +1079,10 @@ window.MochiScene = ({
       circle(shot.x, shot.y, 8, '#aafce9');
     }
     for (const o of objects) {
-      const radius = o.boss ? 62 : 29;
-      o.y += dt * (o.boss ? 42 : 98 + world * 13);
+      const radius = o.boss ? (challengeLevel.boss ? 86 : 62) : 29;
+      o.y += dt * (o.boss ? 42 : 98 + difficulty() * 85);
       if (o.boss) o.y = Math.min(h * 0.28, o.y);
-      const wave = Math.sin(elapsed * (1.6 + world * 0.34) + o.id);
+      const wave = Math.sin(elapsed * (1.6 + difficulty() * 1.5) + (challengeLevel.line ? 0 : o.id));
       o.x = clamp(o.center + wave * w * (o.boss ? 0.23 : 0.08 + world * 0.027), radius, w - radius);
       const shot = shots.find((s) => !s.used && Math.hypot(s.x - o.x, s.y - o.y) < radius + 10);
       if (shot || boost) {
@@ -1090,10 +1107,11 @@ window.MochiScene = ({
       }
       if (Math.hypot(x - o.x, y - o.y) < radius + 33 && !invulnerable) {
         if (shield) {
-          shield = 0;
+          shield--;
           stars = 0;
-        }
-        lose(t('Marcianos que faltan ', 'Aliens left ') + (need - points));
+          invulnerable = 1.6;
+          son.golpe();
+        } else lose(t('Marcianos que faltan ', 'Aliens left ') + (need - points));
         if (J.modo !== 'juega') return;
       }
       circle(o.x, o.y, radius, '#94dca6');
@@ -1103,12 +1121,21 @@ window.MochiScene = ({
       }
       circle(o.x, o.y + radius * 0.45, 5, '#176550');
       if (o.boss)
-        rect(o.x - radius, o.y - radius - 10, (2 * radius * o.health) / (6 + world), 6, '#ffd84d', 3);
+        rect(o.x - radius, o.y - radius - 10, (2 * radius * o.health) / o.maxHealth, 6, '#ffd84d', 3);
     }
     objects = objects.filter((o) => o.y < h + 80 && !o.used);
     shots = shots.filter((o) => o.y > -10 && !o.used);
     for (const gift of bursts) {
       gift.y += dt * 180;
+      if (gift.meteor) {
+        circle(gift.x, gift.y - 12, 13, '#ff9c52');
+        circle(gift.x, gift.y, 17, '#df6543');
+        if (!invulnerable && Math.hypot(gift.x - x, gift.y - y) < 47) {
+          gift.used = true;
+          lose(t('¡Meteoro!', 'Meteor!'));
+        }
+        continue;
+      }
       star(gift.x, gift.y, 14);
       if (gift.y > y - 36 && Math.abs(gift.x - x) < 52 && !gift.used) {
         stars++;
@@ -1118,6 +1145,7 @@ window.MochiScene = ({
     }
     bursts = bursts.filter((o) => !o.used && o.y < h);
     art('rocket', x, y, 84);
+    if (friends) ctx.drawImage(friends.sprite(), x - 19, y - 22, 38, 38);
     if (shield || invulnerable) {
       ctx.strokeStyle = '#a4f7ff';
       ctx.lineWidth = 4;
@@ -1168,11 +1196,6 @@ window.MochiScene = ({
       else circle(p.x, p.y, 4, p.color);
     }
     particles = particles.filter((p) => p.life > 0);
-    if (elapsed > 72) {
-      if (game === 'blocks' && !readyBall && elapsed>100) finish(false,missingBlocks());
-
-      if (game === 'stars') finish(false, t('Marcianos que faltan ', 'Aliens left ') + (need - points));
-    }
   }
   function key(k, e) {
     if (J.modo !== 'juega' || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(k))

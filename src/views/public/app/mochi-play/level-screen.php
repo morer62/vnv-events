@@ -15,12 +15,7 @@ $pond = $game === 'leap';
 $endless = in_array($game, \App\Services\MochiActivities::ENDLESS, true);
 $laps = $child && in_array($game, \App\Services\MochiActivities::LAPS, true);
 $arcade = !$pond && !$endless && $game !== 'cars';
-$version = match ($game) {
-    'neon' => 'neon-4',
-    'arcoiris' => 'rainbow-3',
-    'aventura' => 'adventure-2',
-    default => 'fly-1',
-};
+$version = 'lot-3';
 header('Permissions-Policy: camera=(), microphone='.($child ? '(self)' : '()').', geolocation=()');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Cache-Control: private, no-store');
@@ -33,10 +28,11 @@ header('Cache-Control: private, no-store');
     <title>Mochi</title>
     <link rel="stylesheet" href="<?= $base ?>levels.css?v=<?= $version ?>">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>friends.js?v=fly-1" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=map-2" defer></script>
+    <script src="<?= $base ?>friends.js?v=<?= $version ?>" defer></script>
+    <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=<?= $version ?>" defer></script>
     <?php if ($arcade): ?>
-        <script src="<?= $base ?>arcade-scene.js?v=fly-1" defer></script>
+        <script src="<?= $base ?>arcade-scene.js?v=<?= $version ?>" defer></script>
     <?php else: ?>
         <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $version ?>" defer></script>
     <?php endif; ?>
@@ -70,6 +66,7 @@ header('Cache-Control: private, no-store');
 <?php endif; ?>
  <button class="redondo" id="son" aria-label="<?= $english ? 'Sound' : 'Sonido' ?>"></button>
 </div>
+<div id="challenge" role="status" hidden></div>
 <button class="pide" id="pide"><span></span><img alt=""></button>
 <div class="capa on" id="menu"><div class="mapa" id="mapa"><div class="lienzo" id="lienzo"></div></div><div class="fila abajo"><button class="gran" id="jugar"></button><button class="sec" id="mic"></button><button class="sec" id="ropab" hidden></button></div></div>
 <div class="capa" id="ropa"><div class="centro"><h1 id="ropat"></h1><div id="amigos"></div><button class="gran" id="listo"></button></div></div>

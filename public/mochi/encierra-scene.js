@@ -1,82 +1,71 @@
 'use strict';
 window.MochiScene = ({
-  $,
-  cv,
-  g,
-  LANG,
-  calma,
-  datos,
-  session,
-  nota,
-  ruido,
-  son,
-  escucha,
-  rr,
-  gr,
-  rad,
-  sp,
-  S,
-  bola,
-  M,
-  azar,
-  ORDEN,
-  musica,
-  audio,
-  friends,
+  $, cv, g, LANG, calma, datos, session, nota, ruido, son, ESC, escucha, rr, gr, rad,
+  sp, S, bola, M, azar, ORDEN, musica, audio, friends, difficulty, settings,
 }) => {
-  const {
-    AMIGOS,
-    dice,
-    clear,
-    guarda,
-    subeNivel,
-    parada,
-    gana1,
-    letreros,
-    pintaLetreros,
-    portrait,
-    corazones,
-  } = friends;
+  const { AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait, corazones } = friends;
+  const { dif, sabor, nomS } = difficulty;
   const T = {
     ...friends.T,
-    ...{
-      es: {
-        w: ['Verde', 'Azul', 'Cielo', 'Rosado', 'Morado'],
-        casi: '¡Casi!',
-        ya: '¡Para!',
-        toco: 'La bolita tocó tu raya',
-        atrapa: '¡Atrapada!',
-        wow: '¡Wow!',
-      },
-      en: {
-        w: ['Green', 'Blue', 'Sky', 'Pink', 'Purple'],
-        casi: 'So close!',
-        ya: 'Stop!',
-        toco: 'The ball touched your line',
-        atrapa: 'Caught it!',
-        wow: 'Wow!',
-      },
-    }[LANG],
+    ...(LANG === 'es'
+      ? {
+          w: ['Verde','Azul','Cielo','Rosado','Morado'],
+          casi: '¡Casi!',
+          ya: '¡Para!',
+          toco: 'La bolita tocó tu raya',
+          atrapa: '¡Atrapada!',
+          wow: '¡Wow!',
+        }
+      : {
+          w: ['Green','Blue','Sky','Pink','Purple'],
+          casi: 'So close!',
+          ya: 'Stop!',
+          toco: 'The ball touched your line',
+          atrapa: 'Caught it!',
+          wow: 'Wow!',
+        }),
   };
   const AJ = {
     porMundo: 4,
     get niveles() {
-      return Math.ceil(Math.max(datos.n, 1) / 20) * 20;
+      return Math.ceil((datos.n + 80) / 20) * 20;
     },
-    bola: (n) => 15 + 27 * (1 - Math.exp(-n / 24)),
-    bolas: (n) => 1 + (n > 7) + (n > 18) + (n > 40),
-    meta: (n) => Math.min(0.82, 0.62 + n * 0.008),
-    camina: (n) => 27 + Math.min(12, n * 0.4),
-    raya: (n) => Math.max(52, 88 - n * 1.1),
-    r: 2.3,
+    bola: (n) => (15 + 27 * (1 - Math.exp(-dif(n) / 24))) * (sabor(n).b || 1),
+    bolas: (n) => {
+      const d = dif(n);
+      return Math.min(5, 1 + (d > 9) + (d > 24) + (d > 50) + (sabor(n).mas || 0));
+    },
+    meta: (n) => Math.min(0.86, 0.62 + dif(n) * 0.007 + (sabor(n).m || 0)),
+    camina: (n) => 27 + Math.min(12, dif(n) * 0.4),
+    raya: (n) => Math.max(52, 88 - dif(n) * 1.05),
+    get r() {
+      return 2.3 * (sabor(nivel).r || 1);
+    },
     corazones: 3,
     vozCada: 5,
     paradaCada: 5,
   };
+  const SAB = [
+      [3, '¡Bolita veloz!', 'Speedy ball!', { b: 1.3 }],
+      [3, '¡Bolita gigante!', 'Giant ball!', { r: 1.7, b: 0.85 }],
+      [4, '¡Llénala casi toda!', 'Fill almost all of it!', { m: 0.1, b: 0.9 }],
+      [6, '¡Una bolita más!', 'One more ball!', { mas: 1, b: 0.85 }],
+      [8, '¡Chiquitas y traviesas!', 'Tiny and cheeky!', { mas: 2, r: 0.65, b: 0.9 }],
+    ],
+    GRAN = { b: 1.12, m: 0.05, mas: 1 };
+  difficulty.configure(SAB, GRAN);
+  const hx = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)),
+    mez = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
+    cs = (a) => `rgb(${a.map(Math.round)})`;
   let W,
     H,
     D,
     nivel = 1;
+
+  function habla(p) {
+    if (!session.mudo && settings.guide_voice !== false) session.speak(p);
+  }
+
 
   /* figuras propias: contorno, nombre, colores, ojos y boca */
   const FIG = [
@@ -412,7 +401,6 @@ window.MochiScene = ({
   }
   function arranca(n) {
     session.reset();
-    clear();
     nivel = n;
     J.int = 0;
     Object.assign(J, {
@@ -430,7 +418,7 @@ window.MochiScene = ({
     par = [];
     clear();
     talla();
-    dice({ s: T.niv + ' ' + n, t: 1.2, g: 0.8 });
+    dice({ s: T.niv + ' ' + n, b: nomS(n), t: 1.2, g: 0.8 });
     cierra();
   }
   function cierra() {
@@ -579,10 +567,10 @@ window.MochiScene = ({
       J.pasa = 3.2;
       J.gana = 0;
       J.quieta = 0;
-      J.nom = F[LANG === 'en' ? 1 : 0];
-      if (!session.mudo) session.speak(J.nom);
       subeNivel();
       clear();
+      J.nom = F[LANG === 'en' ? 1 : 0];
+      setTimeout(() => habla(J.nom), 350);
       return;
     }
     if (++J.cor >= AJ.vozCada && !J.pide) {
@@ -607,7 +595,7 @@ window.MochiScene = ({
     for (const l of LL) l.t += dt;
     if (J.pide > 0) {
       J.pide -= dt;
-      const v = escucha(dt);
+      const v = escucha();
       if (v || J.pide <= 0) {
         J.pide = 0;
         session.oye = false;
@@ -615,7 +603,7 @@ window.MochiScene = ({
         J.quieta = v ? 5 : 2.5;
         son.burbuja();
       }
-    } else escucha(dt);
+    } else escucha();
     if (J.modo === 'muere') {
       if ((J.muere -= dt) <= 0) {
         if (J.vida <= 0) {
@@ -639,7 +627,7 @@ window.MochiScene = ({
         figura(nivel);
         J.quieta = 0.8;
         J.modo = 'juega';
-        dice({ s: T.niv + ' ' + nivel, t: 1.1, g: 0.8 });
+        dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.1, g: 0.8 });
         if ((nivel - 1) % AJ.paradaCada === 0) {
           J.modo = 'parada';
           clear();
@@ -758,7 +746,6 @@ window.MochiScene = ({
     }
     pintaHud();
   }
-
   /* ============ PINTAR ============ */
   function talla() {
     D = Math.min(devicePixelRatio || 1, 2);
@@ -973,7 +960,7 @@ window.MochiScene = ({
       g.fill();
     }
     g.globalAlpha = 1;
-    corazones(J.vida, AJ.corazones, J.t);
+    corazones(J.vida, AJ.corazones);
     if (J.modo === 'pasa' && J.gana > 0.3) {
       const f = Math.min(W * 0.13, H * 0.13),
         k = Math.min(1, (J.gana - 0.3) * 4);
@@ -1073,7 +1060,7 @@ window.MochiScene = ({
     },
     resume() {
       J.modo = 'juega';
-      dice({ s: T.niv + ' ' + nivel, t: 1.2, g: 0.9 });
+      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       cv.focus({ preventScroll: true });
     },
     get test() {

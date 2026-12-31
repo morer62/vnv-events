@@ -9,6 +9,7 @@ window.MochiScene = ({
   datos,
   session,
   friends,
+  difficulty: { dif, sabor },
   nota,
   son,
   ESC,
@@ -79,7 +80,7 @@ window.MochiScene = ({
     },
   }[LANG];
   // Smooth out speed, track length and opponent pace together.
-  const difficulty = n => 1 + 32 * (1 - Math.exp(-(n-1)/32));
+  const difficulty = n => 1 + 32 * (1 - Math.exp(-(dif(n)-1)/32));
   const AJ = {
     niveles: 20,
     porMundo: 4,
@@ -91,8 +92,8 @@ window.MochiScene = ({
     camH: 1000,
     camD: 0.84,
     carroZ: 1000,
-    vel: (n) => 6500 + difficulty(n) * 245, // velocidad base por nivel
-    dura: (n) => 43 + difficulty(n) * 1.4, // segundos de carrera
+    vel: (n) => (6500 + difficulty(n) * 245) * (sabor(n).fast ? 1.18 : sabor(n).g ? 1.08 : 1), // velocidad base por nivel
+    dura: (n) => (43 + difficulty(n) * 1.4) * (sabor(n).g ? 1.18 : 1), // segundos de carrera
     hueco: (n) => Math.max(0.8, 1.48 - difficulty(n) * 0.037), // segundos entre retos
     turboVel: 1.65,
     turboS: 2.6,
@@ -345,6 +346,7 @@ window.MochiScene = ({
   };
   imM.src = MOCHI;
   function pista(n) {
+    const challenge = sabor(n);
     const R = azar(n * 977 + 13 + (AJ.semilla[n] || 0) * 101),
       v = AJ.vel(n),
       largo = Math.round((v * AJ.dura(n)) / AJ.seg) * AJ.seg,
@@ -361,7 +363,8 @@ window.MochiScene = ({
     for (let i = 0; i < N; i++) {
       if (--queda < 0) {
         queda = (50 + R() * 80) | 0;
-        meta = R() < 0.25 ? 0 : (R() * 2 - 1) * (2.2 + difficulty(n) * 0.18);
+        meta = !challenge.curves && R() < 0.25 ? 0 : (R() * 2 - 1) * (2.2 + difficulty(n) * 0.18);
+        if (challenge.curves) meta *= 1.65;
       }
       curva += (meta - curva) * 0.04;
       const amp = Math.min(1, i / 80) * (380 + difficulty(n) * 30);
@@ -388,7 +391,7 @@ window.MochiScene = ({
       k = 0;
     const fin = largo - v * 2.2;
     while (z < fin) {
-      const h = AJ.hueco(n) * v,
+      const h = AJ.hueco(n) * v * (challenge.traffic ? 0.78 : 1),
         d = v * 0.085;
       let op = ['linea', 'cono', 'cono', 'rampa', 'linea'];
       if (n > 1) op.push('dos', 'dos', 'zig');
@@ -397,10 +400,15 @@ window.MochiScene = ({
       if (n > 12) op.push('muro', 'muro', 'heno');
       if (n > 16) op.push('muro', 'dos', 'heno', 'zig');
       let q = k === 0 ? 'linea' : k === 1 ? 'cono' : k === 3 ? 'rampa' : op[(R() * op.length) | 0];
+      if (challenge.rain && k % 2 === 0) q = 'linea';
+      if (challenge.traffic && k % 2 === 1) q = 'dos';
       k++;
       const l = R() < 0.7 ? otro(ult) : ult;
       if (q === 'linea') {
         for (let i = 0; i < 6; i++) pon('estrella', z + i * d, l);
+        if (challenge.rain) {
+          for (let i = 0; i < 6; i++) pon('estrella', z + i * d, otro(l));
+        }
         z += 5 * d;
         ult = l;
       } else if (q === 'zig') {
@@ -463,7 +471,7 @@ window.MochiScene = ({
         }
     }
     s[(largo / AJ.seg) | 0].arco = 1;
-    return { n, v, largo, s, ob, total };
+    return { n, v, largo, s, ob, total, challenge };
   }
   /* ============ JUEGO ============ */
   let P = pista(Math.min(datos.n, AJ.niveles)),

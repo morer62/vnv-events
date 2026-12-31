@@ -438,18 +438,18 @@ body.menu .tope{visibility:hidden}#ropa{z-index:8;background:#1f3f63f2}#amigos{d
 
 .mandos { position:fixed; inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0; display:none; padding:0 18px; gap:14px; pointer-events:none; z-index:1; }
 @media (pointer:coarse) {
-  .aventura:not(.menu):not(:has(.capa.on)) .mandos { display:flex; }
+  :is(.aventura,.buddies):not(.menu):not(:has(.capa.on)) .mandos { display:flex; }
 }
 .mandos button { pointer-events:auto; width:clamp(62px,16vw,88px); aspect-ratio:1; border-radius:50%; background:#ffffffc8; padding:14px; touch-action:none; box-shadow:0 5px 0 #1B3A4B55; }
 .mandos .on { transform:translateY(4px); background:#F6D88A; }
 .mandos button:last-child { margin-left:auto; width:clamp(74px,20vw,104px); }
 .mandos svg { display:block; width:100%; }
-:is(.neon,.aventura,.encierra,.arcoiris,.flight) .tope { flex:none; }
-:is(.neon,.aventura,.encierra,.arcoiris,.flight) .hud .dato { min-width:0; white-space:nowrap; }
+:is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies) .tope { flex:none; }
+:is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies) .hud .dato { min-width:0; white-space:nowrap; }
 @media (max-width:700px) {
-  :is(.neon,.aventura,.encierra,.arcoiris,.flight) .hud { flex-wrap:wrap; }
-  :is(.neon,.aventura,.encierra,.arcoiris,.flight) .hud .pista { order:9; flex-basis:100%; margin:14px 38px; }
-  :is(.neon,.aventura,.encierra,.arcoiris,.flight) .hud .dato { margin-left:auto; }
+  :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies) .hud { flex-wrap:wrap; }
+  :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies) .hud .pista { order:9; flex-basis:100%; margin:14px 38px; }
+  :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies) .hud .dato { margin-left:auto; }
 }
 
 .flight .sube{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:1;width:132px;height:132px;border-radius:50%;background:#e5383b;color:#fff;font-weight:700;font-size:22px;box-shadow:0 9px 0 #951a24,0 0 0 6px #fff;display:grid;place-items:center;align-content:center;gap:2px;touch-action:none}.flight .sube svg{width:48px;height:48px}.flight .sube.on{transform:translateY(7px);box-shadow:0 2px 0 #951a24,0 0 0 6px #fff}body.menu .flight .sube{display:none}@media(max-width:700px){.flight .sube{right:50%;margin-right:-66px}}
@@ -880,3 +880,46 @@ button[hidden],
     flex-basis: calc(100% - 38px);
   }
 }
+
+/* Puzzle controls leave the board clear and never scroll the page. */
+:is(.fruit,.buddies) #c { touch-action:none; }
+.buddies .mandos {
+  justify-content:center;
+  gap:10px;
+}
+.buddies .mandos button, .buddies .mandos button:last-child {
+  flex:1;
+  max-width:110px;
+  height:clamp(58px,10dvh,84px);
+  border-radius:24px;
+  margin:0;
+  padding:12px;
+}
+.buddies .mandos svg { height:100%; }
+@media (min-width:701px) and (orientation:landscape) {
+  .buddies .mandos { justify-content:space-between; }
+  .buddies .mandos button:nth-child(2) { margin-right:auto; }
+}
+@media (max-width:700px), (orientation:portrait) {
+  .fruit .pide, .buddies .pide { top:auto; bottom:12px; }
+  .buddies .pide { bottom:120px; }
+}
+#ropa .centro { max-height:90dvh; overflow-y:auto; }
+
+#challenge {
+  position:fixed;
+  top:clamp(105px,22dvh,190px);
+  left:50%;
+  transform:translateX(-50%);
+  z-index:3;
+  max-width:90vw;
+  width:max-content;
+  font:600 clamp(18px,4vw,35px)/1.2 Fredoka, sans-serif;
+  color:white;
+  background:#1b3a4bf2;
+  border-radius:28px;
+  padding:10px 22px;
+  text-align:center;
+  pointer-events:none;
+}
+.menu #challenge, body:has(.capa.on) #challenge { display:none; }

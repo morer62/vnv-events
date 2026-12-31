@@ -9,7 +9,8 @@ use DomainException;
 final class MochiGameLevels
 {
     public const NAMES=[
-        'arcoiris'=>['Bolita Arcoíris','Rainbow Ball'], 'leap'=>['Salta hojas','Lily Leap'],
+        'arcoiris'=>['Bolita Arcoíris','Rainbow Ball'], 'fruit'=>['Fruta Pum','Fruit Pop'], 'buddies'=>['Bloquecitos','Block Buddies'],
+        'leap'=>['Salta hojas','Lily Leap'],
         'cars'=>['Carritos','Cars'], 'brinca'=>['Brinca Mochi','Mochi Hop'], 'fila'=>['La fila de amigos','Friends in Line'],
         'neon'=>['Carritos Neón','Neon Cars'], 'aventura'=>['La aventura de Mochi',"Mochi's Adventure"],
         'encierra'=>['Encierra la bolita','Trap the Ball'], 'blocks'=>['Rompebloques','Block Buster'],

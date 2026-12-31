@@ -23,6 +23,7 @@ window.MochiScene = ({
   musica,
   audio,
   friends,
+  difficulty,
 }) => {
   const {
     AMIGOS,
@@ -74,11 +75,12 @@ window.MochiScene = ({
     ? { mon: '+3', vida: '¡Vida!', vuelo: '¡Alas!', iman: '¡Imán!', escudo: '¡Escudo!', puente: '¡Camino!' }
     : { mon: '+3', vida: 'Life!', vuelo: 'Wings!', iman: 'Magnet!', escudo: 'Shield!', puente: 'Path!' };
   const tintes = { mon: '#ffdc53', vida: '#ff6689', vuelo: '#59b2fa', iman: '#be7cef', escudo: '#56e1cf', puente: '#8de063' };
+  const { dif, sabor, nomS } = difficulty;
   const AJ = {
     porMundo: 4,
     get niveles() {
       const vuelta = worlds.length * this.porMundo;
-      return Math.ceil(Math.max(datos.n, 1) / vuelta) * vuelta;
+      return Math.ceil((datos.n + 80) / vuelta) * vuelta;
     },
     vel: 6,
     acel: 34,
@@ -94,6 +96,16 @@ window.MochiScene = ({
     bichos: (n) => Math.min(0.85, 0.3 + n * 0.03),
     rapido: (n) => 1.1 + Math.min(1.5, n * 0.04),
   };
+  const SAB = [
+      [3, '¡Saltos largos!', 'Long jumps!', { op: ['hueco'] }],
+      [3, '¡Caracoles al paso!', 'Snails on the way!', { op: ['llano', 'tocones'] }],
+      [4, '¡Regalos por todas partes!', 'Gifts everywhere!', { op: ['regalos'] }],
+      [6, '¡Puentes que se mueven!', 'Moving bridges!', { op: ['puentes'], mv: 1 }],
+      [7, '¡Hasta arriba!', 'All the way up!', { op: ['escalera', 'repisa', 'escalon'] }],
+      [8, '¡Cuidado, abejas!', 'Watch out, bees!', { op: ['abejas'] }],
+    ],
+    GRAN = { largo: 1.3 };
+  difficulty.configure(SAB, GRAN);
   let W,
     H,
     D,
@@ -554,9 +566,11 @@ window.MochiScene = ({
     x.fillRect(22, 6, 136, 5);
   });
   /* ============ NIVELES INFINITOS ============ */
-  function crea(n, sem = 0) {
-    const R = azar(n * 6101 + sem * 97 + 11),
-      L = { n, su: [], pl: [], ca: [], mo: [], bi: [], ban: [0], largo: 0 };
+  function crea(N, sem = 0) {
+    const n = dif(N),
+      sa = sabor(N),
+      R = azar(N * 6101 + sem * 97 + 11),
+      L = { n: N, su: [], pl: [], ca: [], mo: [], bi: [], ban: [0], largo: 0 };
     let x = 0, y = 0;
     const mon = (x, y) => L.mo.push({ x, y }),
       ent = (a, b) => a + ((R() * (b - a + 1)) | 0);
@@ -587,7 +601,7 @@ window.MochiScene = ({
       return block;
     };
     const quien = () => {
-      const w = mundo(n);
+      const w = mundo(N);
       if (n > 4 && R() < 0.2) return 'erizo';
       if (w === 1 && R() < 0.8) return 'cangrejo';
       if (n >= 3 && R() < (w === 5 ? 0.85 : 0.38)) return 'saltarin';
@@ -600,7 +614,7 @@ window.MochiScene = ({
         suelo(w);
         fila(x0 + 1.5, y + 0.7, 3);
         if (x0 === 6 || R() < AJ.bichos(n)) {
-          const first = mundo(n) === 1 ? 'cangrejo' : n < 3 ? 'caracol' : 'saltarin';
+          const first = mundo(N) === 1 ? 'cangrejo' : n < 3 ? 'caracol' : 'saltarin';
           bicho(x0 + 2, x0 + w - 1, x0 === 6 ? first : quien());
         }
       },
@@ -706,7 +720,7 @@ window.MochiScene = ({
             y: y + 1.7,
             y0: y + 1.7,
             x0: x0 + 3 + i * 2.5,
-            t: n >= 9 && (mundo(n) === 6 || (i === 0 && n % 2 === 0)) ? 'murcielago' : 'abeja',
+            t: N >= 9 && (mundo(N) === 6 || (i === 0 && n % 2 === 0)) ? 'murcielago' : 'abeja',
             f: R() * 6,
             d: -1,
             v: 1,
@@ -716,7 +730,7 @@ window.MochiScene = ({
     };
     // The first gift is visible even on a narrow phone and has room for a full jump.
     suelo(6);
-    const first = ['mon', 'vida', 'vuelo', 'iman', 'escudo'][(n - 1) % 5];
+    const first = ['mon', 'vida', 'vuelo', 'iman', 'escudo'][(N - 1) % 5];
     caja(3.65, 2.1, first);
     mon(2.8, 0.65);
     const op = ['llano', 'hueco', 'regalos', 'escalon'];
@@ -725,16 +739,18 @@ window.MochiScene = ({
     if (n > 4) op.push('abejas', 'puentes');
     if (n > 8) op.push('hueco', 'abejas', 'puentes', 'pasarela');
     const obligatorios = ['llano', 'regalos'];
-    if (n >= 2) obligatorios.push('rebote');
-    if (n >= 3) obligatorios.push('pasarela');
-    if (n >= 5) obligatorios.push('abejas');
+    if (N >= 2) obligatorios.push('rebote');
+    if (N >= 3) obligatorios.push('pasarela');
+    if (N >= 5) obligatorios.push('abejas');
+    if (sa.op) obligatorios.push(sa.op[0]);
     let u = '';
-    const k = AJ.trozos(n);
+    const k = Math.round(AJ.trozos(n) * (sa.largo || 1));
     for (let i = 0; i < k; i++) {
       let q = obligatorios[i];
       if (!q) {
-        do q = op[(R() * op.length) | 0];
-        while (q === u);
+        let z = 0;
+        do q = sa.op && R() < 0.6 ? sa.op[(R() * sa.op.length) | 0] : op[(R() * op.length) | 0];
+        while (q === u && z++ < 3);
       }
       u = q;
       if (i && i % Math.ceil(k / 3) === 0) {
@@ -970,7 +986,7 @@ window.MochiScene = ({
     par = [];
     clear();
     const w = mundo(n);
-    dice({ s: T.niv + ' ' + n, b: worlds[w].name || T.w[w], t: 1.4, g: 0.8 });
+    dice({ s: T.niv + ' ' + n, b: nomS(n) || worlds[w].name || T.w[w], t: 1.4, g: 0.8 });
     cierra();
   }
   function cierra() {
@@ -1870,7 +1886,7 @@ window.MochiScene = ({
     resume() {
       J.modo = 'juega';
       K.l = K.r = K.j = 0;
-      dice({ s: T.niv + ' ' + nivel, t: 1.2, g: 0.9 });
+      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       cv.focus({ preventScroll: true });
     },
     get test() {

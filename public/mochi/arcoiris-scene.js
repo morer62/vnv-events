@@ -1,32 +1,16 @@
 'use strict';
-// The original course generator and its solver share exactly the same physics step.
 window.MochiScene = ({
-  $,
-  cv,
-  g,
-  LANG,
-  calma,
-  datos,
-  session,
-  nota,
-  son,
-  escucha,
-  rr,
-  gr,
-  sp,
-  S,
-  M,
-  azar,
-  ORDEN,
-  audio,
-  friends,
+  $, cv, g, LANG, calma, datos, session, nota, ruido, son, ESC, escucha, rr, gr, rad,
+  sp, S, bola, M, azar, ORDEN, musica, audio, friends, difficulty, settings,
 }) => {
-  const { dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait } = friends;
+  const { AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait, corazones } = friends;
+  const { dif, sabor, nomS } = difficulty;
   const T = {
     ...friends.T,
     ...(LANG === 'es'
       ? {
-          w: ['Blanco', 'Durazno', 'Menta', 'Rosa', 'Noche'],
+          w: ['Blanco','Durazno','Menta','Rosa','Noche'],
+          casi: '¡Casi!',
           ya: '¡Color!',
           uy: '¡Uy!',
           plaf: '¡PLAF!',
@@ -34,7 +18,8 @@ window.MochiScene = ({
           arco: '¡Lluvia de color!',
         }
       : {
-          w: ['White', 'Peach', 'Mint', 'Pink', 'Night'],
+          w: ['White','Peach','Mint','Pink','Night'],
+          casi: 'So close!',
           ya: 'Color!',
           uy: 'Oops!',
           plaf: 'SPLAT!',
@@ -45,7 +30,7 @@ window.MochiScene = ({
   const AJ = {
     porMundo: 4,
     get niveles() {
-      return Math.ceil(Math.max(datos.n, 1) / 20) * 20;
+      return Math.ceil((datos.n + 80) / 20) * 20;
     },
     g: 55,
     salta: 21,
@@ -59,10 +44,29 @@ window.MochiScene = ({
     brilloS: 6,
     paradaCada: 5,
   };
+  const SAB = [
+      [3, '¡Islas en el cielo!', 'Islands in the sky!', { op: ['islas'] }],
+      [3, '¡Escaleras de color!', 'Color stairs!', { op: ['escalera', 'bajada'] }],
+      [4, '¡Cajitas saltarinas!', 'Bouncy boxes!', { op: ['cajas'] }],
+      [6, '¡Por el túnel!', 'Into the tunnel!', { op: ['tunel', 'puerta'] }],
+      [7, '¡Muros altos!', 'Tall walls!', { op: ['muro', 'pisos'] }],
+      [8, '¡A toda velocidad!', 'Full speed!', { v: 1.12 }],
+    ],
+    GRAN = { v: 1.05, largo: 1.25 };
+  difficulty.configure(SAB, GRAN);
+  const hx = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)),
+    mez = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
+    cs = (a) => `rgb(${a.map(Math.round)})`;
   let W,
     H,
     D,
     nivel = 1;
+
+  function habla(p) {
+    if (!session.mudo && settings.guide_voice !== false) session.speak(p);
+  }
+
+
   const RA = ['#ff4d5e', '#ff8f4f', '#ffd62e', '#5fd84f', '#4a8dff', '#5a2fe6', '#a531ee'],
     GRIS = ['#c3c4df', '#e0c9c0', '#bcd6cf', '#dcc2dc', '#454a7d'];
   const FON = [
@@ -75,11 +79,9 @@ window.MochiScene = ({
   RA.forEach((c, i) =>
     sp('bl' + i, 150, [120, 210, 150, 90, 180, 130, 160][i], (x, w, h) => {
       x.fillStyle = c;
-      x.beginPath();
       rr(x, 8, 8, 134, h - 8, 12);
       x.fill();
       x.fillStyle = '#ffffff50';
-      x.beginPath();
       rr(x, 18, 16, 114, 12, 6);
       x.fill();
     }),
@@ -100,11 +102,13 @@ window.MochiScene = ({
     '4 4 4 4 4 4 4 7 0 2 4 5 5 5 5 5 4 4 4 4 2 2 4 2 7 4 4 4 4 4 4 4 7 0 2 4 5 5 5 5 5 4 4 4 7 7 5 2 0',
   ].map((s) => s.split(' ').map(Number));
   /* ============ NIVELES INFINITOS ============ */
-  function crea(n, sem = 0) {
-    const R = azar(n * 7411 + sem * 53 + 3),
-      v = AJ.vel(n),
+  function crea(N, sem = 0) {
+    const n = dif(N),
+      sa = sabor(N),
+      R = azar(N * 7411 + sem * 53 + 3),
+      v = AJ.vel(n) * (sa.v || 1),
       al = (v * 2 * AJ.salta) / AJ.g,
-      L = { n, v, bl: [], ck: [0], largo: 0 },
+      L = { n: N, v, bl: [], ck: [0], largo: 0 },
       ent = (a, b) => a + ((R() * (b - a + 1)) | 0),
       az = (a, b) => a + R() * (b - a);
     let x = 0,
@@ -216,13 +220,15 @@ window.MochiScene = ({
     if (n > 4) op.push('puerta', 'pisos', 'islas');
     if (n > 8) op.push('cajas', 'muro', 'bajada');
     let u = 'piso';
-    const k = AJ.trozos(n);
+    const k = Math.round(AJ.trozos(n) * (sa.largo || 1));
     for (let i = 0; i < k; i++) {
       let q;
       if (i === 0) q = 'escalera';
-      else
-        do q = op[(R() * op.length) | 0];
-        while (q === u);
+      else {
+        let z = 0;
+        do q = sa.op && R() < 0.6 ? sa.op[(R() * sa.op.length) | 0] : op[(R() * op.length) | 0];
+        while (q === u && z++ < 3);
+      }
       u = q;
       if (i === Math.ceil(k / 2) || (k > 8 && (i === Math.ceil(k / 4) || i === Math.ceil(k * 0.75)))) {
         x += hu(0.3, 0.42);
@@ -241,7 +247,7 @@ window.MochiScene = ({
   }
   /* física: la misma para jugar y para comprobar que cada nivel se puede ganar */
   const PA = 1 / 120;
-  const LV = 3.6; // atraso permitido al comprobar niveles; en pantalla siempre hay un poquito mas
+  const LV = 3.6; // atraso permitido al comprobar niveles; en pantalla siempre hay un poquito session.mas
   const nace = (L, x) => ({ at: 0, lim: LV, x: x + 1.5, y: 9.8, vy: -4, co: 0, ja: 0, i: 0, su: false });
   function fis(s, L, ex) {
     const r = AJ.r,
@@ -433,7 +439,6 @@ window.MochiScene = ({
     J.s = nace(L, L.ck[ck]);
     J.ck = ck;
     J.n = 0;
-    J.ub = null;
     cola = [];
     J.modo = 'juega';
     J.listo = 0;
@@ -442,13 +447,13 @@ window.MochiScene = ({
     session.reset();
     nivel = n;
     L = nivelDe(n);
-    Object.assign(J, { pide: 0, ca: 0, muere: 0, pasa: 0, sac: 0, no: 0, brillo: 0, ac: 0 });
+    Object.assign(J, { pide: 0, ca: 0, muere: 0, pasa: 0, sac: 0, no: 0, brillo: 0, ac: 0, fa: 0 });
     par = [];
     clear();
     on = [];
     lanza(session.restoring && L.ck[datos.checkpoint] ? datos.checkpoint : 0);
     cam = J.s.x;
-    dice({ s: T.niv + ' ' + n, t: 1.2, g: 0.8 });
+    dice({ s: T.niv + ' ' + n, b: nomS(n), t: 1.2, g: 0.8 });
     cierra();
   }
   function cierra() {
@@ -508,7 +513,7 @@ window.MochiScene = ({
     on = on.filter((o) => o.t < 0.6);
     if (J.pide > 0) {
       J.pide -= dt;
-      const v = escucha(dt);
+      const v = escucha();
       if (v || J.pide <= 0) {
         J.pide = 0;
         session.oye = false;
@@ -516,12 +521,12 @@ window.MochiScene = ({
         if (v) {
           J.brillo = AJ.brilloS;
           gana1(AJ.premioVoz);
-          son.turbo?.();
+          son.turbo && son.turbo();
           chispa(J.s.x, J.s.y, 30);
           dice({ s: T.arco, b: '+' + AJ.premioVoz, t: 1.1, g: 0.6, c: '#ffd62e' });
         }
       }
-    } else escucha(dt);
+    } else escucha();
     if (J.modo === 'muere') {
       if ((J.muere -= dt) <= 0) lanza(J.ck);
       pintaHud();
@@ -597,7 +602,7 @@ window.MochiScene = ({
         par = [];
         lanza();
         cam = J.s.x;
-        dice({ s: T.niv + ' ' + nivel, t: 1.1, g: 0.8 });
+        dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.1, g: 0.8 });
         if ((nivel - 1) % AJ.paradaCada === 0) {
           J.modo = 'parada';
           clear();
@@ -671,9 +676,7 @@ window.MochiScene = ({
         y = Y(b.y + fi),
         wd = b.w * u - u * 0.04,
         h = b.y - b.h < 0 ? H - y + u : b.h * u;
-      g.fillStyle =
-        b.c === undefined ? GRIS[w] : J.modo === 'pasa' ? RA[(b.c + ((J.t * 8) | 0)) % 7] : RA[b.c];
-      g.beginPath();
+      g.fillStyle = b.c === undefined ? GRIS[w] : J.modo === 'pasa' ? RA[(b.c + ((J.t * 8) | 0)) % 7] : RA[b.c];
       rr(g, x - e, y - e, wd + e * 2, h + e * 2, u * 0.1);
       g.fill();
       if (k > 0) {
@@ -808,18 +811,27 @@ window.MochiScene = ({
     $('luego').textContent = nivel + 1;
   }
   const brinca = () => {
-    if (J.modo === 'juega') pulsa(J.s);
-  };
+      if (J.modo === 'juega') pulsa(J.s);
+    },
+    toca = brinca,
+    suelta = () => {},
+    desliza = () => {},
+    tecla = (k) => {
+      if (k === ' ' || k === 'Enter' || k === 'ArrowUp' || k === 'ArrowRight') {
+        brinca();
+        return true;
+      }
+    };
   const PRUEBA = {
     get L() {
       return L;
     },
+    holgado,
     fis,
     pulsa,
     nivelDe,
     camino,
     crea,
-    holgado,
   };
   cv.addEventListener('pointerdown', () => {
     audio();
@@ -855,7 +867,7 @@ window.MochiScene = ({
     },
     resume() {
       J.modo = 'juega';
-      dice({ s: T.niv + ' ' + nivel, t: 1.2, g: 0.9 });
+      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       cv.focus({ preventScroll: true });
     },
     get test() {
