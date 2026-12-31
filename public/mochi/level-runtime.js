@@ -650,7 +650,7 @@
       $('challenge').hidden = !title;
       challengeUntil = performance.now() + 2200;
     }
-    cv.setAttribute('aria-label',game.title || document.title);
+    cv.setAttribute('aria-label',game.title || T.t || document.title);
     const FOTO = game.portrait;
     if (laps) {
       T.vuelta=friends.T.vuelta;
@@ -665,6 +665,7 @@
     $('otra').textContent = T.otra;
     $('pide').firstElementChild.textContent = T.ya;
     $('son').innerHTML = IC.s;
+    $('son').setAttribute('aria-label',LANG==='en'?'Sound':'Sonido');
     $('r2').src = friends?.portrait()||MOCHI;
     $('pide').lastElementChild.src = MOCHI;
     if (newGame) {

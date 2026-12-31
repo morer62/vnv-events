@@ -64,9 +64,7 @@ final class MochiProgress
         foreach ($bank as $episode) {
             $labels=$episode['words'][$language];
             if ($episode['id']==='episode-10') {
-                $family=$child['family_word'];
-                $names=['papá'=>'dad','mamá'=>'mom','abuelo'=>'grandpa','abuela'=>'grandma'];
-                $labels[0]=$language?($names[$family]??$family):$family;
+                $labels[0]=MochiFamilyVideos::familyWord($child['family_word'],$child['language']);
                 $episode['phrase'][$language]=ucfirst($labels[0]).($language?', come play':', ven a jugar');
             }
             foreach ($labels as $word) $words[$word]=['review'=>$reviews[$word]??null,'practiced'=>isset($practiced[$word])];
@@ -87,9 +85,10 @@ final class MochiProgress
             ON CONFLICT(profile_id,word) DO UPDATE SET result=excluded.result')->execute([$profile,$word,$result]);
     }
 
-    public function pdf(int $owner,int $profile): never
+    public function pdf(int $owner,int $profile,string $language='es'): never
     {
         $stats=$this->summary($owner,$profile);
+        $english=$language==='en';
         $pdf=new \TCPDF();
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
@@ -102,7 +101,8 @@ final class MochiProgress
         $pdf->MultiCell(0,9,$stats['day'].' · '.$stats['phrase']);
         $pdf->Ln(4);
         $pdf->SetFillColor(220,235,225);
-        foreach (['Fecha','Minutos','Turnos de voz'] as $header) $pdf->Cell(55,9,$header,0,0,'L',true);
+        $headers=$english?['Date','Minutes','Speaking turns']:['Fecha','Minutos','Turnos de voz'];
+        foreach ($headers as $header) $pdf->Cell(55,9,$header,0,0,'L',true);
         $pdf->Ln();
         foreach ($stats['days'] as $date=>$day) {
             foreach ([$date,$day['minutes'],$day['voice']] as $value) $pdf->Cell(55,8,(string)$value);
@@ -110,15 +110,16 @@ final class MochiProgress
         }
         $pdf->Ln(5);
         $pdf->SetFont('dejavusans','B',13);
-        $pdf->Cell(0,12,'Palabras practicadas',0,1);
+        $pdf->Cell(0,12,$english?'Words practiced':'Palabras practicadas',0,1);
         $pdf->SetFont('dejavusans','',11);
-        $labels=['Todavía no','Con ayuda','La dijo solo'];
+        $labels=$english?['Not yet','With help','Independently']:['Todavía no','Con ayuda','La dijo solo'];
         foreach ($stats['words'] as $word=>$status) {
-            if ($status['practiced']) $pdf->MultiCell(0,8,$word.' · '.($labels[$status['review']]??'Por confirmar'));
+            if ($status['practiced']) $pdf->MultiCell(0,8,$word.' · '.($labels[$status['review']]??($english?'To review':'Por confirmar')));
         }
-        $bytes=$pdf->Output('mochi-avance.pdf','S');
+        $file=$english?'mochi-progress.pdf':'mochi-avance.pdf';
+        $bytes=$pdf->Output($file,'S');
         header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="mochi-avance.pdf"');
+        header('Content-Disposition: attachment; filename="'.$file.'"');
         header('Content-Length: '.strlen($bytes));
         echo $bytes;
         exit;

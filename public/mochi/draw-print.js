@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const english=document.documentElement.lang==='en';
   document.addEventListener('click',async event=>{
     const link=event.target.closest('a[data-drawing]');
     if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
@@ -7,7 +8,7 @@
     if (link.dataset.busy) return;
     link.dataset.busy='1';
     const before=link.textContent;
-    link.textContent='Preparando…';
+    link.textContent=english?'Preparing…':'Preparando…';
     try {
       const url=new URL(link.href);
       url.searchParams.delete('creation');
@@ -27,7 +28,7 @@
       save.click();
       setTimeout(()=>URL.revokeObjectURL(save.href),10000);
     } catch {
-      link.textContent='Reintentar';
+      link.textContent=english?'Try again':'Reintentar';
       delete link.dataset.busy;
       return;
     }

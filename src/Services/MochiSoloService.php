@@ -24,7 +24,7 @@ final class MochiSoloService
     public function restore(string $token): bool
     {
         if (!$this->family() || !preg_match('/^[a-f0-9]{64}$/D',$token)) return false;
-        $q=$this->db()->prepare('SELECT s.id,s.profile_id,p.owner_id,s.expires_at,s.status,s.device_access,s.checkpoint FROM mochi_play_sessions s
+        $q=$this->db()->prepare('SELECT s.id,s.profile_id,p.owner_id,p.language,s.expires_at,s.status,s.device_access,s.checkpoint FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id
             WHERE s.screen_token_hash=? AND s.code_expires_at=0');
         $q->execute([hash('sha256',$token)]);
@@ -47,7 +47,11 @@ final class MochiSoloService
         }
         $current=$_SESSION['mochi_solo']??null;
         if (isset($current['session_id']) && $current['session_id']===(int)$row['id']
-            && $current['adult_id']===$owner && $current['child_id']===$child) return true;
+            && $current['adult_id']===$owner && $current['child_id']===$child) {
+            // A frame or media request can arrive before the next player refresh.
+            $_SESSION['mochi_solo']['language']=$row['language'];
+            return true;
+        }
         LoginService::logout();
         $_SESSION=['mochi_solo'=>['adult_id'=>$owner,'child_id'=>$child]];
         session_regenerate_id(true);
@@ -326,7 +330,7 @@ final class MochiSoloService
                 $state['settings']['guide_voice']=(bool)$row['guide_voice'];
                 $state['settings']['read_aloud']=(int)$row['read_aloud'];
                 $state['settings']['bedtime_music']=(bool)$row['bedtime_music'];
-                $state['settings']['family_word']=$row['family_word'];
+                $state['settings']['family_word']=MochiFamilyVideos::familyWord($row['family_word'],$row['language']);
                 $state['settings']['writing_level']=(int)$row['writing_level'];
                 if (in_array($state['phase'],['ARCADE','STUDIO'],true) && !empty($state['round_id'])) {
                     (new MochiActivities($this->db()))->measure($state,$profile,$state['time']['charged']);
@@ -360,22 +364,32 @@ final class MochiSoloService
                 $state['return_to_stories']=$state['phase']==='BOOK' && !in_array($state['content']??'', $bookIds,true);
                 if ($state['return_to_stories']) $action='home';
                 $state['episodes']=(new MochiFamilyVideos($this->db()))->weekly($profile,$state['progress']);
+                $locale=(int)($row['language']==='en');
                 foreach ($state['episodes'] as &$episode) {
+                    if ($episode['id']==='episode-10') {
+                        $word=$state['settings']['family_word'];
+                        if ($episode['words'][$locale][0]!==$word) $episode['audio'][0]=null;
+                        $episode['words'][$locale][0]=$word;
+                    }
                     $episode['resume']=(int)($options[$episode['id']]['seconds']??0);
                 }
                 unset($episode);
                 $owner=(int)$row['owner_id'];
                 $state['family_videos']=$library->order($owner,$library->familyForChild($owner,$options),$options);
                 $state['episodes']=$library->order($owner,$state['episodes'],$options);
-                if ($state['phase']==='VIDEO' && !in_array($state['content'],array_column(array_merge($state['episodes'],$state['family_videos']),'id'),true)) {
-                    $action='home';
-                    $state['revision']++;
+                if ($state['phase']==='VIDEO') {
+                    $videos=array_column(array_merge($state['episodes'],$state['family_videos']),null,'id');
+                    if (isset($videos[$state['content']])) {
+                        $state['episode']=$videos[$state['content']];
+                    } else {
+                        $action='home';
+                        $state['revision']++;
+                    }
                 }
                 $state['drawing_scope']=MochiDrawings::scope($row);
                 if (($state['content']??'')==='paint') $state['drawing_templates']??=(new MochiDrawingTemplates($this->db()))->all();
                 $state['album']=(new MochiAlbum($this->db()))->items($profile,($state['content']??'')==='album');
                 $state['words']=[];
-                $locale=$row['language']==='en'?1:0;
                 foreach (array_slice($state['episodes'],-5) as $episode) {
                     foreach ($episode['words'][$locale] as $i=>$word) {
                         $state['words'][]=['label'=>$word,'art'=>$episode['art'][$i]];
@@ -685,7 +699,6 @@ final class MochiSoloService
                 $words=$video['words'][$state['language']==='en'?1:0];
                 if (!isset($words[$index-1])) throw new DomainException('Invalid word.');
                 $word=$words[$index-1];
-                if ($video['id']==='episode-10' && $index===1) $word=$state['settings']['family_word'];
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiActivities($this->db()))->voice($state,$profile,$word,(bool)$percent && $state['settings']['microphone']);
                 $state['word_index']=$index;

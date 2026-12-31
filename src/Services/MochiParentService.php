@@ -176,12 +176,13 @@ final class MochiParentService
         $q->execute([$sessionId,$this->uuid(), 'parent_' . $action,$now]);
     }
 
-    public function learning(int $owner,int $profileId,?int $from=null,?int $to=null): array
+    public function learning(int $owner,int $profileId,?int $from=null,?int $to=null,?string $locale=null): array
     {
         $q=$this->db->prepare('SELECT language FROM mochi_child_profiles WHERE id=? AND owner_id=?');
         $q->execute([$profileId,$owner]);
         $language=$q->fetchColumn();
         if (!$language) throw new DomainException('Profile unavailable.');
+        $language=$locale??$language;
         $q=$this->db->prepare("SELECT e.event_type,e.correct,e.requested,e.pressed,e.happened_at
             FROM mochi_play_events e JOIN mochi_play_sessions s ON s.id=e.session_id
             JOIN mochi_child_profiles p ON p.id=s.profile_id
@@ -223,7 +224,7 @@ final class MochiParentService
         return $result;
     }
 
-    public function report(int $ownerId, int $profileId, int $from, int $to, string $notes = ''): string
+    public function report(int $ownerId, int $profileId, int $from, int $to, string $notes = '', string $language = 'es'): string
     {
         $q = $this->db->prepare('SELECT display_name,step FROM mochi_child_profiles WHERE id=? AND owner_id=?');
         $q->execute([$profileId,$ownerId]);
@@ -258,35 +259,41 @@ final class MochiParentService
             }
         }
         $safeNotes = trim(mb_substr(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u','',$notes),0,2000));
+        $en=$language==='en';
+        $t=static fn(string $es,string $english): string => $en?$english:$es;
         $lines = [
-            '# Reporte — ' . $profile['display_name'] . ' — ' . date('Y-m-d',$from) . ' a ' . date('Y-m-d',$to),
-            '## Resumen',
-            '- Sesiones: ' . count($sessions) . ' · Tiempo total: ' . round($seconds/60) . ' min · Promedio por sesión: ' . (count($sessions) ? round($seconds/60/count($sessions)) : 0) . ' min',
-            '- Peldaño actual: ' . $profile['step'],
-            '## Por peldaño',
-            '| Peldaño | Intentos | Aciertos % | Tiempo de respuesta promedio | Con ayuda % | Sin ayuda % |',
+            $t('# Reporte — ','# Report — ') . $profile['display_name'] . ' — ' . date('Y-m-d',$from) . $t(' a ',' to ') . date('Y-m-d',$to),
+            $t('## Resumen','## Summary'),
+            $t('- Sesiones: ','- Sessions: ') . count($sessions) . $t(' · Tiempo total: ',' · Total time: ') . round($seconds/60) . $t(' min · Promedio por sesión: ',' min · Average per session: ') . (count($sessions) ? round($seconds/60/count($sessions)) : 0) . ' min',
+            $t('- Etapa actual: ','- Current stage: ') . $profile['step'],
+            $t('## Por etapa','## By stage'),
+            $t('| Etapa | Intentos | Aciertos % | Tiempo de respuesta promedio | Con ayuda % | Sin ayuda % |',
+                '| Stage | Attempts | Correct % | Average response time | With help % | Independently % |'),
             '|---|---:|---:|---:|---:|---:|',
-            '| Todos | ' . count($attempts) . ' | ' . (count($attempts) ? round($hits*100/count($attempts)) : 0) . '% | ' . $latency . ' s | ' . (count($attempts) ? round($assisted*100/count($attempts)) : 0) . '% | ' . (count($attempts) ? round((count($attempts)-$assisted)*100/count($attempts)) : 0) . '% |',
-            '## Momentos difíciles',
-            '- Veces sin respuesta (>20 s): ' . count(array_filter($events, static fn ($e) => $e['event_type'] === 'idle')),
-            '- Sesiones terminadas por papá: ' . count(array_filter($sessions, static fn ($s) => $s['end_reason'] === 'PARENT')),
-            '## Juegos',
-            '| Juego | Veces jugado |',
+            $t('| Todos | ','| All | ') . count($attempts) . ' | ' . (count($attempts) ? round($hits*100/count($attempts)) : 0) . '% | ' . $latency . ' s | ' . (count($attempts) ? round($assisted*100/count($attempts)) : 0) . '% | ' . (count($attempts) ? round((count($attempts)-$assisted)*100/count($attempts)) : 0) . '% |',
+            $t('## Momentos difíciles','## Challenging moments'),
+            $t('- Veces sin respuesta (>20 s): ','- No response (>20 s): ') . count(array_filter($events, static fn ($e) => $e['event_type'] === 'idle')),
+            $t('- Sesiones terminadas por un adulto: ','- Sessions ended by a grown-up: ') . count(array_filter($sessions, static fn ($s) => $s['end_reason'] === 'PARENT')),
+            $t('## Juegos','## Games'),
+            $t('| Juego | Veces jugado |','| Game | Times played |'),
             '|---|---:|',
         ];
         foreach ($games as $key => $count) {
-            $lines[] = '| ' . $key . ' | ' . $count . ' |';
+            $name=MochiGameLevels::NAMES[$key][(int)$en]??$key;
+            $lines[] = '| ' . $name . ' | ' . $count . ' |';
         }
-        $lesson = $this->learning($ownerId,$profileId,$from,$to);
-        $lines[] = '## La merienda · Snack time';
-        $lines[] = '- Historias completadas: '.$lesson['completed'].' · Respuestas: '.$lesson['attempts'];
-        $lines[] = '- Aciertos independientes: '.$lesson['independent'].' · Con ayuda: '.$lesson['assisted'].' · Después de repetir: '.$lesson['repeated'];
-        $lines[] = '- Exploración sin puntuar: '.$lesson['explored'];
+        $lesson = $this->learning($ownerId,$profileId,$from,$to,$language);
+        $lines[] = $t('## La merienda','## Snack time');
+        $lines[] = $t('- Historias completadas: ','- Stories completed: ').$lesson['completed'].$t(' · Respuestas: ',' · Answers: ').$lesson['attempts'];
+        $lines[] = $t('- Aciertos sin ayuda: ','- Correct independently: ').$lesson['independent'].$t(' · Con ayuda: ',' · With help: ').$lesson['assisted'].$t(' · Después de repetir: ',' · After repeating: ').$lesson['repeated'];
+        $lines[] = $t('- Exploración sin puntuar: ','- Unscored exploration: ').$lesson['explored'];
+        $labels=['independent'=>$t('Sin ayuda','Independently'),'assisted'=>$t('Con ayuda','With help'),
+            'repeated'=>$t('Después de repetir','After repeating'),'practice'=>$t('Por practicar','To practice')];
         foreach ($lesson['recent'] as $response) {
-            $lines[] = '- '.date('Y-m-d H:i',$response['at']).' · '.$response['label'].' · '.$response['result'];
+            $lines[] = '- '.date('Y-m-d H:i',$response['at']).' · '.$response['label'].' · '.$labels[$response['result']];
         }
         $lines[] = $lesson['recommendation'];
-        $lines[] = '## Notas de papá';
+        $lines[] = $t('## Notas de la familia','## Family notes');
         $lines[] = $safeNotes;
         $lines[] = '';
         return implode("\n",$lines);

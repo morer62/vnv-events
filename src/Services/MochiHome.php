@@ -31,6 +31,14 @@ final class MochiHome
         return $selected;
     }
 
+    public static function rememberLanguage(string $language): void
+    {
+        if (!in_array($language,['es','en'],true) || ($_COOKIE['mochi_lang']??null)===$language) return;
+        setcookie('mochi_lang',$language,[
+            'expires'=>time()+31536000, 'path'=>'/', 'secure'=>true, 'httponly'=>true, 'samesite'=>'Lax'
+        ]);
+    }
+
     public static function signedIn(): bool
     {
         $user=$_SESSION['user']??null;

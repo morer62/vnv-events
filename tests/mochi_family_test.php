@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Services\MochiFamilyService;
+use App\Services\MochiFamilyVideos;
 use App\Services\MochiPairingService;
 use App\Services\MochiParentService;
 use App\Services\MochiSoloService;
@@ -214,6 +215,16 @@ check($solo->state($tokenB)['language'] === 'es', 'Correct profile launched');
 blocked(fn() => $solo->state($tokenA), 'Token alone cannot cross family context');
 $_SESSION = $contextA;
 check($solo->state($tokenA)['language'] === 'en', 'First family still active');
+blocked(fn()=>$family->setProfileLanguage($b,$a,$profileA,'es'), 'A different parent cannot change a child’s language');
+blocked(fn()=>$family->setProfileLanguage($admin,$b,$profileA,'es'), 'The selected child must belong to the selected family');
+blocked(fn()=>$family->setProfileLanguage($admin,$a,$profileA,'de'), 'Unsupported languages are rejected');
+$family->setProfileLanguage($admin,$a,$profileA,'es');
+check($solo->restore($tokenA) && $_SESSION['mochi_solo']['language']==='es', 'Device keeps its session and reads the new language');
+check($solo->state($tokenA)['lesson']['title']==='La merienda', 'Activity language follows the profile');
+$family->setProfileLanguage($a,$a,$profileA,'en');
+check($solo->state($tokenA)['language']==='en', 'A parent can switch the same profile back');
+check(MochiFamilyVideos::familyWord('Dad','es')==='papá' && MochiFamilyVideos::familyWord('Mamá','en')==='mom'
+    && MochiFamilyVideos::familyWord('Lulu','en')==='Lulu', 'Only built-in relationship labels are translated');
 $db->exec("UPDATE mochi_play_sessions SET expires_at=1 WHERE profile_id=".$profileA);
 $_SESSION=[];
 check($solo->restore($tokenA), 'A registered device survives an expired timestamp and missing PHP session');
@@ -246,6 +257,7 @@ $from = time() - 3600;
 $to = time() + 3600;
 $reportA = $parent->report($a, $profileA, $from, $to);
 $reportB = $parent->report($b, $profileB, $from, $to);
+check(str_contains($parent->report($b,$profileB,$from,$to,'','en'),'## Summary'), 'The report follows the dashboard language');
 check(str_contains($reportA, 'Child A') && !str_contains($reportA, 'Child B'), 'First family report isolated');
 check(str_contains($reportB, 'Child B') && !str_contains($reportB, 'Child A'), 'Second family report isolated');
 // A crew gate must be counted once, for its own child and only in the current week.

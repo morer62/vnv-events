@@ -11,7 +11,7 @@ $hardest=$challenge['hardest'];
         <span><?= $en?'Flight record':'Récord de vuelo' ?><strong><?= $challenge['flight']['record'] ?></strong></span>
         <span><?= $en?'Hardest level':'Nivel más difícil' ?><strong><?= $hardest?($en?'Level ':'Nivel ').$hardest['level'].' · '.$hardest['falls'].($en?' falls':' caídas'):'—' ?></strong></span>
     </div>
-    <form method="post" action="<?= $panel ?>">
+    <form method="post" action="<?= $panelForm ?>">
         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
         <input type="hidden" name="profile_id" value="<?= $id ?>">
         <input type="hidden" name="level" value="<?= $level ?>">

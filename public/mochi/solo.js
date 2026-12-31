@@ -18,7 +18,7 @@
   const scenes = ['🍎🍌💧', '🍎🍌🥤', '🍽️🍎🥛', '🙋💧🙏', '🥛💧🥤', '🍌🍎💧', '🌳🧺🍎'];
   let state = null;
   let drawStore;
-  let language = 'es';
+  let language = document.documentElement.lang==='en' ? 'en' : 'es';
   const child = player.dataset.child === '1';
   let sound = child;
   let shelf = '';
@@ -227,7 +227,12 @@
         shelf=saved.shelf;
         page=Math.max(0,Number(saved.page)||0);
       }
-      if (state.phase==='ARCADE' && saved?.gamePlace?.game===state.content) gamePlace=saved.gamePlace;
+      if (state.phase==='ARCADE' && saved?.gamePlace?.game===state.content) {
+        gamePlace=saved.gamePlace;
+        if (gamePlace.screen==='result' && gamePlace.language!==state.language) {
+          gamePlace={game:state.content,screen:'map',level:gamePlace.level};
+        }
+      }
     } catch {}
   }
 
@@ -276,17 +281,25 @@
   // WebKit can block even cached iframe requests during a network interruption.
   async function localFrame(frame,url,workshop=false) {
     if (!window.caches) return false;
-    const cache=await caches.open('mochi-player-device-1');
-    const saved=await cache.match(url);
+    const cache=await caches.open('mochi-player-locale-1');
+    let saved=await cache.match(url);
+    // A language change can arrive before the worker has cached the new game pages.
+    if (!saved && !workshop) {
+      saved=await cache.match(url.replace(/lang=(es|en)$/, 'lang='+(language==='en'?'es':'en')));
+    }
     if (!saved) return false;
     const doc=new DOMParser().parseFromString(await saved.text(),'text/html');
+    doc.documentElement.lang=language;
+    doc.title=frame.title+' · Mochi';
     if (workshop) {
       if (!doc.getElementById('m') || !practiceData || doc.body.dataset.csrf!=='') return false;
-      doc.documentElement.lang=language;
       doc.body.dataset.entry=state.content;
       doc.body.dataset.profile=JSON.stringify({...practiceData,name:state.display_name,volume:state.settings.volume,projects:[]});
       doc.body.dataset.art=artPath('wave');
-    } else if (doc.body.dataset.game!==state.content || !doc.getElementById('c')) return false;
+    } else {
+      if (doc.body.dataset.game!==state.content || !doc.getElementById('c')) return false;
+      doc.getElementById('c').setAttribute('aria-label',frame.title);
+    }
     const file=async path=>{
       const asset=new URL(path,location.href);
       if (asset.origin!==location.origin || !asset.pathname.startsWith(base+'mochi/')) throw Error();
@@ -385,7 +398,7 @@
         };
         loader.advance(100);
       } else if (type==='place' && !demo) {
-        gamePlace={game,level,screen:event.data.screen,result:event.data.result};
+        gamePlace={game,level,language,screen:event.data.screen,result:event.data.result};
         savePlace();
       } else if (type==='friend-save' && !demo) {
         const {action,choice,record,flag}=event.data;
@@ -792,13 +805,17 @@
     const dialog=el('parent-check');
     window.MochiVoice.stop();
     adultRequest=action;
+    labelParentDialog();
+    el('parent-form').reset();
+    dialog.showModal();
+    speak(el('parent-prompt').textContent);
+  }
+
+  function labelParentDialog() {
     el('parent-prompt').textContent=t('Para salir, un adulto debe escribir su contraseña.','To sign out, a grown-up needs to enter their password.');
     el('parent-cancel').textContent=t('Seguir en Mochi','Stay in Mochi');
     el('parent-submit').textContent=t('Cerrar sesión','Sign out');
     el('parent-error').textContent='';
-    el('parent-form').reset();
-    dialog.showModal();
-    speak(el('parent-prompt').textContent);
   }
 
   function progress(percent) {
@@ -959,6 +976,8 @@
     player.classList.toggle('still', Number(state?.settings?.motion ?? 80) < 30);
     const active = state?.status === 'ACTIVE' && !state?.time?.finished;
     if (child) {
+      el('lock').setAttribute('aria-label',t('Cerrar sesión','Sign out'));
+      if (el('parent-check').open) labelParentDialog();
       films = active && state.phase==='VIDEO';
       arcade = active && state.phase==='ARCADE' ? state.content : null;
       selectedFilm = films ? state.content : null;
@@ -991,7 +1010,7 @@
       report:input,leave:goBack,finish:finishScreen,speak,expired:()=>state.time?.seconds===0,bedtime:state.time.bedtime,
       resume:state.progress['bookmark-'+state.book.id]||0,replay:()=>render(true)
     }) : films && child ? window.MochiWeekly.play(state.episode,{
-      approved:true,
+      approved:true,wordIndex:state.word_index??0,
       t,node,button,artwork,base,settings:state.settings,step:state.step,name:state.display_name,language,
       progress,report:input,speak,guideEnabled,expired:()=>state.time?.seconds===0,leave:goBack,finish:finishScreen,replay:replayActivity,stop:fn=>{stopFilm=fn;}
     }) : films ? window.MochiVideos.show({
@@ -1275,7 +1294,22 @@
       }
       // On reload, apply pending levels before the workshop reads its saved progress.
       if (!stage.querySelector('section') && queued[0]?.key==='practice') return;
+      const languageChanged=child && previous && previous.language!==state.language;
       const voiceChanged=previous?.settings?.guide_voice!==state?.settings?.guide_voice;
+      language = state?.language ?? language;
+      if (languageChanged) {
+        document.documentElement.lang=language;
+        // The child's setting is authoritative even when the adult changes it on another device.
+        window.MochiVoice.stop();
+        speak();
+        returnVoice='';
+        if (state.phase==='BOOK' && previous.content===state.content) {
+          const page=stage.querySelector('.book')?.currentPage?.();
+          if (page) state.progress['bookmark-'+state.content]=page;
+        }
+        if (gamePlace?.screen==='result') gamePlace={game:gamePlace.game,screen:'map',level:gamePlace.level};
+        preparePlayer();
+      }
       const limitsChanged=previous?.time?.limited!==state?.time?.limited;
       if (voiceChanged && previous) {
         if (!guideEnabled()) speechDone?.();
@@ -1283,18 +1317,29 @@
         stage.querySelector('.weekly')?.setGuide?.(guideEnabled());
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
-      language = state?.language ?? language;
       const progressOnly = data?.key==='paint-preview' || data?.key==='crew-gate' || data?.key==='practice' || data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
       const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
         && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
       const sameActivity=child && connectionLost && state.phase!=='HOME' && previous?.phase===state?.phase && previous?.content===state?.content;
-      const change = (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && !sameActivity && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
+      // Let a child finish a drawing or a recording before rebuilding that activity.
+      const editing=state?.phase==='STUDIO' && previous?.content===state.content &&
+        (stage.querySelector('.dj-booth') || (state.content==='paint' && stage.querySelector('iframe')?.contentDocument?.querySelector('canvas#c')));
+      if (languageChanged && editing) {
+        setBack(true);
+        el('sound-text').textContent = sound ? t('Silenciar', 'Mute') : t('Voz', 'Voice');
+        const frame=stage.querySelector('iframe');
+        if (frame) {
+          frame.title=t(...window.MochiStudio.items.paint);
+          frame.contentWindow.postMessage({type:'language', language},location.origin);
+        } else stage.querySelector('.dj-booth')?.localize();
+      }
+      const change = (languageChanged && !editing) || (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && !sameActivity && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || (!state?.game_map && previous?.challenge?.board.nivel !== state?.challenge?.board.nivel)
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
         || previous?.status !== state?.status || previous?.phase !== state?.phase
         || previous?.demo !== state?.demo || !stage.querySelector('section');
-      if (change && !(stage.querySelector('.finish-screen') && state?.phase==='ARCADE' && state.content==='leap' && !state.time?.expired && !state.time?.finished)) {
+      if (change && (languageChanged || !(stage.querySelector('.finish-screen') && state?.phase==='ARCADE' && state.content==='leap' && !state.time?.expired && !state.time?.finished))) {
         arcade = null;
         catalog = false;
         films = false;
@@ -1355,7 +1400,7 @@
         stage.querySelector('.dj-booth')?.saved(true);
       }
       if (connectionLost && child) el('parent-error').textContent='';
-      if (child && (data || connectionLost || limitsChanged || !previous)) saveSnapshot();
+      if (child && (data || connectionLost || languageChanged || limitsChanged || !previous)) saveSnapshot();
       retryDelay=3000;
       connectionLost = false;
       el('notice').replaceChildren();

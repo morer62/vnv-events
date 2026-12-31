@@ -1,6 +1,6 @@
 <?php
 $metrics=(new \App\Services\MochiProgress((new \App\Repositories\Connection())->pdo()))->summary($ownerId,$id);
-$en=$p['language']==='en';
+$en=$panelEnglish;
 $today=$metrics['today'];
 $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','La dijo solo'];
 ?>
@@ -32,7 +32,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         </div>
     </section>
     <?php endif; ?>
-    <?php $missions=$metrics['missions']; $lang=(int)$en; ?>
+    <?php $missions=$metrics['missions']; $lang=(int)$panelEnglish; ?>
     <section class="reading-summary">
         <h4><?= $en?'Reading and counting':'Leyendo y contando' ?></h4>
         <?php if ($missions['favorite']): ?>
@@ -48,20 +48,20 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
     </section>
     <section class="home-practice">
         <h4><?= $en?'At home':'Para hacer en casa' ?></h4>
-        <p><?= $esc($metrics['phrase']) ?></p>
+        <p lang="<?= $esc($p['language']) ?>"><?= $esc($metrics['phrase']) ?></p>
         <?php if ($latest=$missions['latest']): ?>
-            <p><?= $esc($latest['target']) ?> · <?= $esc($metrics['missions']['games'][$latest['game']]['home'][$lang]) ?></p>
+            <p><span lang="<?= $esc($p['language']) ?>"><?= $esc($latest['target']) ?></span> · <?= $esc($metrics['missions']['games'][$latest['game']]['home'][$lang]) ?></p>
         <?php endif ?>
     </section>
     <section>
         <h4><?= $en?'How did these words go?':'¿Cómo le fue con estas palabras?' ?></h4>
         <?php foreach ($today['words'] as $word=>$_): ?>
-            <form class="word-review" method="post" action="<?= $panel ?>">
+            <form class="word-review" method="post" action="<?= $panelForm ?>">
                 <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                 <input type="hidden" name="profile_id" value="<?= $id ?>">
                 <input type="hidden" name="action" value="review">
                 <input type="hidden" name="word" value="<?= $esc($word) ?>">
-                <strong><?= $esc($word) ?></strong>
+                <strong lang="<?= $esc($p['language']) ?>"><?= $esc($word) ?></strong>
                 <?php foreach ($labels as $n=>$caption): ?>
                     <button class="button alt" name="result" value="<?= $n ?>" aria-pressed="<?= ($metrics['words'][$word]['review']??null)===$n?'true':'false' ?>"><?= $caption ?></button>
                 <?php endforeach; ?>
@@ -72,7 +72,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         <h4><?= $en?'Their words':'Sus palabras' ?></h4>
         <div class="word-cloud">
             <?php foreach ($metrics['words'] as $word=>$status): ?>
-                <span data-level="<?= $status['review']===null?($status['practiced']?1:0):1+$status['review'] ?>"><?= $esc($word) ?></span>
+                <span lang="<?= $esc($p['language']) ?>" data-level="<?= $status['review']===null?($status['practiced']?1:0):1+$status['review'] ?>"><?= $esc($word) ?></span>
             <?php endforeach; ?>
         </div>
     </section>
@@ -90,7 +90,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
             <?php endforeach; ?>
         </div>
     </section>
-    <form method="post" action="<?= $panel ?>">
+    <form method="post" action="<?= $panelForm ?>">
         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
         <input type="hidden" name="profile_id" value="<?= $id ?>">
         <button class="button" name="action" value="pdf"><?= $en?'Download progress':'Descargar avance' ?> · PDF</button>

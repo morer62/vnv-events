@@ -5,10 +5,6 @@
     const {base,node,button,artwork,settings,report,leave,stop,t}=ui;
     const lang=ui.language==='es'?0:1;
     const words=episode.words[lang].slice();
-    if (episode.id==='episode-10' && settings.family_word) {
-      const names={'papá':'dad','mamá':'mom','abuelo':'grandpa','abuela':'grandma'};
-      words[0]=lang?(names[settings.family_word]||settings.family_word):settings.family_word;
-    }
     const section=node('section','videos weekly');
     const video=node('video','weekly-video');
     video.playsInline=true;
@@ -27,7 +23,7 @@
       captions.srclang='es';
       captions.label='Español';
       captions.src=base+'mochi/videos/'+episode.id+'.vtt';
-      captions.default=true;
+      captions.default=lang===0;
       video.append(captions);
     }
     if (episode.resume) video.addEventListener('loadedmetadata',()=>{
@@ -39,7 +35,7 @@
       return image;
     }
     video.setAttribute('aria-label',episode.title[lang]);
-    let disposed=false, waiting=false, timer, index=0, silent=0, audio=null, choices, rings;
+    let disposed=false, waiting=false, timer, index=Math.min(ui.wordIndex||0,words.length), silent=0, audio=null, choices, rings;
     const delay=ms=>new Promise(resolve=>{timer=setTimeout(resolve,ms);});
     const speak=word=>new Promise(resolve=>ui.speak(word,resolve));
     let guidance=ui.guideEnabled?.() ?? true;
@@ -68,7 +64,7 @@
       });
     }
     function wordSound(i) {
-      if (!episode.audio?.[i] || (episode.id==='episode-10'&&i===0&&settings.family_word!=='papá')) return speak(words[i]);
+      if (!episode.audio?.[i]) return speak(words[i]);
       return audioClip(episode.audio[i]);
     }
     async function prompt() {
@@ -148,7 +144,7 @@
         report('video-complete');
         return;
       }
-      if (!words.length) {
+      if (!words.length || index>=words.length) {
         report('video-complete');
         ui.finish(section,()=>ui.replay());
         audio=new Audio(base+'mochi/audio/dj-clap.mp3');
@@ -159,7 +155,7 @@
       section.classList.add('practice');
       rings=node('div','word-rings');
       for(let i=0;i<words.length;i++) {
-        const ring=node('span','ring');
+        const ring=node('span',i<index?'ring filled':'ring');
         ring.append(picture(i));
         rings.append(ring);
       }
@@ -178,7 +174,8 @@
     video.addEventListener('timeupdate',()=>{if(video.duration)ui.progress(Math.floor(video.currentTime/video.duration*45));});
     section.append(video,play);
     const start=()=>{ if (!disposed) video.play().catch(()=>{play.hidden=false;}); };
-    if (ui.guided) start();
+    if (index>0) challenge();
+    else if (ui.guided) start();
     else if (guidance) ui.speak(episode.title[lang],start);
     else start();
     stop(()=>{

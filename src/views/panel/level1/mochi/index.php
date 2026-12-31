@@ -12,6 +12,10 @@ use App\Utils\SiteContext;
 $user = MochiPlaySite::requireAdmin();
 $ownerId = MochiPlaySite::adultId($user);
 $families = MochiFamilyService::enabled();
+$videoLanguage = \App\Services\MochiHome::language();
+$panelEnglish = $videoLanguage === 'en';
+if (isset($_GET['lang']) && !isset($_GET['family_video'])) \App\Services\MochiHome::rememberLanguage($videoLanguage);
+$panelText = static fn(string $es, string $en): string => $panelEnglish ? $en : $es;
 $admin = $families && $user->getLevel() === 1;
 $family = $families ? new MochiFamilyService() : null;
 $service = new MochiParentService();
@@ -19,9 +23,10 @@ $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $url = static fn(string $path): string => $esc(MochiPlaySite::path($path));
 $panel = $url('panel/mochi');
+$panelForm = $panel.'?lang='.$videoLanguage;
 if ($families) {
     $library=new \App\Services\MochiFamilyVideos((new \App\Repositories\Connection())->pdo());
-    $videoLanguage=\App\Services\MochiHome::language();
+
     $gameLevels=new \App\Services\MochiGameLevels((new \App\Repositories\Connection())->pdo());
     $workshop=new \App\Services\MochiWorkshop((new \App\Repositories\Connection())->pdo());
     if (isset($_GET['science_photo'])) {
@@ -67,54 +72,58 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($change['pending']) $notice=$en?'The active game will return to level 1 when play ends.':'El juego activo volverá al nivel 1 al salir.';
             if ($action==='undo-level') $notice=$en?'Previous level restored.':'Nivel anterior restaurado.';
             $_SESSION['mochi_level_message'][$profileId]=$notice;
+        } elseif ($families && $action==='profile-language') {
+            $adultId=(int)($_POST['adult_id']??$ownerId);
+            $family->setProfileLanguage($ownerId,$adultId,$profileId,(string)($_POST['language']??''));
+            $notice=$panelText('Idioma del niño actualizado.','Child’s language updated.');
         } elseif ($admin && $action==='video-storage') {
             $library->setStorageLimit(isset($_POST['storage_limit_enabled']));
-            $notice='Ajuste de almacenamiento guardado.';
+            $notice=$panelText('Ajuste de almacenamiento guardado.', 'Storage settings saved.');
         } elseif ($admin && $action==='add-science-project') {
             $workshop->addProject($_POST['project']??[]);
-            $notice='Proyecto guardado.';
+            $notice=$panelText('Proyecto guardado.','Project saved.');
         } elseif ($families && in_array($action,['workshop-settings','delete-science-photo'],true)) {
             $family->child($ownerId,$profileId);
             if ($action==='workshop-settings') $workshop->settings($profileId,$_POST);
             else $workshop->deletePhoto($profileId,(int)($_POST['photo_id']??0));
-            $notice='Cambios guardados.';
+            $notice=$panelText('Cambios guardados.', 'Changes saved.');
         } elseif ($families && in_array($action,['pdf','review'],true)) {
             $stats=new \App\Services\MochiProgress((new \App\Repositories\Connection())->pdo());
-            if ($action==='pdf') $stats->pdf($ownerId,$profileId);
+            if ($action==='pdf') $stats->pdf($ownerId,$profileId,$videoLanguage);
             $stats->review($ownerId,$profileId,(string)$_POST['word'],(int)$_POST['result']);
-            $notice='Avance actualizado.';
+            $notice=$panelText('Avance actualizado.', 'Progress updated.');
         } elseif ($action==='title-creation' && $families) {
             (new \App\Services\MochiDrawings((new \App\Repositories\Connection())->pdo()))
                 ->rename($ownerId,$profileId,(int)$_POST['creation_id'],(string)$_POST['title']);
-            $notice='Título actualizado.';
+            $notice=$panelText('Título actualizado.', 'Title updated.');
         } elseif ($admin && in_array($action,['new-template','publish-template'],true)) {
             $templates=new \App\Services\MochiDrawingTemplates((new \App\Repositories\Connection())->pdo());
             if ($action==='new-template') $templates->create($ownerId,$_POST);
             else $templates->publish($ownerId,(int)$_POST['template_id']);
-            $notice=$action==='new-template' && ($_POST['publish']??'')!=='1'?'Borrador guardado.':'Dibujo publicado.';
+            $notice=$action==='new-template' && ($_POST['publish']??'')!=='1'?$panelText('Borrador guardado.','Draft saved.'):$panelText('Dibujo publicado.','Drawing published.');
         } elseif ($action==='remove-creation' && $families) {
             (new \App\Services\MochiAlbum((new \App\Repositories\Connection())->pdo()))->remove($ownerId,$profileId,(int)$_POST['creation_id']);
-            $notice='Creación eliminada.';
+            $notice=$panelText('Creación eliminada.', 'Creation deleted.');
         } elseif (in_array($action,['book','publish-book'],true) && $admin) {
             $programs=new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo());
             if ($action==='book') $programs->saveBook($ownerId,$_POST);
             else $programs->publishBook($ownerId,(int)$_POST['book_id']);
-            $notice=$action==='book'?'Borrador guardado.':'Cuento publicado.';
+            $notice=$action==='book'?$panelText('Borrador guardado.','Draft saved.'):$panelText('Cuento publicado.','Story published.');
         } elseif ($action==='episode' && $admin) {
             (new \App\Services\MochiPrograms((new \App\Repositories\Connection())->pdo()))->saveEpisode($ownerId,$_POST);
-            $notice='Video guardado.';
+            $notice=$panelText('Video guardado.','Video saved.');
         } elseif ($action === 'family-status' && $admin) {
             $family->setActive($ownerId,(int)$_POST['adult_id'],($_POST['enabled']??'')==='1');
-            $notice = 'Estado de la familia actualizado.';
+            $notice = $panelText('Estado de la familia actualizado.', 'Family status updated.');
         } elseif ($action==='skip-leap' && $families) {
             (new \App\Services\MochiChallenges((new \App\Repositories\Connection())->pdo()))->skip($ownerId,$profileId,(int)($_POST['level']??0));
-            $notice='Nivel superado con ayuda de la familia.';
+            $notice=$panelText('Nivel superado con ayuda de la familia.', 'Level completed with family help.');
         } elseif ($action==='extra-time' && $families) {
             $service->addTime($ownerId,$profileId);
-            $notice='Listo. El cambio ya está activo.';
+            $notice=$panelText('Listo. El cambio ya está activo.', 'Done. The change is on now.');
         } elseif ($action==='copy-plan' && $families) {
             $service->savePlan($ownerId,$profileId,$_POST['plan']??[],true);
-            $notice='Plan de tiempo guardado para todos tus hijos.';
+            $notice=$panelText('Plan de tiempo guardado para todos tus hijos.', 'Time plan saved for all your children.');
         } elseif ($action === 'create') {
             $target=$admin && isset($_POST['adult_id']) ? (int)$_POST['adult_id'] : $ownerId;
             if ($families) $family->adult($target);
@@ -122,23 +131,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $profileId = (new MochiPairingService())->createProfile(
                 $target, (string)($_POST['display_name'] ?? ''), (string)($_POST['language'] ?? ''), $families ? $_POST : []
             );
-            $notice = $target===$ownerId ? 'Perfil creado. Ya puedes entrar a su espacio.' : 'Perfil creado para la familia.';
+            $notice = $target===$ownerId ? $panelText('Perfil creado. Ya puedes entrar a su espacio.','Profile created. You can open their space now.') : $panelText('Perfil creado para la familia.','Family profile created.');
         } elseif ($action === 'profile') {
             if ($families && !isset($_POST['username'])) throw new DomainException('Invalid username.');
             $service->saveProfile($ownerId, $profileId, $_POST);
-            $notice = ($_POST['language']??'es')==='en'?'Done. The change is on now.':'Listo. El cambio ya está activo.';
+            $notice = $panelText('Listo. El cambio ya está activo.', 'Done. The change is on now.');
         } elseif ($action === 'solo') {
             if (!in_array($_POST['destination'] ?? 'default', ['default', 'games', 'videos'], true)) {
                 throw new DomainException('Destino no disponible.');
             }
             MochiPlaySite::launchSolo($ownerId, $profileId);
         } elseif ($action === 'print') {
-            $unit = MochiLesson::unit();
+            $unit = MochiLesson::unit($videoLanguage);
             require __DIR__ . '/sheet.php';
             exit;
         } elseif (in_array($action, ['pause', 'resume', 'end'], true)) {
             $service->control($ownerId, (int)($_POST['session_id'] ?? 0), $action);
-            $notice = 'Sesión actualizada.';
+            $notice = $panelText('Sesión actualizada.','Session updated.');
         } elseif ($action === 'report') {
             $fromDate = (string)($_POST['from'] ?? '');
             $toDate = (string)($_POST['to'] ?? '');
@@ -148,7 +157,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 || date('Y-m-d', $to) !== $toDate) {
                 throw new DomainException('Choose a valid date range.');
             }
-            $markdown = $service->report($ownerId, $profileId, $from, $to, (string)($_POST['notes'] ?? ''));
+            $markdown = $service->report($ownerId, $profileId, $from, $to, (string)($_POST['notes'] ?? ''), $videoLanguage);
             header('Content-Type: text/markdown; charset=utf-8');
             header('Content-Disposition: attachment; filename="mochi-parent-report.md"');
             header('Content-Length: ' . strlen($markdown));
@@ -163,6 +172,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'new-template','publish-template'=>'#drawings',
             'episode' => '#programs',
             'family-status','video-storage' => '#families',
+            'profile-language' => $adultId===$ownerId ? '#profile-'.$profileId : '#family-'.$adultId,
             'create' => $target===$ownerId ? '#profile-'.$profileId : '#families',
             'reset-level','undo-level'=>'#levels-'.$profileId,
             'workshop-settings','delete-science-photo'=>'#workshop-'.$profileId,
@@ -170,33 +180,39 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'profile','extra-time','copy-plan','skip-leap','remove-creation','title-creation','review' => '#profile-'.$profileId,
             default => '#sessions',
         };
-        header('Location: ' . MochiPlaySite::path('panel/mochi') . $anchor, true, 303);
+        header('Location: ' . MochiPlaySite::path('panel/mochi?lang='.$videoLanguage) . $anchor, true, 303);
         exit;
     } catch (DomainException $e) {
         $notice = match ($e->getMessage()) {
-            'Choose a valid date range.', 'Choose a valid profile and date range.' => 'Elige un período válido de hasta un año.',
-            'Check the profile name and language.', 'Please check the profile settings.' => 'Revisa los datos del perfil.',
-            'Invalid username.' => 'El usuario debe tener entre 3 y 40 letras, números, puntos, guiones o guiones bajos.',
-            'Username already in use.' => 'Ese usuario ya está en uso. Elige otro.',
-            'Usa como máximo 16 palabras por hoja.' => 'Usa como máximo 16 palabras por hoja.',
-            'Invalid password length or content.', 'Child password required.' => 'Escribe una contraseña de al menos 4 caracteres.',
-            'Bonus already used.' => 'Ya regalaste 5 minutos a este perfil hoy.',
-            'Session unavailable or already changed.', 'Session changed. Refresh the page.' => 'La sesión cambió. Actualiza el panel.',
-            default => 'No se pudo completar esta acción. Revisa los datos y vuelve a intentarlo.',
+            'Choose a valid date range.', 'Choose a valid profile and date range.' => $panelText('Elige un período válido de hasta un año.','Choose a valid date range of up to one year.'),
+            'Check the profile name and language.', 'Please check the profile settings.' => $panelText('Revisa los datos del perfil.','Check the profile details.'),
+            'Invalid username.' => $panelText('El usuario debe tener entre 3 y 40 letras, números, puntos, guiones o guiones bajos.','Use 3–40 letters, numbers, dots, hyphens or underscores for the username.'),
+            'Username already in use.' => $panelText('Ese usuario ya está en uso. Elige otro.','That username is taken. Choose another.'),
+            'Usa como máximo 16 palabras por hoja.' => $panelText('Usa como máximo 16 palabras por hoja.','Use up to 16 words per page.'),
+            'Invalid password length or content.', 'Child password required.' => $panelText('Escribe una contraseña de al menos 4 caracteres.','Use a password of at least 4 characters.'),
+            'Bonus already used.' => $panelText('Ya regalaste 5 minutos a este perfil hoy.','This profile already received extra time today.'),
+            'Session unavailable or already changed.', 'Session changed. Refresh the page.' => $panelText('La sesión cambió. Actualiza el panel.','The session changed. Refresh the dashboard.'),
+            default => $panelText('No se pudo completar esta acción. Revisa los datos y vuelve a intentarlo.','Check the details and try again.'),
         };
     } catch (Throwable $e) {
         error_log('[Mochi parent] ' . get_class($e));
-        $notice = 'No se pudo completar la acción. Vuelve a intentarlo.';
+        $notice = $panelText('No se pudo completar la acción. Vuelve a intentarlo.','Could not complete this action. Try again.');
     }
 }
 
 $profiles = $service->profiles($ownerId);
 $sessions = $service->live($ownerId);
-$unit = MochiLesson::unit();
+$unit = MochiLesson::unit($videoLanguage);
 $games = array_column(MochiPlayEngine::GAMES, 'name', 'key');
-$statusLabels = ['ACTIVE' => 'Activa', 'PAUSED' => 'En pausa', 'PAIRING' => 'Conectando'];
-$phaseLabels = ['HOME' => 'Inicio', 'GAME' => 'Juego', 'LESSON' => 'Lección', 'DONE' => 'Finalizada',
-    'CONTINUE' => 'Pausa de juego', 'VIDEOS' => 'Videos', 'VIDEO' => 'Video', 'GAMES' => 'Juegos'];
+if ($panelEnglish) {
+    $games = ['jumping-car'=>'Jumping car', 'lane-run'=>'Lane race'];
+    foreach (\App\Services\MochiGameLevels::NAMES as $key=>$names) $games[$key]=$names[1];
+}
+$statusLabels = ['ACTIVE' => $panelText('Activa', 'Active'), 'PAUSED' => $panelText('En pausa', 'Paused'), 'PAIRING' => $panelText('Conectando', 'Connecting')];
+$phaseLabels = ['HOME' => $panelText('Inicio', 'Home'), 'GAME' => $panelText('Juego', 'Game'), 'LESSON' => $panelText('Lección', 'Lesson'), 'DONE' => $panelText('Finalizada', 'Finished'),
+    'ARCADE' => $panelText('Aventuras','Adventures'), 'BOOK' => $panelText('Cuentacuentos','Story Time'),
+    'STUDIO' => $panelText('Mi taller','My Studio'), 'REST' => $panelText('Descanso','Rest'),
+    'CONTINUE' => $panelText('Pausa de juego', 'Game paused'), 'VIDEOS' => 'Videos', 'VIDEO' => 'Video', 'GAMES' => $panelText('Juegos', 'Games')];
 $icon = static function (string $name): string {
     $shapes = [
         'menu' => 'M3 6h18M3 12h18M3 18h18',
@@ -217,41 +233,41 @@ $icon = static function (string $name): string {
         . ' stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' . $shapes[$name] . '"/></svg>';
 };
 $navigation = [
-    'Mi familia' => [
-        ['#inicio', 'Inicio', 'home'],
-        ['#profiles', 'Perfiles infantiles', 'family'],
-        ['#adventures', 'Aventuras', 'games'],
-        ['#sessions', 'Sesiones', 'clock'],
+    $panelText('Mi familia', 'My family') => [
+        ['#inicio', $panelText('Inicio', 'Home'), 'home'],
+        ['#profiles', $panelText('Perfiles infantiles', 'Child profiles'), 'family'],
+        ['#adventures', $panelText('Aventuras', 'Adventures'), 'games'],
+        ['#sessions', $panelText('Sesiones', 'Sessions'), 'clock'],
     ],
-    'Cuenta' => [
-        $families ? [$url('login?password=1'), 'Cambiar contraseña', 'lock'] : [$url('mochi-play'), 'Conectar un control', 'games'],
-        [$url('logout'), 'Cerrar sesión', 'exit'],
+    $panelText('Cuenta', 'Account') => [
+        $families ? [$url('login?password=1&lang='.$videoLanguage), $panelText('Cambiar contraseña', 'Change password'), 'lock'] : [$url('mochi-play?lang='.$videoLanguage), $panelText('Conectar un control', 'Connect a controller'), 'games'],
+        [$url('logout?lang='.$videoLanguage), $panelText('Cerrar sesión', 'Sign out'), 'exit'],
     ],
 ];
 if ($families) {
-    $navigation['Mi familia'][]=['#family-videos','Videos','videos'];
+    $navigation[$panelText('Mi familia', 'My family')][]=['#family-videos','Videos','videos'];
 }
 if ($admin) {
     $videoTotals=$library->totals();
-    $navigation['Administración'] = [['#families', 'Familias', 'family'],['#home-totals','Inicio público','home'],['#programs','Plan de Mochi','videos'],['#books','Cuentos','book'],['#drawings','Dibujar','family']];
+    $navigation[$panelText('Administración', 'Administration')] = [['#families', $panelText('Familias', 'Families'), 'family'],['#home-totals',$panelText('Inicio público', 'Public homepage'),'home'],['#programs',$panelText('Plan de Mochi', 'Mochi’s program'),'videos'],['#books',$panelText('Cuentos', 'Stories'),'book'],['#drawings',$panelText('Dibujar', 'Drawing'),'family']];
 }
 ?>
 <!doctype html>
-<html lang="es">
+<html lang="<?= $videoLanguage ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
-    <title>Mochi · Panel familiar</title>
-    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=draw') ?>">
+    <title>Mochi · <?= $panelText('Panel familiar','Family dashboard') ?></title>
+    <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=locale-1') ?>">
     <?php if ($families): ?>
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=approvals-1') ?>"></script>
         <script defer src="<?= $url('mochi/game-levels.js?v=1') ?>"></script>
         <script defer src="<?= $url('mochi/ink.js?v=5') ?>"></script>
         <script defer src="<?= $url('mochi/draw-art.js?v=4') ?>"></script>
-        <script defer src="<?= $url('mochi/draw-print.js?v=1') ?>"></script>
-        <?php if ($admin): ?><script defer src="<?= $url('mochi/draw-editor.js?v=1') ?>"></script><?php endif; ?>
+        <script defer src="<?= $url('mochi/draw-print.js?v=locale-1') ?>"></script>
+        <?php if ($admin): ?><script defer src="<?= $url('mochi/draw-editor.js?v=locale-1') ?>"></script><?php endif; ?>
     <?php endif; ?>
     <script>
         // A child must never see an adult dashboard restored from browser history.
@@ -261,16 +277,22 @@ if ($admin) {
 </head>
 <body class="mochi-parent">
 <div class="layout" id="inicio">
-    <nav id="sidebar" class="sidebar" aria-label="Menú familiar">
+    <nav id="sidebar" class="sidebar" aria-label="<?= $panelText('Menú familiar','Family menu') ?>">
         <div class="sidebar-content">
             <div class="sidebar-brand">
                 <div class="wordmark">
                     <img src="<?= $url('mochi/art/logo.webp') ?>" width="60" height="56" alt="">
                     Mochi
                 </div>
-                <p>Hola, <?= $esc($user->getName()) ?></p>
+                <p><?= $panelText('Hola,','Hello,') ?> <?= $esc($user->getName()) ?></p>
+                <div class="panel-language" role="group" aria-label="<?= $panelText('Idioma del panel','Dashboard language') ?>">
+                    <?php foreach (['es'=>'Español','en'=>'English'] as $locale=>$label): ?>
+                        <a href="<?= $panel ?>?lang=<?= $locale ?>" lang="<?= $locale ?>" hreflang="<?= $locale ?>"
+                           <?= $locale===$videoLanguage?'aria-current="page"':'' ?>><?= $label ?></a>
+                    <?php endforeach; ?>
+                </div>
             </div>
-            <button type="button" class="menu-close" aria-label="Cerrar menú"><?= $icon('close') ?></button>
+            <button type="button" class="menu-close" aria-label="<?= $panelText('Cerrar menú','Close menu') ?>"><?= $icon('close') ?></button>
             <div class="sidebar-nav">
                 <?php foreach ($navigation as $label => $links): ?>
                     <details open class="sidebar-item">
@@ -290,46 +312,49 @@ if ($admin) {
     <div class="shade" hidden></div>
     <div class="workspace">
         <header class="top">
-            <button type="button" class="menu-toggle" aria-controls="sidebar" aria-label="Mostrar u ocultar el menú" aria-expanded="false"><?= $icon('menu') ?></button>
-            <strong>Panel familiar</strong>
-            <?php if ($families): ?><span><?= $admin ? 'Nivel 1 · Administración' : 'Nivel 2 · Mi familia' ?></span><?php endif; ?>
+            <button type="button" class="menu-toggle" aria-controls="sidebar" aria-label="<?= $panelText('Mostrar u ocultar el menú','Toggle menu') ?>" aria-expanded="false"><?= $icon('menu') ?></button>
+            <strong><?= $panelText('Panel familiar','Family dashboard') ?></strong>
+            <?php if ($families): ?><span><?= $admin ? $panelText('Nivel 1 · Administración','Level 1 · Administration') : $panelText('Nivel 2 · Mi familia','Level 2 · My family') ?></span><?php endif; ?>
         </header>
         <main class="content">
             <section class="hero">
                 <img class="hero-scene" src="<?= $url('mochi/art/family-reading.webp') ?>" width="2172" height="724" alt="" fetchpriority="high">
                 <div class="hero-copy">
                     <span class="eyebrow"><?= $esc(SiteContext::siteName()) ?> · <?= $esc($unit['title']) ?></span>
-                    <h1>Aprendamos juntos</h1>
-                    <p>Elige un perfil para entrar a su espacio, jugar o ver videos.</p>
+                    <h1><?= $panelText('Aprendamos juntos','Let’s learn together') ?></h1>
+                    <p><?= $panelText('Elige un perfil para entrar a su espacio, jugar o ver videos.','Choose a profile to open their space, play games or watch videos.') ?></p>
                     <div class="actions">
-                        <a class="button light" href="#profiles">Mi familia <?= $icon('arrow') ?></a>
-                        <form action="<?= $panel ?>" method="post" target="_blank" rel="noopener">
+                        <a class="button light" href="#profiles"><?= $panelText('Mi familia','My family') ?> <?= $icon('arrow') ?></a>
+                        <form action="<?= $panelForm ?>" method="post" target="_blank" rel="noopener">
                             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-                            <button name="action" value="print" class="button outline"><?= $icon('print') ?> Imprimir ficha</button>
+                            <button name="action" value="print" class="button outline"><?= $icon('print') ?> <?= $panelText('Imprimir ficha','Print worksheet') ?></button>
                         </form>
-                        <a class="button outline" href="<?= $url('mochi-play?solo=1') ?>">Probar sin guardar</a>
+                        <a class="button outline" href="<?= $url('mochi-play?solo=1&lang='.$videoLanguage) ?>"><?= $panelText('Probar sin guardar','Try without saving') ?></a>
                     </div>
                 </div>
             </section>
             <?php if ($notice): ?><p class="notice" role="status"><?= $esc($notice) ?></p><?php endif; ?>
             <section id="profiles" class="section">
                 <div class="heading">
-                    <h2>Perfiles infantiles</h2>
-                    <?php if (!$profiles): ?><p>Agrega a tu hijo o hija y prepara su espacio.</p><?php endif; ?>
+                    <h2><?= $panelText('Perfiles infantiles','Child profiles') ?></h2>
+                    <?php if (!$profiles): ?><p><?= $panelText('Agrega a tu hijo o hija y prepara su espacio.','Add a child and set up their space.') ?></p><?php endif; ?>
                     <details class="create" <?= !$profiles || ($action ?? '') === 'create' ? 'open' : '' ?>>
-                        <summary><?= $icon('add') ?> Crear su espacio</summary>
-                        <form class="card" action="<?= $panel ?>" method="post">
+                        <summary><?= $icon('add') ?> <?= $panelText('Crear su espacio','Set up a child’s space') ?></summary>
+                        <form class="card" action="<?= $panelForm ?>" method="post">
                             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
-                            <label>Nombre o apodo<input name="display_name" maxlength="80" required autocomplete="off"></label>
-                            <label>Idioma
-                                <select name="language"><option value="es">Español</option><option value="en">Inglés</option></select>
+                            <label><?= $panelText('Nombre o apodo','Name or nickname') ?><input name="display_name" maxlength="80" required autocomplete="off"></label>
+                            <label><?= $panelText('Idioma del niño','Child’s language') ?>
+                                <select name="language">
+                                    <option value="es"><?= $panelText('Español','Spanish') ?></option>
+                                    <option value="en" <?= $panelEnglish?'selected':'' ?>><?= $panelText('Inglés','English') ?></option>
+                                </select>
                             </label>
                             <?php if ($families): $fields=[]; require __DIR__.'/child-fields.php'; endif; ?>
-                            <button name="action" value="create" class="button">Crear perfil</button>
+                            <button name="action" value="create" class="button"><?= $panelText('Crear perfil','Create profile') ?></button>
                         </form>
                     </details>
                 </div>
-                <p class="muted">Al entrar al espacio infantil se cierra tu sesión. Para volver al panel, inicia sesión de nuevo.</p>
+                <p class="muted"><?= $panelText('Al entrar al espacio infantil se cierra tu sesión. Para volver al panel, inicia sesión de nuevo.','Opening a child’s space signs you out. Sign in again to return to this dashboard.') ?></p>
                 <?php if ($families && $profiles): ?>
                     <div class="profile-tabs">
                         <?php foreach ($profiles as $profile): ?>
@@ -350,12 +375,12 @@ if ($admin) {
             <?php if (!$families) require __DIR__ . '/week.php'; ?>
             <?php if ($admin): ?>
                 <section class="section card" id="home-totals">
-                    <h2>Inicio público · Actividad semanal</h2>
+                    <h2><?= $panelText('Inicio público · Actividad semanal','Public homepage · Weekly activity') ?></h2>
                     <div style="overflow-x:auto"><table>
-                        <thead><tr><th>Semana del</th><th>Idioma</th><th>Visitas</th><th>Pruebas de voz</th><th>Demos abiertas</th><th>Demos terminadas</th><th>Cuentas creadas</th></tr></thead>
+                        <thead><tr><th><?= $panelText('Semana del','Week of') ?></th><th><?= $panelText('Idioma','Language') ?></th><th><?= $panelText('Visitas','Visits') ?></th><th><?= $panelText('Pruebas de voz','Voice trials') ?></th><th><?= $panelText('Demos abiertas','Demos opened') ?></th><th><?= $panelText('Demos terminadas','Demos completed') ?></th><th><?= $panelText('Cuentas creadas','Accounts created') ?></th></tr></thead>
                         <tbody>
                         <?php foreach (\App\Services\MochiHome::report($ownerId) as $week): ?>
-                            <tr><td><?= $esc($week['week']) ?></td><td><?= $week['language']==='es'?'Español':'English' ?></td>
+                            <tr><td><?= $esc($week['week']) ?></td><td><?= $week['language']==='es'?$panelText('Español','Spanish'):'English' ?></td>
                                 <td><?= (int)$week['visits'] ?></td><td><?= (int)$week['voices'] ?></td>
                                 <td><?= (int)$week['opened'] ?></td><td><?= (int)$week['finished'] ?></td><td><?= (int)$week['signups'] ?></td>
                             </tr>
@@ -369,20 +394,20 @@ if ($admin) {
             <?php endif; ?>
             <?php if ($families): ?>
                 <section class="section card" id="adventures">
-                    <h2>Aventuras<?= $admin?' · Todas las familias':'' ?></h2>
+                    <h2><?= $panelText('Aventuras','Adventures') ?><?= $admin?$panelText(' · Todas las familias',' · All families'):'' ?></h2>
                     <?php
                     $activities = new \App\Services\MochiActivities((new \App\Repositories\Connection())->pdo());
                     $groups = $admin ? [null] : $profiles;
-                    $gameNames = ['leap'=>'Salta hojas','dj'=>'Mochi DJ','cars'=>'Carritos','blocks'=>'Rompebloques','flight'=>'Vuelo de Mochi',
-                        'bouncing-ball'=>'Pelota saltarina','color-balloons'=>'Fiesta de globos','stars'=>'Patrulla estelar'];
+                    $gameNames = ['dj'=>'Mochi DJ'];
+                    foreach (\App\Services\MochiGameLevels::NAMES as $key=>$names) $gameNames[$key]=$names[(int)$panelEnglish];
                     $missions=(new \App\Services\MochiMissions((new \App\Repositories\Connection())->pdo()))->games();
-                    foreach ($missions as $key=>$game) $gameNames[$key]=$game['title'][0];
+                    foreach ($missions as $key=>$game) $gameNames[$key]=$game['title'][(int)$panelEnglish];
                     foreach ($groups as $childProfile):
                         $stats=$activities->stats($ownerId,$childProfile['id']??null);
                     ?>
                         <?php if ($childProfile): ?><h3><?= $esc($childProfile['display_name']) ?></h3><?php endif; ?>
                         <div style="overflow-x:auto"><table>
-                            <thead><tr><th>Juego</th><th>Minutos</th><th>Veces</th><th>Rondas</th><th>Repeticiones</th><th>Con voz</th><?php if ($admin): ?><th>Sin necesitar recarga</th><?php endif ?></tr></thead>
+                            <thead><tr><th><?= $panelText('Juego','Game') ?></th><th><?= $panelText('Minutos','Minutes') ?></th><th><?= $panelText('Veces','Opens') ?></th><th><?= $panelText('Rondas','Rounds') ?></th><th><?= $panelText('Repeticiones','Replays') ?></th><th><?= $panelText('Con voz','With voice') ?></th><?php if ($admin): ?><th><?= $panelText('Sin necesitar recarga','Without a refill') ?></th><?php endif ?></tr></thead>
                             <tbody><?php foreach ($stats as $key=>$row): ?>
                                 <tr><td><?= $gameNames[$key] ?></td><td><?= round($row['seconds']/60,1) ?></td>
                                     <td><?= $row['opened'] ?></td><td><?= $row['completed'] ?></td><td><?= $row['repeated'] ?></td><td><?= $row['spoke'] ?></td>
@@ -395,9 +420,9 @@ if ($admin) {
             <?php endif; ?>
             <?php if ($admin): ?>
                 <section class="card section" id="leap-report">
-                    <h2>Salta hojas · Todas las familias</h2>
+                    <h2><?= $panelText('Salta hojas · Todas las familias','Lily Leap · All families') ?></h2>
                     <div style="overflow-x:auto"><table>
-                        <thead><tr><th>Nivel</th><th>Intentos</th><th>Caídas</th><th>Superados</th><th>Reintentos en 2 s</th><th>En este nivel</th></tr></thead>
+                        <thead><tr><th><?= $panelText('Nivel','Level') ?></th><th><?= $panelText('Intentos','Attempts') ?></th><th><?= $panelText('Caídas','Falls') ?></th><th><?= $panelText('Superados','Wins') ?></th><th><?= $panelText('Reintentos en 2 s','Retries within 2 s') ?></th><th><?= $panelText('En este nivel','On this level') ?></th></tr></thead>
                         <tbody>
                         <?php foreach ((new \App\Services\MochiChallenges((new \App\Repositories\Connection())->pdo()))->aggregate($ownerId) as $row): ?>
                             <tr><td><?= $row['level'] ?></td><td><?= $row['attempts'] ?></td><td><?= $row['falls'] ?></td>
@@ -408,33 +433,33 @@ if ($admin) {
                 </section>
             <?php endif ?>
             <section id="sessions" class="section">
-                <h2>Sesiones</h2>
+                <h2><?= $panelText('Sesiones','Sessions') ?></h2>
                 <div class="card">
-                    <?php if (!$sessions): ?><p class="muted">No hay sesiones activas.</p><?php endif; ?>
+                    <?php if (!$sessions): ?><p class="muted"><?= $panelText('No hay sesiones activas.','No active sessions.') ?></p><?php endif; ?>
                     <?php foreach ($sessions as $session): ?>
                         <article class="session">
                             <div>
-                                <strong><?= $esc($session['display_name']) ?></strong> · <?= $esc($statusLabels[$session['status']] ?? 'En curso') ?>
-                                <p class="muted"><?= $esc($phaseLabels[$session['phase']] ?? 'Actividad') ?><?= isset($games[$session['game_key']]) ? ' · ' . $esc($games[$session['game_key']]) : '' ?> · <?= (int)$session['rounds_completed'] ?> aciertos</p>
+                                <strong><?= $esc($session['display_name']) ?></strong> · <?= $esc($statusLabels[$session['status']] ?? $panelText('En curso', 'In progress')) ?>
+                                <p class="muted"><?= $esc($phaseLabels[$session['phase']] ?? $panelText('Actividad', 'Activity')) ?><?= isset($games[$session['game_key']]) ? ' · ' . $esc($games[$session['game_key']]) : '' ?> · <?= (int)$session['rounds_completed'] ?> <?= $panelText('aciertos','correct answers') ?></p>
                             </div>
-                            <form action="<?= $panel ?>" method="post" class="actions">
+                            <form action="<?= $panelForm ?>" method="post" class="actions">
                                 <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                                 <input type="hidden" name="session_id" value="<?= (int)$session['id'] ?>">
                                 <?php if ($session['status'] === 'ACTIVE'): ?>
-                                    <button class="button alt" name="action" value="pause">Pausar</button>
+                                    <button class="button alt" name="action" value="pause"><?= $panelText('Pausar','Pause') ?></button>
                                 <?php elseif ($session['status'] === 'PAUSED'): ?>
-                                    <button class="button alt" name="action" value="resume">Reanudar</button>
+                                    <button class="button alt" name="action" value="resume"><?= $panelText('Reanudar','Resume') ?></button>
                                 <?php endif; ?>
-                                <button class="button danger" name="action" value="end">Finalizar</button>
+                                <button class="button danger" name="action" value="end"><?= $panelText('Finalizar','End session') ?></button>
                             </form>
                         </article>
                     <?php endforeach; ?>
-                    <?php if (!$families): ?><a class="button alt" href="<?= $url('mochi-play') ?>">Conectar un control</a><?php endif; ?>
+                    <?php if (!$families): ?><a class="button alt" href="<?= $url('mochi-play?lang='.$videoLanguage) ?>"><?= $panelText('Conectar un control','Connect a controller') ?></a><?php endif; ?>
                 </div>
             </section>
             <?php if ($admin): ?>
                 <section id="families" class="section card">
-                    <h2>Familias</h2>
+                    <h2><?= $panelText('Familias','Families') ?></h2>
                     <?php $storage=$library->storageLimit(); ?>
                     <form method="post" class="fv-buttons">
                         <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
@@ -446,31 +471,48 @@ if ($admin) {
                         <button class="button alt" name="action" value="video-storage"><?= $videoLanguage==='en'?'Save':'Guardar' ?></button>
                     </form>
                     <?php foreach ($family->families($ownerId) as $account): ?>
-                        <article class="family-row">
-                            <h3><?= $esc($account['name']) ?> · <?= $account['is_active']?'Activa':'En pausa' ?></h3>
+                        <article class="family-row" id="family-<?= (int)$account['id'] ?>">
+                            <h3><?= $esc($account['name']) ?> · <?= $account['is_active']?$panelText('Activa', 'Active'):$panelText('En pausa', 'Paused') ?></h3>
                             <p><?= $esc($account['email']) ?></p>
                             <?php $total=$videoTotals[$account['id']]??['total'=>0,'bytes'=>0]; ?>
                             <p><?= (int)$total['total'] ?> videos · <?= number_format($total['bytes']/1048576,2) ?> MB</p>
-                            <p>Registro <?= $account['registered_at'] ? date('d/m/Y',(int)$account['registered_at']) : 'Sin fecha' ?>
-                                · <?= $esc($account['label']) ?> · <?= (int)$account['children'] ?> perfiles
-                                · Último uso <?= $account['last_use'] ? date('d/m/Y H:i',(int)$account['last_use']) : 'Sin sesiones' ?></p>
+                            <p><?= $panelText('Registro','Registered') ?> <?= $account['registered_at'] ? date('d/m/Y',(int)$account['registered_at']) : $panelText('Sin fecha', 'No date') ?>
+                                · <?= $esc($account['label']) ?> · <?= (int)$account['children'] ?> <?= $panelText('perfiles','profiles') ?>
+                                · <?= $panelText('Último uso','Last active') ?> <?= $account['last_use'] ? date('d/m/Y H:i',(int)$account['last_use']) : $panelText('Sin sesiones', 'No sessions') ?></p>
                             <?php if ((int)$account['id']!==$ownerId): ?>
-                                <form method="post" action="<?= $panel ?>#families">
+                                <form method="post" action="<?= $panelForm ?>#families">
                                     <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                                     <input type="hidden" name="adult_id" value="<?= (int)$account['id'] ?>">
                                     <input type="hidden" name="enabled" value="<?= $account['is_active']?'0':'1' ?>">
-                                    <button class="button alt" name="action" value="family-status"><?= $account['is_active']?'Pausar':'Reactivar' ?> familia</button>
+                                    <button class="button alt" name="action" value="family-status"><?= $account['is_active']?$panelText('Pausar', 'Pause'):$panelText('Reactivar', 'Reactivate') ?> <?= $panelText('familia','family') ?></button>
                                 </form>
                                 <?php if ($account['is_active']): ?>
-                                    <details class="create">
-                                        <summary>Agregar niño a esta familia</summary>
-                                        <form class="card" method="post" action="<?= $panel ?>#families">
+                                    <?php foreach ($account['profiles'] as $childProfile): ?>
+                                        <form method="post" action="<?= $panelForm ?>" class="actions child-language">
                                             <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
                                             <input type="hidden" name="adult_id" value="<?= (int)$account['id'] ?>">
-                                            <label>Nombre o apodo<input name="display_name" required maxlength="80"></label>
-                                            <label>Idioma<select name="language"><option value="es">Español</option><option value="en">Inglés</option></select></label>
+                                            <input type="hidden" name="profile_id" value="<?= (int)$childProfile['id'] ?>">
+                                            <label><?= $esc($childProfile['display_name']) ?> · <?= $panelText('Idioma del niño','Child’s language') ?>
+                                                <select name="language">
+                                                    <option value="es" <?= $childProfile['language']==='es'?'selected':'' ?>><?= $panelText('Español','Spanish') ?></option>
+                                                    <option value="en" <?= $childProfile['language']==='en'?'selected':'' ?>><?= $panelText('Inglés','English') ?></option>
+                                                </select>
+                                            </label>
+                                            <button class="button alt" name="action" value="profile-language"><?= $panelText('Guardar idioma','Save language') ?></button>
+                                        </form>
+                                    <?php endforeach; ?>
+                                    <details class="create">
+                                        <summary><?= $panelText('Agregar niño a esta familia','Add a child to this family') ?></summary>
+                                        <form class="card" method="post" action="<?= $panelForm ?>#families">
+                                            <input type="hidden" name="csrf" value="<?= $esc($csrf) ?>">
+                                            <input type="hidden" name="adult_id" value="<?= (int)$account['id'] ?>">
+                                            <label><?= $panelText('Nombre o apodo','Name or nickname') ?><input name="display_name" required maxlength="80"></label>
+                                            <label><?= $panelText('Idioma del niño','Child’s language') ?><select name="language">
+                                                <option value="es"><?= $panelText('Español','Spanish') ?></option>
+                                                <option value="en" <?= $panelEnglish?'selected':'' ?>><?= $panelText('Inglés','English') ?></option>
+                                            </select></label>
                                             <?php $fields=[]; require __DIR__.'/child-fields.php'; ?>
-                                            <button class="button" name="action" value="create">Crear perfil</button>
+                                            <button class="button" name="action" value="create"><?= $panelText('Crear perfil','Create profile') ?></button>
                                         </form>
                                     </details>
                                 <?php endif; ?>
@@ -479,6 +521,7 @@ if ($admin) {
                     <?php endforeach; ?>
                 </section>
             <?php endif; ?>
+
         </main>
     </div>
 </div>
@@ -505,7 +548,7 @@ if ($admin) {
     for (const field of document.querySelectorAll('form [data-credentials]')) {
         const name = field.closest('form').elements.display_name;
         name.addEventListener('input', () => {
-            field.querySelector('span').textContent = name.value.trim() || 'tu hijo';
+            field.querySelector('span').textContent = name.value.trim() || <?= json_encode($panelText('tu hijo','your child')) ?>;
         });
     }
     for (const field of document.querySelectorAll('select[name="art[]"]')) {
@@ -521,11 +564,14 @@ if ($admin) {
             const next=pages.firstElementChild.cloneNode(true);
             next.querySelectorAll('textarea,input').forEach(field=>field.value='');
             next.querySelector('input').name='picture_'+pages.children.length;
-            next.querySelector('h4').textContent='Hoja '+(Math.floor(pages.children.length/2)+1)+' · Escena '+(n+1);
+            next.querySelector('h4').textContent=<?= json_encode($panelText('Hoja ','Page ')) ?>+(Math.floor(pages.children.length/2)+1)+<?= json_encode($panelText(' · Escena ',' · Scene ')) ?>+(n+1);
             pages.append(next);
         }
         event.target.hidden=pages.children.length>=16;
     });
+    for (const link of document.querySelectorAll('.panel-language a')) {
+        link.addEventListener('click', () => { link.hash = location.hash; });
+    }
     const tabs = document.querySelectorAll('.profile-tabs a');
     function viewProfile() {
         const hash=location.hash.replace(/^#(?:levels|workshop)-/, '#profile-');
@@ -569,7 +615,7 @@ if ($admin) {
     });
     function markSection() {
         const section = /^#(?:profile|levels|workshop)-/.test(location.hash) ? '#profiles' : (location.hash || '#inicio');
-        for (const link of sidebar.querySelectorAll('a')) {
+        for (const link of sidebar.querySelectorAll('.sidebar-nav a')) {
             if (link.getAttribute('href') === section) link.setAttribute('aria-current', 'location');
             else link.removeAttribute('aria-current');
         }
