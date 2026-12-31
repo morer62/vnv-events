@@ -1,6 +1,24 @@
 (() => {
   'use strict';
   const page = document.body;
+  const root = location.pathname.replace(/panel\/mochi$/, '');
+  const guide = window.MochiGuide.create(root);
+  function say(text, language, rate = 1, audio = '') {
+    const engine = window.speechSynthesis;
+    engine?.cancel();
+    if (!text) { guide.stop(); return; }
+    if (guide.play(language, text, 0.8, rate)) return;
+    const voice = engine?.getVoices().find(v => v.localService && v.lang.startsWith(language));
+    if (voice) {
+      const speech = new SpeechSynthesisUtterance(text);
+      speech.voice = voice;
+      speech.lang = voice.lang;
+      speech.rate = rate;
+      engine.speak(speech);
+    } else if (audio) {
+      new Audio(root+'mochi/audio/'+audio+'-'+Number(language==='en')+'.mp3').play().catch(()=>{});
+    }
+  }
   const status = document.getElementById('space-status');
   let timer, saving = Promise.resolve();
   function show(message) {
@@ -129,25 +147,9 @@
         show(page.dataset.saved);
       } catch {show(page.dataset.failed);}
     };
+    guide.prepare(language);
     for (const button of talk.querySelectorAll('[data-say]')) {
-      button.onclick=()=>{
-        const engine=window.speechSynthesis;
-        if (!engine) return;
-        engine.cancel();
-        const voice=engine.getVoices().find(v=>v.localService && v.lang.startsWith(language));
-        if (!voice) {
-          if (button.dataset.audio) {
-            const path=location.pathname.replace(/panel\/mochi$/,'mochi/audio/');
-            new Audio(path+button.dataset.audio+'-'+Number(language==='en')+'.mp3').play().catch(()=>{});
-          }
-          return;
-        }
-        const speech=new SpeechSynthesisUtterance(button.dataset.say);
-        speech.voice=voice;
-        speech.lang=voice.lang;
-        speech.rate=.75;
-        engine.speak(speech);
-      };
+      button.onclick=()=>say(button.dataset.say,language,.9,button.dataset.audio);
     }
     for (const button of talk.querySelectorAll('[data-listen]')) {
       vault.get(scope,day,button.dataset.listen).then(blob=>{
@@ -200,23 +202,13 @@
       updateHours();
       save(form);
     });
+    guide.prepare(routine.dataset.language);
     document.getElementById('routine-preview').onclick=()=>{
       const item=JSON.parse(routine.dataset.preview);
       const enabled=key=>form.querySelector('[data-field='+key+']')?.getAttribute('aria-checked')==='true';
       Object.assign(item,{t:form.elements.t?.value,ense:enabled('ense'),cuentos:enabled('cuentos'),
         c:!!form.querySelector('[data-field=c][data-value="1"][aria-pressed=true]')});
-      const say=text=>{
-        const engine=window.speechSynthesis;
-        engine?.cancel();
-        if (!text || !engine) return;
-        const voice=engine.getVoices().find(v=>v.localService && v.lang.startsWith(routine.dataset.language));
-        if (!voice) return;
-        const speech=new SpeechSynthesisUtterance(text);
-        speech.voice=voice;
-        speech.lang=voice.lang;
-        engine.speak(speech);
-      };
-      window.MochiRoutines.show(item,routine.dataset.language,document.querySelector('.tit img')?.src||location.pathname.replace(/panel\/mochi$/,'mochi/art/wave.webp'),say,()=>{},true);
+      window.MochiRoutines.show(item,routine.dataset.language,document.querySelector('.tit img')?.src||location.pathname.replace(/panel\/mochi$/,'mochi/art/wave.webp'),text=>say(text,routine.dataset.language),()=>{},true);
     };
   }
   const plan = document.querySelector('.create [data-time-plan]');

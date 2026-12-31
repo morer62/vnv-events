@@ -28,7 +28,8 @@
   let activity = false;
   let adultRequest = '';
   let pending = false;
-  let speechTimer = 0, speechTurn = 0, speechDone = null;
+  const guide = window.MochiGuide.create(base);
+  let speechTimer = 0, speechTurn = 0, speechDone = null, nativeSpeaking = false;
   let greetingStep = 0, speakingGreeting = false;
   const queued = [];
   let pollTimer;
@@ -103,8 +104,7 @@
     return sound && state?.settings?.guide_voice !== false && state?.settings?.volume !== 0;
   }
 
-  // Prefer a locally installed, higher quality voice in the child's language.
-  // Names and other personal data stay on the device.
+  // Names and family-written text can only use a local voice.
   function localVoice(speech) {
     const quality = voice => {
       const name = (voice.name || '')+' '+(voice.voiceURI || '');
@@ -119,8 +119,14 @@
       .sort((a,b)=>quality(b)-quality(a))[0];
   }
 
-  function speak(text = '', after, {greeting = false,rate=0.98} = {}) {
+  function speak(text = '', after, {greeting = false,rate=1} = {}) {
+    const speech=window.speechSynthesis;
     const current=++speechTurn;
+    speech?.cancel();
+    if (nativeSpeaking) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:0,text:''}));
+      nativeSpeaking=false;
+    }
     clearTimeout(speechTimer);
     const enabled=guideEnabled() && !document.hidden && (!state || state.status==='ACTIVE');
     const volume=Math.max(0,Math.min(1,Number(state?.settings?.volume??70)/100));
@@ -135,18 +141,23 @@
       else after?.();
     };
     speechDone=after ? done : null;
+    if (!enabled || !text) {
+      guide.stop();
+      if (after) speechTimer=setTimeout(done,0);
+      return;
+    }
+    if (guide.play(language,text,volume,rate,done)) return;
     if (child && window.ReactNativeWebView?.postMessage) {
-      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:volume*100,text:enabled?text:''}));
+      nativeSpeaking=true;
+      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:volume*100,text}));
       // The native bridge sends no completion event. Leave extra time for the full name.
       if (after) {
         const delay = greeting ? Math.max(3500, text.length * 120) : Math.max(650, text.length * 65);
-        speechTimer=setTimeout(()=>done(enabled && !!text),enabled && text ? delay : 0);
+        speechTimer=setTimeout(()=>done(true),delay);
       }
       return;
     }
-    const speech=window.speechSynthesis;
-    speech?.cancel();
-    if (!enabled || !text || !speech || !window.SpeechSynthesisUtterance) {
+    if (!speech || !window.SpeechSynthesisUtterance) {
       if (after) speechTimer=setTimeout(done,0);
       return;
     }
@@ -283,7 +294,7 @@
   // WebKit can block even cached iframe requests during a network interruption.
   async function localFrame(frame,url,workshop=false) {
     if (!window.caches) return false;
-    const cache=await caches.open('mochi-player-space-4');
+    const cache=await caches.open('mochi-player-guide-1');
     let saved=await cache.match(url);
     // A language change can arrive before the worker has cached the new game pages.
     if (!saved && !workshop) {
@@ -630,7 +641,7 @@
     const speechLanguage=language;
     talkSession=window.MochiTalkTime.open({
       plan,language,t,artwork,speak,required,microphone:state.settings.microphone,
-      clip:word=>guideEnabled() && word.audio && !window.ReactNativeWebView && !localVoice(window.speechSynthesis)
+      clip:word=>guideEnabled() && word.audio && !window.MochiGuide.has(language,word.word) && !window.ReactNativeWebView && !localVoice(window.speechSynthesis)
         ? base+'mochi/audio/'+word.audio+'-'+Number(language==='en')+'.mp3' : '',
       complete(word,result,seconds) {
         const event={word,day:plan.day,language:speechLanguage,result,seconds};
@@ -1195,6 +1206,7 @@
     stopArcade?.();
     stopArcade = null;
     document.documentElement.lang = language;
+    if (guideEnabled() && (child || tour)) guide.prepare(language);
     document.title = t('Mochi · Juegos', 'Mochi · Play');
     player.style.setProperty('--light', Math.max(.65, Math.min(1, Number(state?.settings?.brightness ?? 80) / 80)));
     player.classList.toggle('still', Number(state?.settings?.motion ?? 80) < 30);
@@ -1259,7 +1271,9 @@
     if (child) {
       childClock();
       if (state.phase==='REST') setBack(false);
-      else if (state.phase==='HOME' && !shelf && !returnVoice && !alertNow) greetChild();
+      else if (state.phase==='HOME' && !shelf && !returnVoice && !alertNow) {
+        speak(t('¡Hola! ¡Qué alegría verte!', 'Hi! I’m so happy to see you!'));
+      }
     }
     if (child) {
       if (state.phase!=='ARCADE') gamePlace=null;
@@ -1553,6 +1567,7 @@
       const limitsChanged=previous?.time?.limited!==state?.time?.limited;
       if (voiceChanged && previous) {
         if (!guideEnabled()) speechDone?.();
+        else guide.prepare(language);
         speak();
         stage.querySelector('.weekly')?.setGuide?.(guideEnabled());
       }
@@ -1723,7 +1738,7 @@
       heading.textContent=message;
       const summary=node('p','round-score','★ '+points+' · '+t('Récord','Best')+' '+Math.max(points,best));
       heading.after(summary);
-      speak(message+' '+points+' '+t('puntos','points'));
+      speak(message+' '+points+' '+(points===1 ? t('punto','point') : t('puntos','points')));
     }
     player.classList.remove('dim-controls');
     replay.focus({preventScroll:true});

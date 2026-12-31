@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-space-4';
+const cacheName = 'mochi-player-guide-1';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
@@ -11,7 +11,7 @@ const gameKeys = ['pandilla','memoria','lengua','arcoiris','fruit','buddies','br
 
 function staticFile(url) {
   return url.origin === player.origin && url.pathname.startsWith(assets.pathname)
-    && /^(?:[a-z0-9-]+\.(?:js|css|woff2)|art\/[a-z0-9-]+\.(?:webp|png))$/.test(url.pathname.slice(assets.pathname.length));
+    && /^(?:[a-z0-9-]+\.(?:js|css|woff2)|art\/[a-z0-9-]+\.(?:webp|png)|audio\/guide-(?:es|en)\.mp3)$/.test(url.pathname.slice(assets.pathname.length));
 }
 
 function gamePage(key,lang) {
@@ -20,7 +20,7 @@ function gamePage(key,lang) {
 
 async function prepare(lang,files) {
   const cache = await caches.open(cacheName);
-  const paths = [...files,'theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
+  const paths = [...files,'audio/guide-'+lang+'.mp3?v=guide-1','theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
     'workshop.css?v=space-2','draw-art.js?v=4','workshop.js?v=space-3',
     'levels.css?v=lot-4','listen.js?v=guided','friends.js?v=scale-1','level-runtime.js?v=space-3',
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',

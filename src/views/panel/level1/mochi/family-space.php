@@ -105,7 +105,9 @@ header('Cache-Control: private, no-store');
         <script defer src="<?= $url('mochi/routines.js?v=space-4') ?>"></script>
     <?php endif ?>
     <script defer src="<?= $url('mochi/talk-vault.js?v=space-4') ?>"></script>
-    <script defer src="<?= $url('mochi/family-space.js?v=space-4') ?>"></script>
+    <script defer src="<?= $url('mochi/guide-voices.js?v=guide-1') ?>"></script>
+    <script defer src="<?= $url('mochi/guide.js?v=guide-1') ?>"></script>
+    <script defer src="<?= $url('mochi/family-space.js?v=guide-1') ?>"></script>
 </head>
 <body class="space" data-voice-remove="<?= $esc($_SESSION['mochi_voice_delete']??'') ?>" data-saved="<?= $t('Guardado','Saved') ?>" data-failed="<?= $t('No se pudo guardar. Revisa los datos e inténtalo de nuevo.','Could not save. Check the details and try again.') ?>">
 <?php unset($_SESSION['mochi_voice_delete']); ?>

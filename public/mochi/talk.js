@@ -196,7 +196,7 @@
         for (const part of syllables) {
           if (!alive()) return;
           part.classList.add('on');
-          await say(part.textContent,.6);
+          await say(part.textContent,.7);
           part.classList.remove('on');
         }
         if (alive() && syllables.length>1) await sayWord(word,.75);
@@ -205,7 +205,8 @@
       if (!alive()) return;
       let best=null,outcome='practice',silent=0;
       for (let attempt=0;attempt<2 && alive();attempt++) {
-        prompt.textContent=t('¡Ahora tú!','Your turn!');
+        await explain(t('¡Ahora tú!','Your turn!'));
+        if (!alive()) return;
         mic.classList.add('listening');
         button.replaceWith(mic);
         if (ui.microphone && context && navigator.mediaDevices?.getUserMedia) {
