@@ -74,7 +74,8 @@
   const pending = new Set();
   let transferring = false;
   let timer;
-  let selected = 'approved';
+  const page = library.dataset.page;
+  let selected = page === 'upload' ? 'pending' : (page || 'approved');
   filter(selected);
   const announce = message => { status.textContent = message; };
   const readyMessage = t('Tu video está listo', 'Your video is ready');
@@ -92,7 +93,7 @@
     return errors[error.message] || t('No se guardó. Vuelve a intentarlo.', 'Could not save. Try again.');
   }
   async function refresh() {
-    const response = await fetch(library.dataset.panel+'?lang='+library.lang,{cache:'no-store'});
+    const response = await fetch(page ? location.href : library.dataset.panel+'?lang='+library.lang,{cache:'no-store'});
     if (!response.ok) throw new Error();
     const doc = new DOMParser().parseFromString(await response.text(),'text/html');
     const next = doc.querySelector('.fv-grid');
@@ -115,7 +116,7 @@
           pending.delete(id);
           if (video.status==='ready') {
             announce(readyMessage);
-            if (location.hash==='#family-videos') cardFor(id)?.querySelector('dialog')?.showModal();
+            if (page || location.hash==='#family-videos') cardFor(id)?.querySelector('dialog')?.showModal();
           } else if (video.status==='failed') announce(errors.format);
           break;
         }
@@ -209,7 +210,7 @@
     if (transferring) return;
     const file=fileInput.files[0];
     if (!file) return;
-    if (file.size>Number(library.dataset.max)) { upload.close(); announce(errors.size); return; }
+    if (file.size>Number(library.dataset.max)) { if (page!=='upload') upload.close(); announce(errors.size); return; }
     transferring=true;
     upload.close();
     let id=form.dataset.resume;
@@ -224,6 +225,10 @@
       await refresh();
       await transfer(id,file,current.uploaded);
       pending.add(id);
+      if (page==='upload') {
+        library.dataset.page='pending';
+        form.reset();
+      }
       announce(errors.busy);
       await refresh();
     } catch (error) {

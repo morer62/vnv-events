@@ -9,7 +9,7 @@ use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/LoginService', 'Services/MochiFamilyService', 'Services/MochiLesson',
     'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiGameLevels','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
-    'Services/MochiWorkshop','Services/MochiSoloService'] as $file) {
+    'Services/MochiWorkshop','Services/MochiFamilyDeletion','Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
 
@@ -95,6 +95,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-videos.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-approvals.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-lists.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-suggestions.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-space.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
 $family->register($firstEmail, 'Adult A', $passA, true);

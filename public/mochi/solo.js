@@ -639,6 +639,11 @@
       grid.append(card);
     }
     panel.prepend(name,grid);
+    if (state.settings.both) {
+      const toggle=button(t('English','Español'),()=>input('switch-language'),'language-switch');
+      toggle.lang=t('en','es');
+      panel.prepend(toggle);
+    }
     return panel;
   }
 
@@ -838,6 +843,13 @@
       pause.close();
     }
     const sun=el('sun');
+    const rest=el('learning-break');
+    if (rest && !rest.open && state.phase==='HOME' && time.break_due && !el('parent-check').open) {
+      rest.querySelector('h2').textContent=t('¡Vamos a movernos un poquito!','Let’s move around a little!');
+      rest.querySelector('button').textContent=t('¡Listo!','Done!');
+      rest.showModal();
+      speak(rest.querySelector('h2').textContent);
+    }
     sun.hidden=time.duration===null || state.phase==='HOME' || state.phase==='REST';
     if (!sun.hidden) sun.style.setProperty('--light-left',time.seconds/Math.max(1,time.duration));
     for (const tile of stage.querySelectorAll('[data-module]')) {
@@ -1333,7 +1345,7 @@
           frame.contentWindow.postMessage({type:'language', language},location.origin);
         } else stage.querySelector('.dj-booth')?.localize();
       }
-      const change = (languageChanged && !editing) || (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && !sameActivity && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
+      const change = (languageChanged && !editing) || previous?.settings?.both!==state?.settings?.both || (limitsChanged && ['STATION','REWARD'].includes(state?.phase)) || (voiceChanged && state?.phase==='BOOK') || videosChanged || (!progressOnly && !sameActivity && (data || previous?.revision !== state?.revision)) || (connectionLost && !child)
         || previous?.time?.finished !== state?.time?.finished || previous?.time?.day !== state?.time?.day
         || (!state?.game_map && previous?.challenge?.board.nivel !== state?.challenge?.board.nivel)
         || previous?.settings?.mode !== state?.settings?.mode || previous?.settings?.arrows !== state?.settings?.arrows
@@ -1551,6 +1563,11 @@
     });
   }
   if (child) {
+    el('learning-break').addEventListener('cancel',event=>event.preventDefault());
+    el('learning-break').querySelector('button').onclick=()=>{
+      input('break-done');
+      el('learning-break').close();
+    };
     el('lock').addEventListener('click',()=>askAdult('child_exit'));
     el('idle-pause').addEventListener('cancel',event=>event.preventDefault());
     el('idle-resume').addEventListener('click',()=>{

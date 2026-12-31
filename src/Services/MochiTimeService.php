@@ -45,6 +45,12 @@ final class MochiTimeService
         $refills=filter_var($input['refills']??null,FILTER_VALIDATE_INT);
         if ($refills===false || $refills<0 || $refills>6) throw new DomainException('Invalid refill limit.');
         $plan['refills']=$refills;
+        foreach (['maximum'=>[0,30,45,60,90,120], 'break'=>[0,15,20,30], 'earn'=>[0,1], 'both'=>[0,1]] as $key=>$values) {
+            if (!isset($input[$key])) continue;
+            $value=filter_var($input[$key],FILTER_VALIDATE_INT);
+            if (!in_array($value,$values,true)) throw new DomainException('Invalid daily plan.');
+            $plan[$key]=$value;
+        }
         return $plan;
     }
 
@@ -72,7 +78,8 @@ final class MochiTimeService
         $q=$this->db->prepare('SELECT * FROM mochi_usage_days WHERE profile_id=? AND day=?');
         $q->execute([$profile,$day]);
         $d=$q->fetch(PDO::FETCH_ASSOC);
-        $limits=self::limits($plan,$day,(int)$d['refills'],(int)$d['extra_seconds']);
+        $limits=self::limits($plan,$day,(int)$d['refills']+(int)$d['learning_bonus'],(int)$d['extra_seconds']);
+        $limits['music']=$limits['studio'];
         $previous=$d['active_module'];
         $charged=0;
         $last=(int)$d['last_tick'];
@@ -81,38 +88,60 @@ final class MochiTimeService
             $d[$previous]+=$charged;
         }
 
+        $total=(int)$d['seconds_used']+$charged;
+        $maximum=(int)($plan['maximum']??0);
+        $remaining=$limited && $maximum ? max(0,$maximum*60-$total) : null;
         $modules=[];
         foreach ($limits as $key=>$limit) {
             $hasLimit=$limited && $limit>0;
+            $used=$key==='studio'||$key==='music' ? $d['studio']+$d['music'] : $d[$key];
+            $available=$hasLimit?max(0,$limit-$used):null;
+            if ($remaining!==null) $available=min($available??$remaining,$remaining);
             $modules[$key]=[
-                'seconds'=>$hasLimit?max(0,$limit-$d[$key]):null,
-                'duration'=>$hasLimit?$limit:null,
+                'seconds'=>$available,
+                'duration'=>$hasLimit?$limit:($remaining!==null?$maximum*60:null),
             ];
         }
         $refills=$limited?max(0,$plan['refills']-(int)$d['refills']):0;
         $mission=$module==='mission';
         if ($mission) $module='games';
         $seconds=$modules[$module]['seconds']??null;
+        $interval=$limited?(int)($plan['break']??0)*60:0;
+        $due=$interval && $total>=$interval+(int)$d['next_break'];
+        if ($action==='break-done') {
+            $d['next_break']=$total;
+            $due=false;
+        }
         $exhausted=$seconds===0 && !$mission;
         // A live activity can finish even if a parent enables limits while it is running.
         $grace=$exhausted && $inActivity && $action!=='start' && $action!=='home';
         $expired=$exhausted && !$grace && $action==='start';
-        $active=$action!=='home' && isset($limits[$module]) && !$exhausted;
+        $active=$action!=='home' && $action!=='break-done' && isset($limits[$module]) && !$exhausted;
         if ($touch || !$last || $previous!==$module) $d['last_activity']=$now;
         if ($active || (int)$d['active_session']===$session || $previous===null) {
             $d['active_module']=$active?$module:null;
             $d['active_session']=$active?$session:null;
         }
-        $this->db->prepare('UPDATE mochi_usage_days SET seconds_used=seconds_used+?,videos=?,games=?,studio=?,draw=?,stories=?,
+        $this->db->prepare('UPDATE mochi_usage_days SET seconds_used=seconds_used+?,videos=?,games=?,studio=?,draw=?,stories=?,music=?,next_break=?,
             last_tick=?,last_activity=?,active_module=?,active_session=? WHERE profile_id=? AND day=?')->execute([
-            $charged,$d['videos'],$d['games'],$d['studio'],$d['draw'],$d['stories'],$now,$d['last_activity'],$d['active_module'],$d['active_session'],$profile,$day
+            $charged,$d['videos'],$d['games'],$d['studio'],$d['draw'],$d['stories'],$d['music'],$d['next_break'],$now,$d['last_activity'],$d['active_module'],$d['active_session'],$profile,$day
         ]);
         return [
-            'day'=>$day,'limited'=>$limited,'modules'=>$modules,'charged'=>$charged,'seconds'=>$seconds,
+            'day'=>$day,'limited'=>$limited,'break_due'=>$due,'modules'=>$modules,'charged'=>$charged,'seconds'=>$seconds,
             'duration'=>$modules[$module]['duration']??null,'idle'=>false,'grace'=>$grace,'bedtime'=>false,
             'expired'=>$expired,'refills'=>$refills,'refillLimit'=>$limited?$plan['refills']:0,
             'finished'=>false,'extraMinutes'=>(int)$d['extra_seconds']/60,
         ];
+    }
+
+    public function awardLearning(int $profile,string $day): void
+    {
+        $q=$this->db->prepare('SELECT time_plan FROM mochi_child_profiles WHERE id=?');
+        $q->execute([$profile]);
+        $plan=json_decode($q->fetchColumn(),true);
+        if (empty($plan['enabled']) || empty($plan['earn'])) return;
+        $this->db->prepare('UPDATE mochi_usage_days SET learning_bonus=learning_bonus+1 WHERE profile_id=? AND day=?')
+            ->execute([$profile,$day]);
     }
 
     public function progress(int $profile): array

@@ -17,19 +17,27 @@ final class MochiProgress
         (new MochiFamilyService($this->db))->child($owner,$profile);
         $now=new DateTimeImmutable('now',new DateTimeZone('America/New_York'));
         $day=$now->format('Y-m-d');
-        $start=$now->modify('monday this week')->setTime(0,0);
+        $start=$now->modify('-6 days')->setTime(0,0);
         $days=[];
         for($i=0;$i<7;$i++) {
             $key=$start->modify("+$i days")->format('Y-m-d');
-            $days[$key]=['minutes'=>0,'voice'=>0,'words'=>[]];
+            $days[$key]=['minutes'=>0,'voice'=>0,'words'=>[],'usage'=>[],'stars'=>0];
         }
-        $q=$this->db->prepare('SELECT day,seconds_used,videos,games,studio,draw,stories,refills,extra_seconds,mission_stars FROM mochi_usage_days WHERE profile_id=? AND day>=?');
+        $q=$this->db->prepare('SELECT day,seconds_used,videos,games,studio,draw,stories,music,learning_bonus,refills,extra_seconds,mission_stars FROM mochi_usage_days WHERE profile_id=? AND day>=?');
         $q->execute([$profile,$start->format('Y-m-d')]);
         $today=null;
         foreach ($q as $row) {
             if (!isset($days[$row['day']])) continue;
             $days[$row['day']]['minutes']=round($row['seconds_used']/60,1);
+            $days[$row['day']]['usage']=$row;
+            $days[$row['day']]['stars']=(int)$row['mission_stars'];
             if ($row['day']===$day) $today=$row;
+        }
+        $q=$this->db->prepare('SELECT started,stars FROM mochi_rounds WHERE profile_id=? AND started>=?');
+        $q->execute([$profile,$start->getTimestamp()]);
+        foreach ($q as $round) {
+            $key=MochiTimeService::day((int)$round['started']);
+            if (isset($days[$key])) $days[$key]['stars']+=(int)$round['stars'];
         }
         $q=$this->db->prepare('SELECT word,spoken,happened_at FROM mochi_voice_turns WHERE profile_id=? ORDER BY happened_at DESC');
         $q->execute([$profile]);
@@ -52,10 +60,12 @@ final class MochiProgress
         $limited=($plan['enabled']??false)===true;
         $limits=$limited?MochiTimeService::limits($plan,$day,(int)($today['refills']??0),(int)($today['extra_seconds']??0)):[];
         $limit=array_sum($limits);
+        if ($limited && !empty($plan['maximum'])) $limit=$plan['maximum']*60;
         $remaining=0;
         foreach ($limits as $module=>$seconds) {
             $remaining+=max(0,$seconds-($today[$module]??0));
         }
+        if ($limited && !empty($plan['maximum'])) $remaining=max(0,$limit-(int)($today['seconds_used']??0));
         $progress=(new MochiTimeService($this->db))->progress($profile);
         $bank=(new MochiFamilyVideos($this->db))->weekly($profile,$progress);
         $language=$child['language']==='en'?1:0;

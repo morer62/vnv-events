@@ -432,5 +432,50 @@
     return panel;
   }
 
-  window.MochiDJ = { play };
+  function replay(context,mix,base,done) {
+    const output=context.createGain();
+    output.gain.value=.7;
+    output.connect(context.destination);
+    const start=context.currentTime;
+    let timer;
+    const stop=()=>{
+      clearInterval(timer);
+      context.close().catch(()=>{});
+      done();
+    };
+    if (Array.isArray(mix)) {
+      const legacy=legacyPlayer({settings:{},base},context,output,mix);
+      legacy.ready.then(()=>{
+        if (context.state==='closed') return;
+        legacy.start();
+        const origin=context.currentTime;
+        timer=setInterval(()=>{
+          const elapsed=context.currentTime-origin;
+          if (elapsed>=180 || legacy.update(elapsed)) stop();
+        },40);
+      }).catch(stop);
+    } else {
+      const waves=instruments.map(({harmonics})=>context.createPeriodicWave(
+        new Float32Array(harmonics.length+1),new Float32Array([0,...harmonics])));
+      for (const [offset,key,length,voice] of mix.notes) {
+        const tone=context.createOscillator();
+        const gain=context.createGain();
+        const at=start+offset/1000;
+        const end=at+length/1000;
+        tone.setPeriodicWave(waves[voice]);
+        tone.frequency.value=261.626*2**(key/12);
+        gain.gain.setValueAtTime(0,at);
+        gain.gain.linearRampToValueAtTime(.32,at+.008);
+        gain.gain.setTargetAtTime(0,at+.008,instruments[voice].decay);
+        gain.gain.setTargetAtTime(0,end,.04);
+        tone.connect(gain).connect(output);
+        tone.start(at);
+        tone.stop(end+.25);
+      }
+      timer=setTimeout(stop,mix.duration+300);
+    }
+    return stop;
+  }
+
+  window.MochiDJ = { play, replay };
 })();

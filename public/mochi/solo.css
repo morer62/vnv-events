@@ -981,3 +981,8 @@ body:has(.dj-booth) { --page:#fff2dc; }
   .child-shelf.studio .ring { width:min(17vw,16dvh); }
   .child-shelf.studio .circle-card { font-size:1rem; }
 }
+
+.language-switch{position:absolute;top:12px;left:12px;background:#fff;color:#176550;font:600 18px Fredoka;padding:10px 18px;border-radius:30px}
+#learning-break{border:none;border-radius:28px;padding:30px;background:#fbf7ef;color:#1b3a4b;text-align:center;max-width:min(90%,440px)}
+#learning-break::backdrop{background:#1b3a4b80}
+#learning-break button{padding:14px 30px;border-radius:28px;background:#176550;color:#fff}
