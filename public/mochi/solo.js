@@ -29,6 +29,7 @@
   let adultRequest = '';
   let pending = false;
   let speechTimer = 0, speechTurn = 0, speechDone = null;
+  let greetingStep = 0, speakingGreeting = false;
   const queued = [];
   let pollTimer;
   let catalog = false;
@@ -53,7 +54,7 @@
     item.type = 'button';
     // A read-only session refresh must not swallow a local game control.
     item.addEventListener('click', () => {
-      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace,.game-loading') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
+      if (!pending || (child && player.classList.contains('remote-active')) || item.closest('.child-name,.drawing,.classic-book,.finish-actions,.child-shelf,.dj-booth,.letter-trace,.game-loading') || (arcade && item.closest('.arcade')) || (films && item.closest('.videos'))) callback();
     });
     return item;
   };
@@ -105,22 +106,29 @@
       .sort((a,b)=>quality(b)-quality(a))[0];
   }
 
-  function speak(text = '', after) {
+  function speak(text = '', after, {greeting = false} = {}) {
     const current=++speechTurn;
     clearTimeout(speechTimer);
     const enabled=guideEnabled() && !document.hidden && (!state || state.status==='ACTIVE');
     const volume=Math.max(0,Math.min(1,Number(state?.settings?.volume??70)/100));
-    const done=()=>{
+    speakingGreeting = greeting && enabled && !!text;
+    const done=(spoken = false)=>{
       if (current!==speechTurn) return;
       clearTimeout(speechTimer);
       speechTurn++;
       speechDone=null;
-      after?.();
+      speakingGreeting=false;
+      if (greeting) after?.(spoken);
+      else after?.();
     };
     speechDone=after ? done : null;
     if (child && window.ReactNativeWebView?.postMessage) {
       window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:volume*100,text:enabled?text:''}));
-      if (after) speechTimer=setTimeout(done,enabled && text ? Math.max(650,text.length*65) : 0);
+      // The native bridge sends no completion event. Leave extra time for the full name.
+      if (after) {
+        const delay = greeting ? Math.max(3500, text.length * 120) : Math.max(650, text.length * 65);
+        speechTimer=setTimeout(()=>done(enabled && !!text),enabled && text ? delay : 0);
+      }
       return;
     }
     const speech=window.speechSynthesis;
@@ -141,8 +149,10 @@
     utterance.pitch=1.04;
     utterance.volume=volume;
     if (after) {
-      utterance.onend=utterance.onerror=done;
-      speechTimer=setTimeout(done,Math.max(1800,text.length*95));
+      utterance.onend=()=>done(true);
+      utterance.onerror=()=>done(false);
+      // Only activity prompts need a timeout to continue to the next task.
+      if (!greeting) speechTimer=setTimeout(done,Math.max(1800,text.length*95));
     }
     speech.speak(utterance);
   }
@@ -402,12 +412,26 @@
     page=Math.floor(page*(event.matches?6:4)/(event.matches?4:6));
     render();
   });
+  const hello = () => t('¡Hola, ', 'Hi, ') + state.display_name + '!';
+  function greetChild() {
+    if (speakingGreeting || !guideEnabled() || document.hidden) return;
+    const phrases = [
+      hello(),
+      t('¡Qué alegría verte! ¿Jugamos?', 'I’m so happy to see you! Want to play?'),
+      t('¡Elige una de las tarjetas de abajo y juguemos juntos!', 'Pick a card below and let’s play together!'),
+    ];
+    if (greetingStep >= phrases.length) return;
+    speak(phrases[greetingStep], spoken => {
+      if (spoken) greetingStep++;
+    }, {greeting:true});
+  }
+
   function childHome() {
     const panel = node('section','child-home');
-    const greeting = t('¡Hola, ', 'Hi, ') + state.display_name + '!';
-    const name = button('', () => speak(greeting),'child-name');
+    greetingStep = 0;
+    const name = button('', greetChild,'child-name');
     name.id = 'title';
-    name.setAttribute('aria-label',greeting);
+    name.setAttribute('aria-label',hello());
     const letters=node('span','letters');
     for (const [i,letter] of Array.from(state.display_name).entries()) {
       const part=node('span','letter',letter);
@@ -814,7 +838,7 @@
     if (child) {
       childClock();
       if (state.phase==='REST') setBack(false);
-      else if (state.phase==='HOME' && !shelf && !returnVoice) speak(t('¡Hola, ','Hi, ')+state.display_name+'!');
+      else if (state.phase==='HOME' && !shelf && !returnVoice) greetChild();
     }
     if (child) {
       if (state.phase!=='ARCADE') gamePlace=null;
@@ -1063,7 +1087,7 @@
           returnVoice='';
         } else if (data && !state?.time?.finished && !state?.time?.warning && !['VIDEO','ARCADE','BOOK','STUDIO','MISSION','STATION','REWARD'].includes(state?.phase)) {
           speak(voiceFor(data.key));
-        } else if (state?.status !== 'ACTIVE' || state?.language !== previous?.language) speak();
+        } else if (state?.status !== 'ACTIVE' || (previous && state.language !== previous.language && !speakingGreeting)) speak();
       } else if (child) {
         if (state.time.limited && shelf && state.phase==='HOME' && state.time.modules[shelf].seconds===0 && shelf!=='stories') {
           shelf='';

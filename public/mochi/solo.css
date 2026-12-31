@@ -148,7 +148,24 @@ body:has(.child-shelf.stories), body:has([data-child="1"] .lesson) { --page:var(
   .tile { padding-top:.12em; }
   .tile-art { height:25dvh; }
 }
-@media (max-width:470px) { .child-name { font-size:7vw; } .tile { font-size:clamp(.93rem,4.6vw,1.25rem); } }
+@media (max-width:700px) and (orientation:portrait) {
+  #player[data-child="1"]:has(.child-home) > header { height:0; min-height:0; }
+  #player[data-child="1"] .child-home {
+    align-content:start;
+    min-height:0;
+    padding-top:clamp(18px,9dvh,88px);
+    gap:clamp(12px,2.8dvh,26px);
+  }
+  #player[data-child="1"] .child-name {
+    flex-direction:column-reverse;
+    gap:.12em;
+    font-size:clamp(1.4rem,min(10vw,6dvh),3.2rem);
+  }
+  #player[data-child="1"] .waving { width:clamp(80px,min(35vw,19dvh),180px); }
+  #player[data-child="1"] .child-home .tile { min-height:clamp(112px,23dvh,220px); }
+  #player[data-child="1"] .child-home .tile-art { height:clamp(64px,15dvh,146px); }
+}
+@media (max-width:470px) { .tile { font-size:clamp(.93rem,4.6vw,1.25rem); } }
 .still :is(.letter,.today .ring,.child-shelf),.still .child-tiles { animation:none; }
 @media (prefers-reduced-motion:reduce) { .letter,.today .ring { animation:none; } }
 * { box-sizing: border-box; }

@@ -167,6 +167,12 @@ async function create(p,name){
     await child.setViewportSize({width,height});
     await checkWidth(child);
     assert(await child.locator('.tile').evaluateAll(tiles=>tiles.every(tile=>tile.getBoundingClientRect().bottom<=window.innerHeight)));
+    if (width===390) {
+      const avatar=await child.locator('.waving').boundingBox();
+      const name=await child.locator('.letters').boundingBox();
+      assert(avatar.y+avatar.height<=name.y);
+      assert(avatar.y<height/5);
+    }
   }
   await child.context().clearCookies({name:'PHPSESSID'});
   await child.goto('/en');
@@ -180,8 +186,9 @@ async function create(p,name){
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
   const greeting=child.getByRole('button',{name:'¡Hola, Perfil B!'});
-  await greeting.click();
-  assert.equal(await child.evaluate(()=>window.guide.at(-1)),'¡Hola, Perfil B!');
+  await greeting.waitFor();
+  for (let i=0;i<5;i++) await greeting.tap();
+  assert.deepEqual(await child.evaluate(()=>window.guide.filter(Boolean)),['¡Hola, Perfil B!']);
   await card.locator('summary').filter({hasText:'Editar perfil'}).click();
   await guide.uncheck();
   await card.locator('button[value=profile]').click();
