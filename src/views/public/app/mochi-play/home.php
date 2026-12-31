@@ -57,7 +57,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
   <link rel="icon" href="<?= $path('mochi/art/logo.webp') ?>">
   <link rel="preload" href="<?= $path('mochi/fredoka.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="<?= $path('mochi/nunito.woff2') ?>" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=5') ?>">
+  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=path-9') ?>">
   <script src="<?= $path('mochi/listen.js?v=2') ?>" defer></script>
   <script src="<?= $path('mochi/home.js?v=4') ?>" defer></script>
 </head>
@@ -305,6 +305,34 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 </p>
 </div>
 </section>
+<section class="home-path" id="camino">
+<div class="w">
+<h2 class="center"><?= $t('Un camino con principio y final','A path with a beginning and an end') ?></h2>
+<p class="path-intro"><?= $t('Tu hijo avanza por 10 niveles, a su ritmo. En cada uno crecen sus palabras, su lectura, su escritura y sus números, junto con los cuentos, las ciencias y la música.','Your child moves through 10 levels at their own pace. In each one their words, reading, writing and numbers grow, along with stories, science and music.') ?></p>
+<div class="g3">
+<div>
+<h3><?= $t('Empieza donde le toca.',"They start in the right place.") ?></h3>
+<p><?= $t('Unos minutos de juego y Mochi encuentra su nivel.','A few minutes of play and Mochi finds their level.') ?></p>
+</div>
+<div>
+<h3><?= $t('Tú ves cómo va.',"You see how it's going.") ?></h3>
+<p><?= $t('Qué palabras reconoce, dice, lee y escribe, y qué sigue.','Which words they know, say, read and write, and what comes next.') ?></p>
+</div>
+<div>
+<h3><?= $t('Sube cuando está listo.',"They move up when they're ready.") ?></h3>
+<p><?= $t('Al completar un nivel hace un repaso y pasa al siguiente.','They finish a level, do a review and go on to the next.') ?></p>
+</div>
+</div>
+<ol class="home-worlds" aria-label="<?= $t('Los 10 mundos de Mochi','The 10 worlds of Mochi') ?>">
+<?php foreach (\App\Services\MochiPath::curriculum()['N'] as $i=>$world): ?>
+<li class="<?= $i<2?'past':($i===2?'current':'') ?>" title="<?= htmlspecialchars($world['m'][(int)$en],ENT_QUOTES,'UTF-8') ?>">
+<span class="world-name"><?= htmlspecialchars($world['m'][(int)$en],ENT_QUOTES,'UTF-8') ?></span>
+<?php if ($i===2): ?><img loading="lazy" width="60" height="60" src="<?= $path('mochi/art/wave.webp') ?>" alt=""><?php endif ?>
+</li>
+<?php endforeach ?>
+</ol>
+</div>
+</section>
 <section class="pa" id="papas">
 <div class="w">
 <div class="pg">
@@ -451,6 +479,26 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <?= $t('Jonathan, papá y creador de Mochi','Jonathan, dad and creator of Mochi') ?>
 </div>
 </div>
+</div>
+</section>
+<section class="home-devices">
+<div class="w">
+<h2 class="center"><?= $t('¿En qué aparato funciona mejor?','What does Mochi run best on?') ?></h2>
+<div class="g3">
+<div>
+<h3><?= $t('Recomendado: iPad','Recommended: iPad') ?></h3>
+<p><?= $t('con iPadOS 16 o más nuevo.','with iPadOS 16 or later.') ?></p>
+</div>
+<div>
+<h3><?= $t('Tableta Android:','Android tablet:') ?></h3>
+<p><?= $t('Android 10 o más nuevo, 4 GB de memoria y Chrome actualizado.','Android 10 or later, 4 GB of memory and an up-to-date Chrome.') ?></p>
+</div>
+<div>
+<h3><?= $t('Computadora:','Computer:') ?></h3>
+<p><?= $t('Chrome, Edge o Safari actualizado.','up-to-date Chrome, Edge or Safari.') ?></p>
+</div>
+</div>
+<p class="path-intro"><?= $t('¿Tienes una tableta más sencilla? Pruébala. Hora de hablar, los cuentos y el taller piden poco. Algunos juegos pueden ir más lentos.',"Have a simpler tablet? Give it a try. Talk Time, stories and the studio don't ask for much. Some games may run slower.") ?></p>
 </div>
 </section>
 <section class="faq-section">
