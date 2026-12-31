@@ -11,7 +11,8 @@ use DomainException;
 /** A local screen is bound to a single profile by an adult. Demo rounds never reach SQL. */
 final class MochiSoloService
 {
-    public const DEVICE_SECONDS = 31536000;
+    // Renew the browser credential on use. Device access ends only on explicit revocation.
+    public const DEVICE_SECONDS = 400 * 86400;
     private ?PDO $db = null;
 
     private function family(): bool
@@ -30,17 +31,20 @@ final class MochiSoloService
         $row=$q->fetch(PDO::FETCH_ASSOC);
         if (!$row) return false;
         $now=time();
-        if (!$row['device_access'] || $row['status']==='ENDED' || (int)$row['expires_at']<=$now) {
+        if (!$row['device_access'] || !in_array($row['status'],['ACTIVE','PAUSED'],true)) {
             $_SESSION['mochi_recover_id']=(int)$row['id'];
             return false;
         }
-        $renew=$this->db()->prepare("UPDATE mochi_play_sessions SET expires_at=?
-            WHERE id=? AND device_access=1 AND status IN ('ACTIVE','PAUSED') AND expires_at>?");
-        $renew->execute([$now+self::DEVICE_SECONDS,$row['id'],$now]);
-        if (!$renew->rowCount()) return false;
         $owner=(int)$row['owner_id'];
         $profile=(int)$row['profile_id'];
         $child=(new MochiFamilyService($this->db()))->child($owner,$profile);
+        // Keep the timestamp used by the family dashboard up to date without writing on every poll.
+        if ((int)$row['expires_at']<$now+self::DEVICE_SECONDS-86400) {
+            $renew=$this->db()->prepare("UPDATE mochi_play_sessions SET expires_at=?
+                WHERE id=? AND device_access=1 AND status IN ('ACTIVE','PAUSED')");
+            $renew->execute([$now+self::DEVICE_SECONDS,$row['id']]);
+            if (!$renew->rowCount()) return false;
+        }
         $current=$_SESSION['mochi_solo']??null;
         if (isset($current['session_id']) && $current['session_id']===(int)$row['id']
             && $current['adult_id']===$owner && $current['child_id']===$child) return true;
@@ -408,7 +412,7 @@ final class MochiSoloService
         (new MochiFamilyVideos($this->db()))->position($profile,$state['content'],$seconds);
     }
 
-    public function state(string $token,bool $playing=false,bool $activity=false,?int $position=null): ?array
+    public function state(string $token,bool $playing=false,bool $activity=false,?int $position=null,bool $library=false): ?array
     {
         if (!$this->family() || empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {
             $s=$this->current($token);
@@ -422,7 +426,24 @@ final class MochiSoloService
             if ($s['phase']!==$_SESSION['mochi_solo']['phase']) $this->saveCheckpoint($s);
             $this->db()->commit();
             $_SESSION['mochi_solo']=$s;
-            return $this->view($s);
+            $view=$this->view($s);
+            if ($library && $s['status']==='ACTIVE') {
+                $activities=new MochiActivities($this->db());
+                $profile=(int)$this->session($token)['profile_id'];
+                foreach (MochiActivities::LEVELS as $game=>$level) {
+                    $view['maps'][$game]=$activities->map($profile,$game);
+                }
+                $view['books']=$s['books'];
+                if (!$s['time']['limited']) {
+                    $practice=(new MochiWorkshop($this->db()))->open($profile);
+                    $view['practice']=[
+                        'e'=>(object)array_filter((array)$practice['e'],'is_int'),
+                        's'=>$practice['s'],
+                        'templates'=>(new MochiDrawingTemplates($this->db()))->all(),
+                    ];
+                }
+            }
+            return $view;
         } catch (\Throwable $e) {
             if ($this->db()->inTransaction()) $this->db()->rollBack();
             throw $e;
@@ -445,7 +466,9 @@ final class MochiSoloService
                 return null;
             }
             // An interrupted response may already have committed, even in a previous session.
-            if ($persist && $gameKey!=='') {
+            $needsReceipt=$gameKey!=='' || ($this->family() && (isset(MochiActivities::LEVELS[$key])
+                || in_array($key,['numbers','write','paint'],true)));
+            if ($persist && $needsReceipt) {
                 $q=$this->db()->prepare('SELECT 1 FROM mochi_play_events e
                     JOIN mochi_play_sessions s ON s.id=e.session_id
                     WHERE s.profile_id=(SELECT profile_id FROM mochi_play_sessions WHERE id=?) AND e.input_id=? LIMIT 1');
@@ -459,8 +482,12 @@ final class MochiSoloService
                 if ($persist) $this->db()->commit();
                 return $this->view($state);
             }
-            $numberPractice=$gameKey==='numbers' && $key==='practice' && $state['phase']==='STUDIO';
-            if ($gameKey!=='' && ((!$numberPractice && $state['phase']!=='ARCADE') || ($state['content']??'')!==$gameKey)) {
+            $workshopTurn=$state['phase']==='STUDIO' && (
+                ($key==='practice' && in_array($gameKey,['numbers','write'],true))
+                || ($gameKey==='paint' && $key==='paint-preview')
+                || ($key==='home' && in_array($gameKey,['numbers','write','paint'],true))
+            );
+            if ($gameKey!=='' && ((!$workshopTurn && $state['phase']!=='ARCADE') || ($state['content']??'')!==$gameKey)) {
                 throw new DomainException('Game no longer active.');
             }
             if ($persist && $gameKey==='') {
@@ -572,13 +599,22 @@ final class MochiSoloService
                 } else {
                     $event['type']='mission_move';
                 }
-            } elseif ($numberPractice) {
-                if (!str_starts_with($label,'n') || $label==='name' || $percent>MochiWorkshop::NUMBER_LEVELS) {
-                    throw new DomainException('Invalid number practice.');
+            } elseif ($workshopTurn && $key==='paint-preview') {
+                if ($percent<0 || $percent>1 || strlen($image)>200000) throw new DomainException('Invalid preview.');
+                $profile=(int)$this->session($token)['profile_id'];
+                (new MochiWorkshop($this->db()))->paint($profile,[
+                    'drawing_id'=>$sequence,'preview'=>$image,'label'=>$label,'done'=>(string)$percent
+                ]);
+                $event['type']='paint_preview';
+            } elseif ($workshopTurn && $key==='practice') {
+                $number=$gameKey==='numbers';
+                if ($number ? (!str_starts_with($label,'n') || $label==='name' || $percent>MochiWorkshop::NUMBER_LEVELS)
+                    : (!preg_match('/^(l[A-ZÑ]|pal|name)$/uD',$label) || $percent>3)) {
+                    throw new DomainException('Invalid practice.');
                 }
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiWorkshop($this->db()))->practice($profile,['key'=>$label,'value'=>$percent,'label'=>$sequence]);
-                $event['type']='number_practice';
+                $event['type']=$number?'number_practice':'writing_practice';
             } elseif (isset($state['time']) && $state['phase']==='STUDIO' && $state['content']==='dj' && $key==='save-dj') {
                 $profile=(int)$this->session($token)['profile_id'];
                 $mix=hash('sha256',$sequence);
@@ -752,7 +788,7 @@ final class MochiSoloService
                 $this->db()->commit();
             }
             $_SESSION['mochi_solo']=$state;
-            return $this->view($state)+($gameKey!==''?['receipt'=>$id]:[]);
+            return $this->view($state)+($needsReceipt?['receipt'=>$id]:[]);
         } catch (\Throwable $e) {
             if ($persist && $this->db()->inTransaction()) $this->db()->rollBack();
             throw $e;

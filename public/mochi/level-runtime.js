@@ -6,7 +6,9 @@
     g = cv.getContext('2d');
   const MOCHI = document.body.dataset.art;
   const LANG = document.documentElement.lang;
-  const tell = (type, data = {}) => parent.postMessage({ type, ...data }, location.origin);
+  // An offline frame shares the player's voice engine and microphone lifecycle.
+  const voiceEngine = location.href === 'about:srcdoc' ? parent.MochiVoice : window.MochiVoice;
+  const tell = (type, data = {}) => parent.postMessage({ type, ...data }, window.origin);
   let ready = false;
   let scene;
   let failed = false;
@@ -20,7 +22,7 @@
   window.addEventListener('unhandledrejection', fail);
   window.MochiVolver = () => tell('back');
   window.addEventListener('message', (event) => {
-    if (event.source !== parent || event.origin !== location.origin) return;
+    if (event.source !== parent || event.origin !== window.origin) return;
     const payload = event.data;
     if (payload.type === 'init' && !ready) {
       ready = true;
@@ -31,7 +33,7 @@
     else if (payload.type === 'focus' && scene) scene.focus();
   });
   window.addEventListener('DOMContentLoaded', () => {
-    if (!window.MochiScene || !window.MochiVoice) return fail();
+    if (!window.MochiScene || !voiceEngine) return fail();
     tell('ready');
   }, { once: true });
   function setup({ progress, settings, demo, voice, place }) {
@@ -62,7 +64,7 @@
     const cancelVoice = () => {
       listenId++;
       oye = heard = false;
-      window.MochiVoice.stop();
+      voiceEngine.stop();
     };
     function escucha() {
       if (!mic || !oye) return false;
@@ -73,7 +75,7 @@
       if (!windowListening) {
         windowListening = true;
         const id = ++listenId;
-        window.MochiVoice.listen(true, pond ? 3800 : 2400).then((result) => {
+        voiceEngine.listen(true, pond ? 3800 : 2400).then((result) => {
           if (id === listenId) heard = result;
         });
       }

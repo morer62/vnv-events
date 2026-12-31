@@ -1,13 +1,13 @@
 'use strict';
 (() => {
   const config = document.body.dataset;
-  const root = new URL('../', new URL(config.base, location.href));
+  const root = new URL('../', new URL(config.base, document.baseURI));
   const data = JSON.parse(config.profile);
   const LANG = document.documentElement.lang === 'en' ? 1 : 0,
     _ = (a, b) => (LANG ? b : a),
     $ = (i) => document.getElementById(i),
     m = $('m'),
-    MOCHI = config.base + 'art/wave.webp';
+    MOCHI = config.art || config.base + 'art/wave.webp';
   const NOMBRE = [...data.name.normalize('NFC')].filter((c) => /[a-zA-ZñÑáéíóú]/.test(c)).join('');
   const G = { e: data.e, s: data.s };
   const clean = (value) =>
@@ -16,7 +16,7 @@
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;');
-  const tell = (type, word) => parent.postMessage({ type, word }, location.origin);
+  const tell = (type, word) => parent.postMessage({ type, word }, window.origin);
   const di = (word) => tell('speak', word);
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer:fine)').matches ||
     ('ontouchstart' in window && matchMedia('(any-pointer:coarse)').matches);
@@ -28,6 +28,10 @@
     );
   let queue = Promise.resolve();
   function send(action, values = {}) {
+    if (action === 'paint' && window.frameElement?.dataset.practiceQueue) {
+      tell('paint', values);
+      return Promise.resolve(true);
+    }
     const body = new FormData();
     body.append('action', 'workshop');
     body.append('csrf', config.csrf);
@@ -59,8 +63,8 @@
   };
   function complete(key, label) {
     const value = G.e[key] || 0;
-    if (config.entry === 'numbers' && window.frameElement?.dataset.practiceQueue) {
-      tell('practice', { key, label, value: Math.min(value, totalNiveles) });
+    if (window.frameElement?.dataset.practiceQueue) {
+      tell('practice', { key, label, value: config.entry === 'numbers' ? Math.min(value, totalNiveles) : value });
     } else {
       send('practice', { key, label, value });
     }
@@ -71,7 +75,7 @@
   let resize = null, canvasObserver = null;
   window.addEventListener('resize', () => resize?.());
   window.addEventListener('message', (event) => {
-    if (event.origin === location.origin && event.source === parent && event.data?.type === 'back')
+    if (event.origin === window.origin && event.source === parent && event.data?.type === 'back')
       $('v').click();
   });
   const EST =

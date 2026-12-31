@@ -40,9 +40,14 @@ try {
                 ? $solo->demo((string)($_POST['step'] ?? ''),(string)($_POST['language'] ?? 'es'))
                 : $solo->input($token,(string)($_POST['key'] ?? ''),(int)($_POST['revision'] ?? -1),(string)($_POST['input_id'] ?? ''),(int)($_POST['percent']??0),(string)($_POST['label']??''),(string)($_POST['image']??''),(string)($_POST['sequence']??''),isset($_POST['at'])?(int)$_POST['at']:null,(string)($_POST['game']??''));
         } else {
-            $state = $solo->state($token,($_GET['playing']??'')==='1',($_GET['touch']??'')==='1',isset($_GET['at'])?(int)$_GET['at']:null);
+            $state = $solo->state($token,($_GET['playing']??'')==='1',($_GET['touch']??'')==='1',
+                isset($_GET['at'])?(int)$_GET['at']:null,($_GET['library']??'')==='1');
         }
-        echo json_encode(['ok'=>true,'state'=>$state],JSON_THROW_ON_ERROR);
+        $result=['ok'=>true,'state'=>$state];
+        if ($method==='GET' && isset($_SESSION['mochi_solo']['child_id']) && empty($_SESSION['mochi_solo']['demo'])) {
+            $result['csrf']=MochiPlaySite::csrf();
+        }
+        echo json_encode($result,JSON_THROW_ON_ERROR);
         exit;
     }
     if (\App\Services\MochiFamilyService::enabled()) {

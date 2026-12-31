@@ -1,0 +1,95 @@
+'use strict';
+
+// The worker owns only the player. The API, the family panel and private media always use the network.
+const player = new URL(self.registration.scope);
+const assets = new URL('mochi/', player);
+const cacheName = 'mochi-player-device-1';
+const workshop = player.href + '?solo=1&workshop=1&offline=1';
+const shell = player.href + '?solo=1&offline=1';
+const gameKeys = ['pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
+  'flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars'];
+
+function staticFile(url) {
+  return url.origin === player.origin && url.pathname.startsWith(assets.pathname)
+    && /^(?:[a-z0-9-]+\.(?:js|css|woff2)|art\/[a-z0-9-]+\.(?:webp|png))$/.test(url.pathname.slice(assets.pathname.length));
+}
+
+function gamePage(key,lang) {
+  return player.href + '?solo=1&game=' + key + '&lang=' + lang;
+}
+
+async function prepare(lang,files) {
+  const cache = await caches.open(cacheName);
+  const paths = [...files,'theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
+    'workshop.css?v=paint-1','draw-art.js?v=4','workshop.js?v=device-1',
+    'levels.css?v=lot-4','listen.js?v=guided','friends.js?v=scale-1','level-runtime.js?v=device-1',
+    'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',
+    'arcade-scene.js?v=lot-4','arcade-scene.js?v=patrol-1','matter.js?v=0.20.0',
+    ...gameKeys.filter(key=>!['stars','blocks','bouncing-ball','color-balloons'].includes(key))
+      .map(key=>key+'-scene.js?v=lot-4')];
+  const urls = [shell,workshop, ...paths.map(path=>new URL(path,assets)).filter(staticFile).map(url=>url.href),
+    ...gameKeys.map(key=>gamePage(key,lang))];
+  // Keep the player responsive on slower phones. A missed download can be retried next visit.
+  for (const url of new Set(urls)) {
+    try {
+      if (await cache.match(url)) continue;
+      const response = await fetch(url,{cache:'no-store',redirect:'error'});
+      if (!response.ok) continue;
+      if (url.startsWith(player.href)) {
+        const html = await response.clone().text();
+        if (url===shell && !html.includes('data-offline="1" data-child="1" data-csrf=""')) continue;
+        if (url===workshop && !html.includes('data-entry="" data-profile="[]"')) continue;
+        if (url!==shell && url!==workshop && !html.includes('data-game=')) continue;
+      }
+      await cache.put(url,response);
+    } catch {
+      if (!self.navigator.onLine) break;
+    }
+  }
+}
+
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  for (const name of await caches.keys()) {
+    if (name.startsWith('mochi-player-device-') && name!==cacheName) await caches.delete(name);
+  }
+  await self.clients.claim();
+})()));
+
+self.addEventListener('message',event=>{
+  const {type,lang,files} = event.data || {};
+  if (type==='prepare' && ['es','en'].includes(lang) && Array.isArray(files)) {
+    event.waitUntil(prepare(lang,files));
+  }
+});
+
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if (request.method!=='GET') return;
+  const url=new URL(request.url);
+  if (staticFile(url)) {
+    event.respondWith((async()=>{
+      const cache=await caches.open(cacheName);
+      const stored=await cache.match(request);
+      if (stored) return stored;
+      const response=await fetch(request);
+      if (response.ok && !response.redirected) await cache.put(request,response.clone()).catch(()=>{});
+      return response;
+    })());
+    return;
+  }
+  if (url.origin!==player.origin || url.pathname!==player.pathname || request.mode!=='navigate') return;
+  const params=url.searchParams;
+  if (params.get('solo')!=='1' || [...params.keys()].some(key=>!['solo','view','play','game','lang'].includes(key))) return;
+  const game=params.get('game');
+  if (game && !gameKeys.includes(game)) return;
+  event.respondWith((async()=>{
+    try {
+      const response=await fetch(request);
+      if (response.status<500) return response;
+    } catch {}
+    const cache=await caches.open(cacheName);
+    const saved=await cache.match(game ? gamePage(game,params.get('lang')) : shell);
+    return saved || Response.error();
+  })());
+});

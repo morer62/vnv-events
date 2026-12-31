@@ -132,7 +132,8 @@ async function create(p,name){
   await press(demo,'#home');
   assert(!await demo.locator('#home').isVisible());
   await demo.close();
-  const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true,deviceScaleFactor:2});
+  // This fixture intercepts a failed script download to exercise the loading screen.
+  const child=await browser.newPage({baseURL:url,viewport:{width:1024,height:768},hasTouch:true,deviceScaleFactor:2,serviceWorkers:'block'});
   const errors=[];
   await child.addInitScript(()=>{
     // Older WebViews do not implement roundRect. All maps and games must still draw.

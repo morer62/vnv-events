@@ -4,6 +4,12 @@ use App\Services\MochiPairingService;
 use App\Services\MochiPlaySite;
 
 MochiPlaySite::requireSite();
+if (isset($_GET['worker']) && \App\Services\MochiFamilyService::enabled()) {
+    header('Content-Type: application/javascript; charset=utf-8');
+    header('Service-Worker-Allowed: '.MochiPlaySite::path('mochi-play'));
+    readfile(dirname(__DIR__,5).'/ops/mochi/offline.js');
+    exit;
+}
 if (isset($_GET['episode'])) {
     try {
         (new \App\Services\MochiSoloService())->platformVideo((string)($_COOKIE['mochi_local']??''),(string)$_GET['episode']);
