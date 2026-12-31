@@ -227,9 +227,3 @@ footer a { font-weight:700; }
 @media(max-width:900px) {
   .mm.ab { max-height:calc(100dvh - 160px); overflow:auto; }
 }
-
-
-#checking { display:none; }
-body[data-checking] > :not(#checking) { display:none!important; }
-body[data-checking] #checking { display:grid; justify-items:center; align-content:center; gap:1rem; min-height:100dvh; color:#176550; }
-#checking img { width:112px; }

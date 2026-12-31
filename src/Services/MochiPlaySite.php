@@ -105,6 +105,8 @@ final class MochiPlaySite
     public static function guardChild(array $urlViews): void
     {
         if (!MochiFamilyService::enabled()) return;
+        // The public landing never receives the /learn/ session cookie.
+        if (!$urlViews && session_status()!==PHP_SESSION_ACTIVE) return;
         $token=(string)($_COOKIE['mochi_local']??'');
         $child=isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo'];
         $api=$urlViews===['api','mochi','play'];
@@ -133,7 +135,7 @@ final class MochiPlaySite
                 echo '{"ok":false,"code":"child_session_ended"}';
                 exit;
             }
-            if ($urlViews!==['login']) {
+            if ($urlViews && $urlViews!==['login']) {
                 header('Location: '.self::path('login'),true,303);
                 exit;
             }
@@ -145,7 +147,7 @@ final class MochiPlaySite
             http_response_code(409);
             exit;
         }
-        if ($urlViews!==['mochi-play'] && !$api) {
+        if ($urlViews && $urlViews!==['mochi-play'] && !$api) {
             header('Location: '.self::path('mochi-play?solo=1'),true,303);
             exit;
         }

@@ -39,6 +39,15 @@ final class MochiHome
             && (int)($_SESSION['vnv_credentials_verified_for']??0)===(int)$user->getId();
     }
 
+    // A verified child can return to their own space from the public landing.
+    public static function space(): ?string
+    {
+        if (isset($_SESSION['mochi_solo']['child_id']) && empty($_SESSION['mochi_solo']['demo'])) {
+            return 'mochi-play?solo=1';
+        }
+        return self::signedIn() ? 'panel/mochi' : null;
+    }
+
     // Only weekly totals are persisted. No profile, IP address or recording is collected.
     public static function count(string $lang,string $event): void
     {
@@ -60,7 +69,8 @@ final class MochiHome
             http_response_code(403);
             exit;
         }
-        $active=self::signedIn();
+        $space=self::space();
+        $active=$space!==null;
         if ($name==='opened' && !$active) $_SESSION['mochi_demo_started']=time();
         if ($name==='finished') {
             if (empty($_SESSION['mochi_demo_started']) || time()-$_SESSION['mochi_demo_started']>900) {
@@ -73,7 +83,7 @@ final class MochiHome
             self::count($lang,$name);
         }
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['active'=>$active],JSON_THROW_ON_ERROR);
+        echo json_encode(['active'=>$active,'space'=>$space],JSON_THROW_ON_ERROR);
         exit;
     }
 

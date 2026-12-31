@@ -23,11 +23,12 @@
       const response=await fetch(base+'?home_event='+name+'&lang='+lang,{
         cache:'no-store',method:'POST',headers:{'X-Mochi-Home':'1'},keepalive:true,redirect:'manual'
       });
-      if (response.type==='opaqueredirect') return base+'mochi-play?solo=1';
-      if (!response.ok) return null;
-      if ((await response.json()).active) return base+'panel/mochi';
-    } catch { return null; }
-    return '';
+      if (!response.ok) return;
+      const {space}=await response.json();
+      if (space==='panel/mochi' || space==='mochi-play?solo=1') return base+space;
+    } catch {
+      // The public page stays usable while the session check is unavailable.
+    }
   }
   function openSpace(url){
     if (!url) return;
@@ -37,21 +38,7 @@
       link.textContent=t('Ir a mi espacio','Go to my space');
     }
   }
-  async function checkSession(){
-    const destination=await metric('visit');
-    if (destination===null && document.body.hasAttribute('data-checking')) {
-      $('#checking span').textContent=t('Mochi está buscando la conexión…','Mochi is looking for the connection…');
-      setTimeout(checkSession,3000);
-      return;
-    }
-    if (destination===base+'mochi-play?solo=1') {
-      location.replace(destination);
-      return;
-    }
-    openSpace(destination);
-    document.body.removeAttribute('data-checking');
-  }
-  checkSession();
+  metric('visit').then(openSpace);
   function closeMenu(){
     menu.classList.remove('ab');
     toggle.setAttribute('aria-expanded','false');

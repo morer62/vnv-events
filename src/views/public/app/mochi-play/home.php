@@ -31,8 +31,9 @@ $description=$t('Aventuras, videos, cuentos y dibujos que invitan a tu hijo a de
 $try=$path('mochi-play?solo=1&demo=1&guided=1&lang='.$lang);
 $login=$path('login?lang='.$lang);
 $signup=$path('signup?lang='.$lang);
-$space=$path('panel/mochi');
-$active=MochiHome::signedIn();
+$space=MochiHome::space();
+$active=$space!==null;
+$space=$active?$path($space):'';
 $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los niños avanzan hablando: ','Take a look at Mochi, a game kids move by talking: ').$canonical);
 ?>
 <!doctype html>
@@ -56,13 +57,11 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
   <link rel="icon" href="<?= $path('mochi/art/logo.webp') ?>">
   <link rel="preload" href="<?= $path('mochi/fredoka.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="<?= $path('mochi/nunito.woff2') ?>" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=4') ?>">
+  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=5') ?>">
   <script src="<?= $path('mochi/listen.js?v=2') ?>" defer></script>
-  <script src="<?= $path('mochi/home.js?v=3') ?>" defer></script>
+  <script src="<?= $path('mochi/home.js?v=4') ?>" defer></script>
 </head>
-<body data-base="<?= $base ?>" data-active="<?= (int)$active ?>" <?= $base!=='/' && session_status()!==PHP_SESSION_ACTIVE?'data-checking':'' ?>>
-<div id="checking" role="status"><img src="<?= $path('mochi/art/logo.webp') ?>" alt="Mochi">
-<span><?= $t('Cargando…','Loading…') ?></span></div>
+<body data-base="<?= $base ?>">
 <header>
 <div class="w nav" role="navigation">
 <a class="logo" href="#top">

@@ -67,6 +67,12 @@ async function create(p,name){
   await parent.check('[name=adult_consent]');
   await press(parent,'form button[type=submit]');
   await parent.locator('#profiles .create[open]').waitFor();
+  await parent.goto('/es');
+  await parent.locator('main [data-action=try]').first().waitFor();
+  assert.equal(await parent.locator('main [data-action=try]').first().getAttribute('href'),'/panel/mochi');
+  assert(!await parent.locator('main [data-action=signup]').isVisible());
+  await parent.locator('main [data-action=try]').first().click();
+  await parent.locator('#profiles').waitFor();
   await login(admin,'parent@example.invalid');
   await create(admin,'Perfil A');await create(parent,'Perfil B');
   await admin.locator('.profile summary').filter({hasText:'Editar perfil'}).click();
@@ -163,6 +169,13 @@ async function create(p,name){
     assert(await child.locator('.tile').evaluateAll(tiles=>tiles.every(tile=>tile.getBoundingClientRect().bottom<=window.innerHeight)));
   }
   await child.context().clearCookies({name:'PHPSESSID'});
+  await child.goto('/en');
+  const returnToPlay=child.locator('main [data-action=try]').first();
+  await returnToPlay.waitFor();
+  assert.equal(await returnToPlay.getAttribute('href'),'/mochi-play?solo=1');
+  assert(!await child.locator('main [data-action=signup]').isVisible());
+  await returnToPlay.click();
+  await child.locator('.child-home').waitFor();
   await child.goto('/login');
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
