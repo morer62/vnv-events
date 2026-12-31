@@ -129,6 +129,32 @@
         if (shape==='line') points.forEach((point,i)=>{point[1]+=((q.variant%3)-1)*(i-2)*32;});
         if (q.variant%2) points.reverse();
       }
+      if (!points && !q.creative && active.activity_level<=4 && window.MochiWriting) {
+        const {TR,cuaderno}=window.MochiWriting;
+        const letters=[...shape.normalize('NFC')].filter(c=>c!==' ');
+        if (letters.length && letters.length<=24 && letters.every(c=>TR[c])) {
+          const rows=[];
+          const perLine=innerWidth<600?5:8;
+          for (let i=0;i<letters.length;i+=perLine) {
+            rows.push(letters.slice(i,i+perLine).map(t=>({t,g:1})));
+          }
+          canvas.classList.add('path-notebook');
+          canvas.setAttribute('aria-label',shape);
+          requestAnimationFrame(()=>{
+            if (!canvas.isConnected) return;
+            cuaderno(canvas,rows,()=>move('answer',{answer:shape}),null,{
+              onResize:fn=>{
+                const observer=new ResizeObserver(()=>{
+                  if (canvas.isConnected) fn();
+                  else observer.disconnect();
+                });
+                observer.observe(canvas);
+              }
+            });
+          });
+          return [canvas];
+        }
+      }
       if (!points) {
         const field=node(q.creative?'textarea':'input','path-write');
         if (q.creative) {
@@ -275,6 +301,9 @@
       dialog.classList.toggle('path-older',active.activity_level>=7);
       const options=node('div','path-options');
       const heading=title(q.prompt);
+      if (q.kind==='trace' && active.activity_level<=4 && !q.creative) {
+        heading.textContent=t('Repasa el trazo','Trace the shape');
+      }
       const repeat=()=> {
         stop();
         const line=q.reading && ['choice','phrase'].includes(q.kind)?q.reading+' '+q.prompt:q.prompt;
