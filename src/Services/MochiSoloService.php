@@ -286,7 +286,7 @@ final class MochiSoloService
                 $module=$action==='home'?null:match ($state['phase']) {
                     'MISSION'=>'mission',
                     'VIDEO'=>'videos',
-                    'STUDIO'=>'studio',
+                    'STUDIO'=>($state['content']??'')==='dj'?'music':'studio',
                     'BOOK'=>'stories',
                     'ARCADE','GAME','LESSON','CONTINUE'=>'games',
                     default=>null,
@@ -301,6 +301,7 @@ final class MochiSoloService
                     default=>false,
                 };
                 $state['time']=$clock->tick($row,$touch,$module,$action,$inActivity);
+                $state['settings']['both']=(bool)(json_decode($row['time_plan'],true)['both']??false);
                 // Return a saved Station session to the games shelf on the next poll or login.
                 $state['return_to_games']=in_array($state['phase'],['STATION','MISSION','REWARD'],true);
                 if ($state['return_to_games']
@@ -512,6 +513,15 @@ final class MochiSoloService
                     return $this->view($state);
                 }
             }
+            if ($this->family() && $key==='switch-language' && $state['phase']==='HOME' && $state['settings']['both']) {
+                $language=$state['language']==='es'?'en':'es';
+                $this->db()->prepare('UPDATE mochi_child_profiles SET language=? WHERE id=? AND owner_id=?')
+                    ->execute([$language,$this->session($token)['profile_id'],$state['adult_id']]);
+                $state=$this->current($token,true,true);
+                $this->db()->commit();
+                $_SESSION['mochi_solo']=$state;
+                return $this->view($state);
+            }
             if ($state['phase']==='REWARD' && $key===($state['favorite']??null)) {
                 $state['phase']='HOME';
                 unset($state['reward'],$state['mission'],$state['run']);
@@ -523,7 +533,10 @@ final class MochiSoloService
             }
             $now=(int)round(microtime(true)*1000);
             $event=['type'=>'home_navigation','requested'=>null,'correct'=>null,'assisted'=>null];
-            if (isset($state['time']) && $key==='rest' && $state['time']['seconds']===0) {
+            if (isset($state['time']) && $key==='break-done' && $state['time']['break_due']) {
+                $state=$this->current($token,true,true,'break-done',$state);
+                $event['type']='break_done';
+            } elseif (isset($state['time']) && $key==='rest' && $state['time']['seconds']===0) {
                 $event['type']='rest';
             } elseif (isset($state['time']) && $state['phase']==='ARCADE' && $state['content']==='flight' && str_starts_with($key,'flight-')) {
                 $profile=(int)$this->session($token)['profile_id'];
@@ -629,6 +642,8 @@ final class MochiSoloService
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiWorkshop($this->db()))->practice($profile,['key'=>$label,'value'=>$percent,'label'=>$sequence]);
                 $event['type']=$number?'number_practice':'writing_practice';
+                $event['requested']=$sequence;
+                if ($number) (new MochiTimeService($this->db()))->awardLearning($profile,$state['time']['day']);
             } elseif (isset($state['time']) && $state['phase']==='STUDIO' && $state['content']==='dj' && $key==='save-dj') {
                 $profile=(int)$this->session($token)['profile_id'];
                 $mix=hash('sha256',$sequence);

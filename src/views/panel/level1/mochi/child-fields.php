@@ -3,6 +3,7 @@ use App\Services\MochiParentService;
 $existing = !empty($fields['username']);
 $english=$panelEnglish;
 ?>
+<?php if (empty($preferences)): ?>
 <p class="muted" data-credentials <?= $existing?'hidden':'' ?>><?= $panelText('Crea el usuario y la contraseña de','Set a username and password for') ?> <span><?= $esc($fields['display_name']??$panelText('tu hijo','your child')) ?></span>. <?= $panelText('Los usará para entrar a su espacio.','They will use them to sign in.') ?></p>
 <div class="fields child-fields">
     <label><?= $panelText('Usuario del niño','Child’s username') ?>
@@ -13,9 +14,11 @@ $english=$panelEnglish;
         <input name="child_password" type="password" minlength="4" maxlength="72" autocomplete="new-password"
                placeholder="<?= $panelText('Mínimo 4 caracteres','At least 4 characters') ?>" <?= $existing?'':'required' ?>>
     </label>
+    <?php else: ?><div class="fields child-fields"><?php endif ?>
     <label><?= $panelText('Año de nacimiento','Birth year') ?>
         <input name="birth_year" type="number" min="1900" max="<?= date('Y') ?>" required value="<?= $esc($fields['birth_year']??'') ?>">
     </label>
+    <?php if (empty($preferences)): ?>
     <label><?= $panelText('Avatar de Mochi','Mochi avatar') ?>
         <select name="avatar">
         <?php foreach (MochiParentService::AVATARS as $key=>$avatar): ?>
@@ -23,6 +26,7 @@ $english=$panelEnglish;
         <?php endforeach; ?>
         </select>
     </label>
+    <?php endif ?>
     <label><?= $panelText('¿Cómo se comunica hoy?','How does your child communicate today?') ?>
         <select name="communication" required>
             <option value=""><?= $panelText('Elige una opción','Choose an option') ?></option>

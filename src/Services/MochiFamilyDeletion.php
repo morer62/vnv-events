@@ -37,6 +37,35 @@ final class MochiFamilyDeletion
         return $statement;
     }
 
+    public function deleteProfile(int $adult, int $profile, string $password): void
+    {
+        $this->family->confirmAdult($adult, $password);
+        $this->db->exec('PRAGMA foreign_keys=ON');
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $child = $this->family->child($adult, $profile);
+            $this->run('DELETE FROM mochi_play_events WHERE session_id IN
+                (SELECT id FROM mochi_play_sessions WHERE profile_id=?)', [$profile]);
+            $this->run('DELETE FROM mochi_mission_results WHERE round_id IN
+                (SELECT id FROM mochi_rounds WHERE profile_id=?)', [$profile]);
+            foreach (self::PROFILE_TABLES as $table) {
+                $this->run("DELETE FROM $table WHERE profile_id=?", [$profile]);
+            }
+            $this->run('DELETE FROM mochi_family_members WHERE profile_id=? AND adult_id=?', [$profile,$adult]);
+            $this->run('DELETE FROM mochi_child_profiles WHERE id=? AND owner_id=?', [$profile,$adult]);
+            $this->run('DELETE FROM user_roles WHERE user_id=?', [$child]);
+            $this->run('DELETE FROM user_feature_permissions WHERE id_user=?', [$child]);
+            if ($this->run('DELETE FROM users WHERE id=? AND id_owner=? AND level=5',
+                [$child, SiteContext::businessOwnerId()])->rowCount() !== 1) {
+                throw new DomainException('Family ownership needs review.');
+            }
+            $this->db->exec('COMMIT');
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+
     /** The caller supplies only the verified session adult. The return value counts pending private folders. */
     public function delete(int $adult, string $password): int
     {

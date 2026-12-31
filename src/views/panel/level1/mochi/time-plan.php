@@ -8,6 +8,7 @@ $plan=$fields ? json_decode($fields['time_plan'],true) : [
 foreach (['weekdays','weekend'] as $period) $plan[$period]['draw']??=10;
 $limited=($plan['enabled']??false)===true;
 ?>
+<?php if (empty($preferences)): ?>
 <section class="time-plan" data-time-plan>
     <h4><?= $english?'Time limits':'Límites de tiempo' ?></h4>
     <label class="bedtime">
@@ -39,6 +40,9 @@ $limited=($plan['enabled']??false)===true;
             <button class="button alt" name="action" value="extra-time" formnovalidate><?= $english?'+15 minutes today':'+15 minutos hoy' ?></button>
         <?php endif ?>
     </div>
+</section>
+<?php endif ?>
+<section class="time-plan">
     <label><span><?= $english?'Volume':'Volumen' ?> · Mochi DJ <strong><output><?= $fields['volume']??70 ?></output>%</strong></span>
         <input type="range" name="volume" min="0" max="100" value="<?= $fields['volume']??70 ?>">
     </label>

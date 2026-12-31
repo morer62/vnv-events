@@ -22,14 +22,16 @@ async function login(p,email,password=pass) {
   await p.locator('#profiles').waitFor();
 }
 async function create(p,name){
+  if (await p.locator('.nin').count()) await press(p,'.nin .mas');
   const form=p.locator('#profiles .create');
-  if(!await form.evaluate(x=>x.open))await form.locator('summary').click();
+  if(await form.evaluate(x=>x.tagName==='DETAILS' && !x.open))await form.locator('summary').click();
   await form.locator('[name=display_name]').fill(name);
   await form.locator('[name=username]').fill(name.replace(' ','_'));
   await form.locator('[name=child_password]').fill('abc4');
   await form.locator('[name=birth_year]').fill('2021');
   await form.locator('[name=communication]').selectOption('words');
   await form.locator('button[value=create]').click();
+  if (await p.locator('body.space').count()) await p.locator('a.vol').click();
   await p.locator('.profile').filter({hasText:name}).waitFor();
 }
 (async()=>{
@@ -66,7 +68,7 @@ async function create(p,name){
   await parent.fill('input[name=confirm]',signupPassword);
   await parent.check('[name=adult_consent]');
   await press(parent,'form button[type=submit]');
-  await parent.locator('#profiles .create[open]').waitFor();
+  await parent.locator('#profiles .nin .mas').waitFor();
   await parent.goto('/es');
   await parent.locator('main [data-action=try]').first().waitFor();
   assert.equal(await parent.locator('main [data-action=try]').first().getAttribute('href'),'/panel/mochi');
@@ -86,30 +88,49 @@ async function create(p,name){
   assert.equal(await admin.locator('.profile').count(),1);
   assert.equal(await parent.locator('button[value=invite]').count(),0);
   const card=parent.locator('.profile');
-  await card.locator('summary').filter({hasText:'Editar perfil'}).click();
-  const guide=card.locator('input[type=checkbox][name=guide_voice]');
+  const profileUrl=await card.evaluate(a=>a.href);
+  const other=await admin.locator('.profile').getAttribute('id');
+  const forbidden=await parent.request.get('/panel/mochi?space=child&profile='+other.replace('profile-',''));
+  assert.equal(forbidden.status(),404);
+  assert(!((await forbidden.text()).includes('Perfil A')));
+  const view=async (page,detail='')=>{
+    const link=new URL(profileUrl);
+    link.searchParams.set('space',page);
+    if(detail) link.searchParams.set('detail',detail);
+    await parent.goto(link.href);
+    await checkWidth(parent);
+  };
+  const saved=async fn=>{
+    const response=parent.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('panel/mochi'));
+    await fn();
+    assert.equal((await response).status(),200);
+  };
+  await card.click();
+  await press(parent,'[data-section=settings]');
+  await press(parent,'a[href*="detail=preferences"]');
+  const guide=parent.locator('input[type=checkbox][name=guide_voice]');
   assert(await guide.isChecked());
-  const limits=card.locator('input[type=checkbox][name="plan[enabled]"]');
-  assert(!await limits.isChecked());
-  assert(!await card.locator('[data-limits]').isVisible());
-  await limits.check();
-  await card.locator('[name="plan[weekdays][studio]"]').selectOption('30');
-  assert.equal(await card.locator('[name="plan[weekend][studio]"]').inputValue(),'30');
-  await card.locator('select[name=challenge_mode]').selectOption('easy');
-  await card.locator('input[name=show_arrows]').check();
-  await card.locator('button[value=profile]').click();
-  await card.locator('[data-limits]').first().waitFor({state:'attached'});
-  assert.equal(await card.locator('select[name=challenge_mode]').inputValue(),'easy');
-  await card.locator('button[value=skip-leap]').click();
-  await card.locator('.challenge-summary').getByText('2',{exact:true}).waitFor();
-  await card.locator('summary').filter({hasText:'Editar perfil'}).click();
-  await card.locator('select[name=challenge_mode]').selectOption('challenge');
-  await card.locator('button[value=profile]').click();
+  const limits=parent.locator('[data-field="plan[enabled]"]');
+  await view('settings','time');
+  assert.equal(await limits.getAttribute('aria-checked'),'false');
+  assert(!await parent.locator('[data-limits]').isVisible());
+  await saved(()=>limits.click());
+  await saved(()=>press(parent,'[data-field="plan[weekdays][studio]"][data-value="30"]'));
+  await view('settings','preferences');
+  await saved(()=>parent.locator('select[name=challenge_mode]').selectOption('easy'));
+  await saved(()=>parent.locator('input[name=show_arrows]').check());
+  await parent.reload();
+  assert.equal(await parent.locator('select[name=challenge_mode]').inputValue(),'easy');
+  await view('settings','games');
+  await parent.locator('button[value=skip-leap]').click();
+  await parent.locator('.challenge-summary').getByText('2',{exact:true}).waitFor();
+  await view('settings','preferences');
+  await saved(()=>parent.locator('select[name=challenge_mode]').selectOption('challenge'));
   await admin.reload();
   await admin.locator('#leap-report').waitFor({state:'attached'});
   const pdf=await parent.request.post('/panel/mochi',{form:{
-    action:'pdf',csrf:await card.locator('[name=csrf]').first().inputValue(),
-    profile_id:await card.locator('[name=profile_id]').first().inputValue()
+    action:'pdf',csrf:await parent.locator('[name=csrf]').first().inputValue(),
+    profile_id:await parent.locator('[name=profile_id]').first().inputValue()
   }});
   assert.equal(pdf.headers()['content-type'],'application/pdf');
   assert.equal((await pdf.body()).subarray(0,4).toString(),'%PDF');
@@ -187,14 +208,15 @@ async function create(p,name){
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
   // The dashboard language belongs to the adult. Only a profile save changes the child’s language.
-  await press(parent,'.menu-toggle');
-  await press(parent,'.panel-language [lang=en]');
-  await parent.locator('html[lang=en] .profile').waitFor();
-  await checkWidth(parent);
-  assert.equal(await card.locator('[name=language]').inputValue(),'es');
-  await card.locator('summary').filter({hasText:'Edit profile'}).click();
-  await card.locator('[name=language]').selectOption('en');
-  await card.locator('button[value=profile]').click();
+  await press(parent,'.yo');
+  await press(parent,'.op a[href*="lang=en"]');
+  await parent.locator('html[lang=en] .op').waitFor();
+  await press(parent,'.vol');
+  await card.click();
+  await press(parent,'[data-section=settings]');
+  await press(parent,'a[href*="detail=language"]');
+  assert.equal(await parent.locator('[data-field=language][aria-pressed=true]').getAttribute('data-value'),'es');
+  await saved(()=>press(parent,'[data-field=language][data-value=en]'));
   await child.locator('html[lang=en] .tile-games').waitFor();
   await child.getByRole('button',{name:'Hi, Perfil B!'}).waitFor();
   await child.waitForFunction(()=>window.guide.includes('Hi, Perfil B!'));
@@ -207,18 +229,17 @@ async function create(p,name){
   await child.frameLocator('iframe').locator('#volver').click();
   await child.locator('.child-shelf').waitFor();
   await press(child,'#home');
-  await press(parent,'.menu-toggle');
-  await press(parent,'.panel-language [lang=es]');
-  await parent.locator('html[lang=es] .profile').waitFor();
+  await press(parent,'.yo');
+  await press(parent,'.op a[href*="lang=es"]');
+  await parent.locator('html[lang=es] .op').waitFor();
+  await view('settings','preferences');
   await child.evaluate(()=>window.guide=[]);
   await child.reload();
   const greeting=child.getByRole('button',{name:'¡Hola, Perfil B!'});
   await greeting.waitFor();
   for (let i=0;i<5;i++) await greeting.tap();
   assert.deepEqual(await child.evaluate(()=>window.guide.filter(Boolean)),['¡Hola, Perfil B!']);
-  await card.locator('summary').filter({hasText:'Editar perfil'}).click();
-  await guide.uncheck();
-  await card.locator('button[value=profile]').click();
+  await saved(()=>guide.uncheck());
   await child.waitForFunction(()=>window.guide.at(-1)==='',null,{timeout:9000});
   await greeting.click();
   assert.equal(await child.evaluate(()=>window.guide.at(-1)),'');
@@ -266,9 +287,7 @@ async function create(p,name){
   await child.locator('.dj-play').click();
   await child.waitForFunction(n=>window.djNotes.length>=n+3,recorded);
   assert.equal(await child.evaluate(()=>window.guide.filter(Boolean).at(-1)),'¡Hola, Perfil B!');
-  await card.locator('summary').filter({hasText:'Editar perfil'}).click();
-  await guide.check();
-  await card.locator('button[value=profile]').click();
+  await saved(()=>guide.check());
   await press(child,'#home');
   await child.locator('.circle-card').first().waitFor();
   await press(child,'.circle-card:nth-child(2)');
@@ -461,7 +480,7 @@ async function create(p,name){
   await press(child,'.tile-videos');
   await child.locator('.empty-videos').waitFor();
   assert.equal(await child.locator('.circle-card').count(),0);
-  await parent.locator('[data-filter=pending]').click();
+  await view('videos','pending');
   await parent.locator('[data-id=episode-1] .fv-row input[data-profile]').first().check();
   await parent.locator('.fv-status').filter({hasText:'Guardado'}).waitFor();
   await child.locator('[data-video=episode-1]').waitFor();

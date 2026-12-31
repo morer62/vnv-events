@@ -23,7 +23,9 @@ $csrf = MochiPlaySite::csrf();
 $esc = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $url = static fn(string $path): string => $esc(MochiPlaySite::path($path));
 $panel = $url('panel/mochi');
-$panelForm = $panel.'?lang='.$videoLanguage;
+$inSpace=$families && (!$admin || isset($_GET['space']));
+$panelForm = $panel.'?lang='.$videoLanguage.($inSpace?'&amp;space=':'');
+$autosave=$inSpace && ($_SERVER['HTTP_X_MOCHI_SAVE']??'')==='1';
 if ($families) {
     $library=new \App\Services\MochiFamilyVideos((new \App\Repositories\Connection())->pdo());
 
@@ -61,13 +63,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($families && in_array($action,['reset-level','undo-level'],true)) {
+        if ($inSpace && $action==='space-setting') {
+            (new \App\Services\MochiFamilySpace((new \App\Repositories\Connection())->pdo()))->update($ownerId,$profileId,$_POST);
+            $notice=$panelText('Guardado','Saved');
+        } elseif ($inSpace && $action==='delete-profile') {
+            (new \App\Services\MochiFamilyDeletion((new \App\Repositories\Connection())->pdo()))->deleteProfile($ownerId,$profileId,(string)($_POST['password']??''));
+            $notice=$panelText('Perfil eliminado.','Profile deleted.');
+        } elseif ($families && in_array($action,['reset-level','undo-level'],true)) {
             $family->child($ownerId,$profileId);
-            $game=(string)($_POST['game']??'');
+            $game=$_POST['games']??(string)($_POST['game']??'');
             $change=$gameLevels->change($profileId,$game,$action==='undo-level');
             $en=$videoLanguage==='en';
-            $name=$game==='all'?($en?'All games':'Todos los juegos'):\App\Services\MochiGameLevels::NAMES[$game][(int)$en];
+            $name=is_array($game)?$panelText('Juegos','Games'):($game==='all'?($en?'All games':'Todos los juegos'):\App\Services\MochiGameLevels::NAMES[$game][(int)$en]);
             $notice=$en?"Done. {$name} is on level 1.":"Listo. {$name} está en el nivel 1.";
+            if (is_array($game)) $notice=$panelText('Listo. Ya están en el nivel 1.','Done. They’re on level 1.');
             if ($game==='all') $notice=$en?'Done. All games are on level 1.':'Listo. Todos los juegos están en el nivel 1.';
             if ($change['pending']) $notice=$en?'The active game will return to level 1 when play ends.':'El juego activo volverá al nivel 1 al salir.';
             if ($action==='undo-level') $notice=$en?'Previous level restored.':'Nivel anterior restaurado.';
@@ -166,7 +175,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } else {
             throw new DomainException('Acción no disponible.');
         }
+        if ($autosave) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok'=>true]);
+            exit;
+        }
         $_SESSION['mochi_parent_notice'] = $notice;
+        if ($inSpace) {
+            $page=match ($action) {
+                'reset-level','undo-level','skip-leap'=>'settings&detail=games',
+                'remove-creation'=>'creations',
+                'create'=>'child',
+                default=>'',
+            };
+            $suffix=$page!==''?'&profile='.$profileId:'';
+            header('Location: '.MochiPlaySite::path('panel/mochi?lang='.$videoLanguage.'&space='.$page.$suffix),true,303);
+            exit;
+        }
         $anchor = match ($action) {
             'book','publish-book'=>'#books',
             'new-template','publish-template'=>'#drawings',
@@ -200,7 +225,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 
+if ($autosave) {
+    http_response_code(422);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok'=>false,'message'=>$notice]);
+    exit;
+}
 $profiles = $service->profiles($ownerId);
+if ($inSpace) {
+    if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+        if (($action??'')==='create') $_GET['space']='add';
+        if (($action??'')==='delete-profile') { $_GET['space']='settings'; $_GET['profile']=$profileId; }
+    }
+    require __DIR__.'/family-space.php';
+    exit;
+}
 $sessions = $service->live($ownerId);
 $unit = MochiLesson::unit($videoLanguage);
 $games = array_column(MochiPlayEngine::GAMES, 'name', 'key');
@@ -249,6 +288,7 @@ if ($families) {
 }
 if ($admin) {
     $videoTotals=$library->totals();
+    $navigation[$panelText('Mi familia', 'My family')][] = [$panel.'?space=&amp;lang='.$videoLanguage,$panelText('Mis hijos','My kids'),'family'];
     $navigation[$panelText('Administración', 'Administration')] = [['#families', $panelText('Familias', 'Families'), 'family'],['#home-totals',$panelText('Inicio público', 'Public homepage'),'home'],['#programs',$panelText('Plan de Mochi', 'Mochi’s program'),'videos'],['#books',$panelText('Cuentos', 'Stories'),'book'],['#drawings',$panelText('Dibujar', 'Drawing'),'family']];
 }
 ?>

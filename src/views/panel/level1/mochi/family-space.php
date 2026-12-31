@@ -1,0 +1,190 @@
+<?php
+use App\Services\{MochiActivities,MochiAlbum,MochiFamilySpace,MochiGameLevels,MochiParentService,MochiPlaySite,MochiProgress,MochiTimeService};
+
+$db=(new \App\Repositories\Connection())->pdo();
+$space=new MochiFamilySpace($db);
+$stats=new MochiProgress($db);
+$album=new MochiAlbum($db);
+$t=$panelText;
+$lang=(int)$panelEnglish;
+$section=(string)($_GET['space']??'');
+$detail=(string)($_GET['detail']??'');
+$id=(int)($_GET['profile']??0);
+$profilesById=array_column($profiles,null,'id');
+$p=$profilesById[$id]??null;
+$sections=[
+    'progress'=>[$t('Cómo va','How it’s going'),'ava','#DCEBE1'],
+    'creations'=>[$t('Sus creaciones','Creations'),'cre','#C9BDEB'],
+    'videos'=>['Videos','vid','#F6D88A'],
+    'settings'=>[$t('Ajustes','Settings'),'aju','#E6E1D5'],
+];
+$pages=['','add','account','child',...array_keys($sections)];
+$needsChild=$section==='child'||isset($sections[$section]);
+if (!in_array($section,$pages,true) || ($needsChild && !$p) || ($id && !$p)) {
+    http_response_code(404);
+    exit;
+}
+if ($needsChild) $family->child($ownerId,$id);
+$path=static function (string $page='',int $child=0,string $item='',array $params=[]) use ($url,$videoLanguage): string {
+    $query=['lang'=>$videoLanguage,'space'=>$page];
+    if ($child) $query['profile']=$child;
+    if ($item!=='') $query['detail']=$item;
+    return $url('panel/mochi?'.http_build_query($query+$params));
+};
+$root=$path();
+$childLink=$path('child',$id);
+$sectionLink=$path($section,$id);
+$kids=$t('Mis hijos','My kids');
+$name=$p?$esc($p['display_name']):'';
+$back=$detail!==''?($section==='progress'?$path('progress',$id,'',['day'=>$_GET['day']??\App\Services\MochiTimeService::day(time())]):$sectionLink):($needsChild && $section!=='child'?$childLink:$root);
+$backName=$detail!==''?($sections[$section][0]??$t('Mi cuenta','My account')):($needsChild && $section!=='child'?$name:$kids);
+$avatar=static fn(array $row):string=>'<span class="av"><img src="'.$url('mochi/art/'.$row['avatar'].'.webp').'" alt=""></span>';
+$iconHtml=static fn(string $key):string=>'<span data-icon="'.$key.'" aria-hidden="true"></span>';
+$heading=static function (string $title,string $hint='',string $icon='',string $color='#DCEBE1') use ($iconHtml): void {
+    echo '<div class="tit">'.($icon?'<span class="d" style="background:'.$color.'">'.$iconHtml($icon).'</span>':'').'<div><h1>'.$title.'</h1>'.($hint?'<p>'.$hint.'</p>':'').'</div></div>';
+};
+$row=static function (string $link,string $label,string $hint='',string $icon='aju') use ($iconHtml): void {
+    echo '<a class="li" href="'.$link.'"><span class="ic">'.$iconHtml($icon).'</span><span class="tx"><strong>'.$label.'</strong><small>'.$hint.'</small></span>'.$iconHtml('next').'</a>';
+};
+$fieldsFor=static fn(string $action,int $child=0):string=>'<input type="hidden" name="csrf" value="'.$esc($csrf).'"><input type="hidden" name="profile_id" value="'.$child.'"><input type="hidden" name="action" value="'.$action.'">';
+$startForm=static function(string $action,string $setting='') use ($fieldsFor,$panelForm,$id):void {
+    echo '<form method="post" data-save action="'.$panelForm.'">'.$fieldsFor($action,$id);
+    if ($setting) echo '<input type="hidden" name="setting" value="'.$setting.'">';
+};
+$choice=static function(string $field,array $labels,string|int $current) use ($esc):void {
+    echo '<div class="op" role="group">';
+    foreach ($labels as $value=>$label) {
+        echo '<button type="button" data-field="'.$esc($field).'" data-value="'.$esc($value).'" aria-pressed="'.((string)$current===(string)$value?'true':'false').'">'.$esc($label).'</button>';
+    }
+    echo '</div>';
+};
+$toggle=static function(string $field,bool $enabled,string $label,string $hint='') use ($esc):void {
+    echo '<div class="li"><span class="tx"><strong>'.$label.'</strong><small>'.$hint.'</small></span><button type="button" role="switch" class="sw" aria-checked="'.($enabled?'true':'false').'" aria-label="'.$esc($label).'" data-field="'.$esc($field).'"></button></div>';
+};
+if ($p) {
+    $plan=json_decode($p['time_plan'],true,512,JSON_THROW_ON_ERROR);
+    $metrics=$stats->summary($ownerId,$id);
+    $creations=$album->items($id);
+    $options=$library->options($id);
+    $catalog=$library->catalog($ownerId);
+    $approved=count(array_intersect_key($catalog,array_filter($options,static fn($v)=>$v['enabled'])));
+    $pending=count($catalog)-$approved;
+    $minutes=$metrics['today']['minutes'];
+}
+header('Cache-Control: private, no-store');
+?>
+<!doctype html>
+<html lang="<?= $videoLanguage ?>">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Mochi · <?= $sections[$section][0]??$kids ?></title>
+    <?php if ($section==='videos'): ?>
+        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
+        <script defer src="<?= $url('mochi/family-videos.js?v=space-1') ?>"></script>
+    <?php endif ?>
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=space-1') ?>">
+    <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-1') ?>"></script><?php endif ?>
+    <script defer src="<?= $url('mochi/space-icons.js?v=2') ?>"></script>
+    <script defer src="<?= $url('mochi/family-space.js?v=space-1') ?>"></script>
+</head>
+<body class="space" data-saved="<?= $t('Guardado','Saved') ?>" data-failed="<?= $t('No se pudo guardar. Revisa los datos e inténtalo de nuevo.','Could not save. Check the details and try again.') ?>">
+<header><div>
+    <?php if ($section===''): ?>
+        <span class="logo"><img src="<?= $url('mochi/art/wave.webp') ?>" alt="">Mochi</span>
+    <?php else: ?>
+        <a class="vol" href="<?= $back ?>"><?= $iconHtml('back') ?><span><?= $backName ?></span></a>
+    <?php endif ?>
+    <?php if ($section!=='account'): ?><a class="yo" href="<?= $path('account') ?>"><?= $iconHtml('account') ?><?= $t('Mi cuenta','My account') ?></a><?php endif ?>
+</div></header>
+<?php if ($needsChild && $section!=='child'): ?>
+<nav class="mig" aria-label="<?= $t('Ubicación','Location') ?>">
+    <a href="<?= $root ?>"><?= $kids ?></a> › <a href="<?= $childLink ?>"><?= $name ?></a> › <a href="<?= $sectionLink ?>"><?= $sections[$section][0] ?></a>
+</nav>
+<?php endif ?>
+<main id="profiles">
+    <div role="status" id="space-status" class="avi"><?= $esc($notice) ?></div>
+    <?php if ($section===''): ?>
+        <?php $heading($kids,$t('Toca a uno para ver todo lo suyo.','Tap one to see everything about them.')) ?>
+        <div class="nin">
+        <?php foreach ($profiles as $child):
+            $summary=$stats->summary($ownerId,(int)$child['id']);
+            $words=count(array_filter($summary['words'],static fn($word)=>$word['review']===2));
+        ?>
+            <a class="profile" href="<?= $path('child',(int)$child['id']) ?>"><?= $avatar($child) ?>
+                <strong><?= $esc($child['display_name']) ?></strong>
+                <span class="dato"><?= $t('Hoy','Today') ?>: <?= $summary['today']['minutes'] ?> min · <?= $words ?> <?= $t('palabras nuevas','new words') ?></span>
+            </a>
+        <?php endforeach ?>
+            <a class="mas" href="<?= $path('add') ?>">+ <?= $t('Agregar un niño','Add a child') ?></a>
+        </div>
+        <?php if ($admin): ?><a class="li" href="<?= $panel ?>"><?= $t('Administración','Administration') ?></a><?php endif ?>
+    <?php elseif ($section==='add'): ?>
+        <?php $heading($t('Agregar un niño','Add a child')) ?>
+        <div class="car">
+            <form method="post" action="<?= $panelForm ?>" class="create">
+                <?= $fieldsFor('create') ?>
+                <label><?= $t('Nombre o apodo','Name or nickname') ?><input name="display_name" required maxlength="80"></label>
+                <label><?= $t('Idioma de Mochi','Mochi’s language') ?>
+                    <select name="language"><option value="es"><?= $t('Español','Spanish') ?></option><option value="en" <?= $panelEnglish?'selected':'' ?>><?= $t('Inglés','English') ?></option></select>
+                </label>
+                <?php $fields=[]; require __DIR__.'/child-fields.php' ?>
+                <button class="btn" name="action" value="create"><?= $t('Crear perfil','Create profile') ?></button>
+            </form>
+        </div>
+    <?php elseif ($section==='child'): ?>
+        <div class="tit"><?= $avatar($p) ?><div><h1><?= $name ?></h1><p><?= $t('¿Qué quieres ver?','What would you like to see?') ?></p></div></div>
+        <?php
+        $subtitles=[
+            'progress'=>$t('Hoy','Today').': '.$minutes.' min',
+            'creations'=>count($creations).' '.$t('creaciones','creations'),
+            'videos'=>$pending?$pending.' '.$t('para aprobar','to approve'):$t('Todo al día','All set'),
+            'settings'=>$t('Tiempo, juegos, idioma','Time, games, language'),
+        ];
+        ?>
+        <div class="fic">
+            <?php foreach ($sections as $key=>[$label,$symbol,$color]): ?>
+                <a href="<?= $path($key,$id) ?>" data-section="<?= $key ?>" style="background:<?= $color ?>"><?= $iconHtml($symbol) ?><strong><?= $label ?></strong><small><?= $esc($subtitles[$key]) ?></small></a>
+            <?php endforeach ?>
+            <a href="#handoff" data-confirm="handoff" style="background:var(--verde);color:white"><?= $iconHtml('dar') ?><strong><?= $t('Darle la tableta','Hand it over') ?></strong><small><?= $t('Abre su espacio','Opens their space') ?></small></a>
+        </div>
+        <dialog id="handoff">
+            <h2><?= $t('¿Le das la tableta a ','Hand the tablet to ') ?><?= $name ?>?</h2>
+            <p><?= $t('Tu sesión se cierra aquí y se abre su espacio. Para salir de ahí hace falta tu contraseña.','You’ll be signed out here and their space opens. Leaving it requires your password.') ?></p>
+            <form method="post" action="<?= $panelForm ?>">
+                <?= $fieldsFor('solo',$id) ?>
+                <button class="btn"><?= $t('Sí, darle la tableta','Yes, hand it over') ?></button>
+                <button type="button" class="btn b" data-cancel><?= $t('Dejarlo como está','Leave it as is') ?></button>
+            </form>
+        </dialog>
+    <?php elseif ($section==='account'): ?>
+        <?php $heading($t('Mi cuenta','My account')) ?>
+        <div class="car">
+            <h2><?= $t('Mi idioma','My language') ?></h2>
+            <div class="op"><a class="btn <?= $panelEnglish?'b':'' ?>" href="<?= $panel ?>?space=account&amp;lang=es">Español</a><a class="btn <?= $panelEnglish?'':'b' ?>" href="<?= $panel ?>?space=account&amp;lang=en">English</a></div>
+        </div>
+        <?php if ($detail===''): ?>
+        <div class="car">
+            <?php $row($path('account',0,'alerts'),$t('Avisos por correo','Email alerts'),$t('Recordatorios de ciencias','Science reminders'),'otro') ?>
+            <?php $row($url('login?password=1&lang='.$videoLanguage),$t('Cambiar mi contraseña','Change my password')) ?>
+            <?php $row($url('logout?lang='.$videoLanguage),$t('Cerrar sesión','Sign out')) ?>
+        </div>
+        <?php endif ?>
+        <?php if ($detail==='alerts'): foreach ($profiles as $child):
+            $cid=(int)$child['id'];
+            $settings=$workshop->report($cid)['settings'];
+        ?>
+            <div class="car"><?php $startForm('workshop-settings') ?>
+                <input type="hidden" name="profile_id" value="<?= $cid ?>">
+                <input type="hidden" name="comments" value="<?= (int)$settings['comments'] ?>">
+                <?php $toggle('reminders',(bool)$settings['reminders'],$esc($child['display_name']),$t('Recordatorios de ciencias','Science reminders')) ?>
+            </form></div>
+        <?php endforeach; endif ?>
+        <?php if (is_file(dirname(__DIR__,3).'/public/auth/login/mochi-info-links.php')) require dirname(__DIR__,3).'/public/auth/login/mochi-info-links.php'; ?>
+    <?php else: ?>
+        <?php require __DIR__.'/space-'.$section.'.php' ?>
+    <?php endif ?>
+</main>
+</body>
+</html>

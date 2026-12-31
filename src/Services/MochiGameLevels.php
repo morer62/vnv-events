@@ -67,10 +67,14 @@ final class MochiGameLevels
         }
     }
 
-    public function change(int $profile,string $key,bool $undo): array
+    public function change(int $profile,string|array $key,bool $undo): array
     {
-        if ($key!=='all' && !isset(self::NAMES[$key])) throw new DomainException('Unknown game.');
-        $keys=$key==='all'?array_keys(self::NAMES):[$key];
+        $keys=$key==='all'?array_keys(self::NAMES): (is_array($key)?$key:[$key]);
+        if (!$keys || count($keys)>count(self::NAMES)) throw new DomainException('Unknown game.');
+        foreach ($keys as $game) {
+            if (!is_string($game) || !isset(self::NAMES[$game])) throw new DomainException('Unknown game.');
+        }
+        $keys=array_unique($keys);
         $this->db->exec('BEGIN IMMEDIATE');
         try {
             $saved=$this->resets($profile);

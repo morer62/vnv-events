@@ -9,7 +9,7 @@ $items=$library->listing($ownerId);
 $catalog=$library->catalog($ownerId);
 $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),$seconds%60);
 ?>
-<section id="family-videos" class="section" lang="<?= $videoLanguage ?>" data-panel="<?= $panel ?>" data-csrf="<?= $esc($csrf) ?>" data-owner="<?= $ownerId ?>" data-max="<?= $limits['video_max_bytes'] ?>">
+<section id="family-videos" class="section" data-page="<?= $spaceVideoPage??'' ?>" lang="<?= $videoLanguage ?>" data-panel="<?= $panel ?>" data-csrf="<?= $esc($csrf) ?>" data-owner="<?= $ownerId ?>" data-max="<?= $limits['video_max_bytes'] ?>">
     <div class="fv-top">
         <div>
             <h2><?= $translate('Videos','Videos') ?></h2>
