@@ -234,3 +234,9 @@ a{color:inherit;text-decoration:none}
 #routine .li{padding-inline:0}
 #routine .sw{width:58px}
 #routine .sw[aria-checked=true]::after{left:24px}
+
+#talk .oir button[hidden]{display:none}
+#talk .sol{padding:0;overflow-wrap:anywhere}
+#talk .car form+form{border-top:2px solid #F1ECE0;padding-top:15px}
+#talk .oir span{color:var(--gris)}
+#talk .op{margin:14px 0}

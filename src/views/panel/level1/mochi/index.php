@@ -63,7 +63,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($inSpace && $action==='space-routine') {
+        if ($inSpace && $action==='space-talk') {
+            (new \App\Services\MochiTalk((new \App\Repositories\Connection())->pdo()))->save($ownerId,$profileId,$_POST);
+            $notice=$panelText('Guardado','Saved');
+        } elseif ($inSpace && $action==='space-routine') {
             $routineId=(new \App\Services\MochiRoutines((new \App\Repositories\Connection())->pdo()))->save($ownerId,$profileId,$_POST);
             $notice=$panelText('Guardado','Saved');
         } elseif ($inSpace && $action==='space-science') {
@@ -78,7 +81,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             (new \App\Services\MochiFamilySpace((new \App\Repositories\Connection())->pdo()))->update($ownerId,$profileId,$_POST);
             $notice=$panelText('Guardado','Saved');
         } elseif ($inSpace && $action==='delete-profile') {
+            $family->child($ownerId,$profileId);
+            $q=(new \App\Repositories\Connection())->pdo()->prepare('SELECT scope FROM mochi_talk_settings WHERE profile_id=?');
+            $q->execute([$profileId]);
+            $voiceScope=$q->fetchColumn();
             (new \App\Services\MochiFamilyDeletion((new \App\Repositories\Connection())->pdo()))->deleteProfile($ownerId,$profileId,(string)($_POST['password']??''));
+            if ($voiceScope) $_SESSION['mochi_voice_delete']=$voiceScope;
             $notice=$panelText('Perfil eliminado.','Profile deleted.');
         } elseif ($families && in_array($action,['reset-level','undo-level'],true)) {
             $family->child($ownerId,$profileId);
@@ -572,7 +580,7 @@ if ($admin) {
                     <?php endforeach; ?>
                 </section>
             <?php endif; ?>
-
+            <?php if ($families) require dirname(__DIR__,3).'/public/auth/login/mochi-info-links.php'; ?>
         </main>
     </div>
 </div>

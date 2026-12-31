@@ -6,6 +6,7 @@ if (!isset($days[$day])) { http_response_code(404);exit; }
 $selected=$days[$day];
 $activity=$space->activity($id,$day);
 $modules=[
+    'talk'=>[$t('Hora de hablar','Talk Time'),'hab'],
     'games'=>[$t('Aventuras','Adventures'),'ava'],
     'studio'=>[$t('Mi taller','My Studio'),'cre'],
     'music'=>[$t('Música','Music'),'hab'],
@@ -20,6 +21,7 @@ $dayName=ucfirst($week[$weekday($day)]);
 $max=max(1,max(array_column($days,'minutes')));
 $labels=MochiGameLevels::NAMES;
 $items=[];
+foreach ($selected['talk']??[] as $word) $items['talk'][]=[$word,''];
 foreach ($activity['rounds'] as $round) {
     $game=$round['game'];
     $items[$game==='dj'?'music':'games'][]=[$labels[$game][$lang]??$game,$round['rounds'].' '.$t('rondas','rounds').' · '.$round['stars'].' ★'];
@@ -40,7 +42,7 @@ if ($detail!==''):
         <?php foreach ($items[$detail]??[] as [$title,$hint]): ?>
             <div class="li"><span class="tx"><strong><?= $esc($title) ?></strong><small><?= $esc($hint) ?></small></span></div>
         <?php endforeach ?>
-        <?php if ($detail==='videos'): foreach (array_keys($selected['words']) as $word): ?><p><?= $esc($word) ?></p><?php endforeach; endif ?>
+        <?php if ($detail==='videos'): foreach (array_diff(array_keys($selected['words']),$selected['talk']??[]) as $word): ?><p><?= $esc($word) ?></p><?php endforeach; endif ?>
     </div>
 <?php else: ?>
     <?php $heading($sections['progress'][0],$t('Toca un día para ver qué hizo.','Tap a day to see what they did.'),'ava') ?>

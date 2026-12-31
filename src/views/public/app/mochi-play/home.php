@@ -419,7 +419,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 </g>
 </svg>
 <span>
-<?= $t('El micrófono se activa solo si tú quieres. No grabamos ni enviamos su voz.','The microphone is on only if you want it. We don’t record or send their voice.') ?>
+<?= $t('El micrófono se enciende solo si tú quieres. La voz de tu hijo no sale de la tableta.','The microphone is on only if you want it. Your child’s voice never leaves the tablet.') ?>
 </span>
 </div>
 <div>
@@ -530,6 +530,11 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <a data-action="login" href="<?= $active?$space:$login ?>">
 <?= $active?$t('Ir a mi espacio','Go to my space'):$t('Iniciar sesión','Log in') ?>
 </a>
+<?php
+$panelEnglish = $lang === 'en';
+$admin = MochiHome::signedIn() && (int)$_SESSION['user']->getLevel() === 1;
+require dirname(__DIR__, 2).'/auth/login/mochi-info-links.php';
+?>
 </div>
 </footer>
 <div class="stick">

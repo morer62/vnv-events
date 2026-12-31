@@ -48,7 +48,7 @@
         return;
       }
       if (form.elements.child_password && values.get('child_password')===form.elements.child_password.value) form.elements.child_password.value = '';
-      if (form.hasAttribute('data-refresh')) {
+      if (form.hasAttribute('data-refresh') || values.has('word') && values.get('action')==='space-talk') {
         sessionStorage.setItem('mochi-saved',location.href);
         location.reload();
         return;
@@ -66,6 +66,10 @@
     form.addEventListener('click', event => {
       const button = event.target.closest('button[data-field]');
       if (!button) return;
+      if (button.dataset.field==='recording' && button.getAttribute('aria-checked')==='false') {
+        document.getElementById('save-voice').showModal();
+        return;
+      }
       if (button.getAttribute('role') === 'switch') {
         const on = button.getAttribute('aria-checked') !== 'true';
         button.setAttribute('aria-checked',String(on));
@@ -105,6 +109,63 @@
       update();
     });
     update();
+  }
+  const talk=document.getElementById('talk');
+  if (talk) {
+    const {scope,day,language}=talk.dataset;
+    const vault=window.MochiVoiceVault;
+    const confirm=document.querySelector('#save-voice [data-accept]');
+    if (confirm) confirm.onclick=()=>{
+      const toggle=talk.querySelector('[data-field=recording]');
+      toggle.setAttribute('aria-checked','true');
+      confirm.closest('dialog').close();
+      save(toggle.form);
+    };
+    const erase=document.querySelector('#clear-voice [data-accept]');
+    if (erase) erase.onclick=async()=>{
+      try {
+        await vault.clear(scope);
+        erase.closest('dialog').close();
+        show(page.dataset.saved);
+      } catch {show(page.dataset.failed);}
+    };
+    for (const button of talk.querySelectorAll('[data-say]')) {
+      button.onclick=()=>{
+        const engine=window.speechSynthesis;
+        if (!engine) return;
+        engine.cancel();
+        const voice=engine.getVoices().find(v=>v.localService && v.lang.startsWith(language));
+        if (!voice) {
+          if (button.dataset.audio) {
+            const path=location.pathname.replace(/panel\/mochi$/,'mochi/audio/');
+            new Audio(path+button.dataset.audio+'-'+Number(language==='en')+'.mp3').play().catch(()=>{});
+          }
+          return;
+        }
+        const speech=new SpeechSynthesisUtterance(button.dataset.say);
+        speech.voice=voice;
+        speech.lang=voice.lang;
+        speech.rate=.75;
+        engine.speak(speech);
+      };
+    }
+    for (const button of talk.querySelectorAll('[data-listen]')) {
+      vault.get(scope,day,button.dataset.listen).then(blob=>{
+        if (!blob) return;
+        button.hidden=false;
+        button.nextElementSibling.hidden=true;
+        button.onclick=async()=>{
+          const data=await vault.get(scope,day,button.dataset.listen);
+          if (!data) return;
+          const url=URL.createObjectURL(data);
+          const player=new Audio(url);
+          const stop=()=>{player.pause();URL.revokeObjectURL(url);};
+          player.onended=stop;
+          window.addEventListener('pagehide',stop,{once:true});
+          player.play().catch(stop);
+        };
+      }).catch(()=>{});
+    }
   }
   const routine=document.getElementById('routine');
   if (routine && document.getElementById('routine-preview')) {

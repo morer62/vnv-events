@@ -7,6 +7,10 @@ use App\Services\MochiPlaySite;
 use App\Utils\SiteContext;
 
 MochiPlaySite::requireSite();
+if (MochiFamilyService::enabled() && isset($_GET['info'])) {
+    require __DIR__.'/mochi-info.php';
+    exit;
+}
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $language=\App\Services\MochiHome::language();
 $english=$language==='en';
@@ -36,6 +40,8 @@ $panelPath = MochiPlaySite::path('panel/mochi');
 $action = $signup ? $signupPath : $loginPath . ($change ? '?password=1' : '');
 $languagePath = $action.($change?'&':'?').'lang=';
 $action = $languagePath.$language;
+$returnDelete = $families && !$signup && !$change && ($_GET['return'] ?? '') === 'delete';
+if ($returnDelete) $action .= '&return=delete';
 $home = '/'.$language;
 $adult = $change ? MochiPlaySite::requireAdmin() : null;
 if ($signup && isset($_SESSION['user'])) {
@@ -108,7 +114,7 @@ if ($method === 'POST') {
         $family?->clearAttempts($rate);
         session_regenerate_id(true);
         unset($_SESSION['mochi_play_csrf'], $_SESSION['post_auth_redirect'], $_SESSION['mochi_solo']);
-        header('Location: ' . $panelPath.'?lang='.$language, true, 303);
+        header('Location: ' . ($returnDelete ? $loginPath.'?lang='.$language.'&info=delete' : $panelPath.'?lang='.$language), true, 303);
         exit;
     } catch (Throwable $exception) {
         $error = match ($exception->getCode()) {
@@ -234,7 +240,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
             <?php elseif ($families): ?>
                 <p class="switch"><?= $t('¿Es tu primera vez en Mochi?','New to Mochi?') ?> <a href="<?= $esc($signupPath.'?lang='.$language) ?>"><?= $t('Crear cuenta de adulto','Create an adult account') ?></a></p>
             <?php endif; ?>
-
+            <?php if ($families) require __DIR__.'/mochi-info-links.php'; ?>
         </section>
     </main>
 </div>
