@@ -34,6 +34,7 @@ foreach ($catalog as $key=>$item) {
     if (!in_array($key,$activity['content'],true)) continue;
     $items['videos'][]=[is_array($item['title'])?$item['title'][$lang]:$item['title'],''];
 }
+if (in_array($detail,['escalera','palabras','vabien'],true)) { require __DIR__.'/word-ladder.php';return; }
 if ($detail!==''):
     if (!isset($modules[$detail])) { http_response_code(404);exit; }
     $heading($modules[$detail][0],$dayName.' · '.round(($usage[$detail]??0)/60,1).' min');
@@ -46,7 +47,7 @@ if ($detail!==''):
     </div>
 <?php else: ?>
     <?php $heading($sections['progress'][0],$t('Toca un día para ver qué hizo.','Tap a day to see what they did.'),'ava') ?>
-    <?php $pathCard() ?>
+    <?php $pathCard();require __DIR__.'/word-ladder.php' ?>
     <div class="car"><div class="dias">
         <?php foreach ($days as $date=>$values): ?>
             <a href="<?= $path('progress',$id,'',['day'=>$date]) ?>" aria-current="<?= $date===$day?'date':'false' ?>" aria-label="<?= $week[$weekday($date)] ?>, <?= $values['minutes'] ?> min">

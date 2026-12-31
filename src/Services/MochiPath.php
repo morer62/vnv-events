@@ -83,7 +83,16 @@ final class MochiPath
         try {
             $state=$this->read($profile);
             $level=(int)$state['level'];
-            if (($input['operation']??'')==='place' && !$state['finished']) {
+            if (($input['operation']??'')==='check') {
+                $item=(string)($input['item']??'');
+                $data=self::milestones();
+                $age=(int)date('Y')-(int)$this->query('SELECT birth_year FROM mochi_child_profiles WHERE id=?',[$profile])->fetchColumn();
+                if (!preg_match('/^([345])-([0-5])$/D',$item,$m) || !isset($data[$m[1]][0][$m[2]]) || $age>5 || $age<3) {
+                    throw new DomainException('Unavailable action.');
+                }
+                $sql=($input['checked']??'')==='1'?'INSERT OR IGNORE INTO mochi_path_checks(profile_id,item) VALUES(?,?)':'DELETE FROM mochi_path_checks WHERE profile_id=? AND item=?';
+                $this->query($sql,[$profile,$item]);
+            } elseif (($input['operation']??'')==='place' && !$state['finished']) {
                 $state['placement']=1;
                 $state['run']=null;
                 $state['celebration']=null;
@@ -96,6 +105,16 @@ final class MochiPath
             $this->db->exec('ROLLBACK');
             throw $e;
         }
+    }
+
+    public static function milestones(): array
+    {
+        return json_decode(file_get_contents(dirname(__DIR__,2).'/content/mochi/milestones.json'),true,8,JSON_THROW_ON_ERROR);
+    }
+
+    public function checks(int $profile): array
+    {
+        return $this->query('SELECT item FROM mochi_path_checks WHERE profile_id=?',[$profile])->fetchAll(PDO::FETCH_COLUMN);
     }
 
     public static function concept(string $word,string $language): string
@@ -123,14 +142,50 @@ final class MochiPath
             [$profile,$lang,$word,self::concept($word,$lang),$step,$day]);
     }
 
+    public function ladder(int $profile): array
+    {
+        $entries=[];
+        $rows=$this->query('SELECT language,word,concept,step,day FROM mochi_path_words WHERE profile_id=? ORDER BY day',
+            [$profile])->fetchAll(PDO::FETCH_ASSOC);
+        $first=$rows[0]['day']??null;
+        foreach ($rows as $row) {
+            $id=$row['language'].':'.$row['word'];
+            $entries[$id]??=['word'=>$row['word'],'lang'=>$row['language'],'concept'=>$row['concept'],'step'=>0,'days'=>[],'date'=>null];
+            $entry=&$entries[$id];
+            $step=(int)$row['step'];
+            $entry['days'][$step][]=$row['day'];
+            if (count($entry['days'][$step])>=3) {
+                $entry['step']=max($entry['step'],$step);
+                $entry['date']??=$row['day'];
+            }
+            unset($entry);
+        }
+        $approved=$this->query('SELECT word FROM mochi_word_review WHERE profile_id=? AND result=2',[$profile])->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($approved as $word) {
+            $word=mb_strtolower(trim($word));
+            $concept=self::concept($word,'en');
+            $lang=$word===$concept?'es':'en';
+            $id=$lang.':'.$word;
+            $entries[$id]??=['word'=>$word,'lang'=>$lang,'concept'=>$concept,'days'=>[],'date'=>null,'step'=>0];
+            $entries[$id]['step']=max(2,$entries[$id]['step']);
+        }
+        $concepts=[];
+        $dates=[];
+        foreach ($entries as $item) {
+            if (!$item['step']) continue;
+            $key=$item['concept'];
+            $concepts[$key]=max($concepts[$key]??0,$item['step']);
+            if ($item['date'] && (!isset($dates[$key]) || $item['date']<$dates[$key])) $dates[$key]=$item['date'];
+        }
+        $counts=[];
+        foreach (range(1,4) as $n) $counts[]=count(array_filter($concepts,static fn($step)=>$step>=$n));
+        uasort($entries,static fn($a,$b)=>$b['step']<=>$a['step'] ?: strcmp($a['word'],$b['word']));
+        return compact('entries','concepts','counts','first','dates');
+    }
+
     private function wordCount(int $profile): int
     {
-        $known=[];
-        foreach ($this->query('SELECT concept FROM mochi_path_words WHERE profile_id=? GROUP BY concept,language,word,step HAVING COUNT(*)>=3',[$profile])->fetchAll(PDO::FETCH_COLUMN) as $key) $known[$key]=true;
-        foreach ($this->query('SELECT word FROM mochi_word_review WHERE profile_id=? AND result=2',[$profile])->fetchAll(PDO::FETCH_COLUMN) as $word) {
-            $known[self::concept($word,'en')]=true;
-        }
-        return count($known);
+        return $this->ladder($profile)['counts'][0];
     }
 
     public function activity(int $profile,string $event,string $day): void

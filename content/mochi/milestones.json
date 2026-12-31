@@ -1,0 +1,50 @@
+{
+  "3": [
+    [
+      "Conversa contigo de ida y vuelta, por lo menos dos veces seguidas.",
+      "Pregunta quién, qué, dónde o por qué.",
+      "Ve un dibujo y dice qué está haciendo: corre, come, juega.",
+      "Dice su nombre cuando se lo preguntan.",
+      "Otras personas le entienden casi todo."
+    ],
+    [
+      "Goes back and forth with you at least twice in a conversation.",
+      "Asks who, what, where or why.",
+      "Looks at a picture and says the action: running, eating, playing.",
+      "Says their first name when asked.",
+      "Other people understand most of what they say."
+    ]
+  ],
+  "4": [
+    [
+      "Dice frases de cuatro palabras o más.",
+      "Repite algunas palabras de una canción o un cuento.",
+      "Te cuenta algo que le pasó en el día.",
+      "Responde preguntas sencillas, como para qué sirve un crayón."
+    ],
+    [
+      "Uses sentences of four or more words.",
+      "Says some words from a song or story.",
+      "Tells you something that happened that day.",
+      "Answers simple questions, like what a crayon is for."
+    ]
+  ],
+  "5": [
+    [
+      "Cuenta una historia con dos cosas que pasaron.",
+      "Responde preguntas sencillas después de un cuento.",
+      "Mantiene una conversación de más de tres idas y vueltas.",
+      "Reconoce palabras que riman, como gato y pato.",
+      "Escribe algunas letras de su nombre.",
+      "Dice el nombre de algunas letras."
+    ],
+    [
+      "Tells a story with two things that happened.",
+      "Answers simple questions after a story.",
+      "Keeps a conversation going past three turns.",
+      "Recognizes words that rhyme, like cat and bat.",
+      "Writes some letters in their name.",
+      "Names some letters."
+    ]
+  ]
+}
