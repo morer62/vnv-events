@@ -987,3 +987,34 @@ body:has(.dj-booth) { --page:#fff2dc; }
 #learning-break{border:none;border-radius:28px;padding:30px;background:#fbf7ef;color:#1b3a4b;text-align:center;max-width:min(90%,440px)}
 #learning-break::backdrop{background:#1b3a4b80}
 #learning-break button{padding:14px 30px;border-radius:28px;background:#176550;color:#fff}
+
+.path-entry,.path-worlds,.path-tools,.path-options{display:flex;align-items:center;justify-content:center;gap:10px}
+#player[data-child="1"] #stage .path-entry{background:#f6c94a;color:#1b3a4b;border-radius:30px;padding:9px 17px;font-size:clamp(1rem,2vw,1.3rem);min-height:48px;justify-self:center;max-width:100%;flex-wrap:wrap}
+.path-worlds{gap:clamp(3px,1vw,8px)}
+.path-worlds span{width:clamp(12px,4vw,35px);aspect-ratio:1;border-radius:50%;background:#fff;display:grid;place-items:center}
+.path-worlds .past{background:#5dbb7d}
+.path-worlds .now{background:#f6c94a;width:clamp(22px,7vw,60px)}
+.path-worlds img{width:86%;height:auto}
+.path-entry .path-worlds span{width:12px}
+.path-entry .path-worlds .now{width:18px;background:#1b3a4b}
+.path-dialog{border:0;padding:0;max-height:100dvh;max-width:100vw;width:100vw;height:100dvh;background:#fbe0d6;color:#1b3a4b;overflow:auto;text-align:center}
+.path-dialog::backdrop{background:#1b3a4b66}
+.path-body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100dvh - 74px);gap:clamp(12px,2.5dvh,28px);padding:15px;max-width:900px;margin:auto}
+.path-body h1{font-size:clamp(1.7rem,5.6vw,3.4rem);max-width:22ch;margin:0;overflow-wrap:anywhere}
+.path-body p{font-size:clamp(1.2rem,3.8vw,2rem);max-width:34ch;margin:0;overflow-wrap:anywhere;line-height:1.35}
+.path-body>img,.path-diploma>img{max-height:min(28dvh,235px);width:auto;max-width:65vw}
+.path-dialog .path-back{display:block;margin:10px 14px;background:#17654f;color:white;border-radius:32px;min-height:48px;padding:10px 18px;font-size:1.1rem}
+.path-dialog .path-action{border-radius:26px;padding:16px 25px;font:600 clamp(1.1rem,3vw,1.8rem) Fredoka,sans-serif;background:#17654f;color:#fff;overflow-wrap:anywhere}
+.path-tools,.path-options{flex-wrap:wrap;width:100%}
+.path-options .path-action,.path-practice .path-action{background:#fff;color:#1b3a4b;box-shadow:0 5px 0 #1b3a4b1a;min-width:90px;max-width:100%}
+.path-options .guided-answer{outline:5px solid #17654f}
+.path-options img{width:clamp(45px,15vw,126px);height:auto;display:block}
+.path-tools .path-action{min-height:46px;padding:10px 15px;font-size:1rem}
+.path-practice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%}
+.path-practice .path-action{font-size:1.15rem;min-height:90px;text-align:left}
+.path-practice small{display:block;color:#17654f;margin-bottom:6px}
+.path-diploma{padding:24px;border-radius:35px;background:white;border:8px solid #f6c94a}
+.path-trace{width:min(100%,480px);background:white;touch-action:none;border-radius:20px}
+.path-write{width:min(100%,420px);border:2px solid #17654f;border-radius:20px;padding:12px;font-size:1.8rem;text-align:center}
+@media(max-width:600px){.path-practice{grid-template-columns:1fr}.path-options .path-action{padding:12px}.path-entry .path-worlds{gap:3px}#player[data-child="1"] .child-home:has(.path-entry){gap:10px;padding-top:22px}.path-body{justify-content:flex-start}}
+@media(max-height:660px){#player[data-child="1"] .child-home:has(.path-entry) .tile{min-height:19dvh}#player[data-child="1"] .child-home:has(.path-entry) .tile-art{height:12dvh}.path-body>img{max-height:18dvh}}

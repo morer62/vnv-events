@@ -106,7 +106,7 @@ final class MochiProgress
             ON CONFLICT(profile_id,word) DO UPDATE SET result=excluded.result')->execute([$profile,$word,$result]);
     }
 
-    public function pdf(int $owner,int $profile,string $language='es'): never
+    public function pdf(int $owner,int $profile,string $language='es',bool $diploma=false): never
     {
         $stats=$this->summary($owner,$profile);
         $english=$language==='en';
@@ -116,9 +116,36 @@ final class MochiProgress
         $pdf->SetMargins(18,18,18);
         $pdf->AddPage();
         $pdf->SetTextColor(27,58,75);
+        $path=(new MochiPath($this->db))->progress($profile);
+        if ($diploma) {
+            if (!$path['finished']) throw new DomainException('Diploma unavailable.');
+            $pdf->SetFillColor(251,247,239);
+            $pdf->Rect(15,15,180,265,'DF',['width'=>2,'color'=>[246,201,74]]);
+            $pdf->SetFillColor(93,187,125);
+            $pdf->Circle(105,78,23,0,360,'F');
+            $pdf->SetTextColor(255,255,255);
+            $pdf->SetFont('dejavusans','B',22);
+            $pdf->SetY(70);
+            $pdf->MultiCell(0,12,'Mochi',0,'C');
+            $pdf->SetTextColor(27,58,75);
+            $pdf->SetY(117);
+            $pdf->SetFont('dejavusans','B',22);
+            $pdf->MultiCell(0,16,$english?'Mochi Diploma':'Diploma de Mochi',0,'C');
+            $pdf->SetFont('dejavusans','B',32);
+            $pdf->MultiCell(0,20,$stats['child']['display_name'],0,'C');
+            $pdf->SetFont('dejavusans','',17);
+            $pdf->MultiCell(0,15,$english?'Completed all 10 levels':'Completó los 10 niveles',0,'C');
+            for ($i=0;$i<10;$i++) {
+                $pdf->SetFillColor(93,187,125);
+                $pdf->Circle(42+$i*14,211,5,0,360,'F');
+            }
+            $pdf->Output('mochi-diploma.pdf','D');
+            exit;
+        }
         $pdf->SetFont('dejavusans','B',20);
         $pdf->MultiCell(0,12,'Mochi · '.$stats['child']['display_name']);
         $pdf->SetFont('dejavusans','',11);
+        $pdf->MultiCell(0,9,($english?'Level ':'Nivel ').$path['level'].($english?' of 10':' de 10').' · '.$path['percent'].'% · '.MochiPath::curriculum()['N'][$path['level']-1]['m'][(int)$english]);
         $pdf->MultiCell(0,9,$stats['day'].' · '.$stats['phrase']);
         $pdf->Ln(4);
         $pdf->SetFillColor(220,235,225);

@@ -79,6 +79,26 @@ final class MochiSoloService
         if (is_array($saved)) $_SESSION['mochi_solo']=array_replace($_SESSION['mochi_solo'],$saved);
     }
 
+    public function path(string $token,array $input): array
+    {
+        if (!$this->family() || empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) throw new DomainException('Session unavailable.');
+        $db=$this->db();
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            $row=$this->session($token);
+            $state=$this->current($token,true,true);
+            if ($state['status']!=='ACTIVE' || $state['phase']!=='HOME' || $state['time']['finished'] || $state['time']['bedtime']) {
+                throw new DomainException('Session unavailable.');
+            }
+            $view=(new MochiPath($db))->child($row,$input,$state['time']['day']);
+            $db->exec('COMMIT');
+            return $view;
+        } catch (\Throwable $e) {
+            $db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+
     public function practiceWord(string $token,array $input): void
     {
         $row=$this->session($token);
@@ -177,7 +197,7 @@ final class MochiSoloService
     private function session(string $token, bool $lock=false): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new DomainException('Session unavailable.');
-        $fields=$this->family()?',p.avatar,p.communication,p.time_plan,p.challenge_mode,p.show_arrows,p.bedtime,p.calm,p.microphone,p.guide_voice,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level':'';
+        $fields=$this->family()?',p.avatar,p.communication,p.time_plan,p.challenge_mode,p.show_arrows,p.bedtime,p.calm,p.microphone,p.guide_voice,p.read_aloud,p.bedtime_music,p.family_word,p.writing_level,p.birth_year':'';
         $sql = 'SELECT s.*,p.language,p.step,p.brightness,p.motion,p.volume,p.display_name,p.owner_id'.$fields.' FROM mochi_play_sessions s
             JOIN mochi_child_profiles p ON p.id=s.profile_id WHERE s.screen_token_hash=?
             AND s.code_expires_at=0 AND s.tablet_token_hash IS NULL AND p.owner_id=?';
@@ -416,6 +436,7 @@ final class MochiSoloService
                         $state['words'][]=['label'=>$word,'art'=>$episode['art'][$i]];
                     }
                 }
+                $state['path']=(new MochiPath($this->db()))->screen($row,$state['time']['day']);
                 $state['talk']=(new MochiTalk($this->db()))->today($profile,$row['language'],$state['episodes'],$state['family_videos']);
                 $state['suggestion']=(new MochiParentService($this->db()))->learning((int)$row['owner_id'],(int)$row['profile_id'])['day'];
                 if ($state['time']['expired'] || $action==='home') {
@@ -666,6 +687,7 @@ final class MochiSoloService
                 }
                 $profile=(int)$this->session($token)['profile_id'];
                 (new MochiWorkshop($this->db()))->practice($profile,['key'=>$label,'value'=>$percent,'label'=>$sequence]);
+                if ($percent>0) (new MochiPath($this->db()))->activity($profile,$label,$state['time']['day']);
                 $event['type']=$number?'number_practice':'writing_practice';
                 $event['requested']=$sequence;
                 if ($number) (new MochiTimeService($this->db()))->awardLearning($profile,$state['time']['day']);
@@ -711,6 +733,7 @@ final class MochiSoloService
                 $clock->record($profile,$state['content'],100);
                 unset($state['progress']['bookmark-'.$state['content']]);
                 $state['progress'][$state['content']]=100;
+                (new MochiPath($this->db()))->activity($profile,'book-complete',$state['time']['day']);
                 $event['type']='book_complete';
             } elseif ($key==='bookmark' && isset($state['time']) && $state['phase']==='BOOK') {
                 if ($percent<1 || $percent>count($state['book']['pages'])) throw new DomainException('Invalid bookmark.');

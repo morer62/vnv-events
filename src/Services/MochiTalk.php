@@ -146,6 +146,7 @@ final class MochiTalk
             $saved=$this->query('SELECT words FROM mochi_talk_days WHERE profile_id=? AND day=? AND language=?',[$profile,$day,$language])->fetchColumn();
             if (!$saved || !in_array($word,json_decode($saved,true,12,JSON_THROW_ON_ERROR),true)) throw new DomainException('Unknown word.');
             $insert=$this->query('INSERT OR IGNORE INTO mochi_talk_practice(profile_id,day,word,result,seconds) VALUES(?,?,?,?,?)',[$profile,$day,$word,$result,$seconds]);
+            if ($result==='heard') (new MochiPath($this->db))->word($profile,$language,$word,2,$day);
             if ($insert->rowCount()) {
                 $count=(int)$this->query('SELECT count(*) FROM mochi_talk_practice WHERE profile_id=? AND day=?',[$profile,$day])->fetchColumn();
                 if ($count%5===0) (new MochiTimeService($this->db))->awardLearning($profile,$day);

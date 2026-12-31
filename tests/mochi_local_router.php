@@ -102,6 +102,7 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
             $db->exec(file_get_contents($root.'/ops/mochi/video-suggestions.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/family-space.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/family-talk.sql'));
+            $db->exec(file_get_contents($root.'/ops/mochi/path.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/family-routines.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/family-science.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/home-metrics.sql'));

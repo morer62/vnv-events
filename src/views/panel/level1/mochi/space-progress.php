@@ -46,6 +46,7 @@ if ($detail!==''):
     </div>
 <?php else: ?>
     <?php $heading($sections['progress'][0],$t('Toca un día para ver qué hizo.','Tap a day to see what they did.'),'ava') ?>
+    <?php $pathCard() ?>
     <div class="car"><div class="dias">
         <?php foreach ($days as $date=>$values): ?>
             <a href="<?= $path('progress',$id,'',['day'=>$date]) ?>" aria-current="<?= $date===$day?'date':'false' ?>" aria-label="<?= $week[$weekday($date)] ?>, <?= $values['minutes'] ?> min">

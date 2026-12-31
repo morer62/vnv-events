@@ -261,11 +261,12 @@ final class MochiParentService
         $safeNotes = trim(mb_substr(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u','',$notes),0,2000));
         $en=$language==='en';
         $t=static fn(string $es,string $english): string => $en?$english:$es;
+        $path=class_exists(MochiFamilyService::class) && MochiFamilyService::enabled()?(new MochiPath($this->db))->progress($profileId):null;
         $lines = [
             $t('# Reporte — ','# Report — ') . $profile['display_name'] . ' — ' . date('Y-m-d',$from) . $t(' a ',' to ') . date('Y-m-d',$to),
             $t('## Resumen','## Summary'),
             $t('- Sesiones: ','- Sessions: ') . count($sessions) . $t(' · Tiempo total: ',' · Total time: ') . round($seconds/60) . $t(' min · Promedio por sesión: ',' min · Average per session: ') . (count($sessions) ? round($seconds/60/count($sessions)) : 0) . ' min',
-            $t('- Etapa actual: ','- Current stage: ') . $profile['step'],
+            $path?$t('- Nivel ','- Level ').$path['level'].$t(' de 10',' of 10').' · '.$path['percent'].'% · '.MochiPath::curriculum()['N'][$path['level']-1]['m'][(int)$en]:$t('- Etapa actual: ','- Current stage: ') . $profile['step'],
             $t('## Por etapa','## By stage'),
             $t('| Etapa | Intentos | Aciertos % | Tiempo de respuesta promedio | Con ayuda % | Sin ayuda % |',
                 '| Stage | Attempts | Correct % | Average response time | With help % | Independently % |'),

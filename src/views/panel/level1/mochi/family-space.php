@@ -13,6 +13,7 @@ $id=(int)($_GET['profile']??0);
 $profilesById=array_column($profiles,null,'id');
 $p=$profilesById[$id]??null;
 $sections=[
+    'path'=>[$t('Su camino en Mochi','Their path in Mochi'),'ava','#F6C94A'],
     'progress'=>[$t('Cómo va','How it’s going'),'ava','#DCEBE1'],
     'talk'=>[$t('Hora de hablar','Talk Time'),'hab','#F6B8A6'],
     'routines'=>[$t('Horarios','Routines'),'hor','#A9D0EA'],
@@ -64,7 +65,14 @@ $choice=static function(string $field,array $labels,string|int $current) use ($e
 $toggle=static function(string $field,bool $enabled,string $label,string $hint='') use ($esc):void {
     echo '<div class="li"><span class="tx"><strong>'.$label.'</strong><small>'.$hint.'</small></span><button type="button" role="switch" class="sw" aria-checked="'.($enabled?'true':'false').'" aria-label="'.$esc($label).'" data-field="'.$esc($field).'"></button></div>';
 };
+$learning=new \App\Services\MochiPath($db);
+$pathLabel=static fn(array $progress):string=>$t('Nivel','Level').' '.$progress['level'].' '.$t('de','of').' 10 · '.$progress['percent'].'%';
 if ($p) {
+    $journey=$learning->progress($id);
+    $pathCard=static function () use ($journey,$id,$path,$pathLabel,$lang):void {
+        $title=\App\Services\MochiPath::curriculum()['N'][$journey['level']-1]['m'][$lang];
+        echo '<a class="path-card" href="'.$path('path',$id).'"><span>'.$pathLabel($journey).'</span><strong>'.$title.'</strong><i><u style="width:'.$journey['percent'].'%"></u></i></a>';
+    };
     $plan=json_decode($p['time_plan'],true,512,JSON_THROW_ON_ERROR);
     $metrics=$stats->summary($ownerId,$id);
     $creations=$album->items($id);
@@ -97,7 +105,7 @@ header('Cache-Control: private, no-store');
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=space-1') ?>"></script>
     <?php endif ?>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=space-4') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=path-1') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
     <?php if ($section==='routines'): ?>
@@ -135,6 +143,7 @@ header('Cache-Control: private, no-store');
         ?>
             <a class="profile" href="<?= $path('child',(int)$child['id']) ?>"><?= $avatar($child) ?>
                 <strong><?= $esc($child['display_name']) ?></strong>
+                <span class="dato"><?= $pathLabel($learning->progress((int)$child['id'])) ?></span>
                 <span class="dato"><?= $t('Hoy','Today') ?>: <?= $summary['today']['minutes'] ?> min · <?= $words ?> <?= $t('palabras nuevas','new words') ?></span>
             </a>
         <?php endforeach ?>
@@ -157,6 +166,7 @@ header('Cache-Control: private, no-store');
     <?php elseif ($section==='child'): ?>
         <div class="tit"><?= $avatar($p) ?><div><h1><?= $name ?></h1><p><?= $t('¿Qué quieres ver?','What would you like to see?') ?></p></div></div>
         <?php
+        $pathCard();
         $subtitles=[
             'progress'=>$t('Hoy','Today').': '.$minutes.' min',
             'talk'=>count(array_filter($talk['words'],static fn($w)=>$w['done'])).' '.$t('de','of').' '.count($talk['words']).' '.$t('palabras','words'),
@@ -168,7 +178,7 @@ header('Cache-Control: private, no-store');
         ];
         ?>
         <div class="fic">
-            <?php foreach ($sections as $key=>[$label,$symbol,$color]): ?>
+            <?php foreach ($sections as $key=>[$label,$symbol,$color]): if ($key==='path') continue; ?>
                 <a href="<?= $path($key,$id) ?>" data-section="<?= $key ?>" style="background:<?= $color ?>"><?= $iconHtml($symbol) ?><strong><?= $label ?></strong><small><?= $esc($subtitles[$key]) ?></small></a>
             <?php endforeach ?>
             <a href="#handoff" data-confirm="handoff" style="background:var(--verde);color:white"><?= $iconHtml('dar') ?><strong><?= $t('Darle la tableta','Hand it over') ?></strong><small><?= $t('Abre su espacio','Opens their space') ?></small></a>
