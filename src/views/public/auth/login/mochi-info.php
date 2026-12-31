@@ -68,6 +68,7 @@ $title = match ($info) {
 <!doctype html>
 <html lang="<?= $language ?>">
 <head>
+    <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $escape($title) ?> · Mochi Learning</title>

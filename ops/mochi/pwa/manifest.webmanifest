@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "scope": "/",
+  "name": "Mochi",
+  "short_name": "Mochi",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#FBF6EC",
+  "theme_color": "#FBF6EC",
+  "start_url": "/learn/login",
+  "icons": [
+    {
+      "src": "/mochi-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mochi-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mochi-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

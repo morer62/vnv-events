@@ -62,3 +62,10 @@
 .fv-item video { display:block; width:100%; max-height:360px; aspect-ratio:16/9; object-fit:contain; background:#101820; border-radius:14px; margin:12px 0; }
 .fv-item:has(video) .fv-cover { display:none; }
 .fv-empty[hidden],.fv-item[hidden] { display:none; }
+
+.fv-languages { margin-top: 18px; padding: 15px 18px; border: 1px solid var(--line); border-radius: 18px; }
+.fv-languages summary { cursor: pointer; color: var(--teal); font-weight: 700; }
+.fv-languages .fv-buttons { align-items: end; margin-top: 12px; }
+.fv-languages label { display: grid; gap: 6px; flex: 1 1 170px; min-width: 0; }
+.fv-languages select { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: white; color: inherit; }
+.fv-item[data-kind=mochi] video { width: 100%; aspect-ratio: 16/9; object-fit: contain; }

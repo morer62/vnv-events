@@ -1,14 +1,8 @@
 (() => {
   'use strict';
-  const titles = ['La merienda','Los colores de la mesa','Comer y beber','Pedir con cariño',
-    'Tamaños y cantidades','Repaso en la cocina','Un picnic en el parque'];
-  const episodes = [
-    ['animales-muestra','El perro y el gato','1 min','animales.png'],
-    ['animales','50 animales con Mochi','25 min','animales.png'],
-    ...titles.map((title,i) => ['semana-'+(i+1), title,'15 min','semana-'+(i+1)+'-miniatura.png']),
-  ];
-  const englishTitles = ['The dog and the cat','50 animals with Mochi','Snack time','Colors at the table',
-    'Eating and drinking','Asking politely','Sizes and amounts','Review in the kitchen','A picnic in the park'];
+  // The public demo only plays the short preview. Family videos require approval.
+  const episodes = [['preview','La merienda','2 min','../art/word-1.webp']];
+  const englishTitles = ['Snack time'];
   function show({base, node, title, button, settings, t, open, current, change, cleanup, progress}) {
     const section=node('section','videos');
     const prefix=base+'mochi/videos/';
@@ -18,7 +12,8 @@
         node('p','subtle',t('Escucha, señala o repite conmigo.','Spanish videos · Listen, point or repeat.')),grid);
       for(const [id,label,duration,picture] of episodes) {
         const card=button(label,()=>open(id),'film-card');
-        card.lang='es';
+        card.textContent=t(label,englishTitles[0]);
+        card.lang=t('es','en');
         const cover=node('img','film-cover');
         cover.loading='lazy';cover.alt='';cover.src=prefix+picture;
         cover.width=320;cover.height=180;
@@ -32,14 +27,12 @@
     if(!row)throw Error('Invalid video');
     const film=node('video','film-player');
     film.controls=true;film.playsInline=true;film.preload='metadata';
-    film.poster=prefix+row[3];film.lang='es';
-    film.setAttribute('aria-label',row[1]);film.setAttribute('controlslist','nodownload noremoteplayback');
+    film.poster=prefix+row[3];film.lang=t('es','en');
+    film.setAttribute('aria-label',t(row[1],englishTitles[0]));film.setAttribute('controlslist','nodownload noremoteplayback');
     film.disablePictureInPicture=true;film.disableRemotePlayback=true;
     film.volume=Math.max(0,Math.min(1,Number(settings?.volume??70)/100));
     if(film.volume===0) film.muted=true;
-    const track=node('track');
-    track.kind='captions';track.srclang='es';track.label='Español';track.src=prefix+row[0]+'.vtt';
-    film.append(track);film.src=prefix+row[0]+'.mp4';
+    film.src=prefix+'preview-'+t('0','1')+'.mp4';
     const heading=title(t(row[1],englishTitles[episodes.indexOf(row)]));
     const back=button(t('Ver más videos','More videos'),()=>open(null));
     const notice=node('p','subtle');

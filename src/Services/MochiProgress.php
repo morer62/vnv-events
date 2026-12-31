@@ -73,6 +73,7 @@ final class MochiProgress
         $found=false;
         foreach ($bank as $episode) {
             $labels=$episode['words'][$language];
+            if (!$labels || empty($episode['phrase'][$language])) continue;
             if ($episode['id']==='episode-10') {
                 $labels[0]=MochiFamilyVideos::familyWord($child['family_word'],$child['language']);
                 $episode['phrase'][$language]=ucfirst($labels[0]).($language?', come play':', ven a jugar');

@@ -39,6 +39,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <!doctype html>
 <html lang="<?= $lang ?>">
 <head>
+    <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title><?= $title ?></title>
@@ -562,9 +563,11 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <a class="bt" data-action="try" href="<?= $active?$space:$try ?>">
 <?= $active?$t('Ir a mi espacio','Go to my space'):$t('Probar Mochi','Try Mochi') ?>
 </a>
+<?php if (!$active): ?>
 <a class="bt s" id="wa" href="<?= $share ?>" rel="noopener noreferrer" target="_blank">
 <?= $t('Enviar por WhatsApp','Share on WhatsApp') ?>
 </a>
+<?php endif ?>
 </div>
 <img loading="lazy" src="<?= $path('mochi/art/cheer.webp') ?>"  alt="">
 </div>

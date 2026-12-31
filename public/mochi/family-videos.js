@@ -21,8 +21,9 @@
       button.setAttribute('aria-pressed', button.dataset.filter === kind);
     }
     for (const card of grid.querySelectorAll('[data-kind]')) {
-      const approved=!!card.querySelector('.fv-info > .fv-row [data-profile]:checked');
-      card.hidden = kind==='approved' ? !approved : approved;
+      const switches=card.querySelectorAll('.fv-info > .fv-row [data-profile]');
+      const approved=Array.from(switches).some(input=>input.checked);
+      card.hidden = kind==='approved' ? !approved : switches.length>0 && Array.from(switches).every(input=>input.checked);
       if (card.hidden) card.querySelector('video')?.pause();
     }
     for (const note of library.querySelectorAll('.fv-empty')) {
@@ -53,6 +54,25 @@
       status.textContent = t('No se guardó. Vuelve a intentarlo.', 'Could not save. Try again.');
     } finally {
       input.disabled = false;
+    }
+  });
+  library.addEventListener('submit', async event => {
+    const form=event.target;
+    if (!form.matches('[data-speech-profile]')) return;
+    event.preventDefault();
+    const submit=form.querySelector('button');
+    submit.disabled=true;
+    status.textContent='';
+    try {
+      await send('speech-language',{profile:Number(form.dataset.speechProfile),language:form.elements.language.value});
+      await refresh();
+      filter('approved');
+      status.textContent=t('Guardado','Saved');
+      form.reset();
+    } catch (error) {
+      status.textContent=problem(error);
+    } finally {
+      submit.disabled=false;
     }
   });
   function syncLists() {

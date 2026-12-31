@@ -170,7 +170,7 @@ final class MochiTimeService
 
     public function record(int $profile,string $key,int $percent): void
     {
-        if (!preg_match('/^(height-[1-9][0-9]{0,8}|paint|letters|write|book-(?:[1-9]|1[0-9]|2[0-2])|story-[a-f0-9]{16}|episode-(?:[1-9]|10)|custom-[a-f0-9]{16}|family-[a-f0-9]{16}|day-[1-7]|animales(-muestra)?|semana-[1-7]|flight|leap|cars|stars|blocks|bouncing-ball|jumping-car|color-balloons|lane-run)$/D',$key)
+        if (!preg_match('/^(height-[1-9][0-9]{0,8}|paint|letters|write|book-(?:[1-9]|1[0-9]|2[0-2])|story-[a-f0-9]{16}|mochi-speech-(?:0[1-9]|1[0-2])-[01]|episode-(?:[1-9]|10)|custom-[a-f0-9]{16}|family-[a-f0-9]{16}|day-[1-7]|animales(-muestra)?|semana-[1-7]|flight|leap|cars|stars|blocks|bouncing-ball|jumping-car|color-balloons|lane-run)$/D',$key)
             || $percent<0 || $percent>100) throw new DomainException('Invalid activity.');
         $this->db->prepare('INSERT INTO mochi_content_progress(profile_id,content_key,percent,updated_at)
             VALUES(?,?,?,?) ON CONFLICT(profile_id,content_key) DO UPDATE SET

@@ -1034,3 +1034,25 @@ body:has(.dj-booth) { --page:#fff2dc; }
 .path-notes .played{outline:3px solid #176550}
 
 .path-trace.path-notebook{height:clamp(205px,46dvh,440px);width:min(100%,610px)}
+
+.child-shelf.videos .mochi-circles {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr));
+  max-width: 940px;
+  gap: 24px;
+  padding-bottom: 32px;
+}
+.child-shelf.videos .speech-video {
+  width: 100%;
+  gap: 6px;
+  font-size: clamp(1rem,2vw,1.3rem);
+  line-height: 1.25;
+}
+.speech-video .ring {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.child-shelf.videos .speech-video .ring img { width: 100%; height: 100%; object-fit: contain; border-radius: 16px; }
+.speech-language { font-size: .8em; font-weight: 500; }
