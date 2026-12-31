@@ -387,6 +387,13 @@
       music.pause();
       sessionAudio?.close().catch(()=>{});
     });
+    let resumeAfterAlert=false;
+    view.suspend=on=>{
+      if (on) {
+        resumeAfterAlert=!paused && !done && !turning;
+        if (resumeAfterAlert) togglePause();
+      } else if (resumeAfterAlert && paused) togglePause();
+    };
     return view;
   }
   window.MochiReader={play,checkpoint:()=>checkpoint?.()};

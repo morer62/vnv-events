@@ -9,7 +9,7 @@ use App\Services\MochiSoloService;
 
 foreach (['Utils/SiteContext', 'Services/HashService', 'Services/LoginService', 'Services/MochiFamilyService', 'Services/MochiLesson',
     'Services/MochiAlbum','Services/MochiDrawings','Services/MochiDrawingTemplates','Services/MochiPrograms','Services/MochiFamilyVideos','Services/MochiVideoSuggestions','Services/MochiActivities','Services/MochiGameLevels','Services/MochiMissions','Services/MochiChallenges','Services/MochiTimeService','Services/MochiParentService', 'Services/MochiPairingService', 'Services/MochiPlayEngine',
-    'Services/MochiWorkshop','Services/MochiFamilyDeletion','Services/MochiSoloService'] as $file) {
+    'Services/MochiRoutines','Services/MochiWorkshop','Services/MochiFamilyDeletion','Services/MochiSoloService'] as $file) {
     require dirname(__DIR__) . '/src/' . $file . '.php';
 }
 
@@ -96,6 +96,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-approvals.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-lists.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-suggestions.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-space.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-routines.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-science.sql'));
 blocked(fn() => $family->register($firstEmail, 'Adult A', 'short', true), 'Short password');
 blocked(fn() => $family->register($firstEmail, 'Adult A', str_repeat('x', 73), true), 'Oversized password');
@@ -276,6 +277,11 @@ $play('crew-gate',1,'sum',$gate);
 $play('crew-gate',0,'sum');
 $play('crew-gate',1,'div');
 $db->exec("UPDATE mochi_play_events SET happened_at=happened_at-864000 WHERE requested='div' AND event_type='crew_gate'");
+$routine=new \App\Services\MochiRoutines($db);
+check(!array_filter($routine->list($profileA),static fn($r)=>$r['on']),'Routines default to off');
+$routine->save($b,$profileB,['routine'=>'ban','hours'=>['15:10','08:30'],'days'=>['0','3']]);
+check($routine->list($profileB)['ban']['h']===['08:30','15:10'],'Multiple reminders');
+blocked(fn()=>$routine->save($a,$profileB,['routine'=>'ban','on'=>'0']),'No edits outside family');
 $workshop=new \App\Services\MochiWorkshop($db);
 $workshop->action($profileB,'start',['project'=>'frasco']);
 $workshop->action($profileB,'note',['project'=>'frasco','observation'=>'¡Creció!']);

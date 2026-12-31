@@ -79,6 +79,12 @@ final class MochiSoloService
         if (is_array($saved)) $_SESSION['mochi_solo']=array_replace($_SESSION['mochi_solo'],$saved);
     }
 
+    public function confirmRoutine(string $token,string $password): void
+    {
+        $row=$this->session($token);
+        (new MochiFamilyService($this->db()))->confirmAdult((int)$row['owner_id'],$password);
+    }
+
     public function adultAction(string $token,string $password): void
     {
         $row=$this->session($token);
@@ -300,7 +306,10 @@ final class MochiSoloService
                     'STUDIO'=>empty($state['studio_saved']),
                     default=>false,
                 };
-                $state['time']=$clock->tick($row,$touch,$module,$action,$inActivity);
+                $state['routines']=(new MochiRoutines($this->db()))->list($profile);
+                $paused=!empty($state['routine_pause']) && isset($state['routines'][$state['routine_pause']])
+                    && $state['routines'][$state['routine_pause']]['on'];
+                $state['time']=$clock->tick($row,$touch,$paused?null:$module,$action,$inActivity);
                 $state['settings']['both']=(bool)(json_decode($row['time_plan'],true)['both']??false);
                 // Return a saved Station session to the games shelf on the next poll or login.
                 $state['return_to_games']=in_array($state['phase'],['STATION','MISSION','REWARD'],true);
@@ -431,7 +440,7 @@ final class MochiSoloService
         (new MochiFamilyVideos($this->db()))->position($profile,$state['content'],$seconds);
     }
 
-    public function state(string $token,bool $playing=false,bool $activity=false,?int $position=null,bool $library=false): ?array
+    public function state(string $token,bool $playing=false,bool $activity=false,?int $position=null,bool $library=false,string $routine=''): ?array
     {
         if (!$this->family() || empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {
             $s=$this->current($token);
@@ -441,6 +450,7 @@ final class MochiSoloService
         try {
             $this->rememberPosition($token,$position);
             $touch=$activity || ($playing && ($_SESSION['mochi_solo']['phase']??'')==='VIDEO');
+            $_SESSION['mochi_solo']['routine_pause']=$routine;
             $s=$this->current($token,true,$touch);
             if ($s['phase']!==$_SESSION['mochi_solo']['phase']) $this->saveCheckpoint($s);
             $this->db()->commit();

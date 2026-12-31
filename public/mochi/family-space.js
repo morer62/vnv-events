@@ -21,6 +21,7 @@
 
   function save(form, values = new FormData(form)) {
     if (!form.reportValidity()) return;
+    for (const day of form.querySelectorAll('[data-day][aria-pressed=true]')) values.append('days[]',day.dataset.day);
     for (const choice of form.querySelectorAll('[data-field][aria-pressed=true]')) {
       values.set(choice.dataset.field, choice.dataset.value);
     }
@@ -36,6 +37,16 @@
         show(result.message || page.dataset.failed);
         return;
       }
+      if (result.routine && form.elements.routine.value==='new') {
+        form.elements.routine.value=result.routine;
+        const link=new URL(location.href);
+        link.searchParams.set('detail',result.routine);
+        history.replaceState(null,'',link);
+      }
+      if (values.has('remove')) {
+        location.assign(document.querySelector('.vol').href);
+        return;
+      }
       if (form.elements.child_password && values.get('child_password')===form.elements.child_password.value) form.elements.child_password.value = '';
       if (form.hasAttribute('data-refresh')) {
         sessionStorage.setItem('mochi-saved',location.href);
@@ -48,7 +59,10 @@
   document.querySelectorAll('form[data-save]').forEach(form => {
     form.querySelectorAll('[data-ready]').forEach(field=>{field.disabled=false;});
     form.addEventListener('submit', event => { event.preventDefault(); save(form); });
-    form.addEventListener('change', event => { if (event.target.name) save(form); });
+    form.addEventListener('change', event => {
+      if (event.target.name==='hours[]') form.querySelector('[data-field=on]').setAttribute('aria-checked','true');
+      if (event.target.name) save(form);
+    });
     form.addEventListener('click', event => {
       const button = event.target.closest('button[data-field]');
       if (!button) return;
@@ -91,6 +105,58 @@
       update();
     });
     update();
+  }
+  const routine=document.getElementById('routine');
+  if (routine && document.getElementById('routine-preview')) {
+    const form=routine.closest('form');
+    const add=form.querySelector('[data-add]');
+    const hours=()=>[...form.querySelectorAll('input[name="hours[]"]')];
+    function updateHours() {
+      for (const b of form.querySelectorAll('[data-remove]')) b.hidden=hours().length===1;
+      if (add) add.hidden=hours().length>=24;
+    }
+    updateHours();
+    form.addEventListener('click',event=>{
+      const target=event.target.closest('button');
+      if (!target) return;
+      if (target.hasAttribute('data-day')) {
+        target.setAttribute('aria-pressed',String(target.getAttribute('aria-pressed')!=='true'));
+      } else if (target.hasAttribute('data-add')) {
+        const next=hours().at(-1).parentNode.cloneNode(true);
+        const start=Number(hours().at(-1).value.slice(0,2));
+        const input=next.querySelector('input');
+        input.value=String((start+2)%24).padStart(2,'0')+':00';
+        add.before(next);
+        input.focus();
+      } else if (target.hasAttribute('data-remove')) {
+        target.parentNode.remove();
+      } else if (target.hasAttribute('data-remove-routine')) {
+        const data=new FormData(form);
+        data.set('remove','1');
+        save(form,data);
+        return;
+      } else return;
+      updateHours();
+      save(form);
+    });
+    document.getElementById('routine-preview').onclick=()=>{
+      const item=JSON.parse(routine.dataset.preview);
+      const enabled=key=>form.querySelector('[data-field='+key+']')?.getAttribute('aria-checked')==='true';
+      Object.assign(item,{t:form.elements.t?.value,ense:enabled('ense'),cuentos:enabled('cuentos'),
+        c:!!form.querySelector('[data-field=c][data-value="1"][aria-pressed=true]')});
+      const say=text=>{
+        const engine=window.speechSynthesis;
+        engine?.cancel();
+        if (!text || !engine) return;
+        const voice=engine.getVoices().find(v=>v.localService && v.lang.startsWith(routine.dataset.language));
+        if (!voice) return;
+        const speech=new SpeechSynthesisUtterance(text);
+        speech.voice=voice;
+        speech.lang=voice.lang;
+        engine.speak(speech);
+      };
+      window.MochiRoutines.show(item,routine.dataset.language,document.querySelector('.tit img')?.src||location.pathname.replace(/panel\/mochi$/,'mochi/art/wave.webp'),say,()=>{},true);
+    };
   }
   const plan = document.querySelector('.create [data-time-plan]');
   document.querySelectorAll('.time-plan input[name=volume]').forEach(input=>{

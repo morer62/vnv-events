@@ -392,6 +392,7 @@
     footer.append(timer);
     panel.append(footer, status);
     // Keep the same audio context and notes when the family switches languages.
+    panel.suspend=on=>on?context.suspend():context.resume();
     panel.localize = () => {
       const labels = keyNames();
       keys.forEach((key, i) => {

@@ -31,6 +31,7 @@
     } else if (payload.type === 'sync' && scene) scene.sync(payload);
     else if (payload.type === 'back' && scene) $('volver').click();
     else if (payload.type === 'focus' && scene) scene.focus();
+    else if (payload.type==='routine' && scene) scene.suspend(payload.paused);
   });
   window.addEventListener('DOMContentLoaded', () => {
     if (!window.MochiScene || !voiceEngine) return fail();
@@ -850,10 +851,13 @@
 
     let an = 0,
       quieto = false;
-    document.addEventListener('visibilitychange', () => {
-      quieto = document.hidden;
+    let suspended=false;
+    function suspend(paused) {
+      suspended=paused;
+      quieto = document.hidden || suspended;
       if (A) quieto ? A.suspend() : A.resume();
-    });
+    }
+    document.addEventListener('visibilitychange',()=>suspend(suspended));
     /* fuegos artificiales y confeti, por encima de todo */
     const fx = $('fiesta'),
       fg = fx.getContext('2d');
@@ -1135,6 +1139,6 @@
         if (!failed) tell('loaded');
       });
     }).catch(fail);
-    return { sync,focus };
+    return { suspend, sync,focus };
   }
 })();
