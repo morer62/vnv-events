@@ -39,7 +39,7 @@
     const datos = progress;
     const pond = document.body.classList.contains('leap');
     const gameKey=document.body.dataset.game;
-    const newGame=['neon','aventura','encierra','arcoiris','flight','fruit','buddies'].includes(gameKey);
+    const newGame=['neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey);
     const endless=newGame || ['brinca','fila'].includes(gameKey);
     const laps = !demo && !!datos.laps;
     if (laps && !place) place=datos.resume;
@@ -538,6 +538,7 @@
       get flag(){return game.flag;},
       get restoring(){return resuming;},
       speak(word){tell('speak',{word});},
+      practice(operation,correct){tell('crew-gate',{operation,correct});},
       saveProgress(action,level,stars,choice,record,flag){
         if (demo || (!endless && action!=='choose')) return;
         tell('friend-save',{action,level,stars,choice,record,flag});

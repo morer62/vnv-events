@@ -102,6 +102,12 @@ final class MochiWorkshop
     public function report(int $profile): array
     {
         $summary=$this->open($profile);
+        $week=new DateTimeImmutable($this->monday(),new \DateTimeZone('America/New_York'));
+        $summary['crew']=$this->run("SELECT e.requested AS operation, SUM(e.correct) AS hits, COUNT(*) AS attempts
+            FROM mochi_play_events e JOIN mochi_play_sessions s ON s.id=e.session_id
+            WHERE s.profile_id=? AND e.game_key='pandilla' AND e.event_type='crew_gate'
+              AND e.happened_at>=? AND e.happened_at<? GROUP BY e.requested",
+            [$profile,$week->getTimestamp(),$week->modify('+1 week')->getTimestamp()])->fetchAll(PDO::FETCH_UNIQUE|PDO::FETCH_ASSOC);
         $summary['practice']=$this->run('SELECT activity,SUM(stars) AS stars FROM mochi_workshop_log WHERE profile_id=? AND day>=? GROUP BY activity ORDER BY activity',[$profile,$this->monday()])->fetchAll(PDO::FETCH_ASSOC);
         $summary['seconds']=(int)$this->run('SELECT SUM(studio) FROM mochi_usage_days WHERE profile_id=? AND day>=?',[$profile,$this->monday()])->fetchColumn();
         $summary['settings']=$this->run('SELECT reminders,comments FROM mochi_workshop WHERE profile_id=?',[$profile])->fetch(PDO::FETCH_ASSOC);

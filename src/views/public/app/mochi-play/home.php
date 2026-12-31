@@ -263,7 +263,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <?= $t('Aventuras','Adventures') ?>
 </h3>
 <p>
-<?= $t('Juegos con reto de verdad. Si se cae, vuelve a jugar en un segundo.','Games with a real challenge. If they fall, they’re back in a second.') ?>
+<?= $t('18 juegos para correr, resolver cuentas, encontrar parejas y superar nuevos retos.','18 games to race, solve math problems, match pairs and take on new challenges.') ?>
 </p>
 </article>
 <article class="card sage">
