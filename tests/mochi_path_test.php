@@ -74,6 +74,22 @@ $test($path->progress(1,1)['percent']===100,'Completed goals persist');
 $test($path->progress(2)['words']===0,'No cross-profile vocabulary');
 foreach ([$profile,$other] as $p) {
     for ($level=1;$level<=10;$level++) {
+        if ($level<=$path->progress((int)$p['profile_id'])['ready']) {
+            $file=dirname(__DIR__).'/content/mochi/path-'.$level.'.json';
+            $tasks=json_decode(file_get_contents($file),true,16,JSON_THROW_ON_ERROR);
+            $test(count($tasks)===14,'Every goal has content');
+            foreach ($tasks as $group) {
+                $test(count($group)===12,'Twelve variants');
+                $seen=[];
+                foreach ($group as $entry) {
+                    $test(count($entry)===2,'Both languages');
+                    $v=$entry[(int)($p['language']==='en')];
+                    $test($v['prompt']!=='' && $v['answer']!=='' && (!count($v['options']) || count(array_unique($v['options']))===3 && in_array($v['answer'],$v['options'],true)),'Unique correct answer');
+                    $seen[json_encode([$v['prompt'],$v['reading'],$v['options'],$v['answer'],$v['art']??'',$v['sound']??'',$v['variant']??0])]=true;
+                }
+                $test(count($seen)===12,'Distinct activities for level '.$level.' goal '.array_search($group,$tasks,true));
+            }
+        }
         for ($goal=0;$goal<14;$goal++) {
             for ($i=0;$i<12;$i++) {
                 $q=MochiPathActivities::question($level,['goal'=>$goal,'variant'=>$i,'seed'=>$i+10],$p);

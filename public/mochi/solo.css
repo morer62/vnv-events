@@ -1018,3 +1018,11 @@ body:has(.dj-booth) { --page:#fff2dc; }
 .path-write{width:min(100%,420px);border:2px solid #17654f;border-radius:20px;padding:12px;font-size:1.8rem;text-align:center}
 @media(max-width:600px){.path-practice{grid-template-columns:1fr}.path-options .path-action{padding:12px}.path-entry .path-worlds{gap:3px}#player[data-child="1"] .child-home:has(.path-entry){gap:10px;padding-top:22px}.path-body{justify-content:flex-start}}
 @media(max-height:660px){#player[data-child="1"] .child-home:has(.path-entry) .tile{min-height:19dvh}#player[data-child="1"] .child-home:has(.path-entry) .tile-art{height:12dvh}.path-body>img{max-height:18dvh}}
+
+.path-dialog.path-older{background:#eef3f5;color:#203348}
+.path-older .path-body h1{font:600 clamp(1.25rem,3vw,2.1rem)/1.32 Nunito,sans-serif;max-width:36ch}
+.path-older .path-body p,.path-older .path-action{font:500 clamp(1rem,2.3vw,1.35rem)/1.5 Nunito,sans-serif;max-width:60ch}
+.path-older .path-options .path-action{padding:14px 20px;border-radius:14px}
+.path-older .path-body{justify-content:safe center}
+.path-older .path-practice .path-action{min-height:72px}
+.path-dialog .path-reading{white-space:pre-wrap}
