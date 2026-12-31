@@ -82,6 +82,15 @@ final class MochiFamilyVideos
             ->execute([$profile,$key,(int)$enabled]);
     }
 
+    public static function familyWord(string $word,string $language): string
+    {
+        // Family nicknames are personal. Only translate the built-in relationship labels.
+        $names=['papá'=>'dad','mamá'=>'mom','abuelo'=>'grandpa','abuela'=>'grandma'];
+        $key=mb_strtolower(trim($word));
+        if ($language==='en') return $names[$key]??$word;
+        return array_flip($names)[$key]??$word;
+    }
+
     public function weekly(int $profile,array $progress): array
     {
         $options=$this->options($profile);

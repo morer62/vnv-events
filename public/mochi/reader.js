@@ -40,7 +40,7 @@
       image.alt='';
       image.decoding='async';
       if (!singlePage) image.decode().catch(()=>{});
-      const ranges=page.times?.[lang];
+      const ranges=navigator.onLine ? page.times?.[lang] : null;
       return {image,ranges,text:page.text[lang],clip:base+'mochi/audio/'+book.id+'-'+(i+1)+'-'+lang+'.mp3'};
     });
     let index=Math.max(0,Math.min(pages.length-1,Number(ui.resume||1)-1));
@@ -369,6 +369,7 @@
     if (calm) view.classList.add('quiet-motion');
     else view.classList.add('opening');
     const begin=Math.floor(index/step)*step;
+    view.currentPage=()=>index+1;
     showSpread(begin,!!mode);
     playMusic();
     if (ui.resume) {

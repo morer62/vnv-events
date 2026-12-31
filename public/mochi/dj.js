@@ -119,7 +119,8 @@
     const clock = () => context.currentTime;
     const elapsed = () => Math.min(maxDuration, Math.round((clock() - started) * 1000));
     const timer = node('span', 'dj-clock', '0:00');
-    const hint = t('Toca una tecla.', 'Play a key.');
+    const hint = ['Toca una tecla.', 'Play a key.'];
+    let currentMessage = hint;
 
     function wake() {
       speak();
@@ -179,7 +180,8 @@
       release(sound);
     }
 
-    function refresh(message) {
+    function refresh(message = currentMessage) {
+      currentMessage = message;
       const busy = mode !== 'idle';
       record.textContent =
         mode === 'record'
@@ -194,7 +196,7 @@
       fresh.disabled = busy || !notes.length || saving;
       choices.querySelectorAll('button').forEach((item) => (item.disabled = saving || mode === 'play'));
       panel.dataset.mode = mode;
-      status.textContent = message;
+      status.textContent = t(...message);
     }
 
     function finish() {
@@ -204,7 +206,7 @@
       if (mode === 'record') notes.sort((a, b) => a[0] - b[0]);
       mode = 'idle';
       timer.textContent = '0:00';
-      refresh(notes.length || legacy ? t('¡Escucha tu canción!', 'Listen to your song!') : hint);
+      refresh(notes.length || legacy ? ['¡Escucha tu canción!', 'Listen to your song!'] : hint);
     }
 
     function begin(action) {
@@ -221,7 +223,7 @@
       legacy?.start();
       // Play only the previous take while recording the new instrument.
       refresh(
-        action === 'record' ? t('¡Toca para grabar!', 'Play to record!') : t('¡Tu canción!', 'Your song!'),
+        action === 'record' ? ['¡Toca para grabar!', 'Play to record!'] : ['¡Tu canción!', 'Your song!'],
       );
     }
 
@@ -231,7 +233,7 @@
       t('Guardar en Mi libro', 'Save to My Book'),
       () => {
         saving = true;
-        refresh(t('Guardando…', 'Saving…'));
+        refresh(['Guardando…', 'Saving…']);
         report('save-dj', 0, { sequence: JSON.stringify({ version: 2, duration, notes }) });
       },
       'dj-save',
@@ -241,8 +243,8 @@
       if (ok) dirty = false;
       refresh(
         ok
-          ? t('¡Tu canción está en Mi libro!', 'Your song is in My Book!')
-          : t('Inténtalo de nuevo.', 'Try again.'),
+          ? ['¡Tu canción está en Mi libro!', 'Your song is in My Book!']
+          : ['Inténtalo de nuevo.', 'Try again.'],
       );
     };
     const fresh = button(
@@ -319,10 +321,11 @@
       frame = requestAnimationFrame(update);
     }
 
-    const names = t(
+    const keyNames = () => t(
       ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do'],
       ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'],
     );
+    const names = keyNames();
     for (let i = 0; i < 13; i++) {
       const index = white.indexOf(i);
       const key = node('button', index < 0 ? 'dj-black' : 'dj-white', names[index] ?? '');
@@ -388,15 +391,31 @@
     if (!saved) footer.append(save, fresh);
     footer.append(timer);
     panel.append(footer, status);
-    refresh(saved ? t('Tu canción', 'Your song') : hint);
+    // Keep the same audio context and notes when the family switches languages.
+    panel.localize = () => {
+      const labels = keyNames();
+      keys.forEach((key, i) => {
+        const index = white.indexOf(i);
+        key.textContent = labels[index] ?? '';
+        key.setAttribute('aria-label', index < 0 ? labels[white.indexOf(i - 1)] + ' ♯' : labels[index]);
+      });
+      Array.from(choices.children).forEach((choice, i) => {
+        choice.textContent = t(...instruments[i].name);
+      });
+      save.textContent = t('Guardar en Mi libro', 'Save to My Book');
+      fresh.textContent = t('Nueva', 'New');
+      tick.lastChild.textContent = t('Metrónomo', 'Metronome');
+      refresh();
+    };
+    refresh(saved ? ['Tu canción', 'Your song'] : hint);
     legacy?.ready
       .then(() => {
         if (disposed) return;
         loaded = true;
-        refresh(t('Tu canción', 'Your song'));
+        refresh(['Tu canción', 'Your song']);
       })
       .catch(() => {
-        status.textContent = t('No se pudo cargar la canción.', 'Could not load the song.');
+        refresh(['No se pudo cargar la canción.', 'Could not load the song.']);
       });
     document.addEventListener('visibilitychange', pause);
     stop(() => {
@@ -409,7 +428,7 @@
       speak();
     });
     frame = requestAnimationFrame(update);
-    if (!saved) speak(hint);
+    if (!saved) speak(t(...hint));
     return panel;
   }
 

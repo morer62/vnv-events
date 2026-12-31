@@ -3,8 +3,8 @@
   const config = document.body.dataset;
   const root = new URL('../', new URL(config.base, document.baseURI));
   const data = JSON.parse(config.profile);
-  const LANG = document.documentElement.lang === 'en' ? 1 : 0,
-    _ = (a, b) => (LANG ? b : a),
+  let LANG = document.documentElement.lang === 'en' ? 1 : 0;
+  const _ = (a, b) => (LANG ? b : a),
     $ = (i) => document.getElementById(i),
     m = $('m'),
     MOCHI = config.art || config.base + 'art/wave.webp';
@@ -72,11 +72,18 @@
   const inicio = () => {
     queue.then(() => window.frameElement?.dispatchEvent(new Event('workshop-exit')));
   };
-  let resize = null, canvasObserver = null;
+  let resize = null, canvasObserver = null, paintSheet = null;
   window.addEventListener('resize', () => resize?.());
   window.addEventListener('message', (event) => {
-    if (event.origin === window.origin && event.source === parent && event.data?.type === 'back')
-      $('v').click();
+    if (event.origin !== window.origin || event.source !== parent) return;
+    if (event.data?.type === 'back') $('v').click();
+    if (event.data?.type === 'language' && config.entry === 'paint' && ['es', 'en'].includes(event.data.language)) {
+      document.documentElement.lang = event.data.language;
+      LANG = event.data.language === 'en' ? 1 : 0;
+      document.title = 'Mochi · ' + _('Mi taller', 'Workshop');
+      if (paintSheet && $('c')) paintLabels(paintSheet);
+      else colorear();
+    }
   });
   const EST =
       '<svg viewBox="0 0 24 24"><path d="M12 1.500l3.200 6.700 7.300 1-5.300 5.100 1.300 7.300L12 18l-6.500 3.600 1.300-7.300L1.500 9.200l7.300-1z" fill="#ffd23f" stroke="#d98900"/></svg>',
@@ -329,6 +336,7 @@
     canvasObserver?.disconnect();
     canvasObserver = null;
     $('t').textContent = t;
+    paintSheet = null;
     m.innerHTML = h;
     atras = at;
     m.className = /class="(bolas|fich|preg)"/.test(h) && !fijo ? 'cen' : '';
@@ -448,7 +456,7 @@
   const ci = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
   const HOJ = [
     [
-      _('Pez', 'Fish'),
+      ['Pez', 'Fish'],
       [
         'M74 50L94 30C90 44 90 56 94 70Z',
         'M34 32C42 12 60 14 66 34Z',
@@ -460,7 +468,7 @@
       [[25, 45]],
     ],
     [
-      _('Casa', 'House'),
+      ['Casa', 'House'],
       [
         'M0 86H100V100H0Z',
         ci(14, 18, 9),
@@ -475,7 +483,7 @@
       [],
     ],
     [
-      _('Mariposa', 'Butterfly'),
+      ['Mariposa', 'Butterfly'],
       [
         'M48 44C38 12 7 12 7 32C7 48 30 52 48 48Z',
         'M52 44C62 12 93 12 93 32C93 48 70 52 52 48Z',
@@ -494,7 +502,7 @@
       ],
     ],
     [
-      _('Cohete', 'Rocket'),
+      ['Cohete', 'Rocket'],
       [
         ci(17, 22, 10),
         ci(84, 30, 5),
@@ -511,7 +519,7 @@
       ],
     ],
     [
-      _('Flor', 'Flower'),
+      ['Flor', 'Flower'],
       [
         'M47.500 48H52.500V94H47.500Z',
         'M52 80C58 62 74 60 82 64C78 80 64 86 52 84Z',
@@ -526,7 +534,7 @@
         [54, 33],
       ],
     ],
-    [_('Hoja en blanco', 'Blank page'), [], []],
+    [['Hoja en blanco', 'Blank page'], [], []],
   ];
   const CO = [
       '#e5383b',
@@ -540,16 +548,27 @@
       '#26303a',
       '#ffffff',
     ],
-    CN = _(
+    colors = () => _(
       'Rojo,Anaranjado,Amarillo,Verde,Azul,Morado,Rosado,Marrón,Negro,Blanco',
       'Red,Orange,Yellow,Green,Blue,Purple,Pink,Brown,Black,White',
     ).split(',');
+  function paintLabels(sheet) {
+    const name = _(...sheet[0]);
+    $('t').textContent = name;
+    $('c').setAttribute('aria-label', name);
+    $('v').innerHTML = FL + _('Volver', 'Back');
+    const labels = colors();
+    m.querySelectorAll('.col').forEach((button, i) => button.setAttribute('aria-label', labels[i]));
+    $('gr').setAttribute('aria-label', _('Tamaño del pincel', 'Brush size'));
+    $('de').setAttribute('aria-label', _('Deshacer', 'Undo'));
+    $('li').setAttribute('aria-label', _('Listo', 'Done'));
+  }
   const mini = (h) =>
     `<svg viewBox="0 0 100 100">${h[1].length ? h[1].map((d, i) => `<path d="${d}" fill="${CO[(i * 3 + 1) % 7]}" stroke="#1B3A4B" stroke-width="2.600" stroke-linejoin="round"/>`).join('') + h[2].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#1b2433"/>`).join('') : '<path d="M14 66C26 18 40 24 48 50S76 78 86 30" fill="none" stroke="#ff7ab8" stroke-width="7" stroke-linecap="round"/>'}</svg>`;
   function colorear() {
     pon(
       _('¿Qué pintamos?', 'What shall we paint?'),
-      `<div class="bolas">${HOJ.map((h) => `<button class="bola"><i>${icon(h)}</i>${h[0]}</button>`).join('')}</div>`,
+      `<div class="bolas">${HOJ.map((h) => `<button class="bola"><i>${icon(h)}</i>${clean(_(...h[0]))}</button>`).join('')}</div>`,
       inicio,
     );
     on('.bola', (b, i) => pinta(i));
@@ -561,7 +580,7 @@
       p.addPath(part.path, new DOMMatrix().scale(100 / 480));
       return p;
     });
-    HOJ.push([clean(_(item.es, item.en)), shape, [], item]);
+    HOJ.push([[item.es, item.en], shape, [], item]);
   }
   function icon(h) {
     if (!h[3]) return mini(h);
@@ -584,11 +603,13 @@
     let col = 0,
       gr = 5;
     pon(
-      h[0],
-      `<div class="fija"><div class="hoja tj"><canvas id="c" aria-label="${h[0]}"></canvas></div><div class="tray tj">${CO.map((c, i) => `<button class="col${i ? '' : ' a'}" style="background:${c}" aria-label="${CN[i]}"></button>`).join('')}</div><div class="hr"><button class="ic" id="gr" aria-label="${_('Tamaño del pincel', 'Brush size')}"></button><button class="ic" id="de" aria-label="${_('Deshacer', 'Undo')}">${I('M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}</button><button class="ic v" id="li" aria-label="${_('Listo', 'Done')}">${I('M5 13l5 5L20 6')}</button></div></div>`,
+      '',
+      `<div class="fija"><div class="hoja tj"><canvas id="c"></canvas></div><div class="tray tj">${CO.map((c, i) => `<button class="col${i ? '' : ' a'}" style="background:${c}"></button>`).join('')}</div><div class="hr"><button class="ic" id="gr"></button><button class="ic" id="de">${I('M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}</button><button class="ic v" id="li">${I('M5 13l5 5L20 6')}</button></div></div>`,
       colorear,
       1,
     );
+    paintSheet = h;
+    paintLabels(h);
     const c = $('c'),
       x = c.getContext('2d'),
       N = 760;
@@ -611,7 +632,7 @@
         c.width * scale,
         c.height * scale,
       );
-      const label = h[3] ? _(h[3].es, h[3].en) : h[0];
+      const label = _(...h[0]);
       return send('paint', {
         drawing_id: id,
         label,
@@ -763,7 +784,7 @@
     on('.col', (b, i) => {
       col = i;
       m.querySelectorAll('.col').forEach((k, j) => k.classList.toggle('a', j === i));
-      di(CN[i]);
+      di(colors()[i]);
       nota(440 + i * 50);
     });
     const pg = () =>

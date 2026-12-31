@@ -62,7 +62,26 @@ final class MochiFamilyService
             FROM users u JOIN mochi_family_plans fp ON fp.adult_id=u.id JOIN mochi_plans plan ON plan.code=fp.plan_code
             WHERE u.id_owner=? AND u.level IN (1,2) ORDER BY u.level,u.name');
         $q->execute([SiteContext::businessOwnerId()]);
-        return $q->fetchAll(PDO::FETCH_ASSOC);
+        $families=$q->fetchAll(PDO::FETCH_ASSOC);
+        // The directory only needs a name and language, never credentials or progress.
+        $q=$this->db->prepare('SELECT p.owner_id,p.id,p.display_name,p.language
+            FROM mochi_child_profiles p JOIN mochi_family_members m ON m.profile_id=p.id AND m.adult_id=p.owner_id
+            JOIN users c ON c.id=m.child_id WHERE c.id_owner=? AND c.level=5 AND c.is_active=1 ORDER BY p.id');
+        $q->execute([SiteContext::businessOwnerId()]);
+        $profiles=[];
+        foreach ($q as $profile) $profiles[$profile['owner_id']][]=$profile;
+        foreach ($families as &$account) $account['profiles']=$profiles[$account['id']]??[];
+        unset($account);
+        return $families;
+    }
+
+    public function setProfileLanguage(int $actor,int $adult,int $profile,string $language): void
+    {
+        if ($this->adult($actor)!==1 && $actor!==$adult) throw new DomainException('Profile unavailable.');
+        if (!in_array($language,['es','en'],true)) throw new DomainException('Check the profile name and language.');
+        $this->child($adult,$profile);
+        $q=$this->db->prepare('UPDATE mochi_child_profiles SET language=? WHERE id=? AND owner_id=?');
+        $q->execute([$language,$profile,$adult]);
     }
 
     public function setActive(int $administrator,int $adult,bool $active): void

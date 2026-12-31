@@ -1,6 +1,7 @@
 <?php
 use App\Services\MochiParentService;
 $existing = !empty($fields['username']);
+$english=$panelEnglish;
 ?>
 <p class="muted" data-credentials <?= $existing?'hidden':'' ?>><?= $panelText('Crea el usuario y la contraseña de','Set a username and password for') ?> <span><?= $esc($fields['display_name']??$panelText('tu hijo','your child')) ?></span>. <?= $panelText('Los usará para entrar a su espacio.','They will use them to sign in.') ?></p>
 <div class="fields child-fields">
@@ -60,9 +61,9 @@ $existing = !empty($fields['username']);
         </select>
     </label>
     <label><?= $panelText('¿A quién llama en «Mi familia»?','Who do they call in “My Family”?') ?>
-        <input name="family_word" list="family-names" value="<?= $esc($fields['family_word']??$panelText('papá','Dad')) ?>" maxlength="20" required>
+        <input name="family_word" list="family-names-<?= (int)($fields['id']??0) ?>-<?= (int)($account['id']??0) ?>" value="<?= $esc(\App\Services\MochiFamilyVideos::familyWord($fields['family_word']??'papá',$videoLanguage)) ?>" maxlength="20" required>
     </label>
-    <datalist id="family-names"><option value="<?= $panelText('papá','Dad') ?>"><option value="<?= $panelText('mamá','Mom') ?>"><option value="<?= $panelText('abuelo','Grandpa') ?>"><option value="<?= $panelText('abuela','Grandma') ?>"></datalist>
+    <datalist id="family-names-<?= (int)($fields['id']??0) ?>-<?= (int)($account['id']??0) ?>"><option value="<?= $panelText('papá','Dad') ?>"><option value="<?= $panelText('mamá','Mom') ?>"><option value="<?= $panelText('abuelo','Grandpa') ?>"><option value="<?= $panelText('abuela','Grandma') ?>"></datalist>
     <label><?= $panelText('Escritura','Writing') ?>
         <select name="writing_level">
             <?php foreach ($panelEnglish ? ['Fill in the missing letter','Arrange the letters','Write the word'] : ['Completar la letra','Ordenar letras','Escribir la palabra'] as $i=>$level): ?>

@@ -10,6 +10,12 @@ final class MochiLesson
 {
     public const UNIT = 'snack-v1';
 
+    private const FEEDBACK = [
+        'complete'=>['Busquemos una merienda juntos.', 'Let’s find a snack together.'],
+        'explore'=>['¡Vamos a explorar!', 'Let’s explore!'],
+        'retry'=>['Probemos juntos.', 'Let’s try together.'],
+    ];
+
     private const DAYS = [
         1=>['La merienda','Snack time',['apple','banana','water']],
         2=>['Colores de la mesa','Colors at the table',['red','yellow','blue']],
@@ -25,7 +31,7 @@ final class MochiLesson
         return array_map(static fn(array $day): string => $day[$language==='en'?1:0],self::DAYS);
     }
 
-    public static function unit(): array
+    public static function unit(string $language='es'): array
     {
         $items = [];
         foreach ([
@@ -41,10 +47,11 @@ final class MochiLesson
             $items[$key] = compact('key','icon','en','es');
         }
         $days = [];
-        foreach (self::DAYS as [$title,,$keys]) {
+        foreach (self::DAYS as [$spanish,$english,$keys]) {
+            $title=$language==='en'?$english:$spanish;
             $days[] = ['title'=>$title,'words'=>array_map(fn($k)=>$items[$k]['en'],$keys)];
         }
-        return ['title'=>'La merienda','items'=>$items,'days'=>$days];
+        return ['title'=>$language==='en'?'Snack time':'La merienda','items'=>$items,'days'=>$days];
     }
 
     // Each step introduces the new words with a scene, then draws on the previous ones.
@@ -103,6 +110,12 @@ final class MochiLesson
         $prompt = '';
         $hint = null;
         $feedback = $state['feedback'];
+        foreach (self::FEEDBACK as $messages) {
+            if (in_array($feedback,$messages,true)) {
+                $feedback = $messages[$english?1:0];
+                break;
+            }
+        }
         if ($n>0 && !$complete) {
             $q = self::QUESTIONS[$day][$n-1];
             $prompt = $q[$english?2:1];
@@ -146,14 +159,14 @@ final class MochiLesson
             $state['number'] = $n+1;
             if ($n===3) {
                 $event['type']='lesson_complete';
-                $state['feedback']=$english?'Let’s find a snack together.':'Busquemos una merienda juntos.';
+                $state['feedback']=self::FEEDBACK['complete'][$english?1:0];
             }
             return $event;
         }
         if ($n===4) throw new DomainException($english?'Choose another activity.':'Elige otra actividad.');
         if ($key==='explore') {
             $event['type']='lesson_explore';
-            $state['feedback']=$english?'Let’s explore!':'¡Vamos a explorar!';
+            $state['feedback']=self::FEEDBACK['explore'][$english?1:0];
             return $event;
         }
         if ($key==='repeat') {
@@ -179,7 +192,7 @@ final class MochiLesson
         } else {
             $state['misses']++;
             $state['help']=$state['misses']>=2 || $state['help'];
-            $state['feedback']=$english?'Let’s try together.':'Probemos juntos.';
+            $state['feedback']=self::FEEDBACK['retry'][$english?1:0];
         }
         return $event;
     }

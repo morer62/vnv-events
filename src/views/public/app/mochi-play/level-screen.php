@@ -25,12 +25,12 @@ header('Cache-Control: private, no-store');
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <title>Mochi</title>
+    <title><?= htmlspecialchars(\App\Services\MochiGameLevels::NAMES[$game][(int)$english],ENT_QUOTES,'UTF-8') ?> · Mochi</title>
     <link rel="stylesheet" href="<?= $base ?>levels.css?v=lot-4">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=scale-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=device-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=locale-1" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>

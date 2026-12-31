@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="<?= $videoLanguage ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,15 +9,15 @@
 </head>
 <body class="mochi-parent">
 <main class="sheet">
-    <button class="button" type="button" onclick="window.print()">Imprimir ficha</button>
+    <button class="button" type="button" onclick="window.print()"><?= $panelText('Imprimir ficha','Print worksheet') ?></button>
     <h1>Mochi · <?= $esc($unit['title']) ?></h1>
-    <p>Señala un dibujo y di la palabra en español o en inglés.</p>
+    <p><?= $panelText('Señala un dibujo y di la palabra en español o en inglés.','Point to a picture and say the word in English or Spanish.') ?></p>
     <ul class="words">
         <?php foreach ($unit['items'] as $item): ?>
             <li>
                 <span aria-hidden="true"><?= $esc($item['icon']) ?></span>
-                <strong lang="en"><?= $esc($item['en']) ?></strong>
-                <?= $esc($item['es']) ?>
+                <strong><?= $esc($item[$videoLanguage]) ?></strong>
+                <span lang="<?= $panelEnglish?'es':'en' ?>"><?= $esc($item[$panelEnglish?'es':'en']) ?></span>
             </li>
         <?php endforeach; ?>
     </ul>
@@ -26,8 +26,8 @@
             <li>
                 <strong><?= $esc($day['title']) ?></strong>
                 <?php if ($day['words']): ?>
-                    <?php $esWords = array_column($unit['items'], 'es', 'en'); ?>
-                    <span> · <?= $esc(implode(', ', array_map(static fn($v) => $esWords[$v], $day['words']))) ?></span>
+                    <?php $words = array_column($unit['items'], $videoLanguage, 'en'); ?>
+                    <span> · <?= $esc(implode(', ', array_map(static fn($v) => $words[$v], $day['words']))) ?></span>
                 <?php endif; ?>
             </li>
         <?php endforeach; ?>

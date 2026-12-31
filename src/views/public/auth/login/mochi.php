@@ -15,11 +15,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $language=\App\Services\MochiHome::language();
 $english=$language==='en';
 // Keep the selected interface language on redirects, including a child's verified exit.
-if (($_COOKIE['mochi_lang'] ?? null) !== $language && isset($_GET['lang'])) {
-    setcookie('mochi_lang', $language, [
-        'expires'=>time()+31536000, 'path'=>'/', 'secure'=>true, 'httponly'=>true, 'samesite'=>'Lax'
-    ]);
-}
+if (isset($_GET['lang'])) \App\Services\MochiHome::rememberLanguage($language);
 $t=static fn(string $es,string $en)=>$english?$en:$es;
 if (!in_array($method, ['GET','POST'], true)) {
     header('Allow: GET, POST');

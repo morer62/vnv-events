@@ -186,6 +186,32 @@ async function create(p,name){
   await child.goto('/login');
   await child.locator('.child-home').waitFor();
   assert.equal(await child.locator('a').count(),0);
+  // The dashboard language belongs to the adult. Only a profile save changes the child’s language.
+  await press(parent,'.menu-toggle');
+  await press(parent,'.panel-language [lang=en]');
+  await parent.locator('html[lang=en] .profile').waitFor();
+  await checkWidth(parent);
+  assert.equal(await card.locator('[name=language]').inputValue(),'es');
+  await card.locator('summary').filter({hasText:'Edit profile'}).click();
+  await card.locator('[name=language]').selectOption('en');
+  await card.locator('button[value=profile]').click();
+  await child.locator('html[lang=en] .tile-games').waitFor();
+  await child.getByRole('button',{name:'Hi, Perfil B!'}).waitFor();
+  await child.waitForFunction(()=>window.guide.includes('Hi, Perfil B!'));
+  await press(child,'.tile-games');
+  await press(child,'[data-game="memoria"]');
+  await child.frameLocator('iframe').locator('html[lang=en] #volver').waitFor();
+  await admin.locator('#families .child-language [name=language]').selectOption('es');
+  await admin.locator('#families button[value=profile-language]').click();
+  await child.frameLocator('iframe').locator('html[lang=es] #volver').waitFor();
+  await child.frameLocator('iframe').locator('#volver').click();
+  await child.locator('.child-shelf').waitFor();
+  await press(child,'#home');
+  await press(parent,'.menu-toggle');
+  await press(parent,'.panel-language [lang=es]');
+  await parent.locator('html[lang=es] .profile').waitFor();
+  await child.evaluate(()=>window.guide=[]);
+  await child.reload();
   const greeting=child.getByRole('button',{name:'¡Hola, Perfil B!'});
   await greeting.waitFor();
   for (let i=0;i<5;i++) await greeting.tap();
@@ -210,6 +236,17 @@ async function create(p,name){
   await child.locator('.dj-record').tap();
   await child.locator('.dj-white').first().tap();
   await child.locator('.dj-black').first().tap();
+  // Changing locale while recording must preserve the take and update the controls.
+  const changeLanguage=async lang=>{
+    await admin.locator('#families .child-language [name=language]').selectOption(lang);
+    await admin.locator('#families button[value=profile-language]').click();
+    await child.locator('html[lang="'+lang+'"] body').waitFor();
+  };
+  await changeLanguage('en');
+  await child.locator('.dj-record').filter({hasText:'Stop'}).waitFor();
+  assert.equal(await child.locator('.dj-booth').getAttribute('data-mode'),'record');
+  await changeLanguage('es');
+  await child.locator('.dj-record').filter({hasText:'Detener'}).waitFor();
   await child.locator('.dj-record').tap();
   await child.locator('.dj-instrument').nth(1).tap();
   await child.locator('.dj-record').tap();
@@ -246,7 +283,12 @@ async function create(p,name){
   await press(child,'.circle-card:nth-child(1)');
   await workshop.locator('.bola').first().tap();
   await workshop.locator('canvas').tap();
-  await workshop.locator('#li').tap();
+  await workshop.locator('canvas').evaluate(c=>c.dataset.test='same');
+  await changeLanguage('en');
+  await workshop.locator('#li[aria-label=Done]').waitFor();
+  assert.equal(await workshop.locator('canvas').getAttribute('data-test'),'same');
+  await changeLanguage('es');
+  await workshop.locator('#li[aria-label=Listo]').tap();
   await workshop.locator('.bien button').first().tap();
   await workshop.locator('#v').tap();
   await child.locator('.circle-card').first().waitFor();

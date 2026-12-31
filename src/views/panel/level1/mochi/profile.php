@@ -1,16 +1,11 @@
 <?php
 $id = (int)$p['id'];
-$learning = $service->learning($ownerId, $id);
+$learning = $service->learning($ownerId, $id, null, null, $videoLanguage);
 $day = max(1, min(count($unit['days']), (int)$learning['day']));
 $completed = (int)$learning['completed'];
 $attempts = (int)$learning['attempts'];
 $results = ['independent' => $panelText('Sin ayuda','Independently'), 'assisted' => $panelText('Con ayuda','With help'), 'repeated' => $panelText('Con repetición','With repetition'), 'practice' => $panelText('Por practicar','To practice')];
 $recommendation = $learning['recommendation'];
-if (!$panelEnglish && $p['language'] === 'en') {
-    $recommendation = $recommendation === 'Try the next story together.'
-        ? 'Exploren juntos la siguiente historia.'
-        : str_replace(['Practice “', '” with a real object or picture.'], ['Practiquen «', '» con un objeto o una imagen.'], $recommendation);
-}
 ?>
 <article class="card profile" id="profile-<?= $id ?>" data-color="<?= $esc($p['color']??'blue') ?>">
     <header>
@@ -69,12 +64,13 @@ if (!$panelEnglish && $p['language'] === 'en') {
             <label><?= $panelText('Nombre o apodo','Name or nickname') ?><input name="display_name" value="<?= $esc($p['display_name']) ?>" required maxlength="80"></label>
             <?php if ($families): $fields=$p; require __DIR__.'/child-fields.php'; endif; ?>
             <div class="fields">
-                <label><?= $panelText('Idioma','Language') ?>
-                    <select name="language">
+                <label><?= $panelText('Idioma del niño','Child’s language') ?>
+                    <select name="language" aria-describedby="language-help-<?= $id ?>">
                         <option value="es" <?= $p['language'] === 'es' ? 'selected' : '' ?>><?= $panelText('Español','Spanish') ?></option>
                         <option value="en" <?= $p['language'] === 'en' ? 'selected' : '' ?>><?= $panelText('Inglés','English') ?></option>
                     </select>
                 </label>
+                <p class="muted" id="language-help-<?= $id ?>"><?= $panelText('Este idioma se usa en los juegos, los cuentos y la voz de Mochi.','Mochi uses this language for games, stories and spoken instructions.') ?></p>
                 <label><?= $panelText('Etapa de aprendizaje','Learning stage') ?>
                     <select name="step">
                         <?php foreach (['M1', 'M2', 'M3'] as $step): ?>
@@ -107,7 +103,7 @@ if (!$panelEnglish && $p['language'] === 'en') {
                     <input type="hidden" name="creation_id" value="<?= (int)$entry['id'] ?>">
                     <?php if ($entry['kind']==='paint'): ?>
                         <img class="drawing-thumb" src="<?= $url('panel/mochi?profile='.$id.'&creation='.$entry['id']) ?>" width="110" height="110" alt="">
-                        <label><?= $en?'What did they say it was? Give it a title.':'¿Qué te dijo que era? Ponle título.' ?>
+                        <label><?= $panelText('¿Qué te dijo que era? Ponle título.','What did they say it was? Give it a title.') ?>
                             <input name="title" maxlength="70" value="<?= $esc($entry['label']) ?>" required>
                         </label>
                         <button class="button alt" name="action" value="title-creation"><?= $panelText('Guardar título','Save title') ?></button>

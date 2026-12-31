@@ -7,7 +7,8 @@
   const status=form.querySelector('[role=status]');
   const fields=form.querySelector('.draw-regions');
   const size=480;
-  const labels=['Rojo','Naranja','Amarillo','Verde','Azul','Morado','Rosa','Marrón','Negro','Blanco'];
+  const t=(es,en)=>document.documentElement.lang==='en'?en:es;
+  const labels=t(['Rojo','Naranja','Amarillo','Verde','Azul','Morado','Rosa','Marrón','Negro','Blanco'],['Red','Orange','Yellow','Green','Blue','Purple','Pink','Brown','Black','White']);
   let parts=[];
   function outline(pixels) {
     const edges=new Map();
@@ -65,16 +66,17 @@
     const group=document.createElement('fieldset');
     group.className='fields';
     const legend=document.createElement('legend');
-    legend.textContent='Parte '+(index+1);
+    legend.textContent=t('Parte ','Part ')+(index+1);
     group.append(legend);
-    for(const title of ['Nombre en español','Name in English','Primer color','Segundo color']) {
+    const titles=[t('Nombre en español','Name in Spanish'),t('Nombre en inglés','Name in English'),t('Primer color','First color'),t('Segundo color','Second color')];
+    for(const [i,title] of titles.entries()) {
       const label=document.createElement('label');
       label.textContent=title;
-      const input=document.createElement(title.includes('color')?'select':'input');
+      const input=document.createElement(i>=2?'select':'input');
       input.required=true;
       if(input.tagName==='SELECT') {
         labels.forEach((name,i)=>input.add(new Option(name,i)));
-        input.value=title==='Primer color'?'2':'4';
+        input.value=i===2?'2':'4';
       } else input.maxLength=50;
       label.append(input);
       group.append(label);
@@ -108,20 +110,20 @@
       bitmap.close();
       const regions=detect();
       if (regions.length<4 || regions.length>8) {
-        status.textContent='Encontré '+regions.length+' zonas. Usa un dibujo con 4 a 8 áreas grandes y cerradas.';
+        status.textContent=t('Encontré '+regions.length+' zonas. Usa un dibujo con 4 a 8 áreas grandes y cerradas.', 'Found '+regions.length+' areas. Choose a drawing with 4 to 8 large enclosed areas.');
         return;
       }
       parts=regions;
       fields.append(...parts.map(describe));
-      status.textContent=parts.length+' partes. Nombra cada una y elige dos colores.';
+      status.textContent=parts.length+t(' partes. Nombra cada una y elige dos colores.',' parts. Name each one and choose two colors.');
     } catch {
-      status.textContent='Elige un PNG, JPG o WebP de hasta 4 MB.';
+      status.textContent=t('Elige un PNG, JPG o WebP de hasta 4 MB.','Choose a PNG, JPG or WebP up to 4 MB.');
     }
   });
   form.addEventListener('submit',event=>{
     if (!parts.length) {
       event.preventDefault();
-      status.textContent='Primero selecciona un dibujo con 4 a 8 partes.';
+      status.textContent=t('Primero selecciona un dibujo con 4 a 8 partes.','First choose a drawing with 4 to 8 parts.');
       return;
     }
     const regions=parts.map((part,i)=>{
@@ -130,7 +132,7 @@
     });
     if (regions.some(p=>p.colors[0]===p.colors[1])) {
       event.preventDefault();
-      status.textContent='Elige dos colores distintos para cada parte.';
+      status.textContent=t('Elige dos colores distintos para cada parte.','Choose two different colors for each part.');
       return;
     }
     form.elements.regions.value=JSON.stringify(regions);

@@ -32,7 +32,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         </div>
     </section>
     <?php endif; ?>
-    <?php $missions=$metrics['missions']; $lang=(int)($p['language']==='en'); ?>
+    <?php $missions=$metrics['missions']; $lang=(int)$panelEnglish; ?>
     <section class="reading-summary">
         <h4><?= $en?'Reading and counting':'Leyendo y contando' ?></h4>
         <?php if ($missions['favorite']): ?>
@@ -48,9 +48,9 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
     </section>
     <section class="home-practice">
         <h4><?= $en?'At home':'Para hacer en casa' ?></h4>
-        <p><?= $esc($metrics['phrase']) ?></p>
+        <p lang="<?= $esc($p['language']) ?>"><?= $esc($metrics['phrase']) ?></p>
         <?php if ($latest=$missions['latest']): ?>
-            <p><?= $esc($latest['target']) ?> · <?= $esc($metrics['missions']['games'][$latest['game']]['home'][$lang]) ?></p>
+            <p><span lang="<?= $esc($p['language']) ?>"><?= $esc($latest['target']) ?></span> · <?= $esc($metrics['missions']['games'][$latest['game']]['home'][$lang]) ?></p>
         <?php endif ?>
     </section>
     <section>
@@ -61,7 +61,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
                 <input type="hidden" name="profile_id" value="<?= $id ?>">
                 <input type="hidden" name="action" value="review">
                 <input type="hidden" name="word" value="<?= $esc($word) ?>">
-                <strong><?= $esc($word) ?></strong>
+                <strong lang="<?= $esc($p['language']) ?>"><?= $esc($word) ?></strong>
                 <?php foreach ($labels as $n=>$caption): ?>
                     <button class="button alt" name="result" value="<?= $n ?>" aria-pressed="<?= ($metrics['words'][$word]['review']??null)===$n?'true':'false' ?>"><?= $caption ?></button>
                 <?php endforeach; ?>
@@ -72,7 +72,7 @@ $labels=$en?['Not yet','With help','Independently']:['Todavía no','Con ayuda','
         <h4><?= $en?'Their words':'Sus palabras' ?></h4>
         <div class="word-cloud">
             <?php foreach ($metrics['words'] as $word=>$status): ?>
-                <span data-level="<?= $status['review']===null?($status['practiced']?1:0):1+$status['review'] ?>"><?= $esc($word) ?></span>
+                <span lang="<?= $esc($p['language']) ?>" data-level="<?= $status['review']===null?($status['practiced']?1:0):1+$status['review'] ?>"><?= $esc($word) ?></span>
             <?php endforeach; ?>
         </div>
     </section>

@@ -21,7 +21,7 @@ if (parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/' && $base!=='/') {
 header('X-Robots-Tag: index, follow');
 header('Permissions-Policy: camera=(), microphone=(self), geolocation=()');
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
-setcookie('mochi_lang',$lang,['path'=>'/','expires'=>time()+31536000,'secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+MochiHome::rememberLanguage($lang);
 $t=static fn(string $es,string $enText): string=>$en?$enText:$es;
 $path=static fn(string $url):string=>htmlspecialchars($base.$url,ENT_QUOTES,'UTF-8');
 $canonical=$origin.'/'.$lang;

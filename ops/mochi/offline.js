@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-device-1';
+const cacheName = 'mochi-player-locale-1';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
@@ -21,8 +21,8 @@ function gamePage(key,lang) {
 async function prepare(lang,files) {
   const cache = await caches.open(cacheName);
   const paths = [...files,'theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
-    'workshop.css?v=paint-1','draw-art.js?v=4','workshop.js?v=device-1',
-    'levels.css?v=lot-4','listen.js?v=guided','friends.js?v=scale-1','level-runtime.js?v=device-1',
+    'workshop.css?v=paint-1','draw-art.js?v=4','workshop.js?v=locale-1',
+    'levels.css?v=lot-4','listen.js?v=guided','friends.js?v=scale-1','level-runtime.js?v=locale-1',
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',
     'arcade-scene.js?v=lot-4','arcade-scene.js?v=patrol-1','matter.js?v=0.20.0',
     ...gameKeys.filter(key=>!['stars','blocks','bouncing-ball','color-balloons'].includes(key))
@@ -51,7 +51,7 @@ async function prepare(lang,files) {
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for (const name of await caches.keys()) {
-    if (name.startsWith('mochi-player-device-') && name!==cacheName) await caches.delete(name);
+    if (name.startsWith('mochi-player-') && name!==cacheName) await caches.delete(name);
   }
   await self.clients.claim();
 })()));
