@@ -343,16 +343,25 @@ async function create(p,name){
   const sqlite=new DatabaseSync(db);
   sqlite.exec(`INSERT INTO mochi_game_levels(profile_id,game,level,stars,losses)
     SELECT id,'stars',4,3,0 FROM mochi_child_profiles WHERE display_name='Perfil B'`);
+  await child.addInitScript(()=>{
+    if (new URL(location.href).searchParams.get('game')!=='stars') return;
+    document.addEventListener('DOMContentLoaded',()=>{
+      const createPatrol=window.MochiStarPatrol;
+      window.MochiStarPatrol=options=>{
+        const patrol=createPatrol(options);
+        window.patrolState=patrol.state;
+        return patrol;
+      };
+    },{once:true});
+  });
   for(const i of [1,2,3,4,5,6,7,8,9,12,13,14,15]) {
     const card=child.locator('.circle-card:nth-child('+i+')');
     const gameKey=await card.getAttribute('data-game');
     await card.click();
     const game=child.frameLocator('iframe');
     if (gameKey==='stars') {
-      // Keep the targets on the ship's path so level five can finish without steering.
       await child.setViewportSize({width:390,height:756});
       await game.locator('#jugar').filter({hasText:'nivel 5'}).waitFor();
-      await game.locator('#c').evaluate(()=>{ Math.random=()=>0.5; });
     }
     await game.locator('#jugar').click();
     await game.locator('body:not(.menu) #c').waitFor();
@@ -361,7 +370,25 @@ async function create(p,name){
     assert.notEqual(await game.locator('#mon').textContent(),'');
     assert(await game.locator('canvas#c').evaluate(c=>c.width>0&&c.height>0));
     if (gameKey==='stars') {
-      await game.locator('#fin.on #sig').waitFor({timeout:65000});
+      // Standing still must lose. On retry, steer the actual canvas with pointer events.
+      await game.locator('#fin.on #otra').waitFor({timeout:26000});
+      assert.equal(await game.locator('#sig').isVisible(),false);
+      await game.locator('#otra').click();
+      await game.locator('#c').evaluate(canvas=>{
+        const steering=setInterval(()=>{
+          if (document.querySelector('#fin.on')) {
+            clearInterval(steering);
+            return;
+          }
+          const target=window.patrolState.targets[0];
+          if (target) canvas.dispatchEvent(new PointerEvent('pointermove',{
+            clientX:target.x,clientY:innerHeight*.68
+          }));
+        },220);
+      });
+      await game.locator('#mon').filter({hasText:'Jefe'}).waitFor({timeout:70000});
+      await game.locator('#fin.on #sig').waitFor({timeout:45000});
+      assert.equal(await game.locator('#barra').evaluate(bar=>bar.style.width),'100%');
       await game.locator('#sig').click();
       await game.locator('#lugar').filter({hasText:'6'}).waitFor();
       await game.locator('#c').evaluate(c=>new Promise(resolve=>requestAnimationFrame(resolve)));

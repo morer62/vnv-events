@@ -684,7 +684,7 @@
       const h = innerHeight,
         i = n - 1,
         w = (i / AJ.porMundo) | 0;
-      return { x: w * AN + 120 + (i % AJ.porMundo) * 213, y: h * (0.53 + [0.07, -0.07, 0.05, -0.06][i % 4]) };
+      return { x: w * AN + 120 + (i % AJ.porMundo) * 213, y: h * (0.53 + [0.07, -0.07, 0.05, -0.06, 0][i % AJ.porMundo]) };
     };
     function pintaMapa() {
       const L = $('lienzo'),

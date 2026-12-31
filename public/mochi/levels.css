@@ -922,4 +922,9 @@ button[hidden],
   text-align:center;
   pointer-events:none;
 }
+body.stars #challenge {
+  top: auto;
+  bottom: 50px;
+  font-size: clamp(16px, 4vw, 25px);
+}
 .menu #challenge, body:has(.capa.on) #challenge { display:none; }

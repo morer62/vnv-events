@@ -35,7 +35,7 @@ const mochiChallenges = {
     [3, '¡Lluvia de meteoros!', 'Meteor rain!', { rain: true }],
     [4, '¡Naves en fila!', 'Ships in line!', { line: true }],
     [6, '¡Escudo espacial!', 'Space shield!', { shield: true }],
-    [8, '¡El gran jefe!', 'The big boss!', { boss: true }],
+    [8, '¡Ataque en abanico!', 'Spread attack!', { fan: true }],
   ],
 };
 
@@ -61,7 +61,10 @@ window.MochiDifficulty = (LANG, game) => {
     }
     return (SM[n] = r);
   }
-  const nomS = (n) => sabor(n)[LANG] || '';
+  const nomS = (n) => {
+    if (game === 'stars' && n <= 2) return LANG === 'es' ? '¡Mueve la nave!' : 'Move your ship!';
+    return sabor(n)[LANG] || '';
+  };
   let SAB = mochiChallenges[game];
   let GRAN = {};
   return {
