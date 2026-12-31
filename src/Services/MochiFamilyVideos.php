@@ -34,32 +34,10 @@ final class MochiFamilyVideos
             ->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     }
 
-    private function platform(): array
-    {
-        $episodes=(new MochiPrograms($this->db))->catalog();
-        $archive=dirname(__DIR__,3).'/private/learning-media';
-        $titles=[
-            'animales-muestra'=>['El perro y el gato','The dog and the cat'],
-            'animales'=>['50 animales con Mochi','50 animals with Mochi'],
-            'semana-1'=>['La merienda','Snack time'],
-            'semana-2'=>['Los colores de la mesa','Colors at the table'],
-            'semana-3'=>['Comer y beber','Eating and drinking'],
-            'semana-4'=>['Pedir con cariño','Asking politely'],
-            'semana-5'=>['Tamaños y cantidades','Sizes and amounts'],
-            'semana-6'=>['Repaso en la cocina','Review in the kitchen'],
-            'semana-7'=>['Un picnic en el parque','A picnic in the park'],
-        ];
-        foreach ($titles as $id=>$title) {
-            if (!is_file($archive.'/'.$id.'.mp4')) continue;
-            $episodes[]=['id'=>$id,'title'=>$title,'words'=>[[],[]],'art'=>['videos'],'legacy'=>true];
-        }
-        return $episodes;
-    }
-
     public function catalog(int $owner): array
     {
         $items=[];
-        foreach ($this->platform() as $episode) {
+        foreach ((new MochiPrograms($this->db))->catalog() as $episode) {
             $items[$episode['id']]=$episode;
         }
         $q=$this->db->prepare("SELECT * FROM mochi_family_videos WHERE owner_id=? AND status='saved' ORDER BY created_at DESC");
@@ -73,6 +51,23 @@ final class MochiFamilyVideos
         (new MochiFamilyService($this->db))->child($owner,$profile);
         if (!isset($this->catalog($owner)[$key])) throw new DomainException('Video unavailable.');
         $this->setEnabled($profile,$key,$enabled);
+    }
+
+    public function setSpeechLanguages(int $owner,int $profile,string $language): void
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        if (!in_array($language,['es','en','both'],true)) throw new DomainException('Invalid language.');
+        $this->db->beginTransaction();
+        try {
+            foreach ((new MochiPrograms($this->db))->catalog() as $item) {
+                if (!isset($item['language'])) continue;
+                $this->setEnabled($profile,$item['id'],$language==='both' || $item['language']===$language);
+            }
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
     }
 
     private function setEnabled(int $profile,string $key,bool $enabled): void
@@ -94,7 +89,7 @@ final class MochiFamilyVideos
     public function weekly(int $profile,array $progress): array
     {
         $options=$this->options($profile);
-        return array_values(array_filter($this->platform(),fn($item)=>!empty($options[$item['id']]['enabled'])));
+        return array_values(array_filter((new MochiPrograms($this->db))->catalog(),fn($item)=>!empty($options[$item['id']]['enabled'])));
     }
     public function limits(int $owner): array
     {
@@ -328,10 +323,11 @@ final class MochiFamilyVideos
             throw new DomainException('Video unavailable.');
         }
         header('Cache-Control: private, no-store');
-        if (!empty($video['legacy'])) MochiPrograms::stream(dirname(__DIR__,3).'/private/learning-media/'.$id.'.mp4');
+        if (isset($video['language']) && preg_match('/^mochi-speech-(?:0[1-9]|1[0-2])-[01]$/D',$id)) {
+            MochiPrograms::stream(dirname(__DIR__,3).'/private/learning-media/'.$id.'.mp4');
+        }
         if (isset($video['file'])) (new MochiPrograms($this->db))->serve($video['file']);
-        if (!preg_match('/^episode-[0-9]+$/D',$id)) throw new DomainException('Video unavailable.');
-        MochiPrograms::stream(dirname(__DIR__,2).'/public/mochi/videos/'.$id.'-'.(int)($language===1).'.mp4');
+        throw new DomainException('Video unavailable.');
     }
 
     public function childMedia(int $owner,int $profile,string $id,string $part): never
@@ -398,7 +394,10 @@ final class MochiFamilyVideos
         (new MochiFamilyService($this->db))->child($owner,$profile);
         $this->db->beginTransaction();
         try {
-            foreach ($keys as $key) $this->setEnabled($profile,$key,$enabled);
+            $catalog=$this->catalog($owner);
+            foreach ($keys as $key) {
+                if (isset($catalog[$key])) $this->setEnabled($profile,$key,$enabled);
+            }
             $this->db->commit();
         } catch (\Throwable $error) {
             $this->db->rollBack();

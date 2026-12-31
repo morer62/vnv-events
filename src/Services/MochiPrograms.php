@@ -17,7 +17,14 @@ final class MochiPrograms
 
     public function catalog(): array
     {
-        $videos=self::episodes();
+        $videos=json_decode(file_get_contents(dirname(__DIR__,2).'/content/mochi/speech-videos.json'),true,512,JSON_THROW_ON_ERROR);
+        foreach ($videos as &$video) {
+            // Each recording has its own approval, playback position and title, independent of the UI language.
+            $video['title']=[$video['title'],$video['title']];
+            $video['art']=[$video['id']];
+            $video['words']=[[],[]];
+        }
+        unset($video);
         $custom=$this->db->query("SELECT data FROM mochi_programs WHERE type='episode' ORDER BY id");
         foreach ($custom as $row) $videos[]=json_decode($row['data'],true,512,JSON_THROW_ON_ERROR);
         return $videos;
@@ -25,7 +32,7 @@ final class MochiPrograms
 
     public function available(array $progress,array $hidden=[]): array
     {
-        $videos=array_values(array_filter($this->catalog(),fn($video)=>!in_array($video['id'],$hidden,true)));
+        $videos=array_values(array_filter(self::episodes(),fn($video)=>!in_array($video['id'],$hidden,true)));
         $available=[];
         foreach (array_chunk($videos,5) as $week) {
             if (count($week)<5 && !$hidden) break;

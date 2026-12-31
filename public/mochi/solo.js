@@ -537,6 +537,7 @@
   };
   async function preparePlayer() {
     if (!navigator.serviceWorker || !window.isSecureContext) return;
+    if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone) return;
     try {
       const registration = await navigator.serviceWorker.register(base+'mochi-play?worker=1', {
         scope:base+'mochi-play', updateViaCache:'none'
@@ -1000,6 +1001,11 @@
           const art=artwork(episode.art?.[0]||'videos');
           if (isFamily) art.src=base+'mochi-play?family_video='+episode.id+'&part=cover';
           const card=add(episode.id,t(...episode.title),art);
+          if (episode.language) {
+            card.lang=episode.language;
+            card.classList.add('speech-video');
+            card.append(node('span','speech-language',episode.language==='es'?'Español':'English'));
+          }
           card.dataset.video=episode.id;
           if (isFamily) card.firstChild.append(node('span','family-heart','♥'));
           if (episode.resume) card.classList.add('resume');

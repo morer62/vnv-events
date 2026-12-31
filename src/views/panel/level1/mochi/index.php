@@ -319,14 +319,15 @@ if ($admin) {
 <!doctype html>
 <html lang="<?= $videoLanguage ?>">
 <head>
+    <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · <?= $panelText('Panel familiar','Family dashboard') ?></title>
     <link rel="stylesheet" href="<?= $url('mochi/parents.css?v=locale-1') ?>">
     <?php if ($families): ?>
-        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
-        <script defer src="<?= $url('mochi/family-videos.js?v=approvals-1') ?>"></script>
+        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=speech-2') ?>">
+        <script defer src="<?= $url('mochi/family-videos.js?v=speech-2') ?>"></script>
         <script defer src="<?= $url('mochi/game-levels.js?v=1') ?>"></script>
         <script defer src="<?= $url('mochi/ink.js?v=5') ?>"></script>
         <script defer src="<?= $url('mochi/draw-art.js?v=4') ?>"></script>

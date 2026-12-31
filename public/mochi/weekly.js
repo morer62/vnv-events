@@ -15,17 +15,7 @@
     const media=part=>base+'mochi-play?family_video='+episode.id+'&part='+part;
     video.poster=episode.family?media('cover'):artwork(episode.art[0]).src;
     video.src=episode.family?media('clip'):ui.approved?base+'mochi-play?episode='+encodeURIComponent(episode.id):base+'mochi/videos/preview-'+lang+'.mp4';
-    if (episode.legacy) {
-      const name=episode.id.startsWith('semana-')?episode.id+'-miniatura':'animales';
-      video.poster=base+'mochi/videos/'+name+'.png';
-      const captions=node('track');
-      captions.kind='captions';
-      captions.srclang='es';
-      captions.label='Español';
-      captions.src=base+'mochi/videos/'+episode.id+'.vtt';
-      captions.default=lang===0;
-      video.append(captions);
-    }
+    if (episode.language) video.lang=episode.language;
     if (episode.resume) video.addEventListener('loadedmetadata',()=>{
       if (episode.resume<video.duration) video.currentTime=episode.resume;
     },{once:true});

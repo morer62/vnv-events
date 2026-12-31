@@ -32,6 +32,8 @@ try {
         $id=(string)($input['id']??'');
         if ($action==='toggle' && is_bool($input['enabled']??null)) {
             $library->toggle($ownerId,(int)$input['profile'],$id,$input['enabled']);
+        } elseif ($action==='speech-language') {
+            $library->setSpeechLanguages($ownerId,(int)$input['profile'],(string)($input['language']??''));
         } elseif (in_array($action,['suggest','suggestion'],true)) {
             $suggestions=new \App\Services\MochiVideoSuggestions((new \App\Repositories\Connection())->pdo());
             if ($action==='suggest') {

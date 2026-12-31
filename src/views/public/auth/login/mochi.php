@@ -159,6 +159,7 @@ $passwordField = static function (string $id, string $label, bool $new) use ($es
 <!doctype html>
 <html lang="<?= $esc($language) ?>">
 <head>
+    <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $esc($title) ?> · Mochi</title>

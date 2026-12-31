@@ -97,13 +97,14 @@ header('Cache-Control: private, no-store');
 <!doctype html>
 <html lang="<?= $videoLanguage ?>">
 <head>
+    <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · <?= $sections[$section][0]??$kids ?></title>
     <?php if ($section==='videos'): ?>
-        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=approvals-1') ?>">
-        <script defer src="<?= $url('mochi/family-videos.js?v=space-1') ?>"></script>
+        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=speech-2') ?>">
+        <script defer src="<?= $url('mochi/family-videos.js?v=speech-2') ?>"></script>
     <?php endif ?>
     <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=path-2') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>

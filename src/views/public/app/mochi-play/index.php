@@ -66,6 +66,7 @@ $csrf = MochiPlaySite::csrf();
 <!doctype html>
 <html lang="en">
 <head>
+    <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><title>Mochi Play</title>
 <style>

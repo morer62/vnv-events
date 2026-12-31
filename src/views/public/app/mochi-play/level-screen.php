@@ -23,6 +23,7 @@ header('Cache-Control: private, no-store');
 <!doctype html>
 <html lang="<?= $english ? 'en' : 'es' ?>">
 <head>
+    <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= htmlspecialchars(\App\Services\MochiGameLevels::NAMES[$game][(int)$english],ENT_QUOTES,'UTF-8') ?> · Mochi</title>

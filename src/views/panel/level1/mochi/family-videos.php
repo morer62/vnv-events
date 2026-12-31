@@ -20,6 +20,24 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
             <button type="button" class="button alt fv-record" data-upload="record"><?= $translate('Grabar ahora','Record now') ?></button>
         </div>
     </div>
+    <details class="fv-languages">
+        <summary><?= $translate('Elegir idioma para los 12 episodios','Choose a language for all 12 episodes') ?></summary>
+        <p><?= $translate('Aplica la selección a los videos de Mochi. También puedes activar cada video por separado.',
+            'Apply your choice to the Mochi videos. You can also turn on individual videos.') ?></p>
+        <?php foreach ($profiles as $profile): ?>
+            <form class="fv-buttons" data-speech-profile="<?= (int)$profile['id'] ?>">
+                <label><?= $esc($profile['display_name']) ?>
+                    <select name="language" required>
+                        <option value=""><?= $translate('Elige un idioma','Choose a language') ?></option>
+                        <option value="es">Español</option>
+                        <option value="en">English</option>
+                        <option value="both"><?= $translate('Ambos','Both') ?></option>
+                    </select>
+                </label>
+                <button class="button" type="submit"><?= $translate('Aplicar','Apply') ?></button>
+            </form>
+        <?php endforeach; ?>
+    </details>
     <div class="fv-tabs">
         <button type="button" data-filter="approved" aria-pressed="true"><?= $translate('Lo que ven mis hijos','What my kids see') ?></button>
         <button type="button" data-filter="pending" aria-pressed="false"><?= $translate('Para aprobar','To approve') ?></button>
@@ -151,17 +169,17 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
         <?php foreach ($catalog as $id=>$video):
             if (isset($video['owner_id'])) continue;
             $title=$video['title'][(int)$en];
-            $cover=!empty($video['legacy'])?$url('mochi/videos/'.(str_starts_with($id,'semana-')?$id.'-miniatura':'animales').'.png'):(isset($video['file'])?$url('mochi-play?media='.$video['file']):$url('mochi/art/'.$video['art'][0].'.webp'));
+            $cover=isset($video['file'])?$url('mochi-play?media='.$video['file']):$url('mochi/art/'.$video['art'][0].'.webp');
         ?>
             <article class="fv-item" data-kind="mochi" data-id="<?= $esc($id) ?>">
                 <div class="fv-cover">
                     <img src="<?= $cover ?>" loading="lazy" alt="">
-                    <span><?= !empty($video['legacy'])?($id==='animales'?'25 min':($id==='animales-muestra'?'1 min':'15 min')):(isset($video['file'])?'2–3 min':'2:15') ?></span>
+                    <span><?= isset($video['duration'])?$duration($video['duration']):'2–3 min' ?></span>
                 </div>
                 <div class="fv-info">
-                    <small>Mochi</small>
-                    <h3><?= $esc($title) ?></h3>
-                    <video controls playsinline preload="none" poster="<?= $cover ?>" src="<?= $url('panel/mochi?family_video=media&platform=1&id='.rawurlencode($id).'&lang='.(int)$en) ?>"></video>
+                    <small>Mochi<?php if (isset($video['language'])): ?> · <?= $video['language']==='es'?'Español':'English' ?> · <?= $duration($video['duration']) ?><?php endif; ?></small>
+                    <h3 lang="<?= $video['language']??$videoLanguage ?>"><?= $esc($title) ?></h3>
+                    <video controls playsinline preload="none" poster="<?= $cover ?>" src="<?= $url('panel/mochi?family_video=media&platform=1&id='.rawurlencode($id).'&lang='.(int)(($video['language']??$videoLanguage)==='en')) ?>"></video>
                     <?php require __DIR__.'/family-switches.php'; ?>
                 </div>
             </article>
