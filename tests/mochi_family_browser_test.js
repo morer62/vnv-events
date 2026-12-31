@@ -166,6 +166,12 @@ async function create(p,name){
       return start.call(this,at,...args);
     };
     window.guide=[];
+    window.narration=[];
+    const play=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args) {
+      if (args.length===3 && this.buffer?.duration>300) window.narration.push(args.slice(1));
+      return play.apply(this,args);
+    };
     window.ReactNativeWebView={postMessage(raw) {
       const msg=JSON.parse(raw);
       if(msg.type==='mochi-speech') window.guide.push(msg.text);
@@ -219,8 +225,11 @@ async function create(p,name){
   await saved(()=>press(parent,'[data-field=language][data-value=en]'));
   await child.locator('html[lang=en] .tile-games').waitFor();
   await child.getByRole('button',{name:'Hi, Perfil B!'}).waitFor();
+  await child.getByRole('button',{name:'Hi, Perfil B!'}).tap();
   await child.waitForFunction(()=>window.guide.includes('Hi, Perfil B!'));
   await press(child,'.tile-games');
+  await child.waitForFunction(()=>window.narration.some(([offset])=>offset===window.MochiNarration.en.adventures[0]));
+  assert(!await child.evaluate(()=>window.guide.includes('Adventures')));
   await press(child,'[data-game="memoria"]');
   await child.frameLocator('iframe').locator('html[lang=en] #volver').waitFor();
   await admin.locator('#families .child-language [name=language]').selectOption('es');
@@ -241,9 +250,11 @@ async function create(p,name){
   assert.deepEqual(await child.evaluate(()=>window.guide.filter(Boolean)),['¡Hola, Perfil B!']);
   await saved(()=>guide.uncheck());
   await child.waitForFunction(()=>window.guide.at(-1)==='',null,{timeout:9000});
+  const beforeMute=await child.evaluate(()=>window.narration.length);
   await greeting.click();
   assert.equal(await child.evaluate(()=>window.guide.at(-1)),'');
   await press(child,'.tile-studio');
+  assert.equal(await child.evaluate(()=>window.narration.length),beforeMute);
   assert.equal(await child.locator('.circle-card').count(),5);
   await press(child,'.circle-card:nth-child(5)');
   await child.locator('.dj-booth').waitFor();
