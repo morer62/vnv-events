@@ -126,8 +126,8 @@ final class MochiSoloService
         if ($row['status']!=='ACTIVE') throw new DomainException('Session unavailable.');
         $service=new MochiWorkshop($this->db());
         $profile=(int)$row['profile_id'];
-        if ($action==='view') $service->photo($profile,(int)($data['id']??0));
-        $allowed=['paint'=>['paint'],'write'=>['practice'],'numbers'=>['practice'],'science'=>['photo','steps','finish','restart']];
+        if ($action==='view' && $state['phase']==='STUDIO' && $state['content']==='science') $service->photo($profile,(int)($data['id']??0));
+        $allowed=['paint'=>['paint'],'write'=>['practice'],'numbers'=>['practice']];
         if ($state['phase']!=='STUDIO' || ($action!=='open' && !in_array($action,$allowed[$state['content']]??[],true))) {
             throw new DomainException('Workshop unavailable.');
         }
@@ -389,7 +389,11 @@ final class MochiSoloService
                 }
                 $state['drawing_scope']=MochiDrawings::scope($row);
                 if (($state['content']??'')==='paint') $state['drawing_templates']??=(new MochiDrawingTemplates($this->db()))->all();
-                $state['album']=(new MochiAlbum($this->db()))->items($profile,($state['content']??'')==='album');
+                unset($state['album']);
+                if (($state['content']??'')==='album') $action='home';
+                if (($state['content']??'')==='science') {
+                    $state['science']=(new MochiWorkshop($this->db()))->open($profile);
+                } else unset($state['science']);
                 $state['words']=[];
                 foreach (array_slice($state['episodes'],-5) as $episode) {
                     foreach ($episode['words'][$locale] as $i=>$word) {
@@ -835,7 +839,7 @@ final class MochiSoloService
         }
         if (isset($s['time']) && $s['phase']==='HOME') {
             if ($key==='bedtime') $key=$s['books'][0]['id'];
-            if (in_array($key,['paint','letters','write','album','dj','science','numbers'],true)) {
+            if (in_array($key,['paint','letters','write','dj','science','numbers'],true)) {
                 $s['phase']='STUDIO';
                 $s['content']=$key;
                 $s['voice_used']=false;

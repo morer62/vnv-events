@@ -8,6 +8,10 @@
     status.textContent = message;
     timer = setTimeout(() => { status.textContent = ''; }, 2700);
   }
+  if (sessionStorage.getItem('mochi-saved')===location.href) {
+    sessionStorage.removeItem('mochi-saved');
+    show(page.dataset.saved);
+  }
   if (status.textContent) show(status.textContent);
   document.querySelectorAll('[data-icon]').forEach(node => {
     node.innerHTML = window.MochiIcons[node.dataset.icon] || '';
@@ -33,10 +37,16 @@
         return;
       }
       if (form.elements.child_password && values.get('child_password')===form.elements.child_password.value) form.elements.child_password.value = '';
+      if (form.hasAttribute('data-refresh')) {
+        sessionStorage.setItem('mochi-saved',location.href);
+        location.reload();
+        return;
+      }
       show(page.dataset.saved);
     }).catch(() => show(page.dataset.failed));
   }
   document.querySelectorAll('form[data-save]').forEach(form => {
+    form.querySelectorAll('[data-ready]').forEach(field=>{field.disabled=false;});
     form.addEventListener('submit', event => { event.preventDefault(); save(form); });
     form.addEventListener('change', event => { if (event.target.name) save(form); });
     form.addEventListener('click', event => {

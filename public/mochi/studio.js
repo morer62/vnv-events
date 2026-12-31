@@ -6,7 +6,6 @@
     numbers:['Números','Numbers','word-2'],
     science:['Ciencias','Science','studio'],
     dj:['Música','Music','dj'],
-    album:['Mi libro','My book','legacy-1'],
   };
   const shuffled=values=>values.map(value=>[Math.random(),value]).sort((a,b)=>a[0]-b[0]).map(row=>row[1]);
 
@@ -152,30 +151,7 @@
         speak(t('¡Vamos a escribir ','Let’s write ')+item.label+'!');
       }
     }
-    function album() {
-      const grid=node('div','album-grid');
-      for(const item of ui.album) {
-        const entry=node('div','creation',item.label);
-        if (item.kind==='dj') {
-          const replay=button('▶ '+t('Escuchar','Play'),()=>{
-            cleanup();
-            panel.replaceChildren(window.MochiDJ.play(ui,item.sequence));
-          });
-          replay.prepend(artwork('dj'));
-          entry.replaceChildren(replay);
-        }
-        if (item.kind==='paint') {
-          const image=node('img');
-          image.src=ui.base+'mochi-play?drawing='+item.id;
-          image.alt='';
-          entry.prepend(image);
-        }
-        grid.append(entry);
-      }
-      if(!ui.album.length)grid.append(artwork('drawn'),node('p','',t('¡Vamos a pintar!','Let’s paint!')));
-      panel.append(grid);
-    }
-    ({letters,write,album})[key]();
+    ({letters,write})[key]();
     return panel;
   }
   window.MochiStudio={items,play};

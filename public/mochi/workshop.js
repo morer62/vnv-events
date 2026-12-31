@@ -1591,157 +1591,42 @@
     n: p.n.map((list) => list.map(clean)),
     p: p.p.map(([flag, es, en]) => [flag, clean(es), clean(en)]),
   }));
-  const SE = () => data.week;
   const url = (id) => new URL('mochi-play?science_photo=' + id, root).href;
-  const attemptName = (n) =>
-    _(
-      ['Primera vez', 'Segunda vez', 'Tercera vez'][n - 1] || n + 'ª vez',
-      ['First time', 'Second time', 'Third time'][n - 1] || 'Try ' + n,
-    );
-  function photos(p) {
-    const n = Number(data.runs[p.k]?.attempt || 1);
-    const shots = data.photos.filter((f) => f.project === p.k);
-    const label = (d) => (p.d.length > 1 ? _('Día ', 'Day ') + d : _('El resultado', 'The result'));
-    const current = p.d
-      .map((d) => {
-        const f = shots.find((x) => Number(x.day) === d && Number(x.attempt) === n);
-        const input = (camera) =>
-          '<span class="capture">' +
-          (camera ? _('Cámara', 'Camera') : _('Galería', 'Gallery')) +
-          '<input type="file" accept="image/*" ' +
-          (camera ? 'capture="environment"' : '') +
-          ' data-d="' +
-          d +
-          '"></span>';
-        return (
-          '<div class="photo-choice"><label class="' +
-          (f ? 'y' : '') +
-          '">' +
-          (f ? '<img alt="" src="' + url(f.id) + '">' : CAM) +
-          '<span>' +
-          label(d) +
-          '</span></label>' +
-          input(true) +
-          input(false) +
-          '</div>'
-        );
-      })
-      .join('');
-    const prior = shots
-      .filter((f) => Number(f.attempt) < n)
-      .map(
-        (f) =>
-          '<figure><img src="' +
-          url(f.id) +
-          '" alt=""><figcaption>' +
-          attemptName(Number(f.attempt)) +
-          ' · ' +
-          label(f.day) +
-          '</figcaption></figure>',
-      )
-      .join('');
-    return current + '</div><div class="history">' + prior + '</div><div>';
-  }
-  async function imageFile(file) {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    try {
-      img.src = url;
-      await img.decode();
-      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-      const buf = document.createElement('canvas');
-      buf.width = Math.max(1, Math.round(img.width * scale));
-      buf.height = Math.max(1, Math.round(img.height * scale));
-      buf.getContext('2d').drawImage(img, 0, 0, buf.width, buf.height);
-      return await new Promise((resolve) => buf.toBlob(resolve, 'image/jpeg', 0.91));
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
+  const picture = p => esc(ESCENA[p.k] ? p.k : 'frasco');
+  let viewedProject=null;
+  window.addEventListener('message',event=>{
+    if (event.source!==parent || event.origin!==window.origin || config.entry!=='science' || event.data?.type!=='science-update') return;
+    Object.assign(data,event.data.science);
+    if (viewedProject && data.runs[viewedProject.k]) experimento(viewedProject,false);
+    else ciencias();
+  });
   function ciencias() {
-    const s = SE() % PR.length,
-      p = PR[s],
-      ot = PR.map((x, i) => [x, i]).filter((q) => q[1] !== s);
-    pon(
-      _('Ciencias en casa', 'Science at home'),
-      `<button class="hoyp tj"><div class="dib" style="background:${p.f}">${esc(ESCENA[p.k] ? p.k : 'frasco')}</div><div><span class="tag">${_('El proyecto de esta semana', 'This week’s project')}</span><h2>${_(...p.t)}</h2><p>${_(...p.r)}</p><span class="gran" style="display:inline-block">${_('Empezar', 'Start')}</span></div></button><h3>${_('Más proyectos', 'More projects')}</h3><div class="py">${ot.map(([x]) => `<button><div class="dib" style="background:${x.f}">${esc(ESCENA[x.k] ? x.k : 'frasco')}</div><b>${_(...x.t)}</b><span>${data.runs[x.k] && !Number(data.runs[x.k].finished) ? _('Continuar', 'Continue') : G.e['c' + x.k] ? est3(1).replace('<svg', '<svg style="width:17px;vertical-align:-2px"') + ' ' + _('Ya lo hiciste. Repítelo cuando quieras.', 'You did it. Repeat it any time.') : _(...x.r)}</span></button>`).join('')}</div>`,
-      inicio,
-    );
-    on('.hoyp', () => proyecto(s));
-    on('.py button', (b, i) => proyecto(ot[i][1]));
+    viewedProject=null;
+    const projects = PR.filter(p => data.runs[p.k]);
+    if (!projects.length) {
+      const message = _('Dile a tu papá o a tu mamá: ¡vamos a hacer un experimento!', 'Tell your mom or dad: let’s do an experiment!');
+      pon(_('Ciencias', 'Science'), `<div class="science-empty">${picture(PR[0])}<h2>${message}</h2>
+        <button class="gran" id="oi">${_('Oír otra vez', 'Hear it again')}</button></div>`, inicio);
+      di(message);
+      $('oi').onclick=()=>di(message);
+      return;
+    }
+    pon(_('Mis experimentos', 'My experiments'), `<div class="py">${projects.map(p =>
+      `<button><div class="dib" style="background:${p.f}">${picture(p)}</div><b>${_(...p.t)}</b>
+        ${data.runs[p.k].finished ? EST : ''}</button>`).join('')}</div>`, inicio);
+    on('.py button', (button,i) => experimento(projects[i]));
   }
-  function proyecto(n) {
-    const p = PR[n],
-      k = 'p' + p.k;
-    const H = G.e[k] || [];
-    pon(
-      _(...p.t),
-      `<div class="hoyp tj" style="margin-bottom:16px"><div class="dib" style="background:${p.f}">${esc(p.k)}</div><div><p style="font-size:20px">${_(...p.r)}</p><b>${_('Van a necesitar', 'You will need')}</b><ul style="padding:6px 0 0 22px">${_(
-        ...p.n,
-      )
-        .map((x) => `<li>${x}</li>`)
-        .join(
-          '',
-        )}</ul></div></div><p class="nota"><b>${_('Para el adulto: ', 'For the grown-up: ')}</b>${_(...p.a)}</p><h3>${_('Paso a paso', 'Step by step')}</h3>${p.p.map((q, i) => `<button class="paso tj${H.includes(i) ? ' y' : ''}"><i>${H.includes(i) ? '✓' : i + 1}</i><div><p>${_(q[1], q[2])}</p><small class="${q[0] ? 'ad' : ''}">${q[0] ? _('Con un adulto', 'With a grown-up') : _('Te toca a ti', 'Your turn')}</small></div></button>`).join('')}<div class="habla tj"><img alt="" src="${MOCHI}"><div><b>${_('Mochi pregunta', 'Mochi asks')}</b><br>${_(...p.q)}</div></div><h3>${_('Tus fotos', 'Your photos')}</h3><div class="dias">${photos(p)}</div><p class="nota" style="margin-top:14px">${_('Toma la foto al experimento, sin que salga la cara.', 'Take the photo of the experiment, with no faces in it.')}</p><div style="display:grid;justify-items:center;gap:12px;margin-top:18px"><button class="gran" id="fi">${_('¡Terminamos!', 'We finished!')}</button><button class="sec" id="re">${_('Empezar de nuevo', 'Start over')}</button></div>`,
-      ciencias,
-    );
-    on('.paso', (b, i) => {
-      const h = new Set(G.e[k] || []);
-      h.has(i) ? h.delete(i) : h.add(i);
-      G.e[k] = [...h];
-      send('steps', { project: p.k, steps: JSON.stringify(G.e[k]) });
-      guarda();
-      di(_(p.p[i][1], p.p[i][2]));
-      nota(520 + i * 60);
-      const y = h.has(i);
-      b.classList.toggle('y', y);
-      b.querySelector('i').textContent = y ? '✓' : i + 1;
-    });
-    m.querySelectorAll('input').forEach(
-      (q) =>
-        (q.onchange = async () => {
-          if (!q.files[0]) return;
-          const picture = await imageFile(q.files[0]).catch(() => null);
-          if (!picture || !(await send('photo', { project: p.k, day: q.dataset.d, picture })))
-            return di(_(...p.q));
-          if (!q.isConnected) return;
-          bien();
-          const y = scrollY;
-          proyecto(n);
-          scrollTo(0, y);
-          aviso(_('¡Foto guardada!', 'Photo saved!'));
-          const last = data.photos.find(
-            (f) =>
-              f.project === p.k &&
-              Number(f.day) === Number(q.dataset.d) &&
-              Number(f.attempt) === Number(data.runs[p.k].attempt),
-          );
-          const answer = last?.comment || _(...p.q);
-          m.querySelector('.habla div').lastChild.textContent = answer;
-          di(answer);
-        }),
-    );
-    $('fi').onclick = async () => {
-      if (!(await send('finish', { project: p.k }))) return;
-      G.e['c' + p.k] = 1;
-      G.s = data.s - 3;
-      premio(
-        _('¡Eres un científico!', 'You are a scientist!'),
-        _(...p.x),
-        [
-          [_('Ver más proyectos', 'See more projects'), ciencias],
-          [_('Quedarme aquí', 'Stay here'), () => {}],
-        ],
-        3,
-      );
-    };
-    $('re').onclick = async () => {
-      if (!(await send('restart', { project: p.k }))) return;
-      delete G.e[k];
-      delete G.e['c' + p.k];
-      proyecto(n);
-    };
+  function experimento(p,read=true) {
+    viewedProject=p;
+    const run=data.runs[p.k];
+    const note=run.observation || p.r[LANG];
+    const photos=data.photos.filter(f=>f.project===p.k && f.attempt===run.attempt);
+    const gallery=photos.length ? photos.map(f=>`<figure><img alt="" src="${url(f.id)}">
+      <figcaption>${p.d.length>1 ? _('Día ','Day ')+f.day : _('¡Así quedó!', 'Here it is!')}</figcaption></figure>`).join('') : picture(p);
+    pon(_(...p.t),`<div class="science-photos">${gallery}</div><button class="nota" id="no">${I('M4 9v6h4l5 4V5L8 9zM16 9a5 5 0 0 1 0 6M19 6a8 8 0 0 1 0 12')}
+      <span>${run.observation ? clean(note) : note}</span></button>`,ciencias);
+    if (read) di(_(...p.t)+'. '+note);
+    $('no').onclick=()=>di(note);
   }
-  guarda();
   ({ paint: colorear, write: escribir, numbers: numeros, science: ciencias })[config.entry]();
 })();
