@@ -29,6 +29,7 @@
   let adultRequest = '';
   let pending = false;
   const guide = window.MochiGuide.create(base);
+  const mathVoice = window.MochiGuide.create(base, true);
   let speechTimer = 0, speechTurn = 0, speechDone = null, nativeSpeaking = false;
   let greetingStep = 0, speakingGreeting = false;
   const queued = [];
@@ -120,6 +121,7 @@
   }
 
   function speak(text = '', after, {greeting = false,rate=1,recordedOnly=false} = {}) {
+    mathVoice.stop();
     const speech=window.speechSynthesis;
     const current=++speechTurn;
     speech?.cancel();
@@ -144,6 +146,10 @@
     if (!enabled || !text) {
       guide.stop();
       if (after) speechTimer=setTimeout(done,0);
+      return;
+    }
+    if (child && (state?.content==='numbers' || state?.content==='pandilla') && mathVoice.play(language,text,volume,rate,done)) {
+      guide.stop();
       return;
     }
     if (guide.play(language,text,volume,rate,done)) return;
@@ -261,6 +267,7 @@
         if (!ok && frame.isConnected) goBack(true);
       }).catch(()=>{if (frame.isConnected) goBack(true);});
     } else frame.src=url;
+    if (state.content==='numbers' && guideEnabled()) mathVoice.prepare(language);
     if (state.content==='numbers' || (practiceData && localWorkshop.includes(state.content))) frame.dataset.practiceQueue='true';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
     frame.addEventListener('workshop-exit',()=>input('home'),{once:true});
@@ -274,7 +281,13 @@
       if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
       if (state?.pause) return;
       if (event.data.type==='speak' && !alertNow) speak(event.data.word);
-      else if (event.data.type==='activity') activity=true;
+      else if (event.data.type==='answer' && state.content==='numbers' && !alertNow) {
+        const {praise, result}=event.data.word;
+        speak(praise,()=>{
+          if (!frame.isConnected || state.pause) return;
+          speak(result,()=>frame.contentWindow?.postMessage({type:'answer-done'},location.origin));
+        });
+      } else if (event.data.type==='activity') activity=true;
       else if (event.data.type==='practice' && ['numbers','write'].includes(state.content)) {
         const {key,label,value}=event.data.word;
         if (practiceData) practiceData.e[key]=Math.max(value,practiceData.e[key]||0);
@@ -351,6 +364,7 @@
   }
 
   function levelGame(game,demo=false) {
+    if (game==='pandilla' && !demo && guideEnabled()) mathVoice.prepare(language);
     const panel=node('section','level-game');
     const loader=stage.querySelector('.child-shelf ~ .game-loading') || gameLoader();
     const frame=node('iframe');
