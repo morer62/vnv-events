@@ -440,30 +440,30 @@ main.cen {
   touch-action: none;
   -webkit-touch-callout: none;
 }
-/* Painting uses the space below the actual header, including wrapped titles. */
-body[data-entry="paint"] {
+/* Fit the canvas to the room below the header, even when the title wraps. */
+body:is([data-entry="paint"], [data-entry="write"]) {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
-body[data-entry="paint"].fijo {
+body:is([data-entry="paint"], [data-entry="write"]).fijo {
   display: grid;
   touch-action: none;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
-[data-entry="paint"].fijo main {
+:is([data-entry="paint"], [data-entry="write"]).fijo main {
   min-width: 0;
   min-height: 0;
   margin: 0;
   padding: 0;
   max-width: none;
 }
-[data-entry="paint"] .fija {
+:is([data-entry="paint"], [data-entry="write"]) .fija {
   position: static;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
 }
-[data-entry="paint"].fijo header h1 { line-height: 1.25; }
+:is([data-entry="paint"], [data-entry="write"]).fijo header h1 { line-height: 1.25; }
 .tray {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -569,6 +569,21 @@ body[data-entry="paint"].fijo {
   font-weight: 600;
   color: #1b3a4b66;
 }
+[data-entry="write"] .pal {
+  gap: clamp(6px, 2vw, 18px);
+  padding: 8px;
+}
+[data-entry="write"] .pal svg.f {
+  height: min(14dvh, 20vw, 110px);
+  flex: none;
+}
+[data-entry="write"] .pal b {
+  min-width: 0;
+  font-size: clamp(24px, min(8vw, 12dvh), 62px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+[data-entry="write"] .pal b u { display: inline-block; }
 .pal b u {
   text-decoration: none;
 }
@@ -595,6 +610,12 @@ body[data-entry="paint"].fijo {
   font-size: 44px;
   font-weight: 600;
   box-shadow: 0 7px 0 #1b3a4b2b;
+}
+@media (max-height: 440px) {
+  [data-entry="write"] .fija { padding: 0 8px 8px; }
+  [data-entry="write"] .pal { padding: 4px; }
+  .fich { gap: 8px; }
+  .fich button { min-width: 54px; height: 56px; font-size: 34px; }
 }
 .fich button:disabled {
   opacity: 0.18;
@@ -1104,7 +1125,7 @@ ul {
   }
 }
 @media (max-height: 440px) {
-  [data-entry="paint"].fijo header { padding-block: max(7px, env(safe-area-inset-top)) 6px; }
+  :is([data-entry="paint"], [data-entry="write"]).fijo header { padding-block: max(7px, env(safe-area-inset-top)) 6px; }
   [data-entry="paint"] .fija { padding-inline: 9px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
   .tray {
     grid-template-columns: repeat(10, minmax(0, 1fr));
