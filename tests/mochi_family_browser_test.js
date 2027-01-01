@@ -362,9 +362,9 @@ async function create(p,name){
   const adventures=await child.locator('.circle-card').allTextContents();
   assert.equal(adventures.length,21);
   await child.locator('.child-shelf.games img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
-  assert.equal(adventures[6],'Bolita ArcoírisRebota, pinta y descubre la canción.');
+  assert.equal(adventures[3],'Más nivelesBolita ArcoírisRebota, escoge tu camino y píntalo todo.');
   assert.deepEqual(await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game)),
-    ['tubos','autobuses','vuelta','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars']);
+    ['tubos','autobuses','vuelta','arcoiris','pandilla','memoria','lengua','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars']);
   assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),6);
   await child.setViewportSize({width:390,height:844});
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);

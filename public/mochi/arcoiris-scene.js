@@ -1,32 +1,99 @@
 'use strict';
 window.MochiScene = ({
-  $, cv, g, LANG, calma, datos, session, nota, ruido, son, ESC, escucha, rr, gr, rad,
-  sp, S, bola, M, azar, ORDEN, musica, audio, friends, difficulty, settings,
+  $,
+  cv,
+  g,
+  LANG,
+  calma,
+  datos,
+  session,
+  nota,
+  son,
+  escucha,
+  rr,
+  gr,
+  sp,
+  S,
+  M,
+  azar,
+  ORDEN,
+  fuegos,
+  audio,
+  friends,
+  difficulty,
 }) => {
-  const { AMIGOS, dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait, corazones } = friends;
+  const { dice, clear, guarda, subeNivel, parada, gana1, letreros, pintaLetreros, portrait } = friends;
   const { dif, sabor, nomS } = difficulty;
+  let W,
+    H,
+    D,
+    nivel = 1;
   const T = {
-    ...friends.T,
-    ...(LANG === 'es'
-      ? {
-          w: ['Blanco','Durazno','Menta','Rosa','Noche'],
-          casi: '¡Casi!',
-          ya: '¡Color!',
-          uy: '¡Uy!',
-          plaf: '¡PLAF!',
-          atras: '¡No te quedes atrás!',
-          arco: '¡Lluvia de color!',
-        }
-      : {
-          w: ['White','Peach','Mint','Pink','Night'],
-          casi: 'So close!',
-          ya: 'Color!',
-          uy: 'Oops!',
-          plaf: 'SPLAT!',
-          atras: 'Keep up!',
-          arco: 'Color rain!',
-        }),
-  };
+    es: {
+      w: ['Campo', 'Playa', 'Nieve', 'Dulces', 'Ciudad'],
+      d: ['Fácil', 'Medio', 'Difícil', 'Muy difícil', 'Experto'],
+      vuelta: 'Vuelta',
+      v: 'Volver',
+      mic: 'Jugar con mi voz',
+      mic1: 'Mochi te escucha',
+      sig: '¡Seguir!',
+      seguirya: '¡Seguir!',
+      otra: 'Otra vez',
+      mapa: 'Mapa',
+      seguir: 'Jugar nivel',
+      niv: 'Nivel',
+      gana: '¡Lo lograste!',
+      parada: '¡Qué lejos llegaste!',
+      llegas: 'Ya estás en el nivel #',
+      cambia: 'Cambiar amigo',
+      elige: '¿Con quién juegas?',
+      listo: '¡Listo!',
+      pum: '¡PUM!',
+      casi: '¡Casi!',
+      w: ['Blanco', 'Durazno', 'Menta', 'Rosa', 'Noche'],
+      ya: '¡Color!',
+      uy: '¡Uy!',
+      plaf: '¡PLAF!',
+      atras: '¡No te quedes atrás!',
+      arco: '¡Lluvia de color!',
+      todas: '¡Las cinco!',
+      sinfin: 'Sin fin',
+      record: 'Récord',
+      nuevo: '¡Nuevo récord!',
+    },
+    en: {
+      w: ['Farm', 'Beach', 'Snow', 'Candy', 'City'],
+      d: ['Easy', 'Medium', 'Hard', 'Very hard', 'Expert'],
+      vuelta: 'Lap',
+      v: 'Back',
+      mic: 'Play with my voice',
+      mic1: 'Mochi is listening',
+      sig: 'Keep going!',
+      seguirya: 'Keep going!',
+      otra: 'Again',
+      mapa: 'Map',
+      seguir: 'Play level',
+      niv: 'Level',
+      gana: 'You did it!',
+      parada: 'Look how far you got!',
+      llegas: 'You are on level #',
+      cambia: 'Change friend',
+      elige: 'Who are you playing with?',
+      listo: 'Done!',
+      pum: 'CRASH!',
+      casi: 'So close!',
+      w: ['White', 'Peach', 'Mint', 'Pink', 'Night'],
+      ya: 'Color!',
+      uy: 'Oops!',
+      plaf: 'SPLAT!',
+      atras: 'Keep up!',
+      arco: 'Color rain!',
+      todas: 'All five!',
+      sinfin: 'Endless',
+      record: 'Record',
+      nuevo: 'New record!',
+    },
+  }[LANG];
   const AJ = {
     porMundo: 4,
     get niveles() {
@@ -45,28 +112,18 @@ window.MochiScene = ({
     paradaCada: 5,
   };
   const SAB = [
-      [3, '¡Islas en el cielo!', 'Islands in the sky!', { op: ['islas'] }],
-      [3, '¡Escaleras de color!', 'Color stairs!', { op: ['escalera', 'bajada'] }],
-      [4, '¡Cajitas saltarinas!', 'Bouncy boxes!', { op: ['cajas'] }],
-      [6, '¡Por el túnel!', 'Into the tunnel!', { op: ['tunel', 'puerta'] }],
-      [7, '¡Muros altos!', 'Tall walls!', { op: ['muro', 'pisos'] }],
+      [3, '¡Dos caminos!', 'Two paths!', { op: ['dobles', 'rutas'] }],
+      [3, '¡La gran escalera!', 'The giant staircase!', { op: ['escalerota', 'gota'] }],
+      [4, '¡Pinta el techo!', 'Paint the ceiling!', { op: ['techo', 'tunel'] }],
+      [6, '¡Cajitas saltarinas!', 'Bouncy boxes!', { op: ['cajas', 'pilares'] }],
+      [7, '¡Tres caminos!', 'Three paths!', { op: ['triples', 'dobles'] }],
+      [7, '¡Muros que cuelgan!', 'Hanging walls!', { op: ['colgantes', 'muro', 'puerta'] }],
+      [8, '¡Islas en el cielo!', 'Islands in the sky!', { op: ['islas', 'rutas'] }],
       [8, '¡A toda velocidad!', 'Full speed!', { v: 1.12 }],
     ],
     GRAN = { v: 1.05, largo: 1.25 };
+
   difficulty.configure(SAB, GRAN);
-  const hx = (c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)),
-    mez = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
-    cs = (a) => `rgb(${a.map(Math.round)})`;
-  let W,
-    H,
-    D,
-    nivel = 1;
-
-  function habla(p) {
-    if (!session.mudo && settings.guide_voice !== false) session.speak(p);
-  }
-
-
   const RA = ['#ff4d5e', '#ff8f4f', '#ffd62e', '#5fd84f', '#4a8dff', '#5a2fe6', '#a531ee'],
     GRIS = ['#c3c4df', '#e0c9c0', '#bcd6cf', '#dcc2dc', '#454a7d'];
   const FON = [
@@ -79,9 +136,11 @@ window.MochiScene = ({
   RA.forEach((c, i) =>
     sp('bl' + i, 150, [120, 210, 150, 90, 180, 130, 160][i], (x, w, h) => {
       x.fillStyle = c;
+      x.beginPath();
       rr(x, 8, 8, 134, h - 8, 12);
       x.fill();
       x.fillStyle = '#ffffff50';
+      x.beginPath();
       rr(x, 18, 16, 114, 12, 6);
       x.fill();
     }),
@@ -108,7 +167,8 @@ window.MochiScene = ({
       R = azar(N * 7411 + sem * 53 + 3),
       v = AJ.vel(n) * (sa.v || 1),
       al = (v * 2 * AJ.salta) / AJ.g,
-      L = { n: N, v, bl: [], ck: [0], largo: 0 },
+      L = { n: N, v, bl: [], ck: [0], go: [], largo: 0 },
+      GO = [],
       ent = (a, b) => a + ((R() * (b - a + 1)) | 0),
       az = (a, b) => a + R() * (b - a);
     let x = 0,
@@ -211,19 +271,137 @@ window.MochiScene = ({
         fila(x + 2.2, y + 3.3, n < 13 ? 2 : 3, 0.8);
         x += 8.8;
       },
+      /* dos caminos a la vez: abajo es fácil; arriba hay más para pintar y una gota */
+      dobles() {
+        x += hu(0.3, 0.45);
+        y = lim(Math.min(y, 1.3));
+        const k = ent(6, 8),
+          hoy = n > 9 ? ent(3, k - 2) : -1;
+        for (let i = 0; i < k; i++) if (i !== hoy) pon(x + i * 2.2, y, 2.2, 1.1);
+        let i = 1,
+          t = 0;
+        while (i < k) {
+          const c = Math.min(k - i, ent(1, n > 12 ? 2 : 3));
+          fila(x + i * 2.2, y + 3.3, c, 0.7);
+          if (t++) GO.push([x + (i + c / 2) * 2.2, y + 4.1]);
+          i += c + 1;
+        }
+        x += k * 2.2;
+      },
+      triples() {
+        x += hu(0.3, 0.45);
+        y = 0.9;
+        const k = ent(7, 8);
+        fila(x, y, k);
+        for (const [i, c] of [
+          [1, 2],
+          [4, 2],
+          [7, 1],
+        ])
+          if (i < k) fila(x + i * 2.2, y + 3.2, c, 0.7);
+        fila(x + (n > 14 ? 4.4 : 3.3), y + 6.3, 2, 0.7);
+        fila(x + 12.1, y + 6.3, 1, 0.7);
+        GO.push([x + (n > 14 ? 7.7 : 6.6), y + 7.1], [x + 13.2, y + 7.1]);
+        x += k * 2.2;
+      },
+      rutas() {
+        x += hu(0.3, 0.42);
+        y = lim(Math.min(y, 1.4));
+        pon(x, y + 1.4, 2.2, 1.1);
+        pon(x + 0.2, y, 2.6, 1);
+        x += 2.6;
+        const k = ent(3, 4);
+        let a = x + hu(0.3, 0.45),
+          b = x + hu(0.3, 0.4);
+        for (let i = 0; i < k; i++) {
+          pon(a, lim(y + 3.7 + az(-0.5, 0.7)), 2.2, 0.9);
+          if (i) GO.push([a + 1.1, 5.7]);
+          a += 2.2 + hu(0.35, 0.52);
+          pon(b, lim(y + az(-0.3, 0.5)), 3, 0.9);
+          b += 3 + hu(0.28, 0.42);
+        }
+        x = Math.max(a, b) - hu(0.35, 0.4);
+        y = 1;
+      },
+      techo() {
+        x += hu(0.25, 0.4);
+        y = lim(Math.min(y, 2));
+        const k = ent(5, 8),
+          h = az(2.8, 3.3);
+        fila(x, y, k);
+        fila(x + 1.1, y + h + 1.1, k - 1);
+        GO.push([x + k * 1.1, y + h - 0.45]);
+        x += k * 2.2;
+      },
+      colgantes() {
+        x += hu(0.3, 0.45);
+        y = lim(Math.min(y, 2));
+        const k = n > 14 ? 3 : 2;
+        fila(x, y, k * 2 + 1);
+        for (let i = 0; i < k; i++) {
+          const q = x + 4 + i * 4.4;
+          pon(q, 11, 0.9, 11 - (y + az(1.9, 2.7)));
+        }
+        GO.push([x + 6.4, y + 2.7]);
+        x += (k * 2 + 1) * 2.2;
+      },
+      gota() {
+        x += hu(0.25, 0.4);
+        pon(x, 2.3, 2.6, 4);
+        pon(x + 2.6, 3.9, 2.6, 5.6);
+        x += 5.2 + hu(0.25, 0.4);
+        fila(x, 5.2, 3, 0.9);
+        GO.push([x + 5.4, 7.6]);
+        x += 6.6;
+        y = 5.2;
+        const k = ent(4, 5);
+        for (let i = 0; i < k; i++) {
+          x += az(0.8, 1.15);
+          y -= 0.9;
+          pon(x, y, 1.1, 1.1);
+          x += 1.1;
+        }
+        x -= 0.3;
+      },
+      pilares() {
+        const k = ent(3, 5),
+          lo = az(1, 1.7);
+        for (let i = 0; i < k; i++) {
+          x += hu(0.33, 0.5);
+          y = i % 2 ? lo : lo + az(1.2, 2);
+          pon(x, y, 2, y + 2);
+          if (!(i % 2)) GO.push([x + 1, y + 2.6]);
+          x += 2;
+        }
+      },
+      escalerota() {
+        x += hu(0.25, 0.4);
+        const k = ent(5, 6),
+          s = az(0.75, 1);
+        y = 1;
+        for (let i = 0; i < k; i++) {
+          pon(x, y, 2.2, y + 2);
+          x += 2.2;
+          y += s;
+        }
+        y -= s;
+        GO.push([x - 1.1, y + 2.8]);
+      },
     };
     pon(-12, 0.9, 24, 3);
     x = 12;
     const op = ['piso', 'escalera', 'islas', 'islas'];
-    if (n > 1) op.push('tunel', 'cajas');
-    if (n > 2) op.push('bajada', 'muro');
-    if (n > 4) op.push('puerta', 'pisos', 'islas');
-    if (n > 8) op.push('cajas', 'muro', 'bajada');
+    if (n > 1) op.push('tunel', 'cajas', 'dobles');
+    if (n > 2) op.push('bajada', 'muro', 'techo', 'dobles', 'escalerota');
+    if (n > 3) op.push('rutas', 'pilares', 'gota');
+    if (n > 4) op.push('puerta', 'pisos', 'islas', 'colgantes');
+    if (n > 5) op.push('triples', 'rutas');
+    if (n > 8) op.push('cajas', 'muro', 'bajada', 'triples', 'dobles', 'pilares');
     let u = 'piso';
     const k = Math.round(AJ.trozos(n) * (sa.largo || 1));
     for (let i = 0; i < k; i++) {
       let q;
-      if (i === 0) q = 'escalera';
+      if (i === 0) q = N % 3 === 1 ? 'escalera' : N % 3 === 2 ? 'escalerota' : 'techo';
       else {
         let z = 0;
         do q = sa.op && R() < 0.6 ? sa.op[(R() * sa.op.length) | 0] : op[(R() * op.length) | 0];
@@ -243,6 +421,17 @@ window.MochiScene = ({
     pon(x, 0.9, 40, 3);
     L.largo = x + 6;
     L.bl.sort((a, b) => a.x - b.x);
+    /* cinco gotas de arcoíris, repartidas por todo el nivel y casi siempre en el camino difícil */
+    while (GO.length < 5) {
+      const b = L.bl[1 + ((R() * (L.bl.length - 2)) | 0)];
+      if (b.y < 5 && b.w > 1) GO.push([b.x + b.w / 2, b.y + 2.7]);
+    }
+    GO.sort((a, b) => a[0] - b[0]);
+    const pa = GO.length / 5;
+    for (let i = 0; i < 5; i++) {
+      const q = GO[Math.min(GO.length - 1, ((i + R() * 0.99) * pa) | 0)];
+      L.go.push({ x: q[0], y: q[1] });
+    }
     return L;
   }
   /* física: la misma para jugar y para comprobar que cada nivel se puede ganar */
@@ -397,8 +586,22 @@ window.MochiScene = ({
     }
     return null;
   }
+  /* los primeros 300 niveles ya vienen escogidos y comprobados: se pueden ganar y sus cinco gotas se alcanzan. El número es lo máximo que se puede pintar */
+  const SEMI =
+      '021304212262122113301231023020222040402231120000203101400131034000120441133010050040224231030000202122034142032400100401403050000643413121041300010340000022301104400100000400242431042020010044423031030201214213031013200410310101031100044110231000301341432300230000001013120032200330020244021101113040',
+    MAXI =
+      '0r0y1j1w2d1v2g1v2w2x28292f1x2t341w2n2t382s2l2c2y372u2x2n3p362k3n242g35382f2o33313e202d3g332h312r2r3f3e2l2f3f372e2j2n223p2e3i2j2a31412d2932372d391p3k30263f2i2t2z2h3h2r333a2r352b302v2k291z2w2u2g322m37352o3p2h272r36292a2s3b2j312b2z302k2y2g2f3c2v242u3f3g2f2q2g383332251w3j3d2j3h2q2y302z2o2m2t3c382o2g3l3q202l212e3530202s3d362r2j2n262q293a2g2j2z3c232q3l30263d29383c223l2j2p2w3a2l2e3h2u1s3s2e3k3k2x2d242a312m342b352q233l2l1m2x2i2w2c2l3d2b3e2d3p2q2q322e2a3j3d272u2k34292x2j322u322g1x3j3g2639272w363i2q2g372w3y252l3o3d2l2o2a2b37372h2p3a3c2u2d2p223n2h382o2g33422h2f382u2p342f3931213g252o2v292u2f3334233f2b3k3f';
   const hechos = {};
   function nivelDe(n) {
+    const m = n <= 300 ? n : 151 + (((n - 301) * 37) % 150);
+    if (SEMI.length >= m) {
+      const L = crea(m, parseInt(SEMI[m - 1], 36));
+      L.mx = parseInt(MAXI.substr(m * 2 - 2, 2), 36);
+      return L;
+    }
+    return nivelDe0(n);
+  }
+  function nivelDe0(n) {
     for (let i = hechos[n] || 0; i < 60; i++) {
       const L = crea(n, i),
         s = camino(L);
@@ -415,6 +618,8 @@ window.MochiScene = ({
   /* ============ JUEGO ============ */
   const J = {
     modo: 'menu',
+    sf: 0,
+    pin: 0,
     t: 0,
     s: null,
     pide: 0,
@@ -444,6 +649,8 @@ window.MochiScene = ({
     J.listo = 0;
   }
   function arranca(n) {
+    J.sf = 0;
+    J.pin = 0;
     session.reset();
     nivel = n;
     L = nivelDe(n);
@@ -451,7 +658,7 @@ window.MochiScene = ({
     par = [];
     clear();
     on = [];
-    lanza(session.restoring && L.ck[datos.checkpoint] ? datos.checkpoint : 0);
+    lanza();
     cam = J.s.x;
     dice({ s: T.niv + ' ' + n, b: nomS(n), t: 1.2, g: 0.8 });
     cierra();
@@ -482,6 +689,7 @@ window.MochiScene = ({
     if (nu) {
       b.c = color();
       b.t0 = J.t;
+      J.pin++;
       gana1();
       const k = CAN[(((nivel - 1) / AJ.porMundo) | 0) % 5],
         h = hz(k[J.no++ % k.length]);
@@ -513,7 +721,7 @@ window.MochiScene = ({
     on = on.filter((o) => o.t < 0.6);
     if (J.pide > 0) {
       J.pide -= dt;
-      const v = escucha();
+      const v = escucha(dt);
       if (v || J.pide <= 0) {
         J.pide = 0;
         session.oye = false;
@@ -526,15 +734,38 @@ window.MochiScene = ({
           dice({ s: T.arco, b: '+' + AJ.premioVoz, t: 1.1, g: 0.6, c: '#ffd62e' });
         }
       }
-    } else escucha();
+    } else escucha(dt);
     if (J.modo === 'muere') {
-      if ((J.muere -= dt) <= 0) lanza(J.ck);
+      if ((J.muere -= dt) <= 0) J.sf ? sinFin() : lanza(J.ck);
       pintaHud();
       return;
     }
     if (!/juega|pasa/.test(J.modo)) return;
     const s = J.s;
     J.brillo = Math.max(0, J.brillo - dt);
+    if (J.sf) alarga();
+    for (const q of L.go)
+      if (!q.si) {
+        const dx = q.x - s.x,
+          dy = q.y - s.y,
+          d = Math.hypot(dx, dy);
+        if (J.brillo > 0 && d < 4) {
+          q.x -= dx * dt * 7;
+          q.y -= dy * dt * 7;
+        }
+        if (d < 0.85) {
+          q.si = 1;
+          const t = L.go.filter((q) => q.si).length;
+          gana1(3);
+          [0, 4, 7, 12].forEach((f, i) => nota(hz(12 + f + (J.sf ? 0 : t)), 0.22, 0.16, 'triangle', i * 0.05));
+          chispa(q.x, q.y, 18);
+          if (!J.sf)
+            dice(
+              t === 5 ? { s: T.todas, b: '+10', t: 1.2, g: 0.6, c: '#ffd62e' } : { s: t + '/5', t: 0.6, g: 0.45 },
+            );
+          if (t === 5 && !J.sf) gana1(10);
+        }
+      }
     J.ac = Math.min(0.05, (J.ac || 0) + dt);
     while (J.ac >= PA - 1e-9) {
       J.ac -= PA;
@@ -559,19 +790,21 @@ window.MochiScene = ({
           J.muere = 1.05;
           son.golpe();
           chispa(s.x + 0.2, s.y, 30);
+          if (J.sf) {
+            finSF();
+            break;
+          }
           dice({ s: T.plaf, b: T.atras, t: 1, g: 0.7, c: '#ff7a8a' });
           break;
         }
         son.burbuja();
         nota(220, 0.35, 0.16, 'sine', 0, session.mas, 90);
         chispa(s.x, 0.2, 26);
-        dice({
-          s: T.uy,
-          b: Math.min(99, Math.floor((s.x / L.largo) * 100)) + ' %',
-          t: 0.8,
-          g: 0.7,
-          c: '#ff7a8a',
-        });
+        if (J.sf) {
+          finSF();
+          break;
+        }
+        dice({ s: T.uy, b: Math.min(99, Math.floor((s.x / L.largo) * 100)) + ' %', t: 0.8, g: 0.7, c: '#ff7a8a' });
         break;
       }
     }
@@ -588,7 +821,15 @@ window.MochiScene = ({
         J.pide = 0;
         session.oye = false;
         $('pide').classList.remove('on');
-        subeNivel();
+        {
+          const p = pct(),
+            t = L.go.filter((q) => q.si).length;
+          datos.e[nivel] = Math.max(datos.e[nivel] || 0, p >= 90 && t > 4 ? 3 : p >= 90 || t > 2 ? 2 : 1);
+          datos.p = datos.p || {};
+          datos.p[nivel] = Math.max(datos.p[nivel] || 0, p);
+          subeNivel();
+          dice({ s: T.niv + ' ' + (nivel + 1), b: p + ' % · ' + t + '/5', t: 2.2, g: 1, c: '#ffd84d' });
+        }
         [0, 4, 7, 12, 16, 19, 24].forEach((f, i) => nota(hz(f), 0.4, 0.14, 'triangle', i * 0.09));
       }
     } else if (J.modo === 'pasa') {
@@ -597,6 +838,7 @@ window.MochiScene = ({
         nivel++;
         L = nivelDe(nivel);
         J.no = 0;
+        J.pin = 0;
         J.brillo = 0;
         on = [];
         par = [];
@@ -612,15 +854,99 @@ window.MochiScene = ({
     }
     pintaHud();
   }
+
+  const pct = () => Math.min(100, Math.round((J.pin / (L.mx || L.bl.length * 0.8)) * 100));
+  /* ============ MODO SIN FIN: pedazos comprobados de los niveles, pegados uno tras otro y cada vez más rápidos ============ */
+  let SE = [],
+    fin = 0;
+  function alarga() {
+    while (fin < J.s.x + 45) {
+      const i = SE.length,
+        n = Math.min(300, 2 + Math.round(i * 1.7) + ((Math.random() * 3) | 0)),
+        M = nivelDe(n),
+        k = (Math.random() * M.ck.length) | 0,
+        a = k ? M.ck[k] - 1 : 0,
+        b = k + 1 < M.ck.length ? M.ck[k + 1] - 1 : M.largo - 6,
+        d = fin - a;
+      for (const q of M.bl)
+        if (q.x >= a - 0.01 && q.x < b - 0.01) L.bl.push({ x: q.x + d, y: q.y, w: q.w, h: q.h });
+      if (!k) L.bl.push({ x: fin, y: 0.9, w: 12, h: 3 });
+      for (const q of M.go) if (q.x >= a && q.x < b) L.go.push({ x: q.x + d, y: q.y });
+      SE.push({ x: fin, n, v: Math.max(M.v, i ? SE[i - 1].v : 0) });
+      fin += b - a;
+      const t = L.bl.splice(L.ult || 0);
+      t.sort((a, b) => a.x - b.x);
+      L.bl.push(...t);
+      L.ult = L.bl.length;
+    }
+    let c = SE[0];
+    for (const q of SE) if (q.x <= J.s.x) c = q;
+    if (L.v !== c.v && J.s.x > 20 && SE.indexOf(c) % 3 === 0 && c !== J.se) {
+      J.se = c;
+      dice({ s: Math.floor(J.s.x) + ' m', t: 1, g: 0.6, c: '#ffd62e' });
+      son.turbo && son.turbo();
+    }
+    L.v = c.v;
+    nivel = c.n;
+  }
+  function sinFin() {
+    session.reset();
+    J.sf = 1;
+    nivel = 2;
+    SE = [];
+    fin = 12;
+    L = { n: 2, v: AJ.vel(2), bl: [{ x: -12, y: 0.9, w: 24, h: 3 }], ck: [0], go: [], largo: 1e9, ult: 1, mx: 1 };
+    Object.assign(J, {
+      pide: 0,
+      ca: 0,
+      muere: 0,
+      pasa: 0,
+      sac: 0,
+      no: 0,
+      brillo: 0,
+      ac: 0,
+      fa: 0,
+      pin: 0,
+      rec: 0,
+      se: 0,
+    });
+    par = [];
+    clear();
+    on = [];
+    lanza();
+    alarga();
+    cam = J.s.x;
+    dice({ s: T.sinfin, b: datos.sf ? T.record + ' ' + datos.sf + ' m' : '', t: 1.2, g: 0.8 });
+    cierra();
+  }
+  function finSF() {
+    const m = Math.floor(J.s.x),
+      nu = m > (datos.sf || 0);
+    J.modo = 'muere';
+    J.muere = 1.7;
+    if (nu) {
+      datos.sf = m;
+      fuegos(4);
+      son.meta && son.meta();
+    }
+    guarda();
+    dice({
+      s: m + ' m',
+      b: nu ? T.nuevo : T.record + ' ' + datos.sf + ' m',
+      t: 1.65,
+      g: 0.9,
+      c: nu ? '#ffd62e' : '#ffffff',
+    });
+  }
+
   /* ============ PINTAR ============ */
   function talla() {
     D = Math.min(devicePixelRatio || 1, 2);
     W = cv.width = (innerWidth * D) | 0;
     H = cv.height = (innerHeight * D) | 0;
   }
-  addEventListener('resize', talla);
   talla();
-  function pinta(dt) {
+  function pinta() {
     const w = (((nivel - 1) / AJ.porMundo) | 0) % 5,
       s = J.s,
       ve = W < H,
@@ -677,6 +1003,7 @@ window.MochiScene = ({
         wd = b.w * u - u * 0.04,
         h = b.y - b.h < 0 ? H - y + u : b.h * u;
       g.fillStyle = b.c === undefined ? GRIS[w] : J.modo === 'pasa' ? RA[(b.c + ((J.t * 8) | 0)) % 7] : RA[b.c];
+      g.beginPath();
       rr(g, x - e, y - e, wd + e * 2, h + e * 2, u * 0.1);
       g.fill();
       if (k > 0) {
@@ -709,7 +1036,46 @@ window.MochiScene = ({
         g.strokeRect(x + u * 0.05, Y(3.1), u * 1.2, u * 0.9);
       }
     }
-    {
+    for (const q of L.go) {
+      if (q.si || q.x < cx - 1 || q.x > cx + vx + 1) continue;
+      const x = X(q.x),
+        y = Y(q.y) + Math.sin(J.t * 4 + q.x) * u * 0.1,
+        e = u * 0.46;
+      g.globalAlpha = 0.3;
+      g.fillStyle = '#ffd62e';
+      g.beginPath();
+      g.arc(x, y, e * 1.5, 0, 7);
+      g.fill();
+      g.globalAlpha = 1;
+      for (let i = 0; i < 5; i++) {
+        g.strokeStyle = RA[i < 3 ? i : i + 1];
+        g.lineWidth = e * 0.2;
+        g.beginPath();
+        g.arc(x, y + e * 0.35, e * (1 - i * 0.19), Math.PI, 0);
+        g.stroke();
+      }
+      g.fillStyle = '#fff';
+      g.strokeStyle = '#1B3A4B40';
+      g.lineWidth = e * 0.08;
+      for (const k of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(x + k * e * 0.72, y + e * 0.42, e * 0.42, e * 0.27, 0, 0, 7);
+        g.fill();
+        g.stroke();
+      }
+    }
+    if (J.sf && datos.sf > 20) {
+      const x = X(datos.sf);
+      if (x > -u && x < W + u) {
+        RA.slice(0, 6).forEach((c, i) => {
+          g.fillStyle = c;
+          g.globalAlpha = 0.55;
+          g.fillRect(x + (i - 3) * u * 0.09, 0, u * 0.09, H);
+        });
+        g.globalAlpha = 1;
+      }
+    }
+    if (L.largo < 1e8) {
       const x = X(L.largo),
         y = Y(0.9);
       if (x > -u * 6 && x < W + u * 6) {
@@ -793,11 +1159,58 @@ window.MochiScene = ({
       g.fill();
     }
     g.globalAlpha = 1;
+    if (J.modo !== 'parada') tablero();
     pintaLetreros(ve ? H * 0.24 : H * 0.3);
+  }
+  /* arriba se ve cuánto va pintado y cuántas gotas lleva */
+  function tablero() {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const pe = innerWidth < 700,
+      h = (pe ? 34 : 38) * D,
+      y = (pe ? 126 : 72) * D,
+      t = J.sf ? Math.max(0, Math.floor(J.s.x)) + ' m' : pct() + ' %';
+    g.font = `700 ${h * 0.66}px Fredoka`;
+    const tw = g.measureText(J.sf ? '0000 m' : '100 %').width,
+      w = tw + h * (J.sf ? 1.1 : 4.5),
+      x = W / 2 - w / 2;
+    g.fillStyle = '#1B3A4Bd8';
+    g.beginPath();
+    rr(g, x, y, w, h, h / 2);
+    g.fill();
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillStyle = (!J.sf && pct() >= 90) || (J.sf && J.s.x > (datos.sf || 1e9)) ? '#ffd62e' : '#fff';
+    g.fillText(t, x + h * 0.55, y + h * 0.54);
+    if (!J.sf)
+      for (let i = 0; i < 5; i++) {
+        const k = L.go[i] && L.go.filter((q) => q.si).length > i,
+          a = x + tw + h * (1.15 + i * 0.68),
+          b = y + h * 0.68;
+        for (let c = 0; c < 3; c++) {
+          g.strokeStyle = k ? RA[[0, 2, 4][c]] : '#ffffff45';
+          g.lineWidth = h * 0.09;
+          g.beginPath();
+          g.arc(a, b, h * (0.27 - c * 0.09), Math.PI, 0);
+          g.stroke();
+        }
+      }
+    g.textBaseline = 'alphabetic';
   }
   let hA = '';
   function pintaHud() {
     if (!L) return;
+    if (J.sf) {
+      const q = 's' + datos.s + nivel + (J.s.x | 0);
+      if (q === hA) return;
+      hA = q;
+      $('barra').style.width =
+        Math.min(100, (J.s.x / Math.max(datos.sf || 0, 100 * Math.ceil(J.s.x / 100))) * 100) + '%';
+      $('mon').textContent = datos.s;
+      $('lugar').textContent = '∞';
+      $('luego').textContent = '★';
+      $('lugar').style.background = $('barra').style.background = colorNivel();
+      return;
+    }
     const p = J.modo === 'pasa' ? 100 : Math.max(0, Math.min(100, (J.s.x / L.largo) * 100)),
       s = (p | 0) + '|' + datos.s + nivel;
     if (s === hA) return;
@@ -811,21 +1224,15 @@ window.MochiScene = ({
     $('luego').textContent = nivel + 1;
   }
   const brinca = () => {
-      if (J.modo === 'juega') pulsa(J.s);
-    },
-    toca = brinca,
-    suelta = () => {},
-    desliza = () => {},
-    tecla = (k) => {
-      if (k === ' ' || k === 'Enter' || k === 'ArrowUp' || k === 'ArrowRight') {
-        brinca();
-        return true;
-      }
-    };
+    if (J.modo === 'juega') pulsa(J.s);
+  };
+
   const PRUEBA = {
     get L() {
       return L;
     },
+    sinFin,
+    sigue6: (z) => sigueV(z, L),
     holgado,
     fis,
     pulsa,
@@ -833,12 +1240,13 @@ window.MochiScene = ({
     camino,
     crea,
   };
+
+  addEventListener('resize', talla);
   cv.addEventListener('pointerdown', () => {
     audio();
     brinca();
   });
   return {
-    title: LANG === 'es' ? 'Bolita Arcoíris' : 'Rainbow Ball',
     T,
     AJ,
     J,
@@ -847,6 +1255,8 @@ window.MochiScene = ({
     pintaHud,
     arranca,
     portrait: portrait(),
+    resize: talla,
+    extra: { label: T.sinfin, start: sinFin },
     key(k, e) {
       if (!e.repeat && [' ', 'Enter', 'ArrowUp', 'ArrowRight'].includes(k)) {
         e.preventDefault();
@@ -855,10 +1265,10 @@ window.MochiScene = ({
       }
     },
     get nivel() {
-      return nivel;
+      return J.sf ? datos.n : nivel;
     },
     get flag() {
-      return J.ck || 0;
+      return J.sf ? 0 : J.ck || 0;
     },
     stop() {
       if (J.modo === 'pasa') guarda('map', nivel + 1, 0);
@@ -870,8 +1280,6 @@ window.MochiScene = ({
       dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.2, g: 0.9 });
       cv.focus({ preventScroll: true });
     },
-    get test() {
-      return PRUEBA;
-    },
+    test: PRUEBA,
   };
 };

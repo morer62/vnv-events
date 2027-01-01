@@ -598,7 +598,7 @@
     stories: ['Cuentacuentos','Story Time','stories','¿Qué cuento leemos hoy?','Which story should we read today?'],
     studio: ['Mi taller','My Studio','studio','¿Qué creamos hoy?','What should we make today?'],
   };
-  const artPath = key => base+'mochi/art/'+key+(['fruit','buddies','pandilla','memoria','lengua'].includes(key)?'.png':'.webp');
+  const artPath = key => base+'mochi/art/'+key+(['fruit','buddies','pandilla','memoria','lengua'].includes(key)?'.png':'.webp')+(key==='arcoiris'?'?v=think-4':'');
   const artwork = key => {
     const image = node('img');
     image.alt = '';

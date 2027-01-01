@@ -18,7 +18,7 @@ $arcade = !$pond && !$endless && $game !== 'cars';
 $thinking = in_array($game, ['tubos','autobuses','vuelta'], true);
 $version = $game === 'stars' ? 'patrol-1' : 'lot-4';
 $sceneVersion = match ($game) {
-    'tubos', 'autobuses', 'vuelta' => 'think-3',
+    'tubos', 'autobuses', 'vuelta', 'arcoiris' => 'think-4',
     'fruit', 'aventura', 'leap', 'cars' => 'touch-1',
     'pandilla' => 'math-1',
     default => $version,
