@@ -276,6 +276,7 @@
     const panel=node('section','level-game workshop');
     const frame=node('iframe');
     frame.mochiAudio = state.settings;
+    const writing = state.content === 'write';
     frame.title=t(...window.MochiStudio.items[state.content]);
     const url=base+'mochi-play?solo=1&workshop=1';
     const local=practiceData && localWorkshop.includes(state.content) && !state.time.limited && (connectionLost || !navigator.onLine);
@@ -297,7 +298,14 @@
     const receive=event=>{
       if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
       if (state?.pause) return;
-      if (event.data.type==='speak' && !alertNow) speak(event.data.word);
+      if (event.data.type==='write-stop' && state.content==='write') speak();
+      else if (event.data.type==='write-voice' && state.content==='write' && !alertNow) {
+        const {text, id} = event.data.word || {};
+        if (!Number.isSafeInteger(id) || typeof text !== 'string' || !/^[\p{L}]{1,24}$/u.test(text)) return;
+        speak(text, () => {
+          if (frame.isConnected && !state.pause) frame.contentWindow?.postMessage({type:'write-spoken',id},location.origin);
+        });
+      } else if (event.data.type==='speak' && !alertNow) speak(event.data.word);
       else if (event.data.type==='answer' && state.content==='numbers' && !alertNow) {
         const {praise, result}=event.data.word;
         speak(praise,()=>{
@@ -315,7 +323,10 @@
       }
     };
     window.addEventListener('message',receive);
-    stopFilm=()=>window.removeEventListener('message',receive);
+    stopFilm=()=>{
+      window.removeEventListener('message',receive);
+      if (writing) speak();
+    };
     panel.back=()=>frame.contentWindow.postMessage({type:'back'},location.origin);
     panel.append(frame);
     return panel;
@@ -1676,7 +1687,7 @@
       if (voiceChanged && previous) {
         if (!guideEnabled()) speechDone?.();
         else guide.prepare(language);
-        speak();
+        if (state.content !== 'write') speak();
         stage.querySelector('.weekly')?.setGuide?.(guideEnabled());
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);

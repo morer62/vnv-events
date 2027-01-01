@@ -74,8 +74,41 @@
   };
   let resize = null, canvasObserver = null, paintSheet = null, saveDrawing = null;
   window.addEventListener('resize', () => resize?.());
+  // Keep the child's pace independent from the voice. Each clip finishes before
+  // the next one starts, even when several letters are traced in quick succession.
+  const reading = [];
+  let readingId = 0, readingPaused = false;
+  const letterName = letter => letter.toUpperCase().replace(/[ÁÉÍÓÚÜ]/g, vowel => vowel.normalize('NFD')[0]);
+  function readNext() {
+    if (!reading.length || readingPaused || document.hidden) return;
+    const {text, position} = reading[0];
+    if (position !== undefined) markLetters(position);
+    tell('write-voice', {text, id: ++readingId});
+  }
+  function readLetter(text, position) {
+    reading.push({text, position});
+    if (reading.length === 1) readNext();
+  }
+  function afterReading(finish) {
+    if (reading.length) reading.at(-1).finish = finish;
+    else finish();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) readingId++;
+    else readNext();
+  });
   window.addEventListener('message', (event) => {
     if (event.origin !== window.origin || event.source !== parent) return;
+    if (event.data?.type === 'write-spoken' && event.data.id === readingId && reading.length) {
+      const {finish} = reading.shift();
+      finish?.();
+      readNext();
+    }
+    if (event.data?.type === 'routine') {
+      readingPaused = event.data.paused;
+      if (readingPaused) readingId++;
+      else readNext();
+    }
     if (event.data?.type==='routine' && event.data.paused) {
       lessonPlayer?.pause();
       window.MochiPaintFilm?.close();
@@ -350,6 +383,11 @@
     cuadro = 0;
   const luego = (f, t) => reloj.push(setTimeout(f, t));
   function pon(t, h, at, fijo) {
+    if (config.entry === 'write') {
+      reading.length = 0;
+      readingId++;
+      tell('write-stop');
+    }
     reloj.forEach(clearTimeout);
     reloj = [];
     cancelAnimationFrame(cuadro);
@@ -378,6 +416,7 @@
     if (dialog) {
       dialog.remove();
       if (config.entry === 'numbers') numeros();
+      if (config.entry === 'write') atras?.();
     } else if (atras) atras();
     else aviso(_('Aquí vuelve al inicio del niño', 'This goes back to the child’s home'));
   };
@@ -953,15 +992,15 @@
     pon(
       _('Escribir', 'Write'),
       `<div class="bolas">${[
-        [DIB.esc, _('Letras', 'Letters')],
-        [fig(8), _('Palabras', 'Words')],
+        [fig(8), _('Completar palabras', 'Complete words')],
+        [DIB.esc, _('Escribir letras', 'Write letters')],
         [`<img alt="" src="${MOCHI}">`, _('Mi nombre', 'My name')],
       ]
         .map((b) => `<button class="bola"><i>${b[0]}</i>${b[1]}</button>`)
         .join('')}</div>`,
       inicio,
     );
-    on('.bola', (b, i) => [letras, () => palabra(G.e.pal || 0), nombre][i]());
+    on('.bola', (b, i) => [() => palabra(G.e.pal || 0), letras, nombre][i]());
   }
   function letras() {
     pon(
@@ -983,7 +1022,7 @@
     const an = $('c').getBoundingClientRect(),
       cu = (ch) =>
         Math.max(3, Math.min(7, Math.floor(an.width / ((TR[ch][0] + 22) * Math.min(1.5, an.height / 410)))));
-    di(L);
+    if (!pg) di(L);
     const fila = (ch) =>
       Array.from({ length: cu(ch) }, (_, j) => ({ t: ch, g: j === 0 ? 0 : j < 3 && j < cu(ch) - 1 ? 1 : 2 }));
     CU = cuaderno(
@@ -997,7 +1036,7 @@
             ],
           ],
       () =>
-        luego(() => {
+        afterReading(() => {
           if (!pg) return letra(L, 1);
           G.e['l' + L] = Math.min(3, (G.e['l' + L] || 0) + 1);
           complete('l' + L, L + l);
@@ -1012,7 +1051,8 @@
             ],
             2,
           );
-        }, 700),
+        }),
+      () => readLetter(L),
     );
   }
   /* palabras con dibujo: primero se arma con fichas y después se escribe */
@@ -1048,6 +1088,9 @@
   );
   const cab = (f, p, i) =>
     `<div class="pal tj">${f === null ? '' : fig(f)}<b aria-label="${p}">${[...p].map((c, j) => `<u class="${j < i ? 'ya' : j === i ? 'hoy' : ''}">${c}</u>`).join('')}</b></div>`;
+  function markLetters(i) {
+    m.querySelectorAll('.pal u').forEach((u, j) => (u.className = j < i ? 'ya' : j === i ? 'hoy' : ''));
+  }
   function palabra(n) {
     n %= PAL.length;
     const [f, p] = PAL[n],
@@ -1058,7 +1101,7 @@
       .map((q) => q[0]);
     if (mz.join('') === p) mz.reverse();
     pon(
-      _('Arma la palabra', 'Build the word'),
+      _('Completa la palabra', 'Complete the word'),
       `${cab(f, p, 0)}<div class="fich" style="margin-top:26px">${mz.map((c) => `<button>${c}</button>`).join('')}</div>`,
       escribir,
     );
@@ -1068,10 +1111,9 @@
         b.disabled = true;
         i++;
         nota(440 + i * 70);
-        m.querySelectorAll('.pal u').forEach((u, j) => (u.className = j < i ? 'ya' : j === i ? 'hoy' : ''));
+        markLetters(i);
         if (i === L.length) {
           bien();
-          di(p);
           luego(
             () =>
               escribeP(
@@ -1094,7 +1136,7 @@
         b.classList.remove('no');
         void b.offsetWidth;
         b.classList.add('no');
-        di(L[i]);
+        di(letterName(L[i]));
       }
     });
     m.querySelector('.fich button').focus({ preventScroll: true });
@@ -1110,12 +1152,18 @@
       $('c'),
       fil,
       () => {
-        di(p);
-        fiesta();
-        fin();
+        // Read the whole spelling again, highlighting each letter, then say the word.
+        L.forEach((letter, index) => readLetter(letterName(letter), index));
+        readLetter(p, L.length);
+        afterReading(() => {
+          fiesta();
+          fin();
+        });
       },
-      (i) =>
-        m.querySelectorAll('.pal u').forEach((u, j) => (u.className = j < i ? 'ya' : j === i ? 'hoy' : '')),
+      (i) => {
+        markLetters(i);
+        readLetter(letterName(L[i - 1]));
+      },
     );
   }
   function nombre() {
