@@ -27,11 +27,11 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= htmlspecialchars(\App\Services\MochiGameLevels::NAMES[$game][(int)$english],ENT_QUOTES,'UTF-8') ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=hills-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=play-1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=scale-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=space-3" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=play-1" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>
@@ -75,7 +75,14 @@ header('Cache-Control: private, no-store');
 </div>
 <div id="challenge" role="status" hidden></div>
 <button class="pide" id="pide"><span></span><img alt=""></button>
-<div class="capa on" id="menu"><div class="mapa" id="mapa"><div class="lienzo" id="lienzo"></div></div><div class="fila abajo"><button class="gran" id="jugar"></button><button class="sec" id="mic"></button><button class="sec" id="ropab" hidden></button></div></div>
+<div class="capa on" id="menu">
+ <button class="gran" id="jugar" type="button">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a2 2 0 0 1 3-1.7l13 8a2 2 0 0 1 0 3.4l-13 8A2 2 0 0 1 5 20Z" fill="currentColor"/></svg>
+  <?= $english ? 'Play now' : 'Jugar ahora' ?> <small id="nivel-elegido"></small>
+ </button>
+ <div class="mapa" id="mapa"><div class="lienzo" id="lienzo"></div></div>
+ <div class="fila abajo"><button class="sec" id="mic"></button><button class="sec" id="ropab" hidden></button></div>
+</div>
 <div class="capa" id="ropa"><div class="centro"><h1 id="ropat"></h1><div id="amigos"></div><button class="gran" id="listo"></button></div></div>
 <div class="capa" id="fin" role="status"><div class="centro">
  <img class="rana" id="r2" alt=""><svg class="copa" viewBox="0 0 200 200"><path d="M46 40H14c0 44 18 66 46 68M154 40h32c0 44-18 66-46 68" fill="none" stroke="#e09a00" stroke-width="14" stroke-linecap="round"/><path d="M42 22h116c4 66-12 104-58 112C54 126 38 88 42 22z" fill="#ffd23f"/><path d="M58 32h22c-2 40 4 70 12 88-24-12-36-46-34-88z" fill="#fff3a8"/><path d="M88 130h24v28H88z" fill="#e09a00"/><path d="M60 156h80v26H60z" fill="#176550"/></svg><h1 id="ftit"></h1><p class="fsub" id="fsub"></p><div class="estrellas" id="est"></div><?php if ($game === 'blocks'): ?><canvas id="picture" width="360" height="182" aria-hidden="true"></canvas><?php endif; ?><?php if ($game === 'cars'): ?><div class="podio" id="podio"></div><?php endif; ?>

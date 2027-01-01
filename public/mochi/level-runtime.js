@@ -46,9 +46,8 @@
     const endless=newGame || ['brinca','fila'].includes(gameKey);
     const laps = !demo && !!datos.laps;
     if (laps && !place) place=datos.resume;
-    if (endless && !place && datos.playing) {
-      place={screen:datos.resume?.screen||'level',level:datos.playing};
-    }
+    // A fresh visit offers the saved level. An already open game can still resume on reload.
+    const savedLevel = endless && !place && datos.playing > 0 ? datos.playing : null;
     const volume = Math.min(1, Math.max(0, settings.volume / 100));
     let mic = false,
       oye = false,
@@ -683,18 +682,23 @@
       mapColor = w => mapWorlds[w % mapWorlds.length].color || COL[w % COL.length],
       AN = AJ.porMundo * 213 + 28;
     let elegido = 1;
+    let mapCenter, mapSwing;
     const CANDADO =
       '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#fff" stroke-width="3"/><rect x="4" y="10" width="16" height="12" rx="3" fill="#fff"/></svg>';
     const nodo = (n) => {
-      const h = innerHeight,
-        i = n - 1,
+      const i = n - 1,
         w = (i / AJ.porMundo) | 0;
-      return { x: w * AN + 120 + (i % AJ.porMundo) * 213, y: h * (0.53 + [0.07, -0.07, 0.05, -0.06, 0][i % AJ.porMundo]) };
+      return { x: w * AN + 120 + (i % AJ.porMundo) * 213, y: mapCenter + mapSwing * [1, -1, 0.7, -0.85, 0][i % AJ.porMundo] };
     };
     function pintaMapa() {
       const L = $('lienzo'),
         h = innerHeight,
         tope = Math.min(datos.n, AJ.niveles);
+      // Leave room for the play button, the avatar and the optional controls on short screens.
+      const top = $('jugar').getBoundingClientRect().bottom + (h <= 540 ? 120 : 184);
+      const bottom = document.querySelector('#menu .abajo').getBoundingClientRect().top - 72;
+      mapCenter = (top + bottom) / 2;
+      mapSwing = Math.min(h * 0.07, Math.max(0, (bottom - top) / 2));
       const worlds=AJ.niveles/AJ.porMundo;
       L.style.width = AN * worlds + 'px';
       let s = '';
@@ -730,13 +734,13 @@
         const p = nodo(n),
           ab = n <= datos.n,
           e = datos.e[n] || 0;
-        s += `<button class="nodo${n === tope ? ' hoy' : ''}" data-n="${n}" ${ab ? '' : 'disabled'} aria-label="${n}" style="left:${p.x}px;top:${p.y}px;background:${mapColor(Math.floor((n - 1) / AJ.porMundo))}">${ab ? n : CANDADO}${e ? '<span class="st">' + [1, 2, 3].map((i) => IC.e.replace('<svg', '<svg class="' + (i <= e ? '' : 'no') + '"')).join('') + '</span>' : ''}</button>`;
+        s += `<button class="nodo" data-n="${n}" ${ab ? '' : 'disabled'} aria-label="${LANG === 'es' ? 'Nivel' : 'Level'} ${n}" style="left:${p.x}px;top:${p.y}px;background:${mapColor(Math.floor((n - 1) / AJ.porMundo))}">${ab ? n : CANDADO}${e ? '<span class="st">' + [1, 2, 3].map((i) => IC.e.replace('<svg', '<svg class="' + (i <= e ? '' : 'no') + '"')).join('') + '</span>' : ''}</button>`;
       }
       L.innerHTML = s + `<img id="cocheMapa" alt="" src="${friends?.portrait()||FOTO}">`;
       for (const b of L.querySelectorAll('.nodo'))
         b.onclick = () => {
           elige(+b.dataset.n, true);
-        focus();
+          focus();
           nota(660, 0.12, 0.15);
         };
     }
@@ -746,7 +750,9 @@
         c = $('cocheMapa');
       c.style.left = p.x + 'px';
       c.style.top = p.y + 'px';
-      $('jugar').textContent = T.seguir + ' ' + n;
+      $('nivel-elegido').textContent = (LANG === 'es' ? 'nivel ' : 'level ') + n;
+      $('lienzo').querySelector('.hoy')?.classList.remove('hoy');
+      $('lienzo').querySelector('[data-n="' + n + '"]').classList.add('hoy');
       if (!demo && J.modo==='menu') tell('place',{screen:'map',level:n});
       $('mapa').scrollTo({ left: p.x - innerWidth / 2, behavior: suave && !calma ? 'smooth' : 'auto' });
     }
@@ -1058,7 +1064,7 @@
       if (laps) announce(n);
     }
     // Reopening an adventure shows the map first. Resume its flag only on explicit play.
-    let resumeFlag = gameKey==='aventura' && datos.resume?.screen==='level' && datos.checkpoint>0;
+    let resumeFlag = savedLevel !== null || (gameKey==='aventura' && datos.resume?.screen==='level' && datos.checkpoint>0);
     $('jugar').onclick = () => {
       resuming = resumeFlag && elegido===datos.playing;
       resumeFlag = false;
@@ -1103,9 +1109,9 @@
     Promise.all(resources).then(() => {
       tell('loading', { percent: 85 });
       if (demo) start(1);
-      else if (gameKey==='aventura') menu(null,place?.level || datos.playing);
+      else if (gameKey==='aventura' || savedLevel !== null) menu(null,place?.level || savedLevel || datos.playing);
       else if (laps && place?.screen==='pause' && place.level<=datos.n) pause(place.level);
-      else if (endless && (place?.screen==='pause' || place?.screen==='level' || (!place && datos.playing))) {
+      else if (endless && (place?.screen==='pause' || place?.screen==='level')) {
         resuming=true;
         start(place?.level||datos.playing);
         resuming=false;
