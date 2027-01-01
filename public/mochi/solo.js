@@ -252,6 +252,7 @@
   function workshop() {
     const panel=node('section','level-game workshop');
     const frame=node('iframe');
+    frame.mochiAudio = state.settings;
     frame.title=t(...window.MochiStudio.items[state.content]);
     const url=base+'mochi-play?solo=1&workshop=1';
     const local=practiceData && localWorkshop.includes(state.content) && !state.time.limited && (connectionLost || !navigator.onLine);
@@ -1615,6 +1616,7 @@
         setBack(true);
         el('sound-text').textContent = sound ? t('Silenciar', 'Mute') : t('Voz', 'Voice');
         const frame=stage.querySelector('iframe');
+        if (frame && state.phase === 'STUDIO') frame.mochiAudio = state.settings;
         if (frame) {
           frame.title=t(...window.MochiStudio.items.paint);
           frame.contentWindow.postMessage({type:'language', language},location.origin);
