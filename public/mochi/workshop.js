@@ -79,9 +79,16 @@
     if (event.data?.type==='routine' && event.data.paused) {
       lessonPlayer?.pause();
       window.MochiPaintFilm?.close();
-      saveDrawing?.();
+      // The server blocks workshop writes during a family pause.
+      if (!event.data.family) saveDrawing?.();
       A?.suspend();
-    } else if (event.data?.type==='routine') A?.resume();
+    } else if (event.data?.type==='routine') {
+      A?.resume();
+      requestAnimationFrame(() => {
+        resize?.();
+        if (event.data.family) saveDrawing?.();
+      });
+    }
     if (event.data?.type==='write-word' && config.entry==='write' && /^[\p{L}]{1,24}$/u.test(event.data.word)) {
       const word=event.data.word;
       escribeP(word,null,()=>{
@@ -710,7 +717,8 @@
         r = c.getBoundingClientRect(),
         width = Math.round(r.width * D),
         height = Math.round(r.height * D);
-      if (!width || !height || (p && c.width === width && c.height === height)) return;
+      // Ignore temporary zero-sized frames during orientation and dialog changes.
+      if (Math.min(r.width, r.height) < 24 || (p && c.width === width && c.height === height)) return;
       c.width = width;
       c.height = height;
       const e = Math.min(c.width, c.height) * 0.96;
@@ -910,7 +918,8 @@
         ],
       );
     };
-    di_();
+    resize = di_;
+    resize();
     canvasObserver = new ResizeObserver(di_);
     canvasObserver.observe(c);
   }

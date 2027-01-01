@@ -781,7 +781,23 @@ body:has(.dj-booth) { --page:#fff2dc; }
 
 #player:has(.level-game) > header, #player:has(.level-game) footer { display:none; }
 #player:has(.level-game) #stage { padding:0; border:0; }
+html:has(#player[data-child="1"] .level-game),
+body:has(#player[data-child="1"] .level-game) {
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+#player[data-child="1"]:has(.level-game) {
+  padding:0;
+  min-height:0;
+  height:var(--screen-height, 100dvh);
+  overflow:hidden;
+}
 #player .level-game { position:fixed; inset:0; z-index:10; touch-action:none; }
+#player[data-child="1"] :is(.level-game,.game-loading) {
+  inset:var(--screen-top, 0) auto auto var(--screen-left, 0);
+  width:var(--screen-width, 100%);
+  height:var(--screen-height, 100dvh);
+}
 #player .level-game.workshop { touch-action:pan-y; }
 #player .level-game iframe { height:100%; width:100%; border:0; display:block; }
 #player .game-loading {
