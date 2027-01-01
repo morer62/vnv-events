@@ -119,7 +119,7 @@
       .sort((a,b)=>quality(b)-quality(a))[0];
   }
 
-  function speak(text = '', after, {greeting = false,rate=1} = {}) {
+  function speak(text = '', after, {greeting = false,rate=1,recordedOnly=false} = {}) {
     const speech=window.speechSynthesis;
     const current=++speechTurn;
     speech?.cancel();
@@ -147,6 +147,7 @@
       return;
     }
     if (guide.play(language,text,volume,rate,done)) return;
+    if (recordedOnly) return done(false);
     if (child && window.ReactNativeWebView?.postMessage) {
       nativeSpeaking=true;
       window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:volume*100,text}));
@@ -634,7 +635,7 @@
     if (!state?.talk) return;
     const entries=wordQueue();
     for (const word of state.talk.words) {
-      if (entries.some(item=>item.day===state.talk.day && item.word===word.word)) word.done=true;
+      if (entries.some(item=>item.result==='heard' && item.day===state.talk.day && item.word===word.word)) word.done=true;
     }
     state.talk.complete=state.talk.words.every(w=>w.done);
     syncWords();
@@ -646,9 +647,7 @@
     const plan=state.talk;
     const speechLanguage=language;
     talkSession=window.MochiTalkTime.open({
-      plan,language,t,artwork,speak,required,microphone:state.settings.microphone,
-      clip:word=>guideEnabled() && word.audio && !window.MochiGuide.has(language,word.word) && !window.ReactNativeWebView && !localVoice(window.speechSynthesis)
-        ? base+'mochi/audio/'+word.audio+'-'+Number(language==='en')+'.mp3' : '',
+      plan,language,t,artwork,speak,base,required,microphone:state.settings.microphone,
       complete(word,result,seconds) {
         const event={word,day:plan.day,language:speechLanguage,result,seconds};
         storeWords([...wordQueue(),event]);

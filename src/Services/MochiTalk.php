@@ -106,7 +106,6 @@ final class MochiTalk
         asort($rank);
         $candidates=array_map('strval',array_keys($rank));
         $path=new MochiPath($this->db);
-        $level=$path->progress($profile)['level'];
         $ladder=$path->ladder($profile)['entries'];
         $known=[];
         $fresh=[];
@@ -128,39 +127,14 @@ final class MochiTalk
                 [$profile,$day,$language,json_encode($chosen,JSON_THROW_ON_ERROR)]);
         }
         $words=[];
-        $pictures=[];
-        foreach (MochiPathActivities::pictures() as $picture) $pictures[$picture[$lang]]=$picture[2];
-        foreach (MochiPrograms::episodes() as $episode) {
-            foreach ($episode['words'][$lang] as $i=>$label) {
-                $pictures[mb_strtolower($label)]??=$episode['art'][$i];
-            }
-        }
         foreach ($chosen as $word) {
-            $step=$ladder[$language.':'.$word]['step']??0;
-            $image=$pictures[$word]??$art[$word]??'';
-            $visual=isset($pictures[$word]);
-            $spelling=preg_match('/^[\p{L}]{1,24}$/uD',$word);
-            $task=$step===0 && $visual ? 1 : ($visual && $level>=3 && $step>=2 ? min($spelling?4:3,$step+1) : 2);
-            $choices=[];
-            if ($task===1 || $task===3) {
-                $others=array_values(array_diff($pictures,[$image]));
-                $order=static fn($a,$b)=>strcmp(hash('sha256',$day.$word.$a),hash('sha256',$day.$word.$b));
-                usort($others,$order);
-                $choices=[$image,$others[0],$others[1]];
-                usort($choices,$order);
-            }
-            $words[]=['word'=>$word,'art'=>$image,'choices'=>$choices,'step'=>$task,'audio'=>$audio[$word]??null,'done'=>isset($done[$word])];
+            $words[]=['word'=>$word,'art'=>$art[$word]??'','done'=>isset($done[$word])];
         }
-        $reading='';
-        if ($level>=4) {
-            $episode=MochiPrograms::episodes()[(int)substr($day,-2)%count(MochiPrograms::episodes())];
-            $reading=trim($episode['phrase'][$lang]).'.';
-            if ($level>=5) $reading.=$lang?' Mochi listens. A friend comes over and they sit together. What will they do next?':
-                ' Mochi escucha. Se acerca un amigo y se sientan juntos. ¿Qué harán ahora?';
-        }
+        // The local recognizer needs plausible alternatives and an unknown-word option.
+        $vocabulary=array_values(array_unique([...$chosen,...array_keys($pool)]));
         $writing=$this->query("SELECT p.word FROM mochi_talk_practice p JOIN mochi_talk_days d ON d.profile_id=p.profile_id AND d.day=p.day
             WHERE p.profile_id=? AND d.language=? AND p.result='written' AND p.day<? ORDER BY p.day DESC LIMIT 1",[$profile,$language,$day])->fetchColumn();
-        $result=['day'=>$day,'words'=>$words,'reading'=>$reading,'writing'=>$writing?:null,'first'=>(bool)$settings['first'],'recording'=>(bool)$settings['recording'],
+        $result=['day'=>$day,'words'=>$words,'vocabulary'=>$vocabulary,'writing'=>$writing?:null,'first'=>(bool)$settings['first'],'recording'=>(bool)$settings['recording'],
             'scope'=>$settings['scope'],'complete'=>!array_filter($words,static fn($w)=>!$w['done'])];
         if ($full) {
             $result['audio']=$audio;
@@ -179,16 +153,14 @@ final class MochiTalk
         try {
             $saved=$this->query('SELECT words FROM mochi_talk_days WHERE profile_id=? AND day=? AND language=?',[$profile,$day,$language])->fetchColumn();
             if (!$saved || !in_array($word,json_decode($saved,true,12,JSON_THROW_ON_ERROR),true)) throw new DomainException('Unknown word.');
-            $insert=$this->query('INSERT OR IGNORE INTO mochi_talk_practice(profile_id,day,word,result,seconds) VALUES(?,?,?,?,?)',[$profile,$day,$word,$result,$seconds]);
-            $step=['recognized'=>1,'heard'=>2,'read'=>3,'written'=>4][$result]??0;
-            if ($insert->rowCount() && $step) {
-                $path=new MochiPath($this->db);
-                $current=$path->ladder($profile)['entries'][$language.':'.$word]['step']??0;
-                if ($step<=2 || ($path->progress($profile)['level']>=3 && $current>=$step-1)) {
-                    $path->word($profile,$language,$word,$step,$day);
-                }
+            // Older clients could report an attempt, silence or a picture choice as completed.
+            if ($result!=='heard') {
+                $this->db->exec('COMMIT');
+                return;
             }
+            $insert=$this->query('INSERT OR IGNORE INTO mochi_talk_practice(profile_id,day,word,result,seconds) VALUES(?,?,?,?,?)',[$profile,$day,$word,$result,$seconds]);
             if ($insert->rowCount()) {
+                (new MochiPath($this->db))->word($profile,$language,$word,2,$day);
                 $count=(int)$this->query('SELECT count(*) FROM mochi_talk_practice WHERE profile_id=? AND day=?',[$profile,$day])->fetchColumn();
                 if ($count%5===0) (new MochiTimeService($this->db))->awardLearning($profile,$day);
             }

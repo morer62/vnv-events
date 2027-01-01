@@ -39,7 +39,8 @@ $review=static function(string $word,bool $today=false) use ($startForm,$labels,
         <div class="car">
             <h2><?= $t('Palabras por día','Words a day') ?></h2>
             <?php $choice('limit',[3=>3,5=>5,10=>10,20=>20],count($talk['words'])) ?>
-            <p class="gris"><?= $t('Cinco palabras toman unos 5 minutos.','Five words take about 5 minutes.') ?></p>
+            <p class="gris"><?= $t('Mochi escucha cada palabra y la repite hasta reconocerla. La primera vez descarga el idioma en este dispositivo.',
+                'Mochi listens to each word and repeats it until it recognizes it. The first session downloads the language on this device.') ?></p>
         </div>
         <div class="car">
             <?php $toggle('first',$talk['first'],$t('Primero hablar, después jugar','Talk first, then play'),$t('Aventuras se abre cuando termina sus palabras del día.','Adventures opens when today’s words are done.')) ?>

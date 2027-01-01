@@ -106,15 +106,15 @@ foreach (['es'=>'pájaro','en'=>'bird'] as $lang=>$word) {
     $today=$talk->today($id,$lang,[])['day'];
     $db->prepare('UPDATE mochi_talk_days SET words=? WHERE profile_id=?')->execute([json_encode([$word]),$id]);
     $check=static fn()=> $talk->today($id,$lang,[])['words'][0];
-    $test($check()['step']===1 && count(array_unique($check()['choices']))===3,'Three distinct drawings');
-    foreach (['recognized','heard','read','written'] as $i=>$result) {
-        $test($check()['step']===$i+1,'Word practice follows the ladder');
-        foreach (['2026-11-01','2026-11-02','2026-11-03','2026-11-04'] as $j=>$d) {
-            $db->prepare('INSERT OR IGNORE INTO mochi_talk_days VALUES(?,?,?,?)')->execute([$id,$d,$lang,json_encode([$word])]);
-            $talk->practice($id,$lang,$d,$word,$j===0?'together':$result,3);
-            $test(($path->ladder($id)['entries'][$lang.':'.$word]['step']??0)===$i+(int)($j===3),'Help does not raise a step');
-        }
-        $db->exec("DELETE FROM mochi_talk_practice WHERE profile_id=$id");
+    $test(in_array($word,$talk->today($id,$lang,[])['vocabulary'],true),'Local recognizer has the target word');
+    foreach (['practice','together','recognized','read','written'] as $result) {
+        $talk->practice($id,$lang,$today,$word,$result,3);
+        $test(!$check()['done'],'Only a spoken match completes a word');
+    }
+    foreach (['2026-11-01','2026-11-02','2026-11-03'] as $j=>$d) {
+        $db->prepare('INSERT OR IGNORE INTO mochi_talk_days VALUES(?,?,?,?)')->execute([$id,$d,$lang,json_encode([$word])]);
+        $talk->practice($id,$lang,$d,$word,'heard',3);
+        $test(($path->ladder($id)['entries'][$lang.':'.$word]['step']??0)===($j===2?2:0),'Three separate days of speech');
     }
 }
 $placed=$path->screen($other,$day);
