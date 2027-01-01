@@ -12,7 +12,7 @@ if (!$state || $state['demo'] || (!$offline && ($state['phase']!=='STUDIO' || !i
 $base=MochiPlaySite::path('mochi/');
 $profile=$offline ? [] : (new MochiSoloService())->workshop((string)($_COOKIE['mochi_local']??''),'open',[]);
 header('Cache-Control: private, no-store');
-header("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+header("Content-Security-Policy: default-src 'none'; script-src 'self'; media-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 ?>
 <!doctype html>
 <html lang="<?= $state['language']==='en'?'en':'es' ?>">
@@ -21,15 +21,31 @@ header("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mochi · <?= $state['language']==='en'?'Workshop':'Mi taller' ?></title>
-<link rel="stylesheet" href="<?= $base ?>workshop.css?v=color-1">
+<link rel="stylesheet" href="<?= $base ?>workshop.css?v=color-2">
 <script defer src="<?= $base ?>draw-art.js?v=4"></script>
 <?php if ($offline || $state['content'] === 'paint'): ?>
-<script defer src="<?= $base ?>coloring-pages.js?v=color-1"></script>
+<script defer src="<?= $base ?>coloring-pages.js?v=color-2"></script>
+<script defer src="<?= $base ?>paint-films.js?v=color-2"></script>
 <?php endif; ?>
 <script defer src="<?= $base ?>writing.js?v=1"></script>
-<script defer src="<?= $base ?>workshop.js?v=color-1"></script>
+<script defer src="<?= $base ?>workshop.js?v=color-2"></script>
 </head>
 <body data-levels="<?= MochiWorkshop::NUMBER_LEVELS ?>" data-csrf="<?= $offline ? '' : htmlspecialchars(MochiPlaySite::csrf(),ENT_QUOTES) ?>" data-base="<?= $base ?>" data-entry="<?= $offline ? '' : $state['content'] ?>" data-profile="<?= htmlspecialchars(json_encode($profile,JSON_THROW_ON_ERROR),ENT_QUOTES) ?>">
-<header><button class="volver" id="v"></button><h1 id="t"></h1><span class="est" id="e"></span></header>
+<header>
+  <button class="volver" id="v"></button><h1 id="t"></h1><span class="est" id="e"></span>
+  <button id="paint-video" type="button" aria-haspopup="dialog" aria-controls="paint-film" hidden>
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+      <rect x="2" y="6" width="21" height="20" rx="5"/>
+      <path d="M22 13L30 8V24L22 19Z"/>
+      <path d="M10 11L18 16L10 21Z" fill="#fff"/>
+    </svg>
+  </button>
+</header>
 <main id="m"></main>
+<dialog id="paint-film" aria-labelledby="film-title">
+  <div class="film-heading"><h2 id="film-title"></h2><button type="button" class="film-close" autofocus></button></div>
+  <video playsinline muted preload="none" disablepictureinpicture></video>
+  <div role="status"></div>
+  <button type="button" class="film-again" hidden></button>
+</dialog>
 </body></html>

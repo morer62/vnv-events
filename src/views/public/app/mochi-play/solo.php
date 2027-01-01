@@ -70,7 +70,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <?php endif ?>
     <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=guide-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=guide-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=hills-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=color-2"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

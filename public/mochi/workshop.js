@@ -77,6 +77,7 @@
   window.addEventListener('message', (event) => {
     if (event.origin !== window.origin || event.source !== parent) return;
     if (event.data?.type==='routine' && event.data.paused) {
+      window.MochiPaintFilm?.close();
       saveDrawing?.();
       A?.suspend();
     } else if (event.data?.type==='routine') A?.resume();
@@ -349,6 +350,7 @@
     thumbnails?.disconnect();
     canvasObserver = null;
     $('t').textContent = t;
+    window.MochiPaintFilm?.show(null);
     paintSheet = null;
     saveDrawing = null;
     m.innerHTML = h;
@@ -362,6 +364,7 @@
     requestAnimationFrame(() => m.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }));
   }
   $('v').onclick = () => {
+    if (window.MochiPaintFilm?.close()) return;
     const dialog = document.querySelector('.bien');
     if (dialog) {
       dialog.remove();
@@ -374,6 +377,7 @@
       e.preventDefault();
       document.activeElement.click();
     }
+    if ($('paint-film').open) return;
     if (e.key === 'Escape') $('v').click();
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (d && e.target.type !== 'file') {
@@ -538,6 +542,7 @@
     ).split(',');
   function paintLabels(sheet) {
     const name = _(...sheet[0]);
+    window.MochiPaintFilm?.show(sheet[0], { ...data, ...window.frameElement?.mochiAudio });
     $('t').textContent = name;
     $('c').setAttribute('aria-label', name);
     $('v').innerHTML = FL + _('Volver', 'Back');
@@ -848,11 +853,11 @@
           if (tool !== 'eraser') recorta(z);
           q.fillStyle = tool === 'eraser' ? '#fff' : CO[col];
           if (tool === 'spray') spray(...ini);
-          else if (todo || tool === 'eraser') {
+          else {
             q.beginPath();
             q.arc(...ini, radius(), 0, 7);
             q.fill();
-          } else q.fillRect(-400, -400, 900, 900);
+          }
           q.restore();
           nota(440 + col * 50, 0.18);
         }
