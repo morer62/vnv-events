@@ -44,7 +44,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=play-20261230b" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=think-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=think-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=speech-2" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/reader.css') ?>?v=bedtime-1">
     <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=space-3" defer></script>
