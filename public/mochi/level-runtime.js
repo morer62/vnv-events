@@ -31,7 +31,7 @@
     } else if (payload.type === 'sync' && scene) scene.sync(payload);
     else if (payload.type === 'back' && scene) $('volver').click();
     else if (payload.type === 'focus' && scene) scene.focus();
-    else if (payload.type==='routine' && scene) scene.suspend(payload.paused);
+    else if (payload.type==='routine' && scene) scene.suspend(payload.paused, payload.family);
   });
   window.addEventListener('DOMContentLoaded', () => {
     if (!window.MochiScene || !voiceEngine) return fail();
@@ -785,6 +785,10 @@
     }
     $('niveles').onclick = showLevels;
     function menu(sale,selected) {
+      if (manuallyPaused) {
+        manuallyPaused = false;
+        updatePause();
+      }
       resetVoice();
       if (motorG) motorG.gain.value = 0;
       if (J.modo!=='menu') {
@@ -827,6 +831,14 @@
     };
     addEventListener('keydown', (e) => {
       const k = e.key;
+      if (suspended) return;
+      if (pauseButton && !pauseButton.hidden && pauseButton.offsetParent &&
+          (k === 'p' || k === 'P' || (e.target === pauseButton && ['OK','Enter',' '].includes(k)))) {
+        e.preventDefault();
+        if (!e.repeat) pauseButton.click();
+        return;
+      }
+      if (manuallyPaused && !['Escape','Backspace','BrowserBack','GoBack','Back','Tab'].includes(k)) return;
       if ($('ropa').classList.contains('on')) {
         if (['Escape','Backspace','BrowserBack','GoBack','Back'].includes(k)) {
           e.preventDefault();
@@ -884,13 +896,61 @@
 
     let an = 0,
       quieto = false;
-    let suspended=false;
-    function suspend(paused) {
-      suspended=paused;
-      quieto = document.hidden || suspended;
+    // The adult's lock is independent of the child's play/pause button.
+    // Releasing the lock must leave a game exactly where the child stopped.
+    const pauseButton = $('game-pause');
+    let suspended = false, manuallyPaused = false;
+    let frozenFrame;
+    function updatePause() {
+      quieto = document.hidden || suspended || manuallyPaused;
+      if (quieto) resetVoice();
+      // Older arcade scenes draw and advance in the same function. Keep their
+      // last frame available for rotation without advancing the simulation.
+      if (quieto && !pinta && !frozenFrame && J.modo !== 'menu') {
+        frozenFrame = document.createElement('canvas');
+        frozenFrame.width = cv.width;
+        frozenFrame.height = cv.height;
+        frozenFrame.getContext('2d').drawImage(cv, 0, 0);
+      } else if (!quieto) frozenFrame = null;
+      game.suspend?.(quieto);
       if (A) quieto ? A.suspend() : A.resume();
+      if (!pauseButton) return;
+      pauseButton.disabled = suspended;
+      pauseButton.setAttribute('aria-pressed', String(manuallyPaused));
+      pauseButton.textContent = manuallyPaused ? (LANG === 'en' ? 'Resume' : 'Seguir') : (LANG === 'en' ? 'Pause' : 'Pausa');
+      document.body.classList.toggle('game-paused', manuallyPaused);
+      cv.inert = quieto;
+      if (manuallyPaused && !suspended && !document.hidden) pauseButton.focus({preventScroll:true});
     }
-    document.addEventListener('visibilitychange',()=>suspend(suspended));
+    function suspend(paused, family = false) {
+      suspended = paused;
+      if (family && paused && J.modo !== 'menu' && !$('fin').classList.contains('on')) {
+        manuallyPaused = true;
+      }
+      updatePause();
+    }
+    if (pauseButton) {
+      pauseButton.onclick = () => {
+        if (suspended || J.modo === 'menu' || $('fin').classList.contains('on')) return;
+        manuallyPaused = !manuallyPaused;
+        updatePause();
+        if (!manuallyPaused) focus();
+      };
+    }
+    document.addEventListener('visibilitychange', updatePause);
+    // A resize clears the canvas even while the simulation is stopped.
+    window.addEventListener('resize', () => {
+      if (!quieto || J.modo === 'menu' || $('fin').classList.contains('on')) return;
+      if (pinta) pinta(0);
+      else if (frozenFrame) {
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        const scale = Math.min(cv.width / frozenFrame.width, cv.height / frozenFrame.height);
+        const w = frozenFrame.width * scale, h = frozenFrame.height * scale;
+        g.drawImage(frozenFrame, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+        g.restore();
+      }
+    });
     /* fuegos artificiales y confeti, por encima de todo */
     const fx = $('fiesta'),
       fg = fx.getContext('2d');
@@ -975,11 +1035,11 @@
     let leaving = false;
     function cuadro(t) {
       if (leaving) return;
-      if (challengeUntil && t >= challengeUntil) {
+      if (!quieto && challengeUntil && t >= challengeUntil) {
         $('challenge').hidden = true;
         challengeUntil = 0;
       }
-      if (!demo && !document.hidden && J.modo !== 'menu' && !$('fin').classList.contains('on') && t-lastSeen>15000) {
+      if (!demo && !quieto && J.modo !== 'menu' && !$('fin').classList.contains('on') && t-lastSeen>15000) {
         lastSeen=t;
         tell('activity');
       }
@@ -1013,9 +1073,6 @@
       }
       requestAnimationFrame(cuadro);
     }
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) resetVoice();
-    });
     window.addEventListener('pagehide', () => {
       resetVoice();
       if (A) A.close();
@@ -1056,9 +1113,10 @@
       }
     }
     function focus() {
-      if (waiting || transition) return;
+      if (suspended || waiting || transition) return;
       let primary = cv;
-      if (mapOpen()) primary = $('lienzo').querySelector('.hoy');
+      if (manuallyPaused) primary = pauseButton;
+      else if (mapOpen()) primary = $('lienzo').querySelector('.hoy');
       else if (J.modo === 'menu') primary = $('jugar');
       else if ($('fin').classList.contains('on')) primary = $('sig').offsetParent ? $('sig') : $('otra');
       primary.focus({preventScroll:true});
@@ -1089,6 +1147,7 @@
         $('luego').textContent=n+1;
       }
       arranca(n);
+      if (suspended) updatePause();
       if (laps) announce(n);
     }
     // Keep the saved checkpoint until the child starts a level.

@@ -416,7 +416,35 @@
     loader.advance(10);
     const send=message=>frame.contentWindow?.postMessage(message,location.origin);
     let timer=setTimeout(fail,15000);
+    // A slow score upload must never delay a family lock. This read is scoped
+    // to the current child and does not change the game or its revision.
+    let checkingPause = false;
+    const pausePoll = child && !demo ? setInterval(async () => {
+      if (checkingPause || document.hidden || !navigator.onLine || state?.pause || !frame.isConnected) return;
+      checkingPause = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      try {
+        const response = await fetch(base+'api/mochi/play?role=solo&pause=1', {
+          cache:'no-store', credentials:'same-origin', signal:controller.signal
+        });
+        if (!response.ok) return;
+        const {pause} = await response.json();
+        if (pause && frame.isConnected && !state?.pause) {
+          state.pause = pause;
+          checkPause();
+          saveSnapshot();
+          if (!pending) request();
+        }
+      } catch {
+        // The regular player poll also checks for a lock after reconnecting.
+      } finally {
+        clearTimeout(timeout);
+        checkingPause = false;
+      }
+    }, 1200) : null;
     function cleanup() {
+      clearInterval(pausePoll);
       clearTimeout(timer);
       loader.cancel();
       window.removeEventListener('message',receive);
@@ -443,21 +471,23 @@
       const {type,level,stars,falls,percent}=event.data;
       if (type==='ready') {
         loader.advance(20);
-        if (alertNow) frame.inert=true;
+        if (alertNow || state?.pause) frame.inert=true;
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
           place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
-        if (alertNow || state?.pause) send({type:'routine',paused:true});
+        if (alertNow || state?.pause) send({type:'routine',paused:true,family:!!state?.pause});
         clearTimeout(timer);
         loader.onComplete=()=>{
           timer=setTimeout(()=>{
             loader.remove();
             frame.inert=false;
-            frame.focus({preventScroll:true});
-            send({type:'focus'});
+            if (!state?.pause) {
+              frame.focus({preventScroll:true});
+              send({type:'focus'});
+            }
           },150);
         };
         loader.advance(100);
@@ -1565,6 +1595,7 @@
     if (child && data?.action==='solo_input') data.revision=state.revision;
     pending = true;
     const previous = state;
+    const lockAtStart = previous?.pause?.id;
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), child ? 4000 : 8500);
     if (data && !data.game) {
@@ -1618,6 +1649,11 @@
       }
       if (child && (!body.state || body.state.demo)) throw new Error();
       if (child && body.csrf) csrf=body.csrf;
+      // A request started before the lock cannot release it with an older reply.
+      if (child && previous?.pause && lockAtStart !== previous.pause.id && !body.state.pause) {
+        if (data?.game || data?.opening) retryInput=data;
+        return;
+      }
       state = body.state;
       if (child && state.pause && previous) {
         if (data?.game || data?.opening) retryInput=data;
@@ -1809,7 +1845,7 @@
       if (!document.hidden && !state?.pause && !retryInput && queued.length && (!child || csrf)) {
         request(queued.shift());
       } else if (!document.hidden && (connectionLost || (state && state.status !== 'ENDED'))) {
-        pollTimer = setTimeout(() => request(), child ? retryDelay : 5000);
+        pollTimer = setTimeout(() => request(), child ? (state?.pause ? 1200 : retryDelay) : 5000);
         if (child && connectionLost) retryDelay=Math.min(30000,retryDelay*2);
       }
     }

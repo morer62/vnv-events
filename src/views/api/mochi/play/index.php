@@ -54,6 +54,11 @@ try {
     if (($method === 'GET' && $role === 'solo') || ($method === 'POST' && in_array($action,['solo_demo','solo_input','child_exit'],true))) {
         $solo = new MochiSoloService();
         $token = (string)($_COOKIE['mochi_local'] ?? '');
+        if ($method === 'GET' && ($_GET['pause'] ?? '') === '1') {
+            header('Cache-Control: private, no-store');
+            echo json_encode(['ok'=>true,'pause'=>$solo->familyPause($token)], JSON_THROW_ON_ERROR);
+            exit;
+        }
         if ($method === 'POST') {
             MochiPlaySite::requireCsrf($_POST['csrf'] ?? null);
             if ($action==='child_exit') {
