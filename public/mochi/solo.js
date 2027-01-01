@@ -20,6 +20,8 @@
   let drawStore;
   let language = document.documentElement.lang==='en' ? 'en' : 'es';
   const child = player.dataset.child === '1';
+  // Android reserves the lower edge for its system gestures, even in fullscreen.
+  if (child && /Android/i.test(navigator.userAgent)) player.classList.add('android-touch');
   // The browser can change the visible area without resizing the layout viewport.
   // Keep the player and the pause dialog in the same rectangle.
   function fitScreen() {

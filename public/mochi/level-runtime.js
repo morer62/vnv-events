@@ -899,11 +899,36 @@
     // The adult's lock is independent of the child's play/pause button.
     // Releasing the lock must leave a game exactly where the child stopped.
     const pauseButton = $('game-pause');
+    // Keep the display awake only while a child is actively playing.
+    // A screen lock or a browser interruption can revoke the request at any time.
+    let requested = false, screenLock = null;
+    function keepAwake(active) {
+      if (!navigator.wakeLock || active === requested) return;
+      requested = active;
+      if (!active) {
+        screenLock?.release().catch(() => {});
+        screenLock = null;
+        return;
+      }
+      navigator.wakeLock.request('screen').then(lock => {
+        if (!requested || screenLock || document.hidden) {
+          lock.release().catch(() => {});
+          return;
+        }
+        screenLock = lock;
+        lock.addEventListener('release', () => {
+          if (screenLock === lock) screenLock = null;
+        }, { once: true });
+      }).catch(() => {}); // Unsupported or disabled by the device's power policy.
+    }
     let suspended = false, manuallyPaused = false;
     let frozenFrame;
     function updatePause() {
       quieto = document.hidden || suspended || manuallyPaused;
-      if (quieto) resetVoice();
+      if (quieto) {
+        resetVoice();
+        keepAwake(false);
+      }
       // Older arcade scenes draw and advance in the same function. Keep their
       // last frame available for rotation without advancing the simulation.
       if (quieto && !pinta && !frozenFrame && J.modo !== 'menu') {
@@ -1035,6 +1060,10 @@
     let leaving = false;
     function cuadro(t) {
       if (leaving) return;
+      if (!demo && navigator.wakeLock) {
+        keepAwake(!quieto && J.modo !== 'menu' && !document.hidden &&
+          !$('fin').classList.contains('on') && !$('ropa').classList.contains('on'));
+      }
       if (!quieto && challengeUntil && t >= challengeUntil) {
         $('challenge').hidden = true;
         challengeUntil = 0;
@@ -1074,6 +1103,7 @@
       requestAnimationFrame(cuadro);
     }
     window.addEventListener('pagehide', () => {
+      keepAwake(false);
       resetVoice();
       if (A) A.close();
     });
@@ -1187,6 +1217,7 @@
       }
       if (J.modo === 'menu' || demo || (newGame && gameKey!=='aventura')) {
         leaving = true;
+        keepAwake(false);
         if (newGame && J.modo!=='menu') game.stop();
         window.MochiVolver();
       }

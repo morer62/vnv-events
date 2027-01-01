@@ -1514,7 +1514,12 @@ window.MochiScene = ({
     intenta(i, val(T_, x, y) ? y * T_.C + x : -1);
     J.sel = -1;
   });
-  cv.addEventListener('pointercancel', () => { ag = -1; });
+  function cancelGesture() {
+    if (ag >= 0) J.sel = -1;
+    ag = -1;
+  }
+  cv.addEventListener('pointercancel', cancelGesture);
+  addEventListener('blur', cancelGesture);
   cv.addEventListener('pointerup', () => {
     ag = -1;
   });
@@ -1585,6 +1590,7 @@ window.MochiScene = ({
     title: LANG === 'es' ? 'Fruta Pum' : 'Fruit Pop',
     T, AJ, J, actualiza, pinta, pintaHud, arranca,
     portrait: portrait(),
+    suspend: cancelGesture,
     key(k, e) {
       if (e.repeat || J.modo !== 'juega') return;
       audio();

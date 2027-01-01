@@ -1276,11 +1276,12 @@ window.MochiScene = ({
   }
   let to = null;
   cv.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
     audio();
     to = { x: e.clientX, y: e.clientY, h: 0 };
   });
   cv.addEventListener('pointermove', (e) => {
-    if (!to || to.h) return;
+    if (!e.isPrimary || !to || to.h) return;
     const x = e.clientX - to.x,
       y = e.clientY - to.y;
     if (y < -34 && -y > Math.abs(x)) {
@@ -1291,7 +1292,11 @@ window.MochiScene = ({
       mueve(Math.sign(x));
     }
   });
-  addEventListener('pointerup', () => {
+  function cancelGesture() { to = null; }
+  cv.addEventListener('pointercancel', cancelGesture);
+  addEventListener('blur', cancelGesture);
+  addEventListener('pointerup', (e) => {
+    if (!e.isPrimary) return;
     if (to && !to.h && J.modo === 'corre') {
       const k = to.x / innerWidth;
       k < 0.36 ? mueve(-1) : k > 0.64 ? mueve(1) : salta();
@@ -1307,6 +1312,7 @@ window.MochiScene = ({
     pintaHud,
     arranca,
     key,
+    suspend: cancelGesture,
     portrait: FOTO[0],
     get nivel() {
       return nivel;

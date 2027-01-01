@@ -1961,10 +1961,12 @@ window.MochiScene = ({
   addEventListener('keyup', (e) => {
     if (TE[e.key]) K[TE[e.key]] = 0;
   });
-  addEventListener('blur', () => {
-    K.l = K.r = K.j = 0;
+  function cancelGesture() {
+    K.l = K.r = K.j = K.f = 0;
     J.toque = false;
-  });
+    document.querySelectorAll('.mandos .on').forEach(b => b.classList.remove('on'));
+  }
+  addEventListener('blur', cancelGesture);
   document.body.insertAdjacentHTML(
     'beforeend',
     '<div class="mandos">' +
@@ -2041,6 +2043,7 @@ window.MochiScene = ({
     pintaHud,
     arranca,
     portrait: portrait(),
+    suspend: cancelGesture,
     key(k, e) {
       if (e.repeat) return;
       audio();

@@ -830,6 +830,12 @@ body:has(#player[data-child="1"] .level-game) {
   height:var(--screen-height, 100dvh);
 }
 #player .level-game.workshop { touch-action:pan-y; }
+@media (pointer:coarse) {
+  #player.android-touch .level-game:not(.workshop) {
+    padding-bottom:max(clamp(24px, 6dvh, 44px), env(safe-area-inset-bottom));
+    background:var(--ink);
+  }
+}
 #player .level-game iframe { height:100%; width:100%; border:0; display:block; }
 #player .game-loading {
   position:fixed; inset:0; z-index:12; display:flex; flex-direction:column;

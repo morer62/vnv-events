@@ -16,6 +16,11 @@ $endless = in_array($game, \App\Services\MochiActivities::ENDLESS, true);
 $laps = $child && in_array($game, \App\Services\MochiActivities::LAPS, true);
 $arcade = !$pond && !$endless && $game !== 'cars';
 $version = $game === 'stars' ? 'patrol-1' : 'lot-4';
+$sceneVersion = match ($game) {
+    'fruit', 'aventura', 'leap', 'cars' => 'touch-1',
+    'pandilla' => 'math-1',
+    default => $version,
+};
 $title = htmlspecialchars(\App\Services\MochiGameLevels::NAMES[$game][(int)$english], ENT_QUOTES, 'UTF-8');
 header('Permissions-Policy: camera=(), microphone='.($child ? '(self)' : '()').', geolocation=()');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
@@ -32,7 +37,7 @@ header('Cache-Control: private, no-store');
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=cover-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=pause-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=touch-1" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>
@@ -42,7 +47,7 @@ header('Cache-Control: private, no-store');
         <?php if ($game === 'lengua'): ?>
             <script src="<?= $base ?>matter.js?v=0.20.0" defer></script>
         <?php endif; ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $game === 'fruit' ? 'pum-1' : ($game === 'aventura' ? 'hills-1' : ($game === 'pandilla' ? 'math-1' : $version)) ?>" defer></script>
+        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $sceneVersion ?>" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $laps ? ' laps' : '' ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">
