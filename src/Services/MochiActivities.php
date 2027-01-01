@@ -144,7 +144,13 @@ final class MochiActivities
             $next=max($next,1+(int)$q->fetchColumn());
         }
         $positions=(new MochiGameLevels($this->db))->overrides($profile);
-        $next=(int)($positions[$game]??$next);
+        if (isset($positions[$game])) {
+            // A parent reset starts a new run. Keep earned stars for friends and undo,
+            // but show only the levels completed in this run on the map.
+            $next=(int)$positions[$game];
+            $stars=array_filter($stars,static fn(int $level): bool=>$level<$next,ARRAY_FILTER_USE_KEY);
+            $losses=array_filter($losses,static fn(int $level): bool=>$level<=$next,ARRAY_FILTER_USE_KEY);
+        }
         $laps=in_array($game,self::LAPS,true);
         $map=['n'=>$next,'e'=>(object)$stars,'f'=>(object)$losses];
         if ($laps) $map+=['laps'=>true]+$this->friends($profile);

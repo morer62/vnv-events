@@ -367,9 +367,10 @@ async function create(p,name){
   await child.setViewportSize({width:1024,height:768});
   await press(child,'[data-game="leap"]');
   const pond=child.frameLocator('iframe');
-  await pond.locator('#jugar').filter({hasText:'nivel 2'}).waitFor();
+  await pond.locator('#nivel-elegido').filter({hasText:'Nivel 2'}).waitFor();
+  await pond.locator('#niveles').click();
   await pond.locator('[data-n="1"]').click();
-  await pond.locator('#jugar').click();
+  await pond.locator('body:not(.menu) #c').waitFor();
   await child.waitForTimeout(1000);
   await snap(child,'leap');
   for(const key of ['Down','Down','Left','Left','Up','Up']) {
@@ -380,7 +381,10 @@ async function create(p,name){
   assert.equal(await pond.locator('#luego').textContent(),'3');
   assert.equal(await pond.locator('#fin.on').count(),0);
   await pond.locator('#volver').click();
-  await pond.locator('#jugar').filter({hasText:'nivel 2'}).waitFor();
+  await pond.locator('#nivel-elegido').filter({hasText:'Nivel 2'}).waitFor();
+  await pond.locator('#niveles').click();
+  await pond.locator('#volver').click();
+  await pond.locator('#jugar').waitFor();
   await pond.locator('#volver').click();
   await child.locator('.circle-card').first().waitFor();
   await child.route('**/cars-scene.js*',route=>route.abort(),{times:1});
@@ -433,8 +437,10 @@ async function create(p,name){
     const game=child.frameLocator('iframe');
     if (gameKey==='stars') {
       await child.setViewportSize({width:390,height:756});
-      await game.locator('#jugar').filter({hasText:'nivel 5'}).waitFor();
+      await game.locator('#nivel-elegido').filter({hasText:'Nivel 5'}).waitFor();
     }
+    await game.getByRole('button',{name:'¡Jugar!',exact:true}).waitFor();
+    assert.equal(await game.locator('#mapa').isVisible(),false);
     await game.locator('#jugar').click();
     await game.locator('body:not(.menu) #c').waitFor();
     await game.locator('#mon').waitFor({state:'attached'});

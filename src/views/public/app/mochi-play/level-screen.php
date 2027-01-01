@@ -16,6 +16,7 @@ $endless = in_array($game, \App\Services\MochiActivities::ENDLESS, true);
 $laps = $child && in_array($game, \App\Services\MochiActivities::LAPS, true);
 $arcade = !$pond && !$endless && $game !== 'cars';
 $version = $game === 'stars' ? 'patrol-1' : 'lot-4';
+$title = htmlspecialchars(\App\Services\MochiGameLevels::NAMES[$game][(int)$english], ENT_QUOTES, 'UTF-8');
 header('Permissions-Policy: camera=(), microphone='.($child ? '(self)' : '()').', geolocation=()');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Cache-Control: private, no-store');
@@ -26,12 +27,12 @@ header('Cache-Control: private, no-store');
     <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <title><?= htmlspecialchars(\App\Services\MochiGameLevels::NAMES[$game][(int)$english],ENT_QUOTES,'UTF-8') ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=play-1">
+    <title><?= $title ?> · Mochi</title>
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=cover-1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>friends.js?v=scale-1" defer></script>
+    <script src="<?= $base ?>friends.js?v=cover-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=play-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=cover-1" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>
@@ -48,7 +49,7 @@ header('Cache-Control: private, no-store');
 <?php if ($pond): ?>
     <template id="boards"><?= htmlspecialchars(file_get_contents(dirname(__DIR__,5).'/content/mochi/pond.json'), ENT_QUOTES, 'UTF-8') ?></template>
 <?php endif; ?>
-<canvas id="c" tabindex="0" aria-label="<?= \App\Services\MochiGameLevels::NAMES[$game][(int)$english] ?>"></canvas>
+<canvas id="c" tabindex="0" aria-label="<?= $title ?>"></canvas>
 <div class="hud">
  <button class="volver" id="volver"><svg width="24" height="20" viewBox="0 0 24 20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 3 10l7 7M4 10h18"/></svg><span></span></button>
 <?php if ($laps): ?><b class="tope" id="lugar"></b><?php endif; ?>
@@ -76,12 +77,30 @@ header('Cache-Control: private, no-store');
 <div id="challenge" role="status" hidden></div>
 <button class="pide" id="pide"><span></span><img alt=""></button>
 <div class="capa on" id="menu">
- <button class="gran" id="jugar" type="button">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a2 2 0 0 1 3-1.7l13 8a2 2 0 0 1 0 3.4l-13 8A2 2 0 0 1 5 20Z" fill="currentColor"/></svg>
-  <?= $english ? 'Play now' : 'Jugar ahora' ?> <small id="nivel-elegido"></small>
- </button>
- <div class="mapa" id="mapa"><div class="lienzo" id="lienzo"></div></div>
- <div class="fila abajo"><button class="sec" id="mic"></button><button class="sec" id="ropab" hidden></button></div>
+ <section id="inicio-juego" aria-labelledby="titulo-juego">
+  <h1 id="titulo-juego"><?= $title ?></h1>
+  <div class="escena-inicio" aria-hidden="true">
+   <img id="adorno-izq" alt="">
+   <?php if ($game === 'stars'): ?>
+    <img id="planeta" alt="">
+   <?php endif; ?>
+   <img id="retrato" alt="">
+   <img id="adorno-der" alt="">
+  </div>
+  <div class="inicio-accion">
+   <button class="gran" id="jugar" type="button" aria-describedby="nivel-elegido">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a2 2 0 0 1 3-1.7l13 8a2 2 0 0 1 0 3.4l-13 8A2 2 0 0 1 5 20Z" fill="currentColor"/></svg>
+    <?= $english ? 'Play!' : '¡Jugar!' ?>
+   </button>
+   <div id="nivel-elegido"></div>
+  </div>
+  <div class="fila inicio-opciones">
+   <button class="sec" id="niveles" type="button" aria-controls="mapa"><?= $english ? 'Levels' : 'Niveles' ?></button>
+   <button class="sec" id="ropab" type="button" hidden></button>
+  </div>
+  <button class="redondo" id="mic" type="button" hidden></button>
+ </section>
+ <div class="mapa" id="mapa" hidden><div class="lienzo" id="lienzo"></div></div>
 </div>
 <div class="capa" id="ropa"><div class="centro"><h1 id="ropat"></h1><div id="amigos"></div><button class="gran" id="listo"></button></div></div>
 <div class="capa" id="fin" role="status"><div class="centro">

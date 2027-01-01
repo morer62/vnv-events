@@ -608,7 +608,7 @@
       },
     };
     tell('loading', { percent: 45 });
-    const friends=(endless || laps)?window.MochiFriends({sp,rr,gr,bola,S,datos,LANG,IC,session,nota,son,fuegos,g,cv}):null;
+    const friends=(endless || laps)?window.MochiFriends({sp,rr,gr,rad,bola,S,datos,LANG,IC,session,nota,son,fuegos,g,cv}):null;
     const difficulty = window.MochiDifficulty(LANG, gameKey);
     const game = window.MochiScene({
       difficulty,
@@ -667,12 +667,25 @@
     $('son').innerHTML = IC.s;
     $('son').setAttribute('aria-label',LANG==='en'?'Sound':'Sonido');
     $('r2').src = friends?.portrait()||MOCHI;
+    $('retrato').src = gameKey === 'cars' ? FOTO : friends?.portrait() || FOTO;
+    $('inicio-juego').classList.toggle('calma', calma);
+    const ornaments = {
+      stars: ['m0', 'm1'], aventura: ['arbol', 'vaca'], leap: ['estrella', 'estrella'],
+      neon: ['palm', 'palm'], lengua: ['florM', 'florT'], fruit: ['iris', 'estrella'],
+      buddies: ['b1', 'b3'], cars: ['cono', 'valla'], flight: ['nube1', 'nube2']
+    }[gameKey] || ['estrella', 'estrella'];
+    $('adorno-izq').src = (S[ornaments[0]] || S.estrella).toDataURL();
+    $('adorno-der').src = (S[ornaments[1]] || S.estrella).toDataURL();
+    if (gameKey === 'stars') $('planeta').src = S.planet0.toDataURL();
     $('pide').lastElementChild.src = MOCHI;
     if (newGame) {
       $('pide').onclick = () => { J.pide = Math.min(J.pide, 0.01); };
     }
     const pintaMic = () => {
-      $('mic').innerHTML = IC.m + (mic ? T.mic1 : T.mic);
+      $('mic').innerHTML = IC.m;
+      $('mic').title = mic ? T.mic1 : T.mic;
+      $('mic').setAttribute('aria-label', $('mic').title);
+      $('mic').setAttribute('aria-pressed', String(mic));
       $('mic').classList.toggle('si', !!mic);
     };
     pintaMic();
@@ -683,6 +696,7 @@
       AN = AJ.porMundo * 213 + 28;
     let elegido = 1;
     let mapCenter, mapSwing;
+    const mapOpen = () => J.modo === 'menu' && !$('mapa').hidden;
     const CANDADO =
       '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#fff" stroke-width="3"/><rect x="4" y="10" width="16" height="12" rx="3" fill="#fff"/></svg>';
     const nodo = (n) => {
@@ -694,11 +708,11 @@
       const L = $('lienzo'),
         h = innerHeight,
         tope = Math.min(datos.n, AJ.niveles);
-      // Leave room for the play button, the avatar and the optional controls on short screens.
-      const top = $('jugar').getBoundingClientRect().bottom + (h <= 540 ? 120 : 184);
-      const bottom = document.querySelector('#menu .abajo').getBoundingClientRect().top - 72;
+      // The map is its own screen. Only the top navigation and the selected avatar need space.
+      const top = h <= 540 ? 155 : 225;
+      const bottom = h - 92;
       mapCenter = (top + bottom) / 2;
-      mapSwing = Math.min(h * 0.07, Math.max(0, (bottom - top) / 2));
+      mapSwing = Math.min(h * 0.08, Math.max(0, (bottom - top) / 2));
       const worlds=AJ.niveles/AJ.porMundo;
       L.style.width = AN * worlds + 'px';
       let s = '';
@@ -739,24 +753,37 @@
       L.innerHTML = s + `<img id="cocheMapa" alt="" src="${friends?.portrait()||FOTO}">`;
       for (const b of L.querySelectorAll('.nodo'))
         b.onclick = () => {
-          elige(+b.dataset.n, true);
-          focus();
-          nota(660, 0.12, 0.15);
+          elige(+b.dataset.n);
+          playSelected();
         };
     }
     function elige(n, suave) {
       elegido = n;
+      $('nivel-elegido').textContent = (LANG === 'es' ? 'Nivel ' : 'Level ') + n;
+      if (!demo && J.modo === 'menu') tell('place', {screen:'map', level:n});
+      if (!mapOpen()) return;
       const p = nodo(n),
         c = $('cocheMapa');
       c.style.left = p.x + 'px';
       c.style.top = p.y + 'px';
-      $('nivel-elegido').textContent = (LANG === 'es' ? 'nivel ' : 'level ') + n;
       $('lienzo').querySelector('.hoy')?.classList.remove('hoy');
       $('lienzo').querySelector('[data-n="' + n + '"]').classList.add('hoy');
-      if (!demo && J.modo==='menu') tell('place',{screen:'map',level:n});
       $('mapa').scrollTo({ left: p.x - innerWidth / 2, behavior: suave && !calma ? 'smooth' : 'auto' });
     }
     let resuming=false;
+    function showLevels() {
+      $('inicio-juego').hidden = true;
+      $('mapa').hidden = false;
+      pintaMapa();
+      elige(elegido);
+      focus();
+    }
+    function showCover() {
+      $('mapa').hidden = true;
+      $('inicio-juego').hidden = false;
+      focus();
+    }
+    $('niveles').onclick = showLevels;
     function menu(sale,selected) {
       resetVoice();
       if (motorG) motorG.gain.value = 0;
@@ -777,26 +804,26 @@
       $('ropa').classList.remove('on');
       $('pide').classList.remove('on');
       $('menu').classList.add('on');
-      pintaMapa();
-      elige(Math.min(selected || (sale ? sale + 1 : datos.n), datos.n, AJ.niveles), !!sale);
-      focus();
+      showCover();
+      elige(Math.min(selected || (sale ? sale + 1 : datos.n), datos.n, AJ.niveles));
+      if (sale) showLevels();
     }
     addEventListener('resize', () => {
-      if (J.modo === 'menu') {
+      if (mapOpen()) {
         pintaMapa();
         elige(elegido);
       }
     });
     $('amapa').onclick = () => {
       menu();
-      elige(datos.n);
+      showLevels();
     };
 
     $('son').onclick = () => {
       mudo = !mudo;
       $('son').innerHTML = mudo ? IC.n : IC.s;
       if (mas) mas.gain.value = mudo ? 0 : volume * 0.5;
-      cv.focus();
+      focus();
     };
     addEventListener('keydown', (e) => {
       const k = e.key;
@@ -821,22 +848,22 @@
         $('volver').click();
         return;
       }
-      if ((k==='OK' || k==='Enter') && (J.modo==='menu' || $('fin').classList.contains('on'))) {
+      if ((k==='OK' || k==='Enter' || k===' ') && (J.modo==='menu' || $('fin').classList.contains('on'))) {
         e.preventDefault();
         if (!e.repeat) {
           const target=document.activeElement;
           if (target?.matches('button:not(:disabled)')) target.click();
-          else if (J.modo==='menu') $('jugar').click();
+          else if (J.modo==='menu') playSelected();
         }
         return;
       }
-      if (J.modo === 'menu' && /^Arrow(Left|Right)$/.test(k)) {
+      if (mapOpen() && /^Arrow(Left|Right)$/.test(k)) {
         const n = elegido + (k === 'ArrowRight' ? 1 : -1);
         if (n >= 1 && n <= Math.min(datos.n, AJ.niveles)) {
           elige(n, true);
           nota(660, 0.1, 0.12);
         }
-        $('jugar').focus({ preventScroll: true });
+        focus();
         e.preventDefault();
         return;
       }
@@ -1021,8 +1048,7 @@
         enableButtons();
       }
       if (
-        J.modo === 'menu' &&
-        $('cocheMapa') &&
+        mapOpen() &&
         $('lienzo').querySelectorAll('.nodo:not(:disabled)').length !== datos.n
       ) {
         pintaMapa();
@@ -1031,8 +1057,10 @@
     }
     function focus() {
       if (waiting || transition) return;
-      const primary=J.modo==='menu' ? $('jugar') : $('fin').classList.contains('on')
-        ? ($('sig').offsetParent ? $('sig') : $('otra')) : cv;
+      let primary = cv;
+      if (mapOpen()) primary = $('lienzo').querySelector('.hoy');
+      else if (J.modo === 'menu') primary = $('jugar');
+      else if ($('fin').classList.contains('on')) primary = $('sig').offsetParent ? $('sig') : $('otra');
       primary.focus({preventScroll:true});
     }
     function enableButtons() {
@@ -1063,14 +1091,16 @@
       arranca(n);
       if (laps) announce(n);
     }
-    // Reopening an adventure shows the map first. Resume its flag only on explicit play.
+    // Keep the saved checkpoint until the child starts a level.
     let resumeFlag = savedLevel !== null || (gameKey==='aventura' && datos.resume?.screen==='level' && datos.checkpoint>0);
-    $('jugar').onclick = () => {
+    function playSelected() {
+      if (waiting || J.modo !== 'menu') return;
       resuming = resumeFlag && elegido===datos.playing;
       resumeFlag = false;
       start(elegido);
       resuming = false;
-    };
+    }
+    $('jugar').onclick = playSelected;
     $('otra').onclick = () => start(game.nivel);
     $('sig').onclick = () => {
       if (demo) window.MochiVolver();
@@ -1087,10 +1117,15 @@
       mic = !mic;
       resetVoice();
       pintaMic();
+      focus();
     };
     $('volver').onclick = () => {
       resetVoice();
       if ($('ropa').classList.contains('on')) {$('listo').click();return;}
+      if (mapOpen()) {
+        showCover();
+        return;
+      }
       if (J.modo === 'menu' || demo || (newGame && gameKey!=='aventura')) {
         leaving = true;
         if (newGame && J.modo!=='menu') game.stop();
