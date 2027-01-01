@@ -486,7 +486,29 @@ async function create(p,name){
       }), 'The whole playfield must be drawn after the level-five celebration');
     }
     await snap(child,'game-'+i);
-    await game.locator('#volver').click();
+    if (gameKey==='tubos') {
+      // The child can leave while the game's last save is still in flight.
+      let release;
+      const held=new Promise(resolve=>{release=resolve;});
+      const isTurn=(req,key)=>new URLSearchParams(req.postData()).get('key')===key;
+      const intercept=async route=>{
+        if (isTurn(route.request(),'friend-map')) await held;
+        await route.continue();
+      };
+      await child.route('**/api/mochi/play',intercept);
+      const saving=child.waitForRequest(req=>isTurn(req,'friend-map'));
+      const exited=child.waitForResponse(res=>isTurn(res.request(),'home'));
+      try {
+        await game.locator('#volver').tap();
+        await saving;
+        await child.locator('.child-shelf.games').waitFor({timeout:1500});
+      } finally {
+        release();
+        await child.unroute('**/api/mochi/play',intercept);
+      }
+      assert((await exited).ok());
+      assert.equal(await child.locator('iframe').count(),0);
+    } else await game.locator('#volver').click();
     if (!['tubos','autobuses','vuelta','arcoiris','neon','encierra','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey)) {
       if (gameKey==='aventura') await game.locator('body.menu #jugar').waitFor();
       await game.locator('#volver').click();

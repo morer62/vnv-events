@@ -1232,6 +1232,7 @@
       focus();
     };
     $('volver').onclick = () => {
+      if (leaving || suspended) return;
       resetVoice();
       if ($('ropa').classList.contains('on')) {$('listo').click();return;}
       if (mapOpen()) {
@@ -1241,8 +1242,11 @@
       if (J.modo === 'menu' || demo || (newGame && gameKey!=='aventura')) {
         leaving = true;
         keepAwake(false);
-        if (newGame && J.modo!=='menu') game.stop();
-        window.MochiVolver();
+        try {
+          if (newGame && J.modo!=='menu') game.stop();
+        } finally {
+          window.MochiVolver();
+        }
       }
       else menu(null,pauseLevel || transition?.level || (J.modo==='pasa'?game.nivel+1:game.nivel));
     };

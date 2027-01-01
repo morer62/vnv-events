@@ -1464,8 +1464,10 @@
 
   // Run supported activities locally while the original inputs wait for their server receipts.
   function playLocally(turn) {
-    if (!child || !state || state.status!=='ACTIVE' || state.time.limited || !turn) return;
+    if (!child || !state || state.status!=='ACTIVE' || !turn) return;
     const key=turn.key;
+    // Leaving a game is safe with a time limit. Starting one still requires the server.
+    if (state.time.limited && !(key==='home' && state.phase==='ARCADE')) return;
     if (turn.opening && gameMaps[key] && state.phase==='HOME') {
       state={...state,phase:'ARCADE',content:key,game_map:gameMaps[key]};
     } else if (state.phase==='HOME' && library.some(book=>book.id===key)) {
@@ -1474,7 +1476,6 @@
       state={...state,phase:'STUDIO',content:key};
     } else if (key==='home' && state.phase!=='HOME') {
       state={...state,phase:'HOME',content:null,game_map:null,book:null,episode:null};
-      returnVoice='';
     } else if (key==='bookmark' && state.phase==='BOOK') {
       state.progress['bookmark-'+state.content]=turn.percent;
       saveSnapshot();
@@ -1492,6 +1493,10 @@
       return;
     }
     render(true);
+    if (key==='home' && returnVoice) {
+      speak(returnVoice);
+      returnVoice='';
+    }
   }
 
   function input(key,percent=0,extra={}) {
@@ -1528,11 +1533,14 @@
         stage.querySelector('.level-game')?.savedLocally?.(Number(extra.label),percent);
       }
     }
+    // Keep the exit behind the last score in the queue, but show the shelf on the first tap.
+    const gameExit=key==='home' && turn.game && state.phase==='ARCADE';
+    if (gameExit) playLocally(turn);
     if (child && (connectionLost || !navigator.onLine) && !state.time.limited) {
       // Rendering a book can immediately add a bookmark. Queue the opening first.
       if (opening || turn.game || ['home','bookmark','book-complete','dj','save-dj'].includes(key)
           || library.some(book=>book.id===key)) queued.push(turn);
-      playLocally(turn);
+      if (!gameExit) playLocally(turn);
       if (['map-result','bookmark','book-complete','home','practice'].includes(key)) checkAlerts(true);
       if (!pending && !pollTimer) request();
       return;
@@ -1695,7 +1703,8 @@
         return;
       }
       // A delayed save must not reopen the game after the child has returned to the shelf.
-      if (data?.game && previous?.phase==='HOME' && queued.some(turn=>turn.key==='home')) {
+      if (child && previous?.phase==='HOME' && state.phase==='ARCADE' &&
+          queued.some(turn=>turn.key==='home' && turn.game===state.content)) {
         state={...state,phase:'HOME',content:null,game_map:null};
       }
       if (child && !previous && !initialView) restorePlace();
@@ -1926,7 +1935,7 @@
       return;
     }
     if (child && state?.phase==='REST') {input('home');return;}
-    if (el('home').hidden) return;
+    if (el('home').hidden && !(level && fromMap===true)) return;
     if (stage.querySelector('.pond-levels:not([hidden])')) {
       stage.querySelector('.pond-level').click();
       return;
