@@ -1,6 +1,6 @@
 'use strict';
 // Shared characters and rewards for every adventure. The profile supplies the balance.
-window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, son, fuegos, g, cv }) => {
+window.MochiFriends = ({ sp, rr, gr, rad, bola, S, datos, LANG, IC, session, nota, son, fuegos, g, cv }) => {
   const $ = (id) => document.getElementById(id);
   const english = LANG === 'en';
   const names = english
@@ -353,10 +353,163 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
     sp('q' + i, 200, 200, (x) => cara(x, c, 62, 'cubo', 100, 114));
     sp('o' + i, 200, 200, (x) => cara(x, c, 62, 'bola', 100, 112));
   });
+  function starPortraits() {
+    // The selected friend pilots the ship on the cover and the level map.
+    AMIGOS.forEach((c, i) =>
+      sp('n' + i, 260, 300, (x) => {
+        const [, a, b, d] = c;
+        for (const s of [-1, 1]) {
+          x.fillStyle = gr(x, 130, 0, 130 + s * 120, 0, '#fff', '#c9d6ea');
+          x.beginPath();
+          x.moveTo(130 + s * 34, 120);
+          x.quadraticCurveTo(130 + s * 112, 168, 130 + s * 120, 232);
+          x.lineTo(130 + s * 40, 214);
+          x.fill();
+          x.fillStyle = gr(x, 0, 150, 0, 240, a, b, d);
+          x.beginPath();
+          x.moveTo(130 + s * 60, 158);
+          x.quadraticCurveTo(130 + s * 108, 188, 130 + s * 120, 232);
+          x.lineTo(130 + s * 66, 219);
+          x.fill();
+          x.fillStyle = '#31405f';
+          x.beginPath();
+          rr(x, 130 + s * 84 - 10, 140, 20, 64, 9);
+          x.fill();
+          x.fillStyle = '#7ef3ff';
+          x.beginPath();
+          rr(x, 130 + s * 84 - 6, 134, 12, 26, 6);
+          x.fill();
+        }
+        x.fillStyle = '#31405f';
+        x.beginPath();
+        rr(x, 92, 214, 76, 38, 12);
+        x.fill();
+        x.fillStyle = gr(x, 70, 0, 190, 0, a, b, d);
+        x.beginPath();
+        x.moveTo(130, 8);
+        x.bezierCurveTo(196, 66, 200, 170, 176, 232);
+        x.lineTo(84, 232);
+        x.bezierCurveTo(60, 170, 64, 66, 130, 8);
+        x.fill();
+        x.fillStyle = '#ffffff66';
+        x.beginPath();
+        x.ellipse(98, 110, 12, 58, 0.1, 0, 7);
+        x.fill();
+        x.fillStyle = '#fff';
+        x.beginPath();
+        x.moveTo(130, 8);
+        x.quadraticCurveTo(158, 34, 168, 66);
+        x.quadraticCurveTo(130, 82, 92, 66);
+        x.quadraticCurveTo(102, 34, 130, 8);
+        x.fill();
+        x.fillStyle = '#31405f';
+        x.beginPath();
+        x.arc(130, 138, 50, 0, 7);
+        x.fill();
+        x.fillStyle = rad(x, 130, 138, 44, '#dff9ff', '#7fd4f2', '#2b7fb0');
+        x.beginPath();
+        x.arc(130, 138, 43, 0, 7);
+        x.fill();
+        x.save();
+        x.clip();
+        x.drawImage(S['o' + i], 82, 84, 96, 96);
+        x.restore();
+        x.strokeStyle = '#ffffffb0';
+        x.lineWidth = 6;
+        x.beginPath();
+        x.arc(130, 138, 36, 3.7, 4.9);
+        x.stroke();
+      }),
+    );
+
+    const alienColors = [
+      ['#d8ffb0', '#6fdc5a', '#2b8a3a'],
+      ['#f0ccff', '#b36bff', '#6527b5'],
+      ['#ffe0a8', '#ff9a3c', '#c2500c'],
+      ['#ffd0e4', '#ff6fae', '#b82a6e'],
+      ['#c6f6ff', '#3cc8f0', '#136f9e'],
+    ];
+    const alienEye = (x, a, b, r, m = 0) => {
+      x.fillStyle = '#fff';
+      x.beginPath();
+      x.arc(a, b, r, 0, 7);
+      x.fill();
+      x.fillStyle = '#1b2040';
+      x.beginPath();
+      x.arc(a, b + r * 0.16, r * 0.58, 0, 7);
+      x.fill();
+      x.fillStyle = '#fff';
+      x.beginPath();
+      x.arc(a - r * 0.2, b - r * 0.1, r * 0.2, 0, 7);
+      x.fill();
+      if (m) {
+        x.strokeStyle = '#1b2040';
+        x.lineWidth = r * 0.34;
+        x.beginPath();
+        x.moveTo(a - r * m, b - r * 1.15);
+        x.lineTo(a + r * m, b - r * 0.72);
+        x.stroke();
+      }
+    };
+    const smile = (x, a, b, r) => {
+      x.fillStyle = '#5a1030';
+      x.beginPath();
+      x.arc(a, b, r, 0, Math.PI);
+      x.fill();
+      x.fillStyle = '#fff';
+      x.beginPath();
+      rr(x, a - r * 0.62, b, r * 1.24, r * 0.32, r * 0.1);
+      x.fill();
+    };
+    sp('m0', 200, 200, (x) => {
+      const c = alienColors[0];
+      x.strokeStyle = c[2];
+      x.lineWidth = 8;
+      for (const s of [-1, 1]) {
+        x.beginPath();
+        x.moveTo(100 + s * 26, 62);
+        x.quadraticCurveTo(100 + s * 34, 30, 100 + s * 52, 24);
+        x.stroke();
+        bola(x, 100 + s * 54, 22, 13, '#fff7c0', '#ffd23f', '#d98900');
+      }
+      for (const s of [-1, 0, 1]) bola(x, 100 + s * 42, 160, 20, ...c);
+      bola(x, 100, 110, 66, ...c);
+      alienEye(x, 100, 98, 32);
+      smile(x, 100, 140, 18);
+    });
+    sp('m1', 200, 200, (x) => {
+      const c = alienColors[1];
+      for (let i = 0; i < 4; i++) {
+        x.strokeStyle = c[i % 2 ? 1 : 2];
+        x.lineWidth = 20;
+        x.beginPath();
+        x.moveTo(52 + i * 32, 130);
+        x.quadraticCurveTo(44 + i * 36, 160, (i % 2 ? 64 : 36) + i * 34, 186);
+        x.stroke();
+      }
+      bola(x, 100, 90, 70, ...c);
+      x.fillStyle = '#ffffff50';
+      for (const [a, b, r] of [
+        [60, 50, 10],
+        [84, 36, 6],
+        [142, 54, 8],
+      ]) {
+        x.beginPath();
+        x.arc(a, b, r, 0, 7);
+        x.fill();
+      }
+      alienEye(x, 74, 88, 22, 0.9);
+      alienEye(x, 126, 88, 22, -0.9);
+      smile(x, 100, 122, 17);
+    });
+  }
+  const isPatrol = document.body.dataset.game === 'stars';
+  if (isPatrol) starPortraits();
+
   const order = [0, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   const abiertos = () => AMIGOS.filter((a) => a[0] <= datos.s).length;
   const sprite = () => S[FORMA + datos.k];
-  const portrait = () => sprite().toDataURL();
+  const portrait = () => (isPatrol ? S['n' + datos.k] : sprite()).toDataURL();
   let txt = [],
     earned = 0;
   const dice = (o) => {
@@ -391,7 +544,8 @@ window.MochiFriends = ({ sp, rr, gr, bola, S, datos, LANG, IC, session, nota, so
         ropa();
         $('amigos').querySelector('.a').focus({ preventScroll: true });
         son.pasa();
-        if ($('cocheMapa')) $('cocheMapa').src = portrait();
+        $('retrato').src = $('r2').src;
+        if ($('cocheMapa')) $('cocheMapa').src = $('r2').src;
       };
       grid.append(b);
     }
