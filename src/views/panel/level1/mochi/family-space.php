@@ -168,6 +168,7 @@ header('Cache-Control: private, no-store');
         <div class="tit"><?= $avatar($p) ?><div><h1><?= $name ?></h1><p><?= $t('¿Qué quieres ver?','What would you like to see?') ?></p></div></div>
         <?php
         $pause=(new \App\Services\MochiRoutines($db))->pause($id);
+        $caregivers=\App\Services\MochiRoutines::CAREGIVERS;
         $choices=[
             'diaper'=>$t('Hora de cambiar el pañal','Time for a diaper change'),
             'meal'=>$t('Hora de comer','Time to eat'),
@@ -191,10 +192,20 @@ header('Cache-Control: private, no-store');
                 <?= $fieldsFor('space-pause',$id) ?>
                 <?php if ($pause): ?>
                     <p><strong><?= $t('Pausa activa','Paused') ?></strong> · <?= $esc($choices[$pause['preset']]??$pause['message']) ?></p>
+                    <?php if (isset($caregivers[$pause['caregiver']??''])): ?>
+                        <p><?= $t('Con','With') ?> <?= $esc($caregivers[$pause['caregiver']][$lang]) ?></p>
+                    <?php endif ?>
                     <input type="hidden" name="pause_id" value="<?= $esc($pause['id']) ?>">
                     <button class="btn" name="command" value="resume"><?= $t('Reanudar Mochi','Resume Mochi') ?></button>
                 <?php else: ?>
                     <p><?= $t('Mochi se detendrá hasta que tú lo reanudes.','Mochi will pause until you resume it.') ?></p>
+                    <label><?= $t('¿A quién debe mencionar Mochi?', 'Who should Mochi mention?') ?>
+                        <select name="caregiver" required>
+                            <?php foreach ($caregivers as $key=>$names): ?>
+                                <option value="<?= $key ?>" <?= $key==='mom'?'selected':'' ?>><?= $esc($names[$lang]) ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </label>
                     <label><?= $t('Elige un aviso','Choose a message') ?>
                         <select name="preset">
                             <?php foreach ($choices as $key=>$label): ?>

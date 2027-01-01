@@ -12,6 +12,14 @@ final class MochiRoutines
 
     // A family pause is a command for one child, independent of local time and scheduled routines.
     private const PAUSE_ID = 'family-pause';
+    public const CAREGIVERS = [
+        'grandma'=>['Abuelita', 'Grandma'],
+        'grandpa'=>['Abuelito', 'Grandpa'],
+        'dad'=>['Papá', 'Dad'],
+        'mom'=>['Mamá', 'Mom'],
+        'teacher'=>['Maestra', 'Teacher'],
+        'nanny'=>['Nanny', 'Nanny'],
+    ];
     private const PRESETS = ['diaper', 'meal', 'bath', 'bed', 'break', 'toys', 'pee-boy', 'poop-boy', 'pee-girl', 'poop-girl', 'park', 'walk', 'pool', 'school'];
 
     public function pause(int $profile): ?array
@@ -36,6 +44,10 @@ final class MochiRoutines
                     ->execute([$profile,self::PAUSE_ID]);
             } else {
                 if ($active || ($input['command']??'')!=='pause') throw new DomainException('Pause changed.');
+                $caregiver=$input['caregiver']??null;
+                if ($caregiver!==null && (!is_string($caregiver) || !isset(self::CAREGIVERS[$caregiver]))) {
+                    throw new DomainException('Invalid pause caregiver.');
+                }
                 $preset=(string)($input['preset']??'');
                 $message=trim((string)($input['message']??''));
                 if ($message!=='') {
@@ -47,7 +59,7 @@ final class MochiRoutines
                     throw new DomainException('Invalid pause message.');
                 }
                 $video=($input['clip']??'')==='1' && $preset!=='custom' && $preset!=='break';
-                $item=['video'=>$video,'plays'=>0,'id'=>bin2hex(random_bytes(16)), 'preset'=>$preset, 'message'=>$message];
+                $item=['caregiver'=>$caregiver, 'video'=>$video,'plays'=>0,'id'=>bin2hex(random_bytes(16)), 'preset'=>$preset, 'message'=>$message];
                 $this->db->prepare('INSERT INTO mochi_routines(profile_id,id,settings) VALUES(?,?,?)')
                     ->execute([$profile,self::PAUSE_ID,json_encode($item,JSON_THROW_ON_ERROR)]);
             }
