@@ -237,6 +237,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } catch (DomainException $e) {
         $notice = match ($e->getMessage()) {
             'Pause changed.' => $panelText('La pausa cambió. Revisa el estado actual.','The pause changed. Check the current status.'),
+            'Invalid pause caregiver.' => $panelText('Elige a quién debe mencionar Mochi.','Choose who Mochi should mention.'),
             'Invalid pause message.' => $panelText('Elige un aviso o escribe un mensaje de hasta 120 caracteres.','Choose a preset or write a message up to 120 characters.'),
             'Choose a valid date range.', 'Choose a valid profile and date range.' => $panelText('Elige un período válido de hasta un año.','Choose a valid date range of up to one year.'),
             'Check the profile name and language.', 'Please check the profile settings.' => $panelText('Revisa los datos del perfil.','Check the profile details.'),

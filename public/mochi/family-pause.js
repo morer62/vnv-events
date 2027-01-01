@@ -1,30 +1,44 @@
 (() => {
   'use strict';
+  const caregivers = {
+    grandma: ["abuelita","Grandma"],
+    grandpa: ["abuelito","Grandpa"],
+    dad: ["papá","Dad"],
+    mom: ["mamá","Mom"],
+    teacher: ["tu maestra","your teacher"],
+    nanny: ["tu nanny","your nanny"],
+  };
   const phrases = {
-  "diaper": ["Es hora de cambiar el pañal. Vamos con un adulto y luego seguimos jugando.", "Time for a diaper change. Let’s find a grown-up, then we can play again."],
+  "diaper": ["Es hora de cambiar el pañal. Vamos con {person} y luego seguimos jugando.", "Time for a diaper change. Let’s find {person}, then we can play again."],
   "meal": ["¡A comer! Vamos a la mesa. Después de comer, seguimos jugando.", "Time to eat! Let’s go to the table. We can play again after we eat."],
-  "bath": ["Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a un adulto.", "It’s bath time. Let’s get a towel and ask a grown-up for help."],
+  "bath": ["Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a {person}.", "It’s bath time. Let’s get a towel and ask {person} for help."],
   "bed": ["Buenas noches. Es hora de ponernos el pijama y descansar.", "Good night. It’s time to put on pajamas and get some rest."],
   "toys": ["Vamos a recoger los juguetes. Cada uno vuelve a su lugar.", "Let’s put our toys away. Each toy goes back in its place."],
   "pee-boy": ["Vamos a hacer pipí. Pide ayuda si la necesitas. Después, lávate las manos.", "Time to pee. Ask for help if you need it. Then wash your hands."],
   "poop-boy": ["Vamos a hacer popó. Tómate tu tiempo y pide ayuda si la necesitas.", "Time to poop. Take your time and ask for help if you need it."],
   "pee-girl": ["Vamos a hacer pipí. Pide ayuda si la necesitas. Después, lávate las manos.", "Time to pee. Ask for help if you need it. Then wash your hands."],
   "poop-girl": ["Vamos a hacer popó. Tómate tu tiempo y pide ayuda si la necesitas.", "Time to poop. Take your time and ask for help if you need it."],
-  "park": ["¡Vamos al parque! Ponte los zapatos y busca a tu adulto para salir juntos.", "Let’s go to the park! Put on your shoes and find your grown-up."],
+  "park": ["¡Vamos al parque! Ponte los zapatos y busca a {person} para salir juntos.", "Let’s go to the park! Put on your shoes and find {person}."],
   "walk": ["¡Vamos a pasear! Ponte los zapatos. Caminaremos juntos.", "Let’s go for a walk! Put on your shoes. We’ll walk together."],
-  "pool": ["¡Vamos a la piscina! Busca tu traje de baño y quédate junto a tu adulto.", "Time for the pool! Get your swimsuit and stay close to your grown-up."],
+  "pool": ["¡Vamos a la piscina! Busca tu traje de baño y quédate junto a {person}.", "Time for the pool! Get your swimsuit and stay close to {person}."],
   "school": ["¡Vamos al colegio! Busca tu mochila. Es hora de salir.", "Time for school! Grab your backpack. It’s time to go."],
   "break": ["Vamos a descansar un ratito. Te espero aquí.", "Let’s take a little break. I’ll wait for you here."],
   "first": ["Primero vamos a hacer lo que nos pidieron. Después seguimos jugando.", "Let’s do what we were asked first. Then we can play again."],
-  "second": ["Ve con tu adulto. Yo te espero aquí.", "Go find your grown-up. I’ll wait right here."],
-  "third": ["Cuando termines, pídele a tu adulto que abra Mochi.", "When you’re done, ask your grown-up to let us play again."],
+  "second": ["Ve con {person}. Yo te espero aquí.", "Go find {person}. I’ll wait right here."],
+  "third": ["Cuando termines, pídele a {person} que abra Mochi.", "When you’re done, ask {person} to let us play again."],
   "fourth": ["Ya casi. Tómate tu tiempo. Nos vemos después.", "Take your time. I’ll see you when you’re ready."]
 };
   const replies = ['first', 'second', 'third', 'fourth'];
 
   function show({item, language, settings, base, artwork, speak, csrf}) {
     const en = language === 'en';
-    const words = key => phrases[key][Number(en)];
+    const caregiver = Object.hasOwn(caregivers, item.caregiver) ? item.caregiver : null;
+    const person = caregiver ? caregivers[caregiver][Number(en)] : (en ? 'your grown-up' : 'un adulto');
+    const words = key => phrases[key][Number(en)].replace('{person}', person);
+    const recording = key => {
+      const suffix = caregiver && phrases[key][Number(en)].includes('{person}') ? '-' + caregiver : '';
+      return base + 'mochi/audio/pause-' + key + suffix + '-' + language + '.mp3';
+    };
     const message = item.message || words(item.preset);
     const dialog = document.createElement('dialog');
     dialog.className = 'family-hold';
@@ -77,7 +91,7 @@
         speak(message, finish);
         return;
       }
-      voice.src = base + 'mochi/audio/pause-' + id + '-' + language + '.mp3';
+      voice.src = recording(id);
       voice.play().catch(finish);
     }
     voice.onended = voice.onerror = finish;
@@ -104,7 +118,7 @@
         video.hidden = false;
         video.onplaying = () => {
           if (!canSpeak || !dialog.open) return;
-          voice.src = base + 'mochi/audio/pause-' + item.preset + '-' + language + '.mp3';
+          voice.src = recording(item.preset);
           voice.onended = () => {};
           voice.play().catch(() => {});
         };

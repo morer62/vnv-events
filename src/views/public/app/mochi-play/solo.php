@@ -60,7 +60,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <?php if ($child): ?>
         <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/routines.css') ?>?v=pause-1">
         <script src="<?= MochiPlaySite::path('mochi/space-icons.js') ?>?v=3" defer></script>
-        <script src="<?= MochiPlaySite::path('mochi/family-pause.js') ?>?v=pause-1" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/family-pause.js') ?>?v=pause-2" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/routines.js') ?>?v=space-4" defer></script>
         <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/talk.css') ?>?v=voice-1">
         <script src="<?= MochiPlaySite::path('mochi/talk-vault.js') ?>?v=space-4" defer></script>
