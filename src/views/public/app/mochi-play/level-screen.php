@@ -35,11 +35,11 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= $title ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=think-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=fun-1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
-    <script src="<?= $base ?>friends.js?v=cover-1" defer></script>
+    <script src="<?= $base ?>friends.js?v=fun-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=back-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=fun-1" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>

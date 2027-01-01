@@ -1689,7 +1689,13 @@
         library=state.books.filter(book=>book.id.startsWith('book-') && book.pages.every(page=>!page.file));
         if (!previous || offlineShell || connectionLost) preparePlayer();
       }
-      if (child && state.phase==='ARCADE' && state.game_map) gameMaps[state.content]=state.game_map;
+      if (child && state.phase==='ARCADE' && state.game_map) {
+        gameMaps[state.content]=state.game_map;
+        const {k,a,s}=state.game_map;
+        if (k!==undefined) for (const map of Object.values(gameMaps)) {
+          if (map.k!==undefined) Object.assign(map,{k,a,s});
+        }
+      }
       if ((data?.game || data?.opening) && state.receipt!==data.input_id && state.status==='ACTIVE' && state.phase!=='REST') {
         retryInput=data;
         return;

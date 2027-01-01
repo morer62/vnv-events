@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-back-1';
+const cacheName = 'mochi-player-fun-1';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['tubos','autobuses','vuelta','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
@@ -22,7 +22,7 @@ async function prepare(lang,files) {
   const cache = await caches.open(cacheName);
   const paths = [...files,'audio/guide-'+lang+'.mp3?v=guide-1','theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
     'audio/math-'+lang+'.mp3?v=guide-1','math-lessons.js?v=math-1','math-voices.js?v=math-1','guide.js?v=math-1','family-pause.js?v=pause-2','routines.css?v=fit-1','workshop.css?v=spell-1','draw-art.js?v=4','coloring-pages.js?v=color-2','paint-films.js?v=color-2','writing.js?v=1','workshop.js?v=spell-1',
-    'levels.css?v=think-1','listen.js?v=guided','friends.js?v=cover-1','level-runtime.js?v=back-1',
+    'levels.css?v=fun-1','listen.js?v=guided','friends.js?v=fun-1','level-runtime.js?v=fun-1',
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',
     'arcade-scene.js?v=pause-1','matter.js?v=0.20.0','thinking-scene.js?v=think-4',
     ...gameKeys.filter(key=>!['tubos','autobuses','vuelta','stars','blocks','bouncing-ball','color-balloons'].includes(key))

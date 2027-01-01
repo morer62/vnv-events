@@ -1,0 +1,1 @@
+ALTER TABLE mochi_friends ADD COLUMN accessory INTEGER NOT NULL DEFAULT 0 CHECK(accessory BETWEEN 0 AND 14);

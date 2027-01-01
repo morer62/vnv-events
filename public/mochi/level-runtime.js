@@ -544,8 +544,9 @@
       saveProgress(action,level,stars,choice,record,flag){
         if (demo || (!endless && action!=='choose')) return;
         const details=[];
-        if (datos.bo) details.push(datos.e[level]||0,datos.bo.a,datos.bo.b,datos.bo.c);
-        if (gameKey==='arcoiris') details.push(datos.e[level]||0,datos.p?.[level]||0,datos.sf||0);
+        if (action==='choose') details.push('a'+(datos.a||0));
+        else if (datos.bo) details.push(datos.e[level]||0,datos.bo.a,datos.bo.b,datos.bo.c);
+        else if (gameKey==='arcoiris') details.push(datos.e[level]||0,datos.p?.[level]||0,datos.sf||0);
         tell('friend-save',{action,level,stars,choice,record,flag,details});
         if (action==='advance') tell('place',{screen:level%5===0?'pause':'level',level:level+1});
       },
@@ -660,7 +661,8 @@
       const span = AJ.porMundo * 5;
       Object.defineProperty(AJ,'niveles',{get:()=>Math.ceil((datos.n+80)/span)*span});
     }
-    $('ropab').hidden=!friends;
+    $('ropab').hidden=!friends?.hasWardrobe;
+    friends?.applyOutfit();
 
     $('volver').lastElementChild.textContent = T.v;
     $('amapa').textContent = T.mapa;
@@ -1062,6 +1064,16 @@
     }
     let lastSeen = 0;
     let leaving = false;
+    let lastMode, modeTime=0;
+    function skipWait(event) {
+      if (quieto || event.repeat || event.target.closest?.('button') || lastMode!==J.modo) return;
+      if (event.type==='keydown' && !/^(OK|Enter| |Arrow.*)$/.test(event.key)) return;
+      if (J.modo==='pasa' && modeTime>.9 && J.pasa>.05) J.pasa=.03;
+      if (J.modo==='muere' && modeTime>.55 && J.muere>.05) J.muere=.03;
+      if (transition && modeTime>.9) transition.delay=0;
+    }
+    addEventListener('pointerdown',skipWait,true);
+    addEventListener('keydown',skipWait,true);
     function cuadro(t) {
       if (leaving) return;
       if (!demo && navigator.wakeLock) {
@@ -1080,6 +1092,11 @@
       an = t;
       if (!quieto) {
         if (J.modo !== 'menu' && !$('fin').classList.contains('on') && !$('ropa').classList.contains('on')) {
+          if (lastMode!==J.modo) {
+            lastMode=J.modo;
+            modeTime=0;
+          }
+          modeTime+=dt;
           if (transition) {
             transition.delay-=dt;
             friends.pintaLetreros();
@@ -1124,7 +1141,11 @@
         datos.n=Math.max(datos.n,n);
         friends.balance(s);
         datos.r=Math.max(datos.r||0,r||0);
-        if (payload.action==='friend-choose') datos.k=k;
+        if (payload.action==='friend-choose' && (datos.k!==k || datos.a!==payload.progress.a)) {
+          datos.k=k;
+          datos.a=payload.progress.a;
+          friends.applyOutfit();
+        }
         if (gameKey==='arcoiris') datos.sf=Math.max(datos.sf||0,payload.progress.sf||0);
         if (datos.bo || gameKey==='arcoiris') {
           for (const [level,value] of Object.entries(payload.progress.e||{})) {

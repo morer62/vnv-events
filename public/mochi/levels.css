@@ -1207,3 +1207,13 @@ body.menu #game-pause, body:has(#menu.on, #fin.on, #ropa.on) #game-pause { displ
   height:50px
 }
 }
+
+#ropa .centro { touch-action: pan-y; overscroll-behavior: contain; }
+#amigos { display:block; }
+#amigos h2 { margin: 12px 0; font-size: clamp(18px, 3vw, 24px); }
+#amigos .fi { display:grid; grid-template-columns:repeat(auto-fit,minmax(82px,1fr)); gap:12px; }
+#amigos .fi button { min-width:0; touch-action:pan-y; }
+#amigos small { font-size:14px; white-space:nowrap; }
+@media(max-width:520px) {
+  #amigos .fi { grid-template-columns:repeat(3,1fr); }
+}

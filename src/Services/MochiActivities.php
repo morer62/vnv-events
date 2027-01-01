@@ -25,6 +25,7 @@ final class MochiActivities
     private const PUZZLES=['tubos','autobuses','vuelta'];
     public const ENDLESS=['tubos','autobuses','vuelta','pandilla','memoria','lengua','brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'];
     public const LAPS=['cars','bouncing-ball','blocks','color-balloons','leap','stars'];
+    private const ACCESSORY_STARS=[0,60,120,220,350,500,700,1000,1400,2000,3000,4500,6500,9000,12000];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600,0];
 
     public const LEVELS = [
@@ -71,12 +72,13 @@ final class MochiActivities
     private function friends(int $profile): array
     {
         $q=$this->db->prepare('SELECT
+            COALESCE((SELECT accessory FROM mochi_friends WHERE profile_id=?),0) AS accessory,
             COALESCE((SELECT choice FROM mochi_friends WHERE profile_id=?),0) AS choice,
             COALESCE((SELECT SUM(stars) FROM mochi_endless WHERE profile_id=?),0)
             +COALESCE((SELECT SUM(stars) FROM mochi_game_levels WHERE profile_id=?),0) AS stars');
-        $q->execute([$profile,$profile,$profile]);
+        $q->execute([$profile,$profile,$profile,$profile]);
         $row=$q->fetch(PDO::FETCH_ASSOC);
-        return ['s'=>(int)$row['stars'],'k'=>(int)$row['choice'],'costs'=>self::FRIEND_STARS];
+        return ['s'=>(int)$row['stars'],'k'=>(int)$row['choice'],'a'=>(int)$row['accessory'],'costs'=>self::FRIEND_STARS];
     }
 
     public function endlessMap(int $profile,string $game): array
@@ -103,8 +105,13 @@ final class MochiActivities
         $game=$state['content'];
         $shared=$action==='choose' && in_array($game,self::LAPS,true);
         $puzzle=in_array($game,self::PUZZLES,true);
-        $extra=$puzzle ? ':([0-3]):([0-9]{1,4}):([0-9]{1,4}):([0-9]{1,4})'
-            : ($game==='arcoiris' ? '(?::([0-3]):(100|[0-9]{1,2}):([0-9]{1,9}))?' : '');
+        $accessory=null;
+        if ($action==='choose' && preg_match('/^(.+):a(1[0-4]|[0-9])$/D',$sequence,$wear)) {
+            $sequence=$wear[1];
+            $accessory=(int)$wear[2];
+        }
+        $extra=$accessory!==null ? '' : ($puzzle ? ':([0-3]):([0-9]{1,4}):([0-9]{1,4}):([0-9]{1,4})'
+            : ($game==='arcoiris' ? '(?::([0-3]):(100|[0-9]{1,2}):([0-9]{1,9}))?' : ''));
         if ((!$shared && !in_array($game,self::ENDLESS,true)) ||
             !preg_match('/^(10|[0-9]):([0-9]{1,2}):([0-3])'.$extra.'$/D',$sequence,$m)) {
             throw new DomainException('Invalid game progress.');
@@ -116,9 +123,13 @@ final class MochiActivities
             throw new DomainException('Invalid game progress.');
         }
         if ($action==='choose') {
-            if ($stars || $map['s']<self::FRIEND_STARS[$choice]) throw new DomainException('Friend unavailable.');
-            $this->db->prepare('INSERT INTO mochi_friends(profile_id,choice) VALUES(?,?)
-                ON CONFLICT(profile_id) DO UPDATE SET choice=excluded.choice')->execute([$profile,$choice]);
+            $accessory??=$map['a'];
+            if ($stars || $map['s']<self::FRIEND_STARS[$choice] || $map['s']<self::ACCESSORY_STARS[$accessory]) {
+                throw new DomainException('Friend unavailable.');
+            }
+            $this->db->prepare('INSERT INTO mochi_friends(profile_id,choice,accessory) VALUES(?,?,?)
+                ON CONFLICT(profile_id) DO UPDATE SET choice=excluded.choice,accessory=excluded.accessory')
+                ->execute([$profile,$choice,$accessory]);
         } else {
             $advance=$action==='advance';
             if ($advance && ($state['map_level']??null)!==$level) throw new DomainException('Invalid level.');

@@ -507,7 +507,6 @@ window.MochiFriends = ({ sp, rr, gr, rad, bola, S, datos, LANG, IC, session, not
   if (isPatrol) starPortraits();
 
   const order = [0, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-  const abiertos = () => AMIGOS.filter((a) => a[0] <= datos.s).length;
   const sprite = () => S[FORMA + datos.k];
   const portrait = () => (isPatrol ? S['n' + datos.k] : sprite()).toDataURL();
   let txt = [],
@@ -522,33 +521,445 @@ window.MochiFriends = ({ sp, rr, gr, rad, bola, S, datos, LANG, IC, session, not
     session.saveProgress(action, level, earned, datos.k, datos.r || 0, flag || 0);
     earned = 0;
   };
+  const el = function (x, a, b, w, h, f, g) {
+      x.fillStyle = f;
+      x.beginPath();
+      x.ellipse(a, b, w, h, g || 0, 0, 7);
+      x.fill();
+    },
+    po = function (x, f, p) {
+      x.fillStyle = f;
+      x.beginPath();
+      p.forEach(function (q, i) {
+        x[i ? 'lineTo' : 'moveTo'](q[0], q[1]);
+      });
+      x.closePath();
+      x.fill();
+    },
+    gd = function (x, a, b, c, e) {
+      let z = x.createLinearGradient(0, a, 0, b);
+      z.addColorStop(0, c);
+      z.addColorStop(1, e);
+      return z;
+    };
+  const ACC = [
+    [0, 'Nada', 'None', null],
+    [
+      60,
+      'Gorra',
+      'Cap',
+      function (x, c, y, r) {
+        x.fillStyle = gd(x, y - r * 1.3, y - r * 0.5, '#ff7a6b', '#d92632');
+        x.beginPath();
+        x.arc(c, y - r * 0.52, r * 0.74, Math.PI, 0);
+        x.fill();
+        el(x, c + r * 0.5, y - r * 0.52, r * 0.72, r * 0.15, '#a3161f');
+        el(x, c, y - r * 1.25, r * 0.1, r * 0.07, '#fff');
+      },
+    ],
+    [
+      120,
+      'Lazo',
+      'Bow',
+      function (x, c, y, r) {
+        for (let s = -1; s < 2; s += 2)
+          po(x, s < 0 ? '#ff70b8' : '#ff8fc8', [
+            [c, y - r * 0.92],
+            [c + s * r * 0.62, y - r * 1.24],
+            [c + s * r * 0.62, y - r * 0.58],
+          ]);
+        el(x, c, y - r * 0.91, r * 0.16, r * 0.18, '#c43878');
+      },
+    ],
+    [
+      220,
+      'Lentes de sol',
+      'Sunglasses',
+      function (x, c, y, r) {
+        x.strokeStyle = '#14192a';
+        x.lineWidth = r * 0.1;
+        x.beginPath();
+        x.moveTo(c - r * 0.9, y - r * 0.2);
+        x.lineTo(c + r * 0.9, y - r * 0.2);
+        x.stroke();
+        for (let s = -1; s < 2; s += 2) {
+          x.fillStyle = gd(x, y - r * 0.35, y + r * 0.2, '#3b4a78', '#14192a');
+          x.beginPath();
+          rr(x, c + s * r * 0.4 - r * 0.3, y - r * 0.36, r * 0.6, r * 0.46, r * 0.17);
+          x.fill();
+          po(x, '#ffffff60', [
+            [c + s * r * 0.4 - r * 0.18, y - r * 0.3],
+            [c + s * r * 0.4, y - r * 0.3],
+            [c + s * r * 0.4 - r * 0.12, y],
+          ]);
+        }
+      },
+    ],
+    [
+      350,
+      'Flor',
+      'Flower',
+      function (x, c, y, r) {
+        let a = c + r * 0.58,
+          b = y - r * 0.82;
+        for (let i = 0; i < 6; i++)
+          el(
+            x,
+            a + Math.cos(i * 1.047) * r * 0.2,
+            b + Math.sin(i * 1.047) * r * 0.2,
+            r * 0.17,
+            r * 0.17,
+            i % 2 ? '#ffb3d6' : '#ff8fc4',
+          );
+        el(x, a, b, r * 0.14, r * 0.14, '#ffd23f');
+      },
+    ],
+    [
+      500,
+      'Gorro de fiesta',
+      'Party hat',
+      function (x, c, y, r) {
+        x.save();
+        x.beginPath();
+        x.moveTo(c - r * 0.48, y - r * 0.68);
+        x.lineTo(c, y - r * 1.62);
+        x.lineTo(c + r * 0.48, y - r * 0.68);
+        x.quadraticCurveTo(c, y - r * 0.5, c - r * 0.48, y - r * 0.68);
+        x.fillStyle = '#8c4be0';
+        x.fill();
+        x.clip();
+        x.strokeStyle = '#ffd23f';
+        x.lineWidth = r * 0.14;
+        for (let i = 0; i < 4; i++) {
+          x.beginPath();
+          x.moveTo(c - r, y - r * (0.55 + i * 0.32));
+          x.lineTo(c + r, y - r * (0.9 + i * 0.32));
+          x.stroke();
+        }
+        x.restore();
+        el(x, c, y - r * 1.6, r * 0.15, r * 0.15, '#ff70b8');
+      },
+    ],
+    [
+      700,
+      'Audífonos',
+      'Headphones',
+      function (x, c, y, r) {
+        x.strokeStyle = '#2b3350';
+        x.lineWidth = r * 0.15;
+        x.beginPath();
+        x.arc(c, y - r * 0.1, r * 1.06, Math.PI * 1.08, -Math.PI * 0.08);
+        x.stroke();
+        for (let s = -1; s < 2; s += 2) {
+          x.fillStyle = gd(x, y - r * 0.3, y + r * 0.3, '#5fe0ff', '#1683b8');
+          x.beginPath();
+          rr(x, c + s * r * 1.03 - r * 0.17, y - r * 0.3, r * 0.34, r * 0.62, r * 0.15);
+          x.fill();
+        }
+      },
+    ],
+    [
+      1000,
+      'Corona',
+      'Crown',
+      function (x, c, y, r) {
+        po(x, '#e09a00', [
+          [c - r * 0.64, y - r * 0.58],
+          [c - r * 0.72, y - r * 1.28],
+          [c - r * 0.34, y - r * 0.95],
+          [c, y - r * 1.46],
+          [c + r * 0.34, y - r * 0.95],
+          [c + r * 0.72, y - r * 1.28],
+          [c + r * 0.64, y - r * 0.58],
+        ]);
+        po(x, '#ffd23f', [
+          [c - r * 0.58, y - r * 0.66],
+          [c - r * 0.64, y - r * 1.14],
+          [c - r * 0.32, y - r * 0.86],
+          [c, y - r * 1.32],
+          [c + r * 0.32, y - r * 0.86],
+          [c + r * 0.64, y - r * 1.14],
+          [c + r * 0.58, y - r * 0.66],
+        ]);
+        el(x, c, y - r * 0.84, r * 0.1, r * 0.12, '#ee3b42');
+        for (let s = -1; s < 2; s += 2) el(x, c + s * r * 0.36, y - r * 0.78, r * 0.07, r * 0.08, '#2f7df0');
+      },
+    ],
+    [
+      1400,
+      'Antifaz',
+      'Hero mask',
+      function (x, c, y, r) {
+        x.save();
+        x.beginPath();
+        x.moveTo(c - r * 0.96, y - r * 0.42);
+        x.quadraticCurveTo(c, y - r * 0.62, c + r * 0.96, y - r * 0.42);
+        x.quadraticCurveTo(c + r * 0.86, y + r * 0.22, c + r * 0.34, y + r * 0.14);
+        x.quadraticCurveTo(c, y - r * 0.02, c - r * 0.34, y + r * 0.14);
+        x.quadraticCurveTo(c - r * 0.86, y + r * 0.22, c - r * 0.96, y - r * 0.42);
+        for (let s = -1; s < 2; s += 2) {
+          x.moveTo(c + s * r * 0.37 + r * 0.23, y - r * 0.13);
+          x.ellipse(c + s * r * 0.37, y - r * 0.13, r * 0.23, r * 0.25, 0, 0, 7);
+        }
+        x.fillStyle = '#2f62d8';
+        x.fill('evenodd');
+        x.restore();
+      },
+    ],
+    [
+      2000,
+      'Mago',
+      'Wizard hat',
+      function (x, c, y, r) {
+        el(x, c, y - r * 0.66, r * 1.02, r * 0.2, '#33206e');
+        po(x, '#5a35c4', [
+          [c - r * 0.6, y - r * 0.7],
+          [c - r * 0.12, y - r * 1.3],
+          [c + r * 0.34, y - r * 1.72],
+          [c + r * 0.24, y - r * 1.28],
+          [c + r * 0.6, y - r * 0.7],
+        ]);
+        for (let i = 0; i < 3; i++)
+          el(x, c - r * 0.22 + i * r * 0.22, y - r * (0.86 + (i % 2) * 0.24), r * 0.07, r * 0.07, '#ffd23f');
+      },
+    ],
+    [
+      3000,
+      'Vaquero',
+      'Cowboy hat',
+      function (x, c, y, r) {
+        x.fillStyle = '#7a4a22';
+        x.beginPath();
+        x.moveTo(c - r * 1.22, y - r * 0.84);
+        x.quadraticCurveTo(c - r * 0.7, y - r * 0.42, c, y - r * 0.52);
+        x.quadraticCurveTo(c + r * 0.7, y - r * 0.42, c + r * 1.22, y - r * 0.84);
+        x.quadraticCurveTo(c + r * 0.7, y - r * 0.66, c, y - r * 0.72);
+        x.quadraticCurveTo(c - r * 0.7, y - r * 0.66, c - r * 1.22, y - r * 0.84);
+        x.fill();
+        x.fillStyle = gd(x, y - r * 1.5, y - r * 0.6, '#c98a4e', '#9a6230');
+        x.beginPath();
+        x.moveTo(c - r * 0.58, y - r * 0.62);
+        x.quadraticCurveTo(c - r * 0.56, y - r * 1.5, c - r * 0.2, y - r * 1.38);
+        x.quadraticCurveTo(c, y - r * 1.2, c + r * 0.2, y - r * 1.38);
+        x.quadraticCurveTo(c + r * 0.56, y - r * 1.5, c + r * 0.58, y - r * 0.62);
+        x.quadraticCurveTo(c, y - r * 0.5, c - r * 0.58, y - r * 0.62);
+        x.fill();
+        x.strokeStyle = '#5b3415';
+        x.lineWidth = r * 0.1;
+        x.beginPath();
+        x.moveTo(c - r * 0.58, y - r * 0.74);
+        x.quadraticCurveTo(c, y - r * 0.62, c + r * 0.58, y - r * 0.74);
+        x.stroke();
+      },
+    ],
+    [
+      4500,
+      'Explorador',
+      'Explorer',
+      function (x, c, y, r) {
+        x.fillStyle = gd(x, y - r * 1.35, y - r * 0.5, '#ffd94f', '#e8a400');
+        x.beginPath();
+        x.arc(c, y - r * 0.5, r * 0.82, Math.PI, 0);
+        x.fill();
+        el(x, c, y - r * 0.5, r * 0.98, r * 0.13, '#c98600');
+        x.fillStyle = '#39465e';
+        x.beginPath();
+        rr(x, c - r * 0.24, y - r * 1.16, r * 0.48, r * 0.4, r * 0.1);
+        x.fill();
+        el(x, c, y - r * 0.96, r * 0.15, r * 0.15, '#fff8c9');
+      },
+    ],
+    [
+      6500,
+      'Pirata',
+      'Pirate hat',
+      function (x, c, y, r) {
+        x.fillStyle = '#1d2233';
+        x.beginPath();
+        x.moveTo(c - r * 1.12, y - r * 0.58);
+        x.quadraticCurveTo(c - r * 0.7, y - r * 1.36, c, y - r * 1.46);
+        x.quadraticCurveTo(c + r * 0.7, y - r * 1.36, c + r * 1.12, y - r * 0.58);
+        x.quadraticCurveTo(c, y - r * 0.8, c - r * 1.12, y - r * 0.58);
+        x.fill();
+        x.strokeStyle = '#ffd23f';
+        x.lineWidth = r * 0.07;
+        x.stroke();
+        for (let i = 0; i < 5; i++) {
+          let a = -1.571 + i * 1.2566,
+            b = a + 0.628;
+          if (!i) x.beginPath();
+          x[i ? 'lineTo' : 'moveTo'](c + Math.cos(a) * r * 0.24, y - r * 1.04 + Math.sin(a) * r * 0.24);
+          x.lineTo(c + Math.cos(b) * r * 0.1, y - r * 1.04 + Math.sin(b) * r * 0.1);
+        }
+        x.closePath();
+        x.fillStyle = '#fff';
+        x.fill();
+      },
+    ],
+    [
+      9000,
+      'Astronauta',
+      'Astronaut',
+      function (x, c, y, r) {
+        x.lineWidth = r * 0.17;
+        x.strokeStyle = '#eef3fa';
+        x.beginPath();
+        x.arc(c, y - r * 0.06, r * 1.2, 0, 7);
+        x.stroke();
+        x.lineWidth = r * 0.05;
+        x.strokeStyle = '#8fa3c4';
+        x.beginPath();
+        x.arc(c, y - r * 0.06, r * 1.1, 0, 7);
+        x.stroke();
+        x.strokeStyle = '#ffffffa0';
+        x.lineWidth = r * 0.1;
+        x.beginPath();
+        x.arc(c, y - r * 0.06, r * 0.96, 3.5, 4.3);
+        x.stroke();
+        el(x, c, y - r * 1.4, r * 0.09, r * 0.09, '#ee3b42');
+      },
+    ],
+    [
+      12000,
+      'Arcoíris',
+      'Rainbow',
+      function (x, c, y, r) {
+        ['#ff4d5e', '#ff9f3f', '#ffd62e', '#5fd84f', '#4a8dff', '#a531ee'].forEach(function (f, i) {
+          x.strokeStyle = f;
+          x.lineWidth = r * 0.1;
+          x.beginPath();
+          x.arc(c, y - r * 0.55, r * (1 - i * 0.095), Math.PI, 0);
+          x.stroke();
+        });
+        for (let s = -1; s < 2; s += 2)
+          for (let i = 0; i < 3; i++)
+            el(
+              x,
+              c + s * r * 0.76 + (i - 1) * r * 0.17,
+              y - r * 0.55 - (i === 1 ? r * 0.06 : 0),
+              r * 0.17,
+              r * 0.14,
+              '#fff',
+            );
+      },
+    ],
+  ];
+
+  const original = new WeakMap();
+  const frames = { o: [100, 112, 62], q: [100, 114, 62], n: [160, 50, 31], p: [75, 80, 57] };
+  const hasWardrobe = !['cars', 'leap'].includes(document.body.dataset.game);
+  function drawAccessory(canvas, id, shape) {
+    const x = canvas.getContext('2d');
+    x.save();
+    x.lineJoin = x.lineCap = 'round';
+    ACC[id][3]?.(x, ...shape);
+    x.restore();
+  }
+  function applyOutfit() {
+    if (!hasWardrobe) return;
+    for (const [key, canvas] of Object.entries(S)) {
+      const match = /^([oqnp])(\d+)$/.exec(key);
+      if (!match || !canvas.getContext) continue;
+      const type = match[1];
+      const index = Number(type === 'p' ? key.slice(1, -1) : match[2]);
+      if (index >= AMIGOS.length || (type === 'p' && canvas.width !== 150)) continue;
+      if (type === 'n' && ![260, 320, 640].includes(canvas.width)) continue;
+      if (!original.has(canvas)) {
+        const base = document.createElement('canvas');
+        base.width = canvas.width;
+        base.height = canvas.height;
+        base.getContext('2d').drawImage(canvas, 0, 0);
+        original.set(canvas, base);
+      }
+      const x = canvas.getContext('2d');
+      x.save();
+      x.resetTransform();
+      x.clearRect(0, 0, canvas.width, canvas.height);
+      x.drawImage(original.get(canvas), 0, 0);
+      if (index === datos.k && datos.a) {
+        const shape = type === 'n' && canvas.width === 260 ? [130, 138, 30]
+          : type === 'n' && canvas.width === 640 ? [320, 100, 62] : frames[type];
+        drawAccessory(canvas, datos.a, shape);
+      }
+      x.restore();
+    }
+    for (const id of ['r2', 'retrato', 'cocheMapa']) if ($(id)) $(id).src = portrait();
+  }
+  function preview(id) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 200;
+    const x = canvas.getContext('2d');
+    if (id) {
+      const base = S['o' + datos.k];
+      x.drawImage(original.get(base) || base, 0, 0);
+      drawAccessory(canvas, id, frames.o);
+    } else {
+      x.strokeStyle = '#fff';
+      x.lineWidth = 12;
+      x.beginPath();
+      x.arc(100, 100, 46, 0, 7);
+      x.moveTo(67, 67);
+      x.lineTo(133, 133);
+      x.stroke();
+    }
+    return canvas;
+  }
+  function nextPrize() {
+    const prizes = [
+      ...AMIGOS.map(([cost], i) => ({ cost, friend: i })),
+      ...ACC.map(([cost], i) => ({ cost, accessory: i })),
+    ]
+      .filter((p) => p.cost > datos.s)
+      .sort((a, b) => a.cost - b.cost);
+    return prizes[0];
+  }
+  const prizeImage = (p) => (p.friend === undefined ? preview(p.accessory) : S[FORMA + p.friend]);
   function ropa() {
     const grid = $('amigos');
     grid.replaceChildren();
-    for (const i of order) {
-      const a = AMIGOS[i];
-      const ab = a[0] <= datos.s,
-        b = document.createElement('button');
-      b.disabled = !ab;
-      b.className = (ab ? '' : 'x') + (i === datos.k ? ' a' : '');
-      b.setAttribute('aria-label', names[i]);
-      b.innerHTML =
-        '<img alt="" src="' +
-        S[FORMA + i].toDataURL() +
-        '">' +
-        (ab ? '' : '<small>' + IC.e + a[0] + '</small>');
-      b.onclick = () => {
-        datos.k = i;
-        guarda('choose');
-        $('r2').src = portrait();
-        ropa();
-        $('amigos').querySelector('.a').focus({ preventScroll: true });
-        son.pasa();
-        $('retrato').src = $('r2').src;
-        if ($('cocheMapa')) $('cocheMapa').src = $('r2').src;
-      };
-      grid.append(b);
-    }
+    const group = (label, items, selected, image, name) => {
+      const heading = document.createElement('h2');
+      heading.textContent = label;
+      const list = document.createElement('div');
+      list.className = 'fi';
+      grid.append(heading, list);
+      let locked = 0;
+      for (const i of items) {
+        const cost = (selected === 'k' ? AMIGOS : ACC)[i][0];
+        const remaining = Math.max(0, cost - datos.s);
+        if (selected === 'a' && remaining && ++locked > 3) break;
+        const button = document.createElement('button');
+        button.disabled = remaining > 0;
+        button.className = remaining ? 'x' : i === (datos[selected] || 0) ? 'a' : '';
+        button.setAttribute('aria-pressed', String(button.className === 'a'));
+        button.setAttribute('aria-label', name(i) + (remaining ? ' · ★ ' + remaining : ''));
+        button.innerHTML =
+          '<img alt="" src="' +
+          image(i).toDataURL() +
+          '">' +
+          (remaining ? '<small>' + IC.e + remaining + '</small>' : '');
+        button.onclick = () => {
+          datos[selected] = i;
+          applyOutfit();
+          guarda('choose');
+          ropa();
+          grid
+            .querySelectorAll('.fi')
+            [selected === 'k' ? 0 : 1].querySelector('.a')
+            .focus({ preventScroll: true });
+          son.pasa();
+        };
+        list.append(button);
+      }
+    };
+    group(
+      english ? 'Friends' : 'Amigos',
+      order,
+      'k',
+      (i) => S[FORMA + i],
+      (i) => names[i],
+    );
+    group(english ? 'Accessories' : 'Accesorios', ACC.keys(), 'a', preview, (i) => ACC[i][english ? 2 : 1]);
     $('ropat').textContent = T.elige + ' · ★ ' + datos.s;
   }
   function abreRopa() {
@@ -579,31 +990,32 @@ window.MochiFriends = ({ sp, rr, gr, rad, bola, S, datos, LANG, IC, session, not
     $('fin').className = 'capa on gana copon';
     $('ftit').textContent = T.parada;
     $('fsub').textContent = T.llegas.replace('#', level);
-    const p = AMIGOS.find((a) => a[0] > datos.s);
+    const p = nextPrize();
     $('est').innerHTML = p
       ? '<div class="falta"><img alt="" src="' +
-        S[FORMA + AMIGOS.indexOf(p)].toDataURL() +
+        prizeImage(p).toDataURL() +
         '"><b><i style="width:' +
-        (datos.s / p[0]) * 100 +
+        (datos.s / p.cost) * 100 +
         '%"></i></b><span>' +
         datos.s +
         '/' +
-        p[0] +
+        p.cost +
         '</span></div>'
       : '';
     $('sig').textContent = T.seguirya;
     $('sig').style.display = '';
     $('otra').style.display = 'none';
-    $('cambia').hidden = false;
+    $('cambia').hidden = !hasWardrobe;
     $('sig').focus({ preventScroll: true });
   }
   function gana1(k = 1) {
-    const a = abiertos();
+    const next = nextPrize();
     datos.s += k;
     earned += k;
-    if (abiertos() > a) {
-      const i = order[abiertos() - 1];
-      dice({ s: T.nuevo, t: 2, g: 0.62, c: '#8be28a', im: FORMA + i });
+    if (next && datos.s >= next.cost) {
+      S.unlocked = prizeImage(next);
+      const label = next.friend === undefined ? (english ? 'New outfit!' : '¡Algo nuevo!') : T.nuevo;
+      dice({ s: label, t: 2, g: 0.62, c: '#8be28a', im: 'unlocked' });
       son.pasa();
     }
     guarda();
@@ -679,5 +1091,7 @@ window.MochiFriends = ({ sp, rr, gr, rad, bola, S, datos, LANG, IC, session, not
     portrait,
     sprite,
     balance,
+    hasWardrobe,
+    applyOutfit,
   };
 };
