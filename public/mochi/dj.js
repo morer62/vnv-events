@@ -8,6 +8,9 @@
   ];
   const white = [0, 2, 4, 5, 7, 9, 11, 12];
   const shortcuts = 'awsedftgyhujk';
+  // A short original tune in four phrases of three notes, in piano key offsets.
+  const melody = [0, 4, 7, 5, 2, 4, 7, 9, 5, 4, 2, 0];
+  const phraseSize = 3;
   const maxDuration = 180000;
 
   // The first DJ stored pad toggles on a 16-step loop. Keep those songs playable.
@@ -121,6 +124,11 @@
     const timer = node('span', 'dj-clock', '0:00');
     const hint = ['Toca una tecla.', 'Play a key.'];
     let currentMessage = hint;
+    let lesson = null, suspended = false;
+    const practiceBar = node('div', 'dj-practice');
+    const pattern = node('div', 'dj-pattern');
+    const steps = Array.from({length: phraseSize}, () => node('span', 'dj-step'));
+    pattern.append(...steps);
 
     function wake() {
       speak();
@@ -156,7 +164,8 @@
     }
 
     function down(id, key) {
-      if (saved || saving || mode === 'play' || held.has(id)) return;
+      if (saved || saving || suspended || mode === 'play' || held.has(id)) return;
+      if (lesson) return answerNote(key);
       wake();
       const sound = tone(key, instrument);
       held.set(id, sound);
@@ -180,6 +189,75 @@
       release(sound);
     }
 
+    function showPattern() {
+      const {phase, start, index} = lesson;
+      const labels = keyNames();
+      steps.forEach((step, pos) => {
+        const note = melody[start + pos];
+        step.textContent = labels[white.indexOf(note)];
+        const playing = phase === 'listen' || phase === 'song';
+        step.classList.toggle('done', !playing && pos < index);
+        step.classList.toggle('current', playing ? pos === index - 1 : phase === 'echo' && pos === index);
+      });
+      keys.forEach((key, i) => key.classList.toggle('target', phase === 'echo' && i === melody[start + index]));
+      panel.dataset.lesson = phase;
+    }
+
+    function playPhrase(start, whole = false) {
+      wake();
+      for (const sound of sounds) release(sound);
+      lesson = {start, index: 0, next: clock(), phase: whole ? 'song' : 'listen'};
+      refresh(whole ? ['¡La canción completa!', 'The whole song!'] : ['Escucha las tres notas', 'Listen to the three notes']);
+      showPattern();
+    }
+
+    function answerNote(key) {
+      if (lesson.phase !== 'echo' || document.hidden) return;
+      wake();
+      tone(key, instrument, 330);
+      if (key !== melody[lesson.start + lesson.index]) {
+        refresh(['Inténtalo otra vez', 'Try again']);
+        return;
+      }
+      lesson.index++;
+      if (lesson.index === phraseSize) {
+        lesson.phase = 'praise';
+        lesson.next = clock() + 1.35;
+        refresh(['¡Muy bien!', 'Great job!']);
+        speak(t(...currentMessage));
+      } else refresh(['Tu turno', 'Your turn']);
+      showPattern();
+    }
+
+    function updateLesson(at) {
+      if (suspended || document.hidden || at < lesson.next || lesson.phase === 'echo' || lesson.phase === 'done') return;
+      if (lesson.phase === 'praise') {
+        const next = lesson.start + phraseSize;
+        if (next === melody.length) playPhrase(0, true);
+        else playPhrase(next);
+        return;
+      }
+      if (lesson.index === phraseSize) {
+        if (lesson.phase === 'listen') {
+          lesson.phase = 'echo';
+          lesson.index = 0;
+          refresh(['Tu turno', 'Your turn']);
+        } else if (lesson.start + phraseSize === melody.length) {
+          lesson.phase = 'done';
+          refresh(['¡Lo lograste!', 'You did it!']);
+        } else {
+          lesson.start += phraseSize;
+          lesson.index = 0;
+        }
+        showPattern();
+        if (lesson.phase !== 'song') return;
+      }
+      tone(melody[lesson.start + lesson.index], instrument, 390);
+      lesson.index++;
+      lesson.next = at + (lesson.phase === 'song' ? 0.46 : 0.65);
+      showPattern();
+    }
+
     function refresh(message = currentMessage) {
       currentMessage = message;
       const busy = mode !== 'idle';
@@ -195,12 +273,21 @@
       save.disabled = busy || !dirty || saving;
       fresh.disabled = busy || !notes.length || saving;
       choices.querySelectorAll('button').forEach((item) => (item.disabled = saving || mode === 'play'));
+      practice.disabled = busy || saving;
+      repeat.textContent = lesson?.phase === 'done' ? t('Otra vez', 'Again') : t('Repetir', 'Repeat');
+      repeat.disabled = lesson?.phase === 'praise' || lesson?.phase === 'song';
       panel.dataset.mode = mode;
       status.textContent = t(...message);
     }
 
     function finish() {
       legacy?.stop();
+      if (lesson) {
+        speak();
+        lesson = null;
+        delete panel.dataset.lesson;
+        keys.forEach(key => key.classList.remove('target'));
+      }
       for (const id of held.keys()) up(id);
       for (const sound of sounds) release(sound);
       if (mode === 'record') notes.sort((a, b) => a[0] - b[0]);
@@ -227,6 +314,17 @@
       );
     }
 
+    const practice = button(t('Toca conmigo', 'Play along'), () => {
+      if (mode !== 'idle' || saving || suspended) return;
+      for (const id of held.keys()) up(id);
+      mode = 'practice';
+      playPhrase(0);
+    }, 'dj-learn');
+    const repeat = button(t('Repetir', 'Repeat'), () => {
+      if (lesson && !suspended) playPhrase(lesson.phase === 'done' ? 0 : lesson.start);
+    }, 'dj-repeat');
+    const free = button(t('Piano libre', 'Free play'), finish, 'dj-free');
+    practiceBar.append(repeat, pattern, free);
     const record = button('', () => begin('record'), 'dj-record');
     const listen = button('', () => begin('play'), 'dj-play');
     const save = button(
@@ -279,7 +377,7 @@
 
     function update() {
       const at = clock();
-      if (metronome && at >= nextBeat) {
+      if (metronome && !lesson && at >= nextBeat) {
         const click = context.createOscillator();
         const gain = context.createGain();
         click.frequency.value = beat % 4 === 0 ? 1160 : 820;
@@ -293,7 +391,8 @@
         nextBeat += 60 / 90;
         if (nextBeat < at) nextBeat = at + 60 / 90;
       }
-      if (mode !== 'idle') {
+      if (lesson) updateLesson(at);
+      else if (mode !== 'idle') {
         const ms = elapsed();
         const seconds = Math.floor(ms / 1000);
         timer.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -357,8 +456,11 @@
       else if (!event.repeat) down(event.code, index);
     };
     const pause = () => {
-      if (!document.hidden) return;
-      if (mode !== 'idle' || held.size) finish();
+      if (!document.hidden) {
+        if (lesson && !suspended) context.resume().catch(() => {});
+        return;
+      }
+      if (!lesson && (mode !== 'idle' || held.size)) finish();
       if (metronome) {
         metronome = false;
         tick.setAttribute('aria-pressed', 'false');
@@ -380,19 +482,24 @@
         choice.setAttribute('aria-pressed', String(!i));
         choices.append(choice);
       });
+      choices.append(practice);
       tools.append(record, listen, tick);
       document.addEventListener('keydown', keyboardInput);
       document.addEventListener('keyup', keyboardInput);
     } else {
       tools.append(listen);
     }
-    panel.append(heading, choices, keyboard, tools);
+    panel.append(heading, choices, practiceBar, keyboard, tools);
     const footer = node('div', 'dj-footer');
     if (!saved) footer.append(save, fresh);
     footer.append(timer);
     panel.append(footer, status);
     // Keep the same audio context and notes when the family switches languages.
-    panel.suspend=on=>on?context.suspend():context.resume();
+    panel.suspend = on => {
+      suspended = on;
+      if (on) return context.suspend();
+      if (!document.hidden) return context.resume();
+    };
     panel.localize = () => {
       const labels = keyNames();
       keys.forEach((key, i) => {
@@ -400,9 +507,12 @@
         key.textContent = labels[index] ?? '';
         key.setAttribute('aria-label', index < 0 ? labels[white.indexOf(i - 1)] + ' ♯' : labels[index]);
       });
-      Array.from(choices.children).forEach((choice, i) => {
+      choices.querySelectorAll('.dj-instrument').forEach((choice, i) => {
         choice.textContent = t(...instruments[i].name);
       });
+      practice.textContent = t('Toca conmigo', 'Play along');
+      free.textContent = t('Piano libre', 'Free play');
+      if (lesson) showPattern();
       save.textContent = t('Guardar en Mi libro', 'Save to My Book');
       fresh.textContent = t('Nueva', 'New');
       tick.lastChild.textContent = t('Metrónomo', 'Metronome');

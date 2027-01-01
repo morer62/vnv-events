@@ -301,7 +301,9 @@ async function create(p,name){
   await child.locator('.circle-card').first().waitFor();
   await press(child,'.circle-card:nth-child(2)');
   const workshop=child.frameLocator('iframe');
-  await workshop.locator('.bola').first().tap();
+  await workshop.locator('.bola').first().waitFor();
+  assert.deepEqual(await workshop.locator('.bola').allTextContents(), ['Completar palabras', 'Escribir letras', 'Mi nombre']);
+  await workshop.locator('.bola').filter({hasText:'Escribir letras'}).tap();
   await workshop.locator('[data-l=A]').tap();
   await workshop.locator('canvas').waitFor();
   await workshop.locator('#v').tap();

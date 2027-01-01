@@ -1711,6 +1711,7 @@
         // The child's setting is authoritative even when the adult changes it on another device.
         window.MochiVoice.stop();
         speak();
+        if (guideEnabled()) guide.prepare(language);
         returnVoice='';
         if (state.phase==='BOOK' && previous.content===state.content) {
           const page=stage.querySelector('.book')?.currentPage?.();
