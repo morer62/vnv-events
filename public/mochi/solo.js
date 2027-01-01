@@ -300,11 +300,10 @@
   // WebKit can block even cached iframe requests during a network interruption.
   async function localFrame(frame,url,workshop=false) {
     if (!window.caches) return false;
-    const cache=await caches.open('mochi-player-path-1');
-    let saved=await cache.match(url);
+    let saved=await caches.match(url);
     // A language change can arrive before the worker has cached the new game pages.
     if (!saved && !workshop) {
-      saved=await cache.match(url.replace(/lang=(es|en)$/, 'lang='+(language==='en'?'es':'en')));
+      saved=await caches.match(url.replace(/lang=(es|en)$/, 'lang='+(language==='en'?'es':'en')));
     }
     if (!saved) return false;
     const doc=new DOMParser().parseFromString(await saved.text(),'text/html');
@@ -322,7 +321,7 @@
     const file=async path=>{
       const asset=new URL(path,location.href);
       if (asset.origin!==location.origin || !asset.pathname.startsWith(base+'mochi/')) throw Error();
-      const response=await cache.match(asset.href);
+      const response=await caches.match(asset.href);
       if (!response) throw Error();
       return response;
     };

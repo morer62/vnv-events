@@ -72,9 +72,9 @@ window.MochiScene = ({
   ];
   const mundo = (n) => Math.floor((n - 1) / AJ.porMundo) % worlds.length;
   const bonus = LANG === 'es'
-    ? { mon: '+3', vida: '¡Vida!', vuelo: '¡Alas!', iman: '¡Imán!', escudo: '¡Escudo!', puente: '¡Camino!' }
-    : { mon: '+3', vida: 'Life!', vuelo: 'Wings!', iman: 'Magnet!', escudo: 'Shield!', puente: 'Path!' };
-  const tintes = { mon: '#ffdc53', vida: '#ff6689', vuelo: '#59b2fa', iman: '#be7cef', escudo: '#56e1cf', puente: '#8de063' };
+    ? { flor: '¡Ramo!', mon: '+3', vida: '¡Vida!', vuelo: '¡Alas!', iman: '¡Imán!', escudo: '¡Escudo!', puente: '¡Camino!' }
+    : { flor: 'Bouquet!', mon: '+3', vida: 'Life!', vuelo: 'Wings!', iman: 'Magnet!', escudo: 'Shield!', puente: 'Path!' };
+  const tintes = { flor: '#ff83b0', mon: '#ffdc53', vida: '#ff6689', vuelo: '#59b2fa', iman: '#be7cef', escudo: '#56e1cf', puente: '#8de063' };
   const { dif, sabor, nomS } = difficulty;
   const AJ = {
     porMundo: 4,
@@ -88,6 +88,8 @@ window.MochiScene = ({
     gs: 33,
     salta: 15.4,
     corazones: 3,
+    florEspera: 0.85,
+    florAlcance: 4.4,
     vozCada: 18,
     vueloS: 4,
     vueloVozS: 8,
@@ -99,7 +101,7 @@ window.MochiScene = ({
   const SAB = [
       [3, '¡Saltos largos!', 'Long jumps!', { op: ['hueco'] }],
       [3, '¡Caracoles al paso!', 'Snails on the way!', { op: ['llano', 'tocones'] }],
-      [4, '¡Regalos por todas partes!', 'Gifts everywhere!', { op: ['regalos'] }],
+      [4, '¡Pelotas cuesta abajo!', 'Rolling downhill!', { op: ['rampa'] }],
       [6, '¡Puentes que se mueven!', 'Moving bridges!', { op: ['puentes'], mv: 1 }],
       [7, '¡Hasta arriba!', 'All the way up!', { op: ['escalera', 'repisa', 'escalon'] }],
       [8, '¡Cuidado, abejas!', 'Watch out, bees!', { op: ['abejas'] }],
@@ -507,6 +509,14 @@ window.MochiScene = ({
         x.drawImage(S.estrella, 0, 0, 120, 120);
         return;
       }
+      if (type === 'flor') {
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3;
+          bola(x, 60 + Math.cos(a) * 32, 60 + Math.sin(a) * 32, 23, '#ffd7ea', '#ff8db8', '#c84380');
+        }
+        bola(x, 60, 60, 23, '#fff4aa', '#ffd13b', '#f08b3a');
+        return;
+      }
       if (type === 'vida') {
         x.moveTo(60, 109);
         x.bezierCurveTo(-48, 24, 41, -4, 60, 39);
@@ -570,13 +580,13 @@ window.MochiScene = ({
     const n = dif(N),
       sa = sabor(N),
       R = azar(N * 6101 + sem * 97 + 11),
-      L = { n: N, su: [], pl: [], ca: [], mo: [], bi: [], ban: [0], largo: 0 };
+      L = { n: N, su: [], pl: [], ca: [], mo: [], bi: [], balls: [], ban: [0], largo: 0 };
     let x = 0, y = 0;
     const mon = (x, y) => L.mo.push({ x, y }),
       ent = (a, b) => a + ((R() * (b - a + 1)) | 0);
     const suelo = (w) => {
         const u = L.su.filter((o) => !o.t).pop();
-        if (u && Math.abs(u.x + u.w - x) < 0.01 && u.y === y) u.w += w;
+        if (u && !u.slope && Math.abs(u.x + u.w - x) < 0.01 && u.y === y) u.w += w;
         else L.su.push({ x, w, y, s: 1 });
         x += w;
       },
@@ -614,8 +624,8 @@ window.MochiScene = ({
         suelo(w);
         fila(x0 + 1.5, y + 0.7, 3);
         if (x0 === 6 || R() < AJ.bichos(n)) {
-          const first = mundo(N) === 1 ? 'cangrejo' : n < 3 ? 'caracol' : 'saltarin';
-          bicho(x0 + 2, x0 + w - 1, x0 === 6 ? first : quien());
+          const firstEnemy = mundo(N) === 1 ? 'cangrejo' : n < 3 ? 'caracol' : 'saltarin';
+          bicho(x0 + 2, x0 + w - 1, x0 === 6 ? firstEnemy : quien());
         }
       },
       hueco() {
@@ -624,16 +634,32 @@ window.MochiScene = ({
         x += w;
         suelo(ent(3, 4));
       },
-      regalos() {
-        const x0 = x,
-          k = ent(2, 3);
-        suelo(k + 5);
-        const premios = ['mon', 'vida', 'iman', 'escudo', 'vuelo'];
-        for (let i = 0; i < k; i++) {
-          const c = i === 0 ? 'mon' : premios[ent(1, n < 3 ? 2 : 4)];
-          caja(x0 + 2 + i * 1.15, y + 2.2, c);
+      rampa() {
+        const world = mundo(N);
+        const width = world === 2 ? 6 : 5;
+        const height = world === 7 ? 1.5 : 2;
+        suelo(4);
+        const ramp = { x, y, w: width, slope: height / width };
+        L.su.push(ramp);
+        L.balls.push({ ramp, x: x + width, y: y + height, wait: N < 3 ? 1.1 : 0.8, speed: 0 });
+        if (world === 6) {
+          L.balls.push({ ramp, x: x + width, y: y + height, wait: 2.1, speed: 0 });
         }
-        if (R() < AJ.bichos(n)) bicho(x0 + k + 3, x0 + k + 4.5, 'caracol');
+        for (let i = 1; i < width; i += 2) mon(x + i, groundY(ramp, x + i) + 1.2);
+        x += width;
+        y += height;
+        suelo(4);
+        L.su.push({ x, y, w: width, slope: -height / width });
+        x += width;
+        y -= height;
+        suelo(3);
+      },
+      regalos() {
+        const x0 = x;
+        suelo(7);
+        const premios = ['mon', 'flor', 'iman', 'escudo'].filter((p) => p !== firstGift);
+        caja(x0 + 2, y + 2.2, premios[ent(0, premios.length - 1)]);
+        if (R() < AJ.bichos(n)) bicho(x0 + 4, x0 + 6, quien());
       },
       escalon() {
         const s = y <= 0 ? ent(1, 2) : y >= 3 ? -ent(1, 3) : R() < 0.5 ? 1 : -1;
@@ -730,28 +756,33 @@ window.MochiScene = ({
     };
     // The first gift is visible even on a narrow phone and has room for a full jump.
     suelo(6);
-    const first = ['mon', 'vida', 'vuelo', 'iman', 'escudo'][(N - 1) % 5];
-    caja(3.65, 2.1, first);
+    const premios = ['mon', 'flor', 'escudo', 'mon', 'iman', 'vida', 'flor', 'vuelo'];
+    const firstGift = premios[(N - 1) % premios.length];
+    caja(3.65, 2.1, firstGift);
     mon(2.8, 0.65);
-    const op = ['llano', 'hueco', 'regalos', 'escalon'];
+    const op = ['llano', 'hueco', 'escalon'];
+    const terrain = ['tocones', 'llano', 'rampa', 'rebote', 'puentes', 'escalera', 'abejas', 'repisa'];
+    if (N > 4) op.push(terrain[mundo(N)]);
     if (n > 1) op.push('tocones', 'repisa', 'rebote');
     if (n > 2) op.push('puentes', 'escalera', 'hueco', 'pasarela');
     if (n > 4) op.push('abejas', 'puentes');
     if (n > 8) op.push('hueco', 'abejas', 'puentes', 'pasarela');
-    const obligatorios = ['llano', 'regalos'];
+    const obligatorios = ['llano', 'rampa'];
+    if (N % 2 === 0) obligatorios.push('regalos');
     if (N >= 2) obligatorios.push('rebote');
     if (N >= 3) obligatorios.push('pasarela');
     if (N >= 5) obligatorios.push('abejas');
-    if (sa.op) obligatorios.push(sa.op[0]);
+    if (sa.op && !obligatorios.includes(sa.op[0])) obligatorios.push(sa.op[0]);
     let u = '';
     const k = Math.round(AJ.trozos(n) * (sa.largo || 1));
     for (let i = 0; i < k; i++) {
       let q = obligatorios[i];
       if (!q) {
         let z = 0;
-        do q = sa.op && R() < 0.6 ? sa.op[(R() * sa.op.length) | 0] : op[(R() * op.length) | 0];
+        do q = sa.op && sa.op[0] !== 'rampa' && R() < 0.6 ? sa.op[(R() * sa.op.length) | 0] : op[(R() * op.length) | 0];
         while (q === u && z++ < 3);
       }
+      if (q === 'rampa' && u === q) q = 'llano';
       u = q;
       if (i && i % Math.ceil(k / 3) === 0) {
         suelo(1.5);
@@ -770,6 +801,7 @@ window.MochiScene = ({
   const PA = 1 / 120,
     ANC = 0.31,
     AL = 0.82;
+  const groundY = (o, x) => o.y + (o.slope || 0) * Math.max(0, Math.min(o.w, x - o.x));
   function fis(s, e, L, dt) {
     s.ev = null;
     const ob = (e.r ? 1 : 0) - (e.l ? 1 : 0),
@@ -795,7 +827,10 @@ window.MochiScene = ({
     s.vy = Math.max(s.vy, s.vu > 0 ? -5 : -20);
     let nx = s.x + s.vx * dt + (s.pl && s.pl.m ? s.pl.vx * dt : 0);
     for (const o of L.su)
-      if (nx + ANC > o.x && nx - ANC < o.x + o.w && s.y < o.y - 0.02 && s.y + AL > o.y - 30) {
+      if (!o.slope && nx + ANC > o.x && nx - ANC < o.x + o.w && s.y < o.y - 0.02 && s.y + AL > o.y - 30) {
+        // Let the feet reach the crest before treating a ledge as a wall.
+        if (s.su && !s.pl && L.su.some((r) => r.slope && s.x >= r.x && s.x <= r.x + r.w &&
+          Math.abs(groundY(r, s.x) - s.y) < 0.06 && Math.abs(groundY(r, nx) - o.y) < 0.15)) continue;
         if (s.x + ANC <= o.x + 0.001) {
           nx = o.x - ANC;
           s.vx = 0;
@@ -815,12 +850,17 @@ window.MochiScene = ({
       su = false,
       pl = null;
     if (s.vy <= 0) {
-      for (const o of L.su)
-        if (s.x + ANC * 0.8 > o.x && s.x - ANC * 0.8 < o.x + o.w && s.y >= o.y - 0.03 && ny <= o.y) {
-          ny = o.y;
+      for (const o of L.su) {
+        const margin = o.slope ? 0 : ANC * 0.8;
+        if (s.x + margin < o.x || s.x - margin > o.x + o.w) continue;
+        const h = groundY(o, s.x);
+        const followsSlope = o.slope && s.su && !s.pl && Math.abs(h - s.y) <= 0.08;
+        if ((followsSlope || (s.y >= h - 0.03 && ny <= h)) && (!su || h > ny)) {
+          ny = h;
           su = true;
           pl = null;
         }
+      }
       for (const o of L.ca)
         if (s.x + ANC * 0.8 > o.x && s.x - ANC * 0.8 < o.x + 1 && s.y >= o.y + 0.97 && ny <= o.y + 1) {
           ny = o.y + 1;
@@ -974,6 +1014,9 @@ window.MochiScene = ({
       ck: 0,
       sq: 0,
       hie: 0,
+      flowers: [],
+      cooldown: 0,
+      bouquet: 0,
     });
     if (session.restoring && L.ban[datos.checkpoint]) {
       J.ck = datos.checkpoint;
@@ -1024,7 +1067,10 @@ window.MochiScene = ({
     c.g = 0.32;
     c.show = 1.1;
     c.reward = c.c;
-    if (c.c === 'vida' && J.vida < AJ.corazones) {
+    if (c.c === 'flor') {
+      J.bouquet = 6;
+      son.pasa();
+    } else if (c.c === 'vida' && J.vida < AJ.corazones) {
       J.vida++;
       son.muelle();
     } else if (c.c === 'vuelo') {
@@ -1047,6 +1093,51 @@ window.MochiScene = ({
     }
     chispa(c.x + 0.5, c.y + 1.1, 16, [tintes[c.reward], '#fff', '#ffd84d']);
     J.sac = 0.08;
+  }
+  function lanzar() {
+    if (J.modo !== 'juega' || J.cooldown > 0) return;
+    const s = J.s;
+    J.cooldown = AJ.florEspera;
+    for (const vy of J.bouquet > 0 ? [1, 4, 7] : [2]) {
+      J.flowers.push({ x: s.x + s.m * 0.42, y: s.y + 0.52, vx: s.m * 9, vy, t: AJ.florAlcance / 9 });
+    }
+    nota(650, 0.12, 0.08, 'sine', 0, session.mas, 920);
+  }
+  function mueveFlores(dt) {
+    J.cooldown = Math.max(0, J.cooldown - dt);
+    J.bouquet = Math.max(0, J.bouquet - dt);
+    for (const f of J.flowers) {
+      f.t -= dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vy -= 10 * dt;
+      if (L.su.some((o) => f.x >= o.x && f.x <= o.x + o.w && f.y <= groundY(o, f.x)) ||
+        L.ca.some((o) => f.x >= o.x && f.x <= o.x + o.w && f.y >= o.y && f.y <= o.y + 1)) f.t = 0;
+    }
+    J.flowers = J.flowers.filter((f) => f.t > 0);
+  }
+  function muevePelotas(q, dt) {
+    for (const ball of L.balls) {
+      if (ball.done) continue;
+      const ramp = ball.ramp;
+      if (!ball.started && q.x < ramp.x - 2) continue;
+      ball.started = true;
+      if (ball.wait > 0) {
+        ball.wait -= dt;
+        continue;
+      }
+      const downhill = ball.x > ramp.x;
+      ball.speed = Math.min(5.4, ball.speed + (downhill ? 5 : -2.5) * dt);
+      ball.x -= ball.speed * dt;
+      ball.y = groundY(ramp, ball.x);
+      if (ball.x < ramp.x - 3 || ball.speed <= 0) {
+        ball.done = true;
+      } else if (Math.hypot(ball.x - q.x, ball.y + 0.44 - (q.y + AL / 2)) < 0.77) {
+        ball.done = true;
+        hiere(ball);
+        break;
+      }
+    }
   }
   function mueveBicho(b, q, dt) {
     if (b.t === 'abeja') {
@@ -1154,6 +1245,8 @@ window.MochiScene = ({
       if ((J.muere -= dt) <= 0) {
         J.vida = AJ.corazones;
         J.s = nace(Math.max(1.5, L.ban[J.ck]));
+        J.flowers = [];
+        J.bouquet = J.cooldown = 0;
         J.seg = [J.s.x, J.s.y];
         J.inm = 1.5;
         J.modo = 'juega';
@@ -1176,6 +1269,8 @@ window.MochiScene = ({
       if ((J.pasa -= dt) <= 0) {
         nivel++;
         L = nivelDe(nivel);
+        J.flowers = [];
+        J.bouquet = J.cooldown = 0;
         J.s = nace(1.5);
         J.s.vu = 0;
         J.vida = Math.min(AJ.corazones, J.vida + 1);
@@ -1230,8 +1325,11 @@ window.MochiScene = ({
       return;
     }
     const q = J.s;
+    mueveFlores(dt);
+    muevePelotas(q, dt);
+    if (J.modo !== 'juega') return;
     if (q.su && !q.pl) {
-      const o = L.su.find((o) => q.x - 0.8 > o.x && q.x + 0.8 < o.x + o.w && Math.abs(o.y - q.y) < 0.05);
+      const o = L.su.find((o) => !o.slope && q.x - 0.8 > o.x && q.x + 0.8 < o.x + o.w && Math.abs(o.y - q.y) < 0.05);
       if (o) J.seg = [q.x - 0.3, o.y];
     }
     if (q.su && Math.abs(q.vx) > 1) J.pie += dt * Math.abs(q.vx) * 2.6;
@@ -1251,6 +1349,15 @@ window.MochiScene = ({
     for (const b of L.bi) {
       if (b.k) continue;
       mueveBicho(b, q, dt);
+      const hit = J.flowers.find((f) => f.t > 0 && Math.abs(f.x - b.x) < 0.63 && f.y > b.y - 0.1 && f.y < b.y + 1);
+      if (hit) {
+        hit.t = 0;
+        b.k = 0.001;
+        son.bum();
+        estrella();
+        chispa(b.x, b.y + 0.4, 10, ['#fff', '#ff8fc4', '#ffda54']);
+        continue;
+      }
       const dx = Math.abs(b.x - q.x),
         al = b.t === 'abeja' ? 0.7 : 0.72;
       if (dx < 0.62 && q.y < b.y + al && q.y + AL > b.y + 0.08) {
@@ -1495,6 +1602,24 @@ window.MochiScene = ({
         const x = X(o.x),
           y = Y(o.y),
           wd = o.w * u;
+        if (o.slope) {
+          const end = Y(groundY(o, o.x + o.w));
+          g.fillStyle = gr(g, 0, Math.min(y, end), 0, Math.max(y, end) + u * 2, t1, t2);
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x + wd, end);
+          g.lineTo(x + wd, H + 60);
+          g.lineTo(x, H + 60);
+          g.closePath();
+          g.fill();
+          g.strokeStyle = t0;
+          g.lineWidth = u * 0.2;
+          g.beginPath();
+          g.moveTo(x, y + u * 0.09);
+          g.lineTo(x + wd, end + u * 0.09);
+          g.stroke();
+          continue;
+        }
         if (o.t) {
           const h = Y(o.y - (o.y - 0)) - y + u * 0.2,
             b = L.su.find((k) => !k.t && o.x >= k.x && o.x < k.x + k.w),
@@ -1653,6 +1778,46 @@ window.MochiScene = ({
           u * 0.6,
         );
       }
+    for (const ball of L.balls) {
+      if (ball.done || (!ball.started && ball.wait > 1.1)) continue;
+      if (ball.started && X(ball.x) > W - 0.44 * u) {
+        // The crest can be beyond the edge of a phone in portrait mode.
+        g.save();
+        g.translate(W - 0.48 * u, Y(ball.y + 0.44));
+        bola(g, 0, 0, 0.34 * u, '#ffceb5', '#ee6c47', '#a42943');
+        g.font = 'bold ' + u * 0.48 + 'px Fredoka, sans-serif';
+        g.textAlign = 'center';
+        g.fillStyle = '#fff';
+        g.fillText('!', 0, u * 0.16);
+        g.restore();
+        continue;
+      }
+      if (!vi(ball.x - 1, 2)) continue;
+      g.save();
+      g.translate(X(ball.x), Y(ball.y + 0.44));
+      if (ball.started && ball.wait > 0) {
+        g.font = 'bold ' + u * 0.52 + 'px Fredoka, sans-serif';
+        g.textAlign = 'center';
+        g.fillStyle = '#842a42';
+        g.fillText('!', 0, -u * 0.58);
+      }
+      g.rotate((ball.x - ball.ramp.x) / 0.44);
+      bola(g, 0, 0, u * 0.44, '#ffceb5', '#ee6c47', '#a42943');
+      g.strokeStyle = '#ffe297';
+      g.lineWidth = u * 0.09;
+      g.beginPath();
+      g.ellipse(0, 0, u * 0.19, u * 0.4, 0, 0, 7);
+      g.stroke();
+      g.restore();
+    }
+    for (const f of J.flowers) {
+      if (f.t <= 0) continue;
+      g.save();
+      g.translate(X(f.x), Y(f.y));
+      g.rotate(f.t * 10);
+      g.drawImage(S['bonus-flor'], -u * 0.27, -u * 0.27, u * 0.54, u * 0.54);
+      g.restore();
+    }
     for (const b of L.bi)
       if (vi(b.x - 1, 2) && (!b.k || b.k < 0.5)) {
         const a = b.k ? 1 - b.k / 0.5 : 1,
@@ -1778,6 +1943,8 @@ window.MochiScene = ({
   }
   let hA = '';
   function pintaHud() {
+    flowerButton.classList.toggle('charging', J.cooldown > 0);
+    flowerButton.classList.toggle('bouquet', J.bouquet > 0);
     if (!L) return;
     const p = J.modo === 'pasa' ? 100 : Math.max(0, Math.min(100, (J.s.x / L.largo) * 100)),
       s = (p | 0) + '|' + datos.s + '|' + nivel;
@@ -1790,7 +1957,7 @@ window.MochiScene = ({
     $('luego').textContent = nivel + 1;
   }
   /* teclado, control de TV y botones para el dedo */
-  const TE = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'j', ' ': 'j', Enter: 'j', OK: 'j', a: 'l', d: 'r', w: 'j' };
+  const TE = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'j', ' ': 'j', Enter: 'j', OK: 'j', a: 'l', d: 'r', w: 'j', f: 'f', F: 'f' };
   addEventListener('keyup', (e) => {
     if (TE[e.key]) K[TE[e.key]] = 0;
   });
@@ -1804,27 +1971,32 @@ window.MochiScene = ({
       [
         ['l', 'M34 14 14 32l20 18M16 32h36'],
         ['r', 'M30 14l20 18-20 18M48 32H12'],
+        ['f', ''],
         ['j', 'M14 32 32 14l18 18M32 16v36'],
       ]
         .map(
-          ([k, d]) =>
-            `<button data-k="${k}" tabindex="-1"><svg viewBox="0 0 64 64" fill="none" stroke="#1B3A4B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>`,
+          ([k, d]) => k === 'f'
+            ? `<button data-k="f" tabindex="-1"><img alt="" src="${S['bonus-flor'].toDataURL()}"></button>`
+            : `<button data-k="${k}" tabindex="-1"><svg viewBox="0 0 64 64" fill="none" stroke="#1B3A4B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>`,
         )
         .join('') +
       '</div>',
   );
+  const flowerButton = document.querySelector('.mandos [data-k="f"]');
   for (const b of document.querySelectorAll('.mandos button')) {
     b.setAttribute(
       'aria-label',
       {
         l: LANG === 'es' ? 'Izquierda' : 'Left',
         r: LANG === 'es' ? 'Derecha' : 'Right',
+        f: LANG === 'es' ? 'Lanzar flor' : 'Throw flower',
         j: LANG === 'es' ? 'Saltar' : 'Jump',
       }[b.dataset.k],
     );
     const p = (v) => (e) => {
       e.preventDefault();
       audio();
+      if (v && b.dataset.k === 'f') lanzar();
       if (v && b.dataset.k === 'j') J.toque = true;
       K[b.dataset.k] = v;
       b.classList.toggle('on', !!v);
@@ -1839,12 +2011,14 @@ window.MochiScene = ({
     if (!TE[k]) return false;
     if (J.modo === 'juega') {
       K[TE[k]] = 1;
+      if (TE[k] === 'f') lanzar();
       if (TE[k] === 'j') J.toque = true;
     }
     return true;
   };
   const PRUEBA = {
     fis,
+    groundY,
     AL,
     PA,
     get L() {
