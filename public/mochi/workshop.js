@@ -77,6 +77,7 @@
   window.addEventListener('message', (event) => {
     if (event.origin !== window.origin || event.source !== parent) return;
     if (event.data?.type==='routine' && event.data.paused) {
+      lessonPlayer?.pause();
       window.MochiPaintFilm?.close();
       saveDrawing?.();
       A?.suspend();
@@ -350,6 +351,7 @@
     thumbnails?.disconnect();
     canvasObserver = null;
     $('t').textContent = t;
+    lessonPlayer?.release();
     window.MochiPaintFilm?.show(null);
     paintSheet = null;
     saveDrawing = null;
@@ -377,7 +379,7 @@
       e.preventDefault();
       document.activeElement.click();
     }
-    if ($('paint-film').open) return;
+    if ($('paint-film')?.open) return;
     if (e.key === 'Escape') $('v').click();
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (d && e.target.type !== 'file') {
@@ -1171,13 +1173,148 @@
   const textoNivel = (k) => _('Nivel ', 'Level ') + (nivelActual(k) + 1) + _(' de ', ' of ') + totalNiveles;
   const verNumeros = [_('Ver los números', 'See numbers'), numeros];
 
+  function numberFeedback(correct, text) {
+    m.querySelector('.number-feedback')?.remove();
+    const feedback = document.createElement('div');
+    feedback.className = 'number-feedback' + (correct ? ' good' : ' retry');
+    feedback.setAttribute('role','status');
+    const face = document.createElement('span');
+    face.setAttribute('aria-hidden','true');
+    face.innerHTML = '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="21" fill="#ffcf51"/>' +
+      '<circle cx="15" cy="17" r="2.5"/><circle cx="29" cy="17" r="2.5"/>' +
+      '<path d="' + (correct ? 'M12 25Q22 39 32 25' : 'M12 32Q22 20 32 32') +
+      '" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>';
+    feedback.append(face,document.createTextNode(text));
+    if (correct && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (let i = 0; i < 22; i++) {
+        const piece = document.createElement('i');
+        piece.style.setProperty('--x', (i % 2 ? 1 : -1) * (40 + Math.random() * 210) + 'px');
+        piece.style.setProperty('--y', (Math.random() * 160 - 80) + 'px');
+        piece.style.background = CO[i % 7];
+        feedback.append(piece);
+      }
+    }
+    m.append(feedback);
+    luego(()=>feedback.remove(),correct ? 2100 : 1750);
+  }
+  const lessons = [
+    ['add', _('Sumar', 'Add'), '+', 'junta'],
+    ['subtract', _('Restar', 'Subtract'), '−', 'quita'],
+    ['compare', _('Comparar', 'Compare'), '>', 'mas'],
+    ['groups', _('Multiplicar', 'Multiply'), '×', 'groups'],
+    ['share', _('Dividir', 'Divide'), '÷', 'share'],
+    ['ten', _('Llegar a 10', 'Make 10'), '10', 'diez']
+  ];
+  let lessonPlayer = null;
+  function lessonList() {
+    const items = lessons.map(([key, name, symbol]) =>
+      `<button data-lesson="${key}"><strong>${symbol}</strong><span>${name}</span><small>3:16</small></button>`
+    ).join('');
+    pon(_('Aprende con videos', 'Learn with videos'), `<div class="math-list">${items}</div>`, numeros);
+    on('[data-lesson]', (button,index) => watchLesson(lessons[index]));
+  }
+
+  function watchLesson([key, name, , practice]) {
+    pon(name, `<section class="math-video">
+      <video playsinline muted preload="none" disablepictureinpicture></video>
+      <div class="lesson-caption"></div>
+      <div role="status"></div>
+      <div class="lesson-controls">
+        <button class="gran v" id="lesson-toggle"></button>
+        <button class="gran" id="lesson-play" hidden>${_('¡Jugar!', 'Play!')}</button>
+      </div>
+    </section>`, lessonList);
+    const video = m.querySelector('video');
+    const narration = new Audio();
+    const play = $('lesson-toggle');
+    const start = $('lesson-play');
+    const status = m.querySelector('[role=status]');
+    const captions = window.MochiMathLessons[key];
+    const caption = m.querySelector('.lesson-caption');
+    let paragraph = -1;
+    const profile = window.frameElement?.mochiAudio || data;
+    const volume = Math.min(1,Math.max(0,Number(profile.volume)/100));
+    const voice = volume && profile.guide_voice !== false;
+    const pause = () => { video.pause(); narration.pause(); };
+    const release = () => {
+      pause();
+      for (const media of [video,narration]) {
+        media.removeAttribute('src');
+        media.load();
+      }
+      lessonPlayer = null;
+    };
+    lessonPlayer = {pause, release};
+    video.src = config.base + 'videos/math-' + key + '.mp4';
+    if (voice) {
+      narration.src = config.base + 'audio/math-' + key + '-' + _('es', 'en') + '.mp3';
+      narration.volume = volume;
+    }
+    const failed = () => {
+      pause();
+      status.textContent = _('Vuelve a intentarlo.', 'Try again.');
+      play.textContent = _('Reintentar', 'Retry');
+    };
+    const resume = () => {
+      tell('speak', '');
+      if (video.error) video.load();
+      status.textContent = _('Un momento…', 'One moment…');
+      video.play().catch(error => { if (error.name !== 'AbortError') failed(); });
+    };
+    video.onplaying = () => {
+      status.textContent = '';
+      play.textContent = _('Pausa', 'Pause');
+      if (voice) {
+        narration.currentTime = video.currentTime;
+        narration.play().catch(() => {});
+      }
+    };
+    video.onwaiting = () => narration.pause();
+    video.onpause = () => {
+      narration.pause();
+      play.textContent = _('Continuar', 'Continue');
+    };
+    video.onerror = failed;
+    video.onended = () => {
+      pause();
+      play.textContent = _('Ver de nuevo', 'Watch again');
+      start.hidden = false;
+      start.focus({preventScroll:true});
+    };
+    video.ontimeupdate = () => {
+      if (!video.paused && !narration.paused && Math.abs(video.currentTime - narration.currentTime)>0.35) {
+        narration.currentTime = video.currentTime;
+      }
+      const step = Math.min(captions.length - 1, Math.floor(video.currentTime / 14));
+      if (step !== paragraph) {
+        caption.textContent = _(...captions[step]);
+        paragraph = step;
+      }
+      start.hidden = video.currentTime < 182;
+    };
+    play.onclick = () => video.paused ? resume() : pause();
+    start.onclick = () => serie(practice);
+    video.onclick = () => {
+      if (!start.hidden) start.click();
+      else play.click();
+    };
+    resume();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) lessonPlayer?.pause();
+  });
+  window.addEventListener('pagehide', () => lessonPlayer?.release());
+
   function numeros() {
+    guarda();
     const cards = NU.map(([k, t], i) => {
       const done = terminado(k);
       const badge = done ? '✓ ' + totalNiveles + '/' + totalNiveles : textoNivel(k);
       return `<button class="bola"><i>${icn[i]}</i>${t}<small class="${done ? 'done' : ''}">${badge}</small></button>`;
     });
-    pon(_('Números', 'Numbers'), `<div class="bolas">${cards.join('')}</div>`, inicio);
+    const videos = `<button class="learn-videos"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="4" width="30" height="24" rx="7" fill="#ffe27b"/><path fill="#1b3a4b" d="M13 10L23 16 13 22Z"/></svg>${_('Aprende con videos', 'Learn with videos')}</button>`;
+    pon(_('Números', 'Numbers'), videos + `<div class="bolas">${cards.join('')}</div>`, inicio);
+    on('.learn-videos', lessonList);
     on('.bola', (b, i) => (NU[i][0] === 'trazar' ? trazaN() : serie(NU[i][0])));
   }
 
@@ -1204,6 +1341,7 @@
       luego(() => {
         G.e.ntrazar = Math.max(G.e.ntrazar || 0, d + 1);
         complete('ntrazar', _('Escribir números', 'Write numbers'));
+        di(_('¡Muy bien!', 'Great job!'));
         if (d + 1 === totalNiveles) return finNumeros('trazar', 2);
         premio(
           _('¡Muy bien!', 'Well done!'),
@@ -1217,6 +1355,8 @@
   const az = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   let ult = '';
   function serie(k, q = 0, fa = 0) {
+    const grouping = k === 'groups' || k === 'share';
+    const name = grouping ? lessons.find(item => item[3] === k)[1] : NU.find(item => item[0] === k)[1];
     const nv = nivelActual(k),
       mx = 5 + Math.ceil(nv * 15 / (totalNiveles - 1)),
       min = Math.max(1, mx - 9),
@@ -1233,7 +1373,11 @@
     do {
       a = az(min, mx);
       b = az(min, mx);
-      if (k === 'junta') {
+      if (grouping) {
+        a = az(2, 4);
+        b = az(1, 4);
+        r = k === 'groups' ? a * b : b;
+      } else if (k === 'junta') {
         r = az(Math.max(2, min), mx);
         a = az(1, r - 1);
         b = r - a;
@@ -1257,7 +1401,12 @@
       r = Math.max(a, b);
     }
     ult = k + a + '-' + (k === 'contar' || k === 'diez' ? '' : b);
-    if (k === 'contar') {
+    if (grouping) {
+      t = k === 'groups' ? _('¿Cuántos hay en total?', 'How many in all?') : _('¿Cuántos recibe cada uno?', 'How many for each?');
+      const expression = k === 'groups' ? a + ' × ' + b : (a * b) + ' ÷ ' + a;
+      h = `<div class="group-question">${expression} = ?</div>` +
+        Array.from({length:a}, () => `<div class="gr">${rep(b)}</div>`).join('');
+    } else if (k === 'contar') {
       t = _('¿Cuántos hay?', 'How many are there?');
       h = rep(a);
     } else if (k === 'mas') {
@@ -1285,7 +1434,7 @@
       op = [...s].sort((x, y) => x - y);
     }
     pon(
-      NU.find((z) => z[0] === k)[1],
+      name,
       `<div class="pts" role="img" aria-label="${q + 1}/5">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < q ? 'y' : i === q ? 'h' : ''}"></i>`).join('')}</div><p class="preg">${t}</p><div class="esc tj${k !== 'mas' && k !== 'junta' && a < 7 ? ' pocos' : ''}">${h}</div>${op ? `<div class="ops">${op.map((v) => `<button data-v="${v}">${v}</button>`).join('')}</div>` : ''}`,
       numeros,
     );
@@ -1305,18 +1454,23 @@
       );
     const ok = () => {
       bien();
-      di(
-        k === 'junta'
-          ? `${a} ${_('más', 'plus')} ${b}, ${r}`
-          : k === 'quita'
-            ? `${a} ${_('menos', 'minus')} ${b}, ${r}`
-            : k === 'diez'
-              ? `${a} ${_('más', 'plus')} ${r}, 10`
-              : _('¡Sí! ', 'Yes! ') + r,
-      );
+      const praise = q % 2 ? _('¡Lo lograste!', 'You did it!') : _('¡Muy bien!', 'Great job!');
+      numberFeedback(true, praise);
+      const result = grouping
+        ? (k === 'groups' ? [a, _('por', 'times'), b] : [a*b, _('entre', 'divided by'), a])
+            .concat([_('es igual a', 'equals'), r]).join(' ')
+        : ['junta', 'quita', 'diez'].includes(k)
+        ? [a, k === 'quita' ? _('menos', 'minus') : _('más', 'plus'), k === 'diez' ? r : b,
+          _('es igual a', 'equals'), k === 'diez' ? 10 : r].join(' ')
+        : String(r);
       m.querySelectorAll('button').forEach((x) => (x.disabled = true));
-      luego(() => {
+      const next = () => {
         if (q < 4) return serie(k, q + 1, fa);
+        if (grouping) {
+          premio(_('¡Muy bien!', 'Great job!'), _('¡Completaste los cinco retos!', 'You finished all five challenges!'),
+            [verNumeros, [_('Practicar de nuevo', 'Practice again'), () => serie(k)]], 0);
+          return;
+        }
         const su = fa <= 1 && !terminado(k);
         if (su) G.e['n' + k] = nv + 1;
         complete('n' + k, NU.find((z) => z[0] === k)[1].replace(/[¿?]/g, ''));
@@ -1332,58 +1486,41 @@
           ],
           su ? 3 : 2,
         );
-      }, 1500);
+      };
+      const round = m.querySelector('.pts');
+      let finished = false;
+      const advance = () => {
+        if (finished || !round.isConnected) return;
+        finished = true;
+        next();
+      };
+      const started = Date.now();
+      const after = event => {
+        if (event.source !== parent || event.origin !== location.origin || event.data?.type !== 'answer-done') return;
+        window.removeEventListener('message', after);
+        luego(advance, Math.max(0, 1550 - (Date.now() - started)));
+      };
+      window.addEventListener('message', after);
+      tell('answer', {praise, result});
+      luego(() => {
+        window.removeEventListener('message', after);
+        advance();
+      }, 8500);
     };
     const mal = (x) => {
       fa++;
       casi();
+      const retry = _('Casi. ¡Inténtalo de nuevo!', 'Almost! Try again.');
+      numberFeedback(false, retry);
+      di(retry);
       x.classList.remove('no');
       void x.offsetWidth;
       x.classList.add('no');
-      /* no se regaña: se cuenta junto con él */ cu = 0;
+      cu = 0;
       obs.forEach((d) => {
         d.classList.remove('c');
         d.querySelector('span').textContent = '';
       });
-      if (k === 'mas') {
-        obs.forEach((d, i) =>
-          luego(
-            () => {
-              d.classList.add('c');
-              d.querySelector('span').textContent = i + 1;
-              di(String(i + 1));
-            },
-            500 + i * 750,
-          ),
-        );
-        return di(_('Mira bien. ¿Cuál tiene más?', 'Look closely. Which has more?'));
-      }
-      if (k === 'diez') {
-        const v = [...m.querySelectorAll('.diez>div')].filter((d) => !d.innerHTML);
-        v.forEach((d, i) =>
-          luego(
-            () => {
-              d.innerHTML = `<b style="font-size:30px;color:#e5533d">${i + 1}</b>`;
-              nota(400 + i * 50);
-              di(String(i + 1));
-            },
-            500 + i * 750,
-          ),
-        );
-        return;
-      }
-      obs.forEach((d, i) =>
-        luego(
-          () => {
-            if (cu !== i) return;
-            d.classList.add('c');
-            d.querySelector('span').textContent = ++cu;
-            nota(380 + cu * 45);
-            di(String(cu));
-          },
-          500 + i * 750,
-        ),
-      );
     };
     on('.ops button', (x) => (+x.dataset.v === r ? (x.classList.add('si'), ok()) : mal(x)));
     on('button.gr', (x, i) => ([a, b][i] === r ? ok() : mal(x)));

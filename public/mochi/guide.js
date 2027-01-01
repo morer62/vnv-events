@@ -8,6 +8,33 @@
     return /^[A-ZÑ]$/.test(clean) ? clean : clean.toLowerCase();
   };
 
+  // Complete numerals are recorded together. Never join a number to the alphabet's letter Y.
+  const operators = {más:'plus', menos:'minus', por:'times', entre:'divide', 'divided by':'divide',
+    'es igual a':'equals', 'muy bien':'yes', 'great job':'yes', 'lo lograste':'again', 'you did it':'again',
+    'casi. ¡inténtalo de nuevo':'retry','almost! try again':'retry'};
+  function mathSegments(lang, text) {
+    const index = window.MochiMathNarration?.[lang];
+    if (!index || typeof text !== 'string') return [];
+    const line = key(text);
+    const phrase = operators[line];
+    if (phrase && index[phrase]) return [index[phrase]];
+    if (!/^\d{1,3}(?: (?:más|menos|por|entre|es igual a|plus|minus|times|divided by|equals) \d{1,3})*$/.test(line)) return [];
+    const clips = [];
+    for (const part of line.split(/ (\D+) /)) {
+      if (!/^\d+$/.test(part)) {
+        clips.push(index[operators[part] || part]);
+        continue;
+      }
+      const n = Number(part);
+      if (n <= 100) clips.push(index[n]);
+      else {
+        clips.push(index['h' + Math.floor(n/100)]);
+        if (n % 100) clips.push(index[n%100]);
+      }
+    }
+    return clips;
+  }
+
   function segments(lang, text) {
     const index = window.MochiNarration?.[lang];
     if (!index || typeof text !== 'string') return [];
@@ -39,7 +66,7 @@
         result.push(index[tens + units]);
       } else if (tens && units) {
         result.push(index[tens]);
-        if (lang === 'es') result.push(index.y);
+        if (lang === 'es') return [];
         result.push(index[units]);
       }
     }
@@ -48,7 +75,7 @@
 
   // Some WebViews expose only HTML audio. Keep a single player and seek
   // within the same track on each prompt, including after a language change.
-  function mediaPlayer(base) {
+  function mediaPlayer(base, math) {
     let audio, lang, timeout, turn = 0, ready;
     function stop() {
       turn++;
@@ -67,7 +94,7 @@
       player.preload = 'auto';
       // Fetch the whole recording once so the offline worker can serve it
       // even when the media engine would normally request byte ranges.
-      ready = fetch(base + 'mochi/audio/guide-' + lang + '.mp3?v=guide-1').then(response => {
+      ready = fetch(base + 'mochi/audio/' + (math ? 'math-' : 'guide-') + lang + '.mp3?v=guide-1').then(response => {
         if (!response.ok) throw new Error('Guide audio unavailable');
         return response.blob();
       }).then(blob => {
@@ -79,7 +106,7 @@
     }
     function play(language, text, volume, rate, done) {
       stop();
-      const clips = segments(language, text);
+      const clips = (math ? mathSegments : segments)(language, text);
       if (!clips.length) return false;
       const loaded = prepare(language);
       const current = turn;
@@ -115,9 +142,9 @@
     return {prepare, play, stop};
   }
 
-  function create(base) {
+  function create(base, math = false) {
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return mediaPlayer(base);
+    if (!Context) return mediaPlayer(base, math);
     let context, track, source, gain, turn = 0;
     function unlock() {
       if (context && context.state !== 'running') context.resume().catch(() => {});
@@ -135,7 +162,7 @@
           catch { return; }
         }
       }
-      const path = base + 'mochi/audio/guide-' + lang + '.mp3?v=guide-1';
+      const path = base + 'mochi/audio/' + (math ? 'math-' : 'guide-') + lang + '.mp3?v=guide-1';
       const ready = fetch(path).then(response => {
         if (!response.ok) throw new Error('Guide audio unavailable');
         return response.arrayBuffer();
@@ -161,7 +188,7 @@
 
     function play(lang, text, volume, rate, done) {
       stop();
-      const clips = segments(lang, text);
+      const clips = (math ? mathSegments : segments)(lang, text);
       if (!clips.length) return false;
       const current = turn;
       const ready = prepare(lang);
@@ -201,5 +228,5 @@
     }
     return {prepare, play, stop};
   }
-  window.MochiGuide = {create, has: (lang, text) => segments(lang, text).length > 0};
+  window.MochiGuide = {create, mathSegments, has: (lang, text) => segments(lang, text).length > 0};
 })();

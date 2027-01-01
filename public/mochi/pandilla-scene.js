@@ -605,7 +605,7 @@ window.MochiScene = ({
       t: 2.1,
       c: COP[o[0][0]][1],
     };
-    if (voz) habla(`${a} ${o.map(([s, v]) => T.di[s] + ' ' + v).join(' ')}, ${r}`);
+    if (voz) habla(`${a} ${o.map(([s, v]) => T.di[s] + ' ' + v).join(' ')} ${LANG === 'es' ? 'es igual a' : 'equals'} ${r}`);
   }
   function pasaPuerta(e) {
     const L = lim(e);
