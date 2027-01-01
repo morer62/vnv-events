@@ -133,7 +133,7 @@ if ($method === 'POST') {
 $esc = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $title = $signup ? $t('Crear cuenta de adulto','Create an adult account') : ($change ? $t('Cambiar contraseña','Change password') : $t('Iniciar sesión','Sign in'));
 $nonce = base64_encode(random_bytes(18));
-header("Content-Security-Policy: default-src 'self'; script-src 'nonce-$nonce'; style-src 'self' 'nonce-$nonce'; "
+header("Content-Security-Policy: default-src 'self'; script-src 'nonce-$nonce'; worker-src 'self'; style-src 'self' 'nonce-$nonce'; "
     . "img-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 $passwordField = static function (string $id, string $label, bool $new) use ($esc, $minimum, $english, $t): void { ?>
     <div class="field">

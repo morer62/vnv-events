@@ -27,15 +27,11 @@
 }
 @media(max-height:510px){.talk-screen{gap:10px;padding-top:58px}.talk-screen img{height:100px;width:100px}.talk-screen .talk-word{font-size:36px}.talk-prompt{font-size:19px;min-height:1.5em}.talk-go{font-size:22px;padding:12px 24px}}
 
-.talk-letters,.talk-pictures{display:flex;justify-content:center;gap:clamp(8px,2vw,18px);width:min(100%,760px)}
-.talk-letters{flex-wrap:wrap}
-.talk-letters button,.talk-pictures button,.talk-repeat{color:#163d4b;background:#fff;border:3px solid transparent;border-radius:20px;cursor:pointer;box-shadow:0 5px 0 #bc887a;display:grid;place-items:center;font:600 clamp(26px,6vw,52px) Fredoka}
-.talk-pictures button{width:31%;min-width:0;aspect-ratio:1;padding:6px}
-.talk-pictures img{width:100%;height:auto;max-height:24dvh;min-width:0}
-.talk-letters button{width:clamp(48px,10vw,90px);aspect-ratio:1}
-.talk-letters button:disabled{opacity:.3}
-.talk-screen button.hint{border-color:#b33115;background:#ffed82}
-.talk-repeat{font-size:20px;padding:10px 20px}
-.talk-passage{font:500 clamp(24px,4vw,42px)/1.45 Literata,serif;max-width:32ch}
-.talk-screen .talk-word:empty{display:none}
-.talk-screen:has(.talk-letters) img{max-height:22dvh}
+.talk-repeat { color:#163d4b; background:#fff; border:0; border-radius:20px; cursor:pointer; box-shadow:0 5px 0 #bc887a; font:600 20px Fredoka; padding:10px 20px; }
+.talk-repeat:disabled { opacity:.55; cursor:default; }
+.talk-screen .talk-word { text-wrap:balance; }
+.talk-screen .talk-mic.listening { background:#fff; box-shadow:0 0 0 8px #65c5a1; }
+@media(max-height:510px) {
+  .talk-screen .talk-mic { width: 62px; }
+  .talk-screen .talk-repeat { padding: 8px 18px; font-size: 17px; }
+}

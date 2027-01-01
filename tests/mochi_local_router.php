@@ -6,6 +6,14 @@ if (getenv('MOCHI_LOCAL_E2E') !== '1' || !in_array($_SERVER['REMOTE_ADDR'] ?? ''
 }
 $root = dirname(__DIR__);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH);
+if (getenv('MOCHI_TEST_SPEECH_DIR') && preg_match('~^/mochi/speech-v1/(worker\.js|(?:es|en)\.tar\.gz)$~D',$path,$matches)) {
+    if ($matches[1]==='worker.js') {
+        header('Content-Type: application/javascript');
+        header("Content-Security-Policy: default-src 'none'; script-src 'unsafe-eval'; connect-src 'self'");
+    } else header('Content-Type: application/gzip');
+    readfile(getenv('MOCHI_TEST_SPEECH_DIR').'/'.$matches[1]);
+    exit;
+}
 if (preg_match('~^/(?:manifest\.webmanifest|mochi-(?:worker|pwa)\.js|(?:mochi-(?:192|512|maskable-512)|apple-touch-icon)\.png)$~D',$path)) {
     header('Content-Type: '.match(pathinfo($path,PATHINFO_EXTENSION)) {
         'webmanifest'=>'application/manifest+json', 'js'=>'application/javascript', default=>'image/png'
