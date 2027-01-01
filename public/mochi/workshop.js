@@ -9,7 +9,7 @@
     m = $('m'),
     MOCHI = config.art || config.base + 'art/wave.webp';
   const NOMBRE = [...data.name.normalize('NFC')].filter((c) => /[a-zA-ZñÑáéíóú]/.test(c)).join('');
-  const G = { e: data.e, s: data.s };
+  const G = { e: data.e, s: data.s || 0 };
   const clean = (value) =>
     String(value)
       .replaceAll('&', '&amp;')
@@ -346,6 +346,7 @@
     cancelAnimationFrame(cuadro);
     resize = null;
     canvasObserver?.disconnect();
+    thumbnails?.disconnect();
     canvasObserver = null;
     $('t').textContent = t;
     paintSheet = null;
@@ -439,7 +440,7 @@
   const ci = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
   const HOJ = [
     [
-      ['Pez', 'Fish'],
+      ['Pez de rayas', 'Striped fish'],
       [
         'M74 50L94 30C90 44 90 56 94 70Z',
         'M34 32C42 12 60 14 66 34Z',
@@ -466,7 +467,7 @@
       [],
     ],
     [
-      ['Mariposa', 'Butterfly'],
+      ['Mariposa con lunares', 'Spotted butterfly'],
       [
         'M48 44C38 12 7 12 7 32C7 48 30 52 48 48Z',
         'M52 44C62 12 93 12 93 32C93 48 70 52 52 48Z',
@@ -485,7 +486,7 @@
       ],
     ],
     [
-      ['Cohete', 'Rocket'],
+      ['Cohete y estrellas', 'Rocket and stars'],
       [
         ci(17, 22, 10),
         ci(84, 30, 5),
@@ -502,7 +503,7 @@
       ],
     ],
     [
-      ['Flor', 'Flower'],
+      ['Margarita', 'Daisy'],
       [
         'M47.500 48H52.500V94H47.500Z',
         'M52 80C58 62 74 60 82 64C78 80 64 86 52 84Z',
@@ -542,28 +543,102 @@
     $('v').innerHTML = FL + _('Volver', 'Back');
     const labels = colors();
     m.querySelectorAll('.col').forEach((button, i) => button.setAttribute('aria-label', labels[i]));
-    $('gr').setAttribute('aria-label', _('Tamaño del pincel', 'Brush size'));
+    for (const [id, tool] of Object.entries(paintTools)) {
+      const button = $(id);
+      button.title = _(...tool.name);
+      button.setAttribute('aria-label', button.title);
+    }
+    $('gr').setAttribute('aria-label', _('Tamaño del trazo', 'Stroke size'));
+    $('gr').title = $('gr').getAttribute('aria-label');
     $('de').setAttribute('aria-label', _('Deshacer', 'Undo'));
     $('li').setAttribute('aria-label', _('Listo', 'Done'));
   }
   const mini = (h) =>
-    `<svg viewBox="0 0 100 100">${h[1].length ? h[1].map((d, i) => `<path d="${d}" fill="${CO[(i * 3 + 1) % 7]}" stroke="#1B3A4B" stroke-width="2.600" stroke-linejoin="round"/>`).join('') + h[2].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#1b2433"/>`).join('') : '<path d="M14 66C26 18 40 24 48 50S76 78 86 30" fill="none" stroke="#ff7ab8" stroke-width="7" stroke-linecap="round"/>'}</svg>`;
-  function colorear() {
-    pon(
-      _('¿Qué pintamos?', 'What shall we paint?'),
-      `<div class="bolas">${HOJ.map((h) => `<button class="bola"><i>${icon(h)}</i>${clean(_(...h[0]))}</button>`).join('')}</div>`,
-      inicio,
-    );
-    on('.bola', (b, i) => pinta(i));
+    `<svg viewBox="0 0 100 100">${h[1].length ? h[1].map((d, i) => `<path d="${d}" fill="${h[4]?.[i] || CO[(i * 3 + 1) % 7]}" stroke="#1B3A4B" stroke-width="2.600" stroke-linejoin="round"/>`).join('') + h[2].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#1b2433"/>`).join('') : '<path d="M14 66C26 18 40 24 48 50S76 78 86 30" fill="none" stroke="#ff7ab8" stroke-width="7" stroke-linecap="round"/>'}</svg>`;
+  const paintTools = {
+    pencil: {
+      name: ['Lápiz fino', 'Thin pencil'],
+      icon: '<path d="M5 25 8 18 23 3 29 9 14 24Z" fill="#facd52"/><path d="M5 25 8 18 14 24Z" fill="#ffe2bb"/><path d="M5 25 7 21 9 24Z" fill="currentColor"/><path d="M20 6 26 12"/>'
+    },
+    marker: {
+      name: ['Lápiz grueso', 'Thick pencil'],
+      icon: '<path d="M4 28 6 18 21 3Q23 1 25 3L30 8Q32 10 30 12L15 27Z" fill="#42b4a1"/><path d="M4 28 6 18 15 27Z" fill="#ffe2bb"/><path d="M4 28 5 22 10 27Z" fill="currentColor"/><path d="M18 6 27 15"/>'
+    },
+    spray: {
+      name: ['Aerosol de salpicaduras', 'Speckled spray'],
+      icon: '<rect x="4" y="12" width="16" height="17" rx="3" fill="#ad90ef"/><path d="M7 12V9H17V12M10 9V5H15V9M4 18H20V23H4Z" fill="#fff"/><g fill="#7c4ddb" stroke="none"><circle cx="21" cy="6" r="1.8"/><circle cx="27" cy="3" r="1.7"/><circle cx="26" cy="10" r="2"/><circle cx="30" cy="16" r="1.4"/><circle cx="23" cy="15" r="1.2"/></g>'
+    },
+    eraser: {
+      name: ['Borrador', 'Eraser'],
+      icon: '<path d="M3 18 18 3Q20 1 22 3L30 11Q32 13 30 15L16 29H12L3 20Q2 19 3 18Z" fill="#fa8db1"/><path d="M3 18 10 11 21 22 14 29H12L3 20Z" fill="#fff"/><path d="M14 29H29"/>'
+    }
+  };
+  const toolButtons = Object.entries(paintTools).map(([id, tool]) =>
+    `<button class="ic tool" id="${id}" aria-pressed="${id === 'pencil'}"><svg viewBox="0 0 34 34" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${tool.icon}</svg></button>`
+  ).join('');
+
+  if (config.entry === 'paint') {
+    guarda();
+    HOJ.push(...window.MochiColoringPages);
+    window.MochiArt.include(data.templates || []);
+    for (const item of Object.values(window.MochiArt.templates)) {
+      const shape = item.parts.map((part) => {
+        const p = new Path2D();
+        p.addPath(part.path, new DOMMatrix().scale(100 / 480));
+        return p;
+      });
+      HOJ.push([[item.es, item.en], shape, [], item]);
+    }
   }
-  window.MochiArt.include(data.templates || []);
-  for (const item of Object.values(window.MochiArt.templates)) {
-    const shape = item.parts.map((part) => {
-      const p = new Path2D();
-      p.addPath(part.path, new DOMMatrix().scale(100 / 480));
-      return p;
+  let thumbnails, galleryScroll = 0, lastSheet;
+  function colorear() {
+    const locale = _('es', 'en');
+    const collator = new Intl.Collator(locale, { sensitivity: 'base' });
+    const groups = new Map();
+    for (const [i, sheet] of HOJ.entries()) {
+      const name = _(...sheet[0]);
+      const letter = name[0].toLocaleUpperCase(locale).normalize('NFD').replace(/\u0301/g, '').normalize('NFC');
+      if (!groups.has(letter)) groups.set(letter, []);
+      groups.get(letter).push({ name, i });
+    }
+    const sections = [...groups].sort(([a], [b]) => collator.compare(a, b)).map(([letter, sheets]) => {
+      const buttons = sheets.sort((a,b) => collator.compare(a.name, b.name)).map(({name, i}) =>
+        `<button class="bola" data-sheet="${i}"><i aria-hidden="true"></i>${clean(name)}</button>`
+      ).join('');
+      return `<section><h2>${clean(letter)}</h2><div class="bolas">${buttons}</div></section>`;
     });
-    HOJ.push([[item.es, item.en], shape, [], item]);
+    pon(_('¿Qué pintamos?', 'What shall we paint?'), sections.join(''), inicio);
+    m.className = 'coloring-catalog';
+    if (lastSheet !== undefined) {
+      requestAnimationFrame(() => {
+        const previous = m.querySelector('[data-sheet="' + lastSheet + '"]');
+        if (!previous) return;
+        scrollTo(0, galleryScroll);
+        previous.focus({ preventScroll: true });
+      });
+    }
+    const preview = (button) => {
+      const sheet = HOJ[button.dataset.sheet];
+      button.firstElementChild.innerHTML = icon(sheet);
+    };
+    if ('IntersectionObserver' in window) {
+      thumbnails = new IntersectionObserver((entries, observer) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting) continue;
+          preview(target);
+          observer.unobserve(target);
+        }
+      }, { rootMargin: '450px' });
+    }
+    on('.bola', (button) => {
+      galleryScroll = window.scrollY;
+      lastSheet = Number(button.dataset.sheet);
+      pinta(lastSheet);
+    });
+    for (const button of m.querySelectorAll('.bola')) {
+      if (thumbnails) thumbnails.observe(button);
+      else preview(button);
+    }
   }
   function icon(h) {
     if (!h[3]) return mini(h);
@@ -583,11 +658,10 @@
     const id = crypto.randomUUID();
     const h = HOJ[n],
       R = h[1].map((d) => new Path2D(d));
-    let col = 0,
-      gr = 5;
+    let col = 0, gr = 2.5, tool = 'pencil', lastTool = tool;
     pon(
       '',
-      `<div class="fija"><div class="hoja tj"><canvas id="c"></canvas></div><div class="tray tj">${CO.map((c, i) => `<button class="col${i ? '' : ' a'}" style="background:${c}"></button>`).join('')}</div><div class="hr"><button class="ic" id="gr"></button><button class="ic" id="de">${I('M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}</button><button class="ic v" id="li">${I('M5 13l5 5L20 6')}</button></div></div>`,
+      `<div class="fija"><div class="hoja tj"><canvas id="c"></canvas></div><div class="tray tj">${CO.map((c, i) => `<button class="col${i ? '' : ' a'}" style="background:${c}"></button>`).join('')}</div><div class="hr">${toolButtons}<button class="ic" id="gr"></button><button class="ic" id="de">${I('M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}</button><button class="ic v" id="li">${I('M5 13l5 5L20 6')}</button></div></div>`,
       colorear,
       1,
     );
@@ -718,6 +792,20 @@
       z = -1,
       lar = 0,
       ini = null;
+    const radius = () => tool === 'marker' || tool === 'eraser' ? gr * 2 : gr;
+    function spray(a, b) {
+      q.fillStyle = CO[col];
+      q.beginPath();
+      for (let i = 0; i < 22; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const distance = Math.sqrt(Math.random()) * gr * 2.6;
+        const px = a + Math.cos(angle) * distance, py = b + Math.sin(angle) * distance;
+        const size = 0.18 + Math.random() * 0.62;
+        q.moveTo(px + size, py);
+        q.arc(px, py, size, 0, Math.PI * 2);
+      }
+      q.fill();
+    }
     const co = (a, b) => [((a * c.width - V.x) / V.e) * 100, ((b * c.height - V.y) / V.e) * 100];
     dedo(
       c,
@@ -735,13 +823,20 @@
         lar += Math.hypot(a - u[0], b - u[1]);
         if (lar < 1.5) return;
         q.save();
-        recorta(z);
-        q.strokeStyle = CO[col];
-        q.lineWidth = gr * 2;
-        q.beginPath();
-        q.moveTo(...u);
-        q.lineTo(a, b);
-        q.stroke();
+        if (tool !== 'eraser') recorta(z);
+        if (tool === 'spray') {
+          const steps = Math.ceil(Math.hypot(a - u[0], b - u[1]) / gr);
+          for (let step = 1; step <= steps; step++) {
+            spray(u[0] + (a - u[0]) * step / steps, u[1] + (b - u[1]) * step / steps);
+          }
+        } else {
+          q.strokeStyle = tool === 'eraser' ? '#fff' : CO[col];
+          q.lineWidth = radius() * 2;
+          q.beginPath();
+          q.moveTo(...u);
+          q.lineTo(a, b);
+          q.stroke();
+        }
         q.restore();
         u = [a, b];
         ve();
@@ -750,11 +845,12 @@
         if (!u) return;
         if (!cancelled && lar < 1.5) {
           q.save();
-          recorta(z);
-          q.fillStyle = CO[col];
-          if (todo) {
+          if (tool !== 'eraser') recorta(z);
+          q.fillStyle = tool === 'eraser' ? '#fff' : CO[col];
+          if (tool === 'spray') spray(...ini);
+          else if (todo || tool === 'eraser') {
             q.beginPath();
-            q.arc(...ini, gr, 0, 7);
+            q.arc(...ini, radius(), 0, 7);
             q.fill();
           } else q.fillRect(-400, -400, 900, 900);
           q.restore();
@@ -765,7 +861,16 @@
         save();
       },
     );
+    function selectTool(id) {
+      tool = id;
+      if (tool !== 'eraser') lastTool = id;
+      for (const button of m.querySelectorAll('.tool')) {
+        button.setAttribute('aria-pressed', String(button.id === tool));
+      }
+    }
+    on('.tool', (button) => selectTool(button.id));
     on('.col', (b, i) => {
+      if (tool === 'eraser') selectTool(lastTool);
       col = i;
       m.querySelectorAll('.col').forEach((k, j) => k.classList.toggle('a', j === i));
       di(colors()[i]);
