@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-path-10';
+const cacheName = 'mochi-player-hills-1';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
@@ -22,11 +22,11 @@ async function prepare(lang,files) {
   const cache = await caches.open(cacheName);
   const paths = [...files,'audio/guide-'+lang+'.mp3?v=guide-1','theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
     'workshop.css?v=space-2','draw-art.js?v=4','writing.js?v=1','workshop.js?v=path-10',
-    'levels.css?v=lot-4','listen.js?v=guided','friends.js?v=scale-1','level-runtime.js?v=space-3',
+    'levels.css?v=hills-1','listen.js?v=guided','friends.js?v=scale-1','level-runtime.js?v=space-3',
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',
     'arcade-scene.js?v=lot-4','arcade-scene.js?v=patrol-1','matter.js?v=0.20.0',
     ...gameKeys.filter(key=>!['stars','blocks','bouncing-ball','color-balloons'].includes(key))
-      .map(key=>key+'-scene.js?v=lot-4')];
+      .map(key=>key+'-scene.js?v='+(key==='aventura'?'hills-1':'lot-4'))];
   const urls = [shell,workshop, ...paths.map(path=>new URL(path,assets)).filter(staticFile).map(url=>url.href),
     ...gameKeys.map(key=>gamePage(key,lang))];
   // Keep the player responsive on slower phones. A missed download can be retried next visit.

@@ -27,7 +27,7 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= htmlspecialchars(\App\Services\MochiGameLevels::NAMES[$game][(int)$english],ENT_QUOTES,'UTF-8') ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=lot-4">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=hills-1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=scale-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
@@ -41,7 +41,7 @@ header('Cache-Control: private, no-store');
         <?php if ($game === 'lengua'): ?>
             <script src="<?= $base ?>matter.js?v=0.20.0" defer></script>
         <?php endif; ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $version ?>" defer></script>
+        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $game === 'aventura' ? 'hills-1' : $version ?>" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $laps ? ' laps' : '' ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">

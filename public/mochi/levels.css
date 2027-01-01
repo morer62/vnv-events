@@ -444,6 +444,18 @@ body.menu .tope{visibility:hidden}#ropa{z-index:8;background:#1f3f63f2}#amigos{d
 .mandos .on { transform:translateY(4px); background:#F6D88A; }
 .mandos button:last-child { margin-left:auto; width:clamp(74px,20vw,104px); }
 .mandos svg { display:block; width:100%; }
+.aventura .mandos { align-items:flex-end; padding-inline:clamp(10px,4vw,18px); gap:clamp(7px,2.5vw,14px); }
+.aventura .mandos button { width:clamp(52px,16vw,88px); padding:clamp(10px,3vw,14px); }
+.aventura .mandos [data-k="f"] { margin-left:auto; background:#fff1f6; }
+.aventura .mandos [data-k="f"] img { display:block; width:100%; }
+.aventura .mandos [data-k="f"].charging img { opacity:0.45; }
+.aventura .mandos [data-k="f"].bouquet { outline:4px solid #ffbe47; }
+.aventura .mandos [data-k="j"] { margin-left:0; width:clamp(62px,19vw,104px); }
+@media (pointer:fine) {
+  .aventura:not(.menu):not(:has(.capa.on)) .mandos { display:flex; }
+  .aventura .mandos button:not([data-k="f"]) { display:none; }
+  .aventura .mandos [data-k="f"] { width:60px; padding:8px; }
+}
 :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .tope { flex:none; }
 :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud .dato { min-width:0; white-space:nowrap; }
 @media (max-width:700px) {
