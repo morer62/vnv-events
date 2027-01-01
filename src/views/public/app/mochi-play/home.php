@@ -58,9 +58,9 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
   <link rel="icon" href="<?= $path('mochi/art/logo.webp') ?>">
   <link rel="preload" href="<?= $path('mochi/fredoka.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="<?= $path('mochi/nunito.woff2') ?>" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=path-9') ?>">
+  <link rel="stylesheet" href="<?= $path('mochi/home.css?v=nav-1') ?>">
   <script src="<?= $path('mochi/listen.js?v=2') ?>" defer></script>
-  <script src="<?= $path('mochi/home.js?v=4') ?>" defer></script>
+  <script src="<?= $path('mochi/home.js?v=nav-1') ?>" defer></script>
 </head>
 <body data-base="<?= $base ?>">
 <header>
@@ -87,11 +87,8 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <a href="/es" hreflang="es" data-l="es" <?= $en?'':'aria-current="page"' ?>>ES</a>
     <a href="/en" hreflang="en" data-l="en" <?= $en?'aria-current="page"':'' ?>>EN</a>
 </div>
-<a class="l" <?= $active?'hidden':'' ?> data-action="login" href="<?= $active?$space:$login ?>">
+<a class="bt n" data-action="login" href="<?= $active?$space:$login ?>">
 <?= $active?$t('Ir a mi espacio','Go to my space'):$t('Iniciar sesión','Log in') ?>
-</a>
-<a class="bt n" data-action="try" href="<?= $active?$space:$try ?>">
-<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Probar Mochi','Try Mochi') ?>
 </a>
 <button class="nm" aria-label="<?= $t('Menú','Menu') ?>" aria-controls="mm" aria-expanded="false" id="nm">
 <svg viewBox="0 0 22 18" stroke="#1B3A4B" stroke-width="3" stroke-linecap="round">
@@ -109,12 +106,10 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <a href="#papas">
 <?= $t('Para papás','For parents') ?>
 </a>
-<a data-action="login" href="<?= $active?$space:$login ?>">
-<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Iniciar sesión','Log in') ?>
-</a>
-<a <?= $active?'hidden':'' ?> data-action="signup" href="<?= $active?$space:$signup ?>">
-<?= $t('Crear cuenta gratis','Create a free account') ?>
-</a>
+<div class="lang" role="group" aria-label="<?= $t('Idioma','Language') ?>">
+<a href="/es" hreflang="es" data-l="es" <?= $en?'':'aria-current="page"' ?>>ES</a>
+<a href="/en" hreflang="en" data-l="en" <?= $en?'aria-current="page"':'' ?>>EN</a>
+</div>
 </div>
 </header>
 <main id="top">
@@ -132,7 +127,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 </p>
 <div class="cta">
 <a class="bt" data-action="try" href="<?= $active?$space:$try ?>">
-<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Probar Mochi','Try Mochi') ?>
+<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Probar sin cuenta','Try without an account') ?>
 </a>
 <a class="bt s" <?= $active?'hidden':'' ?> data-action="signup" href="<?= $active?$space:$signup ?>">
 <?= $t('Crear cuenta gratis','Create a free account') ?>
@@ -554,14 +549,14 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <section class="fin">
 <div class="w">
 <h2>
-<?= $t('Dale unos minutos. Escucha qué pasa.','Give it a few minutes. Listen to what happens.') ?>
+<?= $t('Empiecen a jugar en familia','Start playing together') ?>
 </h2>
 <p>
-<?= $t('¿Conoces a una familia a la que le vendría bien?','Know a family who would like it?') ?>
+<?= $t('Crea un perfil para cada niño y guarda sus avances.','Create a profile for each child and save their progress.') ?>
 </p>
 <div class="cta">
-<a class="bt" data-action="try" href="<?= $active?$space:$try ?>">
-<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Probar Mochi','Try Mochi') ?>
+<a class="bt" data-action="join" href="<?= $active?$space:$signup ?>">
+<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Crear cuenta gratis','Create a free account') ?>
 </a>
 <?php if (!$active): ?>
 <a class="bt s" id="wa" href="<?= $share ?>" rel="noopener noreferrer" target="_blank">
@@ -578,9 +573,6 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 <p>
 <?= $t('Mochi · Aprendizaje y Apoyo al Habla. Creado por VNV Events. Mochi es una herramienta de práctica y juego. No ofrece terapia del habla ni reemplaza a un profesional.','Mochi Learning & Speech Support. Created by VNV Events. Mochi is a practice and play tool. It does not provide speech therapy or replace a professional.') ?>
 </p>
-<a data-action="login" href="<?= $active?$space:$login ?>">
-<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Iniciar sesión','Log in') ?>
-</a>
 <?php
 $panelEnglish = $lang === 'en';
 $admin = MochiHome::signedIn() && (int)$_SESSION['user']->getLevel() === 1;
@@ -588,10 +580,5 @@ require dirname(__DIR__, 2).'/auth/login/mochi-info-links.php';
 ?>
 </div>
 </footer>
-<div class="stick">
-<a class="bt" data-action="try" href="<?= $active?$space:$try ?>">
-<?= $active?$t('Ir a mi espacio','Go to my space'):$t('Probar Mochi','Try Mochi') ?>
-</a>
-</div>
 </body>
 </html>

@@ -12,8 +12,11 @@ window.MochiScene = ({
           casi: '¡Casi!',
           ya: '¡Pum!',
           como: 'Junta tres frutas iguales',
-          wow: '¡Wow!',
-          lluvia: '¡Lluvia de frutas!',
+          doble: '¡Doble Pum!',
+          cadena: '¡Cadena',
+          junta: '¡Junta los dos poderes!',
+          poderes: '¡Dos poderes!',
+          flor: '¡Flor Pum!',
           hola: '¡A salvo!',
           mezcla: '¡A mezclar!',
           masj: 'Ahora con más jugadas',
@@ -23,8 +26,11 @@ window.MochiScene = ({
           casi: 'So close!',
           ya: 'Pop!',
           como: 'Match three fruits',
-          wow: 'Wow!',
-          lluvia: 'Fruit rain!',
+          doble: 'Double Pop!',
+          cadena: 'Chain',
+          junta: 'Combine the two powers!',
+          poderes: 'Two powers!',
+          flor: 'Flower Pop!',
           hola: 'Safe!',
           mezcla: 'Mix it up!',
           masj: 'Now with more moves',
@@ -433,7 +439,13 @@ window.MochiScene = ({
     while (!jugadas(T).length && z++ < 20) mezcla(T);
     return T;
   }
-  const es3 = (c) => c && c.k >= 0 && c.e < 2;
+  const CRUZ = 1, IRIS = 2, FLOR = 3;
+  const es3 = (c) => c && c.k >= 0;
+  function premio(g) {
+    if (g.mx >= 5) return IRIS;
+    if (g.s.size > g.mx) return FLOR; // dos líneas que se cruzan en L o T
+    return g.mx === 4 ? CRUZ : 0;
+  }
   function grupos(T) {
     const m = new Map(),
       g = [],
@@ -491,36 +503,56 @@ window.MochiScene = ({
       n = [],
       { C, F } = T,
       cola = [];
-    const mete = (i) => {
+    const efectos = [], tiempos = new Map();
+    const mete = (i, retraso = 0) => {
       const x = i % C,
         y = (i / C) | 0,
         c = T.c[i];
-      if (!val(T, x, y) || !c || c.p || q.has(i)) return;
+      if (!val(T, x, y) || !c || c.p) return;
+      if (q.has(i)) {
+        tiempos.set(i, Math.min(tiempos.get(i), retraso));
+        return;
+      }
       q.add(i);
+      tiempos.set(i, retraso);
       if (c.e) cola.push(i);
     };
     for (const g of gs) {
       for (const i of g.s) mete(i);
-      const t = g.s.size > 4 ? 2 : g.mx > 3 ? 1 : 0;
+      const t = premio(g);
       if (t) {
         const l = [...g.s],
           i = foco?.find((i) => g.s.has(i)) ?? l[l.length >> 1];
         n.push([i, t, g.k]);
       }
     }
-    for (const i of extra || []) mete(i);
+    const doble = extra?.length === 2 && extra.some(i => T.c[i].e === CRUZ)
+      && extra.some(i => T.c[i].e === FLOR);
+    if (doble) {
+      // La flor marca el centro. La cruz se ensancha a tres filas y tres columnas.
+      const centro = extra.find(i => T.c[i].e === FLOR);
+      const x = centro % C, y = Math.floor(centro / C);
+      T.c.forEach((c, i) => {
+        if (c && (Math.abs(i % C - x) <= 1 || Math.abs(Math.floor(i / C) - y) <= 1)) mete(i);
+      });
+    } else {
+      for (const i of extra || []) mete(i);
+    }
     while (cola.length) {
-      const i = cola.pop(),
-        x = i % C,
-        y = (i / C) | 0,
-        c = T.c[i];
-      if (c.e === 1) {
-        for (let a = 0; a < C; a++) mete(y * C + a);
-        for (let a = 0; a < F; a++) mete(a * C + x);
+      const i = cola.shift(), x = i % C, y = Math.floor(i / C), c = T.c[i];
+      const inicio = tiempos.get(i);
+      efectos.push({ x, y, tipo: c.e, inicio });
+      if (c.e === CRUZ) {
+        for (let a = 0; a < C; a++) mete(y * C + a, inicio + Math.abs(a - x) * 0.035);
+        for (let a = 0; a < F; a++) mete(a * C + x, inicio + Math.abs(a - y) * 0.035);
+      } else if (c.e === FLOR) {
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            if (val(T, x + dx, y + dy)) mete((y + dy) * C + x + dx, inicio + 0.09);
       } else {
         const k = c.con ?? masHay(T);
         T.c.forEach((o, j) => {
-          if (o && o.k === k) mete(j);
+          if (o && o.k === k) mete(j, inicio + 0.05 + Math.hypot(j % C - x, Math.floor(j / C) - y) * 0.025);
         });
       }
     }
@@ -534,7 +566,7 @@ window.MochiScene = ({
           if (val(T, x, y) && T.c[j]?.b) ca.add(j);
         }
     for (const i of ca) q.add(i);
-    const r = { q: [...q], n, m: 0 };
+    const r = { q: [...q], n, m: 0, efectos, tiempos, doble };
     for (const i of q) {
       const c = T.c[i];
       if (c.b) {
@@ -567,7 +599,7 @@ window.MochiScene = ({
   function quita(T, r) {
     for (const i of r.q) T.c[i] = null;
     for (const [i, t, k] of r.n)
-      T.c[i] = { k: t > 1 ? -1 : k, e: t, id: ID++, y: (i / T.C) | 0, v: 0, na: 0.3 };
+      T.c[i] = { k: t === IRIS ? -1 : k, e: t, id: ID++, y: (i / T.C) | 0, v: 0, na: 0.3 };
   }
   /* caen las de arriba; el pingüino que llega abajo sale */
   function cae(T) {
@@ -609,7 +641,7 @@ window.MochiScene = ({
     const a = T.c[i],
       b = T.c[j];
     if (!a || !b || a.b || b.b) return false;
-    if ((a.e === 2 && b.k !== -3) || (b.e === 2 && a.k !== -3) || (a.e && b.e)) return true;
+    if ((a.e === IRIS && b.k !== -3) || (b.e === IRIS && a.k !== -3) || (a.e && b.e)) return true;
     cambia(T, i, j);
     const g = grupos(T).length;
     cambia(T, i, j);
@@ -652,11 +684,11 @@ window.MochiScene = ({
   function enciende(T, i, j) {
     const a = T.c[i],
       b = T.c[j];
-    if (a.e === 2 || b.e === 2) {
-      const s = a.e === 2 ? a : b,
+    if (a.e === IRIS || b.e === IRIS) {
+      const s = a.e === IRIS ? a : b,
         o = s === a ? b : a;
       s.con = o.k >= 0 ? o.k : masHay(T);
-      return o.e === 2 ? T.c.map((c, k) => (c ? k : -1)).filter((k) => k >= 0) : [s === a ? i : j];
+      return o.e === IRIS ? T.c.map((c, k) => (c ? k : -1)).filter((k) => k >= 0) : [s === a ? i : j];
     }
     if (a.e && b.e) return [i, j];
     return null;
@@ -684,6 +716,31 @@ window.MochiScene = ({
       if (c?.p) y += (k / T.C) | 0;
     });
     return s + y * 9;
+  }
+  // La pista prioriza lo que el niño puede construir con este movimiento.
+  function pista(T) {
+    let mejor = null, prioridad = -1, puntos = -1;
+    for (const [i, j] of jugadas(T)) {
+      const a = T.c[i], b = T.c[j];
+      let nivel = 0;
+      if (a.e && b.e) nivel = 3;
+      else if (a.e === IRIS || b.e === IRIS) nivel = 2;
+      else {
+        cambia(T, i, j);
+        const gs = grupos(T);
+        if (gs.some(g => premio(g))) nivel = 2;
+        else if (gs.some(g => [...g.s].some(k => T.c[k].e))) nivel = 1;
+        cambia(T, i, j);
+      }
+      if (nivel < prioridad) continue;
+      const valor = juegaT(copia(T), i, j);
+      if (nivel > prioridad || valor > puntos) {
+        mejor = [i, j];
+        prioridad = nivel;
+        puntos = valor;
+      }
+    }
+    return mejor;
   }
   const copia = (T) => ({ ...T, c: T.c.map((c) => c && { ...c }), h: [...T.h], me: { ...T.me } });
   /* ============ JUEGO ============ */
@@ -737,6 +794,7 @@ window.MochiScene = ({
       }
     pops = [];
     vue = [];
+    J.aviso = null;
     cielo = null;
     talla();
   }
@@ -748,7 +806,7 @@ window.MochiScene = ({
     empieza();
     par = [];
     clear();
-    dice({ s: T.niv + ' ' + n, b: nomS(n) || (n < 3 ? T.como : ''), t: n < 3 ? 2.1 : 1.4, g: 0.8 });
+    J.aviso = { texto: nomS(n) || (n < 3 ? T.como : T.niv + ' ' + n), t: 2.1 };
     cierra();
   }
   function cierra() {
@@ -757,6 +815,7 @@ window.MochiScene = ({
     for (const i of ['menu', 'fin', 'pide', 'ropa']) $(i).classList.remove('on');
     hA = '';
     pintaHud();
+    talla();
     cv.focus({ preventScroll: true });
   }
   const chispa = (x, y, c, n = 8) => {
@@ -781,31 +840,47 @@ window.MochiScene = ({
     J.ft = 0.17;
     J.sel = -1;
     J.pi = null;
+    J.aviso = null;
+    clear();
     J.ocio = 0;
     nota(392, 0.09, 0.12, 'triangle');
   }
+  const POP = 0.32, ONDA = 0.52;
   function rompe(g, f, ex) {
-    const r = revienta(T_, g, f, ex),
-      C = T_.C;
+    const r = revienta(T_, g, f, ex), C = T_.C;
     J.cad++;
-    J.r = r;
     J.f = 'pop';
-    J.ft = 0.24;
-    for (const i of r.q) {
-      const c = T_.c[i];
-      pops.push({ c, x: i % C, y: (i / C) | 0, t: 0.24 });
-      chispa((i % C) + 0.5, ((i / C) | 0) + 0.5, c.b ? '#c98744' : c.k < 0 ? '#fff' : COLF[c.k], 5);
-      if (c.e === 1) vue.push({ x: i % C, y: (i / C) | 0, t: 0.35 });
-      if (c.e === 2) J.sac = 0.25;
+    J.ft = POP;
+    const centro = r.doble && r.efectos.find(p => p.tipo === FLOR);
+    for (const efecto of r.efectos) {
+      const inicio = calma ? 0 : Math.min(0.3, efecto.inicio);
+      const doble = r.doble && (efecto.tipo === CRUZ || efecto.tipo === FLOR);
+      const origen = doble ? centro : efecto;
+      vue.push({ ...efecto, x: origen.x, y: origen.y, t: ONDA + inicio, doble });
+      J.ft = Math.max(J.ft, ONDA + inicio);
     }
-    gana1(Math.max(1, Math.round(r.q.length / 3)));
-    const b = [523, 587, 659, 784, 880, 1047, 1175, 1319][Math.min(7, J.cad - 1)];
+    for (const i of r.q) {
+      const c = T_.c[i], x = i % C, y = Math.floor(i / C);
+      const distancia = centro ? Math.hypot(x - centro.x, y - centro.y) * 0.055 : r.tiempos.get(i) || 0;
+      const delay = calma ? 0 : Math.min(0.3, distancia);
+      pops.push({ c, x, y, t: POP + delay, activo: false });
+      J.ft = Math.max(J.ft, POP + delay);
+    }
+    const extra = (J.cad > 1 ? 1 : 0) + (r.doble ? 2 : 0);
+    gana1(Math.max(1, Math.round(r.q.length / 3)) + extra);
+    const b = ESC[Math.min(ESC.length - 1, J.cad - 1)];
     nota(b, 0.22, 0.2, 'triangle');
     nota(b * 1.5, 0.2, 0.1, 'sine', 0.06);
     if (r.n.length) nota(b * 2, 0.3, 0.16, 'sine', 0.1);
-    if (r.q.length > 9) son.golpe();
-    if (J.cad === 3) dice({ s: T.wow, t: 0.9, g: 0.55, c: '#ffd84d' });
-    if (J.cad === 5) dice({ s: T.lluvia, t: 1.1, g: 0.6, c: '#8be28a' });
+    if (r.efectos.length) {
+      J.sac = 0.12;
+      son.golpe();
+      if (r.doble) nota(b * 2, 0.27, 0.14, 'sine', 0.18);
+    }
+    const texto = r.doble ? T.doble : r.n.length > 1 ? T.poderes
+      : r.n.some(([, tipo]) => tipo === FLOR) ? T.flor
+      : J.cad > 1 ? T.cadena + ' ×' + J.cad + (LANG === 'es' ? '!' : '') : '';
+    if (texto) J.aviso = { texto, t: r.doble ? 1.15 : 0.85 };
     quita(T_, r);
   }
   function cayo() {
@@ -864,8 +939,9 @@ window.MochiScene = ({
       c = T_.c[i];
     if (v) {
       c.k = -1;
-      c.e = 2;
-    } else c.e = 1;
+      c.e = IRIS;
+    } else c.e = CRUZ;
+    J.pi = null;
     c.na = 0.4;
     son.burbuja();
     chispa((i % T_.C) + 0.5, ((i / T_.C) | 0) + 0.5, '#fff', 16);
@@ -883,7 +959,15 @@ window.MochiScene = ({
       p.vy += 14 * dt;
     }
     par = par.filter((p) => p.t > 0);
-    for (const p of pops) p.t -= dt;
+    if (J.aviso && (J.aviso.t -= dt) <= 0) J.aviso = null;
+    for (const p of pops) {
+      if (!p.activo && p.t - dt <= POP && !calma) {
+        p.activo = true;
+        const c = p.c;
+        chispa(p.x + 0.5, p.y + 0.5, c.b ? '#c98744' : c.k < 0 ? '#fff' : COLF[c.k], c.e ? 12 : 5);
+      }
+      p.t -= dt;
+    }
     pops = pops.filter((p) => p.t > 0);
     for (const p of vue) p.t -= dt;
     vue = vue.filter((p) => p.t > 0);
@@ -892,7 +976,7 @@ window.MochiScene = ({
       const c = T_.c[i];
       if (!c) continue;
       const y = (i / T_.C) | 0;
-      if (c.na) c.na = Math.max(0, c.na - dt);
+      if (c.na && J.f !== 'pop') c.na = Math.max(0, c.na - dt);
       if (J.f !== 'pop' && c.y < y) {
         c.v += 46 * dt;
         c.y += c.v * dt;
@@ -930,7 +1014,7 @@ window.MochiScene = ({
         J.int = 0;
         empieza();
         J.modo = 'juega';
-        dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.4, g: 0.8 });
+        J.aviso = { texto: nomS(nivel) || T.niv + ' ' + nivel, t: 1.8 };
         if ((nivel - 1) % AJ.paradaCada === 0) {
           J.modo = 'parada';
           clear();
@@ -971,15 +1055,7 @@ window.MochiScene = ({
     } else {
       J.ocio += dt;
       if (J.ocio > AJ.pista(nivel) && !J.pi && J.sel < 0) {
-        const l = jugadas(T_);
-        let m = -1;
-        for (const p of l) {
-          const s = juegaT(copia(T_), p[0], p[1]);
-          if (s > m) {
-            m = s;
-            J.pi = p;
-          }
-        }
+        J.pi = pista(T_);
       }
     }
     pintaHud();
@@ -990,12 +1066,15 @@ window.MochiScene = ({
     W = cv.width = (innerWidth * D) | 0;
     H = cv.height = (innerHeight * D) | 0;
     if (!T_) return;
-    const pe = innerWidth < 700 || innerHeight > innerWidth,
-      ar = (pe ? 206 : 96) * D,
-      ab = (pe ? 26 : 22) * D,
-      la = pe ? 18 * D : Math.min(300 * D, W * 0.24),
-      u = Math.min((W - la * 2) / (T_.C + 0.4), (H - ar - ab) / (T_.F + 0.4), 118 * D);
-    cam = { u, pe, x: (W - u * T_.C) / 2, y: ar + (H - ar - ab - u * T_.F) / 2 };
+    const pe = W <= H;
+    const hud = document.querySelector('.hud').getBoundingClientRect();
+    const top = Math.max(60, hud.bottom + 10) * D;
+    const meta = Math.min(78 * D, (H - top) * 0.19);
+    const ar = pe ? top + meta + 12 * D : top;
+    const ab = pe ? 44 * D : 12 * D;
+    const la = pe ? 10 * D : Math.min(200 * D, W * 0.21);
+    const u = Math.min((W - la * 2) / (T_.C + 0.4), (H - ar - ab) / (T_.F + 0.4), 118 * D);
+    cam = { u, pe, top, meta, x: (W - u * T_.C) / 2, y: ar + (H - ar - ab - u * T_.F) / 2 };
   }
   addEventListener('resize', talla);
   const TI = (n) => ORDEN[(((n - 1) / AJ.porMundo) | 0) % 5];
@@ -1041,22 +1120,46 @@ window.MochiScene = ({
     cielo = c;
   }
   function dibF(c, x, y, e) {
-    const im = c.b ? 'caja' : c.p ? null : c.e === 2 ? 'iris' : 'f' + c.k;
+    const im = c.b ? 'caja' : c.p ? null : c.e === IRIS ? 'iris' : 'f' + c.k;
     if (c.p) {
       const q = e * 1.42;
       g.drawImage(S.o10, x - q / 2, y - q * 0.57 + Math.sin(J.t * 4) * e * 0.02, q, q);
       return;
     }
-    if (c.e === 2) {
+    if (c.e === FLOR) {
       g.save();
       g.translate(x, y);
-      g.rotate(J.t * 1.2);
+      if (!calma) g.rotate(J.t * 0.5);
+      g.fillStyle = '#ffb739';
+      g.strokeStyle = '#fff';
+      g.lineWidth = e * 0.04;
+      for (let f = 0; f < 6; f++) {
+        g.rotate(Math.PI / 3);
+        g.beginPath();
+        g.ellipse(0, -e * 0.30, e * 0.14, e * 0.21, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+      g.restore();
+      g.drawImage(S[im], x - e * 0.34, y - e * 0.34, e * 0.68, e * 0.68);
+      return;
+    }
+    if (c.e === IRIS) {
+      g.save();
+      g.translate(x, y);
+      if (!calma) g.rotate(J.t * 1.2);
       g.drawImage(S.iris, -e / 2, -e / 2, e, e);
       g.restore();
       return;
     }
+    if (c.e === CRUZ) {
+      g.beginPath();
+      g.arc(x, y, e * 0.46, 0, Math.PI * 2);
+      g.fillStyle = '#21b7ba';
+      g.fill();
+    }
     g.drawImage(S[im], x - e / 2, y - e / 2, e, e);
-    if (c.e === 1) {
+    if (c.e === CRUZ) {
       const k = 0.5 + 0.5 * Math.sin(J.t * 7);
       g.strokeStyle = '#fff';
       g.lineWidth = e * 0.07;
@@ -1135,7 +1238,7 @@ window.MochiScene = ({
     const k = J.f === 'cambia' ? 1 - J.ft / 0.17 : J.f === 'vuelve' ? J.ft / 0.17 : 0;
     for (let i = 0; i < T0.c.length; i++) {
       const c = T0.c[i];
-      if (!c) continue;
+      if (!c || (J.f === 'pop' && c.na)) continue;
       let x = i % T0.C,
         y = c.y,
         e = c.k >= 0 ? 1.08 : 0.9;
@@ -1148,7 +1251,7 @@ window.MochiScene = ({
         }
       }
       if (c.na) e *= 1 + 0.5 * Math.sin((c.na / 0.4) * Math.PI);
-      if (J.pi && J.pi.includes(i)) e *= 1 + 0.1 * Math.sin(J.t * 9);
+      if (J.pi && J.pi.includes(i) && !calma) e *= 1 + 0.1 * Math.sin(J.t * 9);
       if (J.sel === i) e *= 1.12;
       const s = c.sq ? Math.sin((c.sq / 0.14) * Math.PI) * 0.12 : 0;
       g.save();
@@ -1159,22 +1262,52 @@ window.MochiScene = ({
     }
     g.restore();
     for (const p of pops) {
-      const q = p.t / 0.24;
-      g.globalAlpha = q;
+      const q = Math.min(1, p.t / POP);
       g.save();
+      g.globalAlpha = q;
       g.translate(X(p.x + 0.5), Y(p.y + 0.5));
-      dibF({ ...p.c, e: p.c.e }, 0, 0, u * (1.3 - 0.45 * q));
+      dibF(p.c, 0, 0, u * (calma ? 1 : 1.3 - 0.35 * q));
       g.restore();
     }
-    g.globalAlpha = 1;
     for (const p of vue) {
-      g.globalAlpha = p.t / 0.35;
-      g.fillStyle = '#fff8c8';
-      const a = (u * 0.5 * p.t) / 0.35;
-      g.fillRect(X(0), Y(p.y + 0.5) - a / 2, u * T0.C, a);
-      g.fillRect(X(p.x + 0.5) - a / 2, Y(0), a, u * T0.F);
+      if (p.t > ONDA) continue;
+      const x = X(p.x + 0.5), y = Y(p.y + 0.5);
+      const t = 1 - p.t / ONDA;
+      g.save();
+      g.globalAlpha = Math.min(1, (1 - t) * 2);
+      if (p.tipo === CRUZ) {
+        const alcance = u * 8 * (calma ? 1 : Math.min(1, t * 1.85));
+        g.lineCap = 'round';
+        for (const [color, grosor] of [['#4ae1ff', 0.46], ['#fffad8', 0.19]]) {
+          g.strokeStyle = color;
+          g.lineWidth = u * grosor * (1 - t * 0.8);
+          g.beginPath();
+          const radio = p.doble ? 1 : 0;
+          for (let i = -radio; i <= radio; i++) {
+            const a = x + i * u, b = y + i * u;
+            if (b > Y(0) && b < Y(T0.F)) {
+              g.moveTo(Math.max(X(0), x - alcance), b);
+              g.lineTo(Math.min(X(T0.C), x + alcance), b);
+            }
+            if (a > X(0) && a < X(T0.C)) {
+              g.moveTo(a, Math.max(Y(0), y - alcance));
+              g.lineTo(a, Math.min(Y(T0.F), y + alcance));
+            }
+          }
+          g.stroke();
+        }
+      } else {
+        const radio = p.tipo === IRIS ? 3.3 : p.doble ? 2 : 1.1;
+        g.strokeStyle = p.tipo === IRIS ? '#c97cf5' : '#ffcb47';
+        g.lineWidth = u * 0.22 * (1 - t);
+        for (let j = 0; j < 2; j++) {
+          g.beginPath();
+          g.arc(x, y, u * (0.32 + radio * (calma ? 1 : t) + j * 0.34), 0, Math.PI * 2);
+          g.stroke();
+        }
+      }
+      g.restore();
     }
-    g.globalAlpha = 1;
     const marca = (i, c) => {
       g.strokeStyle = c;
       g.lineWidth = u * 0.08;
@@ -1211,14 +1344,33 @@ window.MochiScene = ({
     }
     g.globalAlpha = 1;
     metas();
-    pintaLetreros(cam.pe ? H * 0.5 : 0);
+    pintaLetreros(cam.y + cam.u * T0.F * 0.45);
+    const hayPareja = J.f === 'quieto' && J.pi && J.pi.every(i => T0.c[i].e);
+    const texto = hayPareja ? T.junta : J.aviso?.texto;
+    if (texto && J.modo === 'juega' && !J.pide) {
+      const ancho = cam.pe ? W - 28 * D : cam.x - 20 * D;
+      const x = cam.pe ? W / 2 : W - cam.x / 2;
+      const h = Math.min(40 * D, ancho * 0.32);
+      const y = cam.pe ? Math.min(H - h / 2 - 6 * D, Y(T0.F) + h / 2 + 14 * D) : H - h / 2 - 9 * D;
+      g.fillStyle = hayPareja || J.cad === 0 ? '#fff' : '#ffdf59';
+      rr(g, x - ancho / 2, y - h / 2, ancho, h, h / 2);
+      g.fill();
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '700 ' + Math.min(21 * D, h * 0.58) + 'px Fredoka';
+      g.fillStyle = '#1B3A4B';
+      g.fillText(texto, x, y, ancho - 14 * D);
+      g.textBaseline = 'alphabetic';
+    }
   }
   /* lo que falta: dibujos grandes con su número, y las jugadas que quedan */
   function metas() {
     g.setTransform(1, 0, 0, 1, 0, 0);
     const l = Object.keys(T_.meta),
       pe = cam.pe,
-      e = (pe ? 52 : 76) * D;
+      paso = Math.min(72 * D, (W - 38 * D) / (l.length + 1.3)),
+      alto = Math.min(100 * D, (H - cam.top - 22 * D) / l.length),
+      e = pe ? Math.min(52 * D, cam.meta * 0.69, paso * 0.72) : Math.min(76 * D, alto * 0.72, cam.x * 0.55);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const ic = (k, x, y, e) => {
@@ -1262,30 +1414,35 @@ window.MochiScene = ({
         }
       };
     if (pe) {
-      const w = (l.length * 72 + 22) * D,
-        h = 78 * D,
-        y = 124 * D,
-        t = w + 92 * D,
-        x = (W - t) / 2;
+      const w = paso * l.length + 18 * D,
+        h = cam.meta,
+        y = cam.top,
+        jug = paso * 1.15,
+        x = (W - w - jug - 10 * D) / 2;
       bur(x, y, w, h);
-      l.forEach((k, i) => un(k, x + (47 + i * 72) * D, y + h / 2 - 3 * D));
-      bur(x + w + 12 * D, y, 80 * D, h);
-      num(J.mov, x + w + 52 * D, y + h * 0.42, 38 * D * (pocas ? 1 + 0.08 * Math.sin(J.t * 8) : 1), cm);
-      num(T.jug, x + w + 52 * D, y + h * 0.8, 14 * D);
+      l.forEach((k, i) => un(k, x + 9 * D + (i + 0.5) * paso, y + h / 2 - 3 * D));
+      bur(x + w + 10 * D, y, jug, h);
+      const cx = x + w + 10 * D + jug / 2;
+      num(J.mov, cx, y + h * 0.4, h * 0.49, cm);
+      num(T.jug, cx, y + h * 0.8, Math.min(14 * D, h * 0.19, jug * 0.18));
     } else {
-      const w = 132 * D,
-        x = Math.max(20 * D, (cam.x - w) / 2),
-        h = (l.length * 100 + 18) * D,
-        y = (H - h) / 2;
+      const w = Math.min(132 * D, cam.x - 18 * D);
+      const h = alto * l.length + 8 * D;
+      const y = cam.top + (H - cam.top - h) / 2;
+      const x = (cam.x - w) / 2;
       bur(x, y, w, h);
-      l.forEach((k, i) => un(k, x + w * 0.45, y + (56 + i * 100) * D));
-      const x2 = Math.min(W - w - 20 * D, cam.x + cam.u * T_.C + (W - cam.x - cam.u * T_.C - w) / 2);
-      bur(x2, H * 0.3, w, 124 * D);
-      num(J.mov, x2 + w / 2, H * 0.3 + 52 * D, 62 * D * (pocas ? 1 + 0.08 * Math.sin(J.t * 8) : 1), cm);
-      num(T.jug, x2 + w / 2, H * 0.3 + 100 * D, 20 * D);
-      const s = J.fe > 0 || J.modo === 'pasa' ? Math.abs(Math.sin(J.t * 8)) * 24 * D : 0,
-        q = 170 * D;
-      g.drawImage(S['o' + datos.k], x2 + w / 2 - q / 2, H * 0.3 + 150 * D - s, q, q);
+      l.forEach((k, i) => un(k, x + w * 0.45, y + 4 * D + (i + 0.5) * alto));
+      const cx = W - cam.x / 2;
+      const h2 = Math.min(124 * D, w, (H - cam.top) * 0.48);
+      const y2 = cam.top + 6 * D;
+      bur(cx - w / 2, y2, w, h2);
+      num(J.mov, cx, y2 + h2 * 0.4, h2 * 0.49, cm);
+      num(T.jug, cx, y2 + h2 * 0.8, Math.min(h2 * 0.18, w * 0.17));
+      const q = Math.min(170 * D, cam.x, H - y2 - h2 - 64 * D);
+      if (q > 48 * D) {
+        const s = J.fe > 0 || J.modo === 'pasa' ? Math.abs(Math.sin(J.t * 8)) * 10 * D : 0;
+        g.drawImage(S['o' + datos.k], cx - q / 2, y2 + h2 + 12 * D - s, q, q);
+      }
     }
     g.textBaseline = 'alphabetic';
   }
@@ -1403,6 +1560,7 @@ window.MochiScene = ({
     mezcla,
     creaT,
     jugadas,
+    pista,
     juegaT,
     copia,
     listo,
@@ -1441,7 +1599,7 @@ window.MochiScene = ({
     },
     resume() {
       J.modo = 'juega';
-      dice({ s: T.niv + ' ' + nivel, b: nomS(nivel), t: 1.4, g: 0.8 });
+      J.aviso = { texto: nomS(nivel) || T.niv + ' ' + nivel, t: 1.8 };
       cv.focus({ preventScroll: true });
     },
     get test() { return PRUEBA; },

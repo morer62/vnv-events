@@ -32,8 +32,9 @@
   }
   function openSpace(url){
     if (!url) return;
+    if ($('#wa')) $('#wa').hidden=true;
     for (const link of document.querySelectorAll('[data-action]')) {
-      link.hidden=link.dataset.action==='signup' || (link.dataset.action==='login' && link.classList.contains('l'));
+      link.hidden=link.dataset.action==='signup';
       link.href=url;
       link.textContent=t('Ir a mi espacio','Go to my space');
     }

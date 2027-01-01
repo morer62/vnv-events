@@ -47,11 +47,17 @@ async function create(p,name){
   await Promise.all([parent.goto('/es'),admin.goto('/es')]);
   for(const p of [admin,parent]){
     assert.equal(await p.locator('form, input, [name=authenticator]').count(),0);
-    assert.equal(await p.locator('header [data-action=login]').count(),2);
+    assert.equal(await p.locator('header [data-action=login]:visible').count(),1);
+    assert.equal(await p.locator('[data-action=try]').count(),1);
     assert.equal(await p.locator('main [data-action=signup]').count(),1);
-    if (await p.locator('#nm').isVisible()) await press(p,'#nm');
+    if (await p.locator('#nm').isVisible()) {
+      await press(p,'#nm');
+      assert.equal(await p.locator('#mm [data-l]:visible').count(),2);
+      await p.keyboard.press('Escape');
+    }
     await p.locator('header [data-action=login]:visible').click();
     assert.equal(await p.locator('input[name=email], input[name=password]').count(),2);
+    assert.equal(await p.locator('a[href*=signup]').count(),1);
     assert.equal(await p.locator('form input:not([type=hidden])').count(),2);
     await p.locator('a').filter({hasText:'Inicio de Mochi'}).click();
   }
@@ -136,7 +142,7 @@ async function create(p,name){
   assert.equal((await pdf.body()).subarray(0,4).toString(),'%PDF');
   const demo=await browser.newPage({baseURL:url,viewport:{width:1000,height:760}});
   await demo.goto('/en');
-  await demo.getByRole('link',{name:'Try Mochi'}).first().click();
+  await demo.getByRole('link',{name:'Try without an account'}).click();
   const race=demo.frameLocator('iframe');
   await race.locator('#volver').waitFor();
   await race.locator('#volver').click();

@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-piano-1';
+const cacheName = 'mochi-player-pum-1';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
@@ -26,7 +26,7 @@ async function prepare(lang,files) {
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',
     'arcade-scene.js?v=pause-1','matter.js?v=0.20.0',
     ...gameKeys.filter(key=>!['stars','blocks','bouncing-ball','color-balloons'].includes(key))
-      .map(key=>key+'-scene.js?v='+(key==='aventura'?'hills-1':key==='pandilla'?'math-1':'lot-4'))];
+      .map(key=>key+'-scene.js?v='+(key==='fruit'?'pum-1':key==='aventura'?'hills-1':key==='pandilla'?'math-1':'lot-4'))];
   const urls = [shell,workshop, ...paths.map(path=>new URL(path,assets)).filter(staticFile).map(url=>url.href),
     ...gameKeys.map(key=>gamePage(key,lang))];
   // Keep the player responsive on slower phones. A missed download can be retried next visit.

@@ -42,7 +42,7 @@ header('Cache-Control: private, no-store');
         <?php if ($game === 'lengua'): ?>
             <script src="<?= $base ?>matter.js?v=0.20.0" defer></script>
         <?php endif; ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $game === 'aventura' ? 'hills-1' : ($game === 'pandilla' ? 'math-1' : $version) ?>" defer></script>
+        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $game === 'fruit' ? 'pum-1' : ($game === 'aventura' ? 'hills-1' : ($game === 'pandilla' ? 'math-1' : $version)) ?>" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $laps ? ' laps' : '' ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">
