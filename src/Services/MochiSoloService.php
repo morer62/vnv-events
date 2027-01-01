@@ -474,6 +474,15 @@ final class MochiSoloService
         (new MochiFamilyVideos($this->db()))->position($profile,$state['content'],$seconds);
     }
 
+    public function familyPause(string $token): ?array
+    {
+        if (!$this->family() || empty($_SESSION['mochi_solo']['child_id']) || $_SESSION['mochi_solo']['demo']) {
+            throw new DomainException('Session unavailable.');
+        }
+        $row=$this->session($token);
+        return (new MochiRoutines($this->db()))->pause((int)$row['profile_id']);
+    }
+
     public function playPauseVideo(string $token,string $id): array
     {
         if (!$this->family() || empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {

@@ -1180,6 +1180,11 @@ window.MochiScene = ({
     get nivel() {
       return nivel;
     },
+    suspend(paused) {
+      if (paused) tune.pause();
+      keys.clear();
+      pointers.clear();
+    },
     stop() {
       tune.pause();
     },

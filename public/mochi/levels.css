@@ -1081,3 +1081,38 @@ body.stars #challenge {
   font-size: clamp(16px, 4vw, 25px);
 }
 .menu #challenge, body:has(.capa.on) #challenge { display:none; }
+
+/* The control stays in the HUD so it moves with the score on small screens. */
+#game-pause {
+  flex: none;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 99px;
+  border: 2px solid white;
+  background: #be2739;
+  color: white;
+  font: 600 18px/1 Fredoka, sans-serif;
+  box-shadow: 0 3px 0 #182f434d;
+}
+#game-pause[aria-pressed="true"] { background: #147449; }
+body.menu #game-pause, body:has(#menu.on, #fin.on, #ropa.on) #game-pause { display: none; }
+.game-paused :is(#c, .mandos, #pide, .sube, #fiesta) {
+  pointer-events: none;
+  animation-play-state: paused;
+}
+.game-paused .hud { z-index: 5; }
+.game-paused #game-pause { box-shadow: 0 0 0 3px #fff8, 0 3px 0 #182f434d; }
+@media (max-width: 700px), (max-height: 540px) {
+  #game-pause { min-height: 40px; padding: 0 11px; font-size: 16px; }
+}
+@media (max-width: 700px) {
+  .hud:has(#game-pause) #son { margin-left: auto; }
+  .hud:has(#game-pause) :is(.dato, .tope) { white-space: nowrap; }
+  .hud:has(#game-pause) .pista { flex-basis: 100%; }
+}
+@media (max-width: 380px) {
+  .hud:has(#game-pause) .volver { width: 90px; padding-inline: 4px; gap: 3px; font-size: 15px; }
+  .hud:has(#game-pause) .dato { padding-inline: 5px; gap: 3px; font-size: 13px; }
+  .hud:has(#game-pause) .dato svg { width: 16px; height: 16px; }
+  #game-pause { font-size: 15px; padding: 0 8px; }
+}

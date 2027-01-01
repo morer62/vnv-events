@@ -28,16 +28,16 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= $title ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=cover-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=pause-1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=cover-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=cover-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=pause-1" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>
         <?php endif; ?>
-        <script src="<?= $base ?>arcade-scene.js?v=<?= $version ?>" defer></script>
+        <script src="<?= $base ?>arcade-scene.js?v=pause-1" defer></script>
     <?php else: ?>
         <?php if ($game === 'lengua'): ?>
             <script src="<?= $base ?>matter.js?v=0.20.0" defer></script>
@@ -73,6 +73,9 @@ header('Cache-Control: private, no-store');
  <div class="dato"><svg width="26" height="26" viewBox="0 0 24 24"><path d="m12 1.500 3.200 6.700 7.300 1-5.300 5.100 1.300 7.300L12 18l-6.500 3.600 1.300-7.300L1.500 9.200l7.300-1z" fill="#FFD84D"/></svg><span id="mon">0</span></div>
 <?php endif; ?>
  <button class="redondo" id="son" aria-label="<?= $english ? 'Sound' : 'Sonido' ?>"></button>
+ <?php if ($child): ?>
+ <button type="button" id="game-pause" aria-pressed="false"><?= $english ? 'Pause' : 'Pausa' ?></button>
+ <?php endif; ?>
 </div>
 <div id="challenge" role="status" hidden></div>
 <button class="pide" id="pide"><span></span><img alt=""></button>
