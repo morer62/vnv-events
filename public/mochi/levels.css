@@ -138,9 +138,11 @@ button:focus-visible {
   width: 26px;
   height: 26px;
 }
-body.menu .hud .pista,
-body.menu .hud .dato {
-  visibility: hidden;
+body.menu .hud :is(.pista, .dato, .tope) {
+  display: none;
+}
+body.menu .hud {
+  justify-content: space-between;
 }
 .capa {
   position: fixed;
@@ -187,9 +189,52 @@ body:has(#fin.on) .hud .pista {
   padding: 0;
   display: none;
   background: #1f2a4d;
+  --play-top: max(12px, env(safe-area-inset-top));
+  --play-height: clamp(60px, 9vh, 76px);
 }
 #menu.on {
   display: block;
+}
+#jugar {
+  position: absolute;
+  top: var(--play-top);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: min(380px, calc(100% - 340px));
+  height: var(--play-height);
+  padding: 0 16px;
+  font-size: clamp(24px, 3.5vw, 32px);
+  line-height: 1;
+  white-space: nowrap;
+  background: #ffdb62;
+  border: 3px solid #fff;
+  box-shadow: 0 6px 0 #b7771b, 0 9px 16px #1b3a4b40;
+}
+#jugar svg { width: 0.85em; height: 0.85em; }
+#nivel-elegido {
+  font-size: 0.6em;
+  background: #fff9dd;
+  padding: 7px 10px;
+  border-radius: 99px;
+  text-transform: capitalize;
+}
+@media (max-width: 660px) {
+  #menu { --play-top: max(72px, calc(env(safe-area-inset-top) + 62px)); }
+  #jugar {
+    width: min(360px, calc(100% - 32px));
+    font-size: clamp(21px, 6.5vw, 29px);
+    gap: 8px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 660px) and (min-width: 500px) and (max-height: 400px) {
+  #menu { --play-top: max(10px, env(safe-area-inset-top)); }
+  #jugar { width: calc(100% - 278px); font-size: 21px; }
 }
 .mapa {
   position: absolute;
@@ -222,8 +267,8 @@ body:has(#fin.on) .hud .pista {
 .cartel {
   position: sticky;
   width: max-content;
-  margin: 92px 24px 0;
-  left: max(24px, calc(50vw - 110px));
+  margin: calc(var(--play-top) + var(--play-height) + 18px) 12px 0;
+  left: max(12px, calc(50vw - 110px));
   background: #fff;
   border-radius: 99px;
   padding: 8px 22px;
@@ -355,13 +400,15 @@ body:has(#fin.on) .hud .pista {
 }
 
 
-.capa.on :is(#jugar,#otra,#sig,#amapa,#mic):focus {
+.capa.on :is(#otra,#sig,#amapa,#mic):focus {
   outline:3px solid white;
   outline-offset:4px;
   transform:scale(1.08);
   box-shadow:0 5px 0 #935a22,0 0 24px 8px #ffe57dba;
 }
-.capa.on :is(#jugar,#otra,#sig,#amapa,#mic):active { transform:scale(1.02); }
+.capa.on :is(#otra,#sig,#amapa,#mic):active { transform:scale(1.02); }
+#jugar:active { transform: translateY(4px); }
+#jugar:focus-visible { outline: 3px solid #1b3a4b; outline-offset: 4px; }
 
 .blocks #fin #picture { position:static; display:block; margin:0 auto 15px; width:min(65vw,45dvh,360px); height:auto; }
 body:has(#fin.on) #c { visibility:hidden; }
@@ -402,7 +449,7 @@ body:has(#fin.on) #c { visibility:hidden; }
 }
 
 .tope{background:#F6D88A;color:#1B3A4B;border-radius:99px;min-width:52px;height:52px;display:grid;place-items:center;font-size:25px;padding:0 10px;margin-right:-34px;z-index:2;box-shadow:0 0 0 3px #fff}.tope.b{background:#fff;margin:0 0 0 -34px}
-body.menu .tope{visibility:hidden}#ropa{z-index:8;background:#1f3f63f2}#amigos{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:660px;margin:16px auto 24px}#amigos button{background:#ffffff2b;border-radius:26px;padding:6px;position:relative}#amigos img{width:100%;display:block}#amigos .a{background:#F6D88A;box-shadow:0 0 0 5px #fff}#amigos .x img{filter:brightness(0) opacity(.35)}#amigos small{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#1B3A4B;color:#fff;border-radius:99px;font-size:17px;padding:2px 11px 2px 6px;display:flex;align-items:center;gap:4px;font-weight:700}#amigos small svg{width:19px;height:19px}
+#ropa{z-index:8;background:#1f3f63f2}#amigos{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:660px;margin:16px auto 24px}#amigos button{background:#ffffff2b;border-radius:26px;padding:6px;position:relative}#amigos img{width:100%;display:block}#amigos .a{background:#F6D88A;box-shadow:0 0 0 5px #fff}#amigos .x img{filter:brightness(0) opacity(.35)}#amigos small{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#1B3A4B;color:#fff;border-radius:99px;font-size:17px;padding:2px 11px 2px 6px;display:flex;align-items:center;gap:4px;font-weight:700}#amigos small svg{width:19px;height:19px}
 .falta{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:700}.falta img{width:84px;filter:brightness(0) opacity(.45)}.falta b{width:min(34vw,260px);height:24px;background:#1B3A4B;border-radius:99px;overflow:hidden;box-shadow:0 0 0 3px #fff}.falta i{display:block;height:100%;background:#F6D88A}
 @media(max-width:700px){.tope{min-width:40px;height:40px;font-size:19px;margin:0;position:absolute;left:14px;top:60px}.tope.b{left:auto;right:14px;margin:0}:is(.brinca,.fila,.laps) .pista{order:9;flex-basis:100%;margin:14px 34px}#amigos{grid-template-columns:repeat(3,1fr);gap:9px}:is(.brinca,.fila,.laps) .dato{margin-left:auto}}
 #ropa .centro { max-width:720px; }
@@ -794,10 +841,14 @@ button[hidden],
   .fila.abajo {
     bottom: 14px;
   }
+  #menu { --play-height: 52px; }
   .cartel {
-    top: 16%;
-    font-size: 26px;
+    padding: 5px 14px;
+    font-size: 18px;
+    gap: 8px;
   }
+  .cartel em { font-size: 14px; }
+  .laps #cocheMapa { width: 58px; margin: -76px 0 0 -29px; }
   #fin .rana,
   #fin .copa {
     height: 14vh;
@@ -834,6 +885,7 @@ button[hidden],
   .nodo {
     width: 76px;
     height: 76px;
+    margin: -38px 0 0 -38px;
     font-size: 32px;
   }
   .pista {
@@ -859,6 +911,8 @@ button[hidden],
   }
 }
 @media (max-width: 520px) {
+  .cartel { font-size: 20px; padding: 6px 14px; gap: 8px; }
+  .cartel em { font-size: 15px; padding: 3px 9px; }
   #fin .rana,
   #fin .copa {
     height: 16vh;
