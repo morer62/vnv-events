@@ -24,6 +24,13 @@ try {
         echo json_encode(['ok'=>true]);
         exit;
     }
+    if ($method==='POST' && $action==='pause-video') {
+        MochiPlaySite::requireCsrf($_POST['csrf']??null);
+        header('Cache-Control: private, no-store');
+        $pause=(new MochiSoloService())->playPauseVideo((string)($_COOKIE['mochi_local']??''),(string)($_POST['pause_id']??''));
+        echo json_encode(['ok'=>true,'pause'=>$pause],JSON_THROW_ON_ERROR);
+        exit;
+    }
     if ($method==='POST' && $action==='routine-auth') {
         MochiPlaySite::requireCsrf($_POST['csrf']??null);
         (new MochiSoloService())->confirmRoutine((string)($_COOKIE['mochi_local']??''),(string)($_POST['password']??''));

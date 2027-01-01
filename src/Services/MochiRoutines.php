@@ -10,6 +10,73 @@ final class MochiRoutines
 {
     public function __construct(private PDO $db) {}
 
+    // A family pause is a command for one child, independent of local time and scheduled routines.
+    private const PAUSE_ID = 'family-pause';
+    private const PRESETS = ['diaper', 'meal', 'bath', 'bed', 'break', 'toys', 'pee-boy', 'poop-boy', 'pee-girl', 'poop-girl', 'park', 'walk', 'pool', 'school'];
+
+    public function pause(int $profile): ?array
+    {
+        $query=$this->db->prepare('SELECT settings FROM mochi_routines WHERE profile_id=? AND id=?');
+        $query->execute([$profile,self::PAUSE_ID]);
+        $value=$query->fetchColumn();
+        return $value===false ? null : json_decode($value,true,4,JSON_THROW_ON_ERROR);
+    }
+
+    public function setPause(int $owner,int $profile,array $input): void
+    {
+        (new MochiFamilyService($this->db))->child($owner,$profile);
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $active=$this->pause($profile);
+            if (($input['command']??'')==='resume') {
+                if (!$active || !hash_equals($active['id'],(string)($input['pause_id']??''))) {
+                    throw new DomainException('Pause changed.');
+                }
+                $this->db->prepare('DELETE FROM mochi_routines WHERE profile_id=? AND id=?')
+                    ->execute([$profile,self::PAUSE_ID]);
+            } else {
+                if ($active || ($input['command']??'')!=='pause') throw new DomainException('Pause changed.');
+                $preset=(string)($input['preset']??'');
+                $message=trim((string)($input['message']??''));
+                if ($message!=='') {
+                    if (mb_strlen($message)>120 || preg_match('/[\x00-\x1f\x7f]/u',$message)) {
+                        throw new DomainException('Invalid pause message.');
+                    }
+                    $preset='custom';
+                } elseif (!in_array($preset,self::PRESETS,true)) {
+                    throw new DomainException('Invalid pause message.');
+                }
+                $video=($input['clip']??'')==='1' && $preset!=='custom' && $preset!=='break';
+                $item=['video'=>$video,'plays'=>0,'id'=>bin2hex(random_bytes(16)), 'preset'=>$preset, 'message'=>$message];
+                $this->db->prepare('INSERT INTO mochi_routines(profile_id,id,settings) VALUES(?,?,?)')
+                    ->execute([$profile,self::PAUSE_ID,json_encode($item,JSON_THROW_ON_ERROR)]);
+            }
+            $this->db->exec('COMMIT');
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+
+    public function playPauseVideo(int $profile,string $id): array
+    {
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $item=$this->pause($profile);
+            if (!$item || !hash_equals($item['id'],$id) || !$item['video'] || $item['plays']>=2) {
+                throw new DomainException('Video unavailable.');
+            }
+            $item['plays']++;
+            $this->db->prepare('UPDATE mochi_routines SET settings=? WHERE profile_id=? AND id=?')
+                ->execute([json_encode($item,JSON_THROW_ON_ERROR),$profile,self::PAUSE_ID]);
+            $this->db->exec('COMMIT');
+            return $item;
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+
     public function list(int $profile): array
     {
         $items=[];
@@ -19,6 +86,7 @@ final class MochiRoutines
         $query=$this->db->prepare('SELECT id,settings FROM mochi_routines WHERE profile_id=? ORDER BY id');
         $query->execute([$profile]);
         foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            if ($row['id']===self::PAUSE_ID) continue;
             $items[$row['id']]=json_decode($row['settings'],true,12,JSON_THROW_ON_ERROR);
         }
         return $items;

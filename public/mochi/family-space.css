@@ -280,3 +280,12 @@ a{color:inherit;text-decoration:none}
 .word-history div{display:grid;justify-items:center;gap:8px;font-size:14px;flex:none}
 .word-history i{background:#5dbb7d;border-radius:8px;width:40px}
 @media(max-width:535px){.word-steps{grid-template-columns:repeat(2,1fr)}.word-legend{gap:5px}.word-legend i{width:14px;height:14px}.ladder-steps{padding-top:45px}}
+
+.family-pause { background: #fff4ce; }
+.family-pause form { display: grid; gap: 14px; }
+.family-pause label { display: grid; gap: 6px; }
+.family-pause label.pause-option { display: flex; gap: 12px; align-items: center; }
+.family-pause .pause-option input { width: 24px; height: 24px; flex: none; accent-color: var(--verde); }
+.family-pause p { overflow-wrap: anywhere; }
+.family-pause .btn { justify-self: start; }
+.family-pause small { font-size: 16px; }

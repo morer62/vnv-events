@@ -63,7 +63,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($inSpace && $action==='space-path') {
+        if ($inSpace && $action==='space-pause') {
+            (new \App\Services\MochiRoutines((new \App\Repositories\Connection())->pdo()))->setPause($ownerId,$profileId,$_POST);
+            $notice=($_POST['command']??'')==='pause'?$panelText('Pausa activada.','Pause activated.'):$panelText('Mochi puede continuar.','Mochi can continue.');
+        } elseif ($inSpace && $action==='space-path') {
             (new \App\Services\MochiPath((new \App\Repositories\Connection())->pdo()))->parent($ownerId,$profileId,$_POST);
             $notice=$panelText('Guardado','Saved');
         } elseif ($inSpace && $action==='diploma') {
@@ -209,7 +212,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $page=match ($action) {
                 'reset-level','undo-level','skip-leap'=>'settings&detail=games',
                 'remove-creation'=>'creations',
-                'create'=>'child',
+                'create','space-pause'=>'child',
                 default=>'',
             };
             $suffix=$page!==''?'&profile='.$profileId:'';
@@ -233,6 +236,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         exit;
     } catch (DomainException $e) {
         $notice = match ($e->getMessage()) {
+            'Pause changed.' => $panelText('La pausa cambió. Revisa el estado actual.','The pause changed. Check the current status.'),
+            'Invalid pause message.' => $panelText('Elige un aviso o escribe un mensaje de hasta 120 caracteres.','Choose a preset or write a message up to 120 characters.'),
             'Choose a valid date range.', 'Choose a valid profile and date range.' => $panelText('Elige un período válido de hasta un año.','Choose a valid date range of up to one year.'),
             'Check the profile name and language.', 'Please check the profile settings.' => $panelText('Revisa los datos del perfil.','Check the profile details.'),
             'Invalid username.' => $panelText('El usuario debe tener entre 3 y 40 letras, números, puntos, guiones o guiones bajos.','Use 3–40 letters, numbers, dots, hyphens or underscores for the username.'),
@@ -258,6 +263,7 @@ if ($autosave) {
 $profiles = $service->profiles($ownerId);
 if ($inSpace) {
     if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+        if (($action??'')==='space-pause') { $_GET['space']='child'; $_GET['profile']=$profileId; }
         if (($action??'')==='create') $_GET['space']='add';
         if (($action??'')==='delete-profile') { $_GET['space']='settings'; $_GET['profile']=$profileId; }
     }

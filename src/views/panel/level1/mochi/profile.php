@@ -20,7 +20,9 @@ $recommendation = $learning['recommendation'];
         </div>
         <span class="tag"><?= $families ? $panelText('Nivel 5 · ','Level 5 · ') : '' ?><?= $p['language'] === 'es' ? $panelText('Español','Spanish') : $panelText('Inglés','English') ?><?= $families?'':' · '.(int)$p['session_minutes'].' min' ?></span>
     </header>
-    <?php if ($families): require __DIR__.'/progress.php'; require __DIR__.'/workshop.php'; require __DIR__.'/game-levels.php'; else: ?>
+    <?php if ($families): ?>
+        <a class="button alt" href="<?= $url('panel/mochi?lang='.$videoLanguage.'&space=child&profile='.$id.'#pause-title') ?>"><?= $panelText('Pausar o reanudar Mochi','Pause or resume Mochi') ?></a>
+    <?php require __DIR__.'/progress.php'; require __DIR__.'/workshop.php'; require __DIR__.'/game-levels.php'; else: ?>
     <p class="lesson"><strong><?= $panelText('Día','Day') ?> <?= $day ?> <?= $panelText('de','of') ?> <?= count($unit['days']) ?></strong> · <?= $esc($unit['days'][$day - 1]['title']) ?></p>
     <?php endif; ?>
     <form action="<?= $panelForm ?>" method="post" class="launches">
