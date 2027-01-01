@@ -58,8 +58,9 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <script src="<?= MochiPlaySite::path('mochi/studio.js') ?>?v=space-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/remote.js') ?>?v=nav-1" defer></script>
     <?php if ($child): ?>
-        <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/routines.css') ?>?v=space-3">
+        <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/routines.css') ?>?v=pause-1">
         <script src="<?= MochiPlaySite::path('mochi/space-icons.js') ?>?v=3" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/family-pause.js') ?>?v=pause-1" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/routines.js') ?>?v=space-4" defer></script>
         <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/talk.css') ?>?v=voice-1">
         <script src="<?= MochiPlaySite::path('mochi/talk-vault.js') ?>?v=space-4" defer></script>
@@ -70,7 +71,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <?php endif ?>
     <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=guide-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=guide-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=color-2"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=pause-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

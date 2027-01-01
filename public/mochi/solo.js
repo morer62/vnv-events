@@ -265,13 +265,14 @@
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
     frame.addEventListener('workshop-exit',()=>input('home'),{once:true});
     frame.addEventListener('load',()=>{
-      if (alertNow) frame.contentWindow.postMessage({type:'routine',paused:true},location.origin);
+      if (alertNow || state?.pause) frame.contentWindow.postMessage({type:'routine',paused:true},location.origin);
       if (state.content==='write' && state.talk?.writing) {
         frame.contentWindow.postMessage({type:'write-word',word:state.talk.writing},location.origin);
       }
     });
     const receive=event=>{
       if (event.source!==frame.contentWindow || event.origin!==location.origin) return;
+      if (state?.pause) return;
       if (event.data.type==='speak' && !alertNow) speak(event.data.word);
       else if (event.data.type==='activity') activity=true;
       else if (event.data.type==='practice' && ['numbers','write'].includes(state.content)) {
@@ -407,7 +408,7 @@
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
-        if (alertNow) send({type:'routine',paused:true});
+        if (alertNow || state?.pause) send({type:'routine',paused:true});
         clearTimeout(timer);
         loader.onComplete=()=>{
           timer=setTimeout(()=>{
@@ -426,7 +427,7 @@
         input('friend-'+action,stars,{label:String(level),sequence:[choice,record,flag].join(':')});
       } else if (type==='crew-gate' && !demo && game==='pandilla') {
         input('crew-gate',Number(event.data.correct),{label:event.data.operation});
-      } else if (type==='speak' && !demo && !alertNow) speak(event.data.word);
+      } else if (type==='speak' && !state?.pause && !demo && !alertNow) speak(event.data.word);
       else if (type==='map-exit' && !demo) input('map-exit');
       else if (type==='activity') activity=true;
       else if (type==='load-error') fail();
@@ -568,7 +569,7 @@
         return;
       }
       const {drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books}=state;
-      const saved={path:state.path,talk:state.talk,routines:state.routines,drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books,
+      const saved={path:state.path,talk:state.talk,pause:state.pause,routines:state.routines,drawing_scope,display_name,avatar,language,settings,time,progress,map_progress,open_books,
         maps:gameMaps,books:library,practice:practiceData,phase:'HOME',status:'ACTIVE',episodes:[],family_videos:[],album:[]};
       if (state.phase==='STUDIO' && localWorkshop.includes(state.content)) {
         Object.assign(saved,{phase:'STUDIO',content:state.content});
@@ -593,6 +594,7 @@
       restoreTurns();
       restorePlace();
       render(true);
+      checkPause();
       checkAlerts();
     } catch {}
   }
@@ -667,6 +669,37 @@
         if (!pending && !queued.length) request();
       },
     });
+  }
+  let familyPause = null;
+  function checkPause() {
+    if (!child || !state) return;
+    const item = state.pause;
+    if (item?.id === familyPause?.id) {
+      familyPause?.update(item);
+      return;
+    }
+    const hadPause = !!familyPause;
+    familyPause?.close();
+    familyPause = null;
+    if (!item) {
+      player.inert = false;
+      pauseActivity(false);
+      checkAlerts(true);
+      return;
+    }
+    if (!hadPause) {
+      talkSession?.exit();
+      for (const dialog of player.querySelectorAll('dialog[open]')) dialog.close();
+      document.querySelector('.path-dialog')?.close();
+      if (alertNow) {
+        document.querySelector('.ru')?.remove();
+        alertNow = null;
+        bedtimeStories = false;
+      }
+      pauseActivity(true);
+      player.inert = true;
+    }
+    familyPause = window.MochiPause.show({item, language, settings:state.settings, base, artwork, speak, csrf});
   }
   let alertNow=null, waitingAlert=null, bedtimeStories=false, resumeVideo=null;
   const alertStore=()=> 'mochi:routines:'+state.drawing_scope;
@@ -760,7 +793,7 @@
     });
   }
   function checkAlerts(boundary=false) {
-    if (!child || !state?.drawing_scope || state.status!=='ACTIVE' || document.hidden) return;
+    if (state?.pause || !child || !state?.drawing_scope || state.status!=='ACTIVE' || document.hidden) return;
     const now=new Date();
     if (talkSession && !alertNow) return;
     if (alertNow) {
@@ -827,7 +860,7 @@
       path.placement?t('¡Vamos a descubrir tu mundo!','Let’s find your world!'):
       path.review?t('¡Tu gran repaso!','Your big review!'):path.worlds[path.level-1];
     const entry=button(label,()=>{
-      if (!navigator.onLine || alertNow || talkSession || !csrf) return;
+      if (!navigator.onLine || state?.pause || alertNow || talkSession || !csrf) return;
       window.MochiPath.open({base,node,button,t,artwork,speak,name:state.display_name,
         volume:()=>state.settings.volume/100,csrf:()=>csrf,path:()=>state.path,
         update:next=>{
@@ -1386,7 +1419,7 @@
   }
 
   function input(key,percent=0,extra={}) {
-    if (!state || (state.status !== 'ACTIVE' && key !== 'reset')) return;
+    if (!state || state.pause || (state.status !== 'ACTIVE' && key !== 'reset')) return;
     if (state.phase==='HOME' && !bedtimeStories && talkFirst() && Object.hasOwn(window.MochiGames.games,key)) {
       shelf='';
       render();
@@ -1484,7 +1517,7 @@
     }
     clearTimeout(pollTimer);
     pollTimer=null;
-    if (child && !csrf) data=null;
+    if (child && (!csrf || state?.pause)) data=null;
     else if (data?.action!=='child_exit') data=retryInput??data;
     if (child && data?.action==='solo_input') data.revision=state.revision;
     pending = true;
@@ -1543,6 +1576,16 @@
       if (child && (!body.state || body.state.demo)) throw new Error();
       if (child && body.csrf) csrf=body.csrf;
       state = body.state;
+      if (child && state.pause && previous) {
+        if (data?.game || data?.opening) retryInput=data;
+        state={...previous, pause:state.pause, settings:state.settings, time:state.time};
+        checkPause();
+        saveSnapshot();
+        connectionLost=false;
+        retryDelay=3000;
+        return;
+      }
+      if (familyPause && !state.pause) checkPause();
       if (child && state.talk) {
         if (talkSession && previous && (state.language!==previous.language || state.talk.day!==previous.talk?.day ||
             state.settings.microphone!==previous.settings.microphone || state.talk.recording!==previous.talk?.recording)) {
@@ -1563,7 +1606,7 @@
       }
       if (data?.game || data?.opening) removeTurn(data);
       if (child && !previous) restoreTurns();
-      if (child && connectionLost && previous && queued.length && state.status==='ACTIVE'
+      if (child && !state.pause && connectionLost && previous && queued.length && state.status==='ACTIVE'
           && !state.time.limited && previous.drawing_scope===state.drawing_scope) {
         // Do not replace a live canvas with an older step in the replay.
         state={...previous,revision:state.revision};
@@ -1646,7 +1689,7 @@
           input('home');
           return;
         }
-        if (requestedGame && state?.status==='ACTIVE') {
+        if (requestedGame && !state.pause && state?.status==='ACTIVE') {
           const section=['paint','write','science','numbers'].includes(requestedGame)?'studio':'games';
           if (state.phase==='HOME' && state.time.modules[section].seconds!==0) {
             shelf=section;
@@ -1698,8 +1741,9 @@
       }
       if (connectionLost && child) el('parent-error').textContent='';
       if (child) {
+        checkPause();
         const changedSchedule=JSON.stringify(previous?.routines)!==JSON.stringify(state.routines);
-        if (data || connectionLost || languageChanged || limitsChanged || !previous || changedSchedule || talkChanged || pathChanged) saveSnapshot();
+        if (data || connectionLost || languageChanged || limitsChanged || !previous || changedSchedule || talkChanged || pathChanged || previous.pause?.id!==state.pause?.id) saveSnapshot();
         checkAlerts(['map-result','bookmark','book-complete','home','practice','video-complete'].includes(data?.key));
       }
       retryDelay=3000;
@@ -1719,7 +1763,7 @@
       stage.querySelectorAll('[aria-disabled]').forEach(item => item.removeAttribute('aria-disabled'));
       if (leaving) return;
       if (child && !navigator.onLine) return;
-      if (!document.hidden && !retryInput && queued.length && (!child || csrf)) {
+      if (!document.hidden && !state?.pause && !retryInput && queued.length && (!child || csrf)) {
         request(queued.shift());
       } else if (!document.hidden && (connectionLost || (state && state.status !== 'ENDED'))) {
         pollTimer = setTimeout(() => request(), child ? retryDelay : 5000);
@@ -1781,7 +1825,7 @@
     replay.focus({preventScroll:true});
   }
   function goBack(fromMap=false) {
-    if (talkSession || (alertNow && !bedtimeStories)) return;
+    if (state?.pause || talkSession || (alertNow && !bedtimeStories)) return;
     if (bedtimeStories && state.phase==='HOME') {
       bedtimeStories=false;
       shelf='';

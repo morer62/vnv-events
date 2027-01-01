@@ -87,7 +87,7 @@ final class MochiSoloService
         try {
             $row=$this->session($token);
             $state=$this->current($token,true,true);
-            if ($state['status']!=='ACTIVE' || $state['phase']!=='HOME' || $state['time']['finished'] || $state['time']['bedtime']) {
+            if (!empty($state['pause']) || $state['status']!=='ACTIVE' || $state['phase']!=='HOME' || $state['time']['finished'] || $state['time']['bedtime']) {
                 throw new DomainException('Session unavailable.');
             }
             $view=(new MochiPath($db))->child($row,$input,$state['time']['day']);
@@ -102,6 +102,7 @@ final class MochiSoloService
     public function practiceWord(string $token,array $input): void
     {
         $row=$this->session($token);
+        if ((new MochiRoutines($this->db()))->pause((int)$row['profile_id'])) throw new DomainException('Paused.');
         (new MochiTalk($this->db()))->practice((int)$row['profile_id'],(string)($input['language']??''),
             (string)($input['day']??''),(string)($input['word']??''),(string)($input['result']??''),(int)($input['seconds']??0));
     }
@@ -164,6 +165,7 @@ final class MochiSoloService
         if ($state['phase']!=='STUDIO' || ($action!=='open' && !in_array($action,$allowed[$state['content']]??[],true))) {
             throw new DomainException('Workshop unavailable.');
         }
+        if ($action!=='open' && (new MochiRoutines($this->db()))->pause($profile)) throw new DomainException('Paused.');
         $result=$service->action($profile,$action,$data);
         if ($action==='open') {
             $result['name']=$row['display_name'];
@@ -184,6 +186,7 @@ final class MochiSoloService
         }
         $drawings=new MochiDrawings($this->db());
         $profile=(int)$row['profile_id'];
+        if ($action==='draw-save' && (new MochiRoutines($this->db()))->pause($profile)) throw new DomainException('Paused.');
         return $action==='draw-read'
             ? $drawings->read($profile,(string)($data['drawing_id']??''))
             : $drawings->save($profile,$data);
@@ -333,8 +336,10 @@ final class MochiSoloService
                     'STUDIO'=>empty($state['studio_saved']),
                     default=>false,
                 };
-                $state['routines']=(new MochiRoutines($this->db()))->list($profile);
-                $paused=!empty($state['routine_pause']) && isset($state['routines'][$state['routine_pause']])
+                $routines=new MochiRoutines($this->db());
+                $state['pause']=$routines->pause($profile);
+                $state['routines']=$routines->list($profile);
+                $paused=$state['pause']!==null || !empty($state['routine_pause']) && isset($state['routines'][$state['routine_pause']])
                     && $state['routines'][$state['routine_pause']]['on'];
                 $state['time']=$clock->tick($row,$touch,$paused?null:$module,$action,$inActivity);
                 $state['settings']['both']=(bool)(json_decode($row['time_plan'],true)['both']??false);
@@ -469,6 +474,15 @@ final class MochiSoloService
         (new MochiFamilyVideos($this->db()))->position($profile,$state['content'],$seconds);
     }
 
+    public function playPauseVideo(string $token,string $id): array
+    {
+        if (!$this->family() || empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {
+            throw new DomainException('Session unavailable.');
+        }
+        $row=$this->session($token);
+        return (new MochiRoutines($this->db()))->playPauseVideo((int)$row['profile_id'],$id);
+    }
+
     public function state(string $token,bool $playing=false,bool $activity=false,?int $position=null,bool $library=false,string $routine=''): ?array
     {
         if (!$this->family() || empty($_SESSION['mochi_solo']) || $_SESSION['mochi_solo']['demo']) {
@@ -536,7 +550,7 @@ final class MochiSoloService
                     return $this->view($state)+['receipt'=>$id];
                 }
             }
-            if ($state['status']!=='ACTIVE' || $revision!==$state['revision'] || $id===$state['last_input']) {
+            if (!empty($state['pause']) || $state['status']!=='ACTIVE' || $revision!==$state['revision'] || $id===$state['last_input']) {
                 if ($persist) $this->db()->commit();
                 return $this->view($state);
             }

@@ -13,3 +13,49 @@
 .ru form{display:grid;gap:16px;max-width:100%}
 .ru input{font-size:18px;border-radius:18px;border:2px solid #789;padding:14px;min-width:0}
 @media(max-height:520px){.ru{padding:52px 15px 16px;gap:10px}.ru h1{font-size:28px}.ru .g{font-size:20px}.ru .g svg{height:70px;width:70px}.ru .mo{height:100px}.ru .paso{padding:10px}}
+
+.family-hold {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  border: 0;
+  background: radial-gradient(ellipse at top, #fff5c9, #fbf6ec 56%, #d9f0e5);
+  color: #1b3a4b;
+  font-family: Fredoka, system-ui, sans-serif;
+  text-align: center;
+  overscroll-behavior: contain;
+}
+.family-hold[open] { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; }
+.family-hold img { height: min(34dvh, 265px); max-width: 80vw; object-fit: contain; }
+.family-hold video { width: min(88vw, 640px); height: min(48dvh, 365px); object-fit: contain; border-radius: 25px; }
+.family-hold h2 { max-width: 27ch; margin: 0; font-size: clamp(26px, 5vw, 49px); line-height: 1.15; overflow-wrap: anywhere; }
+.family-hold div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.family-hold button {
+  min-height: 50px;
+  min-width: 116px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: 99px;
+  background: #176550;
+  color: white;
+  font: 600 22px Fredoka, system-ui, sans-serif;
+  box-shadow: 0 4px #0e4637;
+  touch-action: manipulation;
+}
+.family-hold button:last-child { background: white; color: #1b3a4b; box-shadow: 0 3px #c5d9ce; }
+.family-hold button:disabled { opacity: .65; }
+@keyframes pause-speaking { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-5px) rotate(2deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .family-hold .talking { animation: pause-speaking .54s ease-in-out alternate infinite; }
+}
+@media(max-height: 450px) {
+  .family-hold[open] { gap: 8px; padding: 10px; }
+  .family-hold h2 { font-size: 24px; max-width: 36ch; }
+  .family-hold img { height: 25dvh; }
+  .family-hold video { height: 44dvh; }
+}

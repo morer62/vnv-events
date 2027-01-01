@@ -106,7 +106,7 @@ header('Cache-Control: private, no-store');
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=speech-2') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=speech-2') ?>"></script>
     <?php endif ?>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=path-2') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=pause-1') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
     <?php if ($section==='routines'): ?>
@@ -166,6 +166,53 @@ header('Cache-Control: private, no-store');
         </div>
     <?php elseif ($section==='child'): ?>
         <div class="tit"><?= $avatar($p) ?><div><h1><?= $name ?></h1><p><?= $t('¿Qué quieres ver?','What would you like to see?') ?></p></div></div>
+        <?php
+        $pause=(new \App\Services\MochiRoutines($db))->pause($id);
+        $choices=[
+            'diaper'=>$t('Hora de cambiar el pañal','Time for a diaper change'),
+            'meal'=>$t('Hora de comer','Time to eat'),
+            'bath'=>$t('Hora del baño','Bath time'),
+            'bed'=>$t('Hora de dormir','Bedtime'),
+            'toys'=>$t('Recoger los juguetes','Put toys away'),
+            'pee-boy'=>$t('Hacer pipí · niño','Potty time · boy'),
+            'poop-boy'=>$t('Hacer popó · niño','Poop time · boy'),
+            'pee-girl'=>$t('Hacer pipí · niña','Potty time · girl'),
+            'poop-girl'=>$t('Hacer popó · niña','Poop time · girl'),
+            'park'=>$t('Ir al parque','Go to the park'),
+            'walk'=>$t('Salir a pasear','Go for a walk'),
+            'pool'=>$t('Ir a la piscina','Go to the pool'),
+            'school'=>$t('Ir al colegio','Go to school'),
+            'break'=>$t('Vamos a descansar','Let’s take a break'),
+        ];
+        ?>
+        <section class="car family-pause" aria-labelledby="pause-title">
+            <h2 id="pause-title"><?= $t('Pausa de Mochi','Pause Mochi') ?></h2>
+            <form method="post" action="<?= $panelForm ?>">
+                <?= $fieldsFor('space-pause',$id) ?>
+                <?php if ($pause): ?>
+                    <p><strong><?= $t('Pausa activa','Paused') ?></strong> · <?= $esc($choices[$pause['preset']]??$pause['message']) ?></p>
+                    <input type="hidden" name="pause_id" value="<?= $esc($pause['id']) ?>">
+                    <button class="btn" name="command" value="resume"><?= $t('Reanudar Mochi','Resume Mochi') ?></button>
+                <?php else: ?>
+                    <p><?= $t('Mochi se detendrá hasta que tú lo reanudes.','Mochi will pause until you resume it.') ?></p>
+                    <label><?= $t('Elige un aviso','Choose a message') ?>
+                        <select name="preset">
+                            <?php foreach ($choices as $key=>$label): ?>
+                                <option value="<?= $key ?>"><?= $esc($label) ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </label>
+                    <label class="pause-option"><input type="checkbox" name="clip" value="1">
+                        <?= $t('Mostrar el video del aviso (máximo dos veces)','Show the routine video (twice at most)') ?>
+                    </label>
+                    <label><?= $t('O escribe tu propio mensaje','Or write your own message') ?>
+                        <input name="message" maxlength="120" autocomplete="off" placeholder="<?= $t('¡Vamos a la mesa!','Let’s go to the table!') ?>">
+                    </label>
+                    <small><?= $t('Si escribes un mensaje, se enviará solo el texto.','A custom message replaces the preset and its video.') ?></small>
+                    <button class="btn" name="command" value="pause"><?= $t('Enviar y pausar','Send and pause') ?></button>
+                <?php endif ?>
+            </form>
+        </section>
         <?php
         $pathCard();
         $subtitles=[
