@@ -3,10 +3,10 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-think-2';
+const cacheName = 'mochi-player-think-3';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
-const gameKeys = ['tubos','autobuses','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
+const gameKeys = ['tubos','autobuses','vuelta','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
   'flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars'];
 
 function staticFile(url) {
@@ -24,8 +24,8 @@ async function prepare(lang,files) {
     'audio/math-'+lang+'.mp3?v=guide-1','math-lessons.js?v=math-1','math-voices.js?v=math-1','guide.js?v=math-1','family-pause.js?v=pause-2','routines.css?v=fit-1','workshop.css?v=spell-1','draw-art.js?v=4','coloring-pages.js?v=color-2','paint-films.js?v=color-2','writing.js?v=1','workshop.js?v=spell-1',
     'levels.css?v=think-1','listen.js?v=guided','friends.js?v=cover-1','level-runtime.js?v=think-1',
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',
-    'arcade-scene.js?v=pause-1','matter.js?v=0.20.0','thinking-scene.js?v=think-2',
-    ...gameKeys.filter(key=>!['tubos','autobuses','stars','blocks','bouncing-ball','color-balloons'].includes(key))
+    'arcade-scene.js?v=pause-1','matter.js?v=0.20.0','thinking-scene.js?v=think-3',
+    ...gameKeys.filter(key=>!['tubos','autobuses','vuelta','stars','blocks','bouncing-ball','color-balloons'].includes(key))
       .map(key=>key+'-scene.js?v='+(['fruit','aventura','leap','cars'].includes(key)?'touch-1':key==='pandilla'?'math-1':'lot-4'))];
   const urls = [shell,workshop, ...paths.map(path=>new URL(path,assets)).filter(staticFile).map(url=>url.href),
     ...gameKeys.map(key=>gamePage(key,lang))];

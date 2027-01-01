@@ -3,6 +3,7 @@
   const games={
     tubos:{title:['Tubos de colores','Color Tubes'],art:'tubos',tip:['Junta cada color en su tubo.','Put each color in its own tube.'],isNew:true},
     autobuses:{title:['Autobuses locos','Crazy Buses'],art:'autobuses',tip:['Saca los autobuses y recoge a todos.','Clear the lot and pick everyone up.'],isNew:true},
+    vuelta:{title:['La vuelta de los amigos','Friends Go Round'],art:'vuelta',tip:['Manda el autobús correcto antes de que se llene.','Send the right bus before it fills up.'],isNew:true},
     pandilla:{title:['Pandilla Mochi',"Mochi's Crew"],art:'pandilla',tip:['Elige la puerta que da más.','Choose the gate that gives you more.']},
     memoria:{title:['Memoria de Mochi','Mochi Memory'],art:'memoria',tip:['Encuentra las parejas.','Match the pairs.']},
     lengua:{title:['La lengua de Mochi','Mochi Swing'],art:'lengua',tip:['Balancéate y tumba la torre.','Swing and topple the tower.']},

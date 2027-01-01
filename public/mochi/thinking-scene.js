@@ -206,8 +206,97 @@ window.MochiScene = ({
 
     return { T, AJ, SAB, GRAN, SEM };
   }
+  function vueltaConfig() {
+    const T = {
+      es: {
+        w: ['Campo', 'Playa', 'Nieve', 'Dulces', 'Ciudad'],
+        d: ['Fácil', 'Medio', 'Difícil', 'Muy difícil', 'Experto'],
+        vuelta: 'Vuelta',
+        v: 'Volver',
+        mic: 'Jugar con mi voz',
+        mic1: 'Mochi te escucha',
+        sig: '¡Seguir!',
+        seguirya: '¡Seguir!',
+        otra: 'Otra vez',
+        mapa: 'Mapa',
+        seguir: 'Jugar nivel',
+        niv: 'Nivel',
+        gana: '¡Lo lograste!',
+        parada: '¡Qué lejos llegaste!',
+        llegas: 'Ya estás en el nivel #',
+        cambia: 'Cambiar amigo',
+        elige: '¿Con quién juegas?',
+        listo: '¡Listo!',
+        pum: '¡PUM!',
+        casi: '¡Casi!',
+        como: 'Manda autobuses del color que da vueltas',
+        ayudate: 'Usa una ayuda o prueba otra vez',
+        regalo: '¡Una ayuda más!',
+        masayu: '+1 de cada ayuda',
+        ya: '¡Ayuda!',
+        combo: ['¡Doble!', '¡Triple!', '¡Cuádruple!', '¡Increíble!'],
+        puesto: '+1 puesto',
+        lleno: '¡Se llenó!',
+        mezcla: 'Mezclar',
+        saca: 'Sacar 6',
+      },
+      en: {
+        w: ['Farm', 'Beach', 'Snow', 'Candy', 'City'],
+        d: ['Easy', 'Medium', 'Hard', 'Very hard', 'Expert'],
+        vuelta: 'Lap',
+        v: 'Back',
+        mic: 'Play with my voice',
+        mic1: 'Mochi is listening',
+        sig: 'Keep going!',
+        seguirya: 'Keep going!',
+        otra: 'Again',
+        mapa: 'Map',
+        seguir: 'Play level',
+        niv: 'Level',
+        gana: 'You did it!',
+        parada: 'Look how far you got!',
+        llegas: 'You are on level #',
+        cambia: 'Change friend',
+        elige: 'Who are you playing with?',
+        listo: 'Done!',
+        pum: 'CRASH!',
+        casi: 'So close!',
+        como: 'Send buses that match the riders',
+        ayudate: 'Use a helper or try again',
+        regalo: 'One more helper!',
+        masayu: '+1 of each helper',
+        ya: 'Help!',
+        combo: ['Double!', 'Triple!', 'Quadruple!', 'Amazing!'],
+        puesto: '+1 spot',
+        lleno: 'All full!',
+        mezcla: 'Shuffle',
+        saca: 'Take out 6',
+      },
+    }[LANG];
+    const AJ = {
+      porMundo: 4,
+      get niveles() {
+        return Math.ceil((datos.n + 80) / 20) * 20;
+      },
+      paradaCada: 5,
+    };
+    const SAB = [
+        [3, '¡Un color más!', 'One more color!', { mas: 1 }],
+        [4, '¡Autobuses sorpresa!', 'Mystery buses!', { oc: 1 }],
+        [7, '¡Cinta cortita!', 'Short belt!', { cin: 10 }],
+        [8, '¡Autobuses grandotes!', 'Big buses!', { ta: [8, 10, 10], k: 0.85 }],
+        [11, '¡Lleno de colores!', 'Full of colors!', { mas: 2 }],
+      ],
+      GRAN = { k: 1.12, mas: 1, cin: 10 },
+      SEM =
+        '0000w010thux2xnz4iktvax5i9i37p44na0ubc5dznfx3djz6r0n5qga9bwrh2da3sdy97xtfzo5m6uk6yd7g6uvp6ckf0fk1gnxb9t7gnc9ivmhaw9hwcr4356jn65x8zb1ng972p3cf2sr8hiagvnh2vb91xtc4a61y7rozcbi2o233gbug286q661irbyj0yxk21iz0c5juhlb1kos856ge1dh68m0slhv45cnjfjenzekjih25k6aw1pq4rt2i4nty4j311gp71qsw83dowjineky6psk5xrrqw6szad';
+
+    return { T, AJ, SAB, GRAN, SEM };
+  }
   const key = document.body.dataset.game;
-  const { T, AJ, SAB, GRAN, SEM } = { tubos: tubosConfig, autobuses: autobusesConfig }[key]();
+  const { T, AJ, SAB, GRAN, SEM } = { tubos: tubosConfig, autobuses: autobusesConfig, vuelta: vueltaConfig }[
+    key
+  ]();
   difficulty.configure(SAB, GRAN);
   const J = { modo: 'menu', t: 0, int: 0, usos: 0, atasco: 0, pasa: 0, sac: 0, pide: 0 };
   let pending = [];
@@ -699,8 +788,8 @@ window.MochiScene = ({
   }
   const sua = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 
-  /* ============ AUTOBUSES QUE SE MUEVEN Y GENTE QUE SE SUBE (lo comparten dos juegos) ============ */
   const MAXL = 3.5;
+  /* ============ AUTOBUSES QUE SE MUEVEN Y GENTE QUE SE SUBE (lo comparten dos juegos) ============ */
   let pk = [],
     V = [],
     vue = [],
@@ -1784,7 +1873,6 @@ window.MochiScene = ({
     }
 
     /* ============ JUEGO ============ */
-
     let L = null,
       q = 0,
       fila = [],
@@ -2295,7 +2383,647 @@ window.MochiScene = ({
 
     return { empieza, actualiza, pinta, pintaHud, talla, focos, test: PRUEBA };
   }
-  const scene = { tubos, autobuses }[key]();
+  function vuelta() {
+    /* ============ LA VUELTA: reglas puras ============ */
+    function paramC(n) {
+      const d = dif(n),
+        s = sabor(n);
+      return {
+        k: Math.min(19, Math.max(4, Math.round((3.6 + d * 0.5) * (s.k || 1)))),
+        c: Math.max(2, Math.min(9, Math.round(2.4 + d * 0.48) + (s.mas || 0))),
+        co: 3 + (n > 19),
+        cin: s.cin || Math.max(11, Math.round(16 - d * 0.35)),
+        es: 5,
+        w: n < 2 ? 2 : n < 4 ? 3 : n < 8 ? 4 : 5,
+        ta: s.ta || (n < 3 ? [4] : n < 6 ? [4, 6] : [6, 8, 8, 10]),
+        oc: s.oc || 0,
+        mz: n < 4 ? 2 : 3,
+      };
+    }
+    /* la cinta llega a su reposo: suben todos los que pueden y entran todos los que caben */
+    function repC(L, st) {
+      let ca = true;
+      while (ca) {
+        ca = false;
+        for (let i = 0; i < st.pk.length; i++) {
+          const a = st.pk[i],
+            t = Math.min(a.f, st.b[a.c]);
+          if (t && st.pk.findIndex((q) => q.c === a.c) === i) {
+            st.b[a.c] -= t;
+            st.nb -= t;
+            a.f -= t;
+            ca = true;
+            if (!a.f) {
+              st.pk.splice(i, 1);
+              i--;
+            }
+          }
+        }
+        while (st.nb < L.cin && st.q < L.Q.length) {
+          st.b[L.Q[st.q++]]++;
+          st.nb++;
+          ca = true;
+        }
+      }
+    }
+    const iniC = (L) => {
+      const s = { b: Array(12).fill(0), nb: 0, q: 0, pk: [], fr: L.cols.map(() => 0) };
+      repC(L, s);
+      return s;
+    };
+    const ganC = (L, s) => s.q >= L.Q.length && !s.nb;
+    function creaC(n, sem = 0) {
+      const p = paramC(n);
+      for (let q = 0; q < 60; q++) {
+        const R = azar(n * 6151 + sem * 197 + q * 29 + 7),
+          cs = [];
+        for (let i = 0; i < p.k; i++) cs.push(i % p.c);
+        for (let i = p.k - 1; i > 0; i--) {
+          const j = (R() * (i + 1)) | 0;
+          [cs[i], cs[j]] = [cs[j], cs[i]];
+        }
+        const cols = Array.from({ length: p.co }, () => []);
+        cs.forEach((c, i) => cols[i % p.co].push({ c, z: p.ta[(R() * p.ta.length) | 0] }));
+        const fr = cols.map(() => 0),
+          or = [],
+          pk = [];
+        const sale = () => {
+            const li = cols.map((_, i) => i).filter((i) => fr[i] < cols[i].length);
+            if (!li.length) return false;
+            const i = li[(R() * li.length) | 0],
+              b = cols[i][fr[i]++];
+            or.push(i);
+            pk.push({ c: b.c, f: b.z });
+            return true;
+          },
+          Q = [];
+        while (pk.length < p.w && sale());
+        while (pk.length) {
+          const co = [...new Set(pk.map((a) => a.c))],
+            c = co[(R() * co.length) | 0];
+          let g = n < 5 ? 2 : 1 + (R() < 0.25 ? 1 : 0);
+          while (g--) {
+            const a = pk.find((a) => a.c === c);
+            if (!a) break;
+            Q.push(c);
+            if (!--a.f) {
+              pk.splice(pk.indexOf(a), 1);
+              while (pk.length < p.w && sale());
+              break;
+            }
+          }
+        }
+        for (let i = 0; i < Q.length; i++) {
+          const j = Math.min(Q.length - 1, i + ((R() * p.mz) | 0));
+          [Q[i], Q[j]] = [Q[j], Q[i]];
+        }
+        const L = { ...p, n, cols, Q, or };
+        const s = iniC(L);
+        let ok = true;
+        for (const i of or) {
+          if (s.pk.length >= p.es) {
+            ok = false;
+            break;
+          }
+          const b = cols[i][s.fr[i]++];
+          s.pk.push({ c: b.c, f: b.z });
+          repC(L, s);
+        }
+        if (ok && ganC(L, s)) return L;
+      }
+      return null;
+    }
+
+    /* ============ JUEGO ============ */
+    let L = null,
+      q = 0,
+      fila = [],
+      cinta = [],
+      col = [],
+      O = { x: 0, y: 0, r: 50, a: 100 },
+      CX = [],
+      fondo = null,
+      fondoK = '';
+    function empieza() {
+      pending = [];
+      L = semilla(SEM, nivel, creaC);
+      V = [];
+      col = L.cols.map((c, i) =>
+        c.map((b, j) => {
+          const v = { c: b.c, z: b.z, est: 'col', i, j, n: 0, f: b.z, a: 0, oc: L.oc && j ? 1 : 0 };
+          V.push(v);
+          return v;
+        }),
+      );
+      pk = [];
+      vue = [];
+      q = 0;
+      fila = [...L.Q];
+      cinta = Array(L.cin).fill(null);
+      Object.assign(J, {
+        modo: 'juega',
+        usos: 0,
+        atasco: 0,
+        es: 5,
+        fa: 0,
+        co: 0,
+        ct: -9,
+        cola: null,
+        qui: 0,
+        sale: [],
+      });
+      talla();
+    }
+
+    /* el óvalo: t de 0 a 1, en el sentido del reloj, empezando arriba a la izquierda de la recta */
+    function ov(t) {
+      const { x, y, r, a } = O,
+        p = 2 * a + 2 * Math.PI * r;
+      let s = (((t % 1) + 1) % 1) * p;
+      if (s < a) return [x - a / 2 + s, y - r];
+      s -= a;
+      if (s < Math.PI * r) {
+        const k = s / r - Math.PI / 2;
+        return [x + a / 2 + Math.cos(k) * r, y + Math.sin(k) * r];
+      }
+      s -= Math.PI * r;
+      if (s < a) return [x + a / 2 - s, y + r];
+      s -= a;
+      const k = s / r + Math.PI / 2;
+      return [x - a / 2 + Math.cos(k) * r, y + Math.sin(k) * r];
+    }
+    /* entran por las dos esquinas de arriba, uno por cada lado */
+    const PE = () => {
+      const p = 2 * O.a + 2 * Math.PI * O.r;
+      return [1 - (Math.PI * O.r * 0.24) / p, (O.a + Math.PI * O.r * 0.24) / p];
+    };
+    function mandaB(i) {
+      if (J.modo !== 'juega') return;
+      const v = col[i][0];
+      if (!v) return;
+      if (pk.length >= J.es) {
+        lleno(() => mandaB(i));
+        return;
+      }
+      col[i].shift();
+      J.atasco = 0;
+      aparca(v, () =>
+        LT.ver
+          ? [[v.x, YR]]
+          : [
+              [LT.xr, v.y],
+              [LT.xr, YR],
+            ],
+      );
+      if (col[i][0]) {
+        if (col[i][0].oc) {
+          col[i][0].oc = 0;
+          col[i][0].bo = 0.25;
+        }
+      }
+      acomoda();
+    }
+    const LT = {};
+    /* ayudas */
+    function mezcla() {
+      const t = col.flat();
+      if (t.length < 2) return false;
+      const h = Array(12).fill(0);
+      for (const c of cinta) if (c) h[c.c]++;
+      const pn = (v) => Math.min(v.z, h[v.c]) - (pk.some((p) => p.c === v.c) ? 5 : 0) + Math.random();
+      t.sort((a, b) => pn(b) - pn(a));
+      const n = col.length;
+      col = col.map(() => []);
+      t.slice(0, n).forEach((v, i) => col[i].push(v));
+      const r = t.slice(n).sort(() => Math.random() - 0.5);
+      r.forEach((v, i) => col[i % n].push(v));
+      col.forEach((c, i) =>
+        c.forEach((v, j) => {
+          v.i = i;
+          v.oc = L.oc && j ? 1 : 0;
+        }),
+      );
+      acomoda();
+    }
+    function saca() {
+      const pc = (c) => pk.some((v) => v.c === c),
+        fu = [];
+      for (let i = 0; i < cinta.length && fu.length < 6; i++)
+        if (cinta[i] && !pc(cinta[i].c)) {
+          const [x, y] = ov(J.fa + i / L.cin);
+          chispa(x, y, CO[cinta[i].c][1], 6, 150);
+          fu.push(cinta[i].c);
+          cinta[i] = null;
+        }
+      if (!fu.length) return false;
+      const r = fila.slice(q),
+        ad = [];
+      for (const v of pk)
+        for (let k = 0; k < v.f && ad.length < fu.length; k++) {
+          const i = r.indexOf(v.c);
+          if (i < 0) break;
+          ad.push(...r.splice(i, 1));
+        }
+      fila = [...fila.slice(0, q), ...ad, ...r, ...fu];
+    }
+    ayudas([
+      {
+        k: 'a',
+        n: T.puesto,
+        s: SV('<rect x="10" y="8" width="28" height="32" rx="6"/><path d="M24 17v14M17 24h14" stroke="#33ad4b"/>'),
+        si: () => J.es < 7,
+        f: () => {
+          J.es++;
+        },
+      },
+      {
+        k: 'b',
+        n: T.mezcla,
+        s: SV('<path d="M6 14h8c10 0 10 20 20 20h7M6 34h8c10 0 10-20 20-20h7M36 8l6 6-6 6M36 28l6 6-6 6"/>'),
+        si: () => col.flat().length > 1,
+        f: mezcla,
+      },
+      {
+        k: 'c',
+        n: T.saca,
+        s: SV(
+          '<circle cx="17" cy="16" r="8" fill="#8c4be0" stroke="none"/><path d="M6 40c0-18 22-18 22 0z" fill="#8c4be0" stroke="none"/><path d="M28 24h14M36 17l7 7-7 7"/>',
+        ),
+        si: () => q < fila.length && cinta.some((c) => c && !pk.some((v) => v.c === c.c)),
+        f: saca,
+      },
+    ]);
+    function actualiza(dt) {
+      J.t += dt;
+      musica();
+      letreros(dt);
+      J.sac = Math.max(0, J.sac - dt);
+      J.llen = Math.max(0, (J.llen || 0) - dt);
+      pideAyu(dt);
+      gente(dt);
+      for (const v of V)
+        if (v.est === 'col') {
+          const k = Math.min(1, dt * 9);
+          v.x += (v.tx - v.x) * k;
+          v.y += (v.ty - v.y) * k;
+        }
+      if (J.modo === 'juega') {
+        const an = J.fa;
+        J.ri =
+          pk.some((v) => v.est === 'pk' && v.f > 0 && cinta.some((c) => c && c.c === v.c)) ||
+          (cinta.filter(Boolean).length < L.cin && q < fila.length)
+            ? 1
+            : 0;
+        J.vc = (J.vc || 0.3) + ((J.ri ? 0.46 : 0.27) - (J.vc || 0.3)) * Math.min(1, dt * 4);
+        const av = dt * J.vc;
+        J.fa += av;
+        const pe = PE();
+        let pas = false;
+        for (let i = 0; i < L.cin; i++) {
+          const t0 = (((an + i / L.cin) % 1) + 1) % 1,
+            t1 = t0 + av,
+            c = cinta[i];
+          if (!c) {
+            if (q < fila.length) {
+              const e = pe[q % 2];
+              if ((t0 <= e && t1 > e) || (t0 <= e + 1 && t1 > e + 1)) {
+                cinta[i] = { c: fila[q], e: 0.3, l: q % 2 };
+                q++;
+                J['l' + ((q - 1) % 2)] = 1;
+                nota(440 + (q % 5) * 40, 0.05, 0.05);
+              }
+            }
+            continue;
+          }
+          if (c.e > 0) c.e -= dt;
+          const v = pk.find((v) => v.c === c.c && v.f > 0);
+          if (!v) continue;
+          pas = true;
+          if (v.est !== 'pk') continue;
+          const [x, y] = ov(t1);
+          const lx = O.a / 2 + O.r * 0.55,
+            bx = Math.max(O.x - lx, Math.min(O.x + lx, BH[v.h].x));
+          if (y > O.y && Math.abs(x - bx) < Math.max((2 * O.a + 6.3 * O.r) * av, BU * 0.3)) {
+            cinta[i] = null;
+            sube(c.c, x, y, v);
+          }
+        }
+        for (const k of ['l0', 'l1']) J[k] = Math.max(0, (J[k] || 0) - dt * 5);
+        const n = cinta.filter(Boolean).length;
+        const mal =
+          pk.length >= J.es &&
+          !pas &&
+          !vue.length &&
+          pk.every((v) => v.est === 'pk' && v.f > 0) &&
+          (n >= L.cin || q >= fila.length);
+        J.qui = mal ? J.qui + dt : 0;
+        if (J.qui > 0.5) atasca(T.lleno);
+        else if (!mal && J.atasco) J.atasco = 0;
+        if (q >= fila.length && !n && !vue.length && !pk.length) ganaP();
+      }
+      esperaP();
+      if (J.modo === 'pasa') sigueP(dt);
+      pintaHud();
+    }
+    /* ============ PINTAR ============ */
+    function acomoda(ya) {
+      col.forEach((c, i) => {
+        let s = 0;
+        for (const v of c) {
+          const l = medida(v) * CU;
+          if (LT.ver) {
+            v.tx = CX[i];
+            v.ty = LT.cy + s + l / 2;
+            v.a = 0;
+          } else {
+            v.tx = LT.cx0 + s + l / 2;
+            v.ty = CX[i];
+            v.a = -Math.PI / 2;
+          }
+          s += l + CU * 0.14;
+          v.u = CU;
+          if (ya) {
+            v.x = v.tx;
+            v.y = v.ty;
+          }
+        }
+      });
+    }
+    let CU = 40;
+    function talla() {
+      D = Math.min(devicePixelRatio || 1, 2);
+      W = cv.width = (innerWidth * D) | 0;
+      H = cv.height = (innerHeight * D) | 0;
+      if (!L) return;
+      const pe = innerWidth < 700,
+        y0 = (pe ? 122 : 82) * D,
+        y1 = H - (pe ? 106 : 114) * D,
+        al = y1 - y0,
+        ver = W < H * 1.05,
+        nc = col.length;
+      LT.ver = ver;
+      const AW = ver ? W : W * 0.56,
+        ho = al * (ver ? 0.33 : 0.42);
+      LT.aw = AW;
+      const e = Math.min(ho * 0.27, AW / 11);
+      LT.e = e;
+      const r = (ho - e * 1.7) / 2,
+        an = Math.min(AW - e * 3.4, r * (ver ? 5.2 : 6.4)),
+        x = AW / 2;
+      O = { x, y: y0 + e * 0.95 + r, r, a: Math.max(r * 0.6, an - 2 * r) };
+      const yb = y0 + ho + e * 0.15;
+      BU = Math.min((AW - 10 * D) / (7 * 1.2), (ver ? al * 0.245 : y1 - yb - 10 * D) / (MAXL + 1.4));
+      BH = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: x + (i - 3) * BU * 1.2, y: yb + (BU * MAXL) / 2 }));
+      YR = yb + BU * (MAXL + 0.75);
+      if (ver) {
+        LT.cy = YR + BU * 0.85;
+        CU = Math.min(BU * 1.3, (W - 20 * D) / (nc * 1.35));
+        CX = col.map((_, i) => W / 2 + (i - (nc - 1) / 2) * CU * (nc > 3 ? 1.33 : 1.55));
+      } else {
+        LT.xr = AW + BU * 0.5;
+        LT.cx0 = AW + BU * 1.3;
+        CU = Math.min(al / (nc * 1.33), (W - LT.cx0) / 4.9);
+        CX = col.map((_, i) => y0 + al / 2 + (i - (nc - 1) / 2) * CU * 1.3);
+      }
+      LT.y0 = y0;
+      LT.y1 = y1;
+      for (const v of V) {
+        if (v.est === 'va' || v.est === 'pk') {
+          v.r = null;
+          v.est = 'pk';
+          v.as = 1;
+          v.a = 0;
+          v.u = BU;
+          v.x = BH[v.h].x;
+          v.y = BH[v.h].y;
+        } else if (v.est === 'se') {
+          v.r = null;
+          v.est = 'ido';
+        }
+      }
+      acomoda(1);
+    }
+    const focos = () =>
+      col
+        .map(
+          (c, i) =>
+            c[0] && {
+              id: i,
+              x: c[0].tx,
+              y: c[0].ty,
+              r: CU * 0.95,
+              en: (x, y) =>
+                LT.ver
+                  ? Math.abs(x - CX[i]) < CU * 0.68 && y > LT.cy - CU * 0.3
+                  : Math.abs(y - CX[i]) < CU * 0.65 && x > LT.cx0 - CU * 0.5,
+              f: () => mandaB(i),
+            },
+        )
+        .filter(Boolean);
+    function traza(x, r) {
+      x.beginPath();
+      x.moveTo(O.x - O.a / 2, O.y - r);
+      x.lineTo(O.x + O.a / 2, O.y - r);
+      x.arc(O.x + O.a / 2, O.y, r, -Math.PI / 2, Math.PI / 2);
+      x.lineTo(O.x - O.a / 2, O.y + r);
+      x.arc(O.x - O.a / 2, O.y, r, Math.PI / 2, Math.PI * 1.5);
+      x.closePath();
+    }
+    const puerta = (l) => {
+        const [x, y] = ov(PE()[l]),
+          s = l ? 1 : -1;
+        return (i) => [
+          x + s * (LT.e * 0.75 + i * LT.e * 0.62),
+          y - LT.e * 0.3 - (ver_() ? 0 : 0) - Math.min(i, 1) * LT.e * 0.15,
+        ];
+      },
+      ver_ = () => LT.ver;
+    function pintaFondo() {
+      const k = [W, H, nivel, col.length].join();
+      if (fondo && fondoK === k) return fondo;
+      fondoK = k;
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const x = c.getContext('2d'),
+        e = LT.e;
+      x.drawImage(paisaje(), 0, 0);
+      for (const l of [0, 1]) {
+        const p = puerta(l),
+          [a, b] = p(0);
+        x.strokeStyle = '#f4ead2';
+        x.lineWidth = e * 0.95;
+        x.lineCap = 'round';
+        x.beginPath();
+        x.moveTo(a - (l ? 1 : -1) * e * 0.4, b + e * 0.3);
+        x.lineTo(l ? LT.aw + (LT.ver ? e : 0) - e * 0.3 : -e, b + e * 0.3);
+        x.stroke();
+      }
+      x.lineJoin = 'round';
+      x.fillStyle = '#ffffffb8';
+      traza(x, O.r);
+      x.fill();
+      x.strokeStyle = '#2c3852';
+      x.lineWidth = e * 1.32;
+      traza(x, O.r);
+      x.stroke();
+      x.strokeStyle = '#56658a';
+      x.lineWidth = e * 1.16;
+      traza(x, O.r);
+      x.stroke();
+      if (!LT.ver) {
+        x.fillStyle = '#4b566b';
+        x.fillRect(LT.xr - BU * 0.62, LT.y0 - 4 * D, BU * 1.24, YR - LT.y0 + BU * 0.62);
+        x.fillStyle = '#9aa6b8';
+        x.beginPath();
+        rr(x, LT.cx0 - CU * 0.3, LT.y0 - 4 * D, W, LT.y1 - LT.y0 + 8 * D, CU * 0.3);
+        x.fill();
+      } else {
+        x.fillStyle = '#9aa6b8';
+        x.beginPath();
+        rr(x, 6 * D, LT.cy - CU * 0.14, W - 12 * D, H, CU * 0.3);
+        x.fill();
+      }
+      x.strokeStyle = '#ffffff60';
+      x.lineWidth = CU * 0.05;
+      for (let i = 1; i < CX.length; i++) {
+        const m = (CX[i] + CX[i - 1]) / 2;
+        x.beginPath();
+        if (LT.ver) {
+          x.moveTo(m, LT.cy);
+          x.lineTo(m, H);
+        } else {
+          x.moveTo(LT.cx0, m);
+          x.lineTo(W, m);
+        }
+        x.stroke();
+      }
+      return (fondo = c);
+    }
+    function pinta(dt) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(pintaFondo(), 0, 0);
+      const sa = calma ? 0 : J.sac * BU * 0.4,
+        e = LT.e;
+      g.translate((Math.random() - 0.5) * sa, (Math.random() - 0.5) * sa);
+      pintaPuestos(J.es, 7, -20, LT.ver ? W + 20 : LT.xr + BU * 0.62);
+      const n = cinta.filter(Boolean).length,
+        lle = n / L.cin;
+      /* la cinta gira: huecos claros donde cabe alguien */
+      for (let i = 0; i < L.cin; i++) {
+        const [x, y] = ov(J.fa + i / L.cin);
+        g.fillStyle = cinta[i] ? '#00000030' : '#ffffff4a';
+        g.beginPath();
+        g.ellipse(x, y + e * 0.25, e * 0.4, e * 0.24, 0, 0, 7);
+        g.fill();
+      }
+      for (const l of [0, 1]) {
+        const p = puerta(l),
+          z = [];
+        for (let i = 0; i < 9; i++) {
+          const k = q + i;
+          if (k < fila.length && k % 2 === l) z.push(fila[k]);
+        }
+        for (let i = z.length - 1; i >= 0; i--) {
+          const a = p(i + (J['l' + l] || 0));
+          g.drawImage(S['g' + z[i]], a[0] - e * 0.42, a[1] - e * 0.5, e * 0.84, e * 1.04);
+        }
+      }
+      const or = [];
+      for (let i = 0; i < L.cin; i++)
+        if (cinta[i]) {
+          const [x, y] = ov(J.fa + i / L.cin);
+          or.push([x, y, cinta[i], i]);
+        }
+      or.sort((a, b) => a[1] - b[1]);
+      for (const [x, y, c] of or) {
+        const k = c.e > 0 ? c.e / 0.3 : 0,
+          s = e * (1 + (pk.some((v) => v.c === c.c) ? Math.abs(Math.sin(J.t * 9)) * 0.1 : 0)),
+          yy = y - Math.sin(k * Math.PI) * e * 0.5;
+        g.drawImage(S['g' + c.c], x - s / 2, yy - s * 0.82, s, s * 1.24);
+      }
+      /* en el centro: cuántos faltan por subir, y se pone rojo si la cinta está llena */
+      const fa = fila.length - q + n,
+        cs = Math.min(O.r * 0.75, e * 1.05);
+      g.fillStyle = lle >= 1 && pk.length >= J.es - 1 ? '#ef3e42' : '#1B3A4B';
+      g.font = `700 ${cs}px Fredoka`;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      const tw = g.measureText(fa).width;
+      if (fa) g.drawImage(S.g1, O.x - (tw + cs) / 2 - cs * 0.1, O.y - cs * 0.62, cs, cs * 1.24);
+      if (fa) g.fillText(fa, O.x - (tw + cs) / 2 + cs, O.y + cs * 0.06);
+      for (const v of pk) if (v.est === 'pk') dibBus(v);
+      for (const c of col)
+        for (let j = c.length - 1; j >= 0; j--) {
+          const v = c[j];
+          if (v.x > W + CU * 3 || v.y > H + CU * 3) continue;
+          g.globalAlpha = j ? 0.78 : 1;
+          if (j) {
+            dibBus(v);
+          } else dibBus(v);
+          g.globalAlpha = 1;
+        }
+      for (const v of V) if (v.est === 'va' || v.est === 'se') dibBus(v);
+      pintaVuelo();
+      if (nivel < 3 && J.modo === 'juega' && !pk.length && n > L.cin * 0.5) {
+        let m = -1,
+          b = -1;
+        col.forEach((c, i) => {
+          if (!c[0]) return;
+          const k = cinta.filter((x) => x && x.c === c[0].c).length;
+          if (k > m) {
+            m = k;
+            b = i;
+          }
+        });
+        if (b >= 0) dedo(col[b][0].x, col[b][0].y);
+      }
+      if (J.llen > 0) {
+        g.strokeStyle = '#ef3e42';
+        g.lineWidth = 5 * D;
+        g.globalAlpha = J.llen * 2.4;
+        g.beginPath();
+        rr(g, BH[0].x - BU * 0.7, BH[0].y - BU * 1.95, BH[J.es - 1].x - BH[0].x + BU * 1.4, BU * 3.9, BU * 0.3);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+      pintaPar(dt);
+      aro();
+      pintaLetreros(H * 0.34);
+    }
+    function pintaHud() {
+      if (!L) return;
+      hud(J.modo === 'pasa' ? 100 : (1 - (fila.length - q + cinta.filter(Boolean).length) / fila.length) * 100);
+    }
+    const PRUEBA = {
+      get L() {
+        return L;
+      },
+      get V() {
+        return V;
+      },
+      get pk() {
+        return pk;
+      },
+      get q() {
+        return q;
+      },
+      get fila() {
+        return fila;
+      },
+      get col() {
+        return col;
+      },
+      get cinta() {
+        return cinta;
+      },
+      mandaB,
+      usa,
+    };
+
+    return { empieza, actualiza, pinta, pintaHud, talla, focos, test: PRUEBA };
+  }
+  const scene = { tubos, autobuses, vuelta }[key]();
   addEventListener('resize', scene.talla);
   scene.talla();
   return {

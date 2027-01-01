@@ -360,11 +360,11 @@ async function create(p,name){
   await child.keyboard.press('Enter');
   await child.locator('.circle-card:focus').waitFor();
   const adventures=await child.locator('.circle-card').allTextContents();
-  assert.equal(adventures.length,20);
+  assert.equal(adventures.length,21);
   await child.locator('.child-shelf.games img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
-  assert.equal(adventures[5],'Bolita ArcoírisRebota, pinta y descubre la canción.');
+  assert.equal(adventures[6],'Bolita ArcoírisRebota, pinta y descubre la canción.');
   assert.deepEqual(await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game)),
-    ['tubos','autobuses','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars']);
+    ['tubos','autobuses','vuelta','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars']);
   assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),6);
   await child.setViewportSize({width:390,height:844});
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
@@ -437,8 +437,8 @@ async function create(p,name){
       };
     },{once:true});
   });
-  assert.equal(await child.locator('.game-new').count(),2);
-  for(const i of adventures.map((_,i)=>i+1).filter(i=>![15,16].includes(i))) {
+  assert.equal(await child.locator('.game-new').count(),3);
+  for(const i of adventures.map((_,i)=>i+1).filter(i=>![16,17].includes(i))) {
     const card=child.locator('.circle-card:nth-child('+i+')');
     const gameKey=await card.getAttribute('data-game');
     await card.click();
@@ -487,7 +487,7 @@ async function create(p,name){
     }
     await snap(child,'game-'+i);
     await game.locator('#volver').click();
-    if (!['tubos','autobuses','arcoiris','neon','encierra','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey)) {
+    if (!['tubos','autobuses','vuelta','arcoiris','neon','encierra','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey)) {
       if (gameKey==='aventura') await game.locator('body.menu #jugar').waitFor();
       await game.locator('#volver').click();
     }
@@ -578,7 +578,7 @@ async function create(p,name){
   }
   await press(admin,'button[value=games]');
   await admin.locator('.circle-card').first().waitFor();
-  assert.equal(await admin.locator('.circle-card').count(),20);
+  assert.equal(await admin.locator('.circle-card').count(),21);
   await snap(admin,'games');
   assert.deepEqual(errors,[]);
   console.log('Family check: signup, two roles, profiles, video, games, adult session isolation OK.');
