@@ -16,9 +16,9 @@
 
 .family-hold {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: var(--screen-top, 0) auto auto var(--screen-left, 0);
+  width: var(--screen-width, 100%);
+  height: var(--screen-height, 100dvh);
   max-width: none;
   max-height: none;
   margin: 0;
@@ -31,8 +31,8 @@
   overscroll-behavior: contain;
 }
 .family-hold[open] { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; }
-.family-hold img { height: min(34dvh, 265px); max-width: 80vw; object-fit: contain; }
-.family-hold video { width: min(88vw, 640px); height: min(48dvh, 365px); object-fit: contain; border-radius: 25px; }
+.family-hold img { height: min(calc(var(--screen-height, 100dvh) * .34), 265px); max-width: 80%; object-fit: contain; }
+.family-hold video { width: min(100%, 640px); height: min(calc(var(--screen-height, 100dvh) * .48), 365px); object-fit: contain; border-radius: 25px; }
 .family-hold h2 { max-width: 27ch; margin: 0; font-size: clamp(26px, 5vw, 49px); line-height: 1.15; overflow-wrap: anywhere; }
 .family-hold div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .family-hold button {
@@ -56,6 +56,6 @@
 @media(max-height: 450px) {
   .family-hold[open] { gap: 8px; padding: 10px; }
   .family-hold h2 { font-size: 24px; max-width: 36ch; }
-  .family-hold img { height: 25dvh; }
-  .family-hold video { height: 44dvh; }
+  .family-hold img { height: calc(var(--screen-height, 100dvh) * .25); }
+  .family-hold video { height: calc(var(--screen-height, 100dvh) * .44); }
 }

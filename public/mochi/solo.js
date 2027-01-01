@@ -20,6 +20,23 @@
   let drawStore;
   let language = document.documentElement.lang==='en' ? 'en' : 'es';
   const child = player.dataset.child === '1';
+  // The browser can change the visible area without resizing the layout viewport.
+  // Keep the player and the pause dialog in the same rectangle.
+  function fitScreen() {
+    const view = window.visualViewport;
+    if (!view?.width || !view.height) return;
+    const style = document.documentElement.style;
+    style.setProperty('--screen-width', view.width + 'px');
+    style.setProperty('--screen-height', view.height + 'px');
+    style.setProperty('--screen-left', view.offsetLeft + 'px');
+    style.setProperty('--screen-top', view.offsetTop + 'px');
+  }
+  if (child && window.visualViewport) {
+    fitScreen();
+    window.visualViewport.addEventListener('resize', fitScreen);
+    window.visualViewport.addEventListener('scroll', fitScreen);
+    window.addEventListener('pageshow', fitScreen);
+  }
   let sound = child;
   let shelf = '';
   let gamePlace=null;
@@ -697,7 +714,8 @@
     familyPause = null;
     if (!item) {
       player.inert = false;
-      pauseActivity(false);
+      requestAnimationFrame(fitScreen);
+      pauseActivity(false, true);
       checkAlerts(true);
       return;
     }
@@ -710,7 +728,7 @@
         alertNow = null;
         bedtimeStories = false;
       }
-      pauseActivity(true);
+      pauseActivity(true, true);
       player.inert = true;
     }
     familyPause = window.MochiPause.show({item, language, settings:state.settings, base, artwork, speak, csrf});
@@ -724,7 +742,7 @@
   function rememberAlerts(history) {
     try {localStorage.setItem(alertStore(),JSON.stringify(history));} catch {}
   }
-  function pauseActivity(paused) {
+  function pauseActivity(paused, family = false) {
     if (paused) {
       window.MochiVoice.stop();
       speak();
@@ -737,7 +755,7 @@
       resumeVideo=null;
     }
     stage.firstElementChild?.suspend?.(paused);
-    stage.querySelector('iframe')?.contentWindow?.postMessage({type:'routine',paused},location.origin);
+    stage.querySelector('iframe')?.contentWindow?.postMessage({type:'routine',paused,family},location.origin);
   }
   function endAlert(done=true) {
     const active=alertNow;
@@ -1979,7 +1997,10 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { document.querySelector('.path-dialog')?.close();talkSession?.exit();speak(); clearTimeout(pollTimer); }
-    else if(!tour) request();
+    else if(!tour) {
+      if (child) fitScreen();
+      request();
+    }
   });
   window.addEventListener('pageshow', event => { if (event.persisted&&!tour) request(); });
   const revealControls=()=>{
