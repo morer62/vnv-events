@@ -61,7 +61,7 @@
   let stopFilm = null;
   const params = new URLSearchParams(location.search);
   let initialView = params.get('view');
-  let requestedGame = child && ['neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
+  let requestedGame = child && ['tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
   let leaving = false;
   let retryDelay = 3000;
@@ -476,7 +476,7 @@
         if (alertNow || state?.pause) frame.inert=true;
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(game))});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {
@@ -498,7 +498,7 @@
         savePlace();
       } else if (type==='friend-save' && !demo) {
         const {action,choice,record,flag}=event.data;
-        input('friend-'+action,stars,{label:String(level),sequence:[choice,record,flag].join(':')});
+        input('friend-'+action,stars,{label:String(level),sequence:[choice,record,flag,...(event.data.details||[])].join(':')});
       } else if (type==='crew-gate' && !demo && game==='pandilla') {
         input('crew-gate',Number(event.data.correct),{label:event.data.operation});
       } else if (type==='speak' && !state?.pause && !demo && !alertNow) speak(event.data.word);
@@ -1084,6 +1084,7 @@
       for (const [key,game] of Object.entries(window.MochiGames.games)) {
         const card=add(key,t(...game.title),artwork(game.art));
         card.dataset.game=key;
+        if (game.moreLevels) card.querySelector('.ring').append(node('span','game-more',t('Más niveles','More levels')));
         if (game.isNew && !state.map_progress?.[key]?.played) {
           card.querySelector('.ring').append(node('span','game-new',t('¡Nuevo!','New!')));
         }

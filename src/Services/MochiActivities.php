@@ -9,6 +9,7 @@ use PDO;
 final class MochiActivities
 {
     public const GAMES = [
+        'tubos'=>['¡Ayuda!','Help!'], 'autobuses'=>['¡Ayuda!','Help!'], 'vuelta'=>['¡Ayuda!','Help!'],
         'pandilla'=>['¡Vamos!',"Let's go!"], 'memoria'=>['¡Mira!','Look!'], 'lengua'=>['¡Pum!','Pop!'],
         'arcoiris'=>['¡Color!','Color!'], 'fruit'=>['¡Pum!','Pop!'], 'buddies'=>['¡Pum!','Pop!'],
         'neon'=>['¡YA!','Go!'], 'aventura'=>['¡Vuela!','Fly!'], 'encierra'=>['¡Para!','Stop!'],
@@ -21,11 +22,13 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
-    public const ENDLESS=['pandilla','memoria','lengua','brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'];
+    private const PUZZLES=['tubos','autobuses','vuelta'];
+    public const ENDLESS=['tubos','autobuses','vuelta','pandilla','memoria','lengua','brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies'];
     public const LAPS=['cars','bouncing-ball','blocks','color-balloons','leap','stars'];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600,0];
 
     public const LEVELS = [
+        'tubos'=>0,'autobuses'=>0,'vuelta'=>0,
         'pandilla'=>0,'memoria'=>0,'lengua'=>0,
         'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,'arcoiris'=>0,'fruit'=>0,'buddies'=>0,
         'cars'=>20,'leap'=>0,'flight'=>0,'blocks'=>20,
@@ -78,20 +81,32 @@ final class MochiActivities
 
     public function endlessMap(int $profile,string $game): array
     {
-        $q=$this->db->prepare('SELECT level,record,checkpoint,playing FROM mochi_endless WHERE profile_id=? AND game=?');
+        $q=$this->db->prepare('SELECT level,record,checkpoint,playing,details FROM mochi_endless WHERE profile_id=? AND game=?');
         $q->execute([$profile,$game]);
         $row=$q->fetch(PDO::FETCH_ASSOC);
         $levels=(new MochiGameLevels($this->db))->overrides($profile);
-        return ['n'=>(int)($levels[$game]??$row['level']??1),'e'=>(object)[],'f'=>(object)[],
+        $details=json_decode($row['details']??'{}',true,512,JSON_THROW_ON_ERROR);
+        $map=['n'=>(int)($levels[$game]??$row['level']??1),'e'=>(object)($details['e']??[]),'f'=>(object)[],
             'r'=>(int)($row['record']??0),'checkpoint'=>(int)($row['checkpoint']??0),
             'playing'=>(int)($row['playing']??0)]+$this->friends($profile);
+        if (in_array($game,self::PUZZLES,true)) {
+            $map['bo']=$details['bo']??['a'=>2,'b'=>2,'c'=>2];
+        } elseif ($game==='arcoiris') {
+            $map['p']=(object)($details['p']??[]);
+            $map['sf']=$details['sf']??0;
+        }
+        return $map;
     }
 
     public function saveEndless(array &$state,int $profile,string $action,int $level,int $stars,string $sequence): void
     {
         $game=$state['content'];
         $shared=$action==='choose' && in_array($game,self::LAPS,true);
-        if ((!$shared && !in_array($game,self::ENDLESS,true)) || !preg_match('/^(10|[0-9]):([0-9]{1,2}):([0-3])$/D',$sequence,$m)) {
+        $puzzle=in_array($game,self::PUZZLES,true);
+        $extra=$puzzle ? ':([0-3]):([0-9]{1,4}):([0-9]{1,4}):([0-9]{1,4})'
+            : ($game==='arcoiris' ? '(?::([0-3]):(100|[0-9]{1,2}):([0-9]{1,9}))?' : '');
+        if ((!$shared && !in_array($game,self::ENDLESS,true)) ||
+            !preg_match('/^(10|[0-9]):([0-9]{1,2}):([0-3])'.$extra.'$/D',$sequence,$m)) {
             throw new DomainException('Invalid game progress.');
         }
         [$choice,$record,$flag]=array_map('intval',array_slice($m,1));
@@ -110,11 +125,25 @@ final class MochiActivities
             $next=max($map['n'],$level+(int)$advance);
             $active=$action==='map' ? 0 : $level+(int)$advance;
             $flag=$advance?0:$flag;
-            $q=$this->db->prepare('INSERT INTO mochi_endless(profile_id,game,level,stars,record,checkpoint,playing)
-                VALUES(?,?,?,?,?,?,?) ON CONFLICT(profile_id,game) DO UPDATE SET
+            $details=[];
+            if ($puzzle || $game==='arcoiris') {
+                $details['e']=(array)$map['e'];
+                if (isset($m[4]) && (int)$m[4]>0) {
+                    $details['e'][$level]=max($details['e'][$level]??0,(int)$m[4]);
+                }
+                if ($puzzle) {
+                    $details['bo']=['a'=>(int)$m[5],'b'=>(int)$m[6],'c'=>(int)$m[7]];
+                } else {
+                    $details['p']=(array)$map['p'];
+                    if (isset($m[5])) $details['p'][$level]=max($details['p'][$level]??0,(int)$m[5]);
+                    $details['sf']=max($map['sf'],(int)($m[6]??0));
+                }
+            }
+            $q=$this->db->prepare('INSERT INTO mochi_endless(profile_id,game,level,stars,record,checkpoint,playing,details)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(profile_id,game) DO UPDATE SET
                 level=MAX(level,excluded.level), stars=stars+excluded.stars, record=MAX(record,excluded.record),
-                checkpoint=excluded.checkpoint,playing=excluded.playing');
-            $q->execute([$profile,$game,$next,$stars,$record,$flag,$active]);
+                checkpoint=excluded.checkpoint,playing=excluded.playing,details=excluded.details');
+            $q->execute([$profile,$game,$next,$stars,$record,$flag,$active,json_encode((object)$details,JSON_THROW_ON_ERROR)]);
             if ($advance) {
                 $this->finish($state,$profile,$stars);
                 $this->begin($state,$profile,$game,false);

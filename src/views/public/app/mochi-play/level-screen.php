@@ -15,8 +15,10 @@ $pond = $game === 'leap';
 $endless = in_array($game, \App\Services\MochiActivities::ENDLESS, true);
 $laps = $child && in_array($game, \App\Services\MochiActivities::LAPS, true);
 $arcade = !$pond && !$endless && $game !== 'cars';
+$thinking = in_array($game, ['tubos','autobuses','vuelta'], true);
 $version = $game === 'stars' ? 'patrol-1' : 'lot-4';
 $sceneVersion = match ($game) {
+    'tubos', 'autobuses', 'vuelta' => 'think-1',
     'fruit', 'aventura', 'leap', 'cars' => 'touch-1',
     'pandilla' => 'math-1',
     default => $version,
@@ -33,11 +35,11 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= $title ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=pause-1">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=think-1">
     <script src="<?= $base ?>listen.js?v=guided" defer></script>
     <script src="<?= $base ?>friends.js?v=cover-1" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=touch-1" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=think-1" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>
@@ -47,7 +49,7 @@ header('Cache-Control: private, no-store');
         <?php if ($game === 'lengua'): ?>
             <script src="<?= $base ?>matter.js?v=0.20.0" defer></script>
         <?php endif; ?>
-        <script src="<?= $base ?><?= $game ?>-scene.js?v=<?= $sceneVersion ?>" defer></script>
+        <script src="<?= $base ?><?= $thinking ? 'thinking' : $game ?>-scene.js?v=<?= $sceneVersion ?>" defer></script>
     <?php endif; ?>
 </head>
 <body class="<?= $game ?><?= $laps ? ' laps' : '' ?><?= $child ? '' : ' demo' ?>" data-art="<?= $base ?>art/wave.webp" data-base="<?= $base ?>" data-game="<?= $game ?>">
@@ -114,6 +116,9 @@ header('Cache-Control: private, no-store');
 <div class="capa" id="fin" role="status"><div class="centro">
  <img class="rana" id="r2" alt=""><svg class="copa" viewBox="0 0 200 200"><path d="M46 40H14c0 44 18 66 46 68M154 40h32c0 44-18 66-46 68" fill="none" stroke="#e09a00" stroke-width="14" stroke-linecap="round"/><path d="M42 22h116c4 66-12 104-58 112C54 126 38 88 42 22z" fill="#ffd23f"/><path d="M58 32h22c-2 40 4 70 12 88-24-12-36-46-34-88z" fill="#fff3a8"/><path d="M88 130h24v28H88z" fill="#e09a00"/><path d="M60 156h80v26H60z" fill="#176550"/></svg><h1 id="ftit"></h1><p class="fsub" id="fsub"></p><div class="estrellas" id="est"></div><?php if ($game === 'blocks'): ?><canvas id="picture" width="360" height="182" aria-hidden="true"></canvas><?php endif; ?><?php if ($game === 'cars'): ?><div class="podio" id="podio"></div><?php endif; ?>
  <div class="fila"><button class="gran" id="sig"></button><button class="gran" id="otra"></button><button class="sec" id="cambia" hidden></button><button class="sec" id="amapa"></button></div></div></div>
+<?php if ($thinking): ?>
+<div class="ayu" id="ayu"></div>
+<?php endif; ?>
 <canvas id="fiesta"></canvas>
 </body>
 </html>

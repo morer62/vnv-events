@@ -42,7 +42,7 @@
     const datos = progress;
     const pond = document.body.classList.contains('leap');
     const gameKey=document.body.dataset.game;
-    const newGame=['neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey);
+    const newGame=['tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey);
     const endless=newGame || ['brinca','fila'].includes(gameKey);
     const laps = !demo && !!datos.laps;
     if (laps && !place) place=datos.resume;
@@ -543,7 +543,10 @@
       practice(operation,correct){tell('crew-gate',{operation,correct});},
       saveProgress(action,level,stars,choice,record,flag){
         if (demo || (!endless && action!=='choose')) return;
-        tell('friend-save',{action,level,stars,choice,record,flag});
+        const details=[];
+        if (datos.bo) details.push(datos.e[level]||0,datos.bo.a,datos.bo.b,datos.bo.c);
+        if (gameKey==='arcoiris') details.push(datos.e[level]||0,datos.p?.[level]||0,datos.sf||0);
+        tell('friend-save',{action,level,stars,choice,record,flag,details});
         if (action==='advance') tell('place',{screen:level%5===0?'pause':'level',level:level+1});
       },
       start(n) {
@@ -945,6 +948,7 @@
       pauseButton.textContent = manuallyPaused ? (LANG === 'en' ? 'Resume' : 'Seguir') : (LANG === 'en' ? 'Pause' : 'Pausa');
       document.body.classList.toggle('game-paused', manuallyPaused);
       cv.inert = quieto;
+      if ($('ayu')) $('ayu').inert = quieto;
       if (manuallyPaused && !suspended && !document.hidden) pauseButton.focus({preventScroll:true});
     }
     function suspend(paused, family = false) {
@@ -966,7 +970,7 @@
     // A resize clears the canvas even while the simulation is stopped.
     window.addEventListener('resize', () => {
       if (!quieto || J.modo === 'menu' || $('fin').classList.contains('on')) return;
-      if (pinta) pinta(0);
+      if (pinta) { game.resize?.(); pinta(0); }
       else if (frozenFrame) {
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1121,6 +1125,12 @@
         friends.balance(s);
         datos.r=Math.max(datos.r||0,r||0);
         if (payload.action==='friend-choose') datos.k=k;
+        if (gameKey==='arcoiris') datos.sf=Math.max(datos.sf||0,payload.progress.sf||0);
+        if (datos.bo || gameKey==='arcoiris') {
+          for (const [level,value] of Object.entries(payload.progress.e||{})) {
+            datos.e[level]=Math.max(datos.e[level]||0,value);
+          }
+        }
         if (laps) {
           datos.e=payload.progress.e;
           datos.f=payload.progress.f;
@@ -1190,6 +1200,19 @@
       resuming = false;
     }
     $('jugar').onclick = playSelected;
+    if (game.extra) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='sec';
+      button.textContent=game.extra.label;
+      button.onclick=()=>{
+        if (waiting || J.modo!=='menu' || suspended) return;
+        audio();
+        session.start(datos.n);
+        game.extra.start();
+      };
+      $('ropab').before(button);
+    }
     $('otra').onclick = () => start(game.nivel);
     $('sig').onclick = () => {
       if (demo) window.MochiVolver();

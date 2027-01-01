@@ -11,6 +11,8 @@ final class MochiGameLevels
     public const NAMES=[
         'pandilla'=>['Pandilla Mochi',"Mochi's Crew"], 'memoria'=>['Memoria de Mochi','Mochi Memory'],
         'lengua'=>['La lengua de Mochi','Mochi Swing'],
+        'tubos'=>['Tubos de colores','Color Tubes'], 'autobuses'=>['Autobuses locos','Crazy Buses'],
+        'vuelta'=>['La vuelta de los amigos','Friends Go Round'],
         'arcoiris'=>['Bolita Arcoíris','Rainbow Ball'], 'fruit'=>['Fruta Pum','Fruit Pop'], 'buddies'=>['Bloquecitos','Block Buddies'],
         'leap'=>['Salta hojas','Lily Leap'],
         'cars'=>['Carritos','Cars'], 'brinca'=>['Brinca Mochi','Mochi Hop'], 'fila'=>['La fila de amigos','Friends in Line'],

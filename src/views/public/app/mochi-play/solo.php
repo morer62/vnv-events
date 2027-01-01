@@ -38,13 +38,13 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=touch-1">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=think-1">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=speech-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=play-20261230b" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=lot-4" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=think-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=speech-2" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/reader.css') ?>?v=bedtime-1">
     <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=space-3" defer></script>
@@ -72,7 +72,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=guide-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/math-voices.js') ?>?v=math-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=math-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=touch-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=think-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

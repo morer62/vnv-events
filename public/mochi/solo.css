@@ -111,7 +111,8 @@ body:has(.child-shelf.stories), body:has([data-child="1"] .lesson) { --page:var(
   width:100%;
 }
 .child-shelf.games .ring { width:min(14vw,18dvh,150px); }
-.child-shelf.games .game-new {
+.child-shelf.games .game-new,
+.child-shelf.games .game-more {
   position:absolute;
   top:0;
   left:0;
@@ -123,6 +124,7 @@ body:has(.child-shelf.stories), body:has([data-child="1"] .lesson) { --page:var(
   color:#fff;
   box-shadow:0 2px 0 #ffffffb8;
 }
+.child-shelf.games .game-more { background:#613497; white-space:nowrap; }
 .child-shelf.games .game-tip { font-size:clamp(.8rem,1.65dvh,1rem); line-height:1.15; font-weight:500; max-width:22ch; }
 @media (max-width:700px) and (orientation:portrait) {
   .child-shelf.games .circles { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 5px; }

@@ -494,7 +494,6 @@ body:has(#fin.on) .hud .pista {
   .neon .hud .pista { margin-top: 17px; }
 }
 
-
 .capa.on :is(#otra,#sig,#amapa):focus {
   outline:3px solid white;
   outline-offset:4px;
@@ -596,12 +595,12 @@ body:has(#fin.on) #c { visibility:hidden; }
   .aventura .mandos button:not([data-k="f"]) { display:none; }
   .aventura .mandos [data-k="f"] { width:60px; padding:8px; }
 }
-:is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .tope { flex:none; }
-:is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud .dato { min-width:0; white-space:nowrap; }
+:is(.tubos,.autobuses,.vuelta,.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .tope { flex:none; }
+:is(.tubos,.autobuses,.vuelta,.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud .dato { min-width:0; white-space:nowrap; }
 @media (max-width:700px) {
-  :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud { flex-wrap:wrap; }
-  :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud .pista { order:9; flex-basis:100%; margin:14px 38px; }
-  :is(.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud .dato { margin-left:auto; }
+  :is(.tubos,.autobuses,.vuelta,.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud { flex-wrap:wrap; }
+  :is(.tubos,.autobuses,.vuelta,.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud .pista { order:9; flex-basis:100%; margin:14px 38px; }
+  :is(.tubos,.autobuses,.vuelta,.neon,.aventura,.encierra,.arcoiris,.flight,.fruit,.buddies,.pandilla,.memoria,.lengua) .hud .dato { margin-left:auto; }
 }
 
 .flight .sube{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:1;width:132px;height:132px;border-radius:50%;background:#e5383b;color:#fff;font-weight:700;font-size:22px;box-shadow:0 9px 0 #951a24,0 0 0 6px #fff;display:grid;place-items:center;align-content:center;gap:2px;touch-action:none}.flight .sube svg{width:48px;height:48px}.flight .sube.on{transform:translateY(7px);box-shadow:0 2px 0 #951a24,0 0 0 6px #fff}body.menu .flight .sube{display:none}@media(max-width:700px){.flight .sube{right:50%;margin-right:-66px}}
@@ -1115,4 +1114,96 @@ body.menu #game-pause, body:has(#menu.on, #fin.on, #ropa.on) #game-pause { displ
   .hud:has(#game-pause) .dato { padding-inline: 5px; gap: 3px; font-size: 13px; }
   .hud:has(#game-pause) .dato svg { width: 16px; height: 16px; }
   #game-pause { font-size: 15px; padding: 0 8px; }
+}
+
+.ayu {
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:max(12px,env(safe-area-inset-bottom));
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  z-index:1;
+  padding:0 8px;
+  pointer-events:none
+}
+#menu.on~.ayu,#fin.on~.ayu,#ropa.on~.ayu {
+  display:none!important
+}
+.ayu button {
+  pointer-events:auto;
+  position:relative;
+  background:#fff;
+  border-radius:22px;
+  width:min(82px, 22vw);
+  height:80px;
+  padding:7px 3px 5px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  font-weight:600;
+  font-size:clamp(12px,3.8vw,14px);
+  line-height:1;
+  box-shadow:0 5px 0 #1B3A4B44
+}
+.ayu button:active {
+  transform:translateY(4px);
+  box-shadow:0 1px 0 #1B3A4B44
+}
+.ayu svg {
+  width:42px;
+  height:42px
+}
+.ayu b {
+  position:absolute;
+  top:-6px;
+  right:-6px;
+  min-width:28px;
+  height:28px;
+  border-radius:99px;
+  background:#ef3e42;
+  color:#fff;
+  font-size:17px;
+  display:grid;
+  place-items:center;
+  box-shadow:0 0 0 3px #fff
+}
+.ayu .no {
+  opacity:.5
+}
+.ayu .no b {
+  background:#8d97a5
+}
+.ayu .va {
+  background:#FFE08A;
+  box-shadow:0 0 0 5px #FFD23F
+}
+.ayu.llama button:not(.no) {
+  animation:llama .5s ease-in-out infinite alternate
+}
+@keyframes llama {
+  to {
+
+  box-shadow:0 14px 0 #1B3A4B30,0 0 0 4px #FFD23F
+}
+}
+:is(.tubos,.autobuses,.vuelta) .pide {
+  top:auto!important;
+  bottom:104px!important;
+  right:2vw!important;
+  transform:scale(.7);
+  transform-origin:right bottom
+}
+@media(min-width:701px) and (min-height:541px) {
+  .ayu button {
+  width:104px;
+  height:92px;
+  font-size:16px
+}
+.ayu svg {
+  width:50px;
+  height:50px
+}
 }
