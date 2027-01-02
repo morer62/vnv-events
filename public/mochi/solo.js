@@ -1049,6 +1049,11 @@
         star.setAttribute('aria-label',stars);
         const count=node('span','star-count');
         count.dataset.count=String(map.stars);
+        if (map.stars>=1000) {
+          const compact=Number((map.stars/1000).toFixed(1));
+          count.dataset.count=compact+t(' mil','k');
+          count.classList.add('compact');
+        }
         ring.append(star,count);
         const levels=map.total?map.levels+'/'+map.total+' '+t('niveles','levels'):t('Nivel ','Level ')+(map.levels+1);
         card.setAttribute('aria-label',label+' · '+levels+' · '+stars);
@@ -1081,11 +1086,14 @@
       if (next<0 && !state.time.resume_only) next=state.books.findIndex(book=>state.progress[book.id]!==100);
       if (next>=0) cards[next].classList.add('today');
     } else if (shelf==='games') {
-      for (const [key,game] of Object.entries(window.MochiGames.games)) {
+      const games=Object.entries(window.MochiGames.games);
+      games.sort(([a],[b])=>(state.map_progress?.[b]?.recent||0)-(state.map_progress?.[a]?.recent||0));
+      for (const [key,game] of games) {
         const card=add(key,t(...game.title),artwork(game.art));
         card.dataset.game=key;
         if (game.moreLevels) card.querySelector('.ring').append(node('span','game-more',t('Más niveles','More levels')));
-        if (game.isNew && !state.map_progress?.[key]?.played) {
+        if (key==='neon') card.querySelector('.ring').append(node('span','game-more',t('Sin fin','Endless')));
+        if (['blocks','color-balloons'].includes(key) || (game.isNew && !state.map_progress?.[key]?.played)) {
           card.querySelector('.ring').append(node('span','game-new',t('¡Nuevo!','New!')));
         }
         if (game.tip) {

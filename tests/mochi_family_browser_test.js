@@ -437,9 +437,10 @@ async function create(p,name){
       };
     },{once:true});
   });
-  assert.equal(await child.locator('.game-new').count(),3);
+  assert.equal(await child.locator('.game-new').count(),5);
+  const gameOrder=await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game));
   for(const i of adventures.map((_,i)=>i+1).filter(i=>![16,17].includes(i))) {
-    const card=child.locator('.circle-card:nth-child('+i+')');
+    const card=child.locator('[data-game="'+gameOrder[i-1]+'"]');
     const gameKey=await card.getAttribute('data-game');
     await card.click();
     const game=child.frameLocator('iframe');
@@ -515,8 +516,10 @@ async function create(p,name){
     }
     await child.locator('.circle-card').first().waitFor();
   }
-  assert.equal(await child.locator('.game-new').count(),0);
-  assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures.map(label=>label.replace('¡Nuevo!','')));
+  assert.equal(await child.locator('.game-new').count(),2);
+  const recentOrder=await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game));
+  assert.deepEqual(recentOrder.slice(0,3),['stars','color-balloons','bouncing-ball']);
+  assert.deepEqual(recentOrder.slice(3),gameOrder.filter(key=>!recentOrder.slice(0,3).includes(key)));
   await press(child,'[data-game="brinca"]');
   await child.frameLocator('iframe').locator('#jugar').waitFor();
   await child.frameLocator('iframe').locator('#volver').click();

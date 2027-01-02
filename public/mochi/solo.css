@@ -1111,3 +1111,10 @@ body:has(#player[data-child="1"] .level-game) {
 }
 .child-shelf.videos .speech-video .ring img { width: 100%; height: 100%; object-fit: contain; border-radius: 16px; }
 .speech-language { font-size: .8em; font-weight: 500; }
+
+.child-shelf.games [data-game]:is([data-game="tubos"],[data-game="autobuses"],[data-game="vuelta"],[data-game="arcoiris"]) .ring img {object-fit:cover}
+.child-shelf.games .ring .star-count.compact {
+  width:max-content; min-width:42px; aspect-ratio:auto;
+  font-size:clamp(.76rem,1.8dvh,.97rem); padding:5px 7px; white-space:nowrap;
+  background:var(--corn); border-radius:1em; box-shadow:0 1px 0 #fff;
+}

@@ -66,6 +66,17 @@ final class MochiActivities
             $result[$game]['levels']=(int)$level-1;
             $result[$game]['percent']=((int)$level-1)%20*5;
         }
+        $recent=$this->db->prepare("SELECT e.game_key,MAX(e.id) AS last_play
+            FROM mochi_play_events e JOIN mochi_play_sessions s ON s.id=e.session_id
+            WHERE s.profile_id=? AND e.event_type='round_start'
+            GROUP BY e.game_key ORDER BY last_play DESC LIMIT 3");
+        $recent->execute([$profile]);
+        foreach ($recent as $row) {
+            $game=$row['game_key'];
+            if (!isset(self::LEVELS[$game])) continue;
+            $result[$game]??=['stars'=>0,'levels'=>0,'total'=>null,'percent'=>0];
+            $result[$game]['recent']=(int)$row['last_play'];
+        }
         return $result;
     }
 
@@ -91,6 +102,9 @@ final class MochiActivities
         $map=['n'=>(int)($levels[$game]??$row['level']??1),'e'=>(object)($details['e']??[]),'f'=>(object)[],
             'r'=>(int)($row['record']??0),'checkpoint'=>(int)($row['checkpoint']??0),
             'playing'=>(int)($row['playing']??0)]+$this->friends($profile);
+        if (isset($levels[$game])) {
+            $map['e']=(object)array_filter((array)$map['e'],static fn(int $level): bool=>$level<$map['n'],ARRAY_FILTER_USE_KEY);
+        }
         if (in_array($game,['flight','blocks','color-balloons'],true)) {
             // Keep older wins on the map without adding their stars to the new balance.
             $legacy=$this->db->prepare('SELECT level,stars FROM mochi_game_levels WHERE profile_id=? AND game=? AND stars>0');
