@@ -13,7 +13,7 @@
     task.resolve(false);
   }
 
-  function listen(enabled, duration=5000) {
+  function listen(enabled, duration=5000, callbacks={}) {
     stop();
     return new Promise(resolve=>{
       const task={resolve};
@@ -29,6 +29,9 @@
           return;
         }
         task.stream=stream;
+        callbacks.ready?.();
+        clearTimeout(task.timer);
+        task.timer=setTimeout(stop,Math.min(7000,duration));
         const context=task.context=new AudioContext();
         const analyser=context.createAnalyser();
         analyser.fftSize=2048;
@@ -57,7 +60,7 @@
           } else task.frame=requestAnimationFrame(sample);
         }
         task.frame=requestAnimationFrame(sample);
-      }).catch(()=>{if (current===task) stop();});
+      }).catch(error=>{if (current===task) { callbacks.error?.(error.name);stop(); }});
     });
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});

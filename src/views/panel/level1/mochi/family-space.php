@@ -93,6 +93,7 @@ if ($p) {
     $minutes=$metrics['today']['minutes'];
 }
 header('Cache-Control: private, no-store');
+if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self), geolocation=()');
 ?>
 <!doctype html>
 <html lang="<?= $videoLanguage ?>">
@@ -106,7 +107,7 @@ header('Cache-Control: private, no-store');
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=speech-2') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=speech-2') ?>"></script>
     <?php endif ?>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=pause-1') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=setup-1') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
     <?php if ($section==='routines'): ?>
@@ -115,8 +116,9 @@ header('Cache-Control: private, no-store');
     <?php endif ?>
     <script defer src="<?= $url('mochi/talk-vault.js?v=space-4') ?>"></script>
     <script defer src="<?= $url('mochi/guide-voices.js?v=guide-1') ?>"></script>
-    <script defer src="<?= $url('mochi/guide.js?v=guide-1') ?>"></script>
-    <script defer src="<?= $url('mochi/family-space.js?v=guide-1') ?>"></script>
+    <script defer src="<?= $url('mochi/guide.js?v=setup-1') ?>"></script>
+    <?php if ($section==='child'): ?><script defer src="<?= $url('mochi/listen.js?v=setup-1') ?>"></script><?php endif ?>
+    <script defer src="<?= $url('mochi/family-space.js?v=setup-1') ?>"></script>
 </head>
 <body class="space" data-voice-remove="<?= $esc($_SESSION['mochi_voice_delete']??'') ?>" data-saved="<?= $t('Guardado','Saved') ?>" data-failed="<?= $t('No se pudo guardar. Revisa los datos e inténtalo de nuevo.','Could not save. Check the details and try again.') ?>">
 <?php unset($_SESSION['mochi_voice_delete']); ?>
@@ -136,7 +138,7 @@ header('Cache-Control: private, no-store');
 <main id="profiles">
     <div role="status" id="space-status" class="avi"><?= $esc($notice) ?></div>
     <?php if ($section===''): ?>
-        <?php $heading($kids,$t('Toca a uno para ver todo lo suyo.','Tap one to see everything about them.')) ?>
+        <?php $heading($kids,$t('Entra desde la tableta de tu hijo y elige su perfil para probar la voz y el micrófono.','Sign in on your child’s tablet and choose their profile to test sound and microphone.')) ?>
         <div class="nin">
         <?php foreach ($profiles as $child):
             $summary=$stats->summary($ownerId,(int)$child['id']);
@@ -186,6 +188,19 @@ header('Cache-Control: private, no-store');
             'break'=>$t('Vamos a descansar','Let’s take a break'),
         ];
         ?>
+        <section class="car sound-setup" data-language="<?= $esc($p['language']) ?>" aria-labelledby="sound-title">
+            <h2 id="sound-title"><?= $t('Prepara esta tableta','Set up this tablet') ?></h2>
+            <p><?= $t('Inicia sesión con tu cuenta en la tableta de tu hijo. Prueba el sonido y el micrófono aquí antes de darle la tableta.','Sign in with your account on your child’s tablet. Check sound and microphone here before handing it over.') ?></p>
+            <?php $startForm('space-setting','sound') ?>
+                <label class="bedtime"><input type="hidden" name="guide_voice" value="0"><input type="checkbox" name="guide_voice" value="1" <?= $p['guide_voice']?'checked':'' ?>> <?= $t('Voz de Mochi','Mochi’s voice') ?></label>
+                <button type="button" class="btn b" data-listen><?= $t('Escuchar a Mochi','Hear Mochi') ?></button>
+                <label class="bedtime"><input type="checkbox" name="microphone" value="1" <?= $p['microphone']?'checked':'' ?>> <?= $t('Usar el micrófono en juegos y Hora de hablar','Use the microphone in games and Talk Time') ?></label>
+                <p><?= $t('Toca «Probar micrófono» y elige «Permitir» si el navegador lo pide. Di «Hola, Mochi». Esta prueba no graba ni envía audio.','Tap “Test microphone” and choose “Allow” if prompted. Say “Hello, Mochi”. This check never records or sends audio.') ?></p>
+                <button type="button" class="btn b" data-test-mic><?= $t('Probar micrófono','Test microphone') ?></button>
+                <div role="status" aria-live="polite" data-sound-result></div>
+                <noscript><button class="btn"><?= $t('Guardar','Save') ?></button></noscript>
+            </form>
+        </section>
         <section class="car family-pause" aria-labelledby="pause-title">
             <h2 id="pause-title"><?= $t('Pausa de Mochi','Pause Mochi') ?></h2>
             <form method="post" action="<?= $panelForm ?>">

@@ -111,6 +111,7 @@
       const loaded = prepare(language);
       const current = turn;
       audio.volume = volume;
+      audio.preservesPitch = audio.webkitPreservesPitch = true;
       audio.playbackRate = rate;
       const finish = spoken => {
         if (turn !== current) return;
@@ -145,6 +146,7 @@
   function create(base, math = false) {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return mediaPlayer(base, math);
+    const slowPlayer = mediaPlayer(base, math);
     let context, track, source, gain, turn = 0;
     function unlock() {
       if (context && context.state !== 'running') context.resume().catch(() => {});
@@ -175,6 +177,7 @@
     }
 
     function stop() {
+      slowPlayer.stop();
       turn++;
       if (source) {
         source.onended = null;
@@ -188,6 +191,8 @@
 
     function play(lang, text, volume, rate, done) {
       stop();
+      slowPlayer.stop();
+      if (rate!==1) return slowPlayer.play(lang,text,volume,rate,done);
       const clips = (math ? mathSegments : segments)(lang, text);
       if (!clips.length) return false;
       const current = turn;
@@ -217,7 +222,6 @@
           const [start, length] = clips[i++];
           source = context.createBufferSource();
           source.buffer = buffer;
-          source.playbackRate.value = rate;
           source.connect(gain);
           source.onended = next;
           source.start(0, start, length);

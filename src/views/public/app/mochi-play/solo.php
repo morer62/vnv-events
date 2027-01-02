@@ -41,7 +41,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=think-1">
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=speech-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=guided" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=setup-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=play-20261230b" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=think-4" defer></script>
@@ -65,13 +65,13 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
         <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/talk.css') ?>?v=voice-1">
         <script src="<?= MochiPlaySite::path('mochi/talk-vault.js') ?>?v=space-4" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/talk-recognition.js') ?>?v=voice-1" defer></script>
-        <script src="<?= MochiPlaySite::path('mochi/talk.js') ?>?v=voice-1" defer></script>
+        <script src="<?= MochiPlaySite::path('mochi/talk.js') ?>?v=setup-1" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/writing.js') ?>?v=1" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/path.js') ?>?v=path-10" defer></script>
     <?php endif ?>
     <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=guide-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/math-voices.js') ?>?v=math-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=math-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=setup-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=fun-3"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>

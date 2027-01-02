@@ -56,6 +56,15 @@ final class MochiFamilySpace
                 case 'access':
                     $family->updateChildLogin($owner,$profile,(string)($input['username']??''),(string)($input['child_password']??''));
                     break;
+                case 'sound':
+                    $guide=$input['guide_voice']??null;
+                    $mic=$input['microphone']??'0';
+                    if (!in_array($guide,['0','1'],true) || !in_array($mic,['0','1'],true)) {
+                        throw new DomainException('Invalid sound settings.');
+                    }
+                    $this->db->prepare('UPDATE mochi_child_profiles SET guide_voice=?,microphone=? WHERE id=? AND owner_id=?')
+                        ->execute([(int)$guide,(int)$mic,$profile,$owner]);
+                    break;
                 case 'preferences':
                     unset($input['plan'],$input['child_password']);
                     $input['avatar']=$current['avatar'];

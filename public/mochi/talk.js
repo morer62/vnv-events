@@ -178,12 +178,29 @@
       }
     }
 
+    function practiceTogether() {
+      const title=make('h1',t('Repite conmigo','Say it with me'));
+      let index=0;
+      const word=make('div','','talk-word');
+      const next=make('button',t('Siguiente','Next'),'talk-go');
+      function prompt(){
+        word.textContent=words[index].word;
+        next.textContent=index===words.length-1?t('Terminar','Finish'):t('Siguiente','Next');
+        say(word.textContent);
+      }
+      next.onclick=()=>{if(++index<words.length) prompt();else exit();};
+      const repeat=make('button',t('Escuchar otra vez','Listen again'),'talk-repeat');
+      repeat.onclick=prompt;
+      back.hidden=false;
+      show(artwork('wave'),title,word,repeat,next);
+      if(words.length)prompt();
+      else exit();
+    }
+
     async function start() {
       go.disabled = true;
       if (!ui.microphone || !navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
-        back.hidden = false;
-        show(artwork('wave'), make('h1', t('Pídele a un adulto que active el micrófono en Ajustes.',
-          'Ask a grown-up to turn on the microphone in Settings.')));
+        practiceTogether();
         return;
       }
       show(artwork('wave'), make('h1', t('Mochi se está preparando…','Mochi is getting ready…')));
@@ -218,9 +235,8 @@
         if (!alive()) return;
         release();
         back.hidden = false;
-        const message = error.name === 'NotAllowedError' || error.name === 'NotFoundError'
-          ? t('Pídele a un adulto que permita usar el micrófono.', 'Ask a grown-up to allow microphone access.')
-          : t('Vamos a intentarlo juntos otra vez.', 'Let’s try together again.');
+        if (['NotAllowedError','NotFoundError'].includes(error.name)) return practiceTogether();
+        const message=t('Vamos a intentarlo juntos otra vez.', 'Let’s try together again.');
         go.disabled = false;
         go.textContent = t('Volver a intentar', 'Try again');
         show(artwork('wave'), make('h1', message), go);

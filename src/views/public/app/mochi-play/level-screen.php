@@ -38,7 +38,7 @@ header('Cache-Control: private, no-store');
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= $title ?> · Mochi</title>
     <link rel="stylesheet" href="<?= $base ?>levels.css?v=fun-3">
-    <script src="<?= $base ?>listen.js?v=guided" defer></script>
+    <script src="<?= $base ?>listen.js?v=setup-1" defer></script>
     <script src="<?= $base ?>friends.js?v=fun-3" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
     <script src="<?= $base ?>level-runtime.js?v=fun-3" defer></script>

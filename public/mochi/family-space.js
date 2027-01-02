@@ -74,6 +74,63 @@
       show(page.dataset.saved);
     }).catch(() => show(page.dataset.failed));
   }
+  const setup=document.querySelector('.sound-setup');
+  if (setup) {
+    const form=setup.querySelector('form');
+    const en=document.documentElement.lang==='en';
+    const t=(es,english)=>en?english:es;
+    const result=setup.querySelector('[data-sound-result]');
+    const mic=setup.querySelector('[data-test-mic]');
+    const hear=setup.querySelector('[data-listen]');
+    const enabled=form.querySelector('[name=microphone]');
+    const language=setup.dataset.language;
+    let attempt=0;
+    function cancel() {
+      attempt++;
+      window.MochiVoice.stop();
+      guide.stop();
+      mic.disabled=hear.disabled=false;
+      result.textContent='';
+    }
+    form.addEventListener('change',cancel);
+    window.addEventListener('pagehide',cancel);
+    hear.onclick=()=>{
+      cancel();
+      const turn=attempt;
+      const finish=ok=>{
+        if (attempt!==turn) return;
+        hear.disabled=false;
+        result.textContent=ok?t('¿Oíste a Mochi? Si no, sube el volumen de la tableta.','Did you hear Mochi? If not, turn up the tablet volume.'):t('Revisa el volumen y vuelve a tocar «Escuchar a Mochi».','Check the volume and tap “Hear Mochi” again.');
+      };
+      hear.disabled=true;
+      if (!guide.play(language,language==='en'?'Great job!':'¡Muy bien!',.8,1,finish)) finish(false);
+    };
+    mic.onclick=async()=>{
+      cancel();
+      if (!enabled.checked) {
+        enabled.checked=true;
+        enabled.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      const current=attempt;
+      mic.disabled=true;
+      result.textContent=t('Elige «Permitir» si aparece el aviso del navegador.','Choose “Allow” if your browser asks.');
+      let listening=false, failure='';
+      const heard=await window.MochiVoice.listen(true,20000,{
+        ready(){
+          if (current!==attempt) return;
+          listening=true;
+          result.textContent=t('Te escucho. Di «Hola, Mochi».','I’m listening. Say “Hello, Mochi”.');
+        },
+        error(name){failure=name;}
+      });
+      if (current!==attempt) return;
+      mic.disabled=false;
+      if (heard) result.textContent=t('¡Te escuché! El micrófono funciona en esta tableta.','I heard you! The microphone works on this tablet.');
+      else if (failure==='NotAllowedError') result.textContent=t('En el navegador, toca el icono junto a la dirección → Permisos → Micrófono → Permitir. Vuelve a probar.','In your browser, tap the icon next to the address → Permissions → Microphone → Allow. Try again.');
+      else if (failure==='NotFoundError') result.textContent=t('No encuentro un micrófono. Revisa la tableta y vuelve a probar.','No microphone found. Check the tablet and try again.');
+      else result.textContent=listening?t('No oí tu voz. Acércate y vuelve a probar.','I didn’t hear you. Move closer and try again.'):t('Revisa el permiso de micrófono de este sitio y vuelve a probar.','Check this site’s microphone permission and try again.');
+    };
+  }
   document.querySelectorAll('form[data-save]').forEach(form => {
     form.querySelectorAll('[data-ready]').forEach(field=>{field.disabled=false;});
     form.addEventListener('submit', event => { event.preventDefault(); save(form); });
