@@ -42,7 +42,7 @@
     const datos = progress;
     const pond = document.body.classList.contains('leap');
     const gameKey=document.body.dataset.game;
-    const newGame=['blocks','tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey);
+    const newGame=['blocks','color-balloons','tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey);
     const endless=newGame || ['brinca','fila'].includes(gameKey);
     const laps = !demo && !!datos.laps;
     if (laps && !place) place=datos.resume;

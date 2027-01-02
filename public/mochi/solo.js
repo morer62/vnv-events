@@ -61,7 +61,7 @@
   let stopFilm = null;
   const params = new URLSearchParams(location.search);
   let initialView = params.get('view');
-  let requestedGame = child && ['blocks','tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
+  let requestedGame = child && ['blocks','color-balloons','tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua','paint','write','numbers','science'].includes(params.get('play')) ? params.get('play') : null;
   let connectionLost = false;
   let leaving = false;
   let retryDelay = 3000;
@@ -476,7 +476,7 @@
         if (alertNow || state?.pause) frame.inert=true;
         send({type:'init',demo,progress:demo?{n:1,e:{},f:{}}:state.game_map,
           settings:demo?{volume:65,calm:false}:state.settings,
-          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','blocks','tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(game))});
+          place:demo?null:gamePlace,voice:!demo && state.settings.microphone && (state.can_listen || ['brinca','fila','blocks','color-balloons','tubos','autobuses','vuelta','neon','aventura','encierra','arcoiris','flight','fruit','buddies','pandilla','memoria','lengua'].includes(game))});
       } else if (type==='loading' && Number.isInteger(percent) && percent>0 && percent<100) {
         loader.advance(percent);
       } else if (type==='loaded') {

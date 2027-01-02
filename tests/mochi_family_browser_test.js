@@ -509,7 +509,7 @@ async function create(p,name){
       assert((await exited).ok());
       assert.equal(await child.locator('iframe').count(),0);
     } else await game.locator('#volver').click();
-    if (!['blocks','tubos','autobuses','vuelta','arcoiris','neon','encierra','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey)) {
+    if (!['blocks','color-balloons','tubos','autobuses','vuelta','arcoiris','neon','encierra','flight','fruit','buddies','pandilla','memoria','lengua'].includes(gameKey)) {
       if (gameKey==='aventura') await game.locator('body.menu #jugar').waitFor();
       await game.locator('#volver').click();
     }

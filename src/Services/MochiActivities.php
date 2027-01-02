@@ -22,9 +22,9 @@ final class MochiActivities
 
     public function __construct(private PDO $db) {}
 
-    private const PUZZLES=['tubos','autobuses','vuelta'];
-    public const ENDLESS=['tubos','autobuses','vuelta','pandilla','memoria','lengua','brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies','blocks'];
-    public const LAPS=['cars','bouncing-ball','color-balloons','leap','stars'];
+    private const PUZZLES=['tubos','autobuses','vuelta','color-balloons'];
+    public const ENDLESS=['tubos','autobuses','vuelta','pandilla','memoria','lengua','brinca','fila','neon','aventura','encierra','arcoiris','flight','fruit','buddies','blocks','color-balloons'];
+    public const LAPS=['cars','bouncing-ball','leap','stars'];
     private const ACCESSORY_STARS=[0,60,120,220,350,500,700,1000,1400,2000,3000,4500,6500,9000,12000];
     private const FRIEND_STARS=[0,30,80,150,250,400,600,850,1200,1600,0];
 
@@ -33,7 +33,7 @@ final class MochiActivities
         'pandilla'=>0,'memoria'=>0,'lengua'=>0,
         'brinca'=>0,'fila'=>0,'neon'=>0,'aventura'=>0,'encierra'=>0,'arcoiris'=>0,'fruit'=>0,'buddies'=>0,
         'cars'=>20,'leap'=>0,'flight'=>0,'blocks'=>0,
-        'bouncing-ball'=>20,'color-balloons'=>20,'stars'=>0,
+        'bouncing-ball'=>20,'color-balloons'=>0,'stars'=>0,
     ];
 
     public function progress(int $profile): array
@@ -53,7 +53,7 @@ final class MochiActivities
         foreach ($q as $row) {
             $completed=(int)$row['level']-1;
             $stars=(int)$row['stars'];
-            if (in_array($row['game'],['flight','blocks'],true)) {
+            if (in_array($row['game'],['flight','blocks','color-balloons'],true)) {
                 $legacy=$this->db->prepare('SELECT SUM(stars) FROM mochi_game_levels WHERE profile_id=? AND game=?');
                 $legacy->execute([$profile,$row['game']]);
                 $stars+=(int)$legacy->fetchColumn();
@@ -91,7 +91,7 @@ final class MochiActivities
         $map=['n'=>(int)($levels[$game]??$row['level']??1),'e'=>(object)($details['e']??[]),'f'=>(object)[],
             'r'=>(int)($row['record']??0),'checkpoint'=>(int)($row['checkpoint']??0),
             'playing'=>(int)($row['playing']??0)]+$this->friends($profile);
-        if (in_array($game,['flight','blocks'],true)) {
+        if (in_array($game,['flight','blocks','color-balloons'],true)) {
             // Keep older wins on the map without adding their stars to the new balance.
             $legacy=$this->db->prepare('SELECT level,stars FROM mochi_game_levels WHERE profile_id=? AND game=? AND stars>0');
             $legacy->execute([$profile,$game]);
