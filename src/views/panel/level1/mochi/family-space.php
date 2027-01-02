@@ -107,7 +107,7 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
         <script defer src="<?= $url('mochi/family-videos.js?v=collections-1') ?>"></script>
     <?php endif ?>
     <?php $voiceAssets=\App\Services\MochiVoiceChoice::assets(); ?>
-    <script defer src="<?= $url('mochi/voz.js?v=voice-2&voice='.$voiceAssets['voice']) ?>"></script>
+    <script defer src="<?= $url('mochi/voz.js?v=voice-3&voice='.$voiceAssets['voice']) ?>"></script>
     <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=collections-1') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>

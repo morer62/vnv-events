@@ -22,7 +22,7 @@ if (preg_match('~^/(?:manifest\.webmanifest|mochi-(?:worker|pwa)\.js|(?:mochi-(?
     exit;
 }
 if (preg_match('~^/mochi/videos/(?:episode-[0-9]+-[01]|semana-[1-7]|animales(?:-muestra)?)\.mp4$~D',$path)) {http_response_code(403);exit;}
-if (preg_match('~^/(?:mochi/(?:[a-z-]+\.woff2|art/[a-z0-9-]+\.(?:webp|png))|mochi/(?:[a-z-]+\.(?:js|css|png)|(?:audio|games)/[a-z0-9-]+\.(?:mp3|png)|videos/[a-z0-9-]+\.(?:mp4|png|vtt))|template/css/app\.css|assets/css/vnv-panel\.css)$~D',$path)
+if (preg_match('~^/(?:mochi/(?:[a-z-]+\.woff2|art/[a-z0-9-]+\.(?:webp|png))|mochi/(?:voces(?:-(?:coral|shimmer|cedar))?\.json|[a-z-]+\.(?:js|css|png)|(?:audio|games)/[a-z0-9-]+\.(?:mp3|png)|videos/[a-z0-9-]+\.(?:mp4|png|vtt))|template/css/app\.css|assets/css/vnv-panel\.css)$~D',$path)
     && is_file($root . '/public' . $path)) {
     return false;
 }

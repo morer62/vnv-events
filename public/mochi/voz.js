@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const script = new URL(document.currentScript.src);
+  const script = new URL(document.currentScript.src || 'mochi/voz.js', location.href);
   const base = new URL('.', script);
   const voice = script.searchParams.get('voice') || 'marin';
   const suffix = voice === 'marin' ? '' : '-' + voice;

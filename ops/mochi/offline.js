@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-voice-2';
+const cacheName = 'mochi-player-voice-3';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['tubos','autobuses','vuelta','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
@@ -22,7 +22,7 @@ async function prepare(lang,files) {
   const cache = await caches.open(cacheName);
   const voice = files.map(file=>new URL(file,assets)).find(file=>file.pathname.endsWith('/voz.js'))?.searchParams.get('voice')||'marin';
   const suffix=voice==='marin'?'':'-'+voice;
-  const paths = [...files,'audio/'+voice+'-'+lang+'.mp3?v=marin-1','voces'+suffix+'.json?v=marin-1','solo.js?v=collections-1','weekly.js?v=collections-1','theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
+  const paths = [...files,'voz.js?v=voice-3','audio/'+voice+'-'+lang+'.mp3?v=marin-1','voces'+suffix+'.json?v=marin-1','solo.js?v=collections-1','weekly.js?v=collections-1','theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
     'math-lessons.js?v=math-1','math-voices'+suffix+'.js?v=marin-1','guide.js?v=voice-2','family-pause.js?v=marin-1','routines.css?v=fit-1','workshop.css?v=spell-1','draw-art.js?v=4','coloring-pages.js?v=color-2','paint-films.js?v=color-2','writing.js?v=1','workshop.js?v=spell-1',
     'levels.css?v=fun-4','listen.js?v=setup-1','friends.js?v=fun-4','level-runtime.js?v=fun-4',
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',

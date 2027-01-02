@@ -33,7 +33,7 @@ header('Cache-Control: private, no-store');
 <!doctype html>
 <html lang="<?= $english ? 'en' : 'es' ?>">
 <head>
-    <script defer src="<?= $base ?>voz.js?v=marin-1"></script>
+    <script defer src="<?= $base ?>voz.js?v=voice-3"></script>
     <?php require dirname(__DIR__,3).'/mochi-pwa.php'; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

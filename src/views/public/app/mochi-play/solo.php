@@ -40,7 +40,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=collections-1">
     <?php $voiceAssets=\App\Services\MochiVoiceChoice::assets(); ?>
-    <script src="<?= MochiPlaySite::path('mochi/voz.js') ?>?v=voice-2&amp;voice=<?= $voiceAssets['voice'] ?>" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/voz.js') ?>?v=voice-3&amp;voice=<?= $voiceAssets['voice'] ?>" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=speech-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=setup-1" defer></script>
