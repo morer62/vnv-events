@@ -39,7 +39,8 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=collections-1">
-    <script src="<?= MochiPlaySite::path('mochi/voz.js') ?>?v=marin-1" defer></script>
+    <?php $voiceAssets=\App\Services\MochiVoiceChoice::assets(); ?>
+    <script src="<?= MochiPlaySite::path('mochi/voz.js') ?>?v=voice-2&amp;voice=<?= $voiceAssets['voice'] ?>" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=speech-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/listen.js') ?>?v=setup-1" defer></script>
@@ -70,9 +71,9 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
         <script src="<?= MochiPlaySite::path('mochi/writing.js') ?>?v=1" defer></script>
         <script src="<?= MochiPlaySite::path('mochi/path.js') ?>?v=path-10" defer></script>
     <?php endif ?>
-    <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=marin-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/math-voices.js') ?>?v=marin-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=marin-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/'.$voiceAssets['guide']) ?>?v=marin-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/'.$voiceAssets['math']) ?>?v=marin-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=voice-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=collections-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>

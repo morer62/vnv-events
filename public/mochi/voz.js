@@ -1,11 +1,14 @@
 (() => {
   'use strict';
-  const base = new URL('.', document.currentScript.src);
+  const script = new URL(document.currentScript.src);
+  const base = new URL('.', script);
+  const voice = script.searchParams.get('voice') || 'marin';
+  const suffix = voice === 'marin' ? '' : '-' + voice;
   const clave = (text, lang) => (lang === 'en' ? 'en' : 'es') + '|' + text.normalize('NFC').toLowerCase()
     .replace(/[¡!¿?.,;:«»"“”()…]/g, '').replace(/\s+/g, ' ').trim();
   let index, player, bell, timer;
   const load = () => {
-    if (!index) index = fetch(new URL('voces.json?v=marin-1', base))
+    if (!index) index = fetch(new URL('voces' + suffix + '.json?v=marin-1', base))
       .then(r => r.ok ? r.json() : {}).catch(() => ({}));
     return index;
   };
@@ -48,5 +51,6 @@
   function di(text, lang, options = {}) {
     return new Promise(done => play(text, lang, {...options, rate: options.lento ? .85 : 1, done}));
   }
-  window.MochiVoz = {clave, calla, play, di, carga: load, missing};
+  window.MochiVoz = {clave, calla, play, di, carga: load, missing, voice, suffix};
+  if (script.searchParams.has('voice')) load();
 })();

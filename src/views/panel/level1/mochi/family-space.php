@@ -106,7 +106,8 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=collections-1') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=collections-1') ?>"></script>
     <?php endif ?>
-    <script defer src="<?= $url('mochi/voz.js?v=marin-1') ?>"></script>
+    <?php $voiceAssets=\App\Services\MochiVoiceChoice::assets(); ?>
+    <script defer src="<?= $url('mochi/voz.js?v=voice-2&voice='.$voiceAssets['voice']) ?>"></script>
     <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=collections-1') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
@@ -115,8 +116,8 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
         <script defer src="<?= $url('mochi/routines.js?v=space-4') ?>"></script>
     <?php endif ?>
     <script defer src="<?= $url('mochi/talk-vault.js?v=space-4') ?>"></script>
-    <script defer src="<?= $url('mochi/guide-voices.js?v=marin-1') ?>"></script>
-    <script defer src="<?= $url('mochi/guide.js?v=marin-1') ?>"></script>
+    <script defer src="<?= $url('mochi/'.$voiceAssets['guide'].'?v=marin-1') ?>"></script>
+    <script defer src="<?= $url('mochi/guide.js?v=voice-2') ?>"></script>
     <?php if ($section==='child'): ?><script defer src="<?= $url('mochi/listen.js?v=setup-1') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/family-space.js?v=marin-1') ?>"></script>
 </head>

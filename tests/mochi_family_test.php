@@ -98,6 +98,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-videos.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-approvals.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-lists.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-collections.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/voice-choice.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/video-suggestions.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-space.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/family-talk.sql'));

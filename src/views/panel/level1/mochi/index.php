@@ -63,7 +63,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     try {
         $action = (string)($_POST['action'] ?? '');
         $profileId = (int)($_POST['profile_id'] ?? 0);
-        if ($inSpace && $action==='space-pause') {
+        if ($admin && !$inSpace && $action==='choose-voice') {
+            \App\Services\MochiVoiceChoice::request($ownerId,(string)($_POST['voice']??''));
+            $notice=$panelText('Selección guardada.','Selection saved.');
+        } elseif ($inSpace && $action==='space-pause') {
             (new \App\Services\MochiRoutines((new \App\Repositories\Connection())->pdo()))->setPause($ownerId,$profileId,$_POST);
             $notice=($_POST['command']??'')==='pause'?$panelText('Pausa activada.','Pause activated.'):$panelText('Mochi puede continuar.','Mochi can continue.');
         } elseif ($inSpace && $action==='space-path') {
@@ -220,6 +223,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             exit;
         }
         $anchor = match ($action) {
+            'choose-voice'=>'#mochi-voice',
             'book','publish-book'=>'#books',
             'new-template','publish-template'=>'#drawings',
             'episode' => '#programs',
@@ -320,7 +324,7 @@ if ($families) {
 if ($admin) {
     $videoTotals=$library->totals();
     $navigation[$panelText('Mi familia', 'My family')][] = [$panel.'?space=&amp;lang='.$videoLanguage,$panelText('Mis hijos','My kids'),'family'];
-    $navigation[$panelText('Administración', 'Administration')] = [['#families', $panelText('Familias', 'Families'), 'family'],['#home-totals',$panelText('Inicio público', 'Public homepage'),'home'],['#programs',$panelText('Plan de Mochi', 'Mochi’s program'),'videos'],['#books',$panelText('Cuentos', 'Stories'),'book'],['#drawings',$panelText('Dibujar', 'Drawing'),'family']];
+    $navigation[$panelText('Administración', 'Administration')] = [['#families', $panelText('Familias', 'Families'), 'family'],['#mochi-voice',$panelText('La voz de Mochi','Mochi’s voice'),'videos'],['#home-totals',$panelText('Inicio público', 'Public homepage'),'home'],['#programs',$panelText('Plan de Mochi', 'Mochi’s program'),'videos'],['#books',$panelText('Cuentos', 'Stories'),'book'],['#drawings',$panelText('Dibujar', 'Drawing'),'family']];
 }
 ?>
 <!doctype html>
@@ -460,6 +464,7 @@ if ($admin) {
                         </tbody>
                     </table></div>
                 </section>
+                <?php require __DIR__.'/voice.php'; ?>
                 <?php require __DIR__.'/programs.php'; ?>
                 <?php require __DIR__.'/science-projects.php'; ?>
                 <?php require __DIR__.'/drawings.php'; ?>

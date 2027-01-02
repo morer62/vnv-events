@@ -1,0 +1,5118 @@
+{
+ "es": [
+  [
+   0,
+   "¡Hola! Soy Mochi."
+  ],
+  [
+   1.62292,
+   "¡Qué alegría verte!"
+  ],
+  [
+   3.00608,
+   "¡Muy bien!"
+  ],
+  [
+   3.99912,
+   "¡Vamos a jugar!"
+  ],
+  [
+   5.51467,
+   "0"
+  ],
+  [
+   6.03854,
+   "1"
+  ],
+  [
+   6.50525,
+   "2"
+  ],
+  [
+   7.12913,
+   "3"
+  ],
+  [
+   7.68946,
+   "4"
+  ],
+  [
+   8.23171,
+   "5"
+  ],
+  [
+   8.89492,
+   "6"
+  ],
+  [
+   9.58617,
+   "7"
+  ],
+  [
+   10.31783,
+   "8"
+  ],
+  [
+   10.74775,
+   "9"
+  ],
+  [
+   11.34083,
+   "10"
+  ],
+  [
+   12.0445,
+   "11"
+  ],
+  [
+   12.6245,
+   "12"
+  ],
+  [
+   13.18808,
+   "13"
+  ],
+  [
+   13.93721,
+   "14"
+  ],
+  [
+   14.65008,
+   "15"
+  ],
+  [
+   15.32921,
+   "16"
+  ],
+  [
+   16.34004,
+   "17"
+  ],
+  [
+   17.22587,
+   "18"
+  ],
+  [
+   18.19421,
+   "19"
+  ],
+  [
+   19.07592,
+   "20"
+  ],
+  [
+   19.77117,
+   "30"
+  ],
+  [
+   20.42546,
+   "40"
+  ],
+  [
+   21.26379,
+   "50"
+  ],
+  [
+   22.22592,
+   "60"
+  ],
+  [
+   23.03679,
+   "70"
+  ],
+  [
+   23.78921,
+   "80"
+  ],
+  [
+   24.65821,
+   "90"
+  ],
+  [
+   25.49963,
+   "100"
+  ],
+  [
+   26.023,
+   "200"
+  ],
+  [
+   26.96517,
+   "300"
+  ],
+  [
+   27.95583,
+   "400"
+  ],
+  [
+   29.06554,
+   "500"
+  ],
+  [
+   30.00358,
+   "600"
+  ],
+  [
+   31.16142,
+   "700"
+  ],
+  [
+   32.37892,
+   "800"
+  ],
+  [
+   33.31587,
+   "900"
+  ],
+  [
+   34.47313,
+   "pelota saltarina"
+  ],
+  [
+   35.73954,
+   "carrito saltador"
+  ],
+  [
+   37.07167,
+   "globos de colores"
+  ],
+  [
+   38.56742,
+   "carrera de carriles"
+  ],
+  [
+   40.076,
+   "verde"
+  ],
+  [
+   40.71842,
+   "rojo"
+  ],
+  [
+   41.40021,
+   "azul"
+  ],
+  [
+   42.06775,
+   "amarillo"
+  ],
+  [
+   42.84167,
+   "izquierda"
+  ],
+  [
+   43.70679,
+   "derecha"
+  ],
+  [
+   44.36733,
+   "pandilla mochi"
+  ],
+  [
+   45.75079,
+   "elige la puerta que da más"
+  ],
+  [
+   47.89258,
+   "memoria de mochi"
+  ],
+  [
+   49.02396,
+   "encuentra las parejas"
+  ],
+  [
+   50.66938,
+   "la lengua de mochi"
+  ],
+  [
+   52.27746,
+   "balancéate y tumba la torre"
+  ],
+  [
+   54.45733,
+   "bolita arcoíris"
+  ],
+  [
+   56.23325,
+   "rebota, pinta y descubre la canción"
+  ],
+  [
+   59.24612,
+   "fruta pum"
+  ],
+  [
+   60.38642,
+   "junta tres frutas iguales"
+  ],
+  [
+   62.37062,
+   "bloquecitos"
+  ],
+  [
+   63.35642,
+   "gira las piezas y llena filas"
+  ],
+  [
+   66.0295,
+   "brinca mochi"
+  ],
+  [
+   67.28742,
+   "carritos neón"
+  ],
+  [
+   68.72129,
+   "corre al ritmo de la música"
+  ],
+  [
+   70.36496,
+   "la aventura de mochi"
+  ],
+  [
+   71.89417,
+   "corre, salta y abre regalos"
+  ],
+  [
+   74.33971,
+   "vuelo de mochi"
+  ],
+  [
+   75.75987,
+   "la fila de amigos"
+  ],
+  [
+   77.20337,
+   "encierra la bolita"
+  ],
+  [
+   78.69708,
+   "llena la figura sin que te toquen"
+  ],
+  [
+   81.42746,
+   "salta hojas"
+  ],
+  [
+   82.59996,
+   "carritos"
+  ],
+  [
+   83.45833,
+   "vamos"
+  ],
+  [
+   84.16362,
+   "rompebloques"
+  ],
+  [
+   85.39096,
+   "más"
+  ],
+  [
+   86.02929,
+   "salta"
+  ],
+  [
+   86.6245,
+   "fiesta de globos"
+  ],
+  [
+   88.07988,
+   "pum"
+  ],
+  [
+   88.65438,
+   "patrulla estelar"
+  ],
+  [
+   90.29433,
+   "luz"
+  ],
+  [
+   90.94046,
+   "colorear"
+  ],
+  [
+   91.78458,
+   "escribir"
+  ],
+  [
+   92.66192,
+   "números"
+  ],
+  [
+   93.39521,
+   "ciencias"
+  ],
+  [
+   94.40125,
+   "música"
+  ],
+  [
+   95.09404,
+   "manzana"
+  ],
+  [
+   95.95092,
+   "plátano"
+  ],
+  [
+   96.75046,
+   "fresa"
+  ],
+  [
+   97.376,
+   "naranja"
+  ],
+  [
+   98.22113,
+   "uva"
+  ],
+  [
+   98.68029,
+   "pera"
+  ],
+  [
+   99.13304,
+   "sandía"
+  ],
+  [
+   99.98937,
+   "piña"
+  ],
+  [
+   100.48483,
+   "toca una tecla"
+  ],
+  [
+   101.71988,
+   "qué alegría verte! ¿jugamos"
+  ],
+  [
+   104.01758,
+   "elige una de las tarjetas de abajo y juguemos juntos"
+  ],
+  [
+   107.49558,
+   "qué bien jugaste! mochi va a descansar"
+  ],
+  [
+   111.04133,
+   "para salir, un adulto debe escribir su contraseña"
+  ],
+  [
+   114.43775,
+   "vamos a movernos un poquito"
+  ],
+  [
+   116.70608,
+   "elige un juego"
+  ],
+  [
+   118.089,
+   "una pausa"
+  ],
+  [
+   119.0765,
+   "volvemos en un momento"
+  ],
+  [
+   120.60554,
+   "hasta pronto"
+  ],
+  [
+   121.43571,
+   "terminamos por hoy"
+  ],
+  [
+   122.61608,
+   "lo lograste"
+  ],
+  [
+   123.60883,
+   "tu dibujo quedó guardado"
+  ],
+  [
+   125.13883,
+   "qué te apetece hacer"
+  ],
+  [
+   126.63625,
+   "jugamos otra vez"
+  ],
+  [
+   127.89658,
+   "cuál vemos"
+  ],
+  [
+   128.9725,
+   "otro cuento"
+  ],
+  [
+   129.93396,
+   "qué hacemos ahora"
+  ],
+  [
+   131.37267,
+   "seguimos aquí"
+  ],
+  [
+   132.34871,
+   "ahora tú"
+  ],
+  [
+   133.30579,
+   "ahora dila tú"
+  ],
+  [
+   134.54567,
+   "la decimos juntos"
+  ],
+  [
+   136.71367,
+   "no te oí. acércate un poquito"
+  ],
+  [
+   139.09642,
+   "así la dijiste tú"
+  ],
+  [
+   140.57321,
+   "buen intento! ahora óyela así"
+  ],
+  [
+   143.3835,
+   "inténtalo otra vez"
+  ],
+  [
+   145.25671,
+   "genial! te falta 1 palabra"
+  ],
+  [
+   147.68717,
+   "genial"
+  ],
+  [
+   148.56913,
+   "a jugar"
+  ],
+  [
+   149.38637,
+   "decimos más palabras"
+  ],
+  [
+   151.08587,
+   "yo digo una palabra y tú la repites"
+  ],
+  [
+   153.99138,
+   "qué dibujamos hoy"
+  ],
+  [
+   155.22088,
+   "mis dibujos"
+  ],
+  [
+   156.34633,
+   "inténtalo de nuevo"
+  ],
+  [
+   157.82712,
+   "vamos a pintar"
+  ],
+  [
+   159.2685,
+   "deshacer"
+  ],
+  [
+   160.24038,
+   "listo"
+  ],
+  [
+   160.84833,
+   "qué color quieres"
+  ],
+  [
+   162.17933,
+   "pincel mágico"
+  ],
+  [
+   163.60358,
+   "qué lindo! ¿qué es"
+  ],
+  [
+   165.17858,
+   "está vivo"
+  ],
+  [
+   166.04375,
+   "ya está en tus dibujos"
+  ],
+  [
+   168.444,
+   "borrador"
+  ],
+  [
+   169.3135,
+   "grosor"
+  ],
+  [
+   170.112,
+   "pista"
+  ],
+  [
+   170.62108,
+   "repasar el dibujo"
+  ],
+  [
+   171.74912,
+   "a pintar"
+  ],
+  [
+   172.53992,
+   "ya está en tu libro"
+  ],
+  [
+   173.80817,
+   "lo escribiste! ahora dilo conmigo"
+  ],
+  [
+   176.22046,
+   "vamos a escribir"
+  ],
+  [
+   177.49029,
+   "cuántos hay"
+  ],
+  [
+   178.52067,
+   "dónde hay más"
+  ],
+  [
+   179.77867,
+   "cuántos son en total"
+  ],
+  [
+   181.51271,
+   "cuántos faltan para llegar a 10"
+  ],
+  [
+   183.62104,
+   "mira bien. ¿cuál tiene más"
+  ],
+  [
+   185.84308,
+   "dile a tu papá o a tu mamá: ¡vamos a hacer un experimento"
+  ],
+  [
+   189.67671,
+   "es hora de bañarse"
+  ],
+  [
+   191.31029,
+   "bájate la ropa"
+  ],
+  [
+   192.60362,
+   "siéntate en el inodoro"
+  ],
+  [
+   194.23642,
+   "haz pipí con calma"
+  ],
+  [
+   195.91396,
+   "haz popó con calma. no hay apuro"
+  ],
+  [
+   198.643,
+   "límpiate con papel. si necesitas ayuda, llama a un adulto"
+  ],
+  [
+   202.83863,
+   "súbete la ropa y baja el agua"
+  ],
+  [
+   204.81733,
+   "lávate las manos con jabón"
+  ],
+  [
+   207.02763,
+   "ve tranquilo"
+  ],
+  [
+   208.20471,
+   "muy bien"
+  ],
+  [
+   208.98817,
+   "ja, ja, ja"
+  ],
+  [
+   210.59533,
+   "videos"
+  ],
+  [
+   211.43529,
+   "videos de la semana"
+  ],
+  [
+   213.13117,
+   "aventuras"
+  ],
+  [
+   214.02675,
+   "a qué jugamos"
+  ],
+  [
+   215.31342,
+   "cuentacuentos"
+  ],
+  [
+   216.47183,
+   "qué cuento leemos hoy"
+  ],
+  [
+   218.558,
+   "mi taller"
+  ],
+  [
+   219.45863,
+   "qué creamos hoy"
+  ],
+  [
+   220.41492,
+   "rana"
+  ],
+  [
+   221.02825,
+   "conejo"
+  ],
+  [
+   221.84008,
+   "gato"
+  ],
+  [
+   222.44712,
+   "oso"
+  ],
+  [
+   223.01842,
+   "panda"
+  ],
+  [
+   223.5765,
+   "pulpo"
+  ],
+  [
+   224.21167,
+   "dragón"
+  ],
+  [
+   225.09442,
+   "robot"
+  ],
+  [
+   225.84467,
+   "pingüino"
+  ],
+  [
+   226.62588,
+   "vaca"
+  ],
+  [
+   227.20875,
+   "árbol"
+  ],
+  [
+   227.83808,
+   "palmera"
+  ],
+  [
+   228.45154,
+   "helado"
+  ],
+  [
+   229.07896,
+   "muñeco de nieve"
+  ],
+  [
+   230.35804,
+   "estrella"
+  ],
+  [
+   231.29317,
+   "sombrilla"
+  ],
+  [
+   232.27187,
+   "paleta"
+  ],
+  [
+   232.9765,
+   "a desayunar! deja la tableta y ve a la mesa"
+  ],
+  [
+   236.34008,
+   "a almorzar! deja la tableta y ve a la mesa"
+  ],
+  [
+   239.56917,
+   "a cenar en familia! deja la tableta. cuéntales qué hiciste hoy"
+  ],
+  [
+   244.37367,
+   "vamos al baño! ¿pipí o popó"
+  ],
+  [
+   247.56088,
+   "es hora de hablar! primero hablamos y después jugamos"
+  ],
+  [
+   251.46113,
+   "es hora de dormir. dile a tu papá o a tu mamá que te cuente un cuento"
+  ],
+  [
+   255.64462,
+   "anaranjado"
+  ],
+  [
+   256.49388,
+   "morado"
+  ],
+  [
+   257.19471,
+   "rosado"
+  ],
+  [
+   257.924,
+   "marrón"
+  ],
+  [
+   258.727,
+   "negro"
+  ],
+  [
+   259.32088,
+   "blanco"
+  ],
+  [
+   260.02633,
+   "pez"
+  ],
+  [
+   260.62375,
+   "luna"
+  ],
+  [
+   261.27804,
+   "pato"
+  ],
+  [
+   261.73592,
+   "casa"
+  ],
+  [
+   262.32342,
+   "carro"
+  ],
+  [
+   262.83,
+   "nube"
+  ],
+  [
+   263.77192,
+   "corona"
+  ],
+  [
+   264.42158,
+   "barco"
+  ],
+  [
+   265.07612,
+   "cohete"
+  ],
+  [
+   265.76033,
+   "la cola"
+  ],
+  [
+   266.49617,
+   "la aleta de arriba"
+  ],
+  [
+   268.27521,
+   "la aleta de abajo"
+  ],
+  [
+   269.89125,
+   "la cabeza"
+  ],
+  [
+   270.73604,
+   "la primera raya"
+  ],
+  [
+   272.23108,
+   "la segunda raya"
+  ],
+  [
+   273.92133,
+   "la tercera raya"
+  ],
+  [
+   275.2135,
+   "el cuerpo"
+  ],
+  [
+   276.0535,
+   "la ventana de atrás"
+  ],
+  [
+   277.67554,
+   "la ventana de adelante"
+  ],
+  [
+   279.28375,
+   "el carro"
+  ],
+  [
+   280.12408,
+   "la luz"
+  ],
+  [
+   280.88246,
+   "el tallo"
+  ],
+  [
+   281.73054,
+   "la hoja"
+  ],
+  [
+   282.59271,
+   "la otra hoja"
+  ],
+  [
+   283.57258,
+   "la llama"
+  ],
+  [
+   284.36842,
+   "el ala izquierda"
+  ],
+  [
+   285.96425,
+   "el ala derecha"
+  ],
+  [
+   287.42067,
+   "la punta"
+  ],
+  [
+   288.41417,
+   "la base"
+  ],
+  [
+   289.14058,
+   "la oreja izquierda"
+  ],
+  [
+   290.62658,
+   "la oreja derecha"
+  ],
+  [
+   292.11542,
+   "el collar"
+  ],
+  [
+   293.09825,
+   "la trompa"
+  ],
+  [
+   293.96042,
+   "la cabina"
+  ],
+  [
+   294.83946,
+   "el techo"
+  ],
+  [
+   295.64446,
+   "la chimenea"
+  ],
+  [
+   296.58546,
+   "el tren"
+  ],
+  [
+   297.48521,
+   "la ventana"
+  ],
+  [
+   298.43104,
+   "la vela grande"
+  ],
+  [
+   299.601,
+   "la vela pequeña"
+  ],
+  [
+   300.84471,
+   "el barco"
+  ],
+  [
+   301.68442,
+   "la bandera"
+  ],
+  [
+   302.51954,
+   "el ala de arriba"
+  ],
+  [
+   303.59417,
+   "el ala de abajo"
+  ],
+  [
+   305.0045,
+   "la caja"
+  ],
+  [
+   305.86096,
+   "el tronco"
+  ],
+  [
+   306.71312,
+   "la franja"
+  ],
+  [
+   307.54883,
+   "la luna"
+  ],
+  [
+   308.29467,
+   "el queso"
+  ],
+  [
+   309.09321,
+   "la orilla"
+  ],
+  [
+   309.95846,
+   "el cono"
+  ],
+  [
+   310.74,
+   "la manzana"
+  ],
+  [
+   311.60317,
+   "la banana"
+  ],
+  [
+   312.54471,
+   "la cáscara"
+  ],
+  [
+   313.52629,
+   "el pastel"
+  ],
+  [
+   314.514,
+   "la crema"
+  ],
+  [
+   315.28429,
+   "la vela"
+  ],
+  [
+   316.06042,
+   "el molde"
+  ],
+  [
+   316.84692,
+   "el zapatero y los duendes"
+  ],
+  [
+   319.03742,
+   "el patito feo"
+  ],
+  [
+   320.39046,
+   "los músicos de bremen"
+  ],
+  [
+   321.96667,
+   "la princesa y el guisante"
+  ],
+  [
+   324.21033,
+   "pulgarcita"
+  ],
+  [
+   325.19033,
+   "el león y el ratón"
+  ],
+  [
+   327.27229,
+   "la oca de oro"
+  ],
+  [
+   328.46812,
+   "el ruiseñor"
+  ],
+  [
+   329.54321,
+   "las doce princesas bailarinas"
+  ],
+  [
+   331.899,
+   "el ratón de campo y el ratón de ciudad"
+  ],
+  [
+   334.91796,
+   "la tortuga y la liebre"
+  ],
+  [
+   336.59725,
+   "blancanieves"
+  ],
+  [
+   337.70583,
+   "una semilla despierta con agua. mírala crecer durante una semana"
+  ],
+  [
+   342.73067,
+   "nuestro semillero. una semilla despierta con agua. mírala crecer durante una semana"
+  ],
+  [
+   349.65521,
+   "adivina primero y pruébalo después"
+  ],
+  [
+   351.89658,
+   "flota o se hunde?. adivina primero y pruébalo después"
+  ],
+  [
+   356.10462,
+   "dos colores viajan por el papel y se encuentran"
+  ],
+  [
+   359.43467,
+   "el agua que camina. dos colores viajan por el papel y se encuentran"
+  ],
+  [
+   365.11737,
+   "dibuja la misma sombra tres veces en un día"
+  ],
+  [
+   368.36354,
+   "mi sombra cambia. dibuja la misma sombra tres veces en un día"
+  ],
+  [
+   372.98804,
+   "qué hace que un carrito llegue más lejos"
+  ],
+  [
+   375.38963,
+   "la rampa de carritos. ¿qué hace que un carrito llegue más lejos"
+  ],
+  [
+   380.19187,
+   "haz un instrumento y mira cómo tiembla el sonido"
+  ],
+  [
+   383.23275,
+   "la guitarra de cajita. haz un instrumento y mira cómo tiembla el sonido"
+  ],
+  [
+   387.89129,
+   "dónde se derrite más rápido"
+  ],
+  [
+   389.95104,
+   "la carrera del hielo. ¿dónde se derrite más rápido"
+  ],
+  [
+   393.26454,
+   "cierra los ojos y descubre qué suena"
+  ],
+  [
+   396.45821,
+   "detective de sonidos. cierra los ojos y descubre qué suena"
+  ],
+  [
+   401.03112,
+   "la merienda"
+  ],
+  [
+   401.8945,
+   "quiero más agua"
+  ],
+  [
+   403.36237,
+   "banana"
+  ],
+  [
+   403.99858,
+   "agua"
+  ],
+  [
+   404.94137,
+   "quiero"
+  ],
+  [
+   405.42629,
+   "los colores de la mesa"
+  ],
+  [
+   406.91337,
+   "mira, es rojo"
+  ],
+  [
+   408.87854,
+   "mira"
+  ],
+  [
+   409.49717,
+   "comer y beber"
+  ],
+  [
+   410.64129,
+   "quiero comer pan"
+  ],
+  [
+   411.83554,
+   "pan"
+  ],
+  [
+   412.20117,
+   "leche"
+  ],
+  [
+   412.77771,
+   "vaso"
+  ],
+  [
+   413.42633,
+   "comer"
+  ],
+  [
+   414.06521,
+   "beber"
+  ],
+  [
+   414.74171,
+   "pedir con cariño"
+  ],
+  [
+   415.90008,
+   "ayuda, por favor"
+  ],
+  [
+   417.60363,
+   "ayuda"
+  ],
+  [
+   418.24233,
+   "dame"
+  ],
+  [
+   418.72463,
+   "abre"
+  ],
+  [
+   419.20142,
+   "por favor"
+  ],
+  [
+   419.93912,
+   "gracias"
+  ],
+  [
+   420.74442,
+   "tamaños y cantidades"
+  ],
+  [
+   422.71858,
+   "quiero el grande"
+  ],
+  [
+   424.09779,
+   "grande"
+  ],
+  [
+   424.82829,
+   "pequeño"
+  ],
+  [
+   425.42742,
+   "uno"
+  ],
+  [
+   425.85758,
+   "dos"
+  ],
+  [
+   426.52621,
+   "mucho"
+  ],
+  [
+   427.19933,
+   "en la cocina"
+  ],
+  [
+   428.22838,
+   "está caliente"
+  ],
+  [
+   429.53688,
+   "mesa"
+  ],
+  [
+   430.14038,
+   "plato"
+  ],
+  [
+   430.76375,
+   "cuchara"
+  ],
+  [
+   431.53933,
+   "caliente"
+  ],
+  [
+   432.34238,
+   "frío"
+  ],
+  [
+   432.94713,
+   "un picnic en el parque"
+  ],
+  [
+   434.56204,
+   "vamos al parque"
+  ],
+  [
+   435.64837,
+   "parque"
+  ],
+  [
+   436.17962,
+   "pelota"
+  ],
+  [
+   436.86167,
+   "correr"
+  ],
+  [
+   437.49442,
+   "saltar"
+  ],
+  [
+   438.41942,
+   "mis amigos animales"
+  ],
+  [
+   440.74629,
+   "veo un perro"
+  ],
+  [
+   442.14154,
+   "perro"
+  ],
+  [
+   442.63167,
+   "pájaro"
+  ],
+  [
+   443.26904,
+   "caballo"
+  ],
+  [
+   444.03946,
+   "mi cuerpo"
+  ],
+  [
+   444.98354,
+   "quiero ir al baño"
+  ],
+  [
+   446.68204,
+   "mano"
+  ],
+  [
+   447.23558,
+   "boca"
+  ],
+  [
+   447.70442,
+   "ojos"
+  ],
+  [
+   448.31492,
+   "baño"
+  ],
+  [
+   448.94404,
+   "duele"
+  ],
+  [
+   449.52738,
+   "mi familia"
+  ],
+  [
+   450.49613,
+   "papá, ven a jugar"
+  ],
+  [
+   452.22008,
+   "papá"
+  ],
+  [
+   452.77467,
+   "mamá"
+  ],
+  [
+   453.30733,
+   "jugar"
+  ],
+  [
+   454.06375,
+   "ven"
+  ],
+  [
+   454.56696,
+   "hola"
+  ],
+  [
+   455.44238,
+   "hola! ¡qué alegría verte"
+  ],
+  [
+   457.68608,
+   "mejoraste tu récord"
+  ],
+  [
+   459.25813,
+   "nuevo récord"
+  ],
+  [
+   460.69079,
+   "todos a bordo"
+  ],
+  [
+   461.93108,
+   "sí"
+  ],
+  [
+   462.39162,
+   "casi"
+  ],
+  [
+   462.97087,
+   "faltó 1"
+  ],
+  [
+   464.17371,
+   "faltaron"
+  ],
+  [
+   465.15958,
+   "menos"
+  ],
+  [
+   465.8965,
+   "por"
+  ],
+  [
+   466.2815,
+   "entre"
+  ],
+  [
+   466.86496,
+   "puntos"
+  ],
+  [
+   467.65858,
+   "punto"
+  ],
+  [
+   468.18863,
+   "rosa"
+  ],
+  [
+   468.76021,
+   "cielo"
+  ],
+  [
+   469.39025,
+   "cuántos quedan"
+  ],
+  [
+   470.57629,
+   "se fueron"
+  ],
+  [
+   471.62467,
+   "se fue 1. ¿cuántos quedan"
+  ],
+  [
+   474.50808,
+   "genial! te faltan"
+  ],
+  [
+   476.36083,
+   "palabras"
+  ],
+  [
+   477.21787,
+   "dijiste"
+  ],
+  [
+   478.08633,
+   "hora de hablar"
+  ],
+  [
+   479.39629,
+   "qué quieres hacer"
+  ],
+  [
+   480.63317,
+   "se escapó la pelota! ¡se acabó la ronda! vuelve a intentarlo"
+  ],
+  [
+   485.67146,
+   "la pelota cayó! ¡se acabó la ronda! vuelve a intentarlo"
+  ],
+  [
+   490.57192,
+   "pum! ¡chocaste! ¡se acabó la ronda! vuelve a intentarlo"
+  ],
+  [
+   495.1595,
+   "dijiste 3 palabras! ¡a jugar"
+  ],
+  [
+   497.85592,
+   "dijiste 5 palabras! ¡a jugar"
+  ],
+  [
+   500.60237,
+   "dijiste 10 palabras! ¡a jugar"
+  ],
+  [
+   503.24042,
+   "dijiste 20 palabras! ¡a jugar"
+  ],
+  [
+   505.85579,
+   "genial! te faltan 2 palabras"
+  ],
+  [
+   508.69808,
+   "genial! te faltan 3 palabras"
+  ],
+  [
+   511.14312,
+   "genial! te faltan 4 palabras"
+  ],
+  [
+   513.85033,
+   "genial! te faltan 5 palabras"
+  ],
+  [
+   516.74396,
+   "genial! te faltan 6 palabras"
+  ],
+  [
+   519.42817,
+   "genial! te faltan 7 palabras"
+  ],
+  [
+   521.91596,
+   "genial! te faltan 8 palabras"
+  ],
+  [
+   524.57433,
+   "genial! te faltan 9 palabras"
+  ],
+  [
+   526.90013,
+   "A"
+  ],
+  [
+   527.23496,
+   "B"
+  ],
+  [
+   527.71425,
+   "C"
+  ],
+  [
+   528.14808,
+   "D"
+  ],
+  [
+   528.53675,
+   "E"
+  ],
+  [
+   528.86067,
+   "F"
+  ],
+  [
+   529.33471,
+   "G"
+  ],
+  [
+   529.77387,
+   "H"
+  ],
+  [
+   530.31404,
+   "I"
+  ],
+  [
+   530.75058,
+   "J"
+  ],
+  [
+   531.13396,
+   "K"
+  ],
+  [
+   531.51188,
+   "L"
+  ],
+  [
+   532.12712,
+   "M"
+  ],
+  [
+   532.56867,
+   "N"
+  ],
+  [
+   533.04787,
+   "O"
+  ],
+  [
+   533.41329,
+   "P"
+  ],
+  [
+   533.73825,
+   "Q"
+  ],
+  [
+   534.11762,
+   "R"
+  ],
+  [
+   534.66296,
+   "S"
+  ],
+  [
+   535.1425,
+   "T"
+  ],
+  [
+   535.49804,
+   "U"
+  ],
+  [
+   535.94142,
+   "V"
+  ],
+  [
+   536.34938,
+   "W"
+  ],
+  [
+   537.04442,
+   "X"
+  ],
+  [
+   537.65475,
+   "Y"
+  ],
+  [
+   538.005,
+   "Z"
+  ],
+  [
+   538.5825,
+   "Ñ"
+  ],
+  [
+   539.17571,
+   "qué bien"
+  ],
+  [
+   539.98604,
+   "mira lo que hiciste"
+  ],
+  [
+   541.76112,
+   "lo hiciste muy bien"
+  ],
+  [
+   543.42617,
+   "un punto"
+  ],
+  [
+   544.41696,
+   "te falta una palabra"
+  ],
+  [
+   545.76433,
+   "arriba"
+  ],
+  [
+   546.43896,
+   "me pides ayuda? di: ¡ayuda"
+  ],
+  [
+   549.59163,
+   "te escuché! ¡mira por aquí"
+  ],
+  [
+   551.53442,
+   "rapidísimo! ganaste la estrella"
+  ],
+  [
+   553.90083,
+   "qué camino"
+  ],
+  [
+   554.81721,
+   "siguiente"
+  ],
+  [
+   555.59008,
+   "mis videos"
+  ],
+  [
+   556.47292,
+   "de mi familia"
+  ],
+  [
+   557.41275,
+   "de mochi"
+  ],
+  [
+   558.14721,
+   "cuál quieres jugar"
+  ],
+  [
+   559.48458,
+   "tanque lleno! ¡vamos a jugar"
+  ],
+  [
+   561.48546,
+   "lo hicimos"
+  ],
+  [
+   562.53208,
+   "tengo hambre! ¡dame más"
+  ],
+  [
+   565.03975,
+   "dame menos"
+  ],
+  [
+   566.05004,
+   "dos platos iguales"
+  ],
+  [
+   567.72296,
+   "qué vagón sigue"
+  ],
+  [
+   568.90212,
+   "vamos a jugar"
+  ],
+  [
+   570.34208,
+   "oh, mira"
+  ],
+  [
+   571.41467,
+   "qué bien lo hiciste"
+  ],
+  [
+   573.29871,
+   "qué alegría"
+  ],
+  [
+   574.17871,
+   "lo intentamos otra vez"
+  ],
+  [
+   576.21008,
+   "un poquito más"
+  ],
+  [
+   577.85692,
+   "tú puedes"
+  ],
+  [
+   578.92296,
+   "adelante"
+  ],
+  [
+   579.68667,
+   "muy bien! ¡lo lograste"
+  ],
+  [
+   581.51092,
+   "el gato sube"
+  ],
+  [
+   582.61225,
+   "el gato sube al árbol"
+  ],
+  [
+   584.39625,
+   "la rana salta"
+  ],
+  [
+   585.66521,
+   "la rana salta sobre la roca"
+  ],
+  [
+   587.79692,
+   "el pato nada"
+  ],
+  [
+   588.96221,
+   "el pato nada en el lago"
+  ],
+  [
+   590.57071,
+   "el oso baila"
+  ],
+  [
+   591.70583,
+   "el oso baila con su amigo"
+  ],
+  [
+   593.25887,
+   "el pez gira"
+  ],
+  [
+   594.34421,
+   "el pez gira en el agua"
+  ],
+  [
+   595.93108,
+   "el perro corre"
+  ],
+  [
+   596.96892,
+   "el perro corre por el jardín"
+  ],
+  [
+   599.29842,
+   "el conejo brinca"
+  ],
+  [
+   600.59125,
+   "el conejo brinca sobre la hierba"
+  ],
+  [
+   603.27642,
+   "el pájaro vuela"
+  ],
+  [
+   604.52004,
+   "el pájaro vuela entre las nubes"
+  ],
+  [
+   606.94171,
+   "el mono salta"
+  ],
+  [
+   608.38329,
+   "el mono salta sobre la cama"
+  ],
+  [
+   610.733,
+   "el ratón corre"
+  ],
+  [
+   612.36587,
+   "el ratón corre por la casa"
+  ],
+  [
+   614.27142,
+   "el caballo trota"
+  ],
+  [
+   616.84642,
+   "el caballo trota por el campo"
+  ],
+  [
+   618.85104,
+   "la tortuga camina"
+  ],
+  [
+   620.37642,
+   "la tortuga camina por la arena"
+  ],
+  [
+   622.55517,
+   "sol"
+  ],
+  [
+   623.1875,
+   "flor"
+  ],
+  [
+   623.90629,
+   "tren"
+  ],
+  [
+   624.37392,
+   "mar"
+  ],
+  [
+   624.86042,
+   "coche"
+  ],
+  [
+   625.39013,
+   "bola"
+  ],
+  [
+   625.99733,
+   "vamos a fabricar"
+  ],
+  [
+   627.27017,
+   "pesca la palabra"
+  ],
+  [
+   628.25625,
+   "busca"
+  ],
+  [
+   628.92371,
+   "en la fábrica"
+  ],
+  [
+   629.892,
+   "en el agua"
+  ],
+  [
+   630.65508,
+   "y"
+  ],
+  [
+   631.01662,
+   "empieza con"
+  ],
+  [
+   632.13175,
+   "quita"
+  ],
+  [
+   632.59179,
+   "tomate"
+  ],
+  [
+   633.2195,
+   "tomates"
+  ],
+  [
+   634.00788,
+   "queso"
+  ],
+  [
+   634.59058,
+   "quesos"
+  ],
+  [
+   635.33617,
+   "fresas"
+  ],
+  [
+   636.14037,
+   "una fresa"
+  ],
+  [
+   637.09429,
+   "un"
+  ],
+  [
+   637.59012,
+   "cero"
+  ],
+  [
+   638.25833,
+   "tres"
+  ],
+  [
+   638.87217,
+   "cuatro"
+  ],
+  [
+   639.48733,
+   "cinco"
+  ],
+  [
+   640.17396,
+   "seis"
+  ],
+  [
+   641.19687,
+   "siete"
+  ],
+  [
+   641.85775,
+   "ocho"
+  ],
+  [
+   642.38008,
+   "nueve"
+  ],
+  [
+   643.11354,
+   "diez"
+  ],
+  [
+   643.96108,
+   "once"
+  ],
+  [
+   644.5225,
+   "doce"
+  ],
+  [
+   645.24504,
+   "trece"
+  ],
+  [
+   645.82462,
+   "catorce"
+  ],
+  [
+   646.55825,
+   "quince"
+  ],
+  [
+   647.23742,
+   "dieciséis"
+  ],
+  [
+   648.49579,
+   "diecisiete"
+  ],
+  [
+   649.48979,
+   "dieciocho"
+  ],
+  [
+   650.62908,
+   "diecinueve"
+  ],
+  [
+   651.62192,
+   "veinte"
+  ],
+  [
+   652.31854,
+   "21"
+  ],
+  [
+   653.18192,
+   "22"
+  ],
+  [
+   654.15771,
+   "23"
+  ],
+  [
+   655.14192,
+   "24"
+  ],
+  [
+   656.10167,
+   "25"
+  ],
+  [
+   657.13154,
+   "26"
+  ],
+  [
+   658.20908,
+   "27"
+  ],
+  [
+   659.13563,
+   "28"
+  ],
+  [
+   659.90596,
+   "29"
+  ],
+  [
+   660.88542,
+   "31"
+  ],
+  [
+   662.03671,
+   "32"
+  ],
+  [
+   663.10779,
+   "33"
+  ],
+  [
+   664.6645,
+   "34"
+  ],
+  [
+   665.66729,
+   "35"
+  ],
+  [
+   666.73754,
+   "36"
+  ],
+  [
+   667.8875,
+   "37"
+  ],
+  [
+   669.05258,
+   "38"
+  ],
+  [
+   670.02671,
+   "39"
+  ],
+  [
+   671.037,
+   "41"
+  ],
+  [
+   672.45458,
+   "42"
+  ],
+  [
+   673.62479,
+   "43"
+  ],
+  [
+   674.69012,
+   "44"
+  ],
+  [
+   675.71767,
+   "45"
+  ],
+  [
+   676.93683,
+   "46"
+  ],
+  [
+   678.17771,
+   "47"
+  ],
+  [
+   679.753,
+   "48"
+  ],
+  [
+   681.13792,
+   "49"
+  ],
+  [
+   682.22629,
+   "51"
+  ],
+  [
+   683.34221,
+   "52"
+  ],
+  [
+   684.50063,
+   "53"
+  ],
+  [
+   685.744,
+   "54"
+  ],
+  [
+   687.15279,
+   "55"
+  ],
+  [
+   688.61417,
+   "56"
+  ],
+  [
+   690.00767,
+   "57"
+  ],
+  [
+   691.27292,
+   "58"
+  ],
+  [
+   692.49025,
+   "59"
+  ],
+  [
+   693.88521,
+   "61"
+  ],
+  [
+   695.18104,
+   "62"
+  ],
+  [
+   696.89262,
+   "63"
+  ],
+  [
+   698.36833,
+   "64"
+  ],
+  [
+   699.59908,
+   "65"
+  ],
+  [
+   700.86496,
+   "66"
+  ],
+  [
+   702.39596,
+   "67"
+  ],
+  [
+   703.70342,
+   "68"
+  ],
+  [
+   705.06842,
+   "69"
+  ],
+  [
+   706.19492,
+   "71"
+  ],
+  [
+   707.32233,
+   "72"
+  ],
+  [
+   708.62929,
+   "73"
+  ],
+  [
+   709.92267,
+   "74"
+  ],
+  [
+   711.2255,
+   "75"
+  ],
+  [
+   712.53662,
+   "76"
+  ],
+  [
+   713.95883,
+   "77"
+  ],
+  [
+   715.19354,
+   "78"
+  ],
+  [
+   716.45842,
+   "79"
+  ],
+  [
+   717.83767,
+   "81"
+  ],
+  [
+   719.07062,
+   "82"
+  ],
+  [
+   720.13175,
+   "83"
+  ],
+  [
+   721.32538,
+   "84"
+  ],
+  [
+   722.49142,
+   "85"
+  ],
+  [
+   723.62487,
+   "86"
+  ],
+  [
+   724.75058,
+   "87"
+  ],
+  [
+   725.78692,
+   "88"
+  ],
+  [
+   726.75371,
+   "89"
+  ],
+  [
+   727.71492,
+   "91"
+  ],
+  [
+   728.96625,
+   "92"
+  ],
+  [
+   730.06829,
+   "93"
+  ],
+  [
+   731.12671,
+   "94"
+  ],
+  [
+   732.5415,
+   "95"
+  ],
+  [
+   733.70654,
+   "96"
+  ],
+  [
+   734.99675,
+   "97"
+  ],
+  [
+   735.97583,
+   "98"
+  ],
+  [
+   737.26846,
+   "99"
+  ],
+  [
+   738.45296,
+   "es igual a"
+  ],
+  [
+   739.64879,
+   "¡Casi! ¡Inténtalo de nuevo!"
+  ],
+  [
+   741.90983,
+   "¡Lo lograste!"
+  ],
+  [
+   742.85267,
+   "Es hora de cambiar el pañal. Vamos con abuelita y luego seguimos jugando."
+  ],
+  [
+   747.94687,
+   "Es hora de cambiar el pañal. Vamos con abuelito y luego seguimos jugando."
+  ],
+  [
+   752.87596,
+   "Es hora de cambiar el pañal. Vamos con papá y luego seguimos jugando."
+  ],
+  [
+   757.91546,
+   "Es hora de cambiar el pañal. Vamos con mamá y luego seguimos jugando."
+  ],
+  [
+   762.78058,
+   "Es hora de cambiar el pañal. Vamos con tu maestra y luego seguimos jugando."
+  ],
+  [
+   767.48358,
+   "Es hora de cambiar el pañal. Vamos con tu nanny y luego seguimos jugando."
+  ],
+  [
+   772.2725,
+   "Es hora de cambiar el pañal. Vamos con un adulto y luego seguimos jugando."
+  ],
+  [
+   777.33362,
+   "¡A comer! Vamos a la mesa. Después de comer, seguimos jugando."
+  ],
+  [
+   782.13325,
+   "Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a abuelita."
+  ],
+  [
+   786.48862,
+   "Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a abuelito."
+  ],
+  [
+   790.78042,
+   "Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a papá."
+  ],
+  [
+   794.93604,
+   "Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a mamá."
+  ],
+  [
+   799.1035,
+   "Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a tu maestra."
+  ],
+  [
+   803.93104,
+   "Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a tu nanny."
+  ],
+  [
+   808.76487,
+   "Hora del baño. Vamos a buscar la toalla y a pedirle ayuda a un adulto."
+  ],
+  [
+   813.47292,
+   "Buenas noches. Es hora de ponernos el pijama y descansar."
+  ],
+  [
+   817.66458,
+   "Vamos a recoger los juguetes. Cada uno vuelve a su lugar."
+  ],
+  [
+   821.04804,
+   "Vamos a hacer pipí. Pide ayuda si la necesitas. Después, lávate las manos."
+  ],
+  [
+   826.84546,
+   "Vamos a hacer popó. Tómate tu tiempo y pide ayuda si la necesitas."
+  ],
+  [
+   832.06263,
+   "¡Vamos al parque! Ponte los zapatos y busca a abuelita para salir juntos."
+  ],
+  [
+   836.84738,
+   "¡Vamos al parque! Ponte los zapatos y busca a abuelito para salir juntos."
+  ],
+  [
+   841.94838,
+   "¡Vamos al parque! Ponte los zapatos y busca a papá para salir juntos."
+  ],
+  [
+   846.25679,
+   "¡Vamos al parque! Ponte los zapatos y busca a mamá para salir juntos."
+  ],
+  [
+   851.03046,
+   "¡Vamos al parque! Ponte los zapatos y busca a tu maestra para salir juntos."
+  ],
+  [
+   856.17825,
+   "¡Vamos al parque! Ponte los zapatos y busca a tu nanny para salir juntos."
+  ],
+  [
+   860.62004,
+   "¡Vamos al parque! Ponte los zapatos y busca a un adulto para salir juntos."
+  ],
+  [
+   865.96579,
+   "¡Vamos a pasear! Ponte los zapatos. Caminaremos juntos."
+  ],
+  [
+   870.87762,
+   "¡Vamos a la piscina! Busca tu traje de baño y quédate junto a abuelita."
+  ],
+  [
+   875.66125,
+   "¡Vamos a la piscina! Busca tu traje de baño y quédate junto a abuelito."
+  ],
+  [
+   880.59717,
+   "¡Vamos a la piscina! Busca tu traje de baño y quédate junto a papá."
+  ],
+  [
+   885.87625,
+   "¡Vamos a la piscina! Busca tu traje de baño y quédate junto a mamá."
+  ],
+  [
+   890.73583,
+   "¡Vamos a la piscina! Busca tu traje de baño y quédate junto a tu maestra."
+  ],
+  [
+   896.00363,
+   "¡Vamos a la piscina! Busca tu traje de baño y quédate junto a tu nanny."
+  ],
+  [
+   901.23775,
+   "¡Vamos a la piscina! Busca tu traje de baño y quédate junto a un adulto."
+  ],
+  [
+   906.37008,
+   "¡Vamos al colegio! Busca tu mochila. Es hora de salir."
+  ],
+  [
+   909.99288,
+   "Vamos a descansar un ratito. Te espero aquí."
+  ],
+  [
+   913.44467,
+   "Primero vamos a hacer lo que nos pidieron. Después seguimos jugando."
+  ],
+  [
+   918.257,
+   "Ve con abuelita. Yo te espero aquí."
+  ],
+  [
+   920.93,
+   "Ve con abuelito. Yo te espero aquí."
+  ],
+  [
+   923.76887,
+   "Ve con papá. Yo te espero aquí."
+  ],
+  [
+   926.40992,
+   "Ve con mamá. Yo te espero aquí."
+  ],
+  [
+   928.49867,
+   "Ve con tu maestra. Yo te espero aquí."
+  ],
+  [
+   931.52854,
+   "Ve con tu nanny. Yo te espero aquí."
+  ],
+  [
+   933.75842,
+   "Ve con un adulto. Yo te espero aquí."
+  ],
+  [
+   936.88804,
+   "Cuando termines, pídele a abuelita que abra Mochi."
+  ],
+  [
+   939.96092,
+   "Cuando termines, pídele a abuelito que abra Mochi."
+  ],
+  [
+   943.28588,
+   "Cuando termines, pídele a papá que abra Mochi."
+  ],
+  [
+   946.65379,
+   "Cuando termines, pídele a mamá que abra Mochi."
+  ],
+  [
+   949.92579,
+   "Cuando termines, pídele a tu maestra que abra Mochi."
+  ],
+  [
+   953.01308,
+   "Cuando termines, pídele a tu nanny que abra Mochi."
+  ],
+  [
+   956.37108,
+   "Cuando termines, pídele a un adulto que abra Mochi."
+  ],
+  [
+   959.89242,
+   "Ya casi. Tómate tu tiempo. Nos vemos después."
+  ],
+  [
+   963.60467,
+   "Mis videos"
+  ],
+  [
+   964.62688,
+   "Mis compañeritos"
+  ],
+  [
+   966.2595,
+   "La familia"
+  ],
+  [
+   967.13058,
+   "Mis canciones"
+  ],
+  [
+   968.48667,
+   "Para dormir"
+  ],
+  [
+   969.35567,
+   "Mis paseos"
+  ],
+  [
+   970.44604,
+   "¡Qué alegría verte! ¿Jugamos?"
+  ],
+  [
+   972.99208,
+   "¡Elige una de las tarjetas de abajo y juguemos juntos!"
+  ]
+ ],
+ "en": [
+  [
+   0,
+   "Hello! I am Mochi."
+  ],
+  [
+   1.88846,
+   "I’m so happy to see you!"
+  ],
+  [
+   4.34883,
+   "Great job!"
+  ],
+  [
+   5.18517,
+   "Let’s play!"
+  ],
+  [
+   6.11471,
+   "0"
+  ],
+  [
+   6.71246,
+   "1"
+  ],
+  [
+   7.3425,
+   "2"
+  ],
+  [
+   7.72462,
+   "3"
+  ],
+  [
+   8.2395,
+   "4"
+  ],
+  [
+   8.71954,
+   "5"
+  ],
+  [
+   9.4215,
+   "6"
+  ],
+  [
+   10.10862,
+   "7"
+  ],
+  [
+   10.84988,
+   "8"
+  ],
+  [
+   11.32638,
+   "9"
+  ],
+  [
+   12.03717,
+   "10"
+  ],
+  [
+   12.62696,
+   "11"
+  ],
+  [
+   13.25954,
+   "12"
+  ],
+  [
+   14.04087,
+   "13"
+  ],
+  [
+   14.98675,
+   "14"
+  ],
+  [
+   15.88917,
+   "15"
+  ],
+  [
+   16.638,
+   "16"
+  ],
+  [
+   17.618,
+   "17"
+  ],
+  [
+   18.67833,
+   "18"
+  ],
+  [
+   19.50763,
+   "19"
+  ],
+  [
+   20.54846,
+   "20"
+  ],
+  [
+   21.10675,
+   "30"
+  ],
+  [
+   21.65125,
+   "40"
+  ],
+  [
+   22.25425,
+   "50"
+  ],
+  [
+   22.79696,
+   "60"
+  ],
+  [
+   23.52892,
+   "70"
+  ],
+  [
+   24.31308,
+   "80"
+  ],
+  [
+   24.84642,
+   "90"
+  ],
+  [
+   25.52062,
+   "100"
+  ],
+  [
+   26.23346,
+   "200"
+  ],
+  [
+   27.05438,
+   "300"
+  ],
+  [
+   28.62471,
+   "400"
+  ],
+  [
+   32.39171,
+   "500"
+  ],
+  [
+   33.484,
+   "600"
+  ],
+  [
+   34.55892,
+   "700"
+  ],
+  [
+   35.58542,
+   "800"
+  ],
+  [
+   36.74675,
+   "900"
+  ],
+  [
+   37.77079,
+   "bouncing ball"
+  ],
+  [
+   38.70258,
+   "jumping car"
+  ],
+  [
+   40.17146,
+   "color balloons"
+  ],
+  [
+   41.65279,
+   "lane run"
+  ],
+  [
+   42.87763,
+   "green"
+  ],
+  [
+   43.48679,
+   "red"
+  ],
+  [
+   44.16363,
+   "blue"
+  ],
+  [
+   44.83404,
+   "yellow"
+  ],
+  [
+   45.382,
+   "left"
+  ],
+  [
+   45.98667,
+   "right"
+  ],
+  [
+   46.469,
+   "mochi's crew"
+  ],
+  [
+   47.60667,
+   "choose the gate that gives you more"
+  ],
+  [
+   49.5795,
+   "mochi memory"
+  ],
+  [
+   50.99646,
+   "match the pairs"
+  ],
+  [
+   52.26325,
+   "mochi swing"
+  ],
+  [
+   53.67121,
+   "swing and topple the tower"
+  ],
+  [
+   55.61304,
+   "rainbow ball"
+  ],
+  [
+   57.02196,
+   "bounce, paint and find the song"
+  ],
+  [
+   59.74942,
+   "fruit pop"
+  ],
+  [
+   61.11442,
+   "match three fruits"
+  ],
+  [
+   62.62446,
+   "block buddies"
+  ],
+  [
+   63.98479,
+   "turn the pieces and fill rows"
+  ],
+  [
+   66.21863,
+   "mochi hop"
+  ],
+  [
+   67.25333,
+   "neon cars"
+  ],
+  [
+   68.55171,
+   "race to the beat of the music"
+  ],
+  [
+   70.29854,
+   "mochi's adventure"
+  ],
+  [
+   71.59475,
+   "run, jump and open presents"
+  ],
+  [
+   75.49967,
+   "mochi flies"
+  ],
+  [
+   76.79029,
+   "friends in line"
+  ],
+  [
+   78.14825,
+   "trap the ball"
+  ],
+  [
+   79.03575,
+   "fill the shape without getting hit"
+  ],
+  [
+   81.58704,
+   "lily leap"
+  ],
+  [
+   82.87762,
+   "cars"
+  ],
+  [
+   83.55975,
+   "go"
+  ],
+  [
+   84.01692,
+   "block buster"
+  ],
+  [
+   85.44479,
+   "more"
+  ],
+  [
+   86.09637,
+   "bouncy ball"
+  ],
+  [
+   87.38021,
+   "jump"
+  ],
+  [
+   87.95029,
+   "balloon party"
+  ],
+  [
+   89.64033,
+   "pop"
+  ],
+  [
+   90.15958,
+   "star patrol"
+  ],
+  [
+   91.59367,
+   "light"
+  ],
+  [
+   92.21408,
+   "color"
+  ],
+  [
+   92.787,
+   "write"
+  ],
+  [
+   93.42004,
+   "numbers"
+  ],
+  [
+   94.35558,
+   "science"
+  ],
+  [
+   95.13129,
+   "music"
+  ],
+  [
+   96.04833,
+   "apple"
+  ],
+  [
+   96.54833,
+   "banana"
+  ],
+  [
+   97.15596,
+   "strawberry"
+  ],
+  [
+   98.28971,
+   "orange"
+  ],
+  [
+   98.9625,
+   "grape"
+  ],
+  [
+   99.54783,
+   "pear"
+  ],
+  [
+   100.18988,
+   "watermelon"
+  ],
+  [
+   101.28404,
+   "pineapple"
+  ],
+  [
+   102.2425,
+   "play a key"
+  ],
+  [
+   103.35279,
+   "i'm so happy to see you! want to play"
+  ],
+  [
+   105.54025,
+   "pick a card below and let's play together"
+  ],
+  [
+   108.11183,
+   "great playing! mochi is going to rest"
+  ],
+  [
+   110.81896,
+   "to sign out, a grown-up needs to enter their password"
+  ],
+  [
+   114.63671,
+   "let's move around a little"
+  ],
+  [
+   116.48729,
+   "choose a game"
+  ],
+  [
+   117.64763,
+   "a little break"
+  ],
+  [
+   118.68167,
+   "we'll be back soon"
+  ],
+  [
+   120.00625,
+   "see you soon"
+  ],
+  [
+   120.89167,
+   "that's all for today"
+  ],
+  [
+   122.22537,
+   "another demo"
+  ],
+  [
+   123.21513,
+   "refresh"
+  ],
+  [
+   123.93429,
+   "you did it"
+  ],
+  [
+   125.14046,
+   "your drawing is saved"
+  ],
+  [
+   126.58225,
+   "what sounds fun"
+  ],
+  [
+   127.86787,
+   "play again"
+  ],
+  [
+   129.00104,
+   "which one"
+  ],
+  [
+   130.038,
+   "another story"
+  ],
+  [
+   131.12696,
+   "what's next"
+  ],
+  [
+   132.34529,
+   "here we go"
+  ],
+  [
+   133.42004,
+   "your turn"
+  ],
+  [
+   134.39104,
+   "now you say it"
+  ],
+  [
+   136.61658,
+   "let's say it together"
+  ],
+  [
+   138.63604,
+   "i didn't hear you. come a little closer"
+  ],
+  [
+   141.55896,
+   "this is how you said it"
+  ],
+  [
+   142.85996,
+   "good try! now hear it like this"
+  ],
+  [
+   145.07867,
+   "try it again"
+  ],
+  [
+   145.93529,
+   "great! 1 word to go"
+  ],
+  [
+   147.65571,
+   "great"
+  ],
+  [
+   148.47879,
+   "let's play"
+  ],
+  [
+   149.4395,
+   "want to say more words"
+  ],
+  [
+   151.39812,
+   "i say a word, you say it back"
+  ],
+  [
+   154.34954,
+   "let's go"
+  ],
+  [
+   155.25088,
+   "what should we draw today"
+  ],
+  [
+   156.73237,
+   "my drawings"
+  ],
+  [
+   157.81125,
+   "· continue"
+  ],
+  [
+   158.77062,
+   "try again"
+  ],
+  [
+   159.62529,
+   "let's paint"
+  ],
+  [
+   160.73825,
+   "undo"
+  ],
+  [
+   161.34787,
+   "done"
+  ],
+  [
+   161.73725,
+   "what color do you want"
+  ],
+  [
+   163.83804,
+   "magic brush"
+  ],
+  [
+   165.04617,
+   "beautiful! what is it"
+  ],
+  [
+   166.94296,
+   "it's alive"
+  ],
+  [
+   168.42138,
+   "it's in your drawings"
+  ],
+  [
+   169.67679,
+   "eraser"
+  ],
+  [
+   170.49908,
+   "thickness"
+  ],
+  [
+   171.18208,
+   "hint"
+  ],
+  [
+   171.69237,
+   "trace the picture"
+  ],
+  [
+   173.03304,
+   "it's in your book"
+  ],
+  [
+   174.50238,
+   "you wrote it! now say it with me"
+  ],
+  [
+   177.23708,
+   "let's write"
+  ],
+  [
+   178.32758,
+   "how many are there"
+  ],
+  [
+   179.51504,
+   "which one has more"
+  ],
+  [
+   181.02054,
+   "how many in all"
+  ],
+  [
+   182.43296,
+   "how many more to make 10"
+  ],
+  [
+   184.33325,
+   "look closely. which has more"
+  ],
+  [
+   186.72621,
+   "tell your mom or dad: let's do an experiment"
+  ],
+  [
+   189.76421,
+   "it's bath time"
+  ],
+  [
+   190.89375,
+   "pull your pants down"
+  ],
+  [
+   192.1845,
+   "sit on the toilet"
+  ],
+  [
+   193.44479,
+   "go pee. take your time"
+  ],
+  [
+   195.10112,
+   "go poop. no rush"
+  ],
+  [
+   196.90912,
+   "wipe with paper. if you need help, call a grown-up"
+  ],
+  [
+   200.0665,
+   "pull your pants up and flush"
+  ],
+  [
+   202.22538,
+   "wash your hands with soap"
+  ],
+  [
+   205.38117,
+   "take your time"
+  ],
+  [
+   206.70858,
+   "well done"
+  ],
+  [
+   207.70875,
+   "ha, ha, ha"
+  ],
+  [
+   209.932,
+   "videos"
+  ],
+  [
+   210.84096,
+   "this week's videos"
+  ],
+  [
+   212.11217,
+   "adventures"
+  ],
+  [
+   213.22283,
+   "what should we play"
+  ],
+  [
+   214.50204,
+   "story time"
+  ],
+  [
+   215.63258,
+   "which story should we read today"
+  ],
+  [
+   217.36754,
+   "my studio"
+  ],
+  [
+   218.61329,
+   "what should we make today"
+  ],
+  [
+   220.39263,
+   "frog"
+  ],
+  [
+   221.09613,
+   "rabbit"
+  ],
+  [
+   221.86483,
+   "cat"
+  ],
+  [
+   222.39812,
+   "bear"
+  ],
+  [
+   222.9035,
+   "panda"
+  ],
+  [
+   223.64658,
+   "octopus"
+  ],
+  [
+   224.65696,
+   "dragon"
+  ],
+  [
+   225.36242,
+   "robot"
+  ],
+  [
+   225.97942,
+   "penguin"
+  ],
+  [
+   226.61233,
+   "cow"
+  ],
+  [
+   227.12833,
+   "tree"
+  ],
+  [
+   227.5935,
+   "palm tree"
+  ],
+  [
+   228.67413,
+   "ice cream"
+  ],
+  [
+   229.56796,
+   "snowman"
+  ],
+  [
+   230.66196,
+   "star"
+  ],
+  [
+   231.35875,
+   "umbrella"
+  ],
+  [
+   232.23325,
+   "lollipop"
+  ],
+  [
+   233.11337,
+   "breakfast time! leave the tablet and go to the table"
+  ],
+  [
+   236.72371,
+   "lunch time! leave the tablet and go to the table"
+  ],
+  [
+   239.6325,
+   "family dinner time! leave the tablet. tell them what you did today"
+  ],
+  [
+   243.4435,
+   "bathroom time! pee or poop"
+  ],
+  [
+   245.78379,
+   "it's talk time! first we talk, then we play"
+  ],
+  [
+   249.14408,
+   "it's bedtime. ask your mom or dad to tell you a story"
+  ],
+  [
+   252.65533,
+   "purple"
+  ],
+  [
+   253.20508,
+   "pink"
+  ],
+  [
+   253.71425,
+   "brown"
+  ],
+  [
+   254.22683,
+   "black"
+  ],
+  [
+   254.79438,
+   "white"
+  ],
+  [
+   255.22767,
+   "fish"
+  ],
+  [
+   256.01804,
+   "car"
+  ],
+  [
+   256.65075,
+   "moon"
+  ],
+  [
+   257.43925,
+   "duck"
+  ],
+  [
+   257.92533,
+   "boat"
+  ],
+  [
+   258.64133,
+   "house"
+  ],
+  [
+   259.25183,
+   "crown"
+  ],
+  [
+   259.88837,
+   "bunny"
+  ],
+  [
+   260.52154,
+   "the tail"
+  ],
+  [
+   261.48204,
+   "the top fin"
+  ],
+  [
+   262.76688,
+   "the bottom fin"
+  ],
+  [
+   263.99342,
+   "the head"
+  ],
+  [
+   265.27271,
+   "the first stripe"
+  ],
+  [
+   266.66608,
+   "the second stripe"
+  ],
+  [
+   267.85975,
+   "the third stripe"
+  ],
+  [
+   269.28658,
+   "the body"
+  ],
+  [
+   270.78904,
+   "the back window"
+  ],
+  [
+   272.13754,
+   "the front window"
+  ],
+  [
+   273.52554,
+   "the car"
+  ],
+  [
+   274.24929,
+   "the light"
+  ],
+  [
+   275.16771,
+   "the stem"
+  ],
+  [
+   276.58288,
+   "the leaf"
+  ],
+  [
+   277.356,
+   "the other leaf"
+  ],
+  [
+   278.61383,
+   "the flame"
+  ],
+  [
+   279.61554,
+   "the left wing"
+  ],
+  [
+   280.68954,
+   "the right wing"
+  ],
+  [
+   282.22967,
+   "the tip"
+  ],
+  [
+   283.26558,
+   "the base"
+  ],
+  [
+   284.07367,
+   "the left ear"
+  ],
+  [
+   285.54758,
+   "the right ear"
+  ],
+  [
+   286.76496,
+   "the collar"
+  ],
+  [
+   288.09337,
+   "the trunk"
+  ],
+  [
+   289.01271,
+   "the cab"
+  ],
+  [
+   289.76867,
+   "the roof"
+  ],
+  [
+   290.7115,
+   "the chimney"
+  ],
+  [
+   291.43575,
+   "the train"
+  ],
+  [
+   292.33446,
+   "the window"
+  ],
+  [
+   293.669,
+   "the big sail"
+  ],
+  [
+   295.18008,
+   "the little sail"
+  ],
+  [
+   296.3845,
+   "the boat"
+  ],
+  [
+   297.06008,
+   "the flag"
+  ],
+  [
+   297.84533,
+   "the top wing"
+  ],
+  [
+   299.15617,
+   "the bottom wing"
+  ],
+  [
+   300.32442,
+   "the box"
+  ],
+  [
+   301.70013,
+   "the stripe"
+  ],
+  [
+   302.78433,
+   "the moon"
+  ],
+  [
+   303.92167,
+   "the cheese"
+  ],
+  [
+   305.06162,
+   "the crust"
+  ],
+  [
+   305.82213,
+   "the cone"
+  ],
+  [
+   306.88463,
+   "the apple"
+  ],
+  [
+   308.1825,
+   "the banana"
+  ],
+  [
+   309.40721,
+   "the peel"
+  ],
+  [
+   310.06788,
+   "the cake"
+  ],
+  [
+   310.94108,
+   "the frosting"
+  ],
+  [
+   311.83,
+   "the candle"
+  ],
+  [
+   312.82825,
+   "the liner"
+  ],
+  [
+   313.67658,
+   "the elves and the shoemaker"
+  ],
+  [
+   315.4685,
+   "the ugly duckling"
+  ],
+  [
+   316.7695,
+   "the bremen town musicians"
+  ],
+  [
+   318.87054,
+   "the princess and the pea"
+  ],
+  [
+   321.04037,
+   "thumbelina"
+  ],
+  [
+   322.26688,
+   "the lion and the mouse"
+  ],
+  [
+   324.27229,
+   "the golden goose"
+  ],
+  [
+   325.8265,
+   "the nightingale"
+  ],
+  [
+   326.82975,
+   "the twelve dancing princesses"
+  ],
+  [
+   329.06013,
+   "the country mouse and the town mouse"
+  ],
+  [
+   332.35567,
+   "the tortoise and the hare"
+  ],
+  [
+   334.83375,
+   "snow white"
+  ],
+  [
+   336.19217,
+   "a seed wakes up with water. watch it grow for a week"
+  ],
+  [
+   341.34504,
+   "our seed jar. a seed wakes up with water. watch it grow for a week"
+  ],
+  [
+   346.84596,
+   "guess first, then try it"
+  ],
+  [
+   349.02333,
+   "sink or float?. guess first, then try it"
+  ],
+  [
+   352.61621,
+   "two colors travel along the paper and meet"
+  ],
+  [
+   356.12433,
+   "walking water. two colors travel along the paper and meet"
+  ],
+  [
+   360.09021,
+   "trace the same shadow three times in one day"
+  ],
+  [
+   363.67883,
+   "my shadow changes. trace the same shadow three times in one day"
+  ],
+  [
+   368.15787,
+   "what makes a toy car go farther"
+  ],
+  [
+   370.24175,
+   "the car ramp. what makes a toy car go farther"
+  ],
+  [
+   373.28329,
+   "make an instrument and watch sound shake"
+  ],
+  [
+   376.21429,
+   "the box guitar. make an instrument and watch sound shake"
+  ],
+  [
+   380.29638,
+   "where does it melt fastest"
+  ],
+  [
+   382.21808,
+   "the ice race. where does it melt fastest"
+  ],
+  [
+   385.03896,
+   "close your eyes and find out what is making the sound"
+  ],
+  [
+   388.13975,
+   "sound detective. close your eyes and find out what is making the sound"
+  ],
+  [
+   392.90312,
+   "snack time"
+  ],
+  [
+   393.85871,
+   "i want more water"
+  ],
+  [
+   395.01371,
+   "water"
+  ],
+  [
+   395.76204,
+   "want"
+  ],
+  [
+   396.37142,
+   "colors at the table"
+  ],
+  [
+   397.80883,
+   "look, it's red"
+  ],
+  [
+   399.14629,
+   "look"
+  ],
+  [
+   399.75679,
+   "eating and drinking"
+  ],
+  [
+   401.09646,
+   "i want to eat bread"
+  ],
+  [
+   403.66679,
+   "bread"
+  ],
+  [
+   404.29037,
+   "milk"
+  ],
+  [
+   404.84246,
+   "cup"
+  ],
+  [
+   405.30138,
+   "eat"
+  ],
+  [
+   405.76829,
+   "drink"
+  ],
+  [
+   406.366,
+   "asking politely"
+  ],
+  [
+   407.52704,
+   "help, please"
+  ],
+  [
+   409.1395,
+   "help"
+  ],
+  [
+   409.63587,
+   "give me"
+  ],
+  [
+   410.36212,
+   "open"
+  ],
+  [
+   410.95325,
+   "please"
+  ],
+  [
+   411.62158,
+   "thank you"
+  ],
+  [
+   412.245,
+   "sizes and amounts"
+  ],
+  [
+   414.20612,
+   "i want the big one"
+  ],
+  [
+   416.06646,
+   "big"
+  ],
+  [
+   416.56842,
+   "small"
+  ],
+  [
+   417.43279,
+   "one"
+  ],
+  [
+   417.98113,
+   "two"
+  ],
+  [
+   418.52729,
+   "a lot"
+  ],
+  [
+   419.3505,
+   "in the kitchen"
+  ],
+  [
+   420.39112,
+   "it's hot"
+  ],
+  [
+   421.43379,
+   "table"
+  ],
+  [
+   422.12121,
+   "plate"
+  ],
+  [
+   422.6815,
+   "spoon"
+  ],
+  [
+   423.63683,
+   "hot"
+  ],
+  [
+   424.26325,
+   "cold"
+  ],
+  [
+   424.93067,
+   "a picnic in the park"
+  ],
+  [
+   426.46488,
+   "let's go to the park"
+  ],
+  [
+   427.92696,
+   "park"
+  ],
+  [
+   428.40654,
+   "ball"
+  ],
+  [
+   428.93825,
+   "run"
+  ],
+  [
+   429.47625,
+   "my animal friends"
+  ],
+  [
+   431.15425,
+   "i see a dog"
+  ],
+  [
+   432.4845,
+   "dog"
+  ],
+  [
+   433.01192,
+   "bird"
+  ],
+  [
+   433.59396,
+   "horse"
+  ],
+  [
+   434.32817,
+   "my body"
+  ],
+  [
+   435.2885,
+   "i want to go to the bathroom"
+  ],
+  [
+   436.92017,
+   "hand"
+  ],
+  [
+   437.58258,
+   "mouth"
+  ],
+  [
+   438.30567,
+   "eyes"
+  ],
+  [
+   439.01167,
+   "bathroom"
+  ],
+  [
+   439.73033,
+   "hurts"
+  ],
+  [
+   440.44196,
+   "my family"
+  ],
+  [
+   441.52667,
+   "dad, come play"
+  ],
+  [
+   443.21317,
+   "dad"
+  ],
+  [
+   444.422,
+   "mom"
+  ],
+  [
+   444.92104,
+   "home"
+  ],
+  [
+   445.45508,
+   "play"
+  ],
+  [
+   445.93933,
+   "come"
+  ],
+  [
+   446.50992,
+   "hi"
+  ],
+  [
+   446.99563,
+   "hi! i'm so happy to see you"
+  ],
+  [
+   449.10796,
+   "you beat your best"
+  ],
+  [
+   450.64217,
+   "new best"
+  ],
+  [
+   451.78208,
+   "all aboard"
+  ],
+  [
+   452.66138,
+   "yes"
+  ],
+  [
+   453.23446,
+   "so close"
+  ],
+  [
+   454.60638,
+   "1 more to go"
+  ],
+  [
+   456.074,
+   "more to go"
+  ],
+  [
+   457.00242,
+   "plus"
+  ],
+  [
+   457.70296,
+   "minus"
+  ],
+  [
+   458.45871,
+   "times"
+  ],
+  [
+   459.15867,
+   "divided by"
+  ],
+  [
+   460.28775,
+   "points"
+  ],
+  [
+   460.91492,
+   "point"
+  ],
+  [
+   461.48592,
+   "sky"
+  ],
+  [
+   462.22821,
+   "how many are left"
+  ],
+  [
+   463.79712,
+   "went away"
+  ],
+  [
+   464.93983,
+   "1 went away. how many are left"
+  ],
+  [
+   466.97454,
+   "words to go"
+  ],
+  [
+   468.40787,
+   "you said"
+  ],
+  [
+   469.15354,
+   "talk time"
+  ],
+  [
+   470.08337,
+   "what would you like to do"
+  ],
+  [
+   472.45579,
+   "the ball got away! round over! try again"
+  ],
+  [
+   476.28654,
+   "the ball fell! round over! try again"
+  ],
+  [
+   480.09458,
+   "bonk! you crashed! round over! try again"
+  ],
+  [
+   483.97446,
+   "you said 3 words! let's play"
+  ],
+  [
+   486.61867,
+   "you said 5 words! let's play"
+  ],
+  [
+   489.14796,
+   "you said 10 words! let's play"
+  ],
+  [
+   491.82233,
+   "you said 20 words! let's play"
+  ],
+  [
+   494.48025,
+   "great! 2 words to go"
+  ],
+  [
+   496.8005,
+   "great! 3 words to go"
+  ],
+  [
+   499.06542,
+   "great! 4 words to go"
+  ],
+  [
+   501.27129,
+   "great! 5 words to go"
+  ],
+  [
+   503.511,
+   "great! 6 words to go"
+  ],
+  [
+   506.22208,
+   "great! 7 words to go"
+  ],
+  [
+   508.44854,
+   "great! 8 words to go"
+  ],
+  [
+   510.64979,
+   "great! 9 words to go"
+  ],
+  [
+   512.85533,
+   "A"
+  ],
+  [
+   513.44912,
+   "B"
+  ],
+  [
+   513.92813,
+   "C"
+  ],
+  [
+   514.50754,
+   "D"
+  ],
+  [
+   515.18663,
+   "E"
+  ],
+  [
+   515.61592,
+   "F"
+  ],
+  [
+   516.139,
+   "G"
+  ],
+  [
+   516.813,
+   "H"
+  ],
+  [
+   517.38121,
+   "I"
+  ],
+  [
+   517.86754,
+   "J"
+  ],
+  [
+   518.44679,
+   "K"
+  ],
+  [
+   518.88946,
+   "L"
+  ],
+  [
+   519.36946,
+   "M"
+  ],
+  [
+   519.90604,
+   "N"
+  ],
+  [
+   520.42617,
+   "O"
+  ],
+  [
+   521.36987,
+   "P"
+  ],
+  [
+   521.81687,
+   "Q"
+  ],
+  [
+   522.43196,
+   "R"
+  ],
+  [
+   522.90696,
+   "S"
+  ],
+  [
+   523.50513,
+   "T"
+  ],
+  [
+   523.9555,
+   "U"
+  ],
+  [
+   524.53729,
+   "V"
+  ],
+  [
+   525.0655,
+   "W"
+  ],
+  [
+   525.85904,
+   "X"
+  ],
+  [
+   526.422,
+   "Y"
+  ],
+  [
+   526.97825,
+   "Z"
+  ],
+  [
+   527.60729,
+   "great job"
+  ],
+  [
+   528.59196,
+   "look what you did"
+  ],
+  [
+   530.32354,
+   "you did so well"
+  ],
+  [
+   532.031,
+   "one point"
+  ],
+  [
+   533.506,
+   "one word to go"
+  ],
+  [
+   535.03333,
+   "up"
+  ],
+  [
+   535.56213,
+   "need a hand? say: help"
+  ],
+  [
+   538.03867,
+   "i heard you! look over here"
+  ],
+  [
+   540.04192,
+   "so fast! you got the star"
+  ],
+  [
+   542.57121,
+   "what a path"
+  ],
+  [
+   543.85288,
+   "next"
+  ],
+  [
+   544.5275,
+   "my videos"
+  ],
+  [
+   545.79733,
+   "from my family"
+  ],
+  [
+   546.88121,
+   "from mochi"
+  ],
+  [
+   547.96875,
+   "which one do you want to play"
+  ],
+  [
+   550.05404,
+   "full tank! let's play"
+  ],
+  [
+   552.04121,
+   "we did it"
+  ],
+  [
+   553.29183,
+   "i'm hungry! give me more"
+  ],
+  [
+   555.57096,
+   "give me less"
+  ],
+  [
+   556.98146,
+   "two plates alike"
+  ],
+  [
+   558.54225,
+   "which car comes next"
+  ],
+  [
+   560.57146,
+   "oh, look"
+  ],
+  [
+   566.9635,
+   "you did such a good job"
+  ],
+  [
+   568.88717,
+   "what a joy"
+  ],
+  [
+   570.01929,
+   "shall we try again"
+  ],
+  [
+   571.54258,
+   "a little more"
+  ],
+  [
+   572.52142,
+   "you can do it"
+  ],
+  [
+   573.94433,
+   "go ahead"
+  ],
+  [
+   574.53729,
+   "well done! you did it"
+  ],
+  [
+   576.273,
+   "the cat climbs"
+  ],
+  [
+   577.654,
+   "the cat climbs the tall tree"
+  ],
+  [
+   580.11521,
+   "the frog jumps"
+  ],
+  [
+   581.70371,
+   "the frog jumps over the rock"
+  ],
+  [
+   583.97708,
+   "the duck swims"
+  ],
+  [
+   586.07271,
+   "the duck swims in the lake"
+  ],
+  [
+   588.13629,
+   "the bear dances"
+  ],
+  [
+   589.97667,
+   "the bear dances with a friend"
+  ],
+  [
+   592.51458,
+   "the fish spins"
+  ],
+  [
+   594.10804,
+   "the fish spins in the water"
+  ],
+  [
+   596.21267,
+   "the dog runs"
+  ],
+  [
+   597.72408,
+   "the dog runs in the garden"
+  ],
+  [
+   599.56658,
+   "the rabbit hops"
+  ],
+  [
+   601.26212,
+   "the rabbit hops on the grass"
+  ],
+  [
+   604.48658,
+   "the bird flies"
+  ],
+  [
+   606.54538,
+   "the bird flies over the clouds"
+  ],
+  [
+   609.739,
+   "the monkey jumps"
+  ],
+  [
+   611.19929,
+   "the monkey jumps on the bed"
+  ],
+  [
+   612.94213,
+   "the mouse runs"
+  ],
+  [
+   614.48896,
+   "the mouse runs through the house"
+  ],
+  [
+   616.51975,
+   "the horse trots"
+  ],
+  [
+   618.35671,
+   "the horse trots across the field"
+  ],
+  [
+   620.82417,
+   "the turtle walks"
+  ],
+  [
+   622.76796,
+   "the turtle walks on the sand"
+  ],
+  [
+   624.3515,
+   "sun"
+  ],
+  [
+   625.01183,
+   "rose"
+  ],
+  [
+   625.71713,
+   "bun"
+  ],
+  [
+   626.17858,
+   "train"
+  ],
+  [
+   626.81813,
+   "sea"
+  ],
+  [
+   627.30442,
+   "cloud"
+  ],
+  [
+   627.97575,
+   "let's make"
+  ],
+  [
+   629.07613,
+   "catch the word"
+  ],
+  [
+   630.15487,
+   "find"
+  ],
+  [
+   631.05071,
+   "in the factory"
+  ],
+  [
+   632.21137,
+   "in the water"
+  ],
+  [
+   632.96979,
+   "i want"
+  ],
+  [
+   634.62792,
+   "feed me"
+  ],
+  [
+   635.35333,
+   "and"
+  ],
+  [
+   636.8715,
+   "start with"
+  ],
+  [
+   638.27292,
+   "take away"
+  ],
+  [
+   639.30663,
+   "tomato"
+  ],
+  [
+   640.14258,
+   "tomatoes"
+  ],
+  [
+   641.09979,
+   "cheese"
+  ],
+  [
+   641.83004,
+   "cheeses"
+  ],
+  [
+   642.903,
+   "strawberries"
+  ],
+  [
+   644.01413,
+   "one strawberry"
+  ],
+  [
+   645.49804,
+   "zero"
+  ],
+  [
+   646.17117,
+   "three"
+  ],
+  [
+   646.70038,
+   "four"
+  ],
+  [
+   647.18333,
+   "five"
+  ],
+  [
+   647.78538,
+   "six"
+  ],
+  [
+   648.57779,
+   "seven"
+  ],
+  [
+   649.21267,
+   "eight"
+  ],
+  [
+   649.77062,
+   "nine"
+  ],
+  [
+   650.51283,
+   "ten"
+  ],
+  [
+   651.43933,
+   "eleven"
+  ],
+  [
+   652.1725,
+   "twelve"
+  ],
+  [
+   652.87838,
+   "thirteen"
+  ],
+  [
+   653.99775,
+   "fourteen"
+  ],
+  [
+   655.07779,
+   "fifteen"
+  ],
+  [
+   656.007,
+   "sixteen"
+  ],
+  [
+   656.98692,
+   "seventeen"
+  ],
+  [
+   658.06592,
+   "eighteen"
+  ],
+  [
+   658.89596,
+   "nineteen"
+  ],
+  [
+   659.90608,
+   "twenty"
+  ],
+  [
+   660.54325,
+   "21"
+  ],
+  [
+   661.3765,
+   "22"
+  ],
+  [
+   662.67138,
+   "23"
+  ],
+  [
+   663.65771,
+   "24"
+  ],
+  [
+   664.66588,
+   "25"
+  ],
+  [
+   665.70675,
+   "26"
+  ],
+  [
+   666.59342,
+   "27"
+  ],
+  [
+   667.53379,
+   "28"
+  ],
+  [
+   668.49179,
+   "29"
+  ],
+  [
+   669.42958,
+   "31"
+  ],
+  [
+   670.4815,
+   "32"
+  ],
+  [
+   671.217,
+   "33"
+  ],
+  [
+   672.07813,
+   "34"
+  ],
+  [
+   673.20554,
+   "35"
+  ],
+  [
+   673.98167,
+   "36"
+  ],
+  [
+   674.97408,
+   "37"
+  ],
+  [
+   676.05988,
+   "38"
+  ],
+  [
+   676.93908,
+   "39"
+  ],
+  [
+   677.66808,
+   "41"
+  ],
+  [
+   678.58254,
+   "42"
+  ],
+  [
+   679.66204,
+   "43"
+  ],
+  [
+   680.39396,
+   "44"
+  ],
+  [
+   681.33458,
+   "45"
+  ],
+  [
+   682.49979,
+   "46"
+  ],
+  [
+   683.60425,
+   "47"
+  ],
+  [
+   684.76458,
+   "48"
+  ],
+  [
+   685.85708,
+   "49"
+  ],
+  [
+   686.84742,
+   "51"
+  ],
+  [
+   688.20596,
+   "52"
+  ],
+  [
+   689.3145,
+   "53"
+  ],
+  [
+   690.05142,
+   "54"
+  ],
+  [
+   690.99333,
+   "55"
+  ],
+  [
+   691.96667,
+   "56"
+  ],
+  [
+   692.89246,
+   "57"
+  ],
+  [
+   694.09483,
+   "58"
+  ],
+  [
+   694.92129,
+   "59"
+  ],
+  [
+   695.88133,
+   "61"
+  ],
+  [
+   696.885,
+   "62"
+  ],
+  [
+   698.15837,
+   "63"
+  ],
+  [
+   699.26646,
+   "64"
+  ],
+  [
+   700.37679,
+   "65"
+  ],
+  [
+   701.50046,
+   "66"
+  ],
+  [
+   702.47858,
+   "67"
+  ],
+  [
+   703.71558,
+   "68"
+  ],
+  [
+   704.7505,
+   "69"
+  ],
+  [
+   705.64025,
+   "71"
+  ],
+  [
+   706.678,
+   "72"
+  ],
+  [
+   707.59625,
+   "73"
+  ],
+  [
+   708.81954,
+   "74"
+  ],
+  [
+   709.99246,
+   "75"
+  ],
+  [
+   711.12379,
+   "76"
+  ],
+  [
+   712.42421,
+   "77"
+  ],
+  [
+   713.54804,
+   "78"
+  ],
+  [
+   714.92363,
+   "79"
+  ],
+  [
+   716.06208,
+   "81"
+  ],
+  [
+   717.09492,
+   "82"
+  ],
+  [
+   717.92396,
+   "83"
+  ],
+  [
+   718.85917,
+   "84"
+  ],
+  [
+   720.049,
+   "85"
+  ],
+  [
+   721.08167,
+   "86"
+  ],
+  [
+   722.13071,
+   "87"
+  ],
+  [
+   723.11454,
+   "88"
+  ],
+  [
+   723.81479,
+   "89"
+  ],
+  [
+   724.97721,
+   "91"
+  ],
+  [
+   725.86733,
+   "92"
+  ],
+  [
+   726.73262,
+   "93"
+  ],
+  [
+   727.77467,
+   "94"
+  ],
+  [
+   728.98275,
+   "95"
+  ],
+  [
+   730.04308,
+   "96"
+  ],
+  [
+   731.16617,
+   "97"
+  ],
+  [
+   732.33121,
+   "98"
+  ],
+  [
+   733.20412,
+   "99"
+  ],
+  [
+   734.28421,
+   "is equal to"
+  ],
+  [
+   735.36329,
+   "Almost! Try again!"
+  ],
+  [
+   737.20346,
+   "You did it!"
+  ],
+  [
+   738.07217,
+   "Time for a diaper change. Let’s find Grandma, then we can play again."
+  ],
+  [
+   741.57546,
+   "Time for a diaper change. Let’s find Grandpa, then we can play again."
+  ],
+  [
+   745.51421,
+   "Time for a diaper change. Let’s find Dad, then we can play again."
+  ],
+  [
+   749.36929,
+   "Time for a diaper change. Let’s find Mom, then we can play again."
+  ],
+  [
+   753.61075,
+   "Time for a diaper change. Let’s find your teacher, then we can play again."
+  ],
+  [
+   758.41183,
+   "Time for a diaper change. Let’s find your nanny, then we can play again."
+  ],
+  [
+   763.86417,
+   "Time for a diaper change. Let’s find your grown-up, then we can play again."
+  ],
+  [
+   768.51183,
+   "Time to eat! Let’s go to the table. We can play again after we eat."
+  ],
+  [
+   774.71258,
+   "It’s bath time. Let’s get a towel and ask Grandma for help."
+  ],
+  [
+   777.898,
+   "It’s bath time. Let’s get a towel and ask Grandpa for help."
+  ],
+  [
+   781.43675,
+   "It’s bath time. Let’s get a towel and ask Dad for help."
+  ],
+  [
+   785.28042,
+   "It’s bath time. Let’s get a towel and ask Mom for help."
+  ],
+  [
+   788.76354,
+   "It’s bath time. Let’s get a towel and ask your teacher for help."
+  ],
+  [
+   792.385,
+   "It’s bath time. Let’s get a towel and ask your nanny for help."
+  ],
+  [
+   796.56983,
+   "It’s bath time. Let’s get a towel and ask your grown-up for help."
+  ],
+  [
+   800.25471,
+   "Good night. It’s time to put on pajamas and get some rest."
+  ],
+  [
+   803.84042,
+   "Let’s put our toys away. Each toy goes back in its place."
+  ],
+  [
+   807.98271,
+   "Time to pee. Ask for help if you need it. Then wash your hands."
+  ],
+  [
+   812.24113,
+   "Time to poop. Take your time and ask for help if you need it."
+  ],
+  [
+   815.84917,
+   "Let’s go to the park! Put on your shoes and find Grandma."
+  ],
+  [
+   820.65158,
+   "Let’s go to the park! Put on your shoes and find Grandpa."
+  ],
+  [
+   825.00171,
+   "Let’s go to the park! Put on your shoes and find Dad."
+  ],
+  [
+   828.4895,
+   "Let’s go to the park! Put on your shoes and find Mom."
+  ],
+  [
+   832.89983,
+   "Let’s go to the park! Put on your shoes and find your teacher."
+  ],
+  [
+   836.56062,
+   "Let’s go to the park! Put on your shoes and find your nanny."
+  ],
+  [
+   840.59342,
+   "Let’s go to the park! Put on your shoes and find your grown-up."
+  ],
+  [
+   844.31421,
+   "Let’s go for a walk! Put on your shoes. We’ll walk together."
+  ],
+  [
+   849.49688,
+   "Time for the pool! Get your swimsuit and stay close to Grandma."
+  ],
+  [
+   853.20708,
+   "Time for the pool! Get your swimsuit and stay close to Grandpa."
+  ],
+  [
+   856.76679,
+   "Time for the pool! Get your swimsuit and stay close to Dad."
+  ],
+  [
+   861.01425,
+   "Time for the pool! Get your swimsuit and stay close to Mom."
+  ],
+  [
+   864.695,
+   "Time for the pool! Get your swimsuit and stay close to your teacher."
+  ],
+  [
+   868.32675,
+   "Time for the pool! Get your swimsuit and stay close to your nanny."
+  ],
+  [
+   871.94217,
+   "Time for the pool! Get your swimsuit and stay close to your grown-up."
+  ],
+  [
+   875.88,
+   "Time for school! Grab your backpack. It’s time to go."
+  ],
+  [
+   879.36696,
+   "Let’s take a little break. I’ll wait for you here."
+  ],
+  [
+   882.51671,
+   "Let’s do what we were asked first. Then we can play again."
+  ],
+  [
+   887.45563,
+   "Go find Grandma. I’ll wait right here."
+  ],
+  [
+   889.82358,
+   "Go find Grandpa. I’ll wait right here."
+  ],
+  [
+   892.86529,
+   "Go find Dad. I’ll wait right here."
+  ],
+  [
+   894.85696,
+   "Go find Mom. I’ll wait right here."
+  ],
+  [
+   897.52562,
+   "Go find your teacher. I’ll wait right here."
+  ],
+  [
+   900.35888,
+   "Go find your nanny. I’ll wait right here."
+  ],
+  [
+   902.63958,
+   "Go find your grown-up. I’ll wait right here."
+  ],
+  [
+   905.37283,
+   "When you’re done, ask Grandma to let us play again."
+  ],
+  [
+   908.40913,
+   "When you’re done, ask Grandpa to let us play again."
+  ],
+  [
+   911.15154,
+   "When you’re done, ask Dad to let us play again."
+  ],
+  [
+   914.08967,
+   "When you’re done, ask Mom to let us play again."
+  ],
+  [
+   917.12283,
+   "When you’re done, ask your teacher to let us play again."
+  ],
+  [
+   920.14733,
+   "When you’re done, ask your nanny to let us play again."
+  ],
+  [
+   922.76792,
+   "When you’re done, ask your grown-up to let us play again."
+  ],
+  [
+   925.94492,
+   "Take your time. I’ll see you when you’re ready."
+  ],
+  [
+   928.88588,
+   "My videos"
+  ],
+  [
+   930.14092,
+   "My friends"
+  ],
+  [
+   931.13333,
+   "My family"
+  ],
+  [
+   932.42467,
+   "My songs"
+  ],
+  [
+   933.88087,
+   "Bedtime"
+  ],
+  [
+   934.56263,
+   "My outings"
+  ],
+  [
+   935.769,
+   "I’m so happy to see you! Want to play?"
+  ],
+  [
+   938.71113,
+   "Pick a card below and let’s play together!"
+  ]
+ ]
+}
