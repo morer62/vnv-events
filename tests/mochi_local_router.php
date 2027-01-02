@@ -108,6 +108,7 @@ if (!is_file(getenv('MOCHI_TEST_DB_PATH'))) {
             $db->exec(file_get_contents($root.'/ops/mochi/three-games.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/think-games.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/wardrobe.sql'));
+            $db->exec(file_get_contents($root.'/ops/mochi/arcade-upgrade.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/workshop.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/guide-voice.sql'));
             $db->exec(file_get_contents($root.'/ops/mochi/flight.sql'));

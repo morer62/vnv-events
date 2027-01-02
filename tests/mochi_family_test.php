@@ -88,6 +88,7 @@ $db->exec(file_get_contents(__DIR__.'/../ops/mochi/adventure-lot-3.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/three-games.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/think-games.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/wardrobe.sql'));
+$db->exec(file_get_contents(__DIR__.'/../ops/mochi/arcade-upgrade.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/workshop.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/guide-voice.sql'));
 $db->exec(file_get_contents(__DIR__.'/../ops/mochi/flight.sql'));
