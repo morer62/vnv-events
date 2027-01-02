@@ -18,8 +18,8 @@ $arcade = !$pond && !$endless && $game !== 'cars';
 $thinking = in_array($game, ['tubos','autobuses','vuelta','color-balloons'], true);
 $version = $game === 'stars' ? 'patrol-1' : 'lot-4';
 $sceneVersion = match ($game) {
-    'blocks' => 'fun-3',
-    'tubos', 'autobuses', 'vuelta', 'color-balloons' => 'fun-3',
+    'blocks', 'neon', 'flight' => 'fun-4',
+    'tubos', 'autobuses', 'vuelta', 'color-balloons' => 'fun-4',
     'arcoiris' => 'think-4',
     'fruit', 'aventura', 'leap', 'cars' => 'touch-1',
     'pandilla' => 'math-1',
@@ -37,11 +37,11 @@ header('Cache-Control: private, no-store');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title><?= $title ?> · Mochi</title>
-    <link rel="stylesheet" href="<?= $base ?>levels.css?v=fun-3">
+    <link rel="stylesheet" href="<?= $base ?>levels.css?v=fun-4">
     <script src="<?= $base ?>listen.js?v=setup-1" defer></script>
-    <script src="<?= $base ?>friends.js?v=fun-3" defer></script>
+    <script src="<?= $base ?>friends.js?v=fun-4" defer></script>
     <script src="<?= $base ?>challenges.js?v=<?= $version ?>" defer></script>
-    <script src="<?= $base ?>level-runtime.js?v=fun-3" defer></script>
+    <script src="<?= $base ?>level-runtime.js?v=fun-4" defer></script>
     <?php if ($arcade): ?>
         <?php if ($game === 'stars'): ?>
             <script src="<?= $base ?>star-patrol.js?v=<?= $version ?>" defer></script>

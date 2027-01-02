@@ -546,6 +546,7 @@
         const details=[];
         if (action==='choose') details.push('a'+(datos.a||0));
         else if (datos.bo) details.push(datos.e[level]||0,datos.bo.a,datos.bo.b,datos.bo.c);
+        else if (gameKey==='neon') details.push(datos.sf||0);
         else if (gameKey==='arcoiris') details.push(datos.e[level]||0,datos.p?.[level]||0,datos.sf||0);
         tell('friend-save',{action,level,stars,choice,record,flag,details});
         if (action==='advance') tell('place',{screen:level%5===0?'pause':'level',level:level+1});
@@ -1146,7 +1147,7 @@
           datos.a=payload.progress.a;
           friends.applyOutfit();
         }
-        if (gameKey==='arcoiris') datos.sf=Math.max(datos.sf||0,payload.progress.sf||0);
+        if (['neon','arcoiris'].includes(gameKey)) datos.sf=Math.max(datos.sf||0,payload.progress.sf||0);
         if (datos.bo || gameKey==='arcoiris') {
           for (const [level,value] of Object.entries(payload.progress.e||{})) {
             datos.e[level]=Math.max(datos.e[level]||0,value);

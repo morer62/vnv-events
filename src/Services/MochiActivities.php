@@ -102,6 +102,8 @@ final class MochiActivities
         }
         if (in_array($game,self::PUZZLES,true)) {
             $map['bo']=$details['bo']??['a'=>2,'b'=>2,'c'=>2];
+        } elseif ($game==='neon') {
+            $map['sf']=$details['sf']??0;
         } elseif ($game==='arcoiris') {
             $map['p']=(object)($details['p']??[]);
             $map['sf']=$details['sf']??0;
@@ -120,7 +122,7 @@ final class MochiActivities
             $accessory=(int)$wear[2];
         }
         $extra=$accessory!==null ? '' : ($puzzle ? ':([0-3]):([0-9]{1,4}):([0-9]{1,4}):([0-9]{1,4})'
-            : ($game==='arcoiris' ? '(?::([0-3]):(100|[0-9]{1,2}):([0-9]{1,9}))?' : ''));
+            : ($game==='neon' ? '(?::([0-9]{1,9}))?' : ($game==='arcoiris' ? '(?::([0-3]):(100|[0-9]{1,2}):([0-9]{1,9}))?' : '')));
         if ((!$shared && !in_array($game,self::ENDLESS,true)) ||
             !preg_match('/^(10|[0-9]):([0-9]{1,2}):([0-3])'.$extra.'$/D',$sequence,$m)) {
             throw new DomainException('Invalid game progress.');
@@ -147,6 +149,7 @@ final class MochiActivities
             $flag=$advance?0:$flag;
             $details=['e'=>(array)$map['e']];
             if ($advance) $details['e'][$level]=max(1,$details['e'][$level]??0);
+            if ($game==='neon') $details['sf']=max($map['sf'],(int)($m[4]??0));
             if ($puzzle || $game==='arcoiris') {
                 if (isset($m[4]) && (int)$m[4]>0) {
                     $details['e'][$level]=max($details['e'][$level]??0,(int)$m[4]);

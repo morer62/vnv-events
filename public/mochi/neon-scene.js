@@ -8,6 +8,7 @@ window.MochiScene = ({
   datos,
   session,
   nota,
+  fuegos,
   ruido,
   son,
   escucha,
@@ -47,6 +48,7 @@ window.MochiScene = ({
         ya: '¡YA!',
         sigue: 'Desde la bandera',
         perfecto: '¡PERFECTO!',
+        sinfin: 'Sin fin', record:'Récord', record2:'¡Nuevo récord!',
       },
       en: {
         w: ['City lights', 'The bay', 'Ice', 'Candy', 'Midnight'],
@@ -54,6 +56,7 @@ window.MochiScene = ({
         ya: 'GO!',
         sigue: 'Back to the flag',
         perfecto: 'PERFECT!',
+        sinfin: 'Endless', record:'Record',record2:'New record!',
       },
     }[LANG],
   };
@@ -476,9 +479,9 @@ window.MochiScene = ({
     m.p = ['t' + w + '1', 'palm', 't' + w + '0'];
   });
   /* ============ PISTA: todo cae en el pulso de la música ============ */
-  function pista(N_, sem = 0) {
+  function pista(N_, sem = 0, endless = false) {
     const n = dif(N_),
-      sa = sabor(N_),
+      sa = endless ? {largo:8} : sabor(N_),
       R = azar(N_ * 977 + sem * 31 + 7),
       v = AJ.vel(n) * (sa.v || 1),
       co = AJ.compas(n),
@@ -576,7 +579,7 @@ window.MochiScene = ({
       s[i].pa.push({ palm: true, x: side * 1.48, k: 0.86 + (i % 7) * 0.05 });
     }
     for (let j = 8; j * pz < N * AJ.seg; j += 8) s[((j * pz) / AJ.seg) | 0].arco = 1;
-    s[(largo / AJ.seg) | 0].meta = 1;
+    if (!endless) s[(largo / AJ.seg) | 0].meta = 1;
     return {
       n: N_,
       v,
@@ -620,11 +623,47 @@ window.MochiScene = ({
   let P_ = null,
     par = [];
   let world = -1;
-  function arranca(n) {
+  const metros = () => Math.max(0,Math.floor((J.pos+AJ.carroZ+J.distance)/1000));
+  function sinFin() {
+    arranca(6,true);
+    clear();
+    dice({s:T.sinfin,b:datos.sf?T.record+' '+datos.sf+' m':'',t:1.3,g:.9});
+    hA='';
+    pintaHud();
+  }
+  function finSF() {
+    const m=metros(), best=m>(datos.sf||0);
+    if (best) {
+      datos.sf=m;
+      fuegos(4);
+    }
+    guarda();
+    J.muere=2;
+    dice({s:m+' m',b:best?T.record2:T.record+' '+datos.sf+' m',t:1.95,g:1,c:best?'#ffd84d':'#fff'});
+  }
+  // Replace the road behind the car while keeping the remaining visible stretch intact.
+  function extendRoad() {
+    const remove = Math.floor(P_.largo/AJ.seg);
+    const offset = remove*AJ.seg;
+    if (J.pos<offset+AJ.seg*10) return;
+    const ahead = pista(6,Math.random()*900|0,true);
+    const tail = P_.s.slice(remove);
+    const shift = tail.length*AJ.seg;
+    for (const o of ahead.ob) o.z+=shift;
+    P_.s = tail.concat(ahead.s);
+    P_.ob = ahead.ob;
+    P_.largo = shift+ahead.largo;
+    J.pos-=offset;
+    J.distance+=offset;
+    J.ks=-1;
+  }
+  function arranca(n, endless=false) {
     session.reset();
     clear();
     nivel = n;
-    P_ = pista(n);
+    J.sf=endless;
+    J.distance=J.vr=0;
+    P_ = endless ? pista(6,Math.random()*900|0,true) : pista(n);
     Object.assign(J, {
       modo: 'juega',
       pos: -AJ.carroZ,
@@ -649,7 +688,7 @@ window.MochiScene = ({
     });
     par = [];
     clear();
-    if (session.restoring && P_.ck[datos.checkpoint]) {
+    if (!J.sf && session.restoring && P_.ck[datos.checkpoint]) {
       J.ck = datos.checkpoint;
       J.pos = P_.ck[J.ck] - AJ.carroZ;
       J.escudo = 1.2;
@@ -757,7 +796,8 @@ window.MochiScene = ({
       J.modo = 'muere';
       J.muere = 1.9;
       [523, 440, 392, 330].forEach((f, i) => nota(f, 0.4, 0.18, 'triangle', i * 0.2));
-      dice({ s: T.casi, b: T.sigue, t: 1.8, g: 0.9, c: '#bfe0ff' });
+      if (J.sf) finSF();
+      else dice({ s: T.casi, b: T.sigue, t: 1.8, g: 0.9, c: '#bfe0ff' });
     } else dice({ s: T.pum, t: 0.8, g: 0.8, c: '#ffd84d' });
   }
   function prende(v) {
@@ -797,6 +837,7 @@ window.MochiScene = ({
       J.vel *= 1 - Math.min(1, dt * 4);
       J.pos += J.vel * dt;
       if ((J.muere -= dt) <= 0) {
+        if (J.sf) return sinFin();
         J.modo = 'juega';
         J.vida = AJ.corazones;
         J.pos = P_.ck[J.ck] - AJ.carroZ;
@@ -816,7 +857,17 @@ window.MochiScene = ({
     }
     if (!/juega|pasa/.test(J.modo)) return;
     ritmo();
-    const ob = P_.v * (J.turbo > 0 ? AJ.turboVel : 1);
+    if (J.sf) {
+      extendRoad();
+      const q=Math.floor(metros()/500);
+      if (q>J.vr) {
+        J.vr=q;
+        dice({s:q*500+' m',t:1,g:.65,c:'#46e6ff'});
+        son.turbo();
+        J.vida=Math.min(AJ.corazones,J.vida+1);
+      }
+    }
+    const ob = P_.v * (J.turbo > 0 ? AJ.turboVel : 1) * (J.sf ? 1+Math.min(.6,metros()/7000) : 1);
     J.vel += (ob - J.vel) * Math.min(1, dt * 5);
     const z0 = J.pos + AJ.carroZ;
     J.pos += J.vel * dt;
@@ -881,7 +932,7 @@ window.MochiScene = ({
             } else J.ra = 0;
           } else if (d < 0.42 && J.y < 230) choca(o);
         }
-      while (J.ck < 3 && z1 >= P_.ck[J.ck + 1]) {
+      while (!J.sf && J.ck < 3 && z1 >= P_.ck[J.ck + 1]) {
         J.ck++;
         guarda();
         son.bandera();
@@ -890,7 +941,7 @@ window.MochiScene = ({
           chispa(10, ['#ff8fc4', '#fff']);
         }
       }
-      if (J.modo === 'juega' && z1 >= P_.largo) {
+      if (!J.sf && J.modo === 'juega' && z1 >= P_.largo) {
         J.modo = 'pasa';
         J.pasa = 2.4;
         J.pide = 0;
@@ -917,7 +968,9 @@ window.MochiScene = ({
         }
       }
     }
-    for (const o of P_.ob) if (o.fu) o.fu += dt;
+    for (let i=Math.max(0,Math.floor(J.pos/AJ.seg)-20);i<Math.min(P_.s.length,Math.floor(J.pos/AJ.seg)+AJ.ver);i++) {
+      for (const o of P_.s[i].ob) if (o.fu && o.fu<.7) o.fu+=dt;
+    }
     pintaHud();
   }
 
@@ -1274,6 +1327,16 @@ window.MochiScene = ({
   let hA = '';
   function pintaHud() {
     if (!P_) return;
+    if (J.sf) {
+      const m=metros(), q='s'+m+'|'+datos.s;
+      if (q===hA) return;
+      hA=q;
+      $('barra').style.width=Math.min(100, m/Math.max(datos.sf||0,500*Math.ceil((m+1)/500))*100)+'%';
+      $('mon').textContent=datos.s;
+      $('lugar').textContent='∞';
+      $('luego').textContent=m;
+      return;
+    }
     const p = J.modo === 'pasa' ? 100 : Math.max(0, Math.min(100, ((J.pos + AJ.carroZ) / P_.largo) * 100)),
       s = (p | 0) + '|' + datos.s + nivel;
     if (s === hA) return;
@@ -1337,6 +1400,8 @@ window.MochiScene = ({
     },
     mueve,
     salta,
+    metros,
+    sinFin,
   };
   return {
     title: LANG === 'en' ? 'Neon Cars' : 'Carritos Neón',
@@ -1348,6 +1413,8 @@ window.MochiScene = ({
     pintaHud,
     arranca,
     portrait: portrait(),
+    extra:{label:T.sinfin,start:sinFin},
+    resize:talla,
     key(k, e) {
       if (e.repeat) return;
       audio();
@@ -1359,12 +1426,13 @@ window.MochiScene = ({
       e.preventDefault();
     },
     get nivel() {
-      return nivel;
+      return J.sf ? datos.n : nivel;
     },
     get flag() {
-      return J.ck || 0;
+      return J.sf ? 0 : J.ck || 0;
     },
     stop() {
+      if (J.sf) datos.sf=Math.max(datos.sf||0,metros());
       if (J.modo === 'pasa') guarda('map', nivel + 1, 0);
       else guarda('map');
       session.oye = false;
