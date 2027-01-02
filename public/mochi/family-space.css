@@ -186,9 +186,6 @@ a{color:inherit;text-decoration:none}
 .car .dias a{min-width:0;padding:0}
 .data-note{margin:0 0 16px}
 #family-videos .fv-tabs,#family-videos .fv-top,.space .fv-grid{margin-bottom:16px}
-.space #family-videos[data-page="upload"] .fv-grid,.space #family-videos[data-page="upload"] .fv-empty,.space #family-videos .fv-tabs,.space #family-videos .fv-top:not(.fv-dialog .fv-top){display:none}
-.space #family-videos[data-page="upload"] #fv-upload{display:block;position:static;margin:0 auto;width:100%;max-width:620px}
-.space #family-videos[data-page="upload"] #fv-upload [data-close]{display:none}
 .space .fv-grid{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
 .space .fv-item,.space .fv-dialog{overflow-wrap:anywhere}
 @media(max-width:520px){header>div{padding:12px;gap:6px}.vol,.yo{padding:10px 12px;font-size:16px;gap:5px}.vol{max-width:52vw}.yo svg{display:none}main,.mig{padding-inline:14px}.car{padding:15px}.tit{gap:10px}.tit h1{overflow-wrap:anywhere}.fic a{padding:13px 8px}.li{gap:10px}.li .ic{width:40px}.op.d7{gap:3px}.op.d7 button{min-width:0;padding:10px 0;flex:1}.car .dias a{font-size:15px}.car .num{gap:6px}.car .num div{padding:9px 3px}.car .num small{font-size:13px}}
@@ -200,7 +197,6 @@ a{color:inherit;text-decoration:none}
 .jue input{width:24px;height:24px;accent-color:var(--verde)}
 .car form[data-save] [data-limits] h2{margin:16px 0 6px}
 .space .fv-grid[hidden]{display:none}
-.space #family-videos[data-page="upload"] #fv-upload .fv-top{display:flex}
 .space .fv-dialog form{display:grid;gap:12px}
 .space .fv-dialog input,.space .fv-info video{max-width:100%}
 .space .fv-item{min-width:0}

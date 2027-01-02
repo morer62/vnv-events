@@ -419,6 +419,8 @@ final class MochiSoloService
                 $owner=(int)$row['owner_id'];
                 $state['family_videos']=$library->order($owner,$library->familyForChild($owner,$options),$options);
                 $state['episodes']=$library->order($owner,$state['episodes'],$options);
+                $state['collections']=$library->collections($owner,$profile,$row['language'],
+                    array_merge($state['episodes'],$state['family_videos']));
                 if ($state['phase']==='VIDEO') {
                     $videos=array_column(array_merge($state['episodes'],$state['family_videos']),null,'id');
                     if (isset($videos[$state['content']])) {

@@ -41,6 +41,7 @@
   }
   let sound = child;
   let shelf = '';
+  let videoCollection = null;
   let gamePlace=null;
   let progressMark = 0;
   let lastTouch = 0;
@@ -574,6 +575,7 @@
       const icons=[state.avatar,'wave','sleep',...Object.values(categories).map(item=>item[2]),
         ...Object.values(window.MochiGames.games).map(item=>item.art),...Object.values(window.MochiStudio.items).map(item=>item[2])];
       for (const word of state.talk?.words||[]) icons.push(word.art,...(word.choices||[]));
+      for (const collection of state.collections||[]) icons.push(collection.mascot);
       for (const icon of new Set(icons.filter(Boolean))) files.push(artPath(icon));
       for (const book of library) {
         if (book.pages[0]?.art) files.push(artPath(book.pages[0].art));
@@ -925,6 +927,7 @@
           return;
         }
         shelf=key;
+        videoCollection=null;
         page=0;
         speak(label);
         render(true);
@@ -934,6 +937,10 @@
       const sun=node('span','tile-sun');
       sun.append(node('span'));
       card.dataset.module=key;
+      if (key==='videos') {
+        const count=state.collections?.length||0;
+        card.append(node('span','collection-count',count+' '+(count===1?t('colección','collection'):t('colecciones','collections'))));
+      }
       const sleepy=artwork('sleep');
       sleepy.className='tile-asleep';
       card.prepend(art,sun,sleepy);
@@ -1056,17 +1063,46 @@
       grid.append(...cards);
       return panel;
     } else {
-      panel.firstChild.textContent=t('Mis videos','My videos');
-      const family=state.family_videos||[];
-      const active=state.episodes;
-      grid.remove();
-      const addGroup=(items,heading,isFamily)=>{
-        if (!items.length) return;
-        const group=node('div','circles '+(isFamily?'family-circles':'mochi-circles'));
-        panel.append(node('h2','video-heading',heading),group);
-        for (const episode of items) {
-          const art=artwork(episode.art?.[0]||'videos');
-          if (isFamily) art.src=base+'mochi-play?family_video='+episode.id+'&part=cover';
+      const lists=state.collections||[];
+      const videos=new Map([...(state.family_videos||[]),...state.episodes].map(video=>[video.id,video]));
+      const selected=lists.length===1?lists[0]:lists.find(list=>list.id===videoCollection);
+      const mascot=list=>artwork(list.mascot);
+      if (!lists.length) {
+        grid.remove();
+        const empty=node('div','empty-videos');
+        empty.append(artwork('videos'),node('h2','',t('Aquí saldrán tus videos.','Your videos will show up here.')));
+        panel.append(empty);
+      } else if (!selected) {
+        videoCollection=null;
+        panel.firstChild.textContent=t('Mis colecciones','My collections');
+        for (const list of lists) {
+          const pick=button(list.title,()=>{
+            videoCollection=list.id;
+            speak(list.title);
+            render(true);
+          },'circle-card collection-card');
+          pick.dataset.collection=list.id;
+          pick.dataset.color=list.color;
+          const ring=node('span','ring');
+          ring.append(mascot(list));
+          pick.prepend(ring);
+          grid.append(pick);
+        }
+      } else {
+        panel.firstChild.textContent=selected.title;
+        if (lists.length>1) {
+          const back=button(t('Mis colecciones','My collections'),()=>{
+            videoCollection=null;
+            render(true);
+          },'collection-back');
+          panel.insertBefore(back,grid);
+        }
+        for (const key of selected.items) {
+          const episode=videos.get(key);
+          if (!episode) continue;
+          const art=episode.art?.[0]?artwork(episode.art[0]):mascot(selected);
+          if (episode.family && !episode.youtube && !episode.audio_only) art.src=base+'mochi-play?family_video='+episode.id+'&part=cover';
+          art.onerror=()=>{art.onerror=null;art.src=mascot(selected).src;};
           const card=add(episode.id,t(...episode.title),art);
           if (episode.language) {
             card.lang=episode.language;
@@ -1074,28 +1110,10 @@
             card.append(node('span','speech-language',episode.language==='es'?'Español':'English'));
           }
           card.dataset.video=episode.id;
-          if (isFamily) card.firstChild.append(node('span','family-heart','♥'));
+          if (episode.family) card.firstChild.append(node('span','family-heart','♥'));
           if (episode.resume) card.classList.add('resume');
-          if (episode.pinned) card.classList.add('today');
-          group.append(card);
+          grid.append(card);
         }
-      };
-      addGroup(family,t('De mi familia','From my family'),true);
-      addGroup(active,t('De Mochi','From Mochi'),false);
-      const next=active.find(item=>state.progress[item.id]!==100);
-      if (next && !panel.querySelector('.today')) panel.querySelector('[data-video="'+next.id+'"]').classList.add('today');
-      if (!cards.length) {
-        const empty=node('div','empty-videos');
-        if (connectionLost || !navigator.onLine) {
-          empty.append(artwork('wave'),title(t(...categories.games.slice(3))),button(t(...categories.games),()=>{
-            shelf='games';
-            render(true);
-          }));
-        } else {
-          empty.append(artwork('videos'),node('h2','',t('Aquí van a estar tus videos.','Your videos will be here.')),
-            node('p','',t('Pídele a mami o a papi que escoja el primero.','Ask mommy or daddy to pick the first one.')));
-        }
-        panel.append(empty);
       }
       return panel;
     }
@@ -1706,8 +1724,9 @@
       }
       if (state?.drawing_scope && !drawStore) drawStore=window.MochiDrawStore.connect(base,csrf,state.drawing_scope);
       const progressOnly = data?.key==='paint-preview' || data?.key==='crew-gate' || data?.key==='practice' || data?.key?.startsWith('friend-') || ['map-start','map-result','map-exit','video-complete','bookmark','book-complete','flight-pass','flight-crash','flight-voice','leap-fall','leap-retry','leap-help'].includes(data?.key) || data?.key?.startsWith('save-') || data?.key==='studio-voice' || data?.key?.startsWith('word-') || data?.key?.startsWith('progress-') || ['voice-yes','voice-no','round-end'].includes(data?.key);
-      const videosChanged=child && shelf==='videos' && state?.phase==='HOME' && previous?.phase==='HOME'
-        && JSON.stringify([state.episodes,state.family_videos])!==JSON.stringify([previous.episodes,previous.family_videos]);
+      const videosChanged=child && state?.phase==='HOME' && previous?.phase==='HOME'
+        && JSON.stringify([state.collections,state.episodes,state.family_videos])!==
+           JSON.stringify([previous.collections,previous.episodes,previous.family_videos]);
       const sameActivity=child && connectionLost && state.phase!=='HOME' && previous?.phase===state?.phase && previous?.content===state?.content;
       // Let a child finish a drawing or a recording before rebuilding that activity.
       const editing=state?.phase==='STUDIO' && previous?.content===state.content &&
@@ -1926,6 +1945,11 @@
     }
     if (child) {
       if (state.phase==='HOME') {
+        if (shelf==='videos' && videoCollection && state.collections?.length>1) {
+          videoCollection=null;
+          render(true);
+          return;
+        }
         shelf='';
         render(true);
         speak(homeVoice);

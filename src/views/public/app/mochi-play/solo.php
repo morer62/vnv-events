@@ -28,7 +28,7 @@ if (isset($_SESSION['mochi_solo']) && !$_SESSION['mochi_solo']['demo']) {
 $nonce = $child ? base64_encode(random_bytes(18)) : '';
 $scripts = $child ? "'self' 'nonce-{$nonce}'" : "'self'";
 $styles = $child ? "'self' 'unsafe-inline'" : "'self'";
-header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; style-src {$styles}; media-src 'self' blob:; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; style-src {$styles}; media-src 'self' blob:; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
 ?>
 <!doctype html>
 <html lang="<?= $english?'en':'es' ?>">
@@ -38,7 +38,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · <?= $english?'Games and videos':'Juegos y videos' ?></title>
-    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=fun-5">
+    <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/solo.css') ?>?v=collections-1">
     <script src="<?= MochiPlaySite::path('mochi/voz.js') ?>?v=marin-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/videos.js') ?>?v=speech-2" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/arcade.js') ?>?v=family5" defer></script>
@@ -46,7 +46,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <script src="<?= MochiPlaySite::path('mochi/leap.js') ?>?v=back" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/flight.js') ?>?v=play-20261230b" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/adventure.js') ?>?v=think-4" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=marin-1" defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/weekly.js') ?>?v=collections-1" defer></script>
     <link rel="stylesheet" href="<?= MochiPlaySite::path('mochi/reader.css') ?>?v=bedtime-1">
     <script src="<?= MochiPlaySite::path('mochi/reader.js') ?>?v=space-3" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/books.js') ?>?v=shelf" defer></script>
@@ -73,7 +73,7 @@ header("Content-Security-Policy: default-src 'self'; script-src {$scripts}; styl
     <script src="<?= MochiPlaySite::path('mochi/guide-voices.js') ?>?v=marin-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/math-voices.js') ?>?v=marin-1" defer></script>
     <script src="<?= MochiPlaySite::path('mochi/guide.js') ?>?v=marin-1" defer></script>
-    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=marin-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
+    <script src="<?= MochiPlaySite::path('mochi/solo.js') ?>?v=collections-1"<?= $child ? ' nonce="'.$nonce.'"' : '' ?> defer></script>
 </head>
 <body>
 <?php if (isset($_GET['demo']) && empty($_SESSION['mochi_solo'])): ?>

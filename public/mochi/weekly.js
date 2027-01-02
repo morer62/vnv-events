@@ -6,6 +6,15 @@
     const lang=ui.language==='es'?0:1;
     const words=episode.words[lang].slice();
     const section=node('section','videos weekly');
+    if (episode.youtube) {
+      const frame=node('iframe','weekly-video');
+      frame.title=episode.title[lang];
+      frame.sandbox='allow-scripts allow-same-origin allow-presentation';
+      frame.referrerPolicy='strict-origin-when-cross-origin';
+      frame.src='https://www.youtube-nocookie.com/embed/'+episode.youtube+'?rel=0&playsinline=1';
+      section.append(frame);
+      return section;
+    }
     const video=node('video','weekly-video');
     video.playsInline=true;
     video.disablePictureInPicture=true;

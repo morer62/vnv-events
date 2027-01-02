@@ -79,7 +79,6 @@ if ($p) {
     $options=$library->options($id);
     $catalog=$library->catalog($ownerId);
     $approved=count(array_intersect_key($catalog,array_filter($options,static fn($v)=>$v['enabled'])));
-    $pending=count($catalog)-$approved;
     if (in_array($section,['talk','child'],true)) {
         $episodes=$library->weekly($id,[]);
         foreach ($episodes as &$episode) {
@@ -104,11 +103,11 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
     <meta name="robots" content="noindex,nofollow">
     <title>Mochi · <?= $sections[$section][0]??$kids ?></title>
     <?php if ($section==='videos'): ?>
-        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=speech-2') ?>">
-        <script defer src="<?= $url('mochi/family-videos.js?v=speech-2') ?>"></script>
+        <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=collections-1') ?>">
+        <script defer src="<?= $url('mochi/family-videos.js?v=collections-1') ?>"></script>
     <?php endif ?>
     <script defer src="<?= $url('mochi/voz.js?v=marin-1') ?>"></script>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=setup-2') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=collections-1') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
     <?php if ($section==='routines'): ?>
@@ -254,7 +253,7 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
             'routines'=>count(array_filter($routines,static fn($r)=>$r['on'])).' '.$t('activos','on'),
             'science'=>count((array)$science['runs']).' '.$t('proyectos','projects'),
             'creations'=>count($creations).' '.$t('creaciones','creations'),
-            'videos'=>$pending?$pending.' '.$t('para aprobar','to approve'):$t('Todo al día','All set'),
+            'videos'=>$approved.' '.$t('videos','videos').' · '.$t('Biblioteca y colecciones','Library and collections'),
             'settings'=>$t('Tiempo, juegos, idioma','Time, games, language'),
         ];
         ?>

@@ -425,6 +425,7 @@ async function create(p,name){
   }
   const { DatabaseSync }=require('node:sqlite');
   const sqlite=new DatabaseSync(db);
+  sqlite.exec('PRAGMA busy_timeout=8000');
   sqlite.exec(`INSERT INTO mochi_game_levels(profile_id,game,level,stars,losses)
     SELECT id,'stars',4,3,0 FROM mochi_child_profiles WHERE display_name='Perfil B'`);
   await child.addInitScript(()=>{
@@ -529,8 +530,8 @@ async function create(p,name){
   await press(child,'.tile-videos');
   await child.locator('.empty-videos').waitFor();
   assert.equal(await child.locator('.circle-card').count(),0);
-  await view('videos','pending');
-  await parent.locator('[data-id=mochi-speech-01-0] .fv-row input[data-profile]').first().check();
+  await view('videos');
+  await parent.locator('[data-id=mochi-speech-01-0] [data-add]').click();
   await parent.locator('.fv-status').filter({hasText:'Guardado'}).waitFor();
   await child.locator('[data-video=mochi-speech-01-0]').waitFor();
   assert.equal(await child.locator('.circle-card').count(),1);

@@ -50,7 +50,14 @@ final class MochiFamilyVideos
     {
         (new MochiFamilyService($this->db))->child($owner,$profile);
         if (!isset($this->catalog($owner)[$key])) throw new DomainException('Video unavailable.');
-        $this->setEnabled($profile,$key,$enabled);
+        $this->db->beginTransaction();
+        try {
+            $this->setEnabled($profile,$key,$enabled);
+            $this->db->commit();
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
     }
 
     public function setSpeechLanguages(int $owner,int $profile,string $language): void
@@ -72,9 +79,14 @@ final class MochiFamilyVideos
 
     private function setEnabled(int $profile,string $key,bool $enabled): void
     {
-        $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled) VALUES(?,?,?)
-            ON CONFLICT(profile_id,video_key) DO UPDATE SET enabled=excluded.enabled,pinned=CASE WHEN excluded.enabled=0 THEN 0 ELSE pinned END')
-            ->execute([$profile,$key,(int)$enabled]);
+        $q=$this->db->prepare('SELECT id,owner_id FROM mochi_video_lists WHERE default_profile=?');
+        $q->execute([$profile]);
+        $list=$q->fetch(PDO::FETCH_ASSOC);
+        if (!$list) throw new DomainException('list');
+        if ($enabled) $this->appendToList((int)$list['id'],$key);
+        else $this->db->prepare('DELETE FROM mochi_video_list_items WHERE list_id=? AND video_key=?')
+            ->execute([$list['id'],$key]);
+        $this->syncAccess((int)$list['owner_id']);
     }
 
     public static function familyWord(string $word,string $language): string
@@ -132,7 +144,7 @@ final class MochiFamilyVideos
         return mb_substr($name,0,100);
     }
 
-    public function begin(int $owner,string $name,int $bytes,bool $permission): string
+    public function begin(int $owner,string $name,int $bytes,bool $permission,?int $list=null,string $language='both'): string
     {
         if (!$permission || !preg_match('/\.(mp4|mov|webm|mp3|m4a)$/iD',$name) || $bytes<=0) {
             throw new DomainException('format');
@@ -146,8 +158,11 @@ final class MochiFamilyVideos
             $q=$this->db->prepare("SELECT COALESCE(SUM(bytes),0) FROM mochi_family_videos WHERE owner_id=? AND status!='failed'");
             $q->execute([$owner]);
             if ($bytes+(int)$q->fetchColumn()>$limits['family_max_bytes']) throw new DomainException('quota');
-            $this->db->prepare("INSERT INTO mochi_family_videos(id,owner_id,status,bytes,title,created_at,updated_at)
-                VALUES(?,?,'uploading',?,?,?,?)")->execute([$id,$owner,$bytes,$title,time(),time()]);
+            if (($list && !isset($this->lists($owner)[$list])) || !in_array($language,['es','en','both'],true)) {
+                throw new DomainException('list');
+            }
+            $this->db->prepare("INSERT INTO mochi_family_videos(id,owner_id,status,bytes,title,created_at,updated_at,destination,language)
+                VALUES(?,?,'uploading',?,?,?,?,?,?)")->execute([$id,$owner,$bytes,$title,time(),time(),$list,$language]);
             if (!mkdir(self::directory($id),0700,true)) throw new \RuntimeException('Storage unavailable.');
             $this->db->exec('COMMIT');
         } catch (\Throwable $error) {
@@ -206,11 +221,9 @@ final class MochiFamilyVideos
             if (!$q->rowCount()) throw new DomainException('busy');
             $this->db->prepare('DELETE FROM mochi_video_suggestions WHERE video_id=?')->execute([$id]);
             $this->db->prepare('DELETE FROM mochi_video_list_items WHERE video_key=?')->execute([$id]);
-            $this->db->prepare('DELETE FROM mochi_video_lists WHERE owner_id=? AND NOT EXISTS
-                (SELECT 1 FROM mochi_video_list_items WHERE list_id=mochi_video_lists.id)')->execute([$owner]);
             $this->db->prepare('DELETE FROM mochi_video_options WHERE video_key=?')->execute([$id]);
             $this->db->prepare('DELETE FROM mochi_content_progress WHERE content_key=?')->execute([$id]);
-            self::purge($id);
+            if (!$row['youtube']) self::purge($id);
             $this->db->exec('COMMIT');
         } catch (\Throwable $error) {
             $this->db->exec('ROLLBACK');
@@ -229,9 +242,6 @@ final class MochiFamilyVideos
             || mb_strlen($description)>600 || count($words)>5 || count(array_unique($words))!==count($words)
             || array_filter($words,fn($word)=>mb_strlen($word)>25 || preg_match('/[\x00-\x1f]/u',$word))
             || !in_array($cover,[1,2,3,4],true)) throw new DomainException('details');
-        $profiles=$data['profiles']??[];
-        $family=new MochiFamilyService($this->db);
-        foreach ($profiles as $profile) $family->child($owner,(int)$profile);
         $dir=self::directory($id);
         if ($photo) {
             $info=@getimagesize($photo);
@@ -249,12 +259,11 @@ final class MochiFamilyVideos
             $this->db->prepare("UPDATE mochi_family_videos SET title=?,description=?,words=?,cover=?,status='saved',updated_at=?
                 WHERE id=? AND owner_id=?")->execute([$title,$description,json_encode($words,JSON_THROW_ON_ERROR),$cover,time(),$id,$owner]);
             $this->db->prepare('DELETE FROM mochi_video_suggestions WHERE video_id=?')->execute([$id]);
-            $this->db->prepare('UPDATE mochi_video_options SET enabled=0 WHERE video_key=?')->execute([$id]);
-            foreach ($profiles as $profile) {
-                $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled) VALUES(?,?,1)
-                    ON CONFLICT(profile_id,video_key) DO UPDATE SET enabled=1')->execute([(int)$profile,$id]);
+            if ($row['destination'] && isset($this->lists($owner)[$row['destination']])) {
+                $this->appendToList((int)$row['destination'],$id);
+                $this->db->prepare('UPDATE mochi_family_videos SET destination=NULL WHERE id=?')->execute([$id]);
             }
-            $this->db->prepare('UPDATE mochi_video_options SET pinned=0 WHERE video_key=? AND enabled=0')->execute([$id]);
+            $this->syncAccess($owner);
             $this->db->commit();
         } catch (\Throwable $error) {
             $this->db->rollBack();
@@ -262,10 +271,56 @@ final class MochiFamilyVideos
         }
     }
 
+    public function addYoutube(int $owner,string $url,string $title,int $list,string $language): string
+    {
+        $parts=parse_url(trim($url));
+        $host=strtolower($parts['host']??'');
+        $path=$parts['path']??'';
+        parse_str($parts['query']??'',$query);
+        $code='';
+        if ($host==='youtu.be') $code=trim($path,'/');
+        if (in_array($host,['www.youtube.com','m.youtube.com','youtube.com'],true)) {
+            if ($path==='/watch') $code=$query['v']??'';
+            elseif (preg_match('~^/(?:shorts|embed)/([A-Za-z0-9_-]{11})/?$~D',$path,$match)) $code=$match[1];
+        }
+        $title=trim($title);
+        if (($parts['scheme']??'')!=='https' || !is_string($code) || !preg_match('/^[A-Za-z0-9_-]{11}$/D',$code)
+            || $title==='' || mb_strlen($title)>100 || !in_array($language,['es','en','both'],true)) {
+            throw new DomainException('youtube');
+        }
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            if ($list && !isset($this->lists($owner)[$list])) throw new DomainException('list');
+            $q=$this->db->prepare('SELECT id FROM mochi_family_videos WHERE owner_id=? AND youtube=?');
+            $q->execute([$owner,$code]);
+            $id=$q->fetchColumn();
+            if (!$id) {
+                $id='family-'.bin2hex(random_bytes(8));
+                $this->db->prepare("INSERT INTO mochi_family_videos(id,owner_id,status,bytes,title,created_at,updated_at,youtube,language)
+                    VALUES(?,?,'saved',0,?,?,?,?,?)")->execute([$id,$owner,$title,time(),time(),$code,$language]);
+            }
+            if ($list) $this->appendToList($list,$id);
+            $this->syncAccess($owner);
+            $this->db->exec('COMMIT');
+            return $id;
+        } catch (\Throwable $error) {
+            $this->db->exec('ROLLBACK');
+            throw $error;
+        }
+    }
+
+    public function publishUpload(int $owner,string $id): void
+    {
+        $row=$this->get($owner,$id);
+        if ($row['status']==='ready' && $row['destination']) {
+            $this->save($owner,$id,['title'=>$row['title'],'cover'=>$row['cover']],null);
+        }
+    }
+
     public function media(int $owner,string $id,string $part): never
     {
         $row=$this->get($owner,$id);
-        if (!in_array($row['status'],['ready','saved'],true)) throw new DomainException('Video unavailable.');
+        if ($row['youtube'] || !in_array($row['status'],['ready','saved'],true)) throw new DomainException('Video unavailable.');
         $file=match ($part) {
             'clip'=>'clip.mp4',
             'cover'=>'frame'.$row['cover'].'.webp',
@@ -295,7 +350,7 @@ final class MochiFamilyVideos
                 'words'=>[$words,$words],'duration'=>(int)$row['duration'],
                 'art'=>array_map(fn($word)=>$art[mb_strtolower($word)]??null,$words),
                 'audio'=>array_map(fn($word)=>$audio[mb_strtolower($word)]??null,$words),
-                'audio_only'=>(bool)$row['audio_only'],'resume'=>(int)$options[$id]['seconds']];
+                'audio_only'=>(bool)$row['audio_only'],'youtube'=>$row['youtube'],'resume'=>(int)$options[$id]['seconds']];
         }
         return $items;
     }
@@ -316,10 +371,17 @@ final class MochiFamilyVideos
             ->execute([$profile,$key,0,max(0,$seconds)]);
     }
 
+    private function visible(int $owner,int $profile,string $id): bool
+    {
+        $q=$this->db->prepare('SELECT 1 FROM mochi_visible_videos WHERE owner_id=? AND profile_id=? AND video_key=?');
+        $q->execute([$owner,$profile,$id]);
+        return (bool)$q->fetchColumn();
+    }
+
     public function platformMedia(int $owner,string $id,int $language,?int $profile=null): never
     {
         $video=$this->catalog($owner)[$id]??null;
-        if (!$video || isset($video['owner_id']) || ($profile!==null && empty($this->options($profile)[$id]['enabled']))) {
+        if (!$video || isset($video['owner_id']) || ($profile!==null && !$this->visible($owner,$profile,$id))) {
             throw new DomainException('Video unavailable.');
         }
         header('Cache-Control: private, no-store');
@@ -332,77 +394,140 @@ final class MochiFamilyVideos
 
     public function childMedia(int $owner,int $profile,string $id,string $part): never
     {
-        if (empty($this->options($profile)[$id]['enabled']) || $this->get($owner,$id)['status']!=='saved') {
+        if (!$this->visible($owner,$profile,$id) || $this->get($owner,$id)['status']!=='saved') {
             throw new DomainException('Video unavailable.');
         }
         $this->media($owner,$id,$part);
     }
+    public const MASCOTS = ['rana','gato-vaquero','panda-explorador','oso-audifonos','conejo-lazo','pinguino-fiesta',
+        'dragon-mago','pulpo-pirata','sol-antifaz','gato-lentes','monstruo-corona','rana-astronauta',
+        'robot-astronauta','pinguino-arcoiris','oso-gorra','conejo-flor'];
+    public const COLORS = ['mint','peach','blue','gold','violet','pink'];
+
     public function lists(int $owner): array
     {
-        $q=$this->db->prepare('SELECT l.id,l.title,i.video_key FROM mochi_video_lists l
-            JOIN mochi_video_list_items i ON i.list_id=l.id WHERE l.owner_id=? ORDER BY l.id,i.position');
+        $q=$this->db->prepare('SELECT id,title,mascot,color,default_profile FROM mochi_video_lists
+            WHERE owner_id=? ORDER BY default_profile IS NULL,id');
         $q->execute([$owner]);
         $lists=[];
-        foreach ($q as $item) {
-            $lists[$item['id']]['title']=$item['title'];
-            $lists[$item['id']]['items'][]=$item['video_key'];
+        foreach ($q as $row) {
+            $row['id']=(int)$row['id'];
+            $row['default_profile']=$row['default_profile']===null?null:(int)$row['default_profile'];
+            $lists[$row['id']]=$row+['items'=>[],'profiles'=>[]];
+        }
+        foreach (['items'=>'video_key','profiles'=>'profile_id'] as $type=>$field) {
+            $order=$type==='items'?'position':'profile_id';
+            $q=$this->db->prepare("SELECT r.list_id,r.$field FROM mochi_video_list_$type r
+                JOIN mochi_video_lists l ON l.id=r.list_id WHERE l.owner_id=? ORDER BY r.$order");
+            $q->execute([$owner]);
+            foreach ($q as $row) $lists[$row['list_id']][$type][]=$type==='profiles'?(int)$row[$field]:$row[$field];
         }
         return $lists;
     }
 
-    public function saveList(int $owner,int $id,string $title,array $keys): void
+    public function collections(int $owner,int $profile,string $lang,array $episodes): array
+    {
+        $available=array_column($episodes,null,'id');
+        $result=[];
+        foreach ($this->lists($owner) as $list) {
+            if (!in_array($profile,$list['profiles'],true)) continue;
+            $keys=array_values(array_filter($list['items'],fn($key)=>isset($available[$key])));
+            if (!$keys) continue;
+            $result[]=['id'=>$list['id'],'title'=>$list['title'] ?: ($lang==='en'?'My videos':'Mis videos'),
+                'mascot'=>$list['mascot'],'color'=>$list['color'],'items'=>$keys];
+        }
+        return $result;
+    }
+
+    private function appendToList(int $id,string $key): void
+    {
+        $this->db->prepare('INSERT OR IGNORE INTO mochi_video_list_items(list_id,video_key,position)
+            SELECT ?,?,COALESCE(MAX(position),0)+1 FROM mochi_video_list_items WHERE list_id=?')
+            ->execute([$id,$key,$id]);
+    }
+
+    // The union of collections is authoritative. Preserve viewing positions and per-video settings.
+    private function syncAccess(int $owner): void
+    {
+        $this->db->prepare('UPDATE mochi_video_options SET enabled=0,pinned=0
+            WHERE enabled=1 AND profile_id IN (SELECT id FROM mochi_child_profiles WHERE owner_id=?)
+            AND NOT EXISTS (SELECT 1 FROM mochi_visible_videos v WHERE v.profile_id=mochi_video_options.profile_id
+                AND v.video_key=mochi_video_options.video_key)')->execute([$owner]);
+        $this->db->prepare('INSERT INTO mochi_video_options(profile_id,video_key,enabled)
+            SELECT DISTINCT profile_id,video_key,1 FROM mochi_visible_videos WHERE owner_id=?
+            ON CONFLICT(profile_id,video_key) DO UPDATE SET enabled=1 WHERE enabled=0')->execute([$owner]);
+    }
+
+    public function saveList(int $owner,int $id,string $title,array $keys,?array $profiles=null,
+        ?string $mascot=null,?string $color=null): int
     {
         $title=trim($title);
         $catalog=$this->catalog($owner);
-        if (!$keys || count($keys)>200 || $title==='' || mb_strlen($title)>70 || count(array_unique($keys))!==count($keys)) {
-            throw new DomainException('list');
-        }
+        if ($title==='' || mb_strlen($title)>70 || preg_match('/[\x00-\x1f]/u',$title)) throw new DomainException('list');
+        $seen=[];
         foreach ($keys as $key) {
-            if (!is_string($key) || !isset($catalog[$key])) throw new DomainException('list');
+            if (!is_string($key) || !isset($catalog[$key]) || isset($seen[$key])) throw new DomainException('list');
+            $seen[$key]=true;
         }
-        $this->db->beginTransaction();
+        $this->db->exec('BEGIN IMMEDIATE');
         try {
-            if ($id) {
-                $q=$this->db->prepare('UPDATE mochi_video_lists SET title=? WHERE id=? AND owner_id=?');
-                $q->execute([$title,$id,$owner]);
-                if (!$q->rowCount()) throw new DomainException('list');
+            $lists=$this->lists($owner);
+            $current=$lists[$id]??null;
+            if ($id && !$current) throw new DomainException('list');
+            $profiles=array_map('intval',$profiles??$current['profiles']??[]);
+            if ($current['default_profile']??null) $profiles[]=(int)$current['default_profile'];
+            $profiles=array_unique($profiles);
+            $family=new MochiFamilyService($this->db);
+            foreach ($profiles as $profile) $family->child($owner,$profile);
+            $used=array_column($lists,'mascot');
+            $mascot=$mascot??$current['mascot']??(array_values(array_diff(self::MASCOTS,$used))[0]??'rana');
+            $color=$color??$current['color']??'mint';
+            if (!in_array($mascot,self::MASCOTS,true) || !in_array($color,self::COLORS,true)) throw new DomainException('list');
+            if ($current) {
+                $this->db->prepare('UPDATE mochi_video_lists SET title=?,mascot=?,color=? WHERE id=? AND owner_id=?')
+                    ->execute([$title,$mascot,$color,$id,$owner]);
                 $this->db->prepare('DELETE FROM mochi_video_list_items WHERE list_id=?')->execute([$id]);
+                $this->db->prepare('DELETE FROM mochi_video_list_profiles WHERE list_id=?')->execute([$id]);
             } else {
-                $this->db->prepare('INSERT INTO mochi_video_lists(owner_id,title) VALUES(?,?)')->execute([$owner,$title]);
+                $this->db->prepare('INSERT INTO mochi_video_lists(owner_id,title,mascot,color) VALUES(?,?,?,?)')
+                    ->execute([$owner,$title,$mascot,$color]);
                 $id=(int)$this->db->lastInsertId();
             }
+            $q=$this->db->prepare('INSERT INTO mochi_video_list_profiles(list_id,profile_id) VALUES(?,?)');
+            foreach ($profiles as $profile) $q->execute([$id,$profile]);
             $q=$this->db->prepare('INSERT INTO mochi_video_list_items(list_id,video_key,position) VALUES(?,?,?)');
             foreach (array_values($keys) as $n=>$key) $q->execute([$id,$key,$n]);
-            $this->db->commit();
+            $this->syncAccess($owner);
+            $this->db->exec('COMMIT');
+            return $id;
         } catch (\Throwable $error) {
-            $this->db->rollBack();
+            $this->db->exec('ROLLBACK');
             throw $error;
         }
     }
 
     public function deleteList(int $owner,int $id): void
     {
-        $q=$this->db->prepare('DELETE FROM mochi_video_lists WHERE owner_id=? AND id=?');
-        $q->execute([$owner,$id]);
-        if (!$q->rowCount()) throw new DomainException('list');
-    }
-
-    public function toggleList(int $owner,int $profile,int $id,bool $enabled): void
-    {
-        $keys=$this->lists($owner)[$id]['items']??null;
-        if (!$keys) throw new DomainException('list');
-        (new MochiFamilyService($this->db))->child($owner,$profile);
         $this->db->beginTransaction();
         try {
-            $catalog=$this->catalog($owner);
-            foreach ($keys as $key) {
-                if (isset($catalog[$key])) $this->setEnabled($profile,$key,$enabled);
-            }
+            $q=$this->db->prepare('DELETE FROM mochi_video_lists WHERE owner_id=? AND id=? AND default_profile IS NULL');
+            $q->execute([$owner,$id]);
+            if (!$q->rowCount()) throw new DomainException('list');
+            $this->syncAccess($owner);
             $this->db->commit();
         } catch (\Throwable $error) {
             $this->db->rollBack();
             throw $error;
         }
+    }
+
+    public function toggleList(int $owner,int $profile,int $id,bool $enabled): void
+    {
+        $list=$this->lists($owner)[$id]??null;
+        if (!$list) throw new DomainException('list');
+        $profiles=array_diff($list['profiles'],[$profile]);
+        if ($enabled) $profiles[]=$profile;
+        $this->saveList($owner,$id,$list['title'],$list['items'],$profiles);
     }
 
     public function pin(int $owner,int $profile,string $key,bool $enabled): void
@@ -413,7 +538,7 @@ final class MochiFamilyVideos
         try {
             if ($enabled) {
                 $this->db->prepare('UPDATE mochi_video_options SET pinned=0 WHERE profile_id=? AND pinned=1')->execute([$profile]);
-                $this->setEnabled($profile,$key,true);
+                if (!$this->visible($owner,$profile,$key)) $this->setEnabled($profile,$key,true);
             }
             $this->db->prepare('UPDATE mochi_video_options SET pinned=? WHERE profile_id=? AND video_key=?')
                 ->execute([(int)$enabled,$profile,$key]);

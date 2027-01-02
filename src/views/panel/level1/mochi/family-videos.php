@@ -2,56 +2,14 @@
 $en=$videoLanguage==='en';
 $translate=static fn(string $es,string $english):string=>$en?$english:$es;
 $limits=$library->limits($ownerId);
-$settings=[];
-foreach ($profiles as $profile) $settings[$profile['id']]=$library->options((int)$profile['id']);
 $media=static fn(string $id,string $part):string=>$url('panel/mochi?family_video=media&id='.$id.'&part='.$part);
 $items=$library->listing($ownerId);
 $catalog=$library->catalog($ownerId);
 $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),$seconds%60);
 ?>
 <section id="family-videos" class="section" data-page="<?= $spaceVideoPage??'' ?>" lang="<?= $videoLanguage ?>" data-panel="<?= $panel ?>" data-csrf="<?= $esc($csrf) ?>" data-owner="<?= $ownerId ?>" data-max="<?= $limits['video_max_bytes'] ?>">
-    <div class="fv-top">
-        <div>
-            <h2><?= $translate('Videos','Videos') ?></h2>
-            <p><?= $translate('Enciende los videos que quieres que vea cada uno.','Turn on the videos you want each child to see.') ?></p>
-        </div>
-        <div class="fv-buttons">
-            <button type="button" class="button" data-upload>+ <?= $translate('Subir un video','Upload a video') ?></button>
-            <button type="button" class="button alt fv-record" data-upload="record"><?= $translate('Grabar ahora','Record now') ?></button>
-        </div>
-    </div>
-    <details class="fv-languages">
-        <summary><?= $translate('Elegir idioma para los 12 episodios','Choose a language for all 12 episodes') ?></summary>
-        <p><?= $translate('Aplica la selección a los videos de Mochi. También puedes activar cada video por separado.',
-            'Apply your choice to the Mochi videos. You can also turn on individual videos.') ?></p>
-        <?php foreach ($profiles as $profile): ?>
-            <form class="fv-buttons" data-speech-profile="<?= (int)$profile['id'] ?>">
-                <label><?= $esc($profile['display_name']) ?>
-                    <select name="language" required>
-                        <option value=""><?= $translate('Elige un idioma','Choose a language') ?></option>
-                        <option value="es">Español</option>
-                        <option value="en">English</option>
-                        <option value="both"><?= $translate('Ambos','Both') ?></option>
-                    </select>
-                </label>
-                <button class="button" type="submit"><?= $translate('Aplicar','Apply') ?></button>
-            </form>
-        <?php endforeach; ?>
-    </details>
-    <div class="fv-tabs">
-        <button type="button" data-filter="approved" aria-pressed="true"><?= $translate('Lo que ven mis hijos','What my kids see') ?></button>
-        <button type="button" data-filter="pending" aria-pressed="false"><?= $translate('Para aprobar','To approve') ?></button>
-        <button type="button" data-upload><?= $translate('Subir un video','Upload a video') ?></button>
-    </div>
-    <?php foreach ($profiles as $profile):
-        $active=array_filter($settings[$profile['id']],fn($v)=>$v['enabled']);
-        $hasVideos=(bool)array_intersect_key($catalog,$active);
-    ?>
-        <p class="fv-empty" <?= $hasVideos?'hidden':'' ?> data-profile="<?= (int)$profile['id'] ?>"><?= $esc($profile['display_name']) ?> <?= $translate('todavía no tiene videos. Escoge uno de Mochi o sube uno tuyo.','has no videos yet. Pick one from Mochi or upload your own.') ?></p>
-    <?php endforeach; ?>
-    <p role="status" class="fv-status"></p>
     <?php require __DIR__.'/family-lists.php'; ?>
-
+    <p role="status" class="fv-status"></p>
     <dialog class="fv-dialog" id="fv-upload">
         <form>
             <div class="fv-top">
@@ -61,8 +19,10 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
             <p><?= $translate('Solo tu familia puede verlo.','Only your family can see it.') ?></p>
             <p>MP4, MOV, WebM, MP3, M4A</p>
             <label><?= $translate('Archivo','File') ?>
-                <input type="file" name="file" accept=".mp4,.mov,.webm,.mp3,.m4a" required>
+                <input type="file" name="file" multiple accept=".mp4,.mov,.webm,.mp3,.m4a" required>
             </label>
+            <label><?= $translate('Colección','Collection') ?><select name="list"></select></label>
+            <label><?= $translate('Idioma','Language') ?><select name="language"><option value="both"><?= $translate('Ambos','Both') ?></option><option value="es">Español</option><option value="en">English</option></select></label>
             <label class="fv-check">
                 <input type="checkbox" name="permission" required>
                 <?= $translate('Tengo permiso para usar este video con mi familia.','I have permission to use this video with my family.') ?>
@@ -77,7 +37,16 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
             $saved=$item['status']==='saved';
             $title=$item['title']?:'Mochi';
         ?>
-            <article class="fv-item" data-kind="family" data-id="<?= $esc($id) ?>" data-status="<?= $item['status'] ?>">
+            <?php if ($item['youtube']): ?>
+                <article class="fv-item" data-kind="youtube" data-lang="<?= $item['language'] ?>" data-id="<?= $esc($id) ?>" data-youtube-id="<?= $esc($item['youtube']) ?>">
+                    <div class="fv-cover"><img src="<?= $art('rana') ?>" alt="" loading="lazy"></div>
+                    <div class="fv-info"><small>YouTube</small><h3><?= $esc($title) ?></h3>
+                        <button type="button" class="fv-delete" data-delete><?= $translate('Borrar','Delete') ?></button>
+                    </div>
+                </article>
+                <?php continue; ?>
+            <?php endif ?>
+            <article class="fv-item" data-kind="family" data-lang="<?= $item['language'] ?>" data-id="<?= $esc($id) ?>" data-status="<?= $item['status'] ?>">
                 <?php if ($ready): ?>
                     <div class="fv-cover">
                         <img src="<?= $media($id,'cover') ?>" loading="lazy" alt="">
@@ -89,11 +58,7 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
                     <h3><?= $esc($title) ?></h3>
                     <?php if ($ready): ?>
                         <video controls playsinline preload="none" poster="<?= $media($id,'cover') ?>" src="<?= $media($id,'clip') ?>"></video>
-                        <?php if ($saved): ?>
-                            <?php require __DIR__.'/family-switches.php'; ?>
-                        <?php else: ?>
-                            <p><?= $translate('Tu video está listo','Your video is ready') ?></p>
-                        <?php endif; ?>
+                        <?php if (!$saved): ?><p><?= $translate('Tu video está listo','Your video is ready') ?></p><?php endif ?>
                         <button class="button alt" type="button" data-edit><?= $translate('Editar','Edit') ?></button>
                         <dialog class="fv-dialog fv-edit">
                             <form enctype="multipart/form-data">
@@ -138,15 +103,7 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
                                         <?php endfor; ?>
                                     </div>
                                 </fieldset>
-                                <fieldset>
-                                    <legend><?= $translate('¿Quién lo puede ver?','Who can watch?') ?></legend>
-                                    <?php foreach ($profiles as $profile): ?>
-                                        <label class="fv-check">
-                                            <input type="checkbox" name="profiles[]" value="<?= (int)$profile['id'] ?>" <?= ($settings[$profile['id']][$id]['enabled']??0)?'checked':'' ?>>
-                                            <?= $esc($profile['display_name']) ?>
-                                        </label>
-                                    <?php endforeach; ?>
-                                </fieldset>
+                                <p><?= $translate('Para elegir quién lo ve, abre la imagen y marca sus colecciones.','To choose who can watch, open the picture and select collections.') ?></p>
                                 <p role="status"></p>
                                 <button class="button"><?= $translate('Guardar','Save') ?></button>
                             </form>
@@ -171,7 +128,7 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
             $title=$video['title'][(int)$en];
             $cover=isset($video['file'])?$url('mochi-play?media='.$video['file']):$url('mochi/art/'.$video['art'][0].'.webp');
         ?>
-            <article class="fv-item" data-kind="mochi" data-id="<?= $esc($id) ?>">
+            <article class="fv-item" data-kind="mochi" data-lang="<?= $video['language']??'both' ?>" data-id="<?= $esc($id) ?>">
                 <div class="fv-cover">
                     <img src="<?= $cover ?>" loading="lazy" alt="">
                     <span><?= isset($video['duration'])?$duration($video['duration']):'2–3 min' ?></span>
@@ -180,7 +137,7 @@ $duration=static fn(int $seconds):string=>sprintf('%d:%02d',intdiv($seconds,60),
                     <small>Mochi<?php if (isset($video['language'])): ?> · <?= $video['language']==='es'?'Español':'English' ?> · <?= $duration($video['duration']) ?><?php endif; ?></small>
                     <h3 lang="<?= $video['language']??$videoLanguage ?>"><?= $esc($title) ?></h3>
                     <video controls playsinline preload="none" poster="<?= $cover ?>" src="<?= $url('panel/mochi?family_video=media&platform=1&id='.rawurlencode($id).'&lang='.(int)(($video['language']??$videoLanguage)==='en')) ?>"></video>
-                    <?php require __DIR__.'/family-switches.php'; ?>
+                    <span class="fv-new"><?= $translate('Nuevo','New') ?></span>
                 </div>
             </article>
         <?php endforeach; ?>

@@ -1118,3 +1118,20 @@ body:has(#player[data-child="1"] .level-game) {
   font-size:clamp(.76rem,1.8dvh,.97rem); padding:5px 7px; white-space:nowrap;
   background:var(--corn); border-radius:1em; box-shadow:0 1px 0 #fff;
 }
+
+.tile-videos{position:relative}
+.collection-count{position:absolute;top:10px;right:10px;background:#fff9;border-radius:24px;color:#184941;font:600 clamp(.68rem,1.6vw,1rem) Nunito,sans-serif;padding:3px 8px}
+.child-shelf.videos .circles{grid-template-columns:repeat(auto-fit,minmax(min(142px,46%),1fr));max-width:900px}
+.child-shelf.videos .circle-card{overflow-wrap:anywhere;min-width:0;max-width:100%}
+.child-shelf.videos .collection-card .ring{background:#fff;box-shadow:0 6px 0 #17384617}
+.collection-card[data-color=mint] .ring{background:#e9f9ed}
+.collection-card[data-color=peach] .ring{background:#ffd8bc}
+.collection-card[data-color=blue] .ring{background:#cde6f6}
+.collection-card[data-color=gold] .ring{background:#ffedbb}
+.collection-card[data-color=violet] .ring{background:#e8dff7}
+.collection-card[data-color=pink] .ring{background:#ffdae0}
+.collection-card img{animation:collection-bob 4s ease-in-out infinite}
+@keyframes collection-bob{50%{transform:translateY(-5px) rotate(2deg)}}
+.collection-back{display:block;margin:0 auto 18px;padding:10px 20px;background:white;color:#176451;border-radius:25px;font-weight:700}
+.weekly iframe{width:min(94vw,900px);height:min(76dvh,510px);border:0;border-radius:20px}
+@media(prefers-reduced-motion:reduce){.collection-card img{animation:none}}

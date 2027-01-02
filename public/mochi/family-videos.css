@@ -1,4 +1,19 @@
 #family-videos { scroll-margin-top: 92px; }
+.space #family-videos { --cream:#fbf6ec; --ink:#1b3a4b; --teal:#176451; --sage:#dceee1; }
+#family-videos .fv-dialog label:not(.fv-check) { display:grid; gap:6px; }
+#family-videos .fv-dialog :is(input[type=text],input[name=title],input[type=url],textarea,input[type=file]) {
+  width:100%; min-width:0; padding:12px; border:1px solid #c5d5cc; border-radius:12px; color:#193746; font:inherit; background:white;
+}
+#family-videos .fv-dialog .fv-mascots,#family-videos .fv-dialog .fv-colors{margin-bottom:6px}
+#family-videos .fv-dialog .fv-check{min-height:38px}
+#family-videos .fv-dialog .fv-order{display:block;max-height:min(30dvh,290px);overflow:auto}
+#family-videos .fv-dialog .fv-check{margin:0}
+#family-videos .fv-dialog fieldset{margin:0}
+#family-videos .fv-dialog .fv-top{margin-bottom:0}
+#family-videos .fv-dialog p{margin:0}
+#family-videos .fv-dialog p:empty{display:none}
+#family-videos .fv-dialog .button{margin-top:4px}
+#family-videos .fv-dialog .fv-order-row{display:flex}
 #family-videos [hidden] { display: none; }
 .fv-top, .fv-tabs, .fv-buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .fv-top { justify-content: space-between; }
@@ -69,3 +84,59 @@
 .fv-languages label { display: grid; gap: 6px; flex: 1 1 170px; min-width: 0; }
 .fv-languages select { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: white; color: inherit; }
 .fv-item[data-kind=mochi] video { width: 100%; aspect-ratio: 16/9; object-fit: contain; }
+
+/* One library, with the collection picker above the video cards. */
+#family-videos .fv-lists { display:block; padding:20px; background:white; border-radius:24px; margin-bottom:24px; }
+.fv-collections { display:flex; gap:12px; overflow-x:auto; padding:6px 4px 16px; }
+.fv-collections button { flex:0 0 145px; padding:12px 10px; border-radius:22px; display:grid; justify-items:center; gap:6px; overflow-wrap:anywhere; font-size:1rem; }
+.fv-collections [aria-pressed=true] { box-shadow:0 0 0 3px #176451; }
+.fv-collections img { width:78px; height:78px; object-fit:contain; animation:fv-bob 4s ease-in-out infinite; }
+@keyframes fv-bob { 50% { transform:translateY(-4px); } }
+.fv-collections span { font-size:.88rem; font-weight:600; }
+#family-videos [data-color=mint] { background:#dceee1; }
+#family-videos [data-color=peach] { background:#ffd8bc; }
+#family-videos [data-color=blue] { background:#cde6f6; }
+#family-videos [data-color=gold] { background:#ffedbb; }
+#family-videos [data-color=violet] { background:#e8dff7; }
+#family-videos [data-color=pink] { background:#ffdae0; }
+.fv-collections+.fv-top h3 { overflow-wrap:anywhere; }
+#family-videos .fv-filters { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr)); margin-bottom:14px; }
+#family-videos .fv-filters select,#family-videos .fv-filters input[type=search],#family-videos .fv-dialog select { min-width:0; width:100%; padding:12px; background:white; color:#193746; border:1px solid #c5d5cc; border-radius:14px; font:inherit; }
+.fv-filters .fv-check { display:flex; align-items:center; gap:8px; }
+.fv-filters input[type=checkbox] { width:20px; height:20px; accent-color:#176451; }
+#family-videos .fv-actions { justify-content:flex-start; }
+#family-videos .fv-actions span { margin-right:auto; }
+#family-videos .fv-status { color:#176451; font-weight:700; margin-bottom:12px; }
+#family-videos .fv-status:empty { display:none; }
+#family-videos .fv-item .fv-cover { display:block; }
+#family-videos .fv-item .fv-cover button { width:100%; height:100%; border:0; background:transparent; padding:0; display:block; }
+.fv-cover button:after { content:'▶'; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#163f40d9; color:white; padding:12px 15px; border-radius:50%; }
+.fv-cover span { pointer-events:none; }
+#family-videos .fv-info video { display:none; }
+#family-videos .fv-item { content-visibility:auto; contain-intrinsic-size:auto 310px; }
+#family-videos .fv-item:has(dialog[open]) { content-visibility:visible; }
+#family-videos .fv-info [data-add] { margin-top:0; }
+#family-videos .fv-info [data-add][aria-pressed=true] { background:#176451; color:white; }
+#family-videos .fv-new { display:inline-block; background:#fff0b5; border-radius:20px; padding:5px 10px; font-size:.84rem; font-weight:700; margin-left:8px; }
+#family-videos .fv-dialog { margin:auto; max-height:calc(100dvh - 26px); width:min(600px,92vw); max-width:92vw; padding:clamp(16px,4vw,26px); }
+#family-videos .fv-dialog .fv-mascots,#family-videos .fv-dialog .fv-colors { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:9px; margin-top:10px; }
+#family-videos .fv-dialog .fv-colors { grid-template-columns:repeat(6,minmax(0,1fr)); }
+#family-videos .fv-dialog :is(.fv-mascots,.fv-colors) label { cursor:pointer; position:relative; }
+#family-videos .fv-dialog :is(.fv-mascots,.fv-colors) input { position:absolute; opacity:0; width:100%; height:100%; cursor:pointer; }
+#family-videos .fv-dialog :is(.fv-mascots,.fv-colors) input+* { display:block; width:100%; border-radius:14px; aspect-ratio:1; object-fit:contain; }
+#family-videos .fv-dialog :is(.fv-mascots,.fv-colors) input:is(:checked,:focus-visible)+* { outline:3px solid #176451; outline-offset:2px; }
+#family-videos .fv-dialog :is(video,iframe) { display:block; width:100%; max-height:45dvh; border:0; border-radius:18px; aspect-ratio:16/9; background:#182e37; }
+#family-videos .fv-dialog .fv-order-row label { flex:1; min-width:0; overflow-wrap:anywhere; }
+#family-videos .fv-dialog .fv-order-row button { min-width:36px; min-height:38px; }
+@media(max-width:560px) {
+  #family-videos .fv-dialog .fv-mascots { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #family-videos .fv-lists { padding:14px; }
+  #family-videos .fv-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  #family-videos .fv-info { padding:12px; }
+  #family-videos .fv-info h3 { font-size:1rem; }
+  #family-videos .fv-info .button { font-size:.94rem; padding:9px 12px; }
+  #family-videos .fv-info small { font-size:.78rem; }
+  #family-videos .fv-new { margin:5px 0; }
+  .fv-cover span { bottom:4px; right:4px; font-size:.75rem; padding:2px 5px; }
+}
+@media(prefers-reduced-motion:reduce) { .fv-collections img { animation:none; } }

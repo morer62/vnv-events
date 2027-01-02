@@ -142,6 +142,13 @@ final class MochiVideoProcessor
                 $this->db->prepare("UPDATE mochi_family_videos SET status='failed',updated_at=? WHERE id=?")
                     ->execute([time(),$job['id']]);
                 error_log('[Mochi video processing] '.get_class($error));
+                continue;
+            }
+            try {
+                (new MochiFamilyVideos($this->db))->publishUpload((int)$job['owner_id'],$job['id']);
+            } catch (\Throwable $error) {
+                // A completed upload is still available for manual editing if assignment fails.
+                error_log('[Mochi video collection] '.get_class($error));
             }
         }
     }
