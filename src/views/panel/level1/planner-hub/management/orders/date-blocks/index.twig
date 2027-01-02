@@ -1,0 +1,57 @@
+{% extends 'templates/base.admin.twig' %}
+
+{% block page_title %}Blocked Dates | VNV Events{% endblock %}
+
+{% block body %}
+<section class="container py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h1 class="h2 mb-0">Blocked Dates</h1>
+        <a class="btn btn-outline-secondary" href="{{ path('panel/planner-hub/management/orders/orders/execution') }}">
+            <i data-feather="arrow-left"></i> Event Orders
+        </a>
+    </div>
+    <div class="card vnv-panel-card mb-4">
+        <div class="card-body">
+            <h2 class="h5">Block an event date</h2>
+            <p id="date-rule">Clients who have not paid yet cannot sign or pay for this date, even if they already signed. Clients with a payment on record can continue paying.</p>
+            <form method="post" class="row g-3 align-items-end">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <label for="event-date" class="form-label">Event date</label>
+                    <input class="form-control" id="event-date" type="date" name="event_date" required aria-describedby="date-rule">
+                </div>
+                <div class="col-12 col-sm-auto">
+                    <button class="btn btn-dark w-100" type="submit" name="action" value="block">Block date</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card vnv-panel-card">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Date history</h2>
+            {% for row in dates %}
+                {% set dateLabel = row.event_date|date('D, M j, Y') %}
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center py-3 border-top">
+                    <div>
+                        <time datetime="{{ row.event_date }}" class="fw-semibold">{{ dateLabel }}</time>
+                        <span class="badge {{ row.is_blocked ? 'bg-warning text-dark' : 'bg-success text-white' }} ms-2">
+                            {{ row.is_blocked ? 'Blocked' : 'Open' }}
+                        </span>
+                    </div>
+                    <form method="post" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="event_date" value="{{ row.event_date }}">
+                        <button type="submit" class="btn {{ row.is_blocked ? 'btn-primary' : 'btn-outline-secondary' }}"
+                                name="action" value="{{ row.is_blocked ? 'reopen' : 'block' }}"
+                                aria-label="{{ row.is_blocked ? 'Reopen' : 'Block' }} {{ dateLabel }}">
+                            {{ row.is_blocked ? 'Reopen date' : 'Block again' }}
+                        </button>
+                    </form>
+                </div>
+            {% else %}
+                <p class="text-muted mb-0">No dates have been blocked yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

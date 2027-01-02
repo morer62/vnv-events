@@ -23,6 +23,7 @@
         {% if productionsCenterNav %}<li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/productions-management-center') }}"><i data-feather="layers"></i><span>Production</span></a></li>{% endif %}
         <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/orders/orders/execution') }}"><i data-feather="briefcase"></i><span>Event Orders</span></a></li>
         {% if vnv_staff_access %}
+            <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/orders/date-blocks') }}"><i data-feather="calendar"></i><span>Blocked Dates</span></a></li>
             <li class="sidebar-item"><a class="sidebar-link" href="{{ path('panel/planner-hub/management/orders/feedback') }}"><i data-feather="message-square"></i><span>Event Feedback</span></a></li>
         {% endif %}
         {% if env.SITE_KEY|default('vnvevents')|lower != 'vnvevents' %}

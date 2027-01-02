@@ -118,7 +118,7 @@
                                 <td style="min-width: 200px;">
                                     {% if suborder.payment_token %}
                                         <div class="d-grid gap-1">
-                                            <a href="{{ path('/order-access/suborder?token=' ~ suborder.payment_token) }}" target="_blank" class="btn btn-sm btn-outline-success">💰 Pay Suborder</a>
+                                            <a href="{{ path('/order-access/suborder?token=' ~ suborder.payment_token) }}" target="_blank" class="btn btn-sm {{ suborder.date_blocked ? 'btn-outline-secondary' : 'btn-outline-success' }}">{{ suborder.date_blocked ? 'Date on hold · View details' : '💰 Pay Suborder' }}</a>
                                             <button type="button" class="btn btn-sm btn-outline-info" onclick="copyPaymentLink('{{ path('/order-access/suborder?token=' ~ suborder.payment_token) }}')">📋 Copy Link</button>
                                         </div>
                                     {% else %}

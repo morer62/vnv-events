@@ -8,6 +8,8 @@ use App\Repositories\OrdersPaymentsRepository;
 use App\Repositories\Connection;
 use App\Services\Payment\PaymentProviderFactory;
 use App\Services\TranslationService;
+use App\Services\OrderDateBlockService;
+use App\Services\OrderAccessLink;
 
 header('Content-Type: application/json');
 
@@ -25,20 +27,9 @@ if (!$token) {
     exit;
 }
 
-$secret = $_ENV['VNV_SECRET_KEY'] ?? 'mySuperSecretKey';
-$decoded = json_decode(base64_decode($token), true);
-if (!$decoded || !isset($decoded['suborder_id'], $decoded['user_id'], $decoded['exp'], $decoded['hash'])) {
+$decoded = OrderAccessLink::verifySuborder($token);
+if (!$decoded) {
     echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.invalid_token')]);
-    exit;
-}
-
-$hashCheck = hash_hmac('sha256', json_encode([
-    'suborder_id' => $decoded['suborder_id'],
-    'user_id' => $decoded['user_id'],
-    'exp' => $decoded['exp']
-]), $secret);
-if (!hash_equals((string)$decoded['hash'], $hashCheck) || time() > $decoded['exp']) {
-    echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.invalid_expired_token')]);
     exit;
 }
 
@@ -55,8 +46,13 @@ $parentOrder = $orderRepo->getByIdWithoutOwnershipCheck($suborder->id_order);
 if ($parentOrder) {
     $parentOrder = (object)$parentOrder;
 }
-if (!$parentOrder || empty($parentOrder->id_owner)) {
+if (!$parentOrder || (int)$parentOrder->id_client !== (int)$decoded["user_id"] || empty($parentOrder->id_owner)) {
     echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.no_orders_found')]);
+    exit;
+}
+if ((new OrderDateBlockService())->isBlocked($parentOrder, (int)$suborder->id)) {
+    http_response_code(409);
+    echo json_encode(['success' => false, 'error' => OrderDateBlockService::NOTICE]);
     exit;
 }
 

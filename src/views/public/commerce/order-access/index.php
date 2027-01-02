@@ -17,6 +17,7 @@ use App\Services\EmailService;
 use App\Services\DocuSignService;
 use App\Services\LoginService;
 use App\Services\OrderAccessSavedPaymentMethodService;
+use App\Services\OrderDateBlockService;
 use App\Repositories\SquareAccountsRepository;
 use App\Repositories\PaymentProvidersRepository;
 use App\Repositories\NotificationsRepository;
@@ -51,19 +52,23 @@ $router->get(function () {
         LocationUtils::redirectInternal("/404");
     }
 
-    if (isset($_GET['docusign_return']) && $_GET['docusign_return'] == '1' && isset($_GET['envelope_id'])) {
+    header('Cache-Control: private, no-store');
+    $orderRepo = new OrdersRepository();
+    $order = $orderRepo->getByIdWithoutOwnershipCheck($decoded["order_id"]);
+    if (!$order) {
+        LocationUtils::redirectInternal("/404");
+        return;
+    }
+    $order = (object)$order;
+    $dateBlocked = (new OrderDateBlockService())->isBlocked($order);
+
+    if (!$dateBlocked && isset($_GET['docusign_return']) && $_GET['docusign_return'] == '1' && isset($_GET['envelope_id'])) {
         $envelopeId = trim(urldecode($_GET['envelope_id'] ?? ''));
         
         if (preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $envelopeId)) {
-            $orderRepo = new OrdersRepository();
             $docRepo = new DocumentsLogsRepository();
             $notificationsRepo = new NotificationsRepository();
-            
-            $order = $orderRepo->getByIdWithoutOwnershipCheck($decoded["order_id"]);
-            if ($order) {
-                $order = (object)$order;
-            }
-            
+
             if ($order && $order->status_workflow === 'INVOICE_DRAFT') {
                 $docuSignService = new DocuSignService();
                 
@@ -146,21 +151,11 @@ $router->get(function () {
         }
     }
 
-    $orderRepo = new OrdersRepository();
     $docRepo = new DocumentsLogsRepository();
     $contractRepo = new OrdersContractRepository();
     $paymentRepo = new OrdersPaymentsRepository();
     $assignedRepo = new OrdersServicesAssignedRepository();
     $serviceRepo = new OrdersServiceRepository();
-
-    $order = $orderRepo->getByIdWithoutOwnershipCheck($decoded["order_id"]);
-    
-    if ($order) {
-        $order = (object)$order;
-    }
-    
-    if (!$order)
-        LocationUtils::redirectInternal("/404");
 
     $eventDateTs = strtotime((string)($order->event_date ?? ''));
     $todayTs = strtotime(date('Y-m-d'));
@@ -209,7 +204,7 @@ $router->get(function () {
         'payment_consent_text' => '',
         'payment_consent_version' => '',
     ];
-    if ($isPaymentReady && $activeProvider) {
+    if (!$dateBlocked && $isPaymentReady && $activeProvider) {
         $savedPaymentContext = (new OrderAccessSavedPaymentMethodService())->viewDataForOrder(
             $order,
             (int)$paymentOwnerId,
@@ -481,7 +476,7 @@ $router->get(function () {
     ];
 
     // Event completion and payment completion are independent states.
-    if ($hasSigned && $isPaymentReady && $paymentStatus !== 'complete') {
+    if (!$dateBlocked && $hasSigned && $isPaymentReady && $paymentStatus !== 'complete') {
         if ($payment_type === 'one' && $paymentStatus === 'pending_first' && $total > 0) {
             $paymentRequest = [
                 "enabled" => true,
@@ -518,6 +513,7 @@ $router->get(function () {
 
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "order" => $order,
+        "dateBlocked" => $dateBlocked,
         "client" => $client,
         "docs" => $docs,
         "token" => $_GET["token"],
@@ -623,6 +619,9 @@ $router->post(function () {
     if (!$order)
         return Response::createResponse(TranslationService::trans('planner_hub.no_orders_found'));
 
+    if ((new OrderDateBlockService())->isBlocked($order)) {
+        return OrderDateBlockService::blockedPage();
+    }
     if ($docRepo->getByType($orderId, 'contract_signed')) {
         return Response::createResponse(TranslationService::trans('ui.contract_already_signed'));
     }

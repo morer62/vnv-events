@@ -53,6 +53,7 @@ $router->get(callback: function () {
     $today = date('Y-m-d');
     $currentOrders = [];
     $pastOrders = [];
+    $dateBlocks = new \App\Services\OrderDateBlockService();
 
     foreach ($orders as &$order) {
         try {
@@ -105,6 +106,7 @@ $router->get(callback: function () {
             || (bool)$docsRepo->getByType((int)$order->id, 'contract_signed');
         $order->has_signed_acceptance = (bool)$docsRepo->getByType((int)$order->id, 'order_acceptance_signed')
             || (bool)$acceptanceRepo->getByOrder((int)$order->id);
+        $order->date_blocked = $dateBlocks->isBlocked($order);
         $order->client_action_label = vnv_client_order_action_label($order);
         $order->client_action_class = vnv_client_order_action_class($order);
         $order->client_status_label = vnv_client_order_status_label($order);
@@ -172,6 +174,9 @@ $router->run();
 
 function vnv_client_order_action_label(object $order): string
 {
+    if (!empty($order->date_blocked)) {
+        return 'View order details';
+    }
     $status = (string)($order->status_workflow ?? '');
     if (!$order->has_signed_contract || $status === 'INVOICE_DRAFT') {
         return 'Click to Sign Contract';
@@ -205,6 +210,9 @@ function vnv_client_order_action_class(object $order): string
 
 function vnv_client_order_status_label(object $order): string
 {
+    if (!empty($order->date_blocked)) {
+        return 'Date on hold · Contact VNV Events';
+    }
     return match ((string)($order->status_workflow ?? '')) {
         'INVOICE_DRAFT' => 'Signature Pending',
         'INVOICE_READY' => 'Payment Pending',

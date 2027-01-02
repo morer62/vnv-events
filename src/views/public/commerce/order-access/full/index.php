@@ -16,6 +16,7 @@ use App\Utils\Router;
 use App\Repositories\DocumentsLogsRepository;
 use App\Services\PaymentReceiptPdfGenerator;
 use App\Services\TranslationService;
+use App\Services\OrderDateBlockService;
 use App\Utils\ProcessingModal;
 use App\Repositories\TipsRepository;
 
@@ -40,6 +41,9 @@ $router->get(function () {
         $order = (object)$order;
     }
     if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) LocationUtils::redirectInternal("/404");
+    if ((new OrderDateBlockService())->isBlocked($order)) {
+        return OrderDateBlockService::blockedPage();
+    }
 
     $paymentProvidersRepo = new PaymentProvidersRepository();
     $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($order);
@@ -163,6 +167,9 @@ $router->post(function () {
         return TemplateResponse::render(__DIR__ . "/error.twig", [
             "error" => TranslationService::trans('planner_hub.no_orders_found')
         ]);
+    }
+    if ((new OrderDateBlockService())->isBlocked($order)) {
+        return OrderDateBlockService::blockedPage();
     }
 
     $paymentProvidersRepo = new PaymentProvidersRepository();

@@ -11,6 +11,8 @@ use App\Services\PaymentReceiptPdfGenerator;
 use App\Services\Payment\PaymentProviderFactory;
 use App\Services\OrderAccessSavedPaymentMethodService;
 use App\Services\TranslationService;
+use App\Services\OrderDateBlockService;
+use App\Services\OrderAccessLink;
 use App\Utils\LocationUtils;
 use App\Utils\TemplateResponse;
 use App\Utils\Response;
@@ -23,20 +25,8 @@ $router->get(function () {
     if (!$token)
         LocationUtils::redirectInternal("/404");
 
-    $secret = $_ENV["VNV_SECRET_KEY"] ?? "mySuperSecretKey";
-    $decoded = json_decode(base64_decode($token), true);
-
-    if (!$decoded || !isset($decoded["suborder_id"], $decoded["user_id"], $decoded["exp"], $decoded["hash"])) {
-        LocationUtils::redirectInternal("/404");
-    }
-
-    $hashCheck = hash_hmac("sha256", json_encode([
-        "suborder_id" => $decoded["suborder_id"],
-        "user_id" => $decoded["user_id"],
-        "exp" => $decoded["exp"]
-    ]), $secret);
-
-    if (!hash_equals((string)$decoded["hash"], $hashCheck) || time() > $decoded["exp"]) {
+    $decoded = OrderAccessLink::verifySuborder($token);
+    if (!$decoded) {
         LocationUtils::redirectInternal("/404");
     }
 
@@ -57,8 +47,11 @@ $router->get(function () {
         $parentOrder = (object)$parentOrder;
     }
     
-    if (!$parentOrder)
+    if (!$parentOrder || (int)$parentOrder->id_client !== (int)$decoded["user_id"])
         LocationUtils::redirectInternal("/404");
+    if ((new OrderDateBlockService())->isBlocked($parentOrder, (int)$suborder->id)) {
+        return OrderDateBlockService::blockedPage();
+    }
 
     // Calcular total usando precios variables reales
     $suborderServices = $suborderServicesRepo->getServicesWithDetails($suborder->id);
@@ -156,7 +149,7 @@ $router->post(function () {
     $token = $_POST["token"] ?? null;
     error_log("Token received: " . ($token ? "YES" : "NO"));
     
-    $decoded = json_decode(base64_decode($token), true);
+    $decoded = OrderAccessLink::verifySuborder($token);
     error_log("Token decoded successfully: " . ($decoded ? "YES" : "NO"));
     
     if (!$decoded || !isset($decoded["suborder_id"])) {
@@ -187,11 +180,14 @@ $router->post(function () {
         $parentOrder = (object)$parentOrder;
     }
     
-    if (!$parentOrder) {
+    if (!$parentOrder || (int)$parentOrder->id_client !== (int)$decoded["user_id"]) {
         error_log("Parent order not found for suborder: " . $suborder->id);
         return TemplateResponse::render(__DIR__ . "/error.twig", [
             "error" => TranslationService::trans('planner_hub.parent_order_not_found')
         ]);
+    }
+    if ((new OrderDateBlockService())->isBlocked($parentOrder, (int)$suborder->id)) {
+        return OrderDateBlockService::blockedPage();
     }
     $paymentProvidersRepo = new PaymentProvidersRepository();
     $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($parentOrder);

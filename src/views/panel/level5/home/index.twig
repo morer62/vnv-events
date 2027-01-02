@@ -633,6 +633,15 @@
           <a class="vnv-inline-link" href="{{ path('panel/planner-hub/orders/orders') }}">Orders</a>
         </div>
 
+        {% for order in heldOrders|default([]) %}
+          <div class="vnv-list-row">
+            <div>
+              <strong>Date on hold · VNV-341{{ order.id }}</strong>
+              <span>{{ order.event_date|date('M j, Y') }} · Contact VNV Events.</span>
+            </div>
+            <a class="vnv-inline-link" href="{{ order.action_url }}" target="_blank" rel="noopener">View details</a>
+          </div>
+        {% endfor %}
         {% for order in pendingSignatures %}
           <div class="vnv-list-row">
             <div>
@@ -653,7 +662,7 @@
           </div>
         {% endfor %}
 
-        {% if pendingSignatures|length == 0 and pendingPayments|length == 0 %}
+        {% if heldOrders|default([])|length == 0 and pendingSignatures|length == 0 and pendingPayments|length == 0 %}
           <div class="vnv-empty">No payment or signature alerts are visible right now.</div>
         {% endif %}
       </div>

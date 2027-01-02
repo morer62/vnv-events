@@ -6,6 +6,7 @@ use App\Repositories\OrdersPaymentsRepository;
 use App\Repositories\Connection;
 use App\Services\Payment\PaymentProviderFactory;
 use App\Services\TranslationService;
+use App\Services\OrderDateBlockService;
 
 header('Content-Type: application/json');
 
@@ -40,6 +41,11 @@ if ($order) {
 }
 if (!$order || !\App\Services\OrderAccessLink::belongsTo($order, $decoded)) {
     echo json_encode(['success' => false, 'error' => TranslationService::trans('planner_hub.no_orders_found')]);
+    exit;
+}
+if ((new OrderDateBlockService())->isBlocked($order)) {
+    http_response_code(409);
+    echo json_encode(['success' => false, 'error' => OrderDateBlockService::NOTICE]);
     exit;
 }
 

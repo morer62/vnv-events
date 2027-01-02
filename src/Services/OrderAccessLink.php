@@ -29,21 +29,35 @@ final class OrderAccessLink
     /** @return array{order_id:int,user_id:int,exp:int,hash:string} */
     public static function verify(string $token, ?int $now = null): array
     {
+        return self::claims($token, 'order_id', $now);
+    }
+
+    public static function verifySuborder(mixed $token): ?array
+    {
+        try {
+            return is_string($token) ? self::claims($token, 'suborder_id', null) : null;
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
+    private static function claims(string $token, string $idKey, ?int $now): array
+    {
         $secret = (string)($_ENV['VNV_SECRET_KEY'] ?? '');
         $raw = strlen($token) <= 1024 ? base64_decode($token, true) : false;
         $payload = $raw === false ? null : json_decode($raw, true, 4);
         if ($secret === '' || $secret === 'mySuperSecretKey' || !is_array($payload)
-            || !self::positiveId($payload['order_id'] ?? null)
+            || !self::positiveId($payload[$idKey] ?? null)
             || !self::positiveId($payload['user_id'] ?? null)
             || !is_int($payload['exp'] ?? null) || $payload['exp'] < ($now ?? time())
             || !is_string($payload['hash'] ?? null)) {
             throw new InvalidArgumentException('Invalid order link.');
         }
-        $fields = ['order_id' => $payload['order_id'], 'user_id' => $payload['user_id'], 'exp' => $payload['exp']];
+        $fields = [$idKey => $payload[$idKey], 'user_id' => $payload['user_id'], 'exp' => $payload['exp']];
         if (!hash_equals(hash_hmac('sha256', json_encode($fields), $secret), $payload['hash'])) {
             throw new InvalidArgumentException('Invalid order link.');
         }
-        return ['order_id'=>(int)$fields['order_id'], 'user_id'=>(int)$fields['user_id'],
+        return [$idKey=>(int)$fields[$idKey], 'user_id'=>(int)$fields['user_id'],
             'exp'=>$fields['exp'], 'hash'=>$payload['hash']];
     }
 

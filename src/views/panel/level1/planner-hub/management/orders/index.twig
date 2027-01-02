@@ -16,10 +16,15 @@
             </p>
         {% endif %}
 
-        <div class="d-flex justify-content-between mb-3">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
             <a class="btn btn-dark" href="{{ path(current_location ~ '/orders/create') }}">
                 <i data-feather="plus"></i> Create new estimate
             </a>
+            {% if vnv_staff_access %}
+                <a class="btn btn-primary" href="{{ path('panel/planner-hub/management/orders/date-blocks') }}">
+                    <i data-feather="calendar"></i> Block dates
+                </a>
+            {% endif %}
             <a class="btn btn-outline-secondary" href="{{ path('/panel/planner-hub/management/orders/orders/previous') }}">
                 <i data-feather="clock"></i> Previous Orders
             </a>

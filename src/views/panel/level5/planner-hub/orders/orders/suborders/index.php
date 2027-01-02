@@ -41,7 +41,9 @@ $router->get(callback: function () {
     
     $secret = $_ENV["VNV_SECRET_KEY"] ?? "mySuperSecretKey";
     
+    $dateBlocks = new \App\Services\OrderDateBlockService();
     foreach ($suborders as $suborder) {
+        $suborder->date_blocked = $dateBlocks->isBlocked($order, (int)$suborder->id);
         $suborder->services = $suborderServicesRepo->getServicesWithDetails($suborder->id);
         
         $subPayload = [

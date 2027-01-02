@@ -13,6 +13,9 @@ use App\Repositories\DocumentsLogsRepository;
 use App\Services\PaymentReceiptPdfGenerator;
 use App\Services\NotificationService;
 use App\Services\TranslationService;
+use App\Services\OrderDateBlockService;
+use App\Services\OrderAccessLink;
+use App\Utils\JsonResponse;
 use App\Utils\ProcessingModal;
 
 $router = new \App\Utils\Router();
@@ -24,8 +27,11 @@ $router->get(function () {
     $token = $_GET["token"] ?? null;
     if (!$token) LocationUtils::redirectInternal("/404");
 
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) LocationUtils::redirectInternal("/404");
+    try {
+        $decoded = OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        LocationUtils::redirectInternal("/404");
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -33,7 +39,10 @@ $router->get(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) LocationUtils::redirectInternal("/404");
+    if (!$order || !OrderAccessLink::belongsTo($order, $decoded)) LocationUtils::redirectInternal("/404");
+    if ((new OrderDateBlockService())->isBlocked($order)) {
+        return OrderDateBlockService::blockedPage();
+    }
 
     $accountRepo = new StripeAccountsRepository();
     $account = $accountRepo->getByUser($order->id_owner);
@@ -130,8 +139,11 @@ $router->post(function () {
     error_reporting(E_ALL);
     error_log("[ADVANCE][POST] Start processing advance payment");
     $token = $_POST["token"] ?? null;
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["order_id"])) return Response::createResponse("Invalid token");
+    try {
+        $decoded = OrderAccessLink::verify((string)$token);
+    } catch (\InvalidArgumentException) {
+        return JsonResponse::createResponse(["success" => false, "error" => "Invalid token"], 403);
+    }
 
     $orderId = intval($decoded["order_id"]);
     $orderRepo = new OrdersRepository();
@@ -139,11 +151,11 @@ $router->post(function () {
     if ($order) {
         $order = (object)$order;
     }
-    if (!$order) {
-        error_log("[ADVANCE][POST] Order not found");
-        return TemplateResponse::render(__DIR__ . "/error.twig", [
-            "error" => "Order not found"
-        ]);
+    if (!$order || !OrderAccessLink::belongsTo($order, $decoded)) {
+        return JsonResponse::createResponse(["success" => false, "error" => "Order not found"], 403);
+    }
+    if ((new OrderDateBlockService())->isBlocked($order)) {
+        return JsonResponse::createResponse(['success' => false, 'error' => OrderDateBlockService::NOTICE], 409);
     }
 
     // Obtener información del cliente desde la base de datos

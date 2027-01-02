@@ -61,7 +61,12 @@
 			<i data-feather="plus"></i>
 			Create new estimate	
 		</a>
-		<div class="d-flex gap-2">
+		<div class="d-flex flex-wrap gap-2">
+			{% if vnv_staff_access %}
+				<a class="btn btn-dark" href="{{ path('panel/planner-hub/management/orders/date-blocks') }}">
+					<i data-feather="calendar"></i> Block dates
+				</a>
+			{% endif %}
 			<a class="btn btn-primary" href="{{ path('/panel/planner-hub/management/orders/calendar') }}">
 				<i data-feather="calendar"></i>
 				Calendar View

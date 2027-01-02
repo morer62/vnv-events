@@ -6,6 +6,8 @@ use App\Repositories\OrdersPaymentsRepository;
 use App\Repositories\StripeAccountsRepository;
 use App\Repositories\Connection;
 use App\Services\TranslationService;
+use App\Services\OrderDateBlockService;
+use App\Services\OrderAccessLink;
 use App\Utils\LocationUtils;
 use App\Utils\TemplateResponse;
 use App\Utils\Response;
@@ -23,18 +25,8 @@ $router->get(function () {
     $token = $_GET["token"] ?? null;
     if (!$token) LocationUtils::redirectInternal("/404");
 
-    $secret = $_ENV["VNV_SECRET_KEY"] ?? "mySuperSecretKey";
-    $decoded = json_decode(base64_decode($token), true);
-    if (!$decoded || !isset($decoded["suborder_id"], $decoded["user_id"], $decoded["exp"], $decoded["hash"])) {
-        LocationUtils::redirectInternal("/404");
-    }
-
-    $hashCheck = hash_hmac("sha256", json_encode([
-        "suborder_id" => $decoded["suborder_id"],
-        "user_id" => $decoded["user_id"],
-        "exp" => $decoded["exp"]
-    ]), $secret);
-    if (!hash_equals((string)$decoded["hash"], $hashCheck) || time() > $decoded["exp"]) {
+    $decoded = OrderAccessLink::verifySuborder($token);
+    if (!$decoded) {
         LocationUtils::redirectInternal("/404");
     }
 
@@ -47,7 +39,10 @@ $router->get(function () {
     if ($parentOrder) {
         $parentOrder = (object)$parentOrder;
     }
-    if (!$parentOrder) LocationUtils::redirectInternal("/404");
+    if (!$parentOrder || (int)$parentOrder->id_client !== (int)$decoded["user_id"]) LocationUtils::redirectInternal("/404");
+    if ((new OrderDateBlockService())->isBlocked($parentOrder, (int)$suborder->id)) {
+        return OrderDateBlockService::blockedPage();
+    }
 
     $accountRepo = new StripeAccountsRepository();
     $account = $accountRepo->getByUser($parentOrder->id_owner);
@@ -121,7 +116,7 @@ $router->get(function () {
 $router->post(function () {
     try {
         $token = $_POST["token"] ?? null;
-        $decoded = json_decode(base64_decode($token), true);
+        $decoded = OrderAccessLink::verifySuborder($token);
         if (!$decoded || !isset($decoded["suborder_id"])) return JsonResponse::createResponse(["success" => false, "error" => TranslationService::trans('planner_hub.invalid_token')]);
 
         $suborderId = intval($decoded["suborder_id"]);
@@ -135,8 +130,11 @@ $router->post(function () {
         if ($parentOrder) {
             $parentOrder = (object)$parentOrder;
         }
-        if (!$parentOrder) {
+        if (!$parentOrder || (int)$parentOrder->id_client !== (int)$decoded["user_id"]) {
             return JsonResponse::createResponse(["success" => false, "error" => TranslationService::trans('planner_hub.parent_order_not_found')]);
+        }
+        if ((new OrderDateBlockService())->isBlocked($parentOrder, (int)$suborder->id)) {
+            return JsonResponse::createResponse(['success' => false, 'error' => OrderDateBlockService::NOTICE], 409);
         }
 
         // Obtener información del cliente desde la base de datos

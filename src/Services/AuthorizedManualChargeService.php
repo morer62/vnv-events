@@ -63,6 +63,7 @@ class AuthorizedManualChargeService
             'method' => $method,
             'consent' => $consent,
             'can_charge' => $activeProvider
+                && !(new OrderDateBlockService())->isBlocked($order)
                 && $method
                 && $consent
                 && $balance > 0.01
@@ -82,6 +83,9 @@ class AuthorizedManualChargeService
         }
         $order = (object)$order;
 
+        if ((new OrderDateBlockService())->isBlocked($order)) {
+            return ['success' => false, 'message' => OrderDateBlockService::NOTICE];
+        }
         $summary = $this->getOrderAuthorizationSummary($order);
         $chargeAmount = $amount !== null ? round($amount, 2) : round((float)$summary['balance'], 2);
         if ($chargeAmount <= 0 || $chargeAmount - (float)$summary['balance'] > 0.01) {

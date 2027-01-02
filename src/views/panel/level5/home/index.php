@@ -52,6 +52,8 @@ $router->get(function () {
     $pendingSignatures = [];
     $upcomingEvents = [];
     $totalBalanceDue = 0.0;
+    $heldOrders = [];
+    $dateBlocks = new \App\Services\OrderDateBlockService();
 
     foreach ($orders as $order) {
         $orderId = (int)($order->id ?? 0);
@@ -97,14 +99,17 @@ $router->get(function () {
         $order->balance_due = round($orderBalance, 2);
         $status = strtoupper(trim((string)($order->status_workflow ?? '')));
 
-        if ($status === 'INVOICE_DRAFT') {
+        $dateBlocked = $dateBlocks->isBlocked($order);
+        if ($dateBlocked) {
+            $heldOrders[] = $order;
+        } elseif ($status === 'INVOICE_DRAFT') {
             $acceptance = $acceptanceRepo->getByOrder($orderId);
             if (!$acceptance) {
                 $pendingSignatures[] = $order;
             }
         }
 
-        if ($orderBalance > 0.009 || in_array($status, ['INVOICE_READY', 'INVOICE_PARTIAL'], true)) {
+        if (!$dateBlocked && ($orderBalance > 0.009 || in_array($status, ['INVOICE_READY', 'INVOICE_PARTIAL'], true))) {
             $pendingPayments[] = $order;
             $totalBalanceDue += max(0.0, $orderBalance);
         }
@@ -176,6 +181,7 @@ $router->get(function () {
         'orders' => $orders,
         'pendingPayments' => array_slice($pendingPayments, 0, 3),
         'pendingSignatures' => array_slice($pendingSignatures, 0, 3),
+        'heldOrders' => array_slice($heldOrders, 0, 3),
         'upcomingEvents' => array_slice($upcomingEvents, 0, 4),
         'participatedEvents' => $participatedEvents,
         'musicSessions' => $musicSessions,

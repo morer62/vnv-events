@@ -100,7 +100,10 @@
 {% block body %}
 	<main class="container mt-5">
 		<div class="suborder-badge"><i class="bi bi-receipt me-1"></i>{{ trans('planner_hub.suborder_payment') }}</div>
-		<h2 class="mb-4"><i class="bi bi-file-earmark-text me-2"></i>{{ trans('planner_hub.sign_pay_suborder') }}</h2>
+		<h2 class="mb-4"><i class="bi bi-file-earmark-text me-2"></i>{{ dateBlocked|default(false) ? 'Suborder details' : trans('planner_hub.sign_pay_suborder') }}</h2>
+		{% if dateBlocked|default(false) %}
+			{% include 'public/commerce/order-access/_date_notice.twig' %}
+		{% endif %}
 
 		<div class="summary-box">
 			<h4><i class="bi bi-clipboard-data me-1"></i>{{ trans('planner_hub.parent_order_information') }}</h4>
@@ -123,7 +126,9 @@
 							{% elseif current_status == 'INVOICE_PAID' %}bg-success
 							{% elseif current_status == 'INVOICE_EXPIRED' %}bg-danger
 							{% else %}bg-secondary{% endif %}">
-							{% if current_status == 'INVOICE_DRAFT' %}
+							{% if dateBlocked|default(false) %}
+								Date on hold
+							{% elseif current_status == 'INVOICE_DRAFT' %}
 								{{ trans('planner_hub.signature_pending') }}
 							{% elseif current_status == 'INVOICE_READY' %}
 								<i class="bi bi-pen me-1"></i>{{ trans('planner_hub.signed_payment_pending') }}
@@ -232,7 +237,9 @@
 			</div>
 		</div>
 
-		{% if not hasSigned %}
+		{% if dateBlocked|default(false) %}
+			{# The hold notice above replaces all signature and payment actions. #}
+		{% elseif not hasSigned %}
 			<div class="border rounded p-3 bg-light mb-4" style="font-size: 0.875rem;">
 				<strong>{{ trans('planner_hub.electronic_signature_disclosure') }}</strong>
 				<p class="mb-0 mt-1">{{ trans('planner_hub.electronic_signature_disclosure_text') }} <strong>VNV-341{{ parentOrder.id }}</strong> (Sub-{{ suborder.id }})</p>

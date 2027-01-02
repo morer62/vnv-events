@@ -13,6 +13,7 @@ use App\Utils\Response;
 use App\Utils\FileUtils;
 use App\Services\ContractPdfGenerator;
 use App\Services\OrderCalculatorService;
+use App\Services\OrderDateBlockService;
 use App\Services\NotificationService;
 use App\Repositories\PaymentProvidersRepository;
 use App\Repositories\NotificationsRepository;
@@ -63,9 +64,11 @@ $router->get(function () {
         $parentOrder = (object)$parentOrder;
     }
     
-    if (!$parentOrder)
+    if (!$parentOrder || (int)$parentOrder->id_client !== (int)$decoded['user_id'])
         LocationUtils::redirectInternal("/404");
 
+    header('Cache-Control: private, no-store');
+    $dateBlocked = (new OrderDateBlockService())->isBlocked($parentOrder, (int)$suborder->id);
     $paymentProvidersRepo = new PaymentProvidersRepository();
     $paymentOwnerId = $paymentProvidersRepo->getPaymentOwnerIdForOrder($parentOrder);
     $activeProvider = $paymentProvidersRepo->getActiveProviderForOwner($paymentOwnerId);
@@ -180,6 +183,7 @@ $router->get(function () {
     return TemplateResponse::render(__DIR__ . "/index.twig", [
         "suborder" => $suborder,
         "parentOrder" => $parentOrder,
+        "dateBlocked" => $dateBlocked,
         "docs" => $docs,
         "token" => $_GET["token"],
         "base_url" => $baseUrl,
@@ -258,9 +262,12 @@ $router->post(function () {
     if ($parentOrder) {
         $parentOrder = (object)$parentOrder;
     }
-    if (!$parentOrder)
+    if (!$parentOrder || (int)$parentOrder->id_client !== $userId)
         return Response::createResponse(TranslationService::trans('planner_hub.parent_order_not_found'));
 
+    if ((new OrderDateBlockService())->isBlocked($parentOrder, (int)$suborder->id)) {
+        return OrderDateBlockService::blockedPage();
+    }
     if ($docRepo->getByType((int)$parentOrder->id, 'contract_signed')) {
         return Response::createResponse(TranslationService::trans('ui.contract_already_signed'));
     }
