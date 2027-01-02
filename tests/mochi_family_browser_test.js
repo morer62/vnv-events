@@ -363,8 +363,8 @@ async function create(p,name){
   assert.equal(adventures.length,21);
   await child.locator('.child-shelf.games img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
   assert.equal(adventures[3],'Más nivelesBolita ArcoírisRebota, escoge tu camino y píntalo todo.');
-  assert.deepEqual(await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game)),
-    ['tubos','autobuses','vuelta','arcoiris','pandilla','memoria','lengua','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars']);
+  const originalOrder=['tubos','autobuses','vuelta','arcoiris','pandilla','memoria','lengua','fruit','buddies','brinca','neon','aventura','flight','fila','encierra','leap','cars','blocks','bouncing-ball','color-balloons','stars'];
+  assert.deepEqual(await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game)),originalOrder);
   assert.equal(await child.locator('.circles').evaluate(c=>getComputedStyle(c).gridTemplateColumns.split(' ').length),6);
   await child.setViewportSize({width:390,height:844});
   assert.deepEqual(await child.locator('.circle-card').allTextContents(),adventures);
@@ -439,7 +439,7 @@ async function create(p,name){
   });
   assert.equal(await child.locator('.game-new').count(),5);
   const gameOrder=await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game));
-  for(const i of adventures.map((_,i)=>i+1).filter(i=>![16,17].includes(i))) {
+  for(const i of adventures.map((_,i)=>i+1).filter(i=>!['leap','cars'].includes(gameOrder[i-1]))) {
     const card=child.locator('[data-game="'+gameOrder[i-1]+'"]');
     const gameKey=await card.getAttribute('data-game');
     await card.click();
@@ -519,7 +519,7 @@ async function create(p,name){
   assert.equal(await child.locator('.game-new').count(),2);
   const recentOrder=await child.locator('.circle-card').evaluateAll(cards=>cards.map(c=>c.dataset.game));
   assert.deepEqual(recentOrder.slice(0,3),['stars','color-balloons','bouncing-ball']);
-  assert.deepEqual(recentOrder.slice(3),gameOrder.filter(key=>!recentOrder.slice(0,3).includes(key)));
+  assert.deepEqual(recentOrder.slice(3),originalOrder.filter(key=>!recentOrder.slice(0,3).includes(key)));
   await press(child,'[data-game="brinca"]');
   await child.frameLocator('iframe').locator('#jugar').waitFor();
   await child.frameLocator('iframe').locator('#volver').click();

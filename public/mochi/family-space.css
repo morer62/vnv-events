@@ -290,9 +290,19 @@ a{color:inherit;text-decoration:none}
 .family-pause .btn { justify-self: start; }
 .family-pause small { font-size: 16px; }
 
-.sound-setup{background:#e4f1e8;border:1px solid #c6e1d4}
+.tablet-link{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;margin:0 0 12px;border-radius:99px;color:var(--verde);background:var(--salvia);font-weight:700}
+.tablet-link span{font-size:24px;line-height:1}
+.tit:has(+.tablet-link){margin-bottom:10px}
+dialog.sound-setup{width:min(580px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 32px);margin:auto;overscroll-behavior:contain}
+.sound-setup h2{padding-right:42px;line-height:1.25}
+.sound-setup .close-setup{float:right;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--salvia);color:var(--verde);font-size:26px;line-height:1}
+.sound-setup [data-finish-setup]{margin-top:18px}
+.sound-setup [data-save-result]:not(:empty){margin-top:12px;color:var(--verde);font-weight:700}
+body:has(.sound-setup[open]){overflow:hidden}
 .sound-setup form{grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:center}
-.sound-setup form p,.sound-setup [data-sound-result]{grid-column:1/-1}
+.sound-setup form p,.sound-setup [data-sound-result]{grid-column:1/-1;margin:0}
+.sound-setup form .bedtime{display:flex;align-items:center;gap:10px}
+.sound-setup form .bedtime input{flex-shrink:0}
 .sound-setup [data-sound-result]{color:#105a45;font-weight:800}
 .sound-setup [data-sound-result]:empty{display:none}
 .sound-setup .btn:disabled{opacity:.65}

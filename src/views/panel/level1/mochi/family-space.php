@@ -107,7 +107,7 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
         <link rel="stylesheet" href="<?= $url('mochi/family-videos.css?v=speech-2') ?>">
         <script defer src="<?= $url('mochi/family-videos.js?v=speech-2') ?>"></script>
     <?php endif ?>
-    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=setup-1') ?>">
+    <link rel="stylesheet" href="<?= $url('mochi/family-space.css?v=setup-2') ?>">
     <?php if ($section==='creations'): ?><script defer src="<?= $url('mochi/dj.js?v=space-3') ?>"></script><?php endif ?>
     <script defer src="<?= $url('mochi/space-icons.js?v=3') ?>"></script>
     <?php if ($section==='routines'): ?>
@@ -118,7 +118,7 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
     <script defer src="<?= $url('mochi/guide-voices.js?v=guide-1') ?>"></script>
     <script defer src="<?= $url('mochi/guide.js?v=setup-1') ?>"></script>
     <?php if ($section==='child'): ?><script defer src="<?= $url('mochi/listen.js?v=setup-1') ?>"></script><?php endif ?>
-    <script defer src="<?= $url('mochi/family-space.js?v=setup-1') ?>"></script>
+    <script defer src="<?= $url('mochi/family-space.js?v=setup-2') ?>"></script>
 </head>
 <body class="space" data-voice-remove="<?= $esc($_SESSION['mochi_voice_delete']??'') ?>" data-saved="<?= $t('Guardado','Saved') ?>" data-failed="<?= $t('No se pudo guardar. Revisa los datos e inténtalo de nuevo.','Could not save. Check the details and try again.') ?>">
 <?php unset($_SESSION['mochi_voice_delete']); ?>
@@ -188,7 +188,11 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
             'break'=>$t('Vamos a descansar','Let’s take a break'),
         ];
         ?>
-        <section class="car sound-setup" data-language="<?= $esc($p['language']) ?>" aria-labelledby="sound-title">
+        <button type="button" class="tablet-link" data-confirm="tablet-setup" aria-haspopup="dialog">
+            <?= $t('Prepara esta tableta','Set up this tablet') ?> <span aria-hidden="true">›</span>
+        </button>
+        <dialog id="tablet-setup" class="car sound-setup" data-language="<?= $esc($p['language']) ?>" aria-labelledby="sound-title">
+            <button type="button" class="close-setup" aria-label="<?= $t('Cerrar','Close') ?>" autofocus>×</button>
             <h2 id="sound-title"><?= $t('Prepara esta tableta','Set up this tablet') ?></h2>
             <p><?= $t('Inicia sesión con tu cuenta en la tableta de tu hijo. Prueba el sonido y el micrófono aquí antes de darle la tableta.','Sign in with your account on your child’s tablet. Check sound and microphone here before handing it over.') ?></p>
             <?php $startForm('space-setting','sound') ?>
@@ -200,7 +204,9 @@ if ($section==='child') header('Permissions-Policy: camera=(), microphone=(self)
                 <div role="status" aria-live="polite" data-sound-result></div>
                 <noscript><button class="btn"><?= $t('Guardar','Save') ?></button></noscript>
             </form>
-        </section>
+            <div role="status" data-save-result></div>
+            <button type="button" class="btn" data-finish-setup><?= $t('Listo','Done') ?></button>
+        </dialog>
         <section class="car family-pause" aria-labelledby="pause-title">
             <h2 id="pause-title"><?= $t('Pausa de Mochi','Pause Mochi') ?></h2>
             <form method="post" action="<?= $panelForm ?>">

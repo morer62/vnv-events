@@ -23,8 +23,9 @@
   let timer, saving = Promise.resolve();
   function show(message) {
     clearTimeout(timer);
-    status.textContent = message;
-    timer = setTimeout(() => { status.textContent = ''; }, 2700);
+    const feedback = document.querySelector('.sound-setup[open] [data-save-result]') || status;
+    feedback.textContent = message;
+    timer = setTimeout(() => { feedback.textContent = ''; }, 2700);
   }
   if (sessionStorage.getItem('mochi-saved')===location.href) {
     sessionStorage.removeItem('mochi-saved');
@@ -92,6 +93,9 @@
       mic.disabled=hear.disabled=false;
       result.textContent='';
     }
+    setup.addEventListener('close',cancel);
+    setup.querySelector('.close-setup').onclick=()=>setup.close();
+    setup.querySelector('[data-finish-setup]').onclick=()=>setup.close();
     form.addEventListener('change',cancel);
     window.addEventListener('pagehide',cancel);
     hear.onclick=()=>{
