@@ -3,21 +3,8 @@
   const page = document.body;
   const root = location.pathname.replace(/panel\/mochi$/, '');
   const guide = window.MochiGuide.create(root);
-  function say(text, language, rate = 1, audio = '') {
-    const engine = window.speechSynthesis;
-    engine?.cancel();
-    if (!text) { guide.stop(); return; }
-    if (guide.play(language, text, 0.8, rate)) return;
-    const voice = engine?.getVoices().find(v => v.localService && v.lang.startsWith(language));
-    if (voice) {
-      const speech = new SpeechSynthesisUtterance(text);
-      speech.voice = voice;
-      speech.lang = voice.lang;
-      speech.rate = rate;
-      engine.speak(speech);
-    } else if (audio) {
-      new Audio(root+'mochi/audio/'+audio+'-'+Number(language==='en')+'.mp3').play().catch(()=>{});
-    }
+  function say(text, language, rate = 1) {
+    window.MochiVoz.play(text,language,{rate});
   }
   const status = document.getElementById('space-status');
   let timer, saving = Promise.resolve();
@@ -90,6 +77,7 @@
       attempt++;
       window.MochiVoice.stop();
       guide.stop();
+      window.MochiVoz.calla();
       mic.disabled=hear.disabled=false;
       result.textContent='';
     }
@@ -210,7 +198,7 @@
     };
     guide.prepare(language);
     for (const button of talk.querySelectorAll('[data-say]')) {
-      button.onclick=()=>say(button.dataset.say,language,.9,button.dataset.audio);
+      button.onclick=()=>say(button.dataset.say,language,.9);
     }
     for (const button of talk.querySelectorAll('[data-listen]')) {
       vault.get(scope,day,button.dataset.listen).then(blob=>{

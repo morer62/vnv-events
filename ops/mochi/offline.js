@@ -3,7 +3,7 @@
 // The worker owns only the player. The API, the family panel and private media always use the network.
 const player = new URL(self.registration.scope);
 const assets = new URL('mochi/', player);
-const cacheName = 'mochi-player-fun-5';
+const cacheName = 'mochi-player-marin-1';
 const workshop = player.href + '?solo=1&workshop=1&offline=1';
 const shell = player.href + '?solo=1&offline=1';
 const gameKeys = ['tubos','autobuses','vuelta','pandilla','memoria','lengua','arcoiris','fruit','buddies','brinca','neon','aventura',
@@ -11,7 +11,7 @@ const gameKeys = ['tubos','autobuses','vuelta','pandilla','memoria','lengua','ar
 
 function staticFile(url) {
   return url.origin === player.origin && url.pathname.startsWith(assets.pathname)
-    && /^(?:[a-z0-9-]+\.(?:js|css|woff2)|art\/[a-z0-9-]+\.(?:webp|png)|audio\/(?:guide|math|pause-[a-z-]+)-(?:es|en)\.mp3)$/.test(url.pathname.slice(assets.pathname.length));
+    && /^(?:voces\.json|[a-z0-9-]+\.(?:js|css|woff2)|art\/[a-z0-9-]+\.(?:webp|png)|audio\/(?:marin)-(?:es|en)\.mp3)$/.test(url.pathname.slice(assets.pathname.length));
 }
 
 function gamePage(key,lang) {
@@ -20,8 +20,8 @@ function gamePage(key,lang) {
 
 async function prepare(lang,files) {
   const cache = await caches.open(cacheName);
-  const paths = [...files,'audio/guide-'+lang+'.mp3?v=guide-1','theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
-    'audio/math-'+lang+'.mp3?v=guide-1','math-lessons.js?v=math-1','math-voices.js?v=math-1','guide.js?v=setup-1','family-pause.js?v=pause-2','routines.css?v=fit-1','workshop.css?v=spell-1','draw-art.js?v=4','coloring-pages.js?v=color-2','paint-films.js?v=color-2','writing.js?v=1','workshop.js?v=spell-1',
+  const paths = [...files,'audio/marin-'+lang+'.mp3?v=marin-1','voces.json?v=marin-1','voz.js?v=marin-1','guide-voices.js?v=marin-1','solo.js?v=marin-1','weekly.js?v=marin-1','theme.css?v=1','fredoka.woff2','nunito.woff2','literata.woff2',
+    'math-lessons.js?v=math-1','math-voices.js?v=marin-1','guide.js?v=marin-1','family-pause.js?v=marin-1','routines.css?v=fit-1','workshop.css?v=spell-1','draw-art.js?v=4','coloring-pages.js?v=color-2','paint-films.js?v=color-2','writing.js?v=1','workshop.js?v=spell-1',
     'levels.css?v=fun-4','listen.js?v=setup-1','friends.js?v=fun-4','level-runtime.js?v=fun-4',
     'challenges.js?v=lot-4','challenges.js?v=patrol-1','star-patrol.js?v=patrol-1',
     'arcade-scene.js?v=pause-1','matter.js?v=0.20.0','thinking-scene.js?v=fun-4',

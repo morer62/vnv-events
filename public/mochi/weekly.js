@@ -54,8 +54,7 @@
       });
     }
     function wordSound(i) {
-      if (!episode.audio?.[i]) return speak(words[i]);
-      return audioClip(episode.audio[i]);
+      return speak(words[i]);
     }
     async function prompt() {
       for (const option of choices.children) option.disabled=true;

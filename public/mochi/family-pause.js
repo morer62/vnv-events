@@ -35,10 +35,6 @@
     const caregiver = Object.hasOwn(caregivers, item.caregiver) ? item.caregiver : null;
     const person = caregiver ? caregivers[caregiver][Number(en)] : (en ? 'your grown-up' : 'un adulto');
     const words = key => phrases[key][Number(en)].replace('{person}', person);
-    const recording = key => {
-      const suffix = caregiver && phrases[key][Number(en)].includes('{person}') ? '-' + caregiver : '';
-      return base + 'mochi/audio/pause-' + key + suffix + '-' + language + '.mp3';
-    };
     const message = item.message || words(item.preset);
     const dialog = document.createElement('dialog');
     dialog.className = 'family-hold';
@@ -66,9 +62,7 @@
     document.body.append(dialog);
     dialog.showModal();
 
-    const voice = new Audio();
     const volume = Math.min(1, Math.max(0, Number(settings.volume) / 100));
-    voice.volume = volume;
     const canSpeak = volume && settings.guide_voice !== false;
     const key = 'mochi:pause-replies:' + item.id;
     let count = 0;
@@ -87,14 +81,8 @@
       image.classList.add('talking');
       exit.disabled = true;
       clip.disabled = true;
-      if (id === 'custom') {
-        speak(message, finish);
-        return;
-      }
-      voice.src = recording(id);
-      voice.play().catch(finish);
+      speak(id === 'custom' ? message : words(id),finish);
     }
-    voice.onended = voice.onerror = finish;
     exit.onclick = () => {
       if (count >= replies.length || !dialog.open || exit.disabled) return;
       const reply = replies[count++];
@@ -118,20 +106,16 @@
         video.hidden = false;
         video.onplaying = () => {
           if (!canSpeak || !dialog.open) return;
-          voice.src = recording(item.preset);
-          voice.onended = () => {};
-          voice.play().catch(() => {});
+          speak(words(item.preset));
         };
         await video.play();
       } catch { finish(); }
     };
     video.onended = video.onerror = () => {
-      voice.pause();
-      voice.onended = finish;
+      speak();
       finish();
     };
     function stop() {
-      voice.pause();
       video.pause();
       speak();
       finish();

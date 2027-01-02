@@ -49,7 +49,7 @@
   let pending = false;
   const guide = window.MochiGuide.create(base);
   const mathVoice = window.MochiGuide.create(base, true);
-  let speechTimer = 0, speechTurn = 0, speechDone = null, nativeSpeaking = false;
+  let speechTimer = 0, speechTurn = 0, speechDone = null;
   let greetingStep = 0, speakingGreeting = false;
   const queued = [];
   let pollTimer;
@@ -124,30 +124,10 @@
     return sound && state?.settings?.guide_voice !== false && state?.settings?.volume !== 0;
   }
 
-  // Names and family-written text can only use a local voice.
-  function localVoice(speech) {
-    const quality = voice => {
-      const name = (voice.name || '')+' '+(voice.voiceURI || '');
-      let score = /premium|enhanced|natural|neural|high.quality/i.test(name) ? 12 : 0;
-      if (/Paulina|Monica|Mónica|Marisol|Luciana|Samantha|Ava|Allison|Serena|Zira|Sabina|Helena|Jenny|Aria/i.test(name)) score+=6;
-      if (/compact|espeak|robot|novelty/i.test(name)) score-=8;
-      if (language==='es' && /es[-_](MX|US|VE|CO)/i.test(voice.lang)) score+=2;
-      return score + Number(Boolean(voice.default));
-    };
-    return speech?.getVoices?.()
-      .filter(voice=>voice.localService===true && voice.lang.toLowerCase().split(/[-_]/)[0]===language)
-      .sort((a,b)=>quality(b)-quality(a))[0];
-  }
-
   function speak(text = '', after, {greeting = false,rate=1,recordedOnly=false} = {}) {
     mathVoice.stop();
-    const speech=window.speechSynthesis;
+    window.MochiVoz.calla();
     const current=++speechTurn;
-    speech?.cancel();
-    if (nativeSpeaking) {
-      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:0,text:''}));
-      nativeSpeaking=false;
-    }
     clearTimeout(speechTimer);
     const enabled=guideEnabled() && !document.hidden && (!state || state.status==='ACTIVE');
     const volume=Math.max(0,Math.min(1,Number(state?.settings?.volume??70)/100));
@@ -171,40 +151,11 @@
       guide.stop();
       return;
     }
-    if (guide.play(language,text,volume,rate,done)) return;
+    if (greeting && !window.MochiGuide.has(language,text) && greetingStep===0) text=t('hola','hi');
+    const finish=ok=>ok ? done(true) : window.MochiVoz.missing(text,language,done);
+    if (guide.play(language,text,volume,rate,finish)) return;
     if (recordedOnly) return done(false);
-    if (child && window.ReactNativeWebView?.postMessage) {
-      nativeSpeaking=true;
-      window.ReactNativeWebView.postMessage(JSON.stringify({type:'mochi-speech',language,volume:volume*100,text}));
-      // The native bridge sends no completion event. Leave extra time for the full name.
-      if (after) {
-        const delay = greeting ? Math.max(3500, text.length * 120) : Math.max(650, text.length * 65);
-        speechTimer=setTimeout(()=>done(true),delay);
-      }
-      return;
-    }
-    if (!speech || !window.SpeechSynthesisUtterance) {
-      if (after) speechTimer=setTimeout(done,0);
-      return;
-    }
-    const local=localVoice(speech);
-    if (!local) {
-      if (after) speechTimer=setTimeout(done,0);
-      return;
-    }
-    const utterance=new SpeechSynthesisUtterance(text);
-    utterance.voice=local;
-    utterance.lang=local.lang;
-    utterance.rate=rate;
-    utterance.pitch=1.04;
-    utterance.volume=volume;
-    if (after) {
-      utterance.onend=()=>done(true);
-      utterance.onerror=()=>done(false);
-      // Only activity prompts need a timeout to continue to the next task.
-      if (!greeting) speechTimer=setTimeout(done,Math.max(1800,text.length*95));
-    }
-    speech.speak(utterance);
+    window.MochiVoz.missing(text,language,done);
   }
   function vocabulary(words) {
     const list = node('div','scene words');

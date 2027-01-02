@@ -88,6 +88,7 @@ $heading($detail?$settings[$detail][0]:$sections['settings'][0],'','aju','#E6E1D
             <label><?= $t('Usuario','Username') ?><input required name="username" value="<?= $esc($p['username']) ?>" autocomplete="off" minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]{3,40}"></label>
             <label><?= $t('Cambiar su contraseña','Change their password') ?><input type="password" name="child_password" autocomplete="new-password" minlength="4" maxlength="72"></label>
         <?php elseif ($detail==='preferences'): ?>
+            <p><?= $t('La voz de Mochi está hecha con inteligencia artificial.','Mochi’s voice is made with artificial intelligence.') ?></p>
             <?php $fields=$p; $preferences=true; require __DIR__.'/child-fields.php' ?>
             <input type="hidden" name="username" value="<?= $esc($p['username']) ?>">
             <input type="hidden" name="language" value="<?= $p['language'] ?>">

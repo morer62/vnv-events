@@ -570,6 +570,7 @@ $share='https://wa.me/?text='.rawurlencode($t('Mira Mochi, un juego donde los ni
 </main>
 <footer>
 <div class="w">
+<p><?= $t('La voz de Mochi está hecha con inteligencia artificial.','Mochi’s voice is made with artificial intelligence.') ?></p>
 <p>
 <?= $t('Mochi · Aprendizaje y Apoyo al Habla. Creado por VNV Events. Mochi es una herramienta de práctica y juego. No ofrece terapia del habla ni reemplaza a un profesional.','Mochi Learning & Speech Support. Created by VNV Events. Mochi is a practice and play tool. It does not provide speech therapy or replace a professional.') ?>
 </p>

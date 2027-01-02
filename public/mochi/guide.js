@@ -94,7 +94,7 @@
       player.preload = 'auto';
       // Fetch the whole recording once so the offline worker can serve it
       // even when the media engine would normally request byte ranges.
-      ready = fetch(base + 'mochi/audio/' + (math ? 'math-' : 'guide-') + lang + '.mp3?v=guide-1').then(response => {
+      ready = fetch(base + 'mochi/audio/' + 'marin-' + lang + '.mp3?v=marin-1').then(response => {
         if (!response.ok) throw new Error('Guide audio unavailable');
         return response.blob();
       }).then(blob => {
@@ -164,7 +164,7 @@
           catch { return; }
         }
       }
-      const path = base + 'mochi/audio/' + (math ? 'math-' : 'guide-') + lang + '.mp3?v=guide-1';
+      const path = base + 'mochi/audio/' + 'marin-' + lang + '.mp3?v=marin-1';
       const ready = fetch(path).then(response => {
         if (!response.ok) throw new Error('Guide audio unavailable');
         return response.arrayBuffer();
